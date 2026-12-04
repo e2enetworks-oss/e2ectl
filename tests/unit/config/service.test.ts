@@ -146,23 +146,23 @@ describe('ConfigService', () => {
     expect(validator).toHaveBeenCalledTimes(2);
     expect(confirm).toHaveBeenNthCalledWith(
       1,
-      'Overwrite existing aliases: prod?'
+      'Overwrite existing profiles: prod?'
     );
     expect(confirm).toHaveBeenNthCalledWith(
       2,
-      'Set one of the imported aliases as the default profile now?'
+      'Set one of the imported profiles as the default profile now?'
     );
     expect(prompt).toHaveBeenNthCalledWith(
       1,
-      'Default project ID for imported aliases (press Enter to skip): '
+      'Default project ID for imported profiles (press Enter to skip): '
     );
     expect(prompt).toHaveBeenNthCalledWith(
       2,
-      'Default location for imported aliases (Delhi/Chennai, press Enter to skip): '
+      'Default location for imported profiles (Delhi/Chennai, press Enter to skip): '
     );
     expect(prompt).toHaveBeenNthCalledWith(
       3,
-      'Default alias (prod, staging), or press Enter to skip: '
+      'Default profile (prod, staging), or press Enter to skip: '
     );
     expect(result.importedAliases).toEqual(['prod', 'staging']);
     expect(result.importedDefaults).toEqual({

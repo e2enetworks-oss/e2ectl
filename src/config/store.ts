@@ -334,7 +334,7 @@ function validateConfigShape(value: unknown, configPath: string): ConfigFile {
   if (!isRecord(value.profiles)) {
     throw invalidConfigShapeError(
       configPath,
-      '"profiles" must be an object keyed by alias.'
+      '"profiles" must be an object keyed by profile name.'
     );
   }
 

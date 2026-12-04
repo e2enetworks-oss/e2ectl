@@ -3,12 +3,7 @@ import { Command } from 'commander';
 import { CLI_COMMAND_NAME } from '../app/metadata.js';
 import type { CliRuntime } from '../app/index.js';
 import { renderConfigResult } from './formatter.js';
-import {
-  ConfigService,
-  type ImportProfilesInput,
-  type RemoveProfileInput,
-  type SetDefaultInput
-} from './service.js';
+import { ConfigService, type ImportProfilesInput } from './service.js';
 
 interface GlobalOptions {
   json?: boolean;
@@ -26,7 +21,7 @@ export function buildConfigCommand(runtime: CliRuntime): Command {
     store: runtime.store
   });
   const command = new Command('config').description(
-    `Manage local ${CLI_COMMAND_NAME} profiles and per-alias defaults.`
+    `Manage local ${CLI_COMMAND_NAME} profiles and per-profile defaults.`
   );
 
   command.helpCommand('help [command]', 'Show help for a config command');
@@ -34,19 +29,19 @@ export function buildConfigCommand(runtime: CliRuntime): Command {
   command
     .command('import')
     .description(
-      'Import aliases from a downloaded credential JSON file and optionally save shared default project/location values.'
+      'Import profiles from a downloaded credential JSON file and optionally save shared default project/location values.'
     )
     .requiredOption('--file <path>', 'Path to the downloaded credential file.')
     .option(
       '--default-project-id <projectId>',
-      'Optional default project id to apply to every imported alias.'
+      'Optional default project id to apply to every imported profile.'
     )
     .option(
       '--default-location <location>',
-      'Optional default location (Delhi or Chennai) to apply to every imported alias.'
+      'Optional default location (Delhi or Chennai) to apply to every imported profile.'
     )
-    .option('--default <alias>', 'Alias to make default after import.')
-    .option('--force', 'Overwrite existing aliases without confirmation.')
+    .option('--default <profile>', 'Profile to make default after import.')
+    .option('--force', 'Overwrite existing profiles without confirmation.')
     .action(async (options: ImportProfilesInput, commandInstance: Command) => {
       const result = await service.importProfiles(options);
       runtime.stdout.write(
@@ -75,9 +70,9 @@ export function buildConfigCommand(runtime: CliRuntime): Command {
   command
     .command('set-default')
     .description('Set the default saved profile.')
-    .requiredOption('--alias <alias>', 'Profile alias to make default.')
-    .action(async (options: SetDefaultInput, commandInstance: Command) => {
-      const result = await service.setDefault(options);
+    .argument('<profile>', 'Saved profile to make default.')
+    .action(async (profile: string, _options, commandInstance: Command) => {
+      const result = await service.setDefault({ profile });
       runtime.stdout.write(
         renderConfigResult(
           result,
@@ -89,9 +84,9 @@ export function buildConfigCommand(runtime: CliRuntime): Command {
   command
     .command('remove')
     .description('Remove a saved profile.')
-    .requiredOption('--alias <alias>', 'Profile alias to remove.')
-    .action(async (options: RemoveProfileInput, commandInstance: Command) => {
-      const result = await service.removeProfile(options);
+    .argument('<profile>', 'Saved profile to remove.')
+    .action(async (profile: string, _options, commandInstance: Command) => {
+      const result = await service.removeProfile({ profile });
       runtime.stdout.write(
         renderConfigResult(
           result,

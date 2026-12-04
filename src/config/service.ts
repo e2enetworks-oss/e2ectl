@@ -16,11 +16,11 @@ export interface ImportProfilesInput {
 }
 
 export interface RemoveProfileInput {
-  alias: string;
+  profile: string;
 }
 
 export interface SetDefaultInput {
-  alias: string;
+  profile: string;
 }
 
 export interface ConfigListCommandResult {
@@ -109,12 +109,12 @@ export class ConfigService {
       const importedProfile = importedSecrets[alias];
       if (importedProfile === undefined) {
         throw new CliError(
-          `Alias "${alias}" could not be resolved from the import file.`,
+          `Profile "${alias}" could not be resolved from the import file.`,
           {
             code: 'INVALID_IMPORT_ALIAS',
             exitCode: EXIT_CODES.config,
             suggestion:
-              'Inspect the import file and retry with a valid alias map.'
+              'Inspect the import file and retry with a valid map of profiles.'
           }
         );
       }
@@ -140,13 +140,13 @@ export class ConfigService {
         }
 
         throw new CliError(
-          `Imported credentials for alias "${alias}" are invalid.`,
+          `Imported credentials for profile "${alias}" are invalid.`,
           {
             code: 'INVALID_IMPORTED_CREDENTIALS',
             details,
             exitCode: EXIT_CODES.auth,
             suggestion:
-              'Verify the API key and auth token for that alias, then re-import the credentials.'
+              'Verify the API key and auth token for that profile, then re-import the credentials.'
           }
         );
       }
@@ -200,9 +200,9 @@ export class ConfigService {
     options: RemoveProfileInput
   ): Promise<ConfigRemovedCommandResult> {
     const alias = normalizeRequiredAlias(
-      options.alias,
-      'Profile alias',
-      '--alias'
+      options.profile,
+      'Profile name',
+      '<profile>'
     );
 
     await this.assertProfileExists(alias);
@@ -218,9 +218,9 @@ export class ConfigService {
     options: SetDefaultInput
   ): Promise<ConfigSetDefaultCommandResult> {
     const alias = normalizeRequiredAlias(
-      options.alias,
-      'Profile alias',
-      '--alias'
+      options.profile,
+      'Profile name',
+      '<profile>'
     );
 
     await this.assertProfileExists(alias);
@@ -238,7 +238,7 @@ export class ConfigService {
       throw new CliError(`Profile "${alias}" was not found.`, {
         code: 'PROFILE_NOT_FOUND',
         exitCode: EXIT_CODES.config,
-        suggestion: `Run \`${formatCliCommand('config list')}\` to inspect the saved aliases.`
+        suggestion: `Run \`${formatCliCommand('config list')}\` to see the saved profiles.`
       });
     }
   }
@@ -259,7 +259,7 @@ export class ConfigService {
 
     if (!canPrompt) {
       throw new CliError(
-        `Import would overwrite existing aliases: ${existingAliases.join(', ')}.`,
+        `Import would overwrite existing profiles: ${existingAliases.join(', ')}.`,
         {
           code: 'IMPORT_OVERWRITE_REQUIRED',
           exitCode: EXIT_CODES.config,
@@ -270,17 +270,17 @@ export class ConfigService {
     }
 
     const confirmed = await this.dependencies.confirm(
-      `Overwrite existing aliases: ${existingAliases.join(', ')}?`
+      `Overwrite existing profiles: ${existingAliases.join(', ')}?`
     );
 
     if (!confirmed) {
       throw new CliError(
-        'Import cancelled before overwriting existing aliases.',
+        'Import cancelled before overwriting existing profiles.',
         {
           code: 'IMPORT_CANCELLED',
           exitCode: EXIT_CODES.config,
           suggestion:
-            'Re-run with --force if you want to replace the saved aliases.'
+            'Re-run with --force if you want to replace the saved profiles.'
         }
       );
     }
@@ -295,16 +295,16 @@ export class ConfigService {
     if (options.default !== undefined) {
       const defaultAlias = normalizeRequiredAlias(
         options.default,
-        'Default alias',
+        'Default profile',
         '--default'
       );
       if (!importedAliases.includes(defaultAlias)) {
         throw new CliError(
-          `Default alias "${defaultAlias}" was not part of this import.`,
+          `Default profile "${defaultAlias}" was not part of this import.`,
           {
             code: 'INVALID_IMPORT_DEFAULT_ALIAS',
             exitCode: EXIT_CODES.usage,
-            suggestion: `Choose one of the imported aliases: ${importedAliases.join(', ')}.`
+            suggestion: `Choose one of the imported profiles: ${importedAliases.join(', ')}.`
           }
         );
       }
@@ -329,7 +329,7 @@ export class ConfigService {
     }
 
     const setDefault = await this.dependencies.confirm(
-      'Set one of the imported aliases as the default profile now?'
+      'Set one of the imported profiles as the default profile now?'
     );
     if (!setDefault) {
       return undefined;
@@ -337,7 +337,7 @@ export class ConfigService {
 
     const enteredAlias = (
       await this.dependencies.prompt(
-        `Default alias (${importedAliases.join(', ')}), or press Enter to skip: `
+        `Default profile (${importedAliases.join(', ')}), or press Enter to skip: `
       )
     ).trim();
     if (enteredAlias.length === 0) {
@@ -346,11 +346,11 @@ export class ConfigService {
 
     if (!importedAliases.includes(enteredAlias)) {
       throw new CliError(
-        `Default alias "${enteredAlias}" was not part of this import.`,
+        `Default profile "${enteredAlias}" was not part of this import.`,
         {
           code: 'INVALID_IMPORT_DEFAULT_ALIAS',
           exitCode: EXIT_CODES.usage,
-          suggestion: `Choose one of the imported aliases: ${importedAliases.join(', ')}.`
+          suggestion: `Choose one of the imported profiles: ${importedAliases.join(', ')}.`
         }
       );
     }
@@ -367,7 +367,7 @@ export class ConfigService {
       (canPrompt
         ? normalizeOptionalString(
             await this.dependencies.prompt(
-              'Default project ID for imported aliases (press Enter to skip): '
+              'Default project ID for imported profiles (press Enter to skip): '
             )
           )
         : undefined);
@@ -376,7 +376,7 @@ export class ConfigService {
       (canPrompt
         ? normalizeOptionalString(
             await this.dependencies.prompt(
-              `Default location for imported aliases (${VALID_LOCATIONS.join('/')}, press Enter to skip): `
+              `Default location for imported profiles (${VALID_LOCATIONS.join('/')}, press Enter to skip): `
             )
           )
         : undefined);
@@ -428,7 +428,7 @@ function getProfile(
     throw new CliError(`Profile "${alias}" could not be resolved.`, {
       code: 'PROFILE_NOT_FOUND',
       exitCode: EXIT_CODES.config,
-      suggestion: `Retry the command or inspect the saved aliases with \`${formatCliCommand('config list')}\`.`
+      suggestion: `Retry the command or inspect the saved profiles with \`${formatCliCommand('config list')}\`.`
     });
   }
 

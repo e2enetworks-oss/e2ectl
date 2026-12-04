@@ -40,7 +40,7 @@ describe('config list json process flow', () => {
               alias: 'dev',
               api_key: '****1111',
               auth_token: '****2222',
-              isDefault: false,
+              is_default: false,
               myaccount: { location: 'Chennai', project_id: '12345' },
               tir: null
             },
@@ -48,7 +48,7 @@ describe('config list json process flow', () => {
               alias: 'prod',
               api_key: '****3333',
               auth_token: '****4444',
-              isDefault: true,
+              is_default: true,
               myaccount: { location: 'Delhi', project_id: '98765' },
               tir: null
             }

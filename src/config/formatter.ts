@@ -21,7 +21,7 @@ export function summarizeProfiles(config: ConfigFile): ProfileSummary[] {
     .sort(([leftAlias], [rightAlias]) => leftAlias.localeCompare(rightAlias))
     .map(([alias, profile]) => ({
       alias,
-      isDefault: config.default === alias,
+      is_default: config.default === alias,
       api_key: maskSecret(profile.api_key),
       auth_token: maskSecret(profile.auth_token),
       myaccount: profile.myaccount ?? null,
@@ -32,7 +32,7 @@ export function summarizeProfiles(config: ConfigFile): ProfileSummary[] {
 export function formatProfilesTable(profiles: ProfileSummary[]): string {
   const table = buildTable({
     head: [
-      'Alias',
+      'Profile',
       'Default',
       'API Key',
       'Auth Token',
@@ -44,7 +44,7 @@ export function formatProfilesTable(profiles: ProfileSummary[]): string {
   for (const profile of profiles) {
     table.push([
       profile.alias,
-      profile.isDefault ? 'yes' : '',
+      profile.is_default ? 'yes' : '',
       profile.api_key,
       profile.auth_token,
       formatContext(profile.myaccount),
@@ -122,13 +122,13 @@ function renderImportedHuman(result: ConfigImportedCommandResult): string {
 
   if (result.importedDefaults.project_id !== undefined) {
     lines.push(
-      `Saved MyAccount project ID "${result.importedDefaults.project_id}" for imported aliases.`
+      `Saved MyAccount project ID "${result.importedDefaults.project_id}" for imported profiles.`
     );
   }
 
   if (result.importedDefaults.location !== undefined) {
     lines.push(
-      `Saved MyAccount location "${result.importedDefaults.location}" for imported aliases.`
+      `Saved MyAccount location "${result.importedDefaults.location}" for imported profiles.`
     );
   }
 
@@ -157,7 +157,7 @@ function formatImportSuccessMessage(
   aliases: string[]
 ): string {
   const noun = aliases.length === 1 ? 'profile' : 'profiles';
-  return `Imported ${aliases.length} ${noun} from "${filePath}".\nSaved aliases: ${aliases.join(', ')}.`;
+  return `Imported ${aliases.length} ${noun} from "${filePath}".\nSaved profiles: ${aliases.join(', ')}.`;
 }
 
 function renderJson(value: unknown): string {

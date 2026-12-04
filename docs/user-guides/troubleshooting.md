@@ -20,7 +20,7 @@ Fixes:
 
 - re-import the credential file with `e2ectl config import --file <path>`
 - if you need a clean replacement, use `--force` during import
-- remove an outdated profile with `e2ectl config remove --alias <profile-alias>`
+- remove an outdated profile with `e2ectl config remove <profile>`
 
 ## Missing Project Or Location Context
 

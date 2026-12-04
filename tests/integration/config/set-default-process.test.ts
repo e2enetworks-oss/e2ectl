@@ -21,14 +21,11 @@ describe('config set-default process flow', () => {
         }
       });
 
-      const result = await runBuiltCli(
-        ['config', 'set-default', '--alias', 'staging'],
-        {
-          env: {
-            HOME: tempHome.path
-          }
+      const result = await runBuiltCli(['config', 'set-default', 'staging'], {
+        env: {
+          HOME: tempHome.path
         }
-      );
+      });
 
       expect(result.exitCode).toBe(0);
       expect(result.stderr).toBe('');
@@ -55,19 +52,16 @@ describe('config set-default process flow', () => {
     const tempHome = await createTempHome();
 
     try {
-      const result = await runBuiltCli(
-        ['config', 'set-default', '--alias', 'missing'],
-        {
-          env: {
-            HOME: tempHome.path
-          }
+      const result = await runBuiltCli(['config', 'set-default', 'missing'], {
+        env: {
+          HOME: tempHome.path
         }
-      );
+      });
 
       expect(result.exitCode).toBe(4);
       expect(result.stdout).toBe('');
       expect(result.stderr).toBe(
-        'Error: Profile "missing" was not found.\n\nNext step: Run `e2ectl config list` to inspect the saved aliases.\n'
+        'Error: Profile "missing" was not found.\n\nNext step: Run `e2ectl config list` to see the saved profiles.\n'
       );
     } finally {
       await tempHome.cleanup();

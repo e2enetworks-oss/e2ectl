@@ -349,10 +349,10 @@ function assertCanDelete(isInteractive: boolean): void {
 
 function buildCreateRequest(
   input: NormalizedSecurityGroupInput,
-  isDefault: boolean
+  asDefault: boolean
 ): SecurityGroupCreateRequest {
   return {
-    ...(isDefault ? { default: true } : {}),
+    ...(asDefault ? { default: true } : {}),
     description: input.description,
     name: input.name,
     rules: input.rules

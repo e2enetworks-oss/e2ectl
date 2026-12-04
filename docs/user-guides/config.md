@@ -28,7 +28,7 @@ Use this when you want `e2ectl` to offer default profile and default context pro
 ```bash
 e2ectl config import \
   --file ~/Downloads/myaccount-config.json \
-  --default <profile-alias> \
+  --default <profile> \
   --default-project-id <project-id> \
   --default-location <location> \
   --no-input
@@ -43,18 +43,19 @@ e2ectl config list
 Each profile shows its key and token (masked) and what `myaccount configure` and `tir configure`
 saved: the MyAccount Context and TIR Context columns, or `myaccount` and `tir` in `--json`. In the
 config file they are the `myaccount` (`project_id`, `location`) and `tir` (`account_id`,
-`project_id`, `location`) blocks of each profile.
+`project_id`, `location`) blocks of each profile. In `--json`, `is_default` marks the default
+profile.
 
 ### Choose The Default Saved Profile
 
 ```bash
-e2ectl config set-default --alias <profile-alias>
+e2ectl config set-default <profile>
 ```
 
 ### Remove A Saved Profile
 
 ```bash
-e2ectl config remove --alias <profile-alias>
+e2ectl config remove <profile>
 ```
 
 ### Which Value Wins
@@ -97,7 +98,7 @@ Import a file and overwrite an existing profile without another prompt:
 ```bash
 e2ectl config import \
   --file ~/Downloads/myaccount-config.json \
-  --default <profile-alias> \
+  --default <profile> \
   --force \
   --no-input
 ```

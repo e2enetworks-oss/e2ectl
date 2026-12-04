@@ -199,7 +199,7 @@ describe('config import process flow', () => {
       expect(result.exitCode).toBe(3);
       expect(result.stdout).toBe('');
       expect(result.stderr).toBe(
-        'Error: Imported credentials for alias "prod" are invalid.\n\nDetails:\n- MyAccount API request failed: Authentication credentials were not provided.\n\nNext step: Verify the API key and auth token for that alias, then re-import the credentials.\n'
+        'Error: Imported credentials for profile "prod" are invalid.\n\nDetails:\n- MyAccount API request failed: Authentication credentials were not provided.\n\nNext step: Verify the API key and auth token for that profile, then re-import the credentials.\n'
       );
       await expect(tempHome.readConfig()).resolves.toEqual({
         profiles: {}

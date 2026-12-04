@@ -154,7 +154,7 @@ describe('config commands', () => {
             alias: 'prod',
             api_key: '****3456',
             auth_token: '****4321',
-            isDefault: true,
+            is_default: true,
             myaccount: { location: 'Delhi', project_id: '12345' },
             tir: null
           },
@@ -162,7 +162,7 @@ describe('config commands', () => {
             alias: 'staging',
             api_key: '****9999',
             auth_token: '****8888',
-            isDefault: false,
+            is_default: false,
             myaccount: null,
             tir: null
           }
@@ -192,7 +192,6 @@ describe('config commands', () => {
       '--json',
       'config',
       'set-default',
-      '--alias',
       'staging'
     ]);
 
@@ -205,7 +204,7 @@ describe('config commands', () => {
             alias: 'prod',
             api_key: '****3456',
             auth_token: '****4321',
-            isDefault: false,
+            is_default: false,
             myaccount: { location: 'Delhi', project_id: '12345' },
             tir: null
           },
@@ -213,7 +212,7 @@ describe('config commands', () => {
             alias: 'staging',
             api_key: '****9999',
             auth_token: '****8888',
-            isDefault: true,
+            is_default: true,
             myaccount: { location: 'Chennai', project_id: '67890' },
             tir: null
           }
@@ -238,7 +237,6 @@ describe('config commands', () => {
       '--json',
       'config',
       'remove',
-      '--alias',
       'prod'
     ]);
 
@@ -305,7 +303,7 @@ describe('config commands', () => {
       myaccount: { location: 'Delhi', project_id: '98765' }
     });
     expect(stdout.buffer).toContain('Imported 2 profiles');
-    expect(stdout.buffer).toContain('Saved aliases: prod, staging.');
+    expect(stdout.buffer).toContain('Saved profiles: prod, staging.');
     expect(stdout.buffer).toContain('Saved MyAccount project ID "98765"');
     expect(stdout.buffer).toContain('Saved MyAccount location "Delhi"');
     expect(stdout.buffer).toContain('Set "prod" as the default profile.');
@@ -366,7 +364,7 @@ describe('config commands', () => {
             alias: 'prod',
             api_key: '****prod',
             auth_token: '****prod',
-            isDefault: true,
+            is_default: true,
             myaccount: { location: 'Delhi', project_id: '98765' },
             tir: null
           }
@@ -516,7 +514,7 @@ describe('config commands', () => {
     });
   });
 
-  it('leaves the saved config unchanged when the requested default alias is blank', async () => {
+  it('leaves the saved config unchanged when the requested default profile is blank', async () => {
     const { runtime, store } = createRuntimeFixture();
     const program = createProgram(runtime);
     const filePath = await createImportFile({
@@ -545,7 +543,7 @@ describe('config commands', () => {
         '   ',
         '--no-input'
       ])
-    ).rejects.toThrow(/Default alias cannot be empty/i);
+    ).rejects.toThrow(/Default profile cannot be empty/i);
 
     await expect(store.read()).resolves.toEqual(initialConfig);
   });

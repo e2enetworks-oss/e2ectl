@@ -172,7 +172,7 @@ describe('config formatter', () => {
     );
 
     expect(output).toContain('Imported 1 profile from "/tmp/creds.json".');
-    expect(output).toContain('Saved aliases: prod.');
+    expect(output).toContain('Saved profiles: prod.');
     expect(output).toContain('Set "prod" as the default profile.');
     expect(output).toContain('Saved MyAccount project ID "42"');
     expect(output).toContain('Saved MyAccount location "Delhi"');
@@ -343,7 +343,7 @@ describe('config formatter', () => {
         '      "alias": "prod",\n' +
         '      "api_key": "****-key",\n' +
         '      "auth_token": "****oken",\n' +
-        '      "isDefault": true,\n' +
+        '      "is_default": true,\n' +
         '      "myaccount": null,\n' +
         '      "tir": null\n' +
         '    }\n' +

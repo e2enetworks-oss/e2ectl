@@ -74,11 +74,11 @@ describe('import-file parser', () => {
 
   it('rejects malformed top-level values', () => {
     expect(() => parseImportedProfiles(JSON.stringify(['prod']))).toThrow(
-      /JSON object keyed by alias/i
+      /JSON object keyed by profile name/i
     );
   });
 
-  it('rejects blank alias keys after trimming whitespace', () => {
+  it('rejects blank profile names after trimming whitespace', () => {
     expect(() =>
       parseImportedProfiles(
         JSON.stringify({
@@ -88,7 +88,7 @@ describe('import-file parser', () => {
           }
         })
       )
-    ).toThrow(/empty alias key/i);
+    ).toThrow(/empty profile name/i);
   });
 
   it('rejects aliases without required secrets', () => {
@@ -140,7 +140,7 @@ describe('import-file parser', () => {
 
   it('rejects empty import files after parsing', () => {
     expect(() => parseImportedProfiles('{}')).toThrow(
-      /does not contain any aliases/i
+      /does not contain any profiles/i
     );
   });
 
@@ -192,7 +192,7 @@ describe('import-file parser', () => {
     ).toThrow(/missing api_auth_token/i);
   });
 
-  it('rejects duplicate aliases after trimming whitespace', () => {
+  it('rejects duplicate profile names after trimming whitespace', () => {
     expect(() =>
       parseImportedProfiles(
         JSON.stringify({
@@ -206,6 +206,6 @@ describe('import-file parser', () => {
           }
         })
       )
-    ).toThrow(/duplicate alias "prod"/i);
+    ).toThrow(/duplicate profile "prod"/i);
   });
 });

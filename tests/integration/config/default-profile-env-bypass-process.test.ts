@@ -4,8 +4,8 @@ import { runBuiltCli } from '../../helpers/process.js';
 import { startTestHttpServer } from '../../helpers/http-server.js';
 import { createTempHome } from '../../helpers/temp-home.js';
 
-describe('stale default alias env bypass process flow', () => {
-  it('uses env auth and context when the saved default alias is missing', async () => {
+describe('stale default profile env bypass process flow', () => {
+  it('uses env auth and context when the saved default profile is missing', async () => {
     const server = await startTestHttpServer({
       'GET /myaccount/api/v1/nodes/': () => ({
         body: {
