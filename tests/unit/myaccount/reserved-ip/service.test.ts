@@ -433,7 +433,7 @@ describe('ReservedIpService', () => {
       vm_id: 100157
     });
     expect(result).toEqual({
-      action: 'reserve-node',
+      action: 'reserve',
       ip_address: '164.52.198.55',
       message: 'IP reserved successfully.',
       node_id: 101,
@@ -526,7 +526,7 @@ describe('ReservedIpService', () => {
 
     await expect(
       service.reservePublicIp({ profile: 'prod', nodeId: '101' })
-    ).resolves.toMatchObject({ action: 'reserve-node', node_id: 101 });
+    ).resolves.toMatchObject({ action: 'reserve', node_id: 101 });
   });
 
   it('reserves an external load balancer public IP through --lb-id', async () => {
@@ -567,7 +567,7 @@ describe('ReservedIpService', () => {
       vm_id: 1001
     });
     expect(result).toEqual({
-      action: 'reserve-lb',
+      action: 'reserve',
       ip_address: '203.0.113.20',
       lb_id: 10,
       lb_name: 'web-lb',
@@ -633,7 +633,7 @@ describe('ReservedIpService', () => {
       vm_id: 100157
     });
     expect(result).toEqual({
-      action: 'attach-node',
+      action: 'attach',
       message: 'IP assigned successfully.',
       node_id: 101,
       reserved_ip: {
@@ -693,7 +693,7 @@ describe('ReservedIpService', () => {
       vm_id: 100157
     });
     expect(result).toEqual({
-      action: 'detach-node',
+      action: 'detach',
       message: 'IP detached successfully.',
       node_id: 101,
       reserved_ip: {

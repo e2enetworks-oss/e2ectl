@@ -52,7 +52,7 @@ describe('node image create against a fake MyAccount API', () => {
       expect(result.stderr).toBe('');
       expect(result.stdout).toBe(
         `${stableStringify({
-          action: 'save-image',
+          action: 'image-create',
           image_name: 'node-a-image',
           node_id: 101,
           result: {

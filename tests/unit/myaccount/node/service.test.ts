@@ -473,7 +473,7 @@ describe('NodeService', () => {
 
     expect(saveNodeImage).toHaveBeenCalledWith('101', 'node-a-image');
     expect(result).toEqual({
-      action: 'save-image',
+      action: 'image-create',
       image_name: 'node-a-image',
       node_id: 101,
       result: {
@@ -1260,7 +1260,7 @@ describe('NodeService', () => {
       osversion: '24.04'
     });
     expect(result).toEqual({
-      action: 'catalog-plans',
+      action: 'plan-list',
       items: [
         {
           available_inventory: true,

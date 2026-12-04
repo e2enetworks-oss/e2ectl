@@ -89,7 +89,7 @@ export interface ReservedIpDeleteCommandResult {
 }
 
 export interface ReservedIpNodeActionCommandResult {
-  action: 'attach-node' | 'detach-node';
+  action: 'attach' | 'detach';
   message: string;
   node_id: number;
   reserved_ip: {
@@ -101,7 +101,7 @@ export interface ReservedIpNodeActionCommandResult {
 }
 
 export interface ReservedIpReserveNodeCommandResult {
-  action: 'reserve-node';
+  action: 'reserve';
   ip_address: string;
   message: string;
   node_id: number;
@@ -109,7 +109,7 @@ export interface ReservedIpReserveNodeCommandResult {
 }
 
 export interface ReservedIpReserveLoadBalancerCommandResult {
-  action: 'reserve-lb';
+  action: 'reserve';
   ip_address: string;
   lb_id: number;
   lb_name: string;
@@ -173,11 +173,7 @@ export class ReservedIpService {
       }
     );
 
-    return summarizeReservedIpNodeAction(
-      'attach-node',
-      normalizedNodeId,
-      result
-    );
+    return summarizeReservedIpNodeAction('attach', normalizedNodeId, result);
   }
 
   async createReservedIp(
@@ -265,11 +261,7 @@ export class ReservedIpService {
       }
     );
 
-    return summarizeReservedIpNodeAction(
-      'detach-node',
-      normalizedNodeId,
-      result
-    );
+    return summarizeReservedIpNodeAction('detach', normalizedNodeId, result);
   }
 
   // `reserved-ip reserve` takes exactly one of --node-id or --lb-id.
@@ -318,7 +310,7 @@ export class ReservedIpService {
       .reserveNodePublicIp(publicIp, { type: 'live-reserve', vm_id: vmId });
 
     return {
-      action: 'reserve-lb',
+      action: 'reserve',
       ip_address: result.ip_address,
       lb_id: normalizedLbId,
       lb_name: lb.appliance_name,
@@ -344,7 +336,7 @@ export class ReservedIpService {
     });
 
     return {
-      action: 'reserve-node',
+      action: 'reserve',
       ip_address: result.ip_address,
       message: result.message,
       node_id: normalizedNodeId,
@@ -399,7 +391,7 @@ export class ReservedIpService {
 }
 
 function summarizeReservedIpNodeAction(
-  action: 'attach-node' | 'detach-node',
+  action: 'attach' | 'detach',
   nodeId: number,
   result: ReservedIpNodeActionResult
 ): ReservedIpNodeActionCommandResult {

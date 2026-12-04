@@ -818,7 +818,7 @@ async function reserveIpStep(
     context.lbEnv
   );
 
-  if (result.action !== 'reserve-lb') {
+  if (result.action !== 'reserve' || result.lb_id !== lbId) {
     throw new Error('Expected reserve IP to succeed.');
   }
 }

@@ -126,7 +126,7 @@ describe('node plan list against a fake MyAccount API', () => {
       expect(result.stderr).toBe('');
       expect(result.stdout).toBe(
         `${stableStringify({
-          action: 'catalog-plans',
+          action: 'plan-list',
           items: [
             {
               available_inventory: true,
@@ -405,7 +405,7 @@ describe('node plan list against a fake MyAccount API', () => {
       expect(result.stderr).toBe('');
       expect(result.stdout).toBe(
         `${stableStringify({
-          action: 'catalog-plans',
+          action: 'plan-list',
           items: [],
           query: {
             billing_type: 'all',

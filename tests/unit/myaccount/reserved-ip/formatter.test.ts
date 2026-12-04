@@ -100,10 +100,10 @@ describe('reserved-ip formatter', () => {
     expect(output).toContain('Floating Attached Nodes: none');
   });
 
-  it('renders addon attach output in human mode and reserve-node output in deterministic json mode', () => {
+  it('renders addon attach output in human mode and reserve --node-id output in deterministic json mode', () => {
     const humanOutput = renderReservedIpResult(
       {
-        action: 'attach-node',
+        action: 'attach',
         message: 'IP assigned successfully.',
         node_id: 101,
         reserved_ip: {
@@ -117,7 +117,7 @@ describe('reserved-ip formatter', () => {
     );
     const jsonOutput = renderReservedIpResult(
       {
-        action: 'reserve-node',
+        action: 'reserve',
         ip_address: '164.52.198.55',
         message: 'IP reserved successfully.',
         node_id: 101,
@@ -131,7 +131,7 @@ describe('reserved-ip formatter', () => {
     );
     expect(jsonOutput).toBe(
       `${stableStringify({
-        action: 'reserve-node',
+        action: 'reserve',
         ip_address: '164.52.198.55',
         message: 'IP reserved successfully.',
         node_id: 101,
@@ -140,10 +140,10 @@ describe('reserved-ip formatter', () => {
     );
   });
 
-  it('renders reserve-node output for humans', () => {
+  it('renders reserve --node-id output for humans', () => {
     const output = renderReservedIpResult(
       {
-        action: 'reserve-node',
+        action: 'reserve',
         ip_address: '164.52.198.55',
         message: 'IP reserved successfully.',
         node_id: 101,
@@ -162,7 +162,7 @@ describe('reserved-ip formatter', () => {
   it('renders attach, detach, get, and reserve output with fallback placeholders', () => {
     const attachOutput = renderReservedIpResult(
       {
-        action: 'attach-node',
+        action: 'attach',
         message: 'IP assigned successfully.',
         node_id: 101,
         reserved_ip: {
@@ -176,7 +176,7 @@ describe('reserved-ip formatter', () => {
     );
     const detachOutput = renderReservedIpResult(
       {
-        action: 'detach-node',
+        action: 'detach',
         message: 'IP detached successfully.',
         node_id: 101,
         reserved_ip: {
@@ -203,7 +203,7 @@ describe('reserved-ip formatter', () => {
     );
     const reserveOutput = renderReservedIpResult(
       {
-        action: 'reserve-node',
+        action: 'reserve',
         ip_address: '164.52.198.55',
         message: 'IP reserved successfully.',
         node_id: 101,
@@ -223,10 +223,10 @@ describe('reserved-ip formatter', () => {
     expect(reserveOutput).toContain('Status: --');
   });
 
-  it('renders attach-node output in deterministic json mode', () => {
+  it('renders attach output in deterministic json mode', () => {
     const output = renderReservedIpResult(
       {
-        action: 'attach-node',
+        action: 'attach',
         message: 'IP assigned successfully.',
         node_id: 101,
         reserved_ip: {
@@ -241,7 +241,7 @@ describe('reserved-ip formatter', () => {
 
     expect(output).toBe(
       `${stableStringify({
-        action: 'attach-node',
+        action: 'attach',
         message: 'IP assigned successfully.',
         node_id: 101,
         reserved_ip: {
@@ -254,10 +254,10 @@ describe('reserved-ip formatter', () => {
     );
   });
 
-  it('renders detach-node results for humans and deterministic json output', () => {
+  it('renders detach results for humans and deterministic json output', () => {
     const humanOutput = renderReservedIpResult(
       {
-        action: 'detach-node',
+        action: 'detach',
         message: 'IP detached successfully.',
         node_id: 101,
         reserved_ip: {
@@ -271,7 +271,7 @@ describe('reserved-ip formatter', () => {
     );
     const jsonOutput = renderReservedIpResult(
       {
-        action: 'detach-node',
+        action: 'detach',
         message: 'IP detached successfully.',
         node_id: 101,
         reserved_ip: {
@@ -290,7 +290,7 @@ describe('reserved-ip formatter', () => {
     expect(humanOutput).toContain('Attached VM: --');
     expect(jsonOutput).toBe(
       `${stableStringify({
-        action: 'detach-node',
+        action: 'detach',
         message: 'IP detached successfully.',
         node_id: 101,
         reserved_ip: {

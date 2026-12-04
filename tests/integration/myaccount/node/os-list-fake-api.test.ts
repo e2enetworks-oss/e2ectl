@@ -71,7 +71,7 @@ describe('node os list against a fake MyAccount API', () => {
       expect(result.stderr).toBe('');
       expect(result.stdout).toBe(
         `${stableStringify({
-          action: 'catalog-os',
+          action: 'os-list',
           entries: [
             {
               category: 'Gpu',

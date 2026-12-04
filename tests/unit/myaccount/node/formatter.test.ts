@@ -282,10 +282,10 @@ describe('node formatter', () => {
     expect(table).not.toContain('Software Version');
   });
 
-  it('renders populated catalog-os guidance for humans', () => {
+  it('renders populated os list guidance for humans', () => {
     const output = renderNodeResult(
       {
-        action: 'catalog-os',
+        action: 'os-list',
         entries: [
           {
             category: 'Ubuntu',
@@ -517,7 +517,7 @@ describe('node formatter', () => {
   it('renders discovery-first plan guidance with hourly and committed examples', () => {
     const output = renderNodeResult(
       {
-        action: 'catalog-plans',
+        action: 'plan-list',
         items: [
           {
             available_inventory: true,
@@ -586,7 +586,7 @@ describe('node formatter', () => {
   it('uses the same committed-capable sample row for hourly and committed examples', () => {
     const output = renderNodeResult(
       {
-        action: 'catalog-plans',
+        action: 'plan-list',
         items: [
           {
             available_inventory: true,
@@ -659,7 +659,7 @@ describe('node formatter', () => {
   it('handles empty committed options cleanly when requested', () => {
     const output = renderNodeResult(
       {
-        action: 'catalog-plans',
+        action: 'plan-list',
         items: [
           {
             available_inventory: true,
@@ -771,7 +771,7 @@ describe('node formatter', () => {
   it('shows E1 create examples with disk guidance and the default storage example', () => {
     const output = renderNodeResult(
       {
-        action: 'catalog-plans',
+        action: 'plan-list',
         items: [
           {
             available_inventory: true,
@@ -827,7 +827,7 @@ describe('node formatter', () => {
   it('renders a family-specific no-match message when the family filter excludes all configs', () => {
     const output = renderNodeResult(
       {
-        action: 'catalog-plans',
+        action: 'plan-list',
         items: [],
         query: {
           billing_type: 'all',
@@ -859,7 +859,7 @@ describe('node formatter', () => {
   it('renders the committed-family empty state when the family exists but has no committed options', () => {
     const output = renderNodeResult(
       {
-        action: 'catalog-plans',
+        action: 'plan-list',
         items: [],
         query: {
           billing_type: 'committed',
@@ -889,7 +889,7 @@ describe('node formatter', () => {
   it('derives and sorts available families from items when summary is omitted', () => {
     const output = renderNodeResult(
       {
-        action: 'catalog-plans',
+        action: 'plan-list',
         items: [
           {
             available_inventory: true,
@@ -976,7 +976,7 @@ describe('node formatter', () => {
   it('renders explicit and fallback empty catalog messages', () => {
     const noCommittedOutput = renderNodeResult(
       {
-        action: 'catalog-plans',
+        action: 'plan-list',
         items: [],
         query: {
           billing_type: 'committed',
@@ -995,7 +995,7 @@ describe('node formatter', () => {
 
     const noPlansOutput = renderNodeResult(
       {
-        action: 'catalog-plans',
+        action: 'plan-list',
         items: [],
         query: {
           billing_type: 'hourly',
@@ -1014,7 +1014,7 @@ describe('node formatter', () => {
 
     const fallbackFamilyOutput = renderNodeResult(
       {
-        action: 'catalog-plans',
+        action: 'plan-list',
         items: [],
         query: {
           billing_type: 'hourly',
@@ -1030,7 +1030,7 @@ describe('node formatter', () => {
 
     const fallbackCommittedOutput = renderNodeResult(
       {
-        action: 'catalog-plans',
+        action: 'plan-list',
         items: [],
         query: {
           billing_type: 'committed',
@@ -1056,7 +1056,7 @@ describe('node formatter', () => {
 
     const fallbackHourlyOutput = renderNodeResult(
       {
-        action: 'catalog-plans',
+        action: 'plan-list',
         items: [],
         query: {
           billing_type: 'hourly',
@@ -1377,7 +1377,7 @@ describe('node formatter', () => {
   it('renders grouped deterministic json for node plan list', () => {
     const output = renderNodeResult(
       {
-        action: 'catalog-plans',
+        action: 'plan-list',
         items: [
           {
             available_inventory: true,
@@ -1423,7 +1423,7 @@ describe('node formatter', () => {
     expect(output).toBe(
       JSON.stringify(
         {
-          action: 'catalog-plans',
+          action: 'plan-list',
           items: [
             {
               available_inventory: true,
@@ -1469,10 +1469,10 @@ describe('node formatter', () => {
     );
   });
 
-  it('renders the empty catalog-os branch clearly', () => {
+  it('renders the empty os list branch clearly', () => {
     const output = renderNodeResult(
       {
-        action: 'catalog-os',
+        action: 'os-list',
         entries: []
       },
       false
@@ -1481,10 +1481,10 @@ describe('node formatter', () => {
     expect(output).toBe('No OS catalog rows found.\n');
   });
 
-  it('renders the no-family-match catalog-plans branch clearly', () => {
+  it('renders the no-family-match plan list branch clearly', () => {
     const output = renderNodeResult(
       {
-        action: 'catalog-plans',
+        action: 'plan-list',
         items: [],
         query: {
           billing_type: 'hourly',
@@ -1606,7 +1606,7 @@ describe('node formatter', () => {
   it('renders image create output for humans', () => {
     const output = renderNodeResult(
       {
-        action: 'save-image',
+        action: 'image-create',
         image_name: 'node-a-image',
         node_id: 101,
         result: {

@@ -51,7 +51,7 @@ interface ReservedIpCreateJson {
 }
 
 interface ReservedIpReserveNodeJson {
-  action: 'reserve-node';
+  action: 'reserve';
   ip_address: string;
 }
 
@@ -185,7 +185,7 @@ interface NodePublicIpDetachJson {
 }
 
 interface NodeSaveImageJson {
-  action: 'save-image';
+  action: 'image-create';
   image_name: string;
   node_id: number;
   result: {
@@ -889,7 +889,7 @@ export async function runNodeLifecycleActionSteps(
     '';
 
   if (
-    saveImage.action !== 'save-image' ||
+    saveImage.action !== 'image-create' ||
     saveImage.node_id !== options.nodeId
   ) {
     throw new Error('Expected node image create to target the created node.');
@@ -1240,7 +1240,7 @@ interface ImageListJson {
   items: Array<{ image_id: string; image_name: string | null }>;
 }
 
-// E2E's save-image reply carries no image id: the image shows up in the
+// E2E's image create reply carries no image id: the image shows up in the
 // list a little later, under the given name plus a time stamp. Without this
 // lookup the cleanup never deletes the saved image.
 async function findSavedImageId(

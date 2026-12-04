@@ -164,7 +164,7 @@ Expanded destructive proof surface:
 - node power-on
 - node image create
 - node upgrade
-- reserved-ip create/get/attach/detach/delete/reserve-node
+- reserved-ip create/get/attach/detach/delete/reserve
 - volume create/get/delete
 - vpc create/get/delete
 - ssh-key create/get/delete

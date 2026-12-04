@@ -59,7 +59,7 @@ function formatReservedIpAttachmentTable(
 
 function renderReservedIpHuman(result: ReservedIpCommandResult): string {
   switch (result.action) {
-    case 'attach-node':
+    case 'attach':
       return renderReservedIpNodeActionHuman(result);
     case 'create':
       return renderReservedIpCreateHuman(result);
@@ -67,7 +67,7 @@ function renderReservedIpHuman(result: ReservedIpCommandResult): string {
       return result.cancelled
         ? 'Deletion cancelled.\n'
         : `Deleted reserved IP ${result.ip_address}.\nMessage: ${result.message ?? ''}\n`;
-    case 'detach-node':
+    case 'detach':
       return renderReservedIpNodeActionHuman(result);
     case 'get':
       return renderReservedIpGetHuman(result);
@@ -75,15 +75,11 @@ function renderReservedIpHuman(result: ReservedIpCommandResult): string {
       return result.items.length === 0
         ? 'No reserved IPs found.\n'
         : `${formatReservedIpListTable(result.items)}\n`;
-    case 'reserve-lb':
+    case 'reserve':
       return (
-        `Reserved current public IP ${result.ip_address} from load balancer ${result.lb_id} (${result.lb_name}).\n` +
-        `Status: ${result.status ?? '--'}\n` +
-        `Message: ${result.message}\n`
-      );
-    case 'reserve-node':
-      return (
-        `Reserved current public IP ${result.ip_address} from node ${result.node_id}.\n` +
+        ('lb_id' in result
+          ? `Reserved current public IP ${result.ip_address} from load balancer ${result.lb_id} (${result.lb_name}).\n`
+          : `Reserved current public IP ${result.ip_address} from node ${result.node_id}.\n`) +
         `Status: ${result.status ?? '--'}\n` +
         `Message: ${result.message}\n`
       );
@@ -94,7 +90,7 @@ function renderReservedIpHuman(result: ReservedIpCommandResult): string {
 function renderReservedIpNodeActionHuman(
   result: ReservedIpNodeActionCommandResult
 ): string {
-  const attached = result.action === 'attach-node';
+  const attached = result.action === 'attach';
   const verb = attached ? 'Attached' : 'Detached';
   const preposition = attached ? 'to' : 'from';
 
@@ -145,9 +141,9 @@ function renderReservedIpJson(result: ReservedIpCommandResult): string {
 
 function normalizeReservedIpJson(result: ReservedIpCommandResult): JsonValue {
   switch (result.action) {
-    case 'attach-node':
+    case 'attach':
       return {
-        action: 'attach-node',
+        action: 'attach',
         message: result.message,
         node_id: result.node_id,
         reserved_ip: normalizeReservedIpActionJson(result.reserved_ip)
@@ -171,9 +167,9 @@ function normalizeReservedIpJson(result: ReservedIpCommandResult): JsonValue {
             ip_address: result.ip_address,
             message: result.message ?? ''
           };
-    case 'detach-node':
+    case 'detach':
       return {
-        action: 'detach-node',
+        action: 'detach',
         message: result.message,
         node_id: result.node_id,
         reserved_ip: normalizeReservedIpActionJson(result.reserved_ip)
@@ -190,23 +186,23 @@ function normalizeReservedIpJson(result: ReservedIpCommandResult): JsonValue {
           normalizeReservedIpItemJson(item)
         )
       };
-    case 'reserve-lb':
-      return {
-        action: 'reserve-lb',
-        ip_address: result.ip_address,
-        lb_id: result.lb_id,
-        lb_name: result.lb_name,
-        message: result.message,
-        status: result.status
-      };
-    case 'reserve-node':
-      return {
-        action: 'reserve-node',
-        ip_address: result.ip_address,
-        message: result.message,
-        node_id: result.node_id,
-        status: result.status
-      };
+    case 'reserve':
+      return 'lb_id' in result
+        ? {
+            action: 'reserve',
+            ip_address: result.ip_address,
+            lb_id: result.lb_id,
+            lb_name: result.lb_name,
+            message: result.message,
+            status: result.status
+          }
+        : {
+            action: 'reserve',
+            ip_address: result.ip_address,
+            message: result.message,
+            node_id: result.node_id,
+            status: result.status
+          };
   }
 }
 

@@ -185,7 +185,7 @@ describeManual('manual read-only built CLI checks', () => {
         'list'
       ]);
 
-      expect(osCatalog.action).toBe('catalog-os');
+      expect(osCatalog.action).toBe('os-list');
       expect(osCatalog.entries.length).toBeGreaterThan(0);
 
       const entry = osCatalog.entries[0];
@@ -207,7 +207,7 @@ describeManual('manual read-only built CLI checks', () => {
         entry!.os_version
       ]);
 
-      expect(plans.action).toBe('catalog-plans');
+      expect(plans.action).toBe('plan-list');
       expect(Array.isArray(plans.items)).toBe(true);
 
       const nodeList = await runJsonCommand<NodeListJson>([

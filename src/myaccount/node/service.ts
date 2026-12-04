@@ -209,12 +209,12 @@ export type NodeUpgradeCommandResult =
   NodeUpgradeCancelledCommandResult | NodeUpgradeCompletedCommandResult;
 
 export interface NodeCatalogOsCommandResult {
-  action: 'catalog-os';
+  action: 'os-list';
   entries: NodeCatalogOsEntry[];
 }
 
 export interface NodeCatalogPlansCommandResult {
-  action: 'catalog-plans';
+  action: 'plan-list';
   items: NodeCatalogPlanItem[];
   query: NodeCatalogPlansQuery;
   summary?: NodeCatalogPlansSummary;
@@ -257,7 +257,7 @@ export interface NodeProtectionCommandResult {
 }
 
 export interface NodeSaveImageCommandResult {
-  action: 'save-image';
+  action: 'image-create';
   image_name: string;
   node_id: number;
   result: NodeActionStatusSummary;
@@ -380,7 +380,7 @@ export type NodeSnapshotCommandResult =
       snapshot_id: string;
     }
   | {
-      action: 'snapshot-save-image';
+      action: 'image-create';
       image_name: string;
       message: string;
       node_id: number;
@@ -806,7 +806,7 @@ export class NodeService {
     const client = await this.createNodeClient(options);
 
     return {
-      action: 'catalog-os',
+      action: 'os-list',
       entries: summarizeNodeCatalogOs(await client.listNodeCatalogOs())
     };
   }
@@ -822,7 +822,7 @@ export class NodeService {
     const items = normalizeNodeCatalogPlanItems(plans, billingType, filters);
 
     return {
-      action: 'catalog-plans',
+      action: 'plan-list',
       items,
       query: {
         billing_type: billingType,
@@ -1002,7 +1002,7 @@ export class NodeService {
     );
 
     return {
-      action: 'snapshot-save-image',
+      action: 'image-create',
       image_name: name,
       message: result.message,
       node_id: normalizedNodeId,
@@ -1069,7 +1069,7 @@ export class NodeService {
     );
 
     return {
-      action: 'save-image',
+      action: 'image-create',
       image_name: imageName,
       node_id: normalizedNodeId,
       result: summarizeNodeAction(result)

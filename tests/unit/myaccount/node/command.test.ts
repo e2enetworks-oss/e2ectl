@@ -1149,7 +1149,7 @@ describe('node commands', () => {
 
     expect(stdout.buffer).toBe(
       toJsonOutput({
-        action: 'catalog-os',
+        action: 'os-list',
         entries: [
           {
             category: 'Ubuntu',
@@ -1197,7 +1197,7 @@ describe('node commands', () => {
     });
     expect(stdout.buffer).toBe(
       toJsonOutput({
-        action: 'catalog-plans',
+        action: 'plan-list',
         items: [
           {
             available_inventory: true,
@@ -1307,7 +1307,7 @@ describe('node commands', () => {
     });
     expect(stdout.buffer).toBe(
       toJsonOutput({
-        action: 'catalog-plans',
+        action: 'plan-list',
         items: [],
         query: {
           billing_type: 'all',
@@ -1513,7 +1513,7 @@ describe('node commands', () => {
     expect(nodeStub.saveNodeImage).toHaveBeenCalledWith('101', 'node-a-image');
     expect(stdout.buffer).toBe(
       toJsonOutput({
-        action: 'save-image',
+        action: 'image-create',
         image_name: 'node-a-image',
         node_id: 101,
         result: {

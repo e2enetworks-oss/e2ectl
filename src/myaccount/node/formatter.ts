@@ -39,7 +39,7 @@ export function renderNodeSnapshotResult(
     return renderJson(result);
   }
 
-  if (result.action !== 'snapshot-save-image') {
+  if (result.action !== 'image-create') {
     return formatSnapshotResult('node', result.node_id, result);
   }
 
@@ -318,9 +318,9 @@ function renderNodeHuman(result: NodeCommandResult): string {
   }
 
   switch (result.action) {
-    case 'catalog-os':
+    case 'os-list':
       return formatNodeCatalogOsResult(result);
-    case 'catalog-plans':
+    case 'plan-list':
       return formatNodeCatalogPlansResult(result);
     case 'create':
       return (
@@ -347,7 +347,7 @@ function renderNodeHuman(result: NodeCommandResult): string {
         : `${formatNodesTable(sortNodeSummariesById(result.nodes))}\n`;
     case 'public-ip-detach':
       return formatNodePublicIpDetachResult(result);
-    case 'save-image':
+    case 'image-create':
       return (
         [
           `Requested save image for node ${result.node_id} as ${result.image_name}.`
@@ -444,7 +444,7 @@ function renderNodeAttachmentHuman(
 }
 
 function formatNodeCatalogOsResult(
-  result: Extract<NodeCommandResult, { action: 'catalog-os' }>
+  result: Extract<NodeCommandResult, { action: 'os-list' }>
 ): string {
   const entries = result.entries;
   if (entries.length === 0) {
@@ -458,7 +458,7 @@ function formatNodeCatalogOsResult(
 }
 
 function formatNodeCatalogPlansResult(
-  result: Extract<NodeCommandResult, { action: 'catalog-plans' }>
+  result: Extract<NodeCommandResult, { action: 'plan-list' }>
 ): string {
   const filterSummary = formatNodeCatalogFilterSummary(result.query);
   const familySummary = formatNodeCatalogFamiliesSummary(
@@ -523,12 +523,12 @@ function renderNodeJson(result: NodeCommandResult): string {
   }
 
   switch (result.action) {
-    case 'catalog-os':
+    case 'os-list':
       return renderJson({
-        action: 'catalog-os',
+        action: 'os-list',
         entries: result.entries
       });
-    case 'catalog-plans':
+    case 'plan-list':
       return renderNodeCatalogPlansJson(result);
     case 'create':
       return renderNodeCreateJson(result);
@@ -548,9 +548,9 @@ function renderNodeJson(result: NodeCommandResult): string {
       });
     case 'public-ip-detach':
       return renderNodePublicIpDetachJson(result);
-    case 'save-image':
+    case 'image-create':
       return renderJson({
-        action: 'save-image',
+        action: 'image-create',
         image_name: result.image_name,
         node_id: result.node_id,
         result: normalizeNodeActionJson(result.result)
@@ -650,10 +650,10 @@ function renderNodeAttachmentJson(result: NodeAttachmentCommandResult): string {
 }
 
 function renderNodeCatalogPlansJson(
-  result: Extract<NodeCommandResult, { action: 'catalog-plans' }>
+  result: Extract<NodeCommandResult, { action: 'plan-list' }>
 ): string {
   return renderJson({
-    action: 'catalog-plans',
+    action: 'plan-list',
     items: result.items.map((item) => ({
       available_inventory: item.available_inventory,
       committed_options: item.committed_options.map((option) => ({
@@ -953,7 +953,7 @@ function formatNodeCatalogFamiliesSummary(
 }
 
 function formatNodeCatalogEmptyMessage(
-  result: Extract<NodeCommandResult, { action: 'catalog-plans' }>
+  result: Extract<NodeCommandResult, { action: 'plan-list' }>
 ): string {
   const emptyReason = result.summary?.empty_reason;
 

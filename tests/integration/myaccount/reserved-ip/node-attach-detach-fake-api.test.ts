@@ -64,7 +64,7 @@ describe('reserved-ip node attach/detach/reserve against a fake MyAccount API', 
       expect(result.stderr).toBe('');
       expect(result.stdout).toBe(
         `${stableStringify({
-          action: 'attach-node',
+          action: 'attach',
           message: 'IP assigned successfully.',
           node_id: 101,
           reserved_ip: {
@@ -144,7 +144,7 @@ describe('reserved-ip node attach/detach/reserve against a fake MyAccount API', 
       expect(result.stderr).toBe('');
       expect(result.stdout).toBe(
         `${stableStringify({
-          action: 'detach-node',
+          action: 'detach',
           message: 'IP detached successfully.',
           node_id: 101,
           reserved_ip: {
@@ -214,7 +214,7 @@ describe('reserved-ip node attach/detach/reserve against a fake MyAccount API', 
       expect(result.stderr).toBe('');
       expect(result.stdout).toBe(
         `${stableStringify({
-          action: 'reserve-node',
+          action: 'reserve',
           ip_address: '164.52.198.55',
           message: 'IP reserved successfully.',
           node_id: 101,

@@ -344,7 +344,7 @@ describe('reserved-ip commands', () => {
     );
     expect(stdout.buffer).toBe(
       `${stableStringify({
-        action: 'reserve-node',
+        action: 'reserve',
         ip_address: '164.52.198.55',
         message: 'IP reserved successfully.',
         node_id: 101,
@@ -353,7 +353,7 @@ describe('reserved-ip commands', () => {
     );
   });
 
-  it('passes reserve-node context overrides through credential resolution', async () => {
+  it('passes reserve --node-id context overrides through credential resolution', async () => {
     const { getNode, receivedCredentials, reservedIpStub, runtime } =
       createRuntimeFixture();
     await seedProfile(runtime);
@@ -418,7 +418,7 @@ describe('reserved-ip commands', () => {
     );
     expect(stdout.buffer).toBe(
       `${stableStringify({
-        action: 'attach-node',
+        action: 'attach',
         message: 'IP assigned successfully.',
         node_id: 101,
         reserved_ip: {
@@ -622,7 +622,7 @@ describe('reserved-ip commands', () => {
     );
     expect(stdout.buffer).toBe(
       `${stableStringify({
-        action: 'detach-node',
+        action: 'detach',
         message: 'IP detached successfully.',
         node_id: 101,
         reserved_ip: {

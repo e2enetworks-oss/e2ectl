@@ -689,7 +689,7 @@ describe('manual smoke step helpers', () => {
         }
       })
       .mockResolvedValueOnce({
-        action: 'save-image',
+        action: 'image-create',
         image_name: 'release-smoke-image',
         node_id: 101,
         result: {
@@ -779,7 +779,7 @@ describe('manual smoke step helpers', () => {
     expect(manifest.saved_image_id).toBe('img-455');
   });
 
-  it('looks up the saved image id when save-image does not return one, so cleanup can delete it', async () => {
+  it('looks up the saved image id when image create does not return one, so cleanup can delete it', async () => {
     const { context, manifest } = createFixture();
 
     waitForNodeReadinessMock
@@ -845,7 +845,7 @@ describe('manual smoke step helpers', () => {
         }
       })
       .mockResolvedValueOnce({
-        action: 'save-image',
+        action: 'image-create',
         image_name: 'release-smoke-image',
         node_id: 101,
         result: {
@@ -914,7 +914,7 @@ describe('manual smoke step helpers', () => {
     });
     runJsonCommandMock
       .mockResolvedValueOnce({
-        action: 'reserve-node',
+        action: 'reserve',
         ip_address: '203.0.113.21'
       })
       .mockResolvedValueOnce({})
