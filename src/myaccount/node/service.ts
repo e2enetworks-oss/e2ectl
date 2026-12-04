@@ -53,6 +53,7 @@ import type {
   NodeDetails,
   NodeListResult,
   NodeCommittedCreateStatus,
+  NodePostCommitBehavior,
   NodeUpgradeResult
 } from './types.js';
 import {
@@ -75,6 +76,7 @@ export interface NodeCreateOptions extends NodeContextOptions {
   image?: string;
   name: string;
   plan: string;
+  postCommitBehavior?: string;
   savedImageTemplateId?: string;
   sshKeyIds?: string[];
 }
@@ -151,7 +153,7 @@ export interface NodeListCommandResult {
 export interface NodeCreateBillingSummary {
   billing_type: NodeCreateBillingType;
   committed_plan_id?: number;
-  post_commit_behavior?: NodeCommittedCreateStatus;
+  post_commit_behavior?: NodePostCommitBehavior;
 }
 
 export interface NodeCreateCommandResult {
@@ -441,11 +443,14 @@ interface ResolvedSshKey {
 
 interface NormalizedNodeCreateBilling {
   billingType: NodeCreateBillingType;
-  committedPlanId: number | null;
+  committed: {
+    planId: number;
+    postCommitBehavior: NodePostCommitBehavior;
+  } | null;
 }
 
 interface NodeCreatePayloadInput {
-  committedPlanId: number | null;
+  committed: NormalizedNodeCreateBilling['committed'];
   disk: number | null;
   image: string;
   name: string;
@@ -457,7 +462,6 @@ const DEFAULT_NODE_CREATE_BILLING_TYPE: NodeCreateBillingType = 'hourly';
 // create --wait checks every 10 seconds for up to 20 minutes.
 const NODE_READY_POLL: PollOptions = { attempts: 120, intervalMs: 10_000 };
 const NODE_READY_STATUS = 'Running';
-const COMMITTED_NODE_CREATE_STATUS: NodeCommittedCreateStatus = 'auto_renew';
 
 export class NodeService {
   constructor(private readonly dependencies: NodeServiceDependencies) {}
@@ -600,13 +604,10 @@ export class NodeService {
   async createNode(
     options: NodeCreateOptions
   ): Promise<NodeCreateCommandResult> {
-    const billing = normalizeNodeCreateBilling(
-      options.billingType,
-      options.committedPlanId
-    );
+    const billing = normalizeNodeCreateBilling(options);
     const payloadInput = normalizeNodeCreatePayloadInput(
       options,
-      billing.committedPlanId
+      billing.committed
     );
     const sshKeyIds = options.sshKeyIds ?? [];
     const normalizedSshKeyIds =
@@ -1539,24 +1540,31 @@ function normalizeNodeCreateBillingType(
   );
 }
 
+// --post-commit-behavior only matters for committed billing; hourly
+// billing ignores it, as on the other products.
 function normalizeNodeCreateBilling(
-  billingType: string | undefined,
-  committedPlanId: string | undefined
+  options: NodeCreateOptions
 ): NormalizedNodeCreateBilling {
-  const normalizedBillingType = normalizeNodeCreateBillingType(billingType);
+  const billingType = normalizeNodeCreateBillingType(options.billingType);
+  const planId = normalizeCommittedPlanId(billingType, options.committedPlanId);
 
   return {
-    billingType: normalizedBillingType,
-    committedPlanId: normalizeCommittedPlanId(
-      normalizedBillingType,
-      committedPlanId
-    )
+    billingType,
+    committed:
+      planId === null
+        ? null
+        : {
+            planId,
+            postCommitBehavior: normalizePostCommitBehavior(
+              options.postCommitBehavior
+            )
+          }
   };
 }
 
 function normalizeNodeCreatePayloadInput(
   options: NodeCreateOptions,
-  committedPlanId: number | null
+  committed: NormalizedNodeCreateBilling['committed']
 ): NodeCreatePayloadInput {
   const plan = normalizeRequiredString(options.plan, 'Plan', '--plan');
   const disk = normalizeOptionalNodeDiskSize(options.disk);
@@ -1583,7 +1591,7 @@ function normalizeNodeCreatePayloadInput(
   assertNodeCreateDiskCompatibility(plan, disk);
 
   return {
-    committedPlanId,
+    committed,
     disk,
     image,
     ...(savedImageTemplateId !== undefined ? { savedImageTemplateId } : {}),
@@ -1760,11 +1768,11 @@ function buildNodeCreatePayload(
 ): NodeCreateRequest {
   const isSavedImage = input.savedImageTemplateId !== undefined;
   const baseRequest = buildDefaultNodeCreateRequest({
-    ...(input.committedPlanId === null
+    ...(input.committed === null
       ? {}
       : {
-          cn_id: input.committedPlanId,
-          cn_status: COMMITTED_NODE_CREATE_STATUS
+          cn_id: input.committed.planId,
+          cn_status: toApiPostCommitBehavior(input.committed.postCommitBehavior)
         }),
     image: input.image,
     name: input.name,
@@ -1860,13 +1868,35 @@ function summarizeNodeAction(
 function summarizeNodeCreateBilling(
   billing: NormalizedNodeCreateBilling
 ): NodeCreateBillingSummary {
-  return billing.committedPlanId === null
+  return billing.committed === null
     ? {
         billing_type: billing.billingType
       }
     : {
         billing_type: billing.billingType,
-        committed_plan_id: billing.committedPlanId,
-        post_commit_behavior: COMMITTED_NODE_CREATE_STATUS
+        committed_plan_id: billing.committed.planId,
+        post_commit_behavior: billing.committed.postCommitBehavior
       };
+}
+
+function normalizePostCommitBehavior(
+  value: string | undefined
+): NodePostCommitBehavior {
+  const normalized = (value ?? 'auto-renew').trim().toLowerCase();
+  if (normalized === 'auto-renew' || normalized === 'hourly') {
+    return normalized;
+  }
+
+  throw new CliError('Post-commit behavior must be auto-renew or hourly.', {
+    code: 'INVALID_POST_COMMIT_BEHAVIOR',
+    exitCode: EXIT_CODES.usage,
+    suggestion:
+      'Pass --post-commit-behavior auto-renew to renew the plan, or --post-commit-behavior hourly to fall back to hourly billing.'
+  });
+}
+
+function toApiPostCommitBehavior(
+  behavior: NodePostCommitBehavior
+): NodeCommittedCreateStatus {
+  return behavior === 'auto-renew' ? 'auto_renew' : 'hourly_billing';
 }

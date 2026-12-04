@@ -169,7 +169,7 @@ describe('node formatter', () => {
         billing: {
           billing_type: 'committed',
           committed_plan_id: 2711,
-          post_commit_behavior: 'auto_renew'
+          post_commit_behavior: 'auto-renew'
         },
         result: {
           node_create_response: [],
@@ -196,7 +196,7 @@ describe('node formatter', () => {
 
     expect(output).toContain('Billing Type: committed');
     expect(output).toContain('Committed Plan ID: 2711');
-    expect(output).toContain('Post-Commit Behavior: auto_renew');
+    expect(output).toContain('Post-Commit Behavior: auto-renew');
     expect(jsonOutput).toBe(
       JSON.stringify(
         {

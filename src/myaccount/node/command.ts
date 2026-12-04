@@ -36,6 +36,7 @@ interface NodeCreateCommandOptions extends NodeContextOptions {
   image?: string;
   name: string;
   plan: string;
+  postCommitBehavior?: string;
   savedImageTemplateId?: string;
   sshKeyId?: string[] | string;
   wait?: boolean;
@@ -127,6 +128,14 @@ export function buildNodeCommand(runtime: CliRuntime): Command {
         '--committed-plan-id <committedPlanId>',
         `Committed plan id returned by \`${formatMyAccountCommand('node plan list')}\`.`
       )
+      .addOption(
+        new Option(
+          '--post-commit-behavior <behavior>',
+          'What happens when the committed term ends (committed billing only).'
+        )
+          .choices(['auto-renew', 'hourly'])
+          .default('auto-renew')
+      )
       .option(
         '--disk <disk>',
         'Root disk size in GB. Required for E1/E1WC plans and rejected for other plans.'
@@ -164,6 +173,9 @@ export function buildNodeCommand(runtime: CliRuntime): Command {
         ...(options.image === undefined ? {} : { image: options.image }),
         name: options.name,
         plan: options.plan,
+        ...(options.postCommitBehavior === undefined
+          ? {}
+          : { postCommitBehavior: options.postCommitBehavior }),
         ...(options.savedImageTemplateId === undefined
           ? {}
           : { savedImageTemplateId: options.savedImageTemplateId }),

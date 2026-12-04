@@ -1015,8 +1015,48 @@ describe('NodeService', () => {
     expect(result.billing).toEqual({
       billing_type: 'committed',
       committed_plan_id: 2711,
-      post_commit_behavior: 'auto_renew'
+      post_commit_behavior: 'auto-renew'
     });
+  });
+
+  it('maps --post-commit-behavior hourly to cn_status hourly_billing', async () => {
+    const { createNode, service } = createServiceFixture();
+
+    const result = await service.createNode({
+      profile: 'prod',
+      billingType: 'committed',
+      committedPlanId: '2711',
+      image: 'Ubuntu-24.04-Distro',
+      name: 'demo-node',
+      plan: 'plan-123',
+      postCommitBehavior: 'hourly'
+    });
+
+    expect(createNode).toHaveBeenCalledWith(
+      expect.objectContaining({ cn_id: 2711, cn_status: 'hourly_billing' })
+    );
+    expect(result.billing).toEqual({
+      billing_type: 'committed',
+      committed_plan_id: 2711,
+      post_commit_behavior: 'hourly'
+    });
+  });
+
+  it('ignores --post-commit-behavior for hourly billing', async () => {
+    const { createNode, service } = createServiceFixture();
+
+    const result = await service.createNode({
+      profile: 'prod',
+      image: 'Ubuntu-24.04-Distro',
+      name: 'demo-node',
+      plan: 'plan-123',
+      postCommitBehavior: 'hourly'
+    });
+
+    const request = createNode.mock.calls[0]?.[0] as Record<string, unknown>;
+    expect(request).not.toHaveProperty('cn_id');
+    expect(request).not.toHaveProperty('cn_status');
+    expect(result.billing).toEqual({ billing_type: 'hourly' });
   });
 
   it('omits reserve_ip_required when delete does not request public IP reservation', async () => {

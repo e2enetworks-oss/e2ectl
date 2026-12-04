@@ -769,6 +769,7 @@ describe('node commands', () => {
       expect(createNodeSpy).toHaveBeenCalledWith({
         profile: 'prod',
         billingType: 'hourly',
+        postCommitBehavior: 'auto-renew',
         image: 'Ubuntu-24.04-Distro',
         name: 'new-node',
         plan: 'plan-123',
@@ -806,6 +807,7 @@ describe('node commands', () => {
       expect(createNodeSpy).toHaveBeenCalledWith({
         profile: 'prod',
         billingType: 'hourly',
+        postCommitBehavior: 'auto-renew',
         disk: '150',
         image: 'Ubuntu-24.04-Distro',
         name: 'new-node',
@@ -844,6 +846,7 @@ describe('node commands', () => {
       expect(createNodeSpy).toHaveBeenCalledWith({
         profile: 'prod',
         billingType: 'hourly',
+        postCommitBehavior: 'auto-renew',
         image: 'Ubuntu-24.04-Distro',
         name: 'image-node',
         plan: 'plan-123',
@@ -884,6 +887,7 @@ describe('node commands', () => {
       expect(createNodeSpy).toHaveBeenCalledWith({
         profile: 'prod',
         billingType: 'hourly',
+        postCommitBehavior: 'auto-renew',
         image: 'Ubuntu-24.04-Distro',
         location: 'Chennai',
         name: 'ctx-node',
@@ -1079,7 +1083,7 @@ describe('node commands', () => {
         billing: {
           billing_type: 'committed',
           committed_plan_id: 2711,
-          post_commit_behavior: 'auto_renew'
+          post_commit_behavior: 'auto-renew'
         },
         created: 1,
         items: [

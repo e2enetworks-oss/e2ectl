@@ -61,7 +61,9 @@ export interface NodeCatalogOsEntry {
 
 export type NodeCatalogBillingType = 'all' | 'committed' | 'hourly';
 export type NodeCreateBillingType = Exclude<NodeCatalogBillingType, 'all'>;
-export type NodeCommittedCreateStatus = 'auto_renew';
+export type NodeCommittedCreateStatus = 'auto_renew' | 'hourly_billing';
+// What happens when a committed term ends, as the CLI spells it.
+export type NodePostCommitBehavior = 'auto-renew' | 'hourly';
 
 export type NodeCatalogQuery = Record<
   'category' | 'display_category' | 'os' | 'osversion',

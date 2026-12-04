@@ -72,7 +72,8 @@ minutes, and the `--json` output then includes the running node under `node`. If
 to start or is still not running after 20 minutes, the error names the node so you can check or
 delete it: it exists and is billed either way.
 
-For committed billing, add `--billing-type committed --committed-plan-id <committed-plan-id>`.
+For committed billing, add `--billing-type committed --committed-plan-id <committed-plan-id>` and, if
+needed, `--post-commit-behavior auto-renew|hourly` (default `auto-renew`; ignored for hourly billing).
 
 For `E1` and `E1WC` plans, also pass `--disk <size-gb>`.
 
