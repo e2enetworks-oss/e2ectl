@@ -204,11 +204,11 @@ export function buildLoadBalancerCommand(runtime: CliRuntime): Command {
     command
       .command('delete <lbId>')
       .description('Delete a load balancer.')
-      .option('--force', 'Skip the interactive confirmation prompt.')
       .option(
         '--reserve-public-ip',
         "Preserve the load balancer's public IP as a reserved IP during deletion."
       )
+      .option('--force', 'Skip the interactive confirmation prompt.')
   ).action(
     async (
       lbId: string,

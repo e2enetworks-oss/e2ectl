@@ -55,11 +55,6 @@ export function buildVpcCommand(runtime: CliRuntime): Command {
         `Create a VPC. Inspect \`${formatMyAccountCommand('vpc plan list')}\` first to choose hourly or committed billing intentionally. Follow-up commands use the VPC ID shown in the response.`
       )
       .requiredOption('--name <name>', 'VPC name.')
-      .addOption(
-        new Option('--billing-type <billingType>', 'Billing type.')
-          .choices(['hourly', 'committed'])
-          .default('hourly')
-      )
       .requiredOption(
         '--cidr-source <cidrSource>',
         'CIDR source: e2e or custom.'
@@ -67,6 +62,11 @@ export function buildVpcCommand(runtime: CliRuntime): Command {
       .option(
         '--cidr <cidr>',
         'Custom IPv4 CIDR block to use when cidr-source is custom.'
+      )
+      .addOption(
+        new Option('--billing-type <billingType>', 'Billing type.')
+          .choices(['hourly', 'committed'])
+          .default('hourly')
       )
       .option(
         '--committed-plan-id <committedPlanId>',

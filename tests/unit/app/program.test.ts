@@ -175,4 +175,44 @@ describe('createProgram', () => {
     expect(help).toContain('--json');
     expect(help).toContain('--no-input');
   });
+
+  it.each([
+    ['myaccount configure', ['--profile', '--project-id', '--location']],
+    [
+      'tir configure',
+      ['--profile', '--account-id', '--project-id', '--location']
+    ],
+    ['tir project list', ['--profile', '--account-id']],
+    [
+      'myaccount lb delete',
+      [
+        '--reserve-public-ip',
+        '--force',
+        '--profile',
+        '--project-id',
+        '--location'
+      ]
+    ],
+    [
+      'myaccount vpc create',
+      [
+        '--name',
+        '--cidr-source',
+        '--cidr',
+        '--billing-type',
+        '--committed-plan-id',
+        '--post-commit-behavior',
+        '--profile',
+        '--project-id',
+        '--location'
+      ]
+    ]
+  ])('lists the %s options in order', (path, expected) => {
+    let command: Command | undefined = createProgram();
+    for (const name of path.split(' ')) {
+      command = command?.commands.find((child) => child.name() === name);
+    }
+
+    expect(command?.options.map((option) => option.long)).toEqual(expected);
+  });
 });

@@ -115,30 +115,30 @@ export function buildProjectCommand(runtime: CliRuntime): Command {
 
 export function buildMyAccountConfigureCommand(runtime: CliRuntime): Command {
   return addProfileOption(
-    new Command('configure')
-      .description(
-        'Choose the MyAccount project and location and save them in the profile. Every later myaccount command uses them unless a flag or E2E_MYACCOUNT_PROJECT_ID/E2E_MYACCOUNT_LOCATION says otherwise. Asks in a terminal; give the flags in scripts.'
-      )
-      .option(
-        '--project-id <projectId>',
-        'MyAccount project id (from myaccount project list).'
-      )
-      .option('--location <location>', 'Delhi or Chennai.')
-      .addHelpText(
-        'after',
-        `\nExample:\n  ${formatMyAccountCommand('configure --project-id 46 --location Chennai')}\n`
-      )
-  ).action(
-    async (options: MyAccountConfigureOptions, commandInstance: Command) => {
-      const json =
-        commandInstance.optsWithGlobals<GlobalOptions>().json ?? false;
-      const result = await configureMyAccount(runtime, {
-        profile: options.profile,
-        canPrompt: runtime.isInteractive && !json,
-        flagPrefix: '',
-        values: { location: options.location, project: options.projectId }
-      });
-      runtime.stdout.write(renderPlatformSetupResult(result, json));
-    }
-  );
+    new Command('configure').description(
+      'Choose the MyAccount project and location and save them in the profile. Every later myaccount command uses them unless a flag or E2E_MYACCOUNT_PROJECT_ID/E2E_MYACCOUNT_LOCATION says otherwise. Asks in a terminal; give the flags in scripts.'
+    )
+  )
+    .option(
+      '--project-id <projectId>',
+      'MyAccount project id (from myaccount project list).'
+    )
+    .option('--location <location>', 'Delhi or Chennai.')
+    .addHelpText(
+      'after',
+      `\nExample:\n  ${formatMyAccountCommand('configure --project-id 46 --location Chennai')}\n`
+    )
+    .action(
+      async (options: MyAccountConfigureOptions, commandInstance: Command) => {
+        const json =
+          commandInstance.optsWithGlobals<GlobalOptions>().json ?? false;
+        const result = await configureMyAccount(runtime, {
+          profile: options.profile,
+          canPrompt: runtime.isInteractive && !json,
+          flagPrefix: '',
+          values: { location: options.location, project: options.projectId }
+        });
+        runtime.stdout.write(renderPlatformSetupResult(result, json));
+      }
+    );
 }
