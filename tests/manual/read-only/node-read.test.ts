@@ -34,7 +34,7 @@ interface JsonCommandResult {
 }
 
 interface NodeCatalogOsJson extends JsonCommandResult {
-  entries: Array<{
+  items: Array<{
     category: string;
     display_category: string;
     os: string;
@@ -47,7 +47,7 @@ interface NodeCatalogPlansJson extends JsonCommandResult {
 }
 
 interface NodeListJson extends JsonCommandResult {
-  nodes: unknown[];
+  items: unknown[];
 }
 
 interface ProjectListJson extends JsonCommandResult {
@@ -67,12 +67,7 @@ interface VolumeListJson extends JsonCommandResult {
 }
 
 interface VpcPlansJson extends JsonCommandResult {
-  committed: {
-    items: unknown[];
-  };
-  hourly: {
-    items: unknown[];
-  };
+  items: Array<{ billing_type: string }>;
 }
 
 interface VpcListJson extends JsonCommandResult {
@@ -146,15 +141,15 @@ describeManual('manual read-only built CLI checks', () => {
         );
 
         const nodeList = await runJsonCommand<NodeListJson>(
-          ['node', 'list'],
+          ['myaccount', 'node', 'list'],
           configBackedCliEnv
         );
 
         expect(nodeList.action).toBe('list');
-        expect(Array.isArray(nodeList.nodes)).toBe(true);
+        expect(Array.isArray(nodeList.items)).toBe(true);
 
         const projectList = await runJsonCommand<ProjectListJson>(
-          ['project', 'list'],
+          ['myaccount', 'project', 'list'],
           configBackedCliEnv
         );
 
@@ -162,11 +157,11 @@ describeManual('manual read-only built CLI checks', () => {
         expect(Array.isArray(projectList.items)).toBe(true);
 
         const volumePlans = await runJsonCommand<VolumePlansJson>(
-          ['volume', 'plans'],
+          ['myaccount', 'volume', 'plan', 'list'],
           configBackedCliEnv
         );
 
-        expect(volumePlans.action).toBe('plans');
+        expect(volumePlans.action).toBe('plan-list');
         expect(Array.isArray(volumePlans.items)).toBe(true);
       } finally {
         await tempHome.cleanup();
@@ -175,26 +170,28 @@ describeManual('manual read-only built CLI checks', () => {
   );
 
   it(
-    'covers node catalog and node list via the built CLI',
+    'covers node os list, node plan list and node list via the built CLI',
     { timeout: MANUAL_READ_ONLY_TEST_TIMEOUT_MS },
     async () => {
       const osCatalog = await runJsonCommand<NodeCatalogOsJson>([
+        'myaccount',
         'node',
-        'catalog',
-        'os'
+        'os',
+        'list'
       ]);
 
-      expect(osCatalog.action).toBe('catalog-os');
-      expect(osCatalog.entries.length).toBeGreaterThan(0);
+      expect(osCatalog.action).toBe('os-list');
+      expect(osCatalog.items.length).toBeGreaterThan(0);
 
-      const entry = osCatalog.entries[0];
+      const entry = osCatalog.items[0];
 
       expect(entry).toBeDefined();
 
       const plans = await runJsonCommand<NodeCatalogPlansJson>([
+        'myaccount',
         'node',
-        'catalog',
-        'plans',
+        'plan',
+        'list',
         '--display-category',
         entry!.display_category,
         '--category',
@@ -205,13 +202,17 @@ describeManual('manual read-only built CLI checks', () => {
         entry!.os_version
       ]);
 
-      expect(plans.action).toBe('catalog-plans');
+      expect(plans.action).toBe('plan-list');
       expect(Array.isArray(plans.items)).toBe(true);
 
-      const nodeList = await runJsonCommand<NodeListJson>(['node', 'list']);
+      const nodeList = await runJsonCommand<NodeListJson>([
+        'myaccount',
+        'node',
+        'list'
+      ]);
 
       expect(nodeList.action).toBe('list');
-      expect(Array.isArray(nodeList.nodes)).toBe(true);
+      expect(Array.isArray(nodeList.items)).toBe(true);
     }
   );
 
@@ -220,6 +221,7 @@ describeManual('manual read-only built CLI checks', () => {
     { timeout: MANUAL_READ_ONLY_TEST_TIMEOUT_MS },
     async () => {
       const reservedIpList = await runJsonCommand<ReservedIpListJson>([
+        'myaccount',
         'reserved-ip',
         'list'
       ]);
@@ -234,14 +236,17 @@ describeManual('manual read-only built CLI checks', () => {
     { timeout: MANUAL_READ_ONLY_TEST_TIMEOUT_MS },
     async () => {
       const volumePlans = await runJsonCommand<VolumePlansJson>([
+        'myaccount',
         'volume',
-        'plans'
+        'plan',
+        'list'
       ]);
 
-      expect(volumePlans.action).toBe('plans');
+      expect(volumePlans.action).toBe('plan-list');
       expect(Array.isArray(volumePlans.items)).toBe(true);
 
       const volumeList = await runJsonCommand<VolumeListJson>([
+        'myaccount',
         'volume',
         'list'
       ]);
@@ -249,13 +254,24 @@ describeManual('manual read-only built CLI checks', () => {
       expect(volumeList.action).toBe('list');
       expect(Array.isArray(volumeList.items)).toBe(true);
 
-      const vpcPlans = await runJsonCommand<VpcPlansJson>(['vpc', 'plans']);
+      const vpcPlans = await runJsonCommand<VpcPlansJson>([
+        'myaccount',
+        'vpc',
+        'plan',
+        'list'
+      ]);
 
-      expect(vpcPlans.action).toBe('plans');
-      expect(Array.isArray(vpcPlans.hourly.items)).toBe(true);
-      expect(Array.isArray(vpcPlans.committed.items)).toBe(true);
+      expect(vpcPlans.action).toBe('plan-list');
+      expect(Array.isArray(vpcPlans.items)).toBe(true);
+      for (const plan of vpcPlans.items) {
+        expect(['committed', 'hourly']).toContain(plan.billing_type);
+      }
 
-      const vpcList = await runJsonCommand<VpcListJson>(['vpc', 'list']);
+      const vpcList = await runJsonCommand<VpcListJson>([
+        'myaccount',
+        'vpc',
+        'list'
+      ]);
 
       expect(vpcList.action).toBe('list');
       expect(Array.isArray(vpcList.items)).toBe(true);
@@ -267,6 +283,7 @@ describeManual('manual read-only built CLI checks', () => {
     { timeout: MANUAL_READ_ONLY_TEST_TIMEOUT_MS },
     async () => {
       const securityGroupList = await runJsonCommand<SecurityGroupListJson>([
+        'myaccount',
         'security-group',
         'list'
       ]);
@@ -275,6 +292,7 @@ describeManual('manual read-only built CLI checks', () => {
       expect(Array.isArray(securityGroupList.items)).toBe(true);
 
       const sshKeyList = await runJsonCommand<SshKeyListJson>([
+        'myaccount',
         'ssh-key',
         'list'
       ]);
@@ -290,6 +308,7 @@ describeManual('manual read-only built CLI checks', () => {
     async () => {
       const nodeId = readOnlyEnv.fixtures.nodeId!;
       const response = await runJsonCommand<NodeGetJson>([
+        'myaccount',
         'node',
         'get',
         nodeId
@@ -306,6 +325,7 @@ describeManual('manual read-only built CLI checks', () => {
     async () => {
       const reservedIp = readOnlyEnv.fixtures.reservedIp!;
       const response = await runJsonCommand<ReservedIpGetJson>([
+        'myaccount',
         'reserved-ip',
         'get',
         reservedIp
@@ -322,6 +342,7 @@ describeManual('manual read-only built CLI checks', () => {
     async () => {
       const volumeId = readOnlyEnv.fixtures.volumeId!;
       const response = await runJsonCommand<VolumeGetJson>([
+        'myaccount',
         'volume',
         'get',
         volumeId
@@ -337,7 +358,12 @@ describeManual('manual read-only built CLI checks', () => {
     { timeout: MANUAL_READ_ONLY_TEST_TIMEOUT_MS },
     async () => {
       const vpcId = readOnlyEnv.fixtures.vpcId!;
-      const response = await runJsonCommand<VpcGetJson>(['vpc', 'get', vpcId]);
+      const response = await runJsonCommand<VpcGetJson>([
+        'myaccount',
+        'vpc',
+        'get',
+        vpcId
+      ]);
 
       expect(response.action).toBe('get');
       expect(String(response.vpc.id)).toBe(vpcId);
@@ -350,6 +376,7 @@ describeManual('manual read-only built CLI checks', () => {
     async () => {
       const securityGroupId = readOnlyEnv.fixtures.securityGroupId!;
       const response = await runJsonCommand<SecurityGroupGetJson>([
+        'myaccount',
         'security-group',
         'get',
         securityGroupId
@@ -367,6 +394,7 @@ describeManual('manual read-only built CLI checks', () => {
     async () => {
       const sshKeyId = readOnlyEnv.fixtures.sshKeyId!;
       const response = await runJsonCommand<SshKeyGetJson>([
+        'myaccount',
         'ssh-key',
         'get',
         sshKeyId

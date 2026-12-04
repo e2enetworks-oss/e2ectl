@@ -1,40 +1,62 @@
 import { createInterface } from 'node:readline/promises';
+import { Writable } from 'node:stream';
 
+import { CliError, EXIT_CODES } from '../core/errors.js';
+import type { ApiClientOptions } from '../http/index.js';
 import {
   ApiCredentialValidator,
-  type ApiClientOptions,
-  type CredentialValidator,
-  MyAccountApiTransport
-} from '../myaccount/index.js';
-import {
   ConfigStore,
+  type CredentialValidator,
   type ResolvedAccountCredentials,
-  type ResolvedCredentials
+  type ResolvedCredentials,
+  type ResolvedTirCredentials
 } from '../config/index.js';
-import { ImageApiClient, type ImageClient } from '../image/index.js';
-import { DbaasApiClient, type DbaasClient } from '../dbaas/index.js';
+import { createMyAccountTransport } from '../myaccount/api.js';
+import { ImageApiClient, type ImageClient } from '../myaccount/image/index.js';
+import { DbaasApiClient, type DbaasClient } from '../myaccount/dbaas/index.js';
 import {
   LoadBalancerApiClient,
   type LoadBalancerClient
-} from '../load-balancer/index.js';
-import { NodeApiClient, type NodeClient } from '../node/index.js';
-import { ProjectApiClient, type ProjectClient } from '../project/index.js';
+} from '../myaccount/load-balancer/index.js';
+import { NodeApiClient, type NodeClient } from '../myaccount/node/index.js';
+import {
+  ProjectApiClient,
+  type ProjectClient
+} from '../myaccount/project/index.js';
 import {
   ReservedIpApiClient,
   type ReservedIpClient
-} from '../reserved-ip/index.js';
+} from '../myaccount/reserved-ip/index.js';
 import {
   SecurityGroupApiClient,
   type SecurityGroupClient
-} from '../security-group/index.js';
-import { SshKeyApiClient, type SshKeyClient } from '../ssh-key/index.js';
-import { SslApiClient, type SslClient } from '../ssl/index.js';
+} from '../myaccount/security-group/index.js';
+import {
+  SshKeyApiClient,
+  type SshKeyClient
+} from '../myaccount/ssh-key/index.js';
+import { SslApiClient, type SslClient } from '../myaccount/ssl/index.js';
 import {
   SupportTicketApiClient,
   type SupportTicketClient
-} from '../support-ticket/index.js';
-import { VolumeApiClient, type VolumeClient } from '../volume/index.js';
-import { VpcApiClient, type VpcClient } from '../vpc/index.js';
+} from '../myaccount/support-ticket/index.js';
+import {
+  VolumeApiClient,
+  type VolumeClient
+} from '../myaccount/volume/index.js';
+import { VpcApiClient, type VpcClient } from '../myaccount/vpc/index.js';
+import {
+  TirAccountApiClient,
+  type TirAccountClient
+} from '../tir/account/index.js';
+import { createTirTransport } from '../tir/api.js';
+import {
+  TirProjectApiClient,
+  type TirProjectClient
+} from '../tir/project/index.js';
+import { TirImageApiClient, type TirImageClient } from '../tir/image/index.js';
+import { TirPlanApiClient, type TirPlanClient } from '../tir/plan/index.js';
+import { EosApiClient, type EosClient } from '../myaccount/eos/index.js';
 
 export interface OutputWriter {
   write(chunk: string): void;
@@ -60,73 +82,101 @@ export interface CliRuntime {
   ): SupportTicketClient;
   createVolumeClient(credentials: ResolvedCredentials): VolumeClient;
   createVpcClient(credentials: ResolvedCredentials): VpcClient;
+  createTirAccountClient(credentials: ResolvedTirCredentials): TirAccountClient;
+  createTirProjectClient(credentials: ResolvedTirCredentials): TirProjectClient;
+  createTirImageClient(credentials: ResolvedTirCredentials): TirImageClient;
+  createTirPlanClient(credentials: ResolvedTirCredentials): TirPlanClient;
+  createEosClient(credentials: ResolvedCredentials): EosClient;
   credentialValidator: CredentialValidator;
   isInteractive: boolean;
   prompt(message: string): Promise<string>;
+  // Like prompt, but what is typed is not shown (for keys and tokens).
+  promptSecret(message: string): Promise<string>;
   stderr: OutputWriter;
   stdout: OutputWriter;
   store: ConfigStore;
 }
 
-// Internal test hook for pointing the compiled CLI at a fake MyAccount server.
+// Internal test hooks for pointing the compiled CLI at a fake API server.
 export const MYACCOUNT_BASE_URL_ENV_VAR = 'E2ECTL_MYACCOUNT_BASE_URL';
+export const TIR_BASE_URL_ENV_VAR = 'E2ECTL_TIR_BASE_URL';
 
 export function createRuntime(): CliRuntime {
-  const apiClientOptions = readApiClientOptions();
+  const apiClientOptions = readApiClientOptions(MYACCOUNT_BASE_URL_ENV_VAR);
+  const tirApiClientOptions = readApiClientOptions(TIR_BASE_URL_ENV_VAR);
 
   return {
     confirm: promptForConfirmation,
     createImageClient: (credentials) =>
       new ImageApiClient(
-        new MyAccountApiTransport(credentials, apiClientOptions)
+        createMyAccountTransport(credentials, apiClientOptions)
       ),
     createDbaasClient: (credentials) =>
       new DbaasApiClient(
-        new MyAccountApiTransport(credentials, apiClientOptions)
+        createMyAccountTransport(credentials, apiClientOptions)
       ),
     createLoadBalancerClient: (credentials) =>
       new LoadBalancerApiClient(
-        new MyAccountApiTransport(credentials, apiClientOptions)
+        createMyAccountTransport(credentials, apiClientOptions)
       ),
     createNodeClient: (credentials) =>
       new NodeApiClient(
-        new MyAccountApiTransport(credentials, apiClientOptions)
+        createMyAccountTransport(credentials, apiClientOptions)
       ),
     createProjectClient: (credentials) =>
       new ProjectApiClient(
-        new MyAccountApiTransport(credentials, apiClientOptions)
+        createMyAccountTransport(credentials, apiClientOptions)
       ),
     createReservedIpClient: (credentials) =>
       new ReservedIpApiClient(
-        new MyAccountApiTransport(credentials, apiClientOptions)
+        createMyAccountTransport(credentials, apiClientOptions)
       ),
     createSecurityGroupClient: (credentials) =>
       new SecurityGroupApiClient(
-        new MyAccountApiTransport(credentials, apiClientOptions)
+        createMyAccountTransport(credentials, apiClientOptions)
       ),
     createSshKeyClient: (credentials) =>
       new SshKeyApiClient(
-        new MyAccountApiTransport(credentials, apiClientOptions)
+        createMyAccountTransport(credentials, apiClientOptions)
       ),
     createSslClient: (credentials) =>
-      new SslApiClient(
-        new MyAccountApiTransport(credentials, apiClientOptions)
-      ),
+      new SslApiClient(createMyAccountTransport(credentials, apiClientOptions)),
     createSupportTicketClient: (credentials) =>
       new SupportTicketApiClient(
-        new MyAccountApiTransport(credentials, apiClientOptions)
+        createMyAccountTransport(credentials, apiClientOptions)
       ),
     createVolumeClient: (credentials) =>
       new VolumeApiClient(
-        new MyAccountApiTransport(credentials, apiClientOptions)
+        createMyAccountTransport(credentials, apiClientOptions)
       ),
     createVpcClient: (credentials) =>
-      new VpcApiClient(
-        new MyAccountApiTransport(credentials, apiClientOptions)
+      new VpcApiClient(createMyAccountTransport(credentials, apiClientOptions)),
+    createTirAccountClient: (credentials) =>
+      new TirAccountApiClient(
+        createTirTransport(credentials, tirApiClientOptions)
       ),
-    credentialValidator: new ApiCredentialValidator(apiClientOptions),
-    isInteractive: Boolean(process.stdin.isTTY && process.stdout.isTTY),
+    createTirProjectClient: (credentials) =>
+      new TirProjectApiClient(
+        createTirTransport(credentials, tirApiClientOptions)
+      ),
+    createTirImageClient: (credentials) =>
+      new TirImageApiClient(
+        createTirTransport(credentials, tirApiClientOptions)
+      ),
+    createTirPlanClient: (credentials) =>
+      new TirPlanApiClient(
+        createTirTransport(credentials, tirApiClientOptions)
+      ),
+    createEosClient: (credentials) =>
+      new EosApiClient(createMyAccountTransport(credentials, apiClientOptions)),
+    credentialValidator: new ApiCredentialValidator((credentials) =>
+      createMyAccountTransport(credentials, apiClientOptions)
+    ),
+    // Questions are written to stderr, so that is the stream that must be a
+    // terminal; stdout may be piped (for example to jq).
+    isInteractive: Boolean(process.stdin.isTTY && process.stderr.isTTY),
     prompt: promptForInput,
+    promptSecret: promptForSecret,
     stderr: process.stderr,
     stdout: process.stdout,
     store: new ConfigStore()
@@ -134,9 +184,10 @@ export function createRuntime(): CliRuntime {
 }
 
 function readApiClientOptions(
+  envVarName: string,
   env: NodeJS.ProcessEnv = process.env
 ): ApiClientOptions {
-  const baseUrl = env[MYACCOUNT_BASE_URL_ENV_VAR]?.trim();
+  const baseUrl = env[envVarName]?.trim();
 
   return baseUrl === undefined || baseUrl.length === 0 ? {} : { baseUrl };
 }
@@ -147,15 +198,59 @@ async function promptForConfirmation(message: string): Promise<boolean> {
   return /^(y|yes)$/i.test(answer.trim());
 }
 
+// Questions go to stderr, so stdout holds only the command's output.
 async function promptForInput(message: string): Promise<string> {
   const readline = createInterface({
     input: process.stdin,
-    output: process.stdout
+    output: process.stderr
   });
 
   try {
     return await readline.question(message);
+  } catch (error: unknown) {
+    throw toCancelledError(error);
   } finally {
     readline.close();
+  }
+}
+
+// Ctrl+C or Ctrl+D at a question ends the command plainly.
+function toCancelledError(error: unknown): unknown {
+  if (error instanceof Error && error.name === 'AbortError') {
+    return new CliError('Cancelled.', {
+      code: 'CANCELLED',
+      exitCode: EXIT_CODES.general
+    });
+  }
+
+  return error;
+}
+
+// Shows the question, then hides the answer while it is typed.
+async function promptForSecret(message: string): Promise<string> {
+  let muted = false;
+  const output = new Writable({
+    write(chunk: Buffer | string, _encoding, callback) {
+      if (!muted) {
+        process.stderr.write(chunk);
+      }
+      callback();
+    }
+  });
+  const readline = createInterface({
+    input: process.stdin,
+    output,
+    terminal: true
+  });
+
+  try {
+    const answer = readline.question(message);
+    muted = true;
+    return await answer;
+  } catch (error: unknown) {
+    throw toCancelledError(error);
+  } finally {
+    readline.close();
+    process.stderr.write('\n');
   }
 }

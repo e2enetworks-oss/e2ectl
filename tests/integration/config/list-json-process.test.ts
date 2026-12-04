@@ -13,14 +13,12 @@ describe('config list json process flow', () => {
           dev: {
             api_key: 'dev-api-key-1111',
             auth_token: 'dev-auth-token-2222',
-            default_project_id: '12345',
-            default_location: 'Chennai'
+            myaccount: { location: 'Chennai', project_id: '12345' }
           },
           prod: {
             api_key: 'prod-api-key-3333',
             auth_token: 'prod-auth-token-4444',
-            default_project_id: '46429',
-            default_location: 'Delhi'
+            myaccount: { location: 'Delhi', project_id: '98765' }
           }
         }
       });
@@ -39,20 +37,20 @@ describe('config list json process flow', () => {
           default: 'prod',
           profiles: [
             {
-              alias: 'dev',
               api_key: '****1111',
               auth_token: '****2222',
-              default_location: 'Chennai',
-              default_project_id: '12345',
-              isDefault: false
+              is_default: false,
+              myaccount: { location: 'Chennai', project_id: '12345' },
+              name: 'dev',
+              tir: null
             },
             {
-              alias: 'prod',
               api_key: '****3333',
               auth_token: '****4444',
-              default_location: 'Delhi',
-              default_project_id: '46429',
-              isDefault: true
+              is_default: true,
+              myaccount: { location: 'Delhi', project_id: '98765' },
+              name: 'prod',
+              tir: null
             }
           ]
         })}\n`

@@ -2,7 +2,10 @@
 
 ## What This Command Group Does
 
-`e2ectl config` manages saved profiles in `~/.e2e/config.json`, including imported credentials, the default alias, and shared default project/location context.
+`e2ectl config` manages saved profiles in `~/.e2e/config.json`: importing a downloaded credential
+file, listing profiles, choosing the default, and removing one. To set up from scratch, use
+`e2ectl configure`; to change where a platform runs, use `e2ectl tir configure` or
+`e2ectl myaccount configure` (see [Quickstart](./quickstart.md)).
 
 ## Before You Start
 
@@ -18,16 +21,16 @@
 e2ectl config import --file ~/Downloads/myaccount-config.json
 ```
 
-Use this when you want `e2ectl` to offer default alias and default context prompts in an interactive terminal.
+Use this when you want `e2ectl` to offer default profile and default context prompts in an interactive terminal.
 
 ### Import Without Prompts
 
 ```bash
 e2ectl config import \
   --file ~/Downloads/myaccount-config.json \
-  --default <profile-alias> \
-  --default-project-id <project-id> \
-  --default-location <location> \
+  --default <profile> \
+  --myaccount-project-id <project-id> \
+  --myaccount-location <location> \
   --no-input
 ```
 
@@ -37,42 +40,56 @@ e2ectl config import \
 e2ectl config list
 ```
 
-### Update Shared Default Context
-
-```bash
-e2ectl config set-context \
-  --alias <profile-alias> \
-  --default-project-id <project-id> \
-  --default-location <location>
-```
+Each profile shows its key and token (masked) and what `myaccount configure` and `tir configure`
+saved: the MyAccount Context and TIR Context columns, or `myaccount` and `tir` in `--json`. In the
+config file they are the `myaccount` (`project_id`, `location`) and `tir` (`account_id`,
+`project_id`, `location`) blocks of each profile. In `--json`, `is_default` marks the default
+profile.
 
 ### Choose The Default Saved Profile
 
 ```bash
-e2ectl config set-default --alias <profile-alias>
+e2ectl config set-default <profile>
 ```
 
 ### Remove A Saved Profile
 
 ```bash
-e2ectl config remove --alias <profile-alias>
+e2ectl config remove <profile>
 ```
 
-### Understand Resolution Order
+### Which Value Wins
 
-Authentication resolves in this order:
+Every value is picked in the same order: the command's flag, then its environment variable,
+then the saved profile. The first one that is set wins.
 
-1. `E2E_API_KEY` and `E2E_AUTH_TOKEN`
-2. `--alias`
-3. the default saved alias
+| Value                          | Flag                                                           | Environment variable                                           | Saved profile                                  |
+| ------------------------------ | -------------------------------------------------------------- | -------------------------------------------------------------- | ---------------------------------------------- |
+| Profile                        | `--profile`                                                    | `E2E_PROFILE`                                                  | the default profile                            |
+| API key and token              | `--profile` (the profile it names)                             | `E2E_API_KEY`, `E2E_AUTH_TOKEN`                                | the `E2E_PROFILE` profile, else the default    |
+| MyAccount project              | `--project-id`                                                 | `E2E_MYACCOUNT_PROJECT_ID`                                     | `myaccount.project_id` on the profile          |
+| MyAccount location             | `--location`                                                   | `E2E_MYACCOUNT_LOCATION`                                       | `myaccount.location` on the profile            |
+| TIR account, project, location | `--account-id`, `--project-id`, `--location` on `tir` commands | `E2E_TIR_ACCOUNT_ID`, `E2E_TIR_PROJECT_ID`, `E2E_TIR_LOCATION` | saved by `tir configure` (see [TIR](./tir.md)) |
 
-Project context resolves in this order:
+A few things follow from this:
 
-1. `--project-id` and `--location`
-2. `E2E_PROJECT_ID` and `E2E_LOCATION`
-3. the saved defaults on the selected alias
+- Only the `--profile` flag beats `E2E_API_KEY` and `E2E_AUTH_TOKEN`: `--profile prod` uses the
+  `prod` key and token even when those variables are set. A profile picked with `E2E_PROFILE`
+  ranks like the saved default, so the variables win over its key and token (as
+  `AWS_ACCESS_KEY_ID` beats `AWS_PROFILE`).
+- `--profile` beats `E2E_PROFILE`, and `E2E_PROFILE` beats the saved default. A blank
+  `E2E_PROFILE` counts as unset. One that names a missing profile is ignored while the
+  environment and flags supply every value the command needs (like a saved default that no
+  longer exists); otherwise it fails with `PROFILE_NOT_FOUND`. `--profile` naming a missing
+  profile always fails.
+- The chosen profile still supplies its saved project and location, but
+  `E2E_MYACCOUNT_PROJECT_ID` or `E2E_MYACCOUNT_LOCATION`, when set, wins over them. Unset them,
+  or pass `--project-id` and `--location`, when you switch profiles.
+- `configure`, `myaccount configure` and `tir configure` save into the `--profile` profile, else
+  the `E2E_PROFILE` profile, else the default.
 
-Account-scoped `project` commands use the same auth path, but they do not require project or location context.
+Account-scoped `project` commands use the same key and token, but they do not need a project or
+location.
 
 ## Examples
 
@@ -82,12 +99,12 @@ List profiles in machine-readable form:
 e2ectl --json config list
 ```
 
-Import a file and overwrite an existing alias without another prompt:
+Import a file and overwrite an existing profile without another prompt:
 
 ```bash
 e2ectl config import \
   --file ~/Downloads/myaccount-config.json \
-  --default <profile-alias> \
+  --default <profile> \
   --force \
   --no-input
 ```

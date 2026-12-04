@@ -11,10 +11,16 @@ import {
 import os from 'node:os';
 import path from 'node:path';
 
+import { formatCliCommand } from '../app/metadata.js';
 import { CliError, EXIT_CODES } from '../core/errors.js';
-import { isNonEmptyString } from '../core/guards.js';
+import { isNonEmptyString, isRecord } from '../core/guards.js';
 import { stableStringify, type JsonValue } from '../core/json.js';
-import type { ConfigFile, ProfileConfig } from './types.js';
+import {
+  REQUIRED_CONTEXT_FIELDS,
+  TIR_CONTEXT_FIELDS,
+  type ConfigFile,
+  type ProfileConfig
+} from './types.js';
 
 const DEFAULT_DIRECTORY_NAME = '.e2e';
 const DEFAULT_CONFIG_FILE_NAME = 'config.json';
@@ -113,7 +119,15 @@ export class ConfigStore {
     patch: Partial<ProfileConfig>
   ): Promise<ConfigFile> {
     const config = await this.read();
-    const currentProfile = config.profiles[alias];
+    const currentProfile = findProfile(config, alias);
+    if (currentProfile === undefined) {
+      throw new CliError(`Profile "${alias}" was not found.`, {
+        code: 'PROFILE_NOT_FOUND',
+        exitCode: EXIT_CODES.config,
+        suggestion: `Run ${formatCliCommand('config list')} to see the saved profiles.`
+      });
+    }
+
     const nextConfig: ConfigFile = {
       ...config,
       profiles: {
@@ -121,7 +135,7 @@ export class ConfigStore {
         [alias]: normalizeProfile({
           ...currentProfile,
           ...patch
-        } as ProfileConfig)
+        })
       }
     };
     await this.write(nextConfig);
@@ -130,8 +144,19 @@ export class ConfigStore {
 
   async hasProfile(alias: string): Promise<boolean> {
     const config = await this.read();
-    return config.profiles[alias] !== undefined;
+    return findProfile(config, alias) !== undefined;
   }
+}
+
+// Looks a profile up by a name the user typed. Own keys only, so names like
+// "constructor" or "__proto__" are not found on Object.prototype.
+export function findProfile(
+  config: ConfigFile,
+  alias: string
+): ProfileConfig | undefined {
+  return Object.hasOwn(config.profiles, alias)
+    ? config.profiles[alias]
+    : undefined;
 }
 
 export function createEmptyConfig(): ConfigFile {
@@ -186,15 +211,40 @@ function normalizeProfile(profile: ProfileConfig): ProfileConfig {
     auth_token: profile.auth_token.trim()
   };
 
-  if (isNonEmptyString(profile.default_project_id)) {
-    normalizedProfile.default_project_id = profile.default_project_id.trim();
+  const myaccount = normalizeContext(
+    profile.myaccount,
+    REQUIRED_CONTEXT_FIELDS
+  );
+  if (myaccount !== undefined) {
+    normalizedProfile.myaccount = myaccount;
   }
 
-  if (isNonEmptyString(profile.default_location)) {
-    normalizedProfile.default_location = profile.default_location.trim();
+  const tir = normalizeContext(profile.tir, TIR_CONTEXT_FIELDS);
+  if (tir !== undefined) {
+    normalizedProfile.tir = tir;
   }
 
   return normalizedProfile;
+}
+
+// Trims values and drops empty ones; returns undefined when nothing is left.
+function normalizeContext<TField extends string>(
+  context: Partial<Record<TField, string>> | undefined,
+  fields: readonly TField[]
+): Partial<Record<TField, string>> | undefined {
+  if (context === undefined) {
+    return undefined;
+  }
+
+  const normalized: Partial<Record<TField, string>> = {};
+  for (const field of fields) {
+    const value = context[field];
+    if (isNonEmptyString(value)) {
+      normalized[field] = value.trim();
+    }
+  }
+
+  return Object.keys(normalized).length === 0 ? undefined : normalized;
 }
 
 function firstProfileAlias(
@@ -274,17 +324,17 @@ async function writeSecureConfigFile(
 }
 
 function validateConfigShape(value: unknown, configPath: string): ConfigFile {
-  if (!isObjectRecord(value)) {
+  if (!isRecord(value)) {
     throw invalidConfigShapeError(
       configPath,
       'Top-level config must be an object.'
     );
   }
 
-  if (!isObjectRecord(value.profiles)) {
+  if (!isRecord(value.profiles)) {
     throw invalidConfigShapeError(
       configPath,
-      '"profiles" must be an object keyed by alias.'
+      '"profiles" must be an object keyed by profile name.'
     );
   }
 
@@ -295,10 +345,14 @@ function validateConfigShape(value: unknown, configPath: string): ConfigFile {
     );
   }
 
-  const profiles: Record<string, ProfileConfig> = {};
-  for (const [alias, rawProfile] of Object.entries(value.profiles)) {
-    profiles[alias] = validateProfileShape(alias, rawProfile, configPath);
-  }
+  // fromEntries, not assignment: a "__proto__" profile name would otherwise
+  // replace the object's prototype and vanish.
+  const profiles: Record<string, ProfileConfig> = Object.fromEntries(
+    Object.entries(value.profiles).map(([alias, rawProfile]) => [
+      alias,
+      validateProfileShape(alias, rawProfile, configPath)
+    ])
+  );
 
   return value.default === undefined
     ? {
@@ -315,7 +369,7 @@ function validateProfileShape(
   value: unknown,
   configPath: string
 ): ProfileConfig {
-  if (!isObjectRecord(value)) {
+  if (!isRecord(value)) {
     throw invalidConfigShapeError(
       configPath,
       `Profile "${alias}" must be an object.`
@@ -339,25 +393,59 @@ function validateProfileShape(
     auth_token: authToken
   };
 
-  if (value.default_project_id !== undefined) {
-    profile.default_project_id = readOptionalProfileField(
+  if (value.myaccount !== undefined) {
+    profile.myaccount = validateContextShape(
       alias,
-      'default_project_id',
-      value.default_project_id,
+      'myaccount',
+      value.myaccount,
+      REQUIRED_CONTEXT_FIELDS,
       configPath
     );
   }
 
-  if (value.default_location !== undefined) {
-    profile.default_location = readOptionalProfileField(
+  if (value.tir !== undefined) {
+    profile.tir = validateContextShape(
       alias,
-      'default_location',
-      value.default_location,
+      'tir',
+      value.tir,
+      TIR_CONTEXT_FIELDS,
       configPath
     );
   }
 
   return profile;
+}
+
+// Keeps only the known fields of a platform block ("myaccount" or "tir");
+// any other key in it, or on the profile, is dropped and disappears from
+// the file on the next save.
+function validateContextShape<TField extends string>(
+  alias: string,
+  block: 'myaccount' | 'tir',
+  value: unknown,
+  fields: readonly TField[],
+  configPath: string
+): Partial<Record<TField, string>> {
+  if (!isRecord(value)) {
+    throw invalidConfigShapeError(
+      configPath,
+      `Profile "${alias}" field "${block}" must be an object when present.`
+    );
+  }
+
+  const context: Partial<Record<TField, string>> = {};
+  for (const field of fields) {
+    if (value[field] !== undefined) {
+      context[field] = readOptionalProfileField(
+        alias,
+        `${block}.${field}`,
+        value[field],
+        configPath
+      );
+    }
+  }
+
+  return context;
 }
 
 function readRequiredProfileField(
@@ -378,7 +466,7 @@ function readRequiredProfileField(
 
 function readOptionalProfileField(
   alias: string,
-  field: 'default_project_id' | 'default_location',
+  field: string,
   value: unknown,
   configPath: string
 ): string {
@@ -404,10 +492,6 @@ function invalidConfigShapeError(configPath: string, reason: string): CliError {
         'Restore a valid config file or re-import your credentials, then retry.'
     }
   );
-}
-
-function isObjectRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
 function formatConfigPathForDisplay(configPath: string): string {

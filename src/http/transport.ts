@@ -1,0 +1,702 @@
+import { AppError, EXIT_CODES, type ExitCode } from '../core/errors.js';
+import { isNonEmptyString, isRecord } from '../core/guards.js';
+import { maskSecret } from '../core/mask.js';
+import { sanitizeUrl } from '../core/url.js';
+import { sleep } from '../core/waiter.js';
+
+import type {
+  ApiClientCredentials,
+  ApiClientOptions,
+  ApiEnvelope,
+  ApiRequestOptions,
+  ApiResponseParser,
+  FetchLikeResponse,
+  FetchLike
+} from './types.js';
+
+// Some E2E calls (TIR image lists, volume lists) take several seconds.
+const DEFAULT_TIMEOUT_MS = 30_000;
+const GET_RETRY_BACKOFF_MS = 250;
+const RETRYABLE_GET_STATUS_CODES = new Set([500, 502, 503, 504]);
+
+type HttpMethod = NonNullable<ApiRequestOptions['method']>;
+
+export interface TransportProjectContext {
+  // When set, requests also carry the credentials' account_id under this
+  // query name (TIR calls it active_iam).
+  accountParameter?: string;
+  // Next step shown when a request needs a project and location but the
+  // credentials have none.
+  missingContextSuggestion: string;
+}
+
+export interface HttpTransportOptions extends ApiClientOptions {
+  // Names the API in error messages, for example "MyAccount".
+  apiName: string;
+  // Each platform passes its own address; there is no shared default, so a
+  // platform can never send requests to another platform's API by mistake.
+  baseUrl: string;
+  // Next step shown when the API answers 403. Defaults to checking the
+  // key and token. When set, a 403 means the key cannot use that account or
+  // project (exit 1), not that the key or token was refused (exit 3).
+  forbiddenSuggestion?: string;
+  // When set, every request sends the credentials' project_id and location
+  // unless the call passes includeProjectContext: false.
+  projectContext?: TransportProjectContext;
+}
+
+export interface ApiTransport {
+  delete<TResponse = ApiEnvelope<unknown>>(
+    path: string,
+    options?: Omit<ApiRequestOptions<TResponse>, 'method' | 'path'>
+  ): Promise<TResponse>;
+  get<TResponse = ApiEnvelope<unknown>>(
+    path: string,
+    options?: Omit<ApiRequestOptions<TResponse>, 'method' | 'path'>
+  ): Promise<TResponse>;
+  post<TResponse = ApiEnvelope<unknown>>(
+    path: string,
+    options?: Omit<ApiRequestOptions<TResponse>, 'method' | 'path'>
+  ): Promise<TResponse>;
+  request<TResponse = ApiEnvelope<unknown>>(
+    options: ApiRequestOptions<TResponse>
+  ): Promise<TResponse>;
+}
+
+export class HttpTransport implements ApiTransport {
+  private readonly apiName: string;
+  private readonly baseUrl: string;
+  private readonly credentials: ApiClientCredentials;
+  private readonly fetchFn: FetchLike;
+  private readonly forbiddenSuggestion: string | undefined;
+  private readonly projectContext: TransportProjectContext | undefined;
+  private readonly timeoutMs: number;
+
+  constructor(
+    credentials: ApiClientCredentials,
+    options: HttpTransportOptions
+  ) {
+    this.apiName = options.apiName;
+    this.credentials = credentials;
+    this.baseUrl = normalizeBaseUrl(options.baseUrl);
+    this.fetchFn = options.fetchFn ?? fetch;
+    this.forbiddenSuggestion = options.forbiddenSuggestion;
+    this.projectContext = options.projectContext;
+    this.timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
+  }
+
+  async get<TResponse = ApiEnvelope<unknown>>(
+    path: string,
+    options: Omit<ApiRequestOptions<TResponse>, 'method' | 'path'> = {}
+  ): Promise<TResponse> {
+    return this.request<TResponse>({
+      ...options,
+      method: 'GET',
+      path
+    });
+  }
+
+  async post<TResponse = ApiEnvelope<unknown>>(
+    path: string,
+    options: Omit<ApiRequestOptions<TResponse>, 'method' | 'path'> = {}
+  ): Promise<TResponse> {
+    return this.request<TResponse>({
+      ...options,
+      method: 'POST',
+      path
+    });
+  }
+
+  async delete<TResponse = ApiEnvelope<unknown>>(
+    path: string,
+    options: Omit<ApiRequestOptions<TResponse>, 'method' | 'path'> = {}
+  ): Promise<TResponse> {
+    return this.request<TResponse>({
+      ...options,
+      method: 'DELETE',
+      path
+    });
+  }
+
+  async request<TResponse = ApiEnvelope<unknown>>(
+    options: ApiRequestOptions<TResponse>
+  ): Promise<TResponse> {
+    const method = options.method ?? 'GET';
+    const maxAttempts = method === 'GET' ? 2 : 1;
+    let attempt = 0;
+
+    while (attempt < maxAttempts) {
+      try {
+        return await this.requestOnce<TResponse>({
+          ...options,
+          method
+        });
+      } catch (error: unknown) {
+        if (
+          error instanceof RetryableRequestError &&
+          attempt < maxAttempts - 1
+        ) {
+          attempt += 1;
+          await sleep(GET_RETRY_BACKOFF_MS);
+          continue;
+        }
+
+        if (error instanceof RetryableRequestError) {
+          throw error.original;
+        }
+
+        throw error;
+      }
+    }
+
+    throw new Error('Unreachable transport retry state.');
+  }
+
+  private async requestOnce<TResponse = ApiEnvelope<unknown>>(
+    options: ApiRequestOptions<TResponse> & { method: HttpMethod }
+  ): Promise<TResponse> {
+    const controller = new AbortController();
+    let requestUrl: string | undefined;
+    const timeout = setTimeout(() => {
+      controller.abort();
+    }, this.timeoutMs);
+
+    try {
+      requestUrl = this.buildUrl(options);
+      const response = await this.fetchFn(requestUrl, {
+        method: options.method,
+        headers: this.buildHeaders(options.body),
+        ...(options.body === undefined
+          ? {}
+          : {
+              body: JSON.stringify(options.body)
+            }),
+        signal: controller.signal
+      });
+
+      return await this.readResponse(response, options, requestUrl);
+    } catch (error: unknown) {
+      throw this.toRequestError(error, options.method, requestUrl);
+    } finally {
+      clearTimeout(timeout);
+    }
+  }
+
+  private async readResponse<TResponse>(
+    response: FetchLikeResponse,
+    options: ApiRequestOptions<TResponse> & { method: HttpMethod },
+    requestUrl: string
+  ): Promise<TResponse> {
+    const { parseError, payload, preview } = await parseResponseBody(response);
+    const parsedResponse: FallbackApiErrorInput = {
+      apiName: this.apiName,
+      forbiddenSuggestion: this.forbiddenSuggestion,
+      method: options.method,
+      path: options.path,
+      payload,
+      request_url: sanitizeUrl(requestUrl),
+      response,
+      secrets: [this.credentials.api_key, this.credentials.auth_token],
+      ...(parseError === undefined ? {} : { parseError }),
+      ...(preview === undefined ? {} : { preview })
+    };
+    const fallbackApiError = buildFallbackApiError(parsedResponse);
+    if (fallbackApiError !== undefined) {
+      if (
+        options.method === 'GET' &&
+        RETRYABLE_GET_STATUS_CODES.has(response.status)
+      ) {
+        throw new RetryableRequestError(fallbackApiError);
+      }
+
+      throw fallbackApiError;
+    }
+
+    if (options.parseResponse !== undefined) {
+      return parseCustomSuccessResponse(parsedResponse, options.parseResponse);
+    }
+
+    if (!isApiEnvelope(payload)) {
+      throw new AppError(
+        `The ${this.apiName} API returned an unexpected response shape.`,
+        {
+          code: 'INVALID_API_RESPONSE',
+          details: buildInvalidResponseDetails(parsedResponse),
+          exitCode: retryExitCode(options.method),
+          suggestion: retrySuggestion(
+            options.method,
+            'Retry the command and inspect the API response if the issue persists.'
+          )
+        }
+      );
+    }
+
+    return payload as TResponse;
+  }
+
+  // Turns a failure into the error the caller sees. Network failures and
+  // timeouts on GET requests are marked so request() retries them once.
+  private toRequestError(
+    error: unknown,
+    method: HttpMethod,
+    requestUrl: string | undefined
+  ): unknown {
+    if (error instanceof RetryableRequestError || error instanceof AppError) {
+      return error;
+    }
+
+    const location =
+      requestUrl === undefined
+        ? `Base URL: ${this.baseUrl}`
+        : `Request URL: ${sanitizeUrl(requestUrl)}`;
+
+    if (isAbortError(error)) {
+      return markRetryableForGet(
+        method,
+        new AppError(`The ${this.apiName} API request timed out.`, {
+          code: 'API_TIMEOUT',
+          details: [`Timed out after ${this.timeoutMs}ms`, location],
+          exitCode: retryExitCode(method),
+          suggestion: retrySuggestion(
+            method,
+            'E2E did not answer in time. Retry the command; if it keeps timing out, check your network or try again later.'
+          )
+        })
+      );
+    }
+
+    if (error instanceof Error) {
+      return markRetryableForGet(
+        method,
+        new AppError(
+          `The ${this.apiName} API request could not be completed.`,
+          {
+            code: 'API_NETWORK_ERROR',
+            cause: error,
+            details: [`Reason: ${error.message}`, location],
+            exitCode: retryExitCode(method),
+            suggestion: retrySuggestion(
+              method,
+              'Check network access and API availability, then retry the command.'
+            )
+          }
+        )
+      );
+    }
+
+    return error;
+  }
+
+  private buildHeaders(body: unknown): Record<string, string> {
+    return {
+      Accept: 'application/json',
+      Authorization: `Bearer ${this.credentials.auth_token}`,
+      ...(body === undefined ? {} : { 'Content-Type': 'application/json' })
+    };
+  }
+
+  private buildUrl<TResponse>(options: ApiRequestOptions<TResponse>): string {
+    const url = new URL(normalizePath(options.path), this.baseUrl);
+    url.searchParams.set('apikey', this.credentials.api_key);
+
+    if (
+      this.projectContext !== undefined &&
+      (options.includeProjectContext ?? true)
+    ) {
+      this.addProjectContext(url, options.path, this.projectContext);
+    }
+
+    for (const [key, value] of Object.entries(options.query ?? {})) {
+      if (value !== undefined) {
+        url.searchParams.set(key, value);
+      }
+    }
+
+    return url.toString();
+  }
+
+  private addProjectContext(
+    url: URL,
+    path: string,
+    projectContext: TransportProjectContext
+  ): void {
+    const {
+      account_id: accountId,
+      location,
+      project_id: projectId
+    } = this.credentials;
+    const needsAccount = projectContext.accountParameter !== undefined;
+
+    if (
+      projectId === undefined ||
+      location === undefined ||
+      (needsAccount && accountId === undefined)
+    ) {
+      throw new AppError(
+        `${this.apiName} project context is required for this request.`,
+        {
+          code: 'MISSING_REQUEST_CONTEXT',
+          details: [`Path: ${path}`],
+          exitCode: EXIT_CODES.config,
+          suggestion: projectContext.missingContextSuggestion
+        }
+      );
+    }
+
+    if (
+      projectContext.accountParameter !== undefined &&
+      accountId !== undefined
+    ) {
+      url.searchParams.set(projectContext.accountParameter, accountId);
+    }
+    url.searchParams.set('project_id', projectId);
+    url.searchParams.set('location', location);
+  }
+}
+
+function markRetryableForGet(
+  method: HttpMethod,
+  error: AppError
+): AppError | RetryableRequestError {
+  return method === 'GET' ? new RetryableRequestError(error) : error;
+}
+
+function normalizeBaseUrl(baseUrl: string): string {
+  return baseUrl.endsWith('/') ? baseUrl : `${baseUrl}/`;
+}
+
+function normalizePath(path: string): string {
+  return path.startsWith('/') ? path.slice(1) : path;
+}
+
+function isAbortError(error: unknown): boolean {
+  return error instanceof Error && error.name === 'AbortError';
+}
+
+class RetryableRequestError extends Error {
+  readonly original: AppError;
+
+  constructor(original: AppError) {
+    super(original.message);
+    this.original = original;
+  }
+}
+
+interface ParsedResponseBody {
+  parseError?: Error;
+  payload?: unknown;
+  preview?: string;
+}
+
+interface FallbackApiErrorInput extends ParsedResponseBody {
+  apiName: string;
+  forbiddenSuggestion: string | undefined;
+  method: HttpMethod;
+  path: string;
+  request_url: string;
+  response: FetchLikeResponse;
+  // The key and token: never repeated in an error, even when the API does.
+  secrets: string[];
+}
+
+function isApiEnvelope(value: unknown): value is ApiEnvelope<unknown> {
+  return (
+    isRecord(value) &&
+    typeof value.code === 'number' &&
+    'data' in value &&
+    isRecord(value.errors) &&
+    typeof value.message === 'string'
+  );
+}
+
+async function parseResponseBody(
+  response: FetchLikeResponse
+): Promise<ParsedResponseBody> {
+  if (typeof response.text === 'function') {
+    const rawBody = await response.text();
+    const preview = summarizeResponseBody(rawBody);
+    if (rawBody.trim() === '') {
+      return {
+        ...(preview === undefined ? {} : { preview })
+      };
+    }
+
+    try {
+      return {
+        payload: JSON.parse(rawBody) as unknown,
+        ...(preview === undefined ? {} : { preview })
+      };
+    } catch (error: unknown) {
+      return {
+        ...(error instanceof Error ? { parseError: error } : {}),
+        ...(preview === undefined ? {} : { preview })
+      };
+    }
+  }
+
+  try {
+    return {
+      payload: await response.json()
+    };
+  } catch (error: unknown) {
+    return {
+      ...(error instanceof Error ? { parseError: error } : {})
+    };
+  }
+}
+
+function parseCustomSuccessResponse<TResponse>(
+  input: FallbackApiErrorInput,
+  parseResponse: ApiResponseParser<TResponse>
+): TResponse {
+  try {
+    return parseResponse(input.payload);
+  } catch (error: unknown) {
+    const details = buildInvalidResponseDetails(input);
+    if (error instanceof Error) {
+      details.push(hideSecrets(`Reason: ${error.message}`, input.secrets));
+    }
+
+    throw new AppError(
+      `The ${input.apiName} API returned an unexpected response shape.`,
+      {
+        code: 'INVALID_API_RESPONSE',
+        details,
+        exitCode: retryExitCode(input.method),
+        suggestion: retrySuggestion(
+          input.method,
+          'Retry the command and inspect the API response if the issue persists.'
+        )
+      }
+    );
+  }
+}
+
+function buildFallbackApiError(
+  input: FallbackApiErrorInput
+): AppError | undefined {
+  const { path, payload, preview, response } = input;
+  const shouldTreatAsApiFailure =
+    !response.ok ||
+    (isRecord(payload) &&
+      (hasStatusCodeFailure(payload) ||
+        hasCodeFailure(payload) ||
+        hasDetailMessage(payload) ||
+        payload.errors === true));
+
+  if (!shouldTreatAsApiFailure) {
+    return undefined;
+  }
+
+  const hide = (text: string): string => hideSecrets(text, input.secrets);
+  const message = hide(
+    chooseFallbackApiMessage(payload, response.statusText) ??
+      'Unexpected API error'
+  );
+  const details = [
+    `HTTP status: ${response.status} ${response.statusText}`,
+    `Path: ${path}`,
+    `Request URL: ${input.request_url}`,
+    ...extractFallbackApiDetails(payload),
+    ...(preview === undefined || isRecord(payload)
+      ? []
+      : [`Response preview: ${preview}`])
+  ].map(hide);
+
+  return new AppError(`${input.apiName} API request failed: ${message}`, {
+    code: 'API_REQUEST_FAILED',
+    details,
+    exitCode: chooseFailureExitCode(input, message),
+    httpStatus: response.status,
+    suggestion: retrySuggestionFor(
+      input,
+      chooseFailureSuggestion(response.status, input.forbiddenSuggestion)
+    )
+  });
+}
+
+// 3 for a key or token E2E refuses (it answers an unknown key with 404),
+// 5 for failures worth retrying (timeouts, rate limits, server errors), and
+// 1 for anything else E2E refused, such as a bad id: retrying will not help.
+// A platform that sets forbiddenSuggestion answers 403 for an account or
+// project the key cannot use, so that 403 is 1, not 3.
+function chooseFailureExitCode(
+  input: FallbackApiErrorInput,
+  message: string
+): ExitCode {
+  const { status } = input.response;
+  const forbiddenMeansAuth =
+    status === 403 && input.forbiddenSuggestion === undefined;
+  if (
+    status === 401 ||
+    forbiddenMeansAuth ||
+    /no client found/i.test(message)
+  ) {
+    return EXIT_CODES.auth;
+  }
+
+  if (isRetryableStatus(status)) {
+    return retryExitCode(input.method);
+  }
+
+  return EXIT_CODES.general;
+}
+
+function isRetryableStatus(status: number): boolean {
+  return status === 408 || status === 429 || status >= 500;
+}
+
+// Only a failed GET is safe to run again (exit 5). A create, update or
+// delete that timed out or hit a server error may still have gone through,
+// so it exits 1 and the next step says to check first.
+function retryExitCode(method: HttpMethod): ExitCode {
+  return method === 'GET' ? EXIT_CODES.network : EXIT_CODES.general;
+}
+
+function retrySuggestionFor(
+  input: FallbackApiErrorInput,
+  suggestion: string
+): string {
+  // A 429 was refused before anything ran, so it never needs checking.
+  const status = input.response.status;
+  return isRetryableStatus(status) && status !== 429
+    ? retrySuggestion(input.method, suggestion)
+    : suggestion;
+}
+
+function retrySuggestion(method: HttpMethod, getSuggestion: string): string {
+  return method === 'GET'
+    ? getSuggestion
+    : 'The change may have gone through. Check with the matching list or get command before running it again.';
+}
+
+// The API's message, unless it only repeats the HTTP status text and a
+// string in errors says what actually went wrong.
+function chooseFallbackApiMessage(
+  payload: unknown,
+  statusText: string
+): string | undefined {
+  const message = extractFallbackApiMessage(payload);
+  const isOnlyStatusText =
+    message !== undefined &&
+    message.toLowerCase() === statusText.trim().toLowerCase();
+
+  return isOnlyStatusText &&
+    isRecord(payload) &&
+    isNonEmptyString(payload.errors)
+    ? payload.errors.trim()
+    : message;
+}
+
+function hideSecrets(text: string, secrets: string[]): string {
+  return secrets
+    .filter((secret) => secret.length > 0)
+    .reduce(
+      (masked, secret) => masked.split(secret).join(maskSecret(secret)),
+      text
+    );
+}
+
+function chooseFailureSuggestion(
+  status: number,
+  forbiddenSuggestion: string | undefined
+): string {
+  if (status === 403 && forbiddenSuggestion !== undefined) {
+    return forbiddenSuggestion;
+  }
+
+  return status === 401 || status === 403
+    ? 'Verify the saved token and API key, then run the command again.'
+    : 'Check the request inputs and try again.';
+}
+
+function buildInvalidResponseDetails(input: FallbackApiErrorInput): string[] {
+  const details = [
+    `HTTP status: ${input.response.status} ${input.response.statusText}`,
+    `Path: ${input.path}`,
+    `Request URL: ${input.request_url}`
+  ];
+
+  if (input.parseError instanceof Error) {
+    details.push(`Reason: ${input.parseError.message}`);
+  }
+
+  if (input.preview !== undefined) {
+    details.push(`Response preview: ${input.preview}`);
+  }
+
+  return details.map((line) => hideSecrets(line, input.secrets));
+}
+
+function extractFallbackApiMessage(payload: unknown): string | undefined {
+  if (!isRecord(payload)) {
+    return undefined;
+  }
+
+  if (isNonEmptyString(payload.message)) {
+    return payload.message.trim();
+  }
+
+  if (isNonEmptyString(payload.detail)) {
+    return payload.detail.trim();
+  }
+
+  if (isNonEmptyString(payload.errors)) {
+    return payload.errors.trim();
+  }
+
+  return undefined;
+}
+
+function extractFallbackApiDetails(payload: unknown): string[] {
+  if (!isRecord(payload)) {
+    return [];
+  }
+
+  const details: string[] = [];
+
+  if (typeof payload.status_code === 'number') {
+    details.push(`API status_code: ${payload.status_code}`);
+  }
+
+  if (typeof payload.code === 'number') {
+    details.push(`API code: ${payload.code}`);
+  }
+
+  if (isNonEmptyString(payload.detail)) {
+    details.push(`Detail: ${payload.detail.trim()}`);
+  }
+
+  if ('errors' in payload && payload.errors !== undefined) {
+    details.push(`Errors: ${JSON.stringify(payload.errors)}`);
+  }
+
+  return details;
+}
+
+function hasCodeFailure(payload: Record<string, unknown>): boolean {
+  return typeof payload.code === 'number' && payload.code >= 400;
+}
+
+function hasDetailMessage(payload: Record<string, unknown>): boolean {
+  return isNonEmptyString(payload.detail);
+}
+
+function hasStatusCodeFailure(payload: Record<string, unknown>): boolean {
+  return typeof payload.status_code === 'number' && payload.status_code >= 400;
+}
+
+function summarizeResponseBody(value: string): string | undefined {
+  // Some replies (EOS key and access lists) carry secret keys; never show them.
+  const normalized = value
+    .replace(/("secret_key"\s*:\s*")[^"]*"/g, '$1[REDACTED]"')
+    .replace(/\s+/g, ' ')
+    .trim();
+  if (normalized.length === 0) {
+    return undefined;
+  }
+
+  return normalized.length <= 160
+    ? normalized
+    : `${normalized.slice(0, 157)}...`;
+}

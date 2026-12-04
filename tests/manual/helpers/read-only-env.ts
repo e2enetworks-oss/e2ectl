@@ -68,8 +68,8 @@ export function readReadOnlyEnv(
   );
   const apiKey = requiredValues.E2E_API_KEY!;
   const authToken = requiredValues.E2E_AUTH_TOKEN!;
-  const defaultLocation = requiredValues.E2E_LOCATION!;
-  const defaultProjectId = requiredValues.E2E_PROJECT_ID!;
+  const defaultLocation = requiredValues.E2E_MYACCOUNT_LOCATION!;
+  const defaultProjectId = requiredValues.E2E_MYACCOUNT_PROJECT_ID!;
 
   return {
     cliEnv: toManualCliEnv(requiredValues, env),

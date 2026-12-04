@@ -1,41 +1,30 @@
 import { CliError, EXIT_CODES } from '../core/errors.js';
 import { formatCliCommand } from '../app/metadata.js';
-import type { ApiAuthCredentials } from '../myaccount/index.js';
+import type { ApiAuthCredentials } from '../http/index.js';
 import { readImportedProfiles } from './import-file.js';
-import type { ConfigFile, ProfileConfig } from './types.js';
+import { findProfile } from './store.js';
+import type { ConfigFile, MyAccountContext, ProfileConfig } from './types.js';
 import { VALID_LOCATIONS } from './types.js';
+import { normalizeRequiredString } from '../core/normalize.js';
 
 export interface ImportProfilesInput {
   default?: string;
-  defaultLocation?: string;
-  defaultProjectId?: string;
+  myaccountLocation?: string;
+  myaccountProjectId?: string;
   file: string;
   force?: boolean;
-  input?: boolean;
 }
 
 export interface RemoveProfileInput {
-  alias: string;
-}
-
-export interface SetContextInput {
-  alias: string;
-  defaultLocation?: string;
-  defaultProjectId?: string;
+  profile: string;
 }
 
 export interface SetDefaultInput {
-  alias: string;
+  profile: string;
 }
 
 export interface ConfigListCommandResult {
   action: 'list';
-  config: ConfigFile;
-}
-
-export interface ConfigSetContextCommandResult {
-  action: 'set-context';
-  alias: string;
   config: ConfigFile;
 }
 
@@ -56,9 +45,7 @@ export interface ConfigImportedCommandResult {
   config: ConfigFile;
   filePath: string;
   importedAliases: string[];
-  importedDefaults: Partial<
-    Pick<ProfileConfig, 'default_project_id' | 'default_location'>
-  >;
+  importedDefaults: MyAccountContext;
   previousDefault: string | undefined;
 }
 
@@ -66,7 +53,6 @@ export type ConfigCommandResult =
   | ConfigImportedCommandResult
   | ConfigListCommandResult
   | ConfigRemovedCommandResult
-  | ConfigSetContextCommandResult
   | ConfigSetDefaultCommandResult;
 
 interface ProfileValidator {
@@ -82,10 +68,6 @@ interface ConfigStoreLike {
   read(): Promise<ConfigFile>;
   removeProfile(alias: string): Promise<ConfigFile>;
   setDefault(alias: string): Promise<ConfigFile>;
-  updateProfile(
-    alias: string,
-    patch: Partial<ProfileConfig>
-  ): Promise<ConfigFile>;
   write(config: ConfigFile): Promise<void>;
 }
 
@@ -112,7 +94,7 @@ export class ConfigService {
     const importedAliases = Object.keys(importedSecrets).sort((left, right) =>
       left.localeCompare(right)
     );
-    const canPrompt = this.canPromptForInput(options);
+    const canPrompt = this.dependencies.isInteractive;
     const currentConfig = await this.dependencies.store.read();
 
     await this.confirmOverwriteIfNeeded(
@@ -127,18 +109,18 @@ export class ConfigService {
       const importedProfile = importedSecrets[alias];
       if (importedProfile === undefined) {
         throw new CliError(
-          `Alias "${alias}" could not be resolved from the import file.`,
+          `Profile "${alias}" could not be resolved from the import file.`,
           {
-            code: 'INVALID_IMPORT_ALIAS',
+            code: 'INVALID_IMPORT_PROFILE',
             exitCode: EXIT_CODES.config,
             suggestion:
-              'Inspect the import file and retry with a valid alias map.'
+              'Inspect the import file and retry with a valid map of profiles.'
           }
         );
       }
 
       importedProfiles[alias] = {
-        ...preserveExistingProfileContext(currentConfig.profiles[alias]),
+        ...preserveExistingProfileContext(findProfile(currentConfig, alias)),
         api_key: importedProfile.api_key,
         auth_token: importedProfile.auth_token
       };
@@ -158,13 +140,13 @@ export class ConfigService {
         }
 
         throw new CliError(
-          `Imported credentials for alias "${alias}" are invalid.`,
+          `Imported credentials for profile "${alias}" are invalid.`,
           {
             code: 'INVALID_IMPORTED_CREDENTIALS',
             details,
             exitCode: EXIT_CODES.auth,
             suggestion:
-              'Verify the API key and auth token for that alias, then re-import the credentials.'
+              'Verify the API key and auth token for that profile, then re-import the credentials.'
           }
         );
       }
@@ -218,9 +200,9 @@ export class ConfigService {
     options: RemoveProfileInput
   ): Promise<ConfigRemovedCommandResult> {
     const alias = normalizeRequiredAlias(
-      options.alias,
-      'Profile alias',
-      '--alias'
+      options.profile,
+      'Profile name',
+      '<profile>'
     );
 
     await this.assertProfileExists(alias);
@@ -232,42 +214,13 @@ export class ConfigService {
     };
   }
 
-  async setContext(
-    options: SetContextInput
-  ): Promise<ConfigSetContextCommandResult> {
-    const alias = normalizeRequiredAlias(
-      options.alias,
-      'Profile alias',
-      '--alias'
-    );
-    const defaultProjectId = normalizeOptionalString(options.defaultProjectId);
-    const defaultLocation = normalizeOptionalString(options.defaultLocation);
-
-    await this.assertProfileExists(alias);
-    assertHasAtLeastOneContextValue(options);
-    validateOptionalContextDefaults(defaultProjectId, defaultLocation);
-
-    return {
-      action: 'set-context',
-      alias,
-      config: await this.dependencies.store.updateProfile(alias, {
-        ...(defaultProjectId === undefined
-          ? {}
-          : { default_project_id: defaultProjectId }),
-        ...(defaultLocation === undefined
-          ? {}
-          : { default_location: defaultLocation })
-      })
-    };
-  }
-
   async setDefault(
     options: SetDefaultInput
   ): Promise<ConfigSetDefaultCommandResult> {
     const alias = normalizeRequiredAlias(
-      options.alias,
-      'Profile alias',
-      '--alias'
+      options.profile,
+      'Profile name',
+      '<profile>'
     );
 
     await this.assertProfileExists(alias);
@@ -285,15 +238,9 @@ export class ConfigService {
       throw new CliError(`Profile "${alias}" was not found.`, {
         code: 'PROFILE_NOT_FOUND',
         exitCode: EXIT_CODES.config,
-        suggestion: `Run \`${formatCliCommand('config list')}\` to inspect the saved aliases.`
+        suggestion: `Run \`${formatCliCommand('config list')}\` to see the saved profiles.`
       });
     }
-  }
-
-  private canPromptForInput(
-    options: Pick<ImportProfilesInput, 'input'>
-  ): boolean {
-    return this.dependencies.isInteractive && (options.input ?? true);
   }
 
   private async confirmOverwriteIfNeeded(
@@ -303,7 +250,7 @@ export class ConfigService {
     importedAliases: string[]
   ): Promise<void> {
     const existingAliases = importedAliases.filter(
-      (alias) => currentConfig.profiles[alias] !== undefined
+      (alias) => findProfile(currentConfig, alias) !== undefined
     );
 
     if (existingAliases.length === 0 || (options.force ?? false)) {
@@ -312,7 +259,7 @@ export class ConfigService {
 
     if (!canPrompt) {
       throw new CliError(
-        `Import would overwrite existing aliases: ${existingAliases.join(', ')}.`,
+        `Import would overwrite existing profiles: ${existingAliases.join(', ')}.`,
         {
           code: 'IMPORT_OVERWRITE_REQUIRED',
           exitCode: EXIT_CODES.config,
@@ -323,17 +270,17 @@ export class ConfigService {
     }
 
     const confirmed = await this.dependencies.confirm(
-      `Overwrite existing aliases: ${existingAliases.join(', ')}?`
+      `Overwrite existing profiles: ${existingAliases.join(', ')}?`
     );
 
     if (!confirmed) {
       throw new CliError(
-        'Import cancelled before overwriting existing aliases.',
+        'Import cancelled before overwriting existing profiles.',
         {
           code: 'IMPORT_CANCELLED',
           exitCode: EXIT_CODES.config,
           suggestion:
-            'Re-run with --force if you want to replace the saved aliases.'
+            'Re-run with --force if you want to replace the saved profiles.'
         }
       );
     }
@@ -348,16 +295,16 @@ export class ConfigService {
     if (options.default !== undefined) {
       const defaultAlias = normalizeRequiredAlias(
         options.default,
-        'Default alias',
+        'Default profile',
         '--default'
       );
       if (!importedAliases.includes(defaultAlias)) {
         throw new CliError(
-          `Default alias "${defaultAlias}" was not part of this import.`,
+          `Default profile "${defaultAlias}" was not part of this import.`,
           {
-            code: 'INVALID_IMPORT_DEFAULT_ALIAS',
+            code: 'INVALID_IMPORT_DEFAULT_PROFILE',
             exitCode: EXIT_CODES.usage,
-            suggestion: `Choose one of the imported aliases: ${importedAliases.join(', ')}.`
+            suggestion: `Choose one of the imported profiles: ${importedAliases.join(', ')}.`
           }
         );
       }
@@ -382,7 +329,7 @@ export class ConfigService {
     }
 
     const setDefault = await this.dependencies.confirm(
-      'Set one of the imported aliases as the default profile now?'
+      'Set one of the imported profiles as the default profile now?'
     );
     if (!setDefault) {
       return undefined;
@@ -390,7 +337,7 @@ export class ConfigService {
 
     const enteredAlias = (
       await this.dependencies.prompt(
-        `Default alias (${importedAliases.join(', ')}), or press Enter to skip: `
+        `Default profile (${importedAliases.join(', ')}), or press Enter to skip: `
       )
     ).trim();
     if (enteredAlias.length === 0) {
@@ -399,11 +346,11 @@ export class ConfigService {
 
     if (!importedAliases.includes(enteredAlias)) {
       throw new CliError(
-        `Default alias "${enteredAlias}" was not part of this import.`,
+        `Default profile "${enteredAlias}" was not part of this import.`,
         {
-          code: 'INVALID_IMPORT_DEFAULT_ALIAS',
+          code: 'INVALID_IMPORT_DEFAULT_PROFILE',
           exitCode: EXIT_CODES.usage,
-          suggestion: `Choose one of the imported aliases: ${importedAliases.join(', ')}.`
+          suggestion: `Choose one of the imported profiles: ${importedAliases.join(', ')}.`
         }
       );
     }
@@ -414,124 +361,76 @@ export class ConfigService {
   private async resolveImportedDefaults(
     options: ImportProfilesInput,
     canPrompt: boolean
-  ): Promise<
-    Partial<Pick<ProfileConfig, 'default_project_id' | 'default_location'>>
-  > {
-    const defaultProjectId =
-      normalizeOptionalString(options.defaultProjectId) ??
+  ): Promise<MyAccountContext> {
+    const myaccountProjectId =
+      normalizeOptionalString(options.myaccountProjectId) ??
       (canPrompt
         ? normalizeOptionalString(
             await this.dependencies.prompt(
-              'Default project ID for imported aliases (press Enter to skip): '
+              'Default project ID for imported profiles (press Enter to skip): '
             )
           )
         : undefined);
-    const defaultLocation =
-      normalizeOptionalString(options.defaultLocation) ??
+    const myaccountLocation =
+      normalizeOptionalString(options.myaccountLocation) ??
       (canPrompt
         ? normalizeOptionalString(
             await this.dependencies.prompt(
-              `Default location for imported aliases (${VALID_LOCATIONS.join('/')}, press Enter to skip): `
+              `Default location for imported profiles (${VALID_LOCATIONS.join('/')}, press Enter to skip): `
             )
           )
         : undefined);
 
-    validateOptionalContextDefaults(defaultProjectId, defaultLocation);
+    validateOptionalContextDefaults(myaccountProjectId, myaccountLocation);
 
     return {
-      ...(defaultProjectId === undefined
+      ...(myaccountProjectId === undefined
         ? {}
-        : {
-            default_project_id: defaultProjectId
-          }),
-      ...(defaultLocation === undefined
+        : { project_id: myaccountProjectId }),
+      ...(myaccountLocation === undefined
         ? {}
-        : {
-            default_location: defaultLocation
-          })
+        : { location: myaccountLocation })
     };
   }
 }
 
 function applyImportedDefaults(
   profiles: Record<string, ProfileConfig>,
-  defaults: Partial<
-    Pick<ProfileConfig, 'default_project_id' | 'default_location'>
-  >
+  defaults: MyAccountContext
 ): Record<string, ProfileConfig> {
-  if (
-    defaults.default_project_id === undefined &&
-    defaults.default_location === undefined
-  ) {
+  if (defaults.project_id === undefined && defaults.location === undefined) {
     return profiles;
   }
 
   return Object.fromEntries(
     Object.entries(profiles).map(([alias, profile]) => [
       alias,
-      {
-        ...profile,
-        ...(defaults.default_project_id === undefined
-          ? {}
-          : {
-              default_project_id: defaults.default_project_id
-            }),
-        ...(defaults.default_location === undefined
-          ? {}
-          : {
-              default_location: defaults.default_location
-            })
-      }
+      { ...profile, myaccount: { ...profile.myaccount, ...defaults } }
     ])
   );
 }
 
 function preserveExistingProfileContext(
   profile: ProfileConfig | undefined
-): Partial<Pick<ProfileConfig, 'default_project_id' | 'default_location'>> {
-  if (profile === undefined) {
-    return {};
-  }
-
+): Pick<ProfileConfig, 'myaccount' | 'tir'> {
   return {
-    ...(profile.default_project_id === undefined
+    ...(profile?.myaccount === undefined
       ? {}
-      : {
-          default_project_id: profile.default_project_id
-        }),
-    ...(profile.default_location === undefined
-      ? {}
-      : {
-          default_location: profile.default_location
-        })
+      : { myaccount: profile.myaccount }),
+    ...(profile?.tir === undefined ? {} : { tir: profile.tir })
   };
-}
-
-function assertHasAtLeastOneContextValue(options: SetContextInput): void {
-  if (
-    normalizeOptionalString(options.defaultProjectId) !== undefined ||
-    normalizeOptionalString(options.defaultLocation) !== undefined
-  ) {
-    return;
-  }
-
-  throw new CliError('At least one default context value must be provided.', {
-    code: 'MISSING_DEFAULT_CONTEXT',
-    exitCode: EXIT_CODES.usage,
-    suggestion: 'Pass --default-project-id, --default-location, or both.'
-  });
 }
 
 function getProfile(
   profiles: Record<string, ProfileConfig>,
   alias: string
 ): ProfileConfig {
-  const profile = profiles[alias];
+  const profile = Object.hasOwn(profiles, alias) ? profiles[alias] : undefined;
   if (profile === undefined) {
     throw new CliError(`Profile "${alias}" could not be resolved.`, {
       code: 'PROFILE_NOT_FOUND',
       exitCode: EXIT_CODES.config,
-      suggestion: `Retry the command or inspect the saved aliases with \`${formatCliCommand('config list')}\`.`
+      suggestion: `Retry the command or inspect the saved profiles with \`${formatCliCommand('config list')}\`.`
     });
   }
 
@@ -555,38 +454,21 @@ function normalizeRequiredAlias(
   return normalizeRequiredString(value, label, flag);
 }
 
-function normalizeRequiredString(
-  value: string,
-  label: string,
-  flag: string
-): string {
-  const normalized = value.trim();
-  if (normalized.length > 0) {
-    return normalized;
-  }
-
-  throw new CliError(`${label} cannot be empty.`, {
-    code: 'EMPTY_REQUIRED_VALUE',
-    exitCode: EXIT_CODES.usage,
-    suggestion: `Pass a non-empty value with ${flag}.`
-  });
-}
-
 function validateOptionalContextDefaults(
-  defaultProjectId?: string,
-  defaultLocation?: string
+  myaccountProjectId?: string,
+  myaccountLocation?: string
 ): void {
-  const normalizedProjectId = normalizeOptionalString(defaultProjectId);
+  const normalizedProjectId = normalizeOptionalString(myaccountProjectId);
   if (normalizedProjectId !== undefined && !/^\d+$/.test(normalizedProjectId)) {
     throw new CliError('Default project ID must be numeric.', {
       code: 'INVALID_PROJECT_ID',
       exitCode: EXIT_CODES.usage,
       suggestion:
-        'Pass a numeric value with --default-project-id or leave it unset.'
+        'Pass a numeric value with --myaccount-project-id or leave it unset.'
     });
   }
 
-  const normalizedLocation = normalizeOptionalString(defaultLocation);
+  const normalizedLocation = normalizeOptionalString(myaccountLocation);
   if (
     normalizedLocation !== undefined &&
     !VALID_LOCATIONS.includes(
@@ -600,7 +482,7 @@ function validateOptionalContextDefaults(
         details: [`Expected one of: ${VALID_LOCATIONS.join(', ')}`],
         exitCode: EXIT_CODES.usage,
         suggestion:
-          'Pass a supported location with --default-location or leave it unset.'
+          'Pass a supported location with --myaccount-location or leave it unset.'
       }
     );
   }

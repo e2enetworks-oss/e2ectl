@@ -125,7 +125,7 @@ async function getFallbackClients() {
 
 async function createFallbackClients() {
   const [
-    { MyAccountApiTransport },
+    { createMyAccountTransport },
     { NodeApiClient },
     { ReservedIpApiClient },
     { SecurityGroupApiClient },
@@ -133,21 +133,21 @@ async function createFallbackClients() {
     { VolumeApiClient },
     { VpcApiClient }
   ] = await Promise.all([
-    import('../dist/myaccount/index.js'),
-    import('../dist/node/index.js'),
-    import('../dist/reserved-ip/index.js'),
-    import('../dist/security-group/index.js'),
-    import('../dist/ssh-key/index.js'),
-    import('../dist/volume/index.js'),
-    import('../dist/vpc/index.js')
+    import('../dist/myaccount/api.js'),
+    import('../dist/myaccount/node/index.js'),
+    import('../dist/myaccount/reserved-ip/index.js'),
+    import('../dist/myaccount/security-group/index.js'),
+    import('../dist/myaccount/ssh-key/index.js'),
+    import('../dist/myaccount/volume/index.js'),
+    import('../dist/myaccount/vpc/index.js')
   ]);
 
-  const transport = new MyAccountApiTransport(
+  const transport = createMyAccountTransport(
     {
       api_key: cliEnv.E2E_API_KEY,
       auth_token: cliEnv.E2E_AUTH_TOKEN,
-      location: cliEnv.E2E_LOCATION,
-      project_id: cliEnv.E2E_PROJECT_ID,
+      location: cliEnv.E2E_MYACCOUNT_LOCATION,
+      project_id: cliEnv.E2E_MYACCOUNT_PROJECT_ID,
       source: 'env'
     },
     cliEnv[BASE_URL_ENV_VAR] === undefined
@@ -172,8 +172,8 @@ function readCleanupEnv(env) {
   const required = [
     'E2E_API_KEY',
     'E2E_AUTH_TOKEN',
-    'E2E_PROJECT_ID',
-    'E2E_LOCATION'
+    'E2E_MYACCOUNT_PROJECT_ID',
+    'E2E_MYACCOUNT_LOCATION'
   ];
   const missing = required.filter((name) => {
     const value = env[name];
@@ -189,8 +189,8 @@ function readCleanupEnv(env) {
   return {
     E2E_API_KEY: env.E2E_API_KEY.trim(),
     E2E_AUTH_TOKEN: env.E2E_AUTH_TOKEN.trim(),
-    E2E_LOCATION: env.E2E_LOCATION.trim(),
-    E2E_PROJECT_ID: env.E2E_PROJECT_ID.trim(),
+    E2E_MYACCOUNT_LOCATION: env.E2E_MYACCOUNT_LOCATION.trim(),
+    E2E_MYACCOUNT_PROJECT_ID: env.E2E_MYACCOUNT_PROJECT_ID.trim(),
     ...(env[BASE_URL_ENV_VAR] === undefined ||
     env[BASE_URL_ENV_VAR].trim().length === 0
       ? {}

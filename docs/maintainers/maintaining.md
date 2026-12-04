@@ -29,12 +29,14 @@ env npm_config_cache=/tmp/e2ectl-npm-cache npm pack --dry-run
 The CI matrix is:
 
 - Linux: full gate with lint, docs check, unit coverage upload, integration coverage upload, and package dry run
+- Linux on Node 24: unit tests, build, and integration tests on the oldest Node version e2ectl supports
 - macOS: build, unit-test, integration, and package confidence
 - Windows: package install, help, and `--json` smoke
 
 Notes:
 
 - Public runtime support starts at Node.js 24.
+- Every job except the Node 24 one, and the release workflow, uses the Node version in `.nvmrc` (Node 26).
 - Linux uploads both `coverage/unit/lcov.info` and `coverage/integration/lcov.info` to Codecov using the `unit` and `integration` flags.
 - `release-please.yml` stays smaller than `verify.yml`: release-time verification is Linux-only, while cross-platform confidence happens before promotion.
 - `E2ECTL_MYACCOUNT_BASE_URL` is used in CI to point the built CLI at the fake MyAccount API.
@@ -66,8 +68,8 @@ Command:
 E2ECTL_RUN_MANUAL_E2E=1 \
 E2E_API_KEY=... \
 E2E_AUTH_TOKEN=... \
-E2E_PROJECT_ID=... \
-E2E_LOCATION=... \
+E2E_MYACCOUNT_PROJECT_ID=... \
+E2E_MYACCOUNT_LOCATION=... \
 npm run test:manual
 ```
 
@@ -76,15 +78,15 @@ Required read-only env vars:
 - `E2ECTL_RUN_MANUAL_E2E=1`
 - `E2E_API_KEY`
 - `E2E_AUTH_TOKEN`
-- `E2E_PROJECT_ID`
-- `E2E_LOCATION`
+- `E2E_MYACCOUNT_PROJECT_ID`
+- `E2E_MYACCOUNT_LOCATION`
 
 The lane now proves both direct env-backed reads and config-backed operator usage:
 
 - it creates a temp `HOME`
 - it imports one disposable saved profile from the base env credentials
-- it saves default alias and default project/location context on that profile
-- it runs representative built-CLI read commands without `E2E_API_KEY`, `E2E_AUTH_TOKEN`, `E2E_PROJECT_ID`, or `E2E_LOCATION` in the command env
+- it saves the default profile and default project/location context on that profile
+- it runs representative built-CLI read commands without `E2E_API_KEY`, `E2E_AUTH_TOKEN`, `E2E_MYACCOUNT_PROJECT_ID`, or `E2E_MYACCOUNT_LOCATION` in the command env
 - it still runs the existing list-safe and fixture-based detail/get checks
 
 Always-covered domains:
@@ -119,8 +121,8 @@ Command:
 ```bash
 E2E_API_KEY=... \
 E2E_AUTH_TOKEN=... \
-E2E_PROJECT_ID=... \
-E2E_LOCATION=... \
+E2E_MYACCOUNT_PROJECT_ID=... \
+E2E_MYACCOUNT_LOCATION=... \
 E2ECTL_SMOKE_NODE_PLAN=... \
 E2ECTL_SMOKE_NODE_IMAGE=... \
 E2ECTL_SMOKE_UPGRADE_PLAN=... \
@@ -132,19 +134,19 @@ Required smoke env vars:
 
 - `E2E_API_KEY`
 - `E2E_AUTH_TOKEN`
-- `E2E_PROJECT_ID`
-- `E2E_LOCATION`
+- `E2E_MYACCOUNT_PROJECT_ID`
+- `E2E_MYACCOUNT_LOCATION`
 - `E2ECTL_SMOKE_NODE_PLAN`
 - `E2ECTL_SMOKE_NODE_IMAGE`
 - `E2ECTL_SMOKE_UPGRADE_PLAN`
 - `E2ECTL_SMOKE_UPGRADE_IMAGE`
 
-For `E2ECTL_SMOKE_NODE_PLAN` and `E2ECTL_SMOKE_UPGRADE_PLAN`, use the full `items[].plan` value from `e2ectl --json node catalog plans ...`, not the shorter `sku` label.
+For `E2ECTL_SMOKE_NODE_PLAN` and `E2ECTL_SMOKE_UPGRADE_PLAN`, use the full `items[].plan` value from `e2ectl --json myaccount node plan list ...`, not the shorter `sku` label.
 
 Optional smoke env vars:
 
-- `E2ECTL_SMOKE_PREFIX`
-- `E2ECTL_SMOKE_MANIFEST`
+- `E2ECTL_SMOKE_PREFIX` (26 characters or fewer, so node names stay within E2E's 50-character limit)
+- `E2ECTL_SMOKE_MANIFEST` (each smoke test adds its run prefix to this path, so the two tests never share a manifest)
 
 Validation rules:
 
@@ -154,15 +156,15 @@ Validation rules:
 Expanded destructive proof surface:
 
 - node create/delete
-- node action security-group attach/detach
-- node action volume attach/detach
-- node action vpc attach/detach
-- node action ssh-key attach
-- node action power-off
-- node action power-on
-- node action save-image
+- node security-group attach/detach
+- node volume attach/detach
+- node vpc attach/detach
+- node ssh-key attach
+- node power-off
+- node power-on
+- node image create
 - node upgrade
-- reserved-ip create/get/attach/detach/delete/reserve-node
+- reserved-ip create/get/attach/detach/delete/reserve
 - volume create/get/delete
 - vpc create/get/delete
 - ssh-key create/get/delete
@@ -193,7 +195,7 @@ Cleanup behavior:
 
 - cleanup still tries the built CLI first for supported delete and detach flows
 - it falls back to direct clients only when CLI cleanup fails
-- saved image cleanup should use `e2ectl image delete` first and fall back to the cleanup-only direct client path only if CLI cleanup fails
+- saved image cleanup should use `e2ectl myaccount image delete` first and fall back to the cleanup-only direct client path only if CLI cleanup fails
 - already-gone cleanup responses are treated as successful so interrupted smoke runs can be replayed safely
 
 ### DBaaS Destructive Lane
@@ -210,8 +212,8 @@ export E2ECTL_MANUAL_DBAAS_PASSWORD
 E2ECTL_RUN_MANUAL_E2E=1 \
 E2E_API_KEY=... \
 E2E_AUTH_TOKEN=... \
-E2E_PROJECT_ID=... \
-E2E_LOCATION=... \
+E2E_MYACCOUNT_PROJECT_ID=... \
+E2E_MYACCOUNT_LOCATION=... \
 E2ECTL_MANUAL_DBAAS_TYPE=postgres \
 E2ECTL_MANUAL_DBAAS_VERSION=16 \
 E2ECTL_MANUAL_DBAAS_PLAN="DBS.16GB" \
@@ -226,21 +228,21 @@ Required env vars:
 - `E2ECTL_RUN_MANUAL_E2E=1`
 - `E2E_API_KEY`
 - `E2E_AUTH_TOKEN`
-- `E2E_PROJECT_ID`
-- `E2E_LOCATION`
+- `E2E_MYACCOUNT_PROJECT_ID`
+- `E2E_MYACCOUNT_LOCATION`
 - `E2ECTL_MANUAL_DBAAS_TYPE`
 - `E2ECTL_MANUAL_DBAAS_VERSION`
 - `E2ECTL_MANUAL_DBAAS_PLAN`
 - `E2ECTL_MANUAL_DBAAS_DATABASE_NAME`
 - `E2ECTL_MANUAL_DBAAS_PASSWORD`
 
-Use the full DBaaS plan name from `dbaas plans`, for example `DBS.16GB`. The password must satisfy the platform policy. The manual test reads the password from `E2ECTL_MANUAL_DBAAS_PASSWORD`, then passes it to the built CLI through stdin with `--password-file -` so it does not appear in the child process argv.
+Use the full DBaaS plan name from `dbaas plan list`, for example `DBS.16GB`. The password must satisfy the platform policy. The manual test reads the password from `E2ECTL_MANUAL_DBAAS_PASSWORD`, then passes it to the built CLI through stdin with `--password-file -` so it does not appear in the child process argv.
 
 If a DBaaS operation fails because the cluster is not yet running, wait for `dbaas get <id>` to report `Running` before retrying. On failure, check `.manual-dbaas/*-manifest.json` before doing any manual cleanup.
 
 ### LB Destructive Lane
 
-This lane creates and deletes an actual load balancer, performing the full lifecycle: create, VPC attach/detach, backend group add/update/remove, backend server add/remove, network reserve-ip, and delete. Run it only with disposable quota and credentials.
+This lane creates and deletes an actual load balancer, performing the full lifecycle: create, VPC attach/detach, backend group add/update/remove, backend server add/remove, `reserved-ip reserve --lb-id`, and delete. Run it only with disposable quota and credentials.
 
 Command:
 
@@ -248,8 +250,8 @@ Command:
 E2ECTL_RUN_MANUAL_E2E=1 \
 E2E_API_KEY=... \
 E2E_AUTH_TOKEN=... \
-E2E_PROJECT_ID=... \
-E2E_LOCATION=... \
+E2E_MYACCOUNT_PROJECT_ID=... \
+E2E_MYACCOUNT_LOCATION=... \
 E2ECTL_LB_BACKEND_SERVER=srv-1:10.0.0.1:8080 \
 npm run test:manual:lb
 ```
@@ -259,8 +261,8 @@ Required env vars:
 - `E2ECTL_RUN_MANUAL_E2E=1`
 - `E2E_API_KEY`
 - `E2E_AUTH_TOKEN`
-- `E2E_PROJECT_ID`
-- `E2E_LOCATION`
+- `E2E_MYACCOUNT_PROJECT_ID`
+- `E2E_MYACCOUNT_LOCATION`
 - `E2ECTL_LB_BACKEND_SERVER` — format `name:ip:port` (e.g. `srv-1:10.0.0.1:8080`)
 
 Optional env vars:
@@ -272,14 +274,14 @@ Optional env vars:
 
 Destructive proof surface:
 
-- `lb list`, `lb plans`, `ssl list`
+- `lb list`, `lb plan list`, `ssl list`
 - `lb create` (HTTP, hourly, external)
 - `lb get` (status polling until RUNNING)
-- `lb update` (rename)
-- `lb network vpc attach` / `lb network vpc detach`
+- `lb update` (new name)
+- `lb vpc attach` / `lb vpc detach`
 - `lb backend group add` / `lb backend group list` / `lb backend group update` / `lb backend group remove`
 - `lb backend server add` / `lb backend server remove`
-- `lb network reserve-ip reserve`
+- `reserved-ip reserve --lb-id`
 - `lb delete --force`
 
 On failure, the test prints the manifest path (`.manual-lb/*-manifest.json`) and the LB ID for manual cleanup. Cleanup attempts `lb delete --force` in `finally` if the LB was not already deleted.

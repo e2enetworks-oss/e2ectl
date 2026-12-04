@@ -71,14 +71,11 @@ npm pack --dry-run
 Keep the source tree organized around these domains:
 
 - `src/app` - bootstrap, Commander wiring, runtime, shared dependencies
-- `src/core` - low-level shared primitives only
-- `src/myaccount` - transport, API envelope typing, credential validation, centralized API failure handling
-- `src/config` - alias storage, imports, default alias/context resolution
-- `src/node` - node workflows
-- `src/reserved-ip` - reserved IP workflows
-- `src/volume` - block storage workflows
-- `src/vpc` - VPC workflows
-- `src/ssh-key` - SSH key workflows
+- `src/core` - low-level shared primitives only, including waiting
+- `src/http` - transport, API envelope typing, centralized API failure handling
+- `src/config` - profile storage, imports, credential validation, default profile/context resolution
+- `src/myaccount` - the `e2ectl myaccount` group: `api.ts`, `index.ts`, and one folder per product (`node`, `reserved-ip`, `volume`, `vpc`, `ssh-key`, `eos`, `snapshot`, and so on)
+- `src/tir` - the `e2ectl tir` group: `api.ts` (TIR transport and command names), `index.ts`, and one folder per product (`account`, `project`, `image`, `plan`). Product classes carry the platform prefix, for example `TirPlanApiClient`
 
 Rules:
 
@@ -86,8 +83,9 @@ Rules:
 - Services orchestrate validation, defaults, prompts, and resolution. They should not own rendering.
 - Clients own endpoint paths and response parsing.
 - Formatters own human-readable output and deterministic `--json` output.
-- Keep generic API execution and failure handling centralized in `src/myaccount/transport.ts`.
-- Cross-domain imports should go through each domain's `index.ts`.
+- Keep generic API execution and failure handling centralized in `src/http/transport.ts`.
+- Cross-product imports go through each product's `index.ts`; oxlint enforces this (`.oxlintrc.json`).
+- Start a new product with `make new-domain <platform>/<product>`.
 
 ## Documentation Contract
 

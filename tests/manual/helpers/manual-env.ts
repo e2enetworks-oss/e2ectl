@@ -3,8 +3,8 @@ import { MYACCOUNT_BASE_URL_ENV_VAR } from '../../../src/app/runtime.js';
 export const REQUIRED_MANUAL_BASE_ENV_VARS = [
   'E2E_API_KEY',
   'E2E_AUTH_TOKEN',
-  'E2E_PROJECT_ID',
-  'E2E_LOCATION'
+  'E2E_MYACCOUNT_PROJECT_ID',
+  'E2E_MYACCOUNT_LOCATION'
 ] as const;
 
 export function readRequiredEnvValues(options: {
@@ -49,8 +49,8 @@ export function toManualCliEnv(
   return {
     E2E_API_KEY: requiredValues.E2E_API_KEY,
     E2E_AUTH_TOKEN: requiredValues.E2E_AUTH_TOKEN,
-    E2E_LOCATION: requiredValues.E2E_LOCATION,
-    E2E_PROJECT_ID: requiredValues.E2E_PROJECT_ID,
+    E2E_MYACCOUNT_LOCATION: requiredValues.E2E_MYACCOUNT_LOCATION,
+    E2E_MYACCOUNT_PROJECT_ID: requiredValues.E2E_MYACCOUNT_PROJECT_ID,
     ...(baseUrl === undefined
       ? {}
       : {

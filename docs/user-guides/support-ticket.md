@@ -2,12 +2,12 @@
 
 ## What This Command Group Does
 
-`e2ectl support-ticket` raises, tracks, and resolves MyAccount support tickets from the terminal: create a ticket, list and filter your tickets, read the reply thread, post replies with attachments, close, reopen, and review a ticket's activity timeline.
+`e2ectl myaccount support-ticket` raises, tracks, and resolves MyAccount support tickets from the terminal: create a ticket, list and filter your tickets, read the reply thread, post replies with attachments, close, reopen, and review a ticket's activity timeline.
 
 ## Before You Start
 
-- Save a default alias and default project/location context, or pass `--alias`, `--project-id`, and `--location` explicitly.
-- Run `support-ticket departments` once to find your department ids — they are account-specific and required by `create`.
+- Save a default profile and default project/location context, or pass `--profile`, `--project-id`, and `--location` explicitly.
+- Run `support-ticket department list` once to find your department ids — they are account-specific and required by `create`.
 - Subject: up to 60 characters, description 6000 and reply comments: up to 250 characters.
 - Attachments: `.jpg`, `.jpeg`, `.png`, or `.pdf`, up to 5 MB each, max 5 files per request.
 
@@ -16,24 +16,24 @@
 ### Discover Department Ids
 
 ```bash
-e2ectl support-ticket departments
+e2ectl myaccount support-ticket department list
 ```
 
-Pass an id from the `ID` column as `create --department <department-id>`.
+Pass an id from the `ID` column as `create --department-id <department-id>`.
 
 ### List And Inspect Tickets
 
 ```bash
-e2ectl support-ticket list
-e2ectl support-ticket get <ticket-id>
+e2ectl myaccount support-ticket list
+e2ectl myaccount support-ticket get <ticket-id>
 ```
 
 Filter the list:
 
 ```bash
-e2ectl support-ticket list --status open --priority urgent
-e2ectl support-ticket list --category Cloud --category Billing --year 2026
-e2ectl support-ticket list --page-no 2 --per-page 25
+e2ectl myaccount support-ticket list --status open --priority urgent
+e2ectl myaccount support-ticket list --category Cloud --category Billing --year 2026
+e2ectl myaccount support-ticket list --page-no 2 --per-page 25
 ```
 
 - `--status open` covers `Open`, `On Hold`, `Waiting on Customer`, and `Escalated`; `--status resolved` covers `Resolved` and `Closed`. You can also pass exact statuses (`New`, `Open`, `On Hold`, `Waiting on Customer`, `Escalated`, `Resolved`, `Closed`).
@@ -44,7 +44,7 @@ e2ectl support-ticket list --page-no 2 --per-page 25
 ### Read The Reply Thread
 
 ```bash
-e2ectl support-ticket get-replies <ticket-id>
+e2ectl myaccount support-ticket reply list <ticket-id>
 ```
 
 Shows the original description plus every follow-up, with author, channel, and attachments.
@@ -52,11 +52,11 @@ Shows the original description plus every follow-up, with author, channel, and a
 ### Open A New Ticket
 
 ```bash
-e2ectl support-ticket create \
-  --department <department-id> \
+e2ectl myaccount support-ticket create \
+  --department-id <department-id> \
   --subject "<subject>" \
   --description "<description>" \
-  --ticket-category Cloud \
+  --category Cloud \
   --component "<service-or-component>" \
   --priority Medium
 ```
@@ -75,7 +75,7 @@ Category rules:
 ### Reply To A Ticket
 
 ```bash
-e2ectl support-ticket reply <ticket-id> --comment "<reply-body>"
+e2ectl myaccount support-ticket reply create <ticket-id> --comment "<reply-body>"
 ```
 
 Add `--attachment <file>` (repeatable) to include screenshots or documents.
@@ -83,7 +83,7 @@ Add `--attachment <file>` (repeatable) to include screenshots or documents.
 ### Close A Ticket
 
 ```bash
-e2ectl support-ticket close <ticket-id> --comment "<closing-comment>"
+e2ectl myaccount support-ticket close <ticket-id> --comment "<closing-comment>"
 ```
 
 Closing posts the comment and resolves the ticket in a single call.
@@ -91,7 +91,7 @@ Closing posts the comment and resolves the ticket in a single call.
 ### Reopen A Ticket
 
 ```bash
-e2ectl support-ticket reopen <ticket-id> --comment "<reason-for-reopening>"
+e2ectl myaccount support-ticket reopen <ticket-id> --comment "<reason-for-reopening>"
 ```
 
 Reopening posts the comment and moves a closed ticket back into an active state.
@@ -99,20 +99,20 @@ Reopening posts the comment and moves a closed ticket back into an active state.
 ### Review A Ticket's Timeline
 
 ```bash
-e2ectl support-ticket timeline <ticket-id>
-e2ectl support-ticket timeline <ticket-id> --month 5 --year 2026
+e2ectl myaccount support-ticket timeline <ticket-id>
+e2ectl myaccount support-ticket timeline <ticket-id> --month 5 --year 2026
 ```
 
 Lists the ticket's activity (creation, status changes, comments) in chronological order. Narrow the view with the optional `--month` (1-12) and `--year` filters.
 
 ### Work With SOC And Abuse Tickets
 
-SOC and Abuse tickets are tracked separately. Add the matching flag to `get`, `get-replies`, or `reply` so the request is routed correctly:
+SOC and Abuse tickets are tracked separately. Add the matching flag to `get`, `reply list`, or `reply create` so the request is routed correctly:
 
 ```bash
-e2ectl support-ticket get <ticket-id> --soc-ticket
-e2ectl support-ticket get-replies <ticket-id> --abuse-ticket
-e2ectl support-ticket reply <ticket-id> --abuse-ticket --comment "..."
+e2ectl myaccount support-ticket get <ticket-id> --soc-ticket
+e2ectl myaccount support-ticket reply list <ticket-id> --abuse-ticket
+e2ectl myaccount support-ticket reply create <ticket-id> --abuse-ticket --comment "..."
 ```
 
 `--soc-ticket` and `--abuse-ticket` are mutually exclusive.
@@ -122,11 +122,11 @@ e2ectl support-ticket reply <ticket-id> --abuse-ticket --comment "..."
 Open a Cloud ticket with linked resources — `--resource` takes `id:name` or `id:name:ip` and is repeatable:
 
 ```bash
-e2ectl support-ticket create \
-  --department 1 \
+e2ectl myaccount support-ticket create \
+  --department-id 1 \
   --subject "Node 4567 reachability" \
   --description "Node has been unreachable since 14:00 IST." \
-  --ticket-category Cloud \
+  --category Cloud \
   --component "Compute" \
   --priority High \
   --resource 4567:web-node-1:203.0.113.10 \
@@ -136,11 +136,11 @@ e2ectl support-ticket create \
 Open a Billing ticket with CCs and an attached invoice:
 
 ```bash
-e2ectl support-ticket create \
-  --department 2 \
+e2ectl myaccount support-ticket create \
+  --department-id 2 \
   --subject "Invoice clarification for April 2026" \
   --description "Please review the highlighted line items in the attached invoice." \
-  --ticket-category Billing \
+  --category Billing \
   --component "Invoicing" \
   --priority Medium \
   --cc finance@example.com \
@@ -151,7 +151,7 @@ e2ectl support-ticket create \
 Post a reply with a screenshot:
 
 ```bash
-e2ectl support-ticket reply <ticket-id> \
+e2ectl myaccount support-ticket reply create <ticket-id> \
   --comment "See the attached screenshot from the dashboard." \
   --attachment ./dashboard.jpg
 ```
@@ -159,13 +159,13 @@ e2ectl support-ticket reply <ticket-id> \
 Capture ticket inventory for automation:
 
 ```bash
-e2ectl --json support-ticket list --status open
+e2ectl --json myaccount support-ticket list --status open
 ```
 
 ## Automation Notes
 
-- Resolve `--department` once per account (via `support-ticket departments --json`) and treat it as a constant in scripts.
-- Use `--json` on `list`, `get`, and `get-replies` when piping into other tools — the list output includes the page summary (`open_count`, `resolved_count`, `urgent_count`, `total_records`).
+- Resolve `--department-id` once per account (via `support-ticket department list --json`) and treat it as a constant in scripts.
+- Use `--json` on `list`, `get`, and `reply list` when piping into other tools — the list output includes the page summary (`open_count`, `resolved_count`, `urgent_count`, `total_records`).
 - `--contact-email` and `--contact-type` are optional on `create`, `get`, `reply`, `close`, and `reopen`; when omitted, MyAccount uses the account owner as the contact person.
 
 ## Related Guides
