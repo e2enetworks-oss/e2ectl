@@ -419,7 +419,7 @@ describe('ConfigService', () => {
       isInteractive: false
     });
     await projectOnlyFixture.service.importProfiles({
-      defaultProjectId: '555',
+      myaccountProjectId: '555',
       file
     });
     expect(projectOnlyFixture.getConfig()).toEqual({
@@ -436,7 +436,7 @@ describe('ConfigService', () => {
       isInteractive: false
     });
     await locationOnlyFixture.service.importProfiles({
-      defaultLocation: 'Chennai',
+      myaccountLocation: 'Chennai',
       file
     });
     expect(locationOnlyFixture.getConfig()).toEqual({

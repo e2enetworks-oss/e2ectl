@@ -29,8 +29,8 @@ Use this when you want `e2ectl` to offer default profile and default context pro
 e2ectl config import \
   --file ~/Downloads/myaccount-config.json \
   --default <profile> \
-  --default-project-id <project-id> \
-  --default-location <location> \
+  --myaccount-project-id <project-id> \
+  --myaccount-location <location> \
   --no-input
 ```
 

@@ -33,11 +33,11 @@ export function buildConfigCommand(runtime: CliRuntime): Command {
     )
     .requiredOption('--file <path>', 'Path to the downloaded credential file.')
     .option(
-      '--default-project-id <projectId>',
+      '--myaccount-project-id <projectId>',
       'Optional default project id to apply to every imported profile.'
     )
     .option(
-      '--default-location <location>',
+      '--myaccount-location <location>',
       'Optional default location (Delhi or Chennai) to apply to every imported profile.'
     )
     .option('--default <profile>', 'Profile to make default after import.')

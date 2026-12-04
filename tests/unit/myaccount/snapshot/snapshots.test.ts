@@ -235,7 +235,7 @@ describe('node snapshots', () => {
       'restored'
     );
     expect(output).toContain('The node is not changed.');
-    expect(output).toContain('--saved-image-template-id');
+    expect(output).toContain('--saved-image-id');
   });
 
   it('emits the same JSON keys as saving the node itself', async () => {

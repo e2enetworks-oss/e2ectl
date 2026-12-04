@@ -818,7 +818,7 @@ describe('node commands', () => {
     }
   });
 
-  it('maps --saved-image-template-id into node create service options', async () => {
+  it('maps --saved-image-id into node create service options', async () => {
     const { runtime } = createRuntimeFixture();
     await seedProfile(runtime);
     const program = createProgram(runtime);
@@ -837,7 +837,7 @@ describe('node commands', () => {
         'plan-123',
         '--image',
         'Ubuntu-24.04-Distro',
-        '--saved-image-template-id',
+        '--saved-image-id',
         '1448',
         '--profile',
         'prod'
@@ -850,7 +850,7 @@ describe('node commands', () => {
         image: 'Ubuntu-24.04-Distro',
         name: 'image-node',
         plan: 'plan-123',
-        savedImageTemplateId: '1448',
+        savedImageId: '1448',
         sshKeyIds: []
       });
       createNodeSpy.mockRestore();

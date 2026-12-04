@@ -82,8 +82,8 @@ For TIR, a 403 means the key cannot use that account or project, so it exits 1, 
 e2ectl config import \
   --file /secure/path/myaccount-config.json \
   --default ci \
-  --default-project-id <project-id> \
-  --default-location <location> \
+  --myaccount-project-id <project-id> \
+  --myaccount-location <location> \
   --no-input
 ```
 
@@ -107,8 +107,8 @@ Pass explicit values for every command that might otherwise prompt:
 e2ectl config import \
   --file /secure/path/myaccount-config.json \
   --default ci \
-  --default-project-id <project-id> \
-  --default-location <location> \
+  --myaccount-project-id <project-id> \
+  --myaccount-location <location> \
   --no-input
 
 e2ectl myaccount node create \
@@ -134,8 +134,8 @@ e2ectl myaccount node create \
     e2ectl config import \
       --file "$HOME/myaccount-config.json" \
       --default ci \
-      --default-project-id "$E2E_MYACCOUNT_PROJECT_ID" \
-      --default-location "$E2E_MYACCOUNT_LOCATION" \
+      --myaccount-project-id "$E2E_MYACCOUNT_PROJECT_ID" \
+      --myaccount-location "$E2E_MYACCOUNT_LOCATION" \
       --no-input
 ```
 
@@ -170,15 +170,15 @@ Every list command puts its rows under `items`. Where one list mixes kinds, a fi
 e2ectl --json myaccount image list > images.json
 
 # 2. Create using the same --plan and --image as a regular node create,
-#    plus --saved-image-template-id from the Template ID column
+#    plus --saved-image-id from the Template ID column
 e2ectl myaccount node create \
   --name <node-name> \
   --plan <plan> \
   --image <image> \
-  --saved-image-template-id <template-id>
+  --saved-image-id <template-id>
 ```
 
-`--image` is the catalog image identifier (e.g. `Ubuntu-24.04-Distro`), the same value used for a regular node create. `--saved-image-template-id` is the integer `template_id` from `image list` output.
+`--image` is the catalog image identifier (e.g. `Ubuntu-24.04-Distro`), the same value used for a regular node create. `--saved-image-id` is the integer `template_id` from `image list` output.
 
 ## Recipe: Provision And Inspect A Load Balancer
 

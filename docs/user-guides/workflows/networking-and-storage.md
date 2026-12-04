@@ -92,7 +92,7 @@ Create an SSH key if needed:
 
 ```bash
 e2ectl myaccount ssh-key create \
-  --label <key-label> \
+  --name <key-name> \
   --public-key-file ~/.ssh/id_ed25519.pub
 ```
 

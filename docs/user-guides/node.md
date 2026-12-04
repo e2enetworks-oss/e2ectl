@@ -77,14 +77,14 @@ needed, `--post-commit-behavior auto-renew|hourly` (default `auto-renew`; ignore
 
 For `E1` and `E1WC` plans, also pass `--disk <size-gb>`.
 
-To create from a saved image, use the same `--image` value as a regular node create and add `--saved-image-template-id`:
+To create from a saved image, use the same `--image` value as a regular node create and add `--saved-image-id`:
 
 ```bash
 e2ectl myaccount node create \
   --name <node-name> \
   --plan <plan> \
   --image <catalog-image> \
-  --saved-image-template-id <template-id>
+  --saved-image-id <template-id>
 ```
 
 `<catalog-image>` is the same image identifier from `node plan list` (e.g. `Ubuntu-24.04-Distro`). Find `<template-id>` in the `Template ID` column of `e2ectl myaccount image list`.
@@ -146,7 +146,7 @@ snapshot came from is never overwritten:
 e2ectl myaccount node image create <node-id> --snapshot-id <snapshot-id> --name restored
 e2ectl myaccount image list
 e2ectl myaccount node create --name <name> --plan <plan> --image <catalog-image> \
-  --saved-image-template-id <template-id>
+  --saved-image-id <template-id>
 ```
 
 `node image create --json` has the same keys with or without `--snapshot-id`; each path fills
@@ -169,7 +169,7 @@ what its API call returns and sets the rest to `null`:
 e2ectl myaccount node image create <node-id> --name <image-name>
 ```
 
-Manage saved images later with `e2ectl myaccount image list`, `e2ectl myaccount image update`, and `e2ectl myaccount image delete`. Create nodes from saved images with `e2ectl myaccount node create --image <catalog-image> --saved-image-template-id <template-id>` — `--image` takes the same catalog image value as a regular node create.
+Manage saved images later with `e2ectl myaccount image list`, `e2ectl myaccount image update`, and `e2ectl myaccount image delete`. Create nodes from saved images with `e2ectl myaccount node create --image <catalog-image> --saved-image-id <template-id>` — `--image` takes the same catalog image value as a regular node create.
 
 ### Detach The Current Primary Public IP
 

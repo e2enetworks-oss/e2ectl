@@ -55,7 +55,7 @@ export function buildSshKeyCommand(runtime: CliRuntime): Command {
     command
       .command('create')
       .description('Create an SSH key from a public key file or stdin.')
-      .requiredOption('--label <label>', 'Label for the SSH key.')
+      .requiredOption('--name <name>', 'Name for the SSH key.')
       .requiredOption(
         '--public-key-file <path>',
         'Path to the public key file, or - to read from stdin.'

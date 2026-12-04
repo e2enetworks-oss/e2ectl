@@ -77,7 +77,7 @@ export interface NodeCreateOptions extends NodeContextOptions {
   name: string;
   plan: string;
   postCommitBehavior?: string;
-  savedImageTemplateId?: string;
+  savedImageId?: string;
   sshKeyIds?: string[];
 }
 
@@ -454,7 +454,7 @@ interface NodeCreatePayloadInput {
   disk: number | null;
   image: string;
   name: string;
-  savedImageTemplateId?: number;
+  savedImageId?: number;
   plan: string;
 }
 
@@ -1574,17 +1574,17 @@ function normalizeNodeCreatePayloadInput(
       {
         code: 'MISSING_IMAGE_FLAG',
         exitCode: EXIT_CODES.usage,
-        suggestion: `Pass the catalog image with --image. For saved-image launches, keep --image and add --saved-image-template-id. Run ${formatMyAccountCommand('node plan list')} to find a valid plan/image pair.`
+        suggestion: `Pass the catalog image with --image. For saved-image launches, keep --image and add --saved-image-id. Run ${formatMyAccountCommand('node plan list')} to find a valid plan/image pair.`
       }
     );
   }
   const image = normalizeRequiredString(options.image, 'Image', '--image');
-  const savedImageTemplateId =
-    options.savedImageTemplateId !== undefined
+  const savedImageId =
+    options.savedImageId !== undefined
       ? normalizeRequiredNumericId(
-          options.savedImageTemplateId,
+          options.savedImageId,
           'Saved image template ID',
-          '--saved-image-template-id'
+          '--saved-image-id'
         )
       : undefined;
 
@@ -1594,7 +1594,7 @@ function normalizeNodeCreatePayloadInput(
     committed,
     disk,
     image,
-    ...(savedImageTemplateId !== undefined ? { savedImageTemplateId } : {}),
+    ...(savedImageId !== undefined ? { savedImageId } : {}),
     name: normalizeRequiredString(options.name, 'Name', '--name'),
     plan
   };
@@ -1766,7 +1766,7 @@ function buildNodeCreatePayload(
   input: NodeCreatePayloadInput,
   resolvedKeys: ResolvedSshKey[]
 ): NodeCreateRequest {
-  const isSavedImage = input.savedImageTemplateId !== undefined;
+  const isSavedImage = input.savedImageId !== undefined;
   const baseRequest = buildDefaultNodeCreateRequest({
     ...(input.committed === null
       ? {}
@@ -1785,7 +1785,7 @@ function buildNodeCreatePayload(
     image: input.image,
     is_saved_image: isSavedImage,
     ...(isSavedImage
-      ? { saved_image_template_id: String(input.savedImageTemplateId) }
+      ? { saved_image_template_id: String(input.savedImageId) }
       : {}),
     ssh_keys: mapResolvedSshKeysToCreatePayload(resolvedKeys)
   };

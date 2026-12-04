@@ -39,9 +39,9 @@ describe('config import process flow', () => {
           importFilePath,
           '--default',
           'prod',
-          '--default-project-id',
+          '--myaccount-project-id',
           '98765',
-          '--default-location',
+          '--myaccount-location',
           'Delhi',
           '--no-input'
         ],

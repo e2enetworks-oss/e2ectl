@@ -491,7 +491,7 @@ describe('node create against a fake MyAccount API', () => {
           'plan-123',
           '--image',
           'Ubuntu-24.04-Distro',
-          '--saved-image-template-id',
+          '--saved-image-id',
           '1001'
         ],
         {

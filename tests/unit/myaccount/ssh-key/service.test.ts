@@ -89,7 +89,7 @@ describe('SshKeyService', () => {
 
     const result = await service.createSshKey({
       profile: 'prod',
-      label: 'demo',
+      name: 'demo',
       publicKeyFile: '/tmp/demo.pub'
     });
 
@@ -167,7 +167,7 @@ describe('SshKeyService', () => {
 
     await service.createSshKey({
       profile: 'prod',
-      label: 'demo',
+      name: 'demo',
       publicKeyFile: '-'
     });
 
@@ -178,16 +178,16 @@ describe('SshKeyService', () => {
     });
   });
 
-  it('rejects blank labels before reading key content', async () => {
+  it('rejects blank names before reading key content', async () => {
     const { readPublicKeyFile, service } = createServiceFixture();
 
     await expect(
       service.createSshKey({
-        label: '   ',
+        name: '   ',
         publicKeyFile: '/tmp/demo.pub'
       })
     ).rejects.toMatchObject({
-      message: 'Label cannot be empty.'
+      message: 'Name cannot be empty.'
     });
     expect(readPublicKeyFile).not.toHaveBeenCalled();
   });
@@ -199,7 +199,7 @@ describe('SshKeyService', () => {
 
     await expect(
       service.createSshKey({
-        label: 'demo',
+        name: 'demo',
         publicKeyFile: '/tmp/demo.pub'
       })
     ).rejects.toMatchObject({
@@ -213,7 +213,7 @@ describe('SshKeyService', () => {
 
     await expect(
       service.createSshKey({
-        label: 'demo',
+        name: 'demo',
         publicKeyFile: '   '
       })
     ).rejects.toMatchObject({
@@ -231,7 +231,7 @@ describe('SshKeyService', () => {
 
     await expect(
       service.createSshKey({
-        label: 'demo',
+        name: 'demo',
         publicKeyFile: '/tmp/demo.pub'
       })
     ).rejects.toMatchObject({
@@ -250,7 +250,7 @@ describe('SshKeyService', () => {
 
     await expect(
       service.createSshKey({
-        label: 'demo',
+        name: 'demo',
         publicKeyFile: '-'
       })
     ).rejects.toMatchObject({
@@ -275,7 +275,7 @@ describe('SshKeyService', () => {
 
     const result = await service.createSshKey({
       profile: 'prod',
-      label: 'demo',
+      name: 'demo',
       publicKeyFile: '/tmp/demo.pub'
     });
 
@@ -462,7 +462,7 @@ describe('SshKeyService', () => {
     );
 
     const result = await fixture.service.createSshKey({
-      label: 'other-label',
+      name: 'other-label',
       publicKeyFile: '/tmp/key.pub'
     });
 

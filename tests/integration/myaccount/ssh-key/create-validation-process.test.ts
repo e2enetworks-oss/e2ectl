@@ -15,7 +15,7 @@ describe('ssh-key create validation through the built CLI', () => {
         'myaccount',
         'ssh-key',
         'create',
-        '--label',
+        '--name',
         'demo',
         '--public-key-file',
         publicKeyPath

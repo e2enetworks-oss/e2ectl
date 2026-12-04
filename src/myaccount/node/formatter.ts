@@ -46,7 +46,7 @@ export function renderNodeSnapshotResult(
     return formatSnapshotResult('node', result.node_id, result);
   }
 
-  return `Saving snapshot ${result.snapshot_id} of node ${result.node_id} as image "${result.image_name}". The node is not changed.\nWhen it shows in ${formatMyAccountCommand('image list')}, create a node from it with ${formatMyAccountCommand('node create --image <catalog-image> --saved-image-template-id <template-id>')}.\n`;
+  return `Saving snapshot ${result.snapshot_id} of node ${result.node_id} as image "${result.image_name}". The node is not changed.\nWhen it shows in ${formatMyAccountCommand('image list')}, create a node from it with ${formatMyAccountCommand('node create --image <catalog-image> --saved-image-id <template-id>')}.\n`;
 }
 
 export function renderNodeResult(

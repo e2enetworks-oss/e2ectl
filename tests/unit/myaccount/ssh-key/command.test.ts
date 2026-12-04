@@ -226,7 +226,7 @@ describe('ssh-key commands', () => {
       'create',
       '--profile',
       'prod',
-      '--label',
+      '--name',
       'demo',
       '--public-key-file',
       publicKeyPath
@@ -274,7 +274,7 @@ describe('ssh-key commands', () => {
       'create',
       '--profile',
       'prod',
-      '--label',
+      '--name',
       'demo',
       '--public-key-file',
       publicKeyPath
@@ -303,7 +303,7 @@ describe('ssh-key commands', () => {
       'create',
       '--profile',
       'prod',
-      '--label',
+      '--name',
       'other',
       '--public-key-file',
       publicKeyPath
@@ -458,7 +458,7 @@ describe('ssh-key commands', () => {
       'Create an SSH key from a public key file or stdin.'
     );
     expect(help).toContain('--public-key-file <path>');
-    expect(help).toContain('--label <label>');
+    expect(help).toContain('--name <name>');
   });
 
   it('shows help for ssh-key delete', async () => {

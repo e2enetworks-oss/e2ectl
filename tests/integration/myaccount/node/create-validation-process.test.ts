@@ -19,7 +19,7 @@ describe('node create validation through the built CLI', () => {
     );
   });
 
-  it('rejects a non-numeric --saved-image-template-id', async () => {
+  it('rejects a non-numeric --saved-image-id', async () => {
     const result = await runBuiltCli([
       'myaccount',
       'node',
@@ -30,7 +30,7 @@ describe('node create validation through the built CLI', () => {
       'plan-123',
       '--image',
       'Ubuntu-24.04-Distro',
-      '--saved-image-template-id',
+      '--saved-image-id',
       'not-a-number'
     ]);
 

@@ -22,7 +22,7 @@ e2ectl myaccount ssh-key get <ssh-key-id>
 
 ```bash
 e2ectl myaccount ssh-key create \
-  --label <key-label> \
+  --name <key-name> \
   --public-key-file ~/.ssh/id_ed25519.pub
 ```
 
@@ -30,14 +30,14 @@ e2ectl myaccount ssh-key create \
 
 If the same public key is already saved (same type and key body; the comment at the end does not
 count), `ssh-key create` returns the saved key instead of failing. The output says so, including
-when the saved key has a different label, and `--json` has `"created": false`. A new key has
+when the saved key has a different name, and `--json` has `"created": false`. A new key has
 `"created": true`. This makes `ssh-key create` safe to run again in scripts.
 
 ### Create A Key From Stdin
 
 ```bash
 cat ~/.ssh/id_ed25519.pub | e2ectl myaccount ssh-key create \
-  --label <key-label> \
+  --name <key-name> \
   --public-key-file -
 ```
 

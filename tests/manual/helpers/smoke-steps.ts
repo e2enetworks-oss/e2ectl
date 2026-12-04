@@ -772,7 +772,7 @@ export async function runSshKeyCreateAndAttachSteps(
       'myaccount',
       'ssh-key',
       'create',
-      '--label',
+      '--name',
       options.sshKeyLabel,
       '--public-key-file',
       '-'

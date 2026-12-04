@@ -37,7 +37,7 @@ interface NodeCreateCommandOptions extends NodeContextOptions {
   name: string;
   plan: string;
   postCommitBehavior?: string;
-  savedImageTemplateId?: string;
+  savedImageId?: string;
   sshKeyId?: string[] | string;
   wait?: boolean;
 }
@@ -100,7 +100,7 @@ export function buildNodeCommand(runtime: CliRuntime): Command {
     command
       .command('create')
       .description(
-        `Create a new node from an exact catalog plan and catalog image. To launch from a saved image, still pass the catalog \`--image\` and add \`--saved-image-template-id\`. Use committed billing only after selecting a committed plan id from \`${formatMyAccountCommand('node plan list')}\`. E1 and E1WC plans also require --disk.`
+        `Create a new node from an exact catalog plan and catalog image. To launch from a saved image, still pass the catalog \`--image\` and add \`--saved-image-id\`. Use committed billing only after selecting a committed plan id from \`${formatMyAccountCommand('node plan list')}\`. E1 and E1WC plans also require --disk.`
       )
       .requiredOption('--name <name>', 'Node name.')
       .requiredOption('--plan <plan>', 'MyAccount node plan identifier.')
@@ -113,8 +113,8 @@ export function buildNodeCommand(runtime: CliRuntime): Command {
         'Catalog image identifier returned by node plan list.'
       )
       .option(
-        '--saved-image-template-id <savedImageTemplateId>',
-        'Saved image template ID (template_id) returned by image list.'
+        '--saved-image-id <imageId>',
+        `Saved image to create the node from: its Template ID (template_id) from \`${formatMyAccountCommand('image list')}\`.`
       )
       .addOption(
         new Option(
@@ -176,9 +176,9 @@ export function buildNodeCommand(runtime: CliRuntime): Command {
         ...(options.postCommitBehavior === undefined
           ? {}
           : { postCommitBehavior: options.postCommitBehavior }),
-        ...(options.savedImageTemplateId === undefined
+        ...(options.savedImageId === undefined
           ? {}
-          : { savedImageTemplateId: options.savedImageTemplateId }),
+          : { savedImageId: options.savedImageId }),
         sshKeyIds: toOptionArray(options.sshKeyId),
         ...(options.wait === undefined ? {} : { wait: options.wait })
       });

@@ -1195,7 +1195,7 @@ describe('NodeService', () => {
       image: 'Ubuntu-24.04-Distro',
       name: 'image-node',
       plan: 'plan-123',
-      savedImageTemplateId: '1448'
+      savedImageId: '1448'
     });
 
     expect(createNode).toHaveBeenCalledWith({

@@ -9,8 +9,8 @@ import { normalizeRequiredString } from '../core/normalize.js';
 
 export interface ImportProfilesInput {
   default?: string;
-  defaultLocation?: string;
-  defaultProjectId?: string;
+  myaccountLocation?: string;
+  myaccountProjectId?: string;
   file: string;
   force?: boolean;
 }
@@ -362,8 +362,8 @@ export class ConfigService {
     options: ImportProfilesInput,
     canPrompt: boolean
   ): Promise<MyAccountContext> {
-    const defaultProjectId =
-      normalizeOptionalString(options.defaultProjectId) ??
+    const myaccountProjectId =
+      normalizeOptionalString(options.myaccountProjectId) ??
       (canPrompt
         ? normalizeOptionalString(
             await this.dependencies.prompt(
@@ -371,8 +371,8 @@ export class ConfigService {
             )
           )
         : undefined);
-    const defaultLocation =
-      normalizeOptionalString(options.defaultLocation) ??
+    const myaccountLocation =
+      normalizeOptionalString(options.myaccountLocation) ??
       (canPrompt
         ? normalizeOptionalString(
             await this.dependencies.prompt(
@@ -381,13 +381,15 @@ export class ConfigService {
           )
         : undefined);
 
-    validateOptionalContextDefaults(defaultProjectId, defaultLocation);
+    validateOptionalContextDefaults(myaccountProjectId, myaccountLocation);
 
     return {
-      ...(defaultProjectId === undefined
+      ...(myaccountProjectId === undefined
         ? {}
-        : { project_id: defaultProjectId }),
-      ...(defaultLocation === undefined ? {} : { location: defaultLocation })
+        : { project_id: myaccountProjectId }),
+      ...(myaccountLocation === undefined
+        ? {}
+        : { location: myaccountLocation })
     };
   }
 }
@@ -453,20 +455,20 @@ function normalizeRequiredAlias(
 }
 
 function validateOptionalContextDefaults(
-  defaultProjectId?: string,
-  defaultLocation?: string
+  myaccountProjectId?: string,
+  myaccountLocation?: string
 ): void {
-  const normalizedProjectId = normalizeOptionalString(defaultProjectId);
+  const normalizedProjectId = normalizeOptionalString(myaccountProjectId);
   if (normalizedProjectId !== undefined && !/^\d+$/.test(normalizedProjectId)) {
     throw new CliError('Default project ID must be numeric.', {
       code: 'INVALID_PROJECT_ID',
       exitCode: EXIT_CODES.usage,
       suggestion:
-        'Pass a numeric value with --default-project-id or leave it unset.'
+        'Pass a numeric value with --myaccount-project-id or leave it unset.'
     });
   }
 
-  const normalizedLocation = normalizeOptionalString(defaultLocation);
+  const normalizedLocation = normalizeOptionalString(myaccountLocation);
   if (
     normalizedLocation !== undefined &&
     !VALID_LOCATIONS.includes(
@@ -480,7 +482,7 @@ function validateOptionalContextDefaults(
         details: [`Expected one of: ${VALID_LOCATIONS.join(', ')}`],
         exitCode: EXIT_CODES.usage,
         suggestion:
-          'Pass a supported location with --default-location or leave it unset.'
+          'Pass a supported location with --myaccount-location or leave it unset.'
       }
     );
   }

@@ -328,9 +328,9 @@ describe('config commands', () => {
       'import',
       '--file',
       filePath,
-      '--default-project-id',
+      '--myaccount-project-id',
       '98765',
-      '--default-location',
+      '--myaccount-location',
       'Delhi',
       '--default',
       'prod',
@@ -489,9 +489,9 @@ describe('config commands', () => {
       '--file',
       filePath,
       '--force',
-      '--default-project-id',
+      '--myaccount-project-id',
       '99999',
-      '--default-location',
+      '--myaccount-location',
       'Chennai',
       '--no-input'
     ]);

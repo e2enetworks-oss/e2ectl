@@ -78,7 +78,7 @@ e2ectl myaccount node create \
   --name <node-name> \
   --plan <plan> \
   --image <image> \
-  --saved-image-template-id <template-id>
+  --saved-image-id <template-id>
 ```
 
 If the selected plan is `E1` or `E1WC`, also pass `--disk <size-gb>`.

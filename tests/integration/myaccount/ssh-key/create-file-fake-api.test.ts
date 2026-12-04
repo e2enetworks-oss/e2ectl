@@ -41,7 +41,7 @@ describe('ssh-key create from a file against a fake MyAccount API', () => {
           'myaccount',
           'ssh-key',
           'create',
-          '--label',
+          '--name',
           'demo',
           '--public-key-file',
           publicKeyPath

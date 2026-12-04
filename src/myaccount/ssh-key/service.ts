@@ -27,7 +27,7 @@ export interface SshKeyContextOptions {
 }
 
 export interface SshKeyCreateOptions extends SshKeyContextOptions {
-  label: string;
+  name: string;
   publicKeyFile: string;
 }
 
@@ -230,7 +230,8 @@ function normalizeSshKeyCreateInput(
   options: SshKeyCreateOptions
 ): NormalizedSshKeyCreateInput {
   return {
-    label: normalizeRequiredString(options.label, 'Label', '--label'),
+    // The API calls the key's name its label.
+    label: normalizeRequiredString(options.name, 'Name', '--name'),
     publicKeyFile: normalizeRequiredString(
       options.publicKeyFile,
       'Public key file',
@@ -277,7 +278,7 @@ function wrapPublicKeyReadError(
       exitCode: EXIT_CODES.usage,
       suggestion:
         publicKeyFile === '-'
-          ? `Pipe a public key into the command, for example: cat ~/.ssh/id_ed25519.pub | ${formatMyAccountCommand('ssh-key create --label demo --public-key-file -')}`
+          ? `Pipe a public key into the command, for example: cat ~/.ssh/id_ed25519.pub | ${formatMyAccountCommand('ssh-key create --name demo --public-key-file -')}`
           : 'Verify that the file exists, is readable, and contains a public SSH key.'
     }
   );
