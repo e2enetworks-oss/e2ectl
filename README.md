@@ -2,9 +2,18 @@
 
 [![Verify](https://github.com/e2enetworks-oss/e2ectl/actions/workflows/verify.yml/badge.svg?branch=develop)](https://github.com/e2enetworks-oss/e2ectl/actions/workflows/verify.yml) [![Coverage](https://codecov.io/gh/e2enetworks-oss/e2ectl/branch/main/graph/badge.svg)](https://github.com/e2enetworks-oss/e2ectl/tree/main) [![Release](https://img.shields.io/github/v/release/e2enetworks-oss/e2ectl)](https://github.com/e2enetworks-oss/e2ectl/releases/latest) [![Docs](https://img.shields.io/badge/docs-blue)](./docs/user-guides/index.md) ![Node 24+](https://img.shields.io/badge/node-24%2B-339933?logo=node.js&logoColor=white) ![MIT](https://img.shields.io/badge/license-MIT-blue.svg)
 
-`e2ectl` is the command-line interface for managing [E2E Networks](https://www.e2enetworks.com/) MyAccount resources from the terminal.
+`e2ectl` is the command-line interface for [E2E Networks](https://www.e2enetworks.com/): MyAccount and the TIR AI platform, from the terminal.
 
-It provides a unified CLI to manage E2E MyAccount resources—compute nodes, databases, load balancers, networking, storage, and access—using reusable profiles, a shared default context, and deterministic --json output for automation.
+MyAccount commands (`e2ectl myaccount ...`) manage compute nodes, databases, load balancers, networking, block and object storage, and access. TIR commands (`e2ectl tir ...`) work in your TIR accounts and projects. Both use reusable profiles, a saved default context per platform, and deterministic `--json` output for automation.
+
+## Upgrading From 0.6
+
+- Every MyAccount command now starts with `myaccount`: `e2ectl node list` is now
+  `e2ectl myaccount node list`. Typing the old form names the new one.
+- The saved default project and location from 0.6 are not read any more. Run
+  `e2ectl myaccount configure` once per profile to choose them again.
+- `config set-context` is gone; use `e2ectl myaccount configure` or `e2ectl tir configure`.
+- `config list --json` shows each profile's context under `myaccount` and `tir`.
 
 ## Requirements
 

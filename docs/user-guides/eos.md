@@ -32,8 +32,11 @@ Granting one key never removes another key's access.
 
 ### Upload And Download With mc
 
+Leave the keys off the command line so the secret stays out of your shell history; `mc` asks for
+them:
+
 ```bash
-mc alias set e2e https://<endpoint> <access-key> <secret-key>
+mc alias set e2e https://<endpoint>
 mc cp ./report.csv e2e/my-bucket/
 mc cp e2e/my-bucket/report.csv ./report-copy.csv
 ```

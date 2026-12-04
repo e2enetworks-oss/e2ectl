@@ -34,7 +34,6 @@ node dist/app/index.js --help
 ## Branch Target
 
 - `develop` is the normal target for feature work.
-- While 1.0 is being built, 1.0 work targets `platform-split`, which merges into `develop` when 1.0 is ready.
 - `main` is the release branch.
 - Use a release-only branch or PR target only when maintainers explicitly ask for it.
 
@@ -47,8 +46,10 @@ src/
   http/         shared HTTP transport and API failure handling
   config/       profiles, login and token check
   myaccount/    `e2ectl myaccount ...`: api.ts, index.ts and one folder per product
-    dbaas/ image/ load-balancer/ node/ project/ reserved-ip/
-    security-group/ ssh-key/ ssl/ support-ticket/ volume/ vpc/
+    dbaas/ eos/ image/ load-balancer/ node/ project/ reserved-ip/
+    security-group/ snapshot/ ssh-key/ ssl/ support-ticket/ volume/ vpc/
+  tir/          `e2ectl tir ...`: api.ts, index.ts and one folder per product
+    account/ image/ plan/ project/
 docs/
   user-guides/
   maintainers/
