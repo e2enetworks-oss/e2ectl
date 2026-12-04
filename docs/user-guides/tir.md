@@ -88,7 +88,7 @@ saved profile.
 | Location | `--location`   | `E2E_TIR_LOCATION`   | `tir.location`           |
 
 TIR never uses the MyAccount project and location (`--project-id` on a `myaccount` command,
-`E2E_PROJECT_ID`, `E2E_LOCATION` or the profile's MyAccount defaults).
+`E2E_MYACCOUNT_PROJECT_ID`, `E2E_MYACCOUNT_LOCATION` or the profile's MyAccount defaults).
 
 In CI, set the three `E2E_TIR_*` variables instead of running `tir configure`.
 

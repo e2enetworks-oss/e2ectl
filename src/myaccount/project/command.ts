@@ -117,7 +117,7 @@ export function buildMyAccountConfigureCommand(runtime: CliRuntime): Command {
   return addProfileOption(
     new Command('configure')
       .description(
-        'Choose the MyAccount project and location and save them in the profile. Every later myaccount command uses them unless a flag or E2E_PROJECT_ID/E2E_LOCATION says otherwise. Asks in a terminal; give the flags in scripts.'
+        'Choose the MyAccount project and location and save them in the profile. Every later myaccount command uses them unless a flag or E2E_MYACCOUNT_PROJECT_ID/E2E_MYACCOUNT_LOCATION says otherwise. Asks in a terminal; give the flags in scripts.'
       )
       .option(
         '--project-id <projectId>',

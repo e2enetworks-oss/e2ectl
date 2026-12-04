@@ -38,7 +38,7 @@ describe('resolveCredentials', () => {
       profile: 'prod',
       config,
       env: {
-        E2E_LOCATION: 'Chennai'
+        E2E_MYACCOUNT_LOCATION: 'Chennai'
       },
       projectId: '456'
     });
@@ -54,8 +54,8 @@ describe('resolveCredentials', () => {
       env: {
         E2E_API_KEY: 'api-env',
         E2E_AUTH_TOKEN: 'auth-env',
-        E2E_PROJECT_ID: '789',
-        E2E_LOCATION: 'Chennai'
+        E2E_MYACCOUNT_PROJECT_ID: '789',
+        E2E_MYACCOUNT_LOCATION: 'Chennai'
       }
     });
 
@@ -74,8 +74,8 @@ describe('resolveCredentials', () => {
       env: {
         E2E_API_KEY: 'api-env',
         E2E_AUTH_TOKEN: 'auth-env',
-        E2E_PROJECT_ID: '790',
-        E2E_LOCATION: 'Delhi'
+        E2E_MYACCOUNT_PROJECT_ID: '790',
+        E2E_MYACCOUNT_LOCATION: 'Delhi'
       }
     });
 
@@ -158,7 +158,7 @@ describe('resolveCredentials', () => {
     expect(error.details).toEqual([
       'Missing required context values: project_id',
       'No profile was chosen and no default profile exists.',
-      'Expected environment variables: E2E_PROJECT_ID',
+      'Expected environment variables: E2E_MYACCOUNT_PROJECT_ID',
       'Command flags: --project-id <unset>, --location Delhi'
     ]);
   });
@@ -172,8 +172,8 @@ describe('resolveCredentials', () => {
         env: {
           E2E_API_KEY: 'api-env',
           E2E_AUTH_TOKEN: 'auth-env',
-          E2E_LOCATION: 'Delhi',
-          E2E_PROJECT_ID: '98765'
+          E2E_MYACCOUNT_LOCATION: 'Delhi',
+          E2E_MYACCOUNT_PROJECT_ID: '98765'
         }
       })
     );
@@ -189,8 +189,8 @@ describe('resolveCredentials', () => {
       env: {
         E2E_API_KEY: 'api-env',
         E2E_AUTH_TOKEN: 'auth-env',
-        E2E_PROJECT_ID: '456',
-        E2E_LOCATION: 'Chennai'
+        E2E_MYACCOUNT_PROJECT_ID: '456',
+        E2E_MYACCOUNT_LOCATION: 'Chennai'
       }
     });
 
@@ -223,8 +223,8 @@ describe('resolveCredentials', () => {
       env: {
         E2E_API_KEY: 'api-env',
         E2E_AUTH_TOKEN: 'auth-env',
-        E2E_LOCATION: 'Delhi',
-        E2E_PROJECT_ID: '98765'
+        E2E_MYACCOUNT_LOCATION: 'Delhi',
+        E2E_MYACCOUNT_PROJECT_ID: '98765'
       }
     });
 
@@ -280,7 +280,7 @@ describe('resolveCredentials', () => {
     expect(error.details).toEqual([
       'Unknown saved default profile: missing',
       'Missing required context values without a valid default profile: project_id, location',
-      'Expected environment variables: E2E_PROJECT_ID, E2E_LOCATION',
+      'Expected environment variables: E2E_MYACCOUNT_PROJECT_ID, E2E_MYACCOUNT_LOCATION',
       'Config path: /tmp/config.json'
     ]);
     expect(error.suggestion).toContain('configure');
@@ -358,7 +358,7 @@ describe('resolveCredentials', () => {
     expect(error.details).toEqual([
       'Missing required context values: location',
       'Resolved profile: prod',
-      'Expected environment variables: E2E_LOCATION',
+      'Expected environment variables: E2E_MYACCOUNT_LOCATION',
       'Command flags: --project-id 123, --location <unset>',
       'Config path: /tmp/config.json'
     ]);
@@ -431,8 +431,8 @@ describe('resolveAccountCredentials', () => {
       env: {
         E2E_API_KEY: 'api-env',
         E2E_AUTH_TOKEN: 'auth-env',
-        E2E_PROJECT_ID: '123',
-        E2E_LOCATION: 'Chennai'
+        E2E_MYACCOUNT_PROJECT_ID: '123',
+        E2E_MYACCOUNT_LOCATION: 'Chennai'
       }
     });
 

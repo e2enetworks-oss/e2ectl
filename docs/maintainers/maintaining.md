@@ -68,8 +68,8 @@ Command:
 E2ECTL_RUN_MANUAL_E2E=1 \
 E2E_API_KEY=... \
 E2E_AUTH_TOKEN=... \
-E2E_PROJECT_ID=... \
-E2E_LOCATION=... \
+E2E_MYACCOUNT_PROJECT_ID=... \
+E2E_MYACCOUNT_LOCATION=... \
 npm run test:manual
 ```
 
@@ -78,15 +78,15 @@ Required read-only env vars:
 - `E2ECTL_RUN_MANUAL_E2E=1`
 - `E2E_API_KEY`
 - `E2E_AUTH_TOKEN`
-- `E2E_PROJECT_ID`
-- `E2E_LOCATION`
+- `E2E_MYACCOUNT_PROJECT_ID`
+- `E2E_MYACCOUNT_LOCATION`
 
 The lane now proves both direct env-backed reads and config-backed operator usage:
 
 - it creates a temp `HOME`
 - it imports one disposable saved profile from the base env credentials
 - it saves the default profile and default project/location context on that profile
-- it runs representative built-CLI read commands without `E2E_API_KEY`, `E2E_AUTH_TOKEN`, `E2E_PROJECT_ID`, or `E2E_LOCATION` in the command env
+- it runs representative built-CLI read commands without `E2E_API_KEY`, `E2E_AUTH_TOKEN`, `E2E_MYACCOUNT_PROJECT_ID`, or `E2E_MYACCOUNT_LOCATION` in the command env
 - it still runs the existing list-safe and fixture-based detail/get checks
 
 Always-covered domains:
@@ -121,8 +121,8 @@ Command:
 ```bash
 E2E_API_KEY=... \
 E2E_AUTH_TOKEN=... \
-E2E_PROJECT_ID=... \
-E2E_LOCATION=... \
+E2E_MYACCOUNT_PROJECT_ID=... \
+E2E_MYACCOUNT_LOCATION=... \
 E2ECTL_SMOKE_NODE_PLAN=... \
 E2ECTL_SMOKE_NODE_IMAGE=... \
 E2ECTL_SMOKE_UPGRADE_PLAN=... \
@@ -134,8 +134,8 @@ Required smoke env vars:
 
 - `E2E_API_KEY`
 - `E2E_AUTH_TOKEN`
-- `E2E_PROJECT_ID`
-- `E2E_LOCATION`
+- `E2E_MYACCOUNT_PROJECT_ID`
+- `E2E_MYACCOUNT_LOCATION`
 - `E2ECTL_SMOKE_NODE_PLAN`
 - `E2ECTL_SMOKE_NODE_IMAGE`
 - `E2ECTL_SMOKE_UPGRADE_PLAN`
@@ -212,8 +212,8 @@ export E2ECTL_MANUAL_DBAAS_PASSWORD
 E2ECTL_RUN_MANUAL_E2E=1 \
 E2E_API_KEY=... \
 E2E_AUTH_TOKEN=... \
-E2E_PROJECT_ID=... \
-E2E_LOCATION=... \
+E2E_MYACCOUNT_PROJECT_ID=... \
+E2E_MYACCOUNT_LOCATION=... \
 E2ECTL_MANUAL_DBAAS_TYPE=postgres \
 E2ECTL_MANUAL_DBAAS_VERSION=16 \
 E2ECTL_MANUAL_DBAAS_PLAN="DBS.16GB" \
@@ -228,8 +228,8 @@ Required env vars:
 - `E2ECTL_RUN_MANUAL_E2E=1`
 - `E2E_API_KEY`
 - `E2E_AUTH_TOKEN`
-- `E2E_PROJECT_ID`
-- `E2E_LOCATION`
+- `E2E_MYACCOUNT_PROJECT_ID`
+- `E2E_MYACCOUNT_LOCATION`
 - `E2ECTL_MANUAL_DBAAS_TYPE`
 - `E2ECTL_MANUAL_DBAAS_VERSION`
 - `E2ECTL_MANUAL_DBAAS_PLAN`
@@ -250,8 +250,8 @@ Command:
 E2ECTL_RUN_MANUAL_E2E=1 \
 E2E_API_KEY=... \
 E2E_AUTH_TOKEN=... \
-E2E_PROJECT_ID=... \
-E2E_LOCATION=... \
+E2E_MYACCOUNT_PROJECT_ID=... \
+E2E_MYACCOUNT_LOCATION=... \
 E2ECTL_LB_BACKEND_SERVER=srv-1:10.0.0.1:8080 \
 npm run test:manual:lb
 ```
@@ -261,8 +261,8 @@ Required env vars:
 - `E2ECTL_RUN_MANUAL_E2E=1`
 - `E2E_API_KEY`
 - `E2E_AUTH_TOKEN`
-- `E2E_PROJECT_ID`
-- `E2E_LOCATION`
+- `E2E_MYACCOUNT_PROJECT_ID`
+- `E2E_MYACCOUNT_LOCATION`
 - `E2ECTL_LB_BACKEND_SERVER` — format `name:ip:port` (e.g. `srv-1:10.0.0.1:8080`)
 
 Optional env vars:

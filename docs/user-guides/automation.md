@@ -28,7 +28,7 @@ Every command also works from environment variables alone:
 
 ```bash
 export E2E_API_KEY=<key> E2E_AUTH_TOKEN=<token>
-export E2E_PROJECT_ID=<project-id> E2E_LOCATION=Chennai      # MyAccount
+export E2E_MYACCOUNT_PROJECT_ID=<project-id> E2E_MYACCOUNT_LOCATION=Chennai  # MyAccount
 export E2E_TIR_ACCOUNT_ID=<account-id> E2E_TIR_PROJECT_ID=<project-id> E2E_TIR_LOCATION=Delhi  # TIR
 e2ectl --json myaccount node list
 e2ectl --json tir image list
@@ -120,16 +120,16 @@ e2ectl myaccount node create \
   env:
     HOME: ${{ runner.temp }}/e2ectl-home
     E2E_CONFIG_JSON: ${{ secrets.E2E_CONFIG_JSON }}
-    E2E_PROJECT_ID: ${{ secrets.E2E_PROJECT_ID }}
-    E2E_LOCATION: ${{ secrets.E2E_LOCATION }}
+    E2E_MYACCOUNT_PROJECT_ID: ${{ secrets.E2E_MYACCOUNT_PROJECT_ID }}
+    E2E_MYACCOUNT_LOCATION: ${{ secrets.E2E_MYACCOUNT_LOCATION }}
   run: |
     mkdir -p "$HOME"
     printf '%s' "$E2E_CONFIG_JSON" > "$HOME/myaccount-config.json"
     e2ectl config import \
       --file "$HOME/myaccount-config.json" \
       --default ci \
-      --default-project-id "$E2E_PROJECT_ID" \
-      --default-location "$E2E_LOCATION" \
+      --default-project-id "$E2E_MYACCOUNT_PROJECT_ID" \
+      --default-location "$E2E_MYACCOUNT_LOCATION" \
       --no-input
 ```
 

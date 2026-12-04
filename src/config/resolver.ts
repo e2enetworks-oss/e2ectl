@@ -498,7 +498,7 @@ function throwMissingContextError(
     code: 'MISSING_REQUEST_CONTEXT',
     details,
     exitCode: EXIT_CODES.config,
-    suggestion: `Run \`${formatCliCommand('myaccount configure')}\`, pass --project-id and --location, or set E2E_PROJECT_ID and E2E_LOCATION.`
+    suggestion: `Run \`${formatCliCommand('myaccount configure')}\`, pass --project-id and --location, or set E2E_MYACCOUNT_PROJECT_ID and E2E_MYACCOUNT_LOCATION.`
   });
 }
 

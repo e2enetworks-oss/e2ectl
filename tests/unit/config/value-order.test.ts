@@ -57,7 +57,7 @@ describe('MyAccount value order', () => {
       const result = resolveCredentials({
         config: profileConfig({ project_id: '301' }),
         env: {
-          ...(env ? { E2E_PROJECT_ID: '201' } : {})
+          ...(env ? { E2E_MYACCOUNT_PROJECT_ID: '201' } : {})
         },
         ...(flag ? { projectId: '101' } : {})
       });
@@ -75,7 +75,7 @@ describe('MyAccount value order', () => {
     ({ flag, env, profile, expected }) => {
       const result = resolveCredentials({
         config: profileConfig({ location: profile }),
-        env: env === undefined ? {} : { E2E_LOCATION: env },
+        env: env === undefined ? {} : { E2E_MYACCOUNT_LOCATION: env },
         ...(flag === undefined ? {} : { location: flag })
       });
 
@@ -106,7 +106,11 @@ describe('key and token order', () => {
     const result = resolveCredentials({
       profile: 'work',
       config: twoProfileConfig(),
-      env: { ...env, E2E_PROJECT_ID: '201', E2E_LOCATION: 'Chennai' }
+      env: {
+        ...env,
+        E2E_MYACCOUNT_PROJECT_ID: '201',
+        E2E_MYACCOUNT_LOCATION: 'Chennai'
+      }
     });
 
     expect(result).toMatchObject({
@@ -120,7 +124,10 @@ describe('key and token order', () => {
     const result = resolveCredentials({
       profile: 'work',
       config: twoProfileConfig(),
-      env: { E2E_PROJECT_ID: '201', E2E_LOCATION: 'Chennai' }
+      env: {
+        E2E_MYACCOUNT_PROJECT_ID: '201',
+        E2E_MYACCOUNT_LOCATION: 'Chennai'
+      }
     });
 
     expect(result.project_id).toBe('201');
@@ -271,7 +278,10 @@ describe('TIR value order', () => {
     const result = resolveTirCredentials(
       {
         config: profileConfig({}, { account_id: '9' }),
-        env: { E2E_PROJECT_ID: '201', E2E_LOCATION: 'Chennai' }
+        env: {
+          E2E_MYACCOUNT_PROJECT_ID: '201',
+          E2E_MYACCOUNT_LOCATION: 'Chennai'
+        }
       },
       'account'
     );

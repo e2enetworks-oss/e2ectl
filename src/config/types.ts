@@ -79,8 +79,8 @@ export const AUTH_ENV_VAR_BY_FIELD: Record<AuthField, string> = {
 };
 
 export const CONTEXT_ENV_VAR_BY_FIELD: Record<ContextField, string> = {
-  project_id: 'E2E_PROJECT_ID',
-  location: 'E2E_LOCATION'
+  project_id: 'E2E_MYACCOUNT_PROJECT_ID',
+  location: 'E2E_MYACCOUNT_LOCATION'
 };
 
 export const TIR_CONTEXT_ENV_VAR_BY_FIELD: Record<TirContextField, string> = {

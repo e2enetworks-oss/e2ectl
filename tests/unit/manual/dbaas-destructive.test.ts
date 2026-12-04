@@ -238,8 +238,8 @@ function createManualEnv(): DbaasManualEnv {
     cliEnv: {
       E2E_API_KEY: 'api-key',
       E2E_AUTH_TOKEN: 'auth-token',
-      E2E_LOCATION: 'Delhi',
-      E2E_PROJECT_ID: '123'
+      E2E_MYACCOUNT_LOCATION: 'Delhi',
+      E2E_MYACCOUNT_PROJECT_ID: '123'
     },
     location: 'Delhi',
     prefix: 'manual-dbaas',

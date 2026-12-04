@@ -39,8 +39,8 @@ export function readSmokeEnv(env: NodeJS.ProcessEnv = process.env): SmokeEnv {
 
   const apiKey = requiredValues.E2E_API_KEY!;
   const authToken = requiredValues.E2E_AUTH_TOKEN!;
-  const projectId = requiredValues.E2E_PROJECT_ID!;
-  const location = requiredValues.E2E_LOCATION!;
+  const projectId = requiredValues.E2E_MYACCOUNT_PROJECT_ID!;
+  const location = requiredValues.E2E_MYACCOUNT_LOCATION!;
   const nodePlan = requiredValues.E2ECTL_SMOKE_NODE_PLAN!;
   const nodeImage = requiredValues.E2ECTL_SMOKE_NODE_IMAGE!;
   const upgradePlan = requiredValues.E2ECTL_SMOKE_UPGRADE_PLAN!;

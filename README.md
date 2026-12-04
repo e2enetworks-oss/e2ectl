@@ -16,6 +16,8 @@ MyAccount commands (`e2ectl myaccount ...`) manage compute nodes, databases, loa
 - `config list --json` shows each profile's context under `myaccount` and `tir`.
 - `--alias <name>` is now `--profile <name>` on every command. `E2E_PROFILE` picks a saved
   profile when `--profile` is not given.
+- `E2E_PROJECT_ID` and `E2E_LOCATION` are now `E2E_MYACCOUNT_PROJECT_ID` and
+  `E2E_MYACCOUNT_LOCATION`. The old names are not read.
 
 ## Requirements
 

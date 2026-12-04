@@ -32,8 +32,8 @@ describe('stale default alias env bypass process flow', () => {
           env: {
             E2E_API_KEY: 'env-api-key',
             E2E_AUTH_TOKEN: 'env-auth-token',
-            E2E_LOCATION: 'Delhi',
-            E2E_PROJECT_ID: '98765',
+            E2E_MYACCOUNT_LOCATION: 'Delhi',
+            E2E_MYACCOUNT_PROJECT_ID: '98765',
             HOME: tempHome.path,
             [MYACCOUNT_BASE_URL_ENV_VAR]: `${server.baseUrl}/myaccount/api/v1`
           }

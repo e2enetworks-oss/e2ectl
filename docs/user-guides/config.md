@@ -66,8 +66,8 @@ then the saved profile. The first one that is set wins.
 | ------------------------------ | -------------------------------------------------------------- | -------------------------------------------------------------- | ---------------------------------------------- |
 | Profile                        | `--profile`                                                    | `E2E_PROFILE`                                                  | the default profile                            |
 | API key and token              | `--profile` (the profile it names)                             | `E2E_API_KEY`, `E2E_AUTH_TOKEN`                                | the default profile                            |
-| MyAccount project              | `--project-id`                                                 | `E2E_PROJECT_ID`                                               | `myaccount.project_id` on the profile          |
-| MyAccount location             | `--location`                                                   | `E2E_LOCATION`                                                 | `myaccount.location` on the profile            |
+| MyAccount project              | `--project-id`                                                 | `E2E_MYACCOUNT_PROJECT_ID`                                     | `myaccount.project_id` on the profile          |
+| MyAccount location             | `--location`                                                   | `E2E_MYACCOUNT_LOCATION`                                       | `myaccount.location` on the profile            |
 | TIR account, project, location | `--account-id`, `--project-id`, `--location` on `tir` commands | `E2E_TIR_ACCOUNT_ID`, `E2E_TIR_PROJECT_ID`, `E2E_TIR_LOCATION` | saved by `tir configure` (see [TIR](./tir.md)) |
 
 Two things follow from this:
@@ -77,9 +77,9 @@ Two things follow from this:
   `--profile` or `E2E_PROFILE`, those environment variables win over the default profile.
 - `--profile` beats `E2E_PROFILE`. A blank `E2E_PROFILE` counts as unset; one that names a
   missing profile is an error.
-- `--profile` and `E2E_PROFILE` only choose the key and token. If `E2E_PROJECT_ID` or `E2E_LOCATION` is set, it
-  still wins over the project and location saved on that profile. Unset them, or pass
-  `--project-id` and `--location`, when you switch profiles.
+- `--profile` and `E2E_PROFILE` only choose the key and token. If `E2E_MYACCOUNT_PROJECT_ID`
+  or `E2E_MYACCOUNT_LOCATION` is set, it still wins over the project and location saved on that
+  profile. Unset them, or pass `--project-id` and `--location`, when you switch profiles.
 
 Account-scoped `project` commands use the same key and token, but they do not need a project or
 location.

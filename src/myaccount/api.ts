@@ -14,7 +14,7 @@ const MYACCOUNT_API_BASE_URL = 'https://api.e2enetworks.com/myaccount/api/v1';
 // Every MyAccount request carries a project and location unless the call
 // turns it off.
 const MYACCOUNT_PROJECT_CONTEXT: TransportProjectContext = {
-  missingContextSuggestion: `Run \`${formatMyAccountCommand('configure')}\`, pass --project-id and --location, or set E2E_PROJECT_ID and E2E_LOCATION.`
+  missingContextSuggestion: `Run \`${formatMyAccountCommand('configure')}\`, pass --project-id and --location, or set E2E_MYACCOUNT_PROJECT_ID and E2E_MYACCOUNT_LOCATION.`
 };
 
 export function createMyAccountTransport(

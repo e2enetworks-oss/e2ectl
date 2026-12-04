@@ -5,7 +5,7 @@ describe('smoke env parsing', () => {
     expect(() => {
       readSmokeEnv({});
     }).toThrow(
-      'Manual smoke requires E2E_API_KEY, E2E_AUTH_TOKEN, E2E_PROJECT_ID, E2E_LOCATION, E2ECTL_SMOKE_NODE_PLAN, E2ECTL_SMOKE_NODE_IMAGE, E2ECTL_SMOKE_UPGRADE_PLAN, E2ECTL_SMOKE_UPGRADE_IMAGE. Missing: E2E_API_KEY, E2E_AUTH_TOKEN, E2E_PROJECT_ID, E2E_LOCATION, E2ECTL_SMOKE_NODE_PLAN, E2ECTL_SMOKE_NODE_IMAGE, E2ECTL_SMOKE_UPGRADE_PLAN, E2ECTL_SMOKE_UPGRADE_IMAGE.'
+      'Manual smoke requires E2E_API_KEY, E2E_AUTH_TOKEN, E2E_MYACCOUNT_PROJECT_ID, E2E_MYACCOUNT_LOCATION, E2ECTL_SMOKE_NODE_PLAN, E2ECTL_SMOKE_NODE_IMAGE, E2ECTL_SMOKE_UPGRADE_PLAN, E2ECTL_SMOKE_UPGRADE_IMAGE. Missing: E2E_API_KEY, E2E_AUTH_TOKEN, E2E_MYACCOUNT_PROJECT_ID, E2E_MYACCOUNT_LOCATION, E2ECTL_SMOKE_NODE_PLAN, E2ECTL_SMOKE_NODE_IMAGE, E2ECTL_SMOKE_UPGRADE_PLAN, E2ECTL_SMOKE_UPGRADE_IMAGE.'
     );
   });
 
@@ -20,16 +20,16 @@ describe('smoke env parsing', () => {
       E2ECTL_SMOKE_UPGRADE_PLAN: ' C3.16GB ',
       E2E_API_KEY: ' smoke-api-key ',
       E2E_AUTH_TOKEN: ' smoke-auth-token ',
-      E2E_LOCATION: ' Delhi ',
-      E2E_PROJECT_ID: ' 98765 '
+      E2E_MYACCOUNT_LOCATION: ' Delhi ',
+      E2E_MYACCOUNT_PROJECT_ID: ' 98765 '
     });
 
     expect(result.cliEnv).toEqual({
       E2ECTL_MYACCOUNT_BASE_URL: 'https://api.example.test',
       E2E_API_KEY: 'smoke-api-key',
       E2E_AUTH_TOKEN: 'smoke-auth-token',
-      E2E_LOCATION: 'Delhi',
-      E2E_PROJECT_ID: '98765'
+      E2E_MYACCOUNT_LOCATION: 'Delhi',
+      E2E_MYACCOUNT_PROJECT_ID: '98765'
     });
     expect(result.manifestPath).toBe('./tmp/manual-smoke.json');
     expect(result.nodeImage).toBe('ubuntu-24.04');
@@ -49,8 +49,8 @@ describe('smoke env parsing', () => {
         E2ECTL_SMOKE_UPGRADE_PLAN: 'C3.8GB',
         E2E_API_KEY: 'smoke-api-key',
         E2E_AUTH_TOKEN: 'smoke-auth-token',
-        E2E_LOCATION: 'Delhi',
-        E2E_PROJECT_ID: '98765'
+        E2E_MYACCOUNT_LOCATION: 'Delhi',
+        E2E_MYACCOUNT_PROJECT_ID: '98765'
       });
     }).toThrow(
       'E2ECTL_SMOKE_PREFIX "e2ectl-test-202610242029-smoke" is 30 characters; use 26 or fewer'
@@ -66,8 +66,8 @@ describe('smoke env parsing', () => {
         E2ECTL_SMOKE_UPGRADE_PLAN: 'C3.8GB',
         E2E_API_KEY: 'smoke-api-key',
         E2E_AUTH_TOKEN: 'smoke-auth-token',
-        E2E_LOCATION: 'Delhi',
-        E2E_PROJECT_ID: '98765'
+        E2E_MYACCOUNT_LOCATION: 'Delhi',
+        E2E_MYACCOUNT_PROJECT_ID: '98765'
       });
     }).toThrow(
       'Manual smoke upgrade target must differ from the create target in at least one of plan or image.'

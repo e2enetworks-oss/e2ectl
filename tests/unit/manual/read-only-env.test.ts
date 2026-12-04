@@ -8,7 +8,7 @@ describe('read-only env parsing', () => {
     expect(() => {
       readReadOnlyEnv({});
     }).toThrow(
-      'Manual read-only checks requires E2E_API_KEY, E2E_AUTH_TOKEN, E2E_PROJECT_ID, E2E_LOCATION. Missing: E2E_API_KEY, E2E_AUTH_TOKEN, E2E_PROJECT_ID, E2E_LOCATION.'
+      'Manual read-only checks requires E2E_API_KEY, E2E_AUTH_TOKEN, E2E_MYACCOUNT_PROJECT_ID, E2E_MYACCOUNT_LOCATION. Missing: E2E_API_KEY, E2E_AUTH_TOKEN, E2E_MYACCOUNT_PROJECT_ID, E2E_MYACCOUNT_LOCATION.'
     );
   });
 
@@ -23,16 +23,16 @@ describe('read-only env parsing', () => {
       E2ECTL_MYACCOUNT_BASE_URL: ' https://api.example.test ',
       E2E_API_KEY: ' demo-api-key ',
       E2E_AUTH_TOKEN: ' demo-auth-token ',
-      E2E_LOCATION: ' Delhi ',
-      E2E_PROJECT_ID: ' 98765 '
+      E2E_MYACCOUNT_LOCATION: ' Delhi ',
+      E2E_MYACCOUNT_PROJECT_ID: ' 98765 '
     });
 
     expect(result.cliEnv).toEqual({
       E2ECTL_MYACCOUNT_BASE_URL: 'https://api.example.test',
       E2E_API_KEY: 'demo-api-key',
       E2E_AUTH_TOKEN: 'demo-auth-token',
-      E2E_LOCATION: 'Delhi',
-      E2E_PROJECT_ID: '98765'
+      E2E_MYACCOUNT_LOCATION: 'Delhi',
+      E2E_MYACCOUNT_PROJECT_ID: '98765'
     });
     expect(result.configProfile).toEqual({
       alias: 'manual-read-only',
@@ -56,8 +56,8 @@ describe('read-only env parsing', () => {
       E2ECTL_MYACCOUNT_BASE_URL: ' https://api.example.test ',
       E2E_API_KEY: ' demo-api-key ',
       E2E_AUTH_TOKEN: ' demo-auth-token ',
-      E2E_LOCATION: ' Delhi ',
-      E2E_PROJECT_ID: ' 98765 '
+      E2E_MYACCOUNT_LOCATION: ' Delhi ',
+      E2E_MYACCOUNT_PROJECT_ID: ' 98765 '
     });
 
     expect(
