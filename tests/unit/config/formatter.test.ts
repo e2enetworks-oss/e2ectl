@@ -142,10 +142,10 @@ describe('config formatter', () => {
     const json = JSON.parse(
       renderConfigResult({ action: 'list', config }, true)
     ) as {
-      profiles: { alias: string; tir: unknown }[];
+      profiles: { name: string; tir: unknown }[];
     };
     expect(
-      json.profiles.find((profile) => profile.alias === 'prod')?.tir
+      json.profiles.find((profile) => profile.name === 'prod')?.tir
     ).toEqual({
       account_id: '12',
       location: 'Chennai',
@@ -260,13 +260,13 @@ describe('config formatter', () => {
 
     const parsed = JSON.parse(output) as {
       action: string;
-      imported_aliases: string[];
+      imported_profiles: string[];
       imported_count: number;
       saved_default_location: string;
       saved_default_project_id: string;
     };
     expect(parsed.action).toBe('imported');
-    expect(parsed.imported_aliases).toEqual(['prod']);
+    expect(parsed.imported_profiles).toEqual(['prod']);
     expect(parsed.imported_count).toBe(1);
     expect(parsed.saved_default_location).toBe('Delhi');
     expect(parsed.saved_default_project_id).toBe('42');
@@ -340,11 +340,11 @@ describe('config formatter', () => {
         '  "default": "prod",\n' +
         '  "profiles": [\n' +
         '    {\n' +
-        '      "alias": "prod",\n' +
         '      "api_key": "****-key",\n' +
         '      "auth_token": "****oken",\n' +
         '      "is_default": true,\n' +
         '      "myaccount": null,\n' +
+        '      "name": "prod",\n' +
         '      "tir": null\n' +
         '    }\n' +
         '  ]\n' +

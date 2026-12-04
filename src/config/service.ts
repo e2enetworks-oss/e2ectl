@@ -111,7 +111,7 @@ export class ConfigService {
         throw new CliError(
           `Profile "${alias}" could not be resolved from the import file.`,
           {
-            code: 'INVALID_IMPORT_ALIAS',
+            code: 'INVALID_IMPORT_PROFILE',
             exitCode: EXIT_CODES.config,
             suggestion:
               'Inspect the import file and retry with a valid map of profiles.'
@@ -302,7 +302,7 @@ export class ConfigService {
         throw new CliError(
           `Default profile "${defaultAlias}" was not part of this import.`,
           {
-            code: 'INVALID_IMPORT_DEFAULT_ALIAS',
+            code: 'INVALID_IMPORT_DEFAULT_PROFILE',
             exitCode: EXIT_CODES.usage,
             suggestion: `Choose one of the imported profiles: ${importedAliases.join(', ')}.`
           }
@@ -348,7 +348,7 @@ export class ConfigService {
       throw new CliError(
         `Default profile "${enteredAlias}" was not part of this import.`,
         {
-          code: 'INVALID_IMPORT_DEFAULT_ALIAS',
+          code: 'INVALID_IMPORT_DEFAULT_PROFILE',
           exitCode: EXIT_CODES.usage,
           suggestion: `Choose one of the imported profiles: ${importedAliases.join(', ')}.`
         }

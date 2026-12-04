@@ -20,7 +20,7 @@ export function summarizeProfiles(config: ConfigFile): ProfileSummary[] {
   return Object.entries(config.profiles)
     .sort(([leftAlias], [rightAlias]) => leftAlias.localeCompare(rightAlias))
     .map(([alias, profile]) => ({
-      alias,
+      name: alias,
       is_default: config.default === alias,
       api_key: maskSecret(profile.api_key),
       auth_token: maskSecret(profile.auth_token),
@@ -43,7 +43,7 @@ export function formatProfilesTable(profiles: ProfileSummary[]): string {
 
   for (const profile of profiles) {
     table.push([
-      profile.alias,
+      profile.name,
       profile.is_default ? 'yes' : '',
       profile.api_key,
       profile.auth_token,
@@ -97,7 +97,7 @@ function renderConfigJson(result: ConfigCommandResult): string {
       return renderJson({
         action: 'imported',
         default: result.config.default ?? null,
-        imported_aliases: result.importedAliases,
+        imported_profiles: result.importedAliases,
         imported_count: result.importedAliases.length,
         saved_default_location: result.importedDefaults.location ?? null,
         saved_default_project_id: result.importedDefaults.project_id ?? null,

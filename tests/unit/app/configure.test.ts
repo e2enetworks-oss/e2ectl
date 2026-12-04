@@ -259,7 +259,7 @@ describe('e2ectl configure without a terminal', () => {
 
     expect(JSON.parse(output)).toEqual({
       action: 'configure',
-      alias: 'default',
+      profile: 'default',
       platforms: [
         {
           account: { email: 'o@example.com', id: 11, name: 'O' },
@@ -347,7 +347,7 @@ describe('e2ectl configure without a terminal', () => {
         'tir'
       ]);
 
-      expect(error.code).toBe('INVALID_ALIAS');
+      expect(error.code).toBe('INVALID_PROFILE_NAME');
     }
   );
 

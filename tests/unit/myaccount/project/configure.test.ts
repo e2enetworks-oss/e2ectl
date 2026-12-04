@@ -83,7 +83,7 @@ describe('myaccount configure', () => {
     expect(JSON.parse(output)).toEqual({
       account: null,
       action: 'configure',
-      alias: 'work',
+      profile: 'work',
       location: 'Delhi',
       platform: 'myaccount',
       project: { id: 46, name: 'default-project' }

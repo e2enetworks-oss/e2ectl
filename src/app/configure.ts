@@ -36,7 +36,7 @@ interface ConfigureOptions {
 
 export interface ConfigureCommandResult {
   action: 'configure';
-  alias: string;
+  profile: string;
   platforms: PlatformSetupResult[];
 }
 
@@ -148,7 +148,7 @@ export async function runConfigure(
     results.push(outcome.setup);
   }
 
-  return { action: 'configure', alias, platforms: results };
+  return { action: 'configure', profile: alias, platforms: results };
 }
 
 function renderConfigureResult(
@@ -160,9 +160,9 @@ function renderConfigureResult(
   }
 
   return `${[
-    `Saved the key and token in profile "${result.alias}".`,
+    `Saved the key and token in profile "${result.profile}".`,
     ...result.platforms.map((platform) =>
-      describePlatformSetup(result.alias, platform)
+      describePlatformSetup(result.profile, platform)
     )
   ].join('\n')}\n`;
 }
@@ -230,7 +230,7 @@ function normalizeAlias(value: string | undefined): string | undefined {
   }
 
   throw new CliError(`"${value ?? ''}" cannot be a profile name.`, {
-    code: 'INVALID_ALIAS',
+    code: 'INVALID_PROFILE_NAME',
     exitCode: EXIT_CODES.usage,
     suggestion:
       'Pass a profile name such as work with --profile, or leave it out.'

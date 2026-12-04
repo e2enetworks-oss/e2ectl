@@ -108,9 +108,9 @@ e2ectl --json tir plan list --image-version-id <version-id>
 {
   "account": { "email": "acme@example.com", "id": 1234, "name": "Acme" },
   "action": "configure",
-  "alias": "work",
   "location": "Delhi",
   "platform": "tir",
+  "profile": "work",
   "project": { "id": 91011, "name": "research" }
 }
 ```

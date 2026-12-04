@@ -55,7 +55,7 @@ export interface ResolvedTirCredentials {
 }
 
 export interface ProfileSummary {
-  alias: string;
+  name: string;
   is_default: boolean;
   api_key: string;
   auth_token: string;

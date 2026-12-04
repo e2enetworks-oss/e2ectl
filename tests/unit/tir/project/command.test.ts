@@ -159,7 +159,7 @@ describe('tir configure', () => {
     expect(JSON.parse(output)).toEqual({
       account: { email: 'owner@example.com', id: 11, name: 'Owner' },
       action: 'configure',
-      alias: 'work',
+      profile: 'work',
       location: 'Chennai',
       platform: 'tir',
       project: { id: 33, name: 'research' }

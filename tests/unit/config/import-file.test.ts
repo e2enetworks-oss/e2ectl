@@ -48,7 +48,7 @@ describe('readImportedProfiles', () => {
       CliError
     );
     await expect(readImportedProfiles(filePath)).rejects.toMatchObject({
-      code: 'INVALID_IMPORT_ALIAS'
+      code: 'INVALID_IMPORT_PROFILE'
     });
   });
 });

@@ -331,7 +331,7 @@ describe('ConfigService', () => {
         file
       })
     ).rejects.toMatchObject({
-      code: 'INVALID_IMPORT_DEFAULT_ALIAS'
+      code: 'INVALID_IMPORT_DEFAULT_PROFILE'
     });
 
     const promptedFixture = createServiceFixture(createConfig(), {
@@ -343,7 +343,7 @@ describe('ConfigService', () => {
         file
       })
     ).rejects.toMatchObject({
-      code: 'INVALID_IMPORT_DEFAULT_ALIAS'
+      code: 'INVALID_IMPORT_DEFAULT_PROFILE'
     });
   });
 

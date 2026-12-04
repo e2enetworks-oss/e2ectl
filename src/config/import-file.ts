@@ -70,7 +70,7 @@ export function parseImportedProfiles(
     const alias = rawAlias.trim();
     if (alias.length === 0) {
       throw new CliError('Import file contains an empty profile name.', {
-        code: 'INVALID_IMPORT_ALIAS',
+        code: 'INVALID_IMPORT_PROFILE',
         exitCode: EXIT_CODES.config,
         suggestion: 'Give every profile in the JSON file a name and retry.'
       });
@@ -90,7 +90,7 @@ export function parseImportedProfiles(
 
     if (importedProfiles[alias] !== undefined) {
       throw new CliError(`Import file contains duplicate profile "${alias}".`, {
-        code: 'DUPLICATE_IMPORT_ALIAS',
+        code: 'DUPLICATE_IMPORT_PROFILE',
         exitCode: EXIT_CODES.config,
         suggestion:
           'Ensure each profile name appears only once in the JSON file.'

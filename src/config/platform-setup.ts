@@ -129,7 +129,7 @@ export function renderPlatformSetupResult(
   json: boolean
 ): string {
   return json
-    ? `${stableStringify({ action: 'configure', alias: outcome.alias, ...outcome.setup } as unknown as JsonValue)}\n`
+    ? `${stableStringify({ action: 'configure', profile: outcome.alias, ...outcome.setup } as unknown as JsonValue)}\n`
     : `${describePlatformSetup(outcome.alias, outcome.setup)}\n`;
 }
 
