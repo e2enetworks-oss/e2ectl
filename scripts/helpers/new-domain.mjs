@@ -229,9 +229,8 @@ export class ${baseName}ApiClient implements ${baseName}Client {
 }
 `,
     [`${directory}/service.ts`]: renderService(names),
-    [`${directory}/formatter.ts`]: `import Table from 'cli-table3';
-
-import { stableStringify } from '../../core/json.js';
+    [`${directory}/formatter.ts`]: `import { stableStringify } from '../../core/json.js';
+import { buildTable } from '../../core/table.js';
 import type { ${baseName}CommandResult } from './types.js';
 
 export function render${baseName}Result(
@@ -246,7 +245,7 @@ export function render${baseName}Result(
     return 'No ${product} items found.\\n';
   }
 
-  const table = new Table({ head: ['ID', 'Name'] });
+  const table = buildTable({ head: ['ID', 'Name'] });
   for (const item of result.items) {
     table.push([String(item.id), item.name]);
   }

@@ -191,6 +191,20 @@ describe('renderProductFiles', () => {
       "tir: { account_id: '1', location: 'Delhi', project_id: '2' }"
     );
   });
+
+  it('builds tables with buildTable and JSON with stableStringify, like every formatter', () => {
+    const formatter =
+      renderProductFiles(parseDomainName('tir/foo'))[
+        'src/tir/foo/formatter.ts'
+      ] ?? '';
+
+    expect(formatter).toContain(
+      "import { buildTable } from '../../core/table.js';"
+    );
+    expect(formatter).toContain('buildTable({');
+    expect(formatter).toContain('stableStringify(');
+    expect(formatter).not.toContain('cli-table3');
+  });
 });
 
 describe('the files the generator edits', () => {
