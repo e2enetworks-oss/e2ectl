@@ -27,7 +27,7 @@ async function run(
   args: string[],
   profile: Partial<ProfileConfig> = {},
   interactive?: { answers: string[] }
-): Promise<{ output: string; store: ConfigStore }> {
+): Promise<{ menus: string; output: string; store: ConfigStore }> {
   const store = new ConfigStore({
     configPath: createTestConfigPath('myaccount-configure')
   });
@@ -37,17 +37,19 @@ async function run(
     ...profile
   });
   const stdout = new MemoryWriter();
+  const stderr = new MemoryWriter();
   const answers = [...(interactive?.answers ?? [])];
   await createProgram(
     createTestRuntime({
       createProjectClient: () => PROJECTS,
       isInteractive: interactive !== undefined,
       prompt: () => Promise.resolve(answers.shift() ?? ''),
+      stderr,
       stdout,
       store
     })
   ).parseAsync(['node', 'e2ectl', ...args]);
-  return { output: stdout.buffer, store };
+  return { menus: stderr.buffer, output: stdout.buffer, store };
 }
 
 describe('myaccount configure', () => {
@@ -89,14 +91,15 @@ describe('myaccount configure', () => {
   });
 
   it('asks in a terminal, project first, then location', async () => {
-    const { output } = await run(
+    const { menus, output } = await run(
       ['myaccount', 'configure'],
       {},
       { answers: ['', 'Delhi'] }
     );
 
-    expect(output).toContain('MyAccount projects:');
-    expect(output).toContain('46  default-project');
+    // The choices go to stderr with the questions; stdout keeps the result.
+    expect(menus).toContain('MyAccount projects:');
+    expect(menus).toContain('46  default-project');
     expect(output).toContain('project 46 (default-project), Delhi.');
   });
 

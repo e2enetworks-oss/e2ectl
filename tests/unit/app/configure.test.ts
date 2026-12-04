@@ -39,6 +39,8 @@ const MYACCOUNT_PROJECTS: ProjectClient = {
 
 interface Harness {
   config: ConfigFile;
+  // Menus and questions, written to stderr.
+  menus: string;
   output: string;
   secretPrompts: string[];
   validate: ReturnType<typeof vi.fn>;
@@ -66,6 +68,7 @@ async function configure(
   const secrets = [...(setup.secrets ?? [])];
   const secretPrompts: string[] = [];
   const stdout = new MemoryWriter();
+  const stderr = new MemoryWriter();
   const validate = vi.fn(() => Promise.resolve({ valid: setup.valid ?? true }));
   const runtime: CliRuntime = createTestRuntime({
     createProjectClient: () => MYACCOUNT_PROJECTS,
@@ -78,6 +81,7 @@ async function configure(
       secretPrompts.push(message);
       return Promise.resolve(secrets.shift() ?? '');
     },
+    stderr,
     stdout,
     store
   });
@@ -86,6 +90,7 @@ async function configure(
 
   return {
     config: await store.read(),
+    menus: stderr.buffer,
     output: stdout.buffer,
     secretPrompts,
     validate
@@ -103,7 +108,7 @@ async function configureError(
 
 describe('e2ectl configure in a terminal', () => {
   it('saves the key and token, then sets up TIR, picked by default', async () => {
-    const { config, output, validate } = await configure(['configure'], {
+    const { config, menus, output, validate } = await configure(['configure'], {
       answers: ['', '', '', 'Chennai'],
       secrets: ['typed-key', 'typed-token']
     });
@@ -112,7 +117,8 @@ describe('e2ectl configure in a terminal', () => {
       api_key: 'typed-key',
       auth_token: 'typed-token'
     });
-    expect(output).toContain('1) TIR (recommended)');
+    expect(menus).toContain('1) TIR (recommended)');
+    expect(output).not.toContain('1) TIR (recommended)');
     expect(output).toContain('Saved the key and token in profile "default".');
     expect(output).toContain(
       'TIR context saved for profile "default": account 11'
@@ -153,24 +159,24 @@ describe('e2ectl configure in a terminal', () => {
   });
 
   it('asks again when no platform is chosen', async () => {
-    const { output } = await configure(['configure'], {
+    const { menus, output } = await configure(['configure'], {
       answers: ['none', 'tir', '', '', 'Delhi'],
       secrets: ['k', 't']
     });
 
-    expect(output).toContain(
+    expect(menus).toContain(
       'Choose at least one platform. TIR is recommended.'
     );
     expect(output).toContain('TIR context saved');
   });
 
   it('asks again instead of dropping a mistyped platform', async () => {
-    const { config, output } = await configure(['configure'], {
+    const { config, menus } = await configure(['configure'], {
       answers: ['1,myacount', '2', '', 'Delhi'],
       secrets: ['k', 't']
     });
 
-    expect(output).toContain('Not a choice: myacount.');
+    expect(menus).toContain('Not a choice: myacount.');
     expect(config.profiles.default?.myaccount?.project_id).toBe('46');
   });
 

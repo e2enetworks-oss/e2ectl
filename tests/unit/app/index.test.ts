@@ -172,7 +172,9 @@ describe('runCli', () => {
     [['help', 'myaccount']],
     [['myaccount', 'help', 'node']],
     [['myaccount', 'node', 'help', 'list']],
-    [['help', 'myaccount', 'node', 'snapshot']]
+    [['help', 'myaccount', 'node', 'snapshot']],
+    [['myaccount', 'help', 'node', 'snapshot']],
+    [['--json', 'help', 'myaccount', 'node']]
   ])('exits 0 after showing help through %j', async (args) => {
     const { runtime, stderr } = createRuntimeFixture();
     const writeSpy = vi
@@ -192,12 +194,35 @@ describe('runCli', () => {
       // help follows every word, down to the last command named.
       expect(writeSpy).toHaveBeenCalledWith(
         expect.stringContaining(
-          `Usage: e2ectl ${args.filter((arg) => arg !== 'help').join(' ')}`
+          `Usage: e2ectl ${args
+            .filter((arg) => arg !== 'help' && arg !== '--json')
+            .join(' ')}`
         )
       );
     } finally {
       writeSpy.mockRestore();
     }
+  });
+
+  // Under --json a group on its own would print help text and exit 0, which
+  // a script cannot tell from success.
+  it.each([
+    [['--json', 'myaccount', 'node']],
+    [['myaccount', 'node', '--json']]
+  ])('answers %j with a JSON usage error, not help', async (args) => {
+    const { runtime, stderr, stdout } = createRuntimeFixture();
+
+    const exitCode = await runCli(
+      ['node', CLI_COMMAND_NAME, ...args],
+      runtime,
+      stderr
+    );
+
+    expect(exitCode).toBe(2);
+    expect(stdout.buffer).toBe('');
+    expect(JSON.parse(stderr.buffer)).toMatchObject({
+      error: { code: 'COMMAND_REQUIRED', exit_code: 2 }
+    });
   });
 
   it('still shows help for a command group typed on its own', async () => {

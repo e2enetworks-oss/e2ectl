@@ -67,7 +67,8 @@ export interface PlatformConfigureRequest {
 // The parts of the CLI the setup uses.
 export interface PlatformSetupTerminal {
   prompt(message: string): Promise<string>;
-  stdout: { write(text: string): unknown };
+  // Menus go to stderr with the questions, so stdout holds only output.
+  stderr: { write(text: string): unknown };
   store: {
     read(): Promise<ConfigFile>;
     updateProfile(
@@ -438,7 +439,7 @@ async function readValue(
 
   const name = platformName(run.steps.platform);
   const defaultAnswer = fallback ?? question.onlyChoice;
-  run.terminal.stdout.write(
+  run.terminal.stderr.write(
     `${name} ${field}s:\n${question.choices.map((choice) => `  ${choice}`).join('\n')}\n`
   );
   const answer = (

@@ -42,8 +42,8 @@ describe('createRuntime', () => {
     process.stdin,
     'isTTY'
   );
-  const stdoutTtyDescriptor = Object.getOwnPropertyDescriptor(
-    process.stdout,
+  const stderrTtyDescriptor = Object.getOwnPropertyDescriptor(
+    process.stderr,
     'isTTY'
   );
 
@@ -57,8 +57,8 @@ describe('createRuntime', () => {
       Object.defineProperty(process.stdin, 'isTTY', stdinTtyDescriptor);
     }
 
-    if (stdoutTtyDescriptor !== undefined) {
-      Object.defineProperty(process.stdout, 'isTTY', stdoutTtyDescriptor);
+    if (stderrTtyDescriptor !== undefined) {
+      Object.defineProperty(process.stderr, 'isTTY', stderrTtyDescriptor);
     }
   });
 
@@ -68,7 +68,7 @@ describe('createRuntime', () => {
       configurable: true,
       value: true
     });
-    Object.defineProperty(process.stdout, 'isTTY', {
+    Object.defineProperty(process.stderr, 'isTTY', {
       configurable: true,
       value: true
     });
@@ -125,12 +125,40 @@ describe('createRuntime', () => {
       configurable: true,
       value: true
     });
-    Object.defineProperty(process.stdout, 'isTTY', {
+    Object.defineProperty(process.stderr, 'isTTY', {
       configurable: true,
       value: false
     });
 
     expect(createRuntime().isInteractive).toBe(false);
+  });
+
+  // Questions go to stderr, so piping stdout (for example to jq) still lets
+  // the CLI ask.
+  it('stays interactive when only stdout is piped', () => {
+    Object.defineProperty(process.stdin, 'isTTY', {
+      configurable: true,
+      value: true
+    });
+    Object.defineProperty(process.stderr, 'isTTY', {
+      configurable: true,
+      value: true
+    });
+    const stdoutTty = Object.getOwnPropertyDescriptor(process.stdout, 'isTTY');
+    Object.defineProperty(process.stdout, 'isTTY', {
+      configurable: true,
+      value: false
+    });
+
+    try {
+      expect(createRuntime().isInteractive).toBe(true);
+    } finally {
+      if (stdoutTty === undefined) {
+        Reflect.deleteProperty(process.stdout, 'isTTY');
+      } else {
+        Object.defineProperty(process.stdout, 'isTTY', stdoutTty);
+      }
+    }
   });
 
   it('prompts for input, confirms yes answers, and closes readline handles', async () => {

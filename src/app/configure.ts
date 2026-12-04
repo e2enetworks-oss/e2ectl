@@ -273,7 +273,7 @@ async function readSecret(
 // something the menu does not offer, asks again.
 async function askPlatforms(runtime: CliRuntime): Promise<SetupPlatform[]> {
   for (;;) {
-    runtime.stdout.write(
+    runtime.stderr.write(
       'Which platforms do you use?\n  1) TIR (recommended)\n  2) MyAccount\n'
     );
     const answer = await runtime.prompt('Platforms, separated by commas [1]: ');
@@ -292,7 +292,7 @@ async function askPlatforms(runtime: CliRuntime): Promise<SetupPlatform[]> {
       );
     }
 
-    runtime.stdout.write(
+    runtime.stderr.write(
       `Not a choice: ${unknown.join(', ')}. Choose at least one platform. TIR is recommended.\n`
     );
   }

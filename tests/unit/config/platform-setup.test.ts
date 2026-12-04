@@ -104,7 +104,7 @@ async function setup(
     },
     {
       prompt,
-      stdout: {
+      stderr: {
         write: (text: string) => {
           written += text;
         }
@@ -354,7 +354,7 @@ describe('configurePlatform', () => {
     const error = await capture(
       configurePlatform(
         { canPrompt: false, flagPrefix: '', values: ALL_FLAGS },
-        { prompt: vi.fn(), stdout: { write: vi.fn() }, store },
+        { prompt: vi.fn(), stderr: { write: vi.fn() }, store },
         () => Promise.resolve(steps(true))
       )
     );

@@ -172,7 +172,9 @@ export function createRuntime(): CliRuntime {
     credentialValidator: new ApiCredentialValidator((credentials) =>
       createMyAccountTransport(credentials, apiClientOptions)
     ),
-    isInteractive: Boolean(process.stdin.isTTY && process.stdout.isTTY),
+    // Questions are written to stderr, so that is the stream that must be a
+    // terminal; stdout may be piped (for example to jq).
+    isInteractive: Boolean(process.stdin.isTTY && process.stderr.isTTY),
     prompt: promptForInput,
     promptSecret: promptForSecret,
     stderr: process.stderr,

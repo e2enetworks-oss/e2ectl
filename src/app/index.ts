@@ -41,8 +41,9 @@ export async function runCli(
   stderr: OutputWriter = process.stderr
 ): Promise<number> {
   const program = createProgram(runtime);
-  prepareProgramForCli(program);
-  const args = withHelpAtAnyDepth(argv.slice(2));
+  const json = argv.slice(2).includes('--json');
+  prepareProgramForCli(program, json);
+  const args = withHelpAtAnyDepth(program, argv.slice(2));
 
   try {
     rejectUnknownCommand(program, args);
@@ -55,9 +56,7 @@ export async function runCli(
 
     const normalizedError = normalizeCliExecutionError(error);
     stderr.write(
-      argv.slice(2).includes('--json')
-        ? formatErrorJson(normalizedError)
-        : formatError(normalizedError)
+      json ? formatErrorJson(normalizedError) : formatError(normalizedError)
     );
 
     return isCliError(normalizedError)
@@ -84,7 +83,7 @@ export function pathsReferToSameFile(
   );
 }
 
-function prepareProgramForCli(program: Command): void {
+function prepareProgramForCli(program: Command, json: boolean): void {
   program.allowExcessArguments(false);
   program.configureOutput({
     outputError: () => {},
@@ -92,18 +91,46 @@ function prepareProgramForCli(program: Command): void {
   });
   program.exitOverride();
 
+  // A command group run on its own shows its help. Under --json that would
+  // put text on stdout and exit 0, so it is a usage error instead.
+  if (json && program.commands.length > 0) {
+    program.action(() => {
+      throw subcommandRequiredError(program);
+    });
+  }
+
   for (const command of program.commands) {
-    prepareProgramForCli(command);
+    prepareProgramForCli(command, json);
   }
 }
 
-// "help myaccount node snapshot" shows the same page as
+function subcommandRequiredError(group: Command): CliError {
+  const groupPath = formatCommandPath(group);
+  const names = group.commands
+    .map((command) => command.name())
+    .filter((name) => name !== 'help');
+
+  return new CliError(`${groupPath} needs a command.`, {
+    code: 'COMMAND_REQUIRED',
+    details: [`Commands: ${names.join(', ')}`],
+    exitCode: EXIT_CODES.usage,
+    suggestion: `Run ${groupPath} --help to see the commands.`
+  });
+}
+
+// "help myaccount node snapshot", "myaccount help node snapshot" and
+// "--json help myaccount node" show the same page as
 // "myaccount node snapshot --help"; Commander's own help command only
-// follows one word.
-function withHelpAtAnyDepth(args: string[]): string[] {
-  return args[0] === 'help' && args.length > 2
-    ? [...args.slice(1), '--help']
-    : args;
+// follows one word. A trailing "help" is left alone: it may be a value.
+function withHelpAtAnyDepth(program: Command, args: string[]): string[] {
+  const words = readCommandWords(program, args);
+  const helpIndex = words.indexOf('help');
+  if (helpIndex === -1 || helpIndex === words.length - 1) {
+    return args;
+  }
+
+  const position = args.indexOf('help');
+  return [...args.slice(0, position), ...args.slice(position + 1), '--help'];
 }
 
 // Checks the command words typed (before any option) against the command
