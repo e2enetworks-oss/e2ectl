@@ -190,7 +190,7 @@ describe('vpc commands', () => {
     }
   }
 
-  it('lists VPCs in deterministic json mode using alias defaults', async () => {
+  it('lists VPCs in deterministic json mode using profile defaults', async () => {
     const { receivedCredentials, runtime, stdout } = createRuntimeFixture();
     await seedProfile(runtime);
     const program = createProgram(runtime);
@@ -202,12 +202,12 @@ describe('vpc commands', () => {
       'myaccount',
       'vpc',
       'list',
-      '--alias',
+      '--profile',
       'prod'
     ]);
 
     expect(receivedCredentials()).toMatchObject({
-      alias: 'prod',
+      profile: 'prod',
       location: 'Delhi',
       project_id: '12345'
     });
@@ -248,7 +248,7 @@ describe('vpc commands', () => {
       'myaccount',
       'vpc',
       'list',
-      '--alias',
+      '--profile',
       'prod'
     ]);
 
@@ -269,7 +269,7 @@ describe('vpc commands', () => {
       'vpc',
       'plan',
       'list',
-      '--alias',
+      '--profile',
       'prod'
     ]);
 
@@ -290,7 +290,7 @@ describe('vpc commands', () => {
       'myaccount',
       'vpc',
       'create',
-      '--alias',
+      '--profile',
       'prod',
       '--name',
       'prod-vpc',
@@ -346,7 +346,7 @@ describe('vpc commands', () => {
       'myaccount',
       'vpc',
       'create',
-      '--alias',
+      '--profile',
       'prod',
       '--name',
       'prod-vpc',
@@ -379,7 +379,7 @@ describe('vpc commands', () => {
       'vpc',
       'get',
       '27835',
-      '--alias',
+      '--profile',
       'prod'
     ]);
 
@@ -418,7 +418,7 @@ describe('vpc commands', () => {
       'vpc',
       'get',
       '27835',
-      '--alias',
+      '--profile',
       'prod'
     ]);
 
@@ -440,7 +440,7 @@ describe('vpc commands', () => {
       'vpc',
       'delete',
       '27835',
-      '--alias',
+      '--profile',
       'prod',
       '--force'
     ]);
@@ -472,7 +472,7 @@ describe('vpc commands', () => {
       'vpc',
       'delete',
       '27835',
-      '--alias',
+      '--profile',
       'prod',
       '--force'
     ]);

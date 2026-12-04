@@ -6,7 +6,7 @@ Every command accepts `--json` for machine-readable output.
 
 ## Before You Start
 
-- Save a default alias and default project/location context, or pass `--alias`, `--project-id`, and `--location` explicitly.
+- Save a default profile and default project/location context, or pass `--profile`, `--project-id`, and `--location` explicitly.
 - Certificates must be imported in the MyAccount portal before they appear here.
 
 ## List Certificates

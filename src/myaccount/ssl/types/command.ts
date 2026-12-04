@@ -1,7 +1,7 @@
 import type { SslCertificateSummary } from './api.js';
 
 export interface SslContextOptions {
-  alias?: string;
+  profile?: string;
   location?: string;
   projectId?: string;
 }

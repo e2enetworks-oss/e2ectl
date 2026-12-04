@@ -490,7 +490,7 @@ describe('node commands', () => {
     });
   }
 
-  it('lists nodes in deterministic json mode using alias defaults', async () => {
+  it('lists nodes in deterministic json mode using profile defaults', async () => {
     const { receivedCredentials, runtime, stdout } = createRuntimeFixture();
     await seedProfile(runtime);
     const program = createProgram(runtime);
@@ -502,12 +502,12 @@ describe('node commands', () => {
       'myaccount',
       'node',
       'list',
-      '--alias',
+      '--profile',
       'prod'
     ]);
 
     expect(receivedCredentials()).toMatchObject({
-      alias: 'prod',
+      profile: 'prod',
       project_id: '12345',
       location: 'Delhi'
     });
@@ -542,7 +542,7 @@ describe('node commands', () => {
       'myaccount',
       'node',
       'list',
-      '--alias',
+      '--profile',
       'prod'
     ]);
 
@@ -562,7 +562,7 @@ describe('node commands', () => {
       'myaccount',
       'node',
       'list',
-      '--alias',
+      '--profile',
       'prod',
       '--project-id',
       '98765',
@@ -571,7 +571,7 @@ describe('node commands', () => {
     ]);
 
     expect(receivedCredentials()).toMatchObject({
-      alias: 'prod',
+      profile: 'prod',
       project_id: '98765',
       location: 'Chennai'
     });
@@ -589,7 +589,7 @@ describe('node commands', () => {
       'node',
       'get',
       '101',
-      '--alias',
+      '--profile',
       'prod'
     ]);
 
@@ -611,7 +611,7 @@ describe('node commands', () => {
       'node',
       'get',
       '101',
-      '--alias',
+      '--profile',
       'prod'
     ]);
 
@@ -654,7 +654,7 @@ describe('node commands', () => {
       'plan-123',
       '--image',
       'Ubuntu-24.04-Distro',
-      '--alias',
+      '--profile',
       'prod'
     ]);
 
@@ -726,7 +726,7 @@ describe('node commands', () => {
       'plan-123',
       '--image',
       'Ubuntu-24.04-Distro',
-      '--alias',
+      '--profile',
       'prod'
     ]);
 
@@ -761,13 +761,13 @@ describe('node commands', () => {
         '13',
         '--ssh-key-id',
         '12',
-        '--alias',
+        '--profile',
         'prod'
       ]);
     } finally {
       // Keep the real implementation active while still asserting the mapped options.
       expect(createNodeSpy).toHaveBeenCalledWith({
-        alias: 'prod',
+        profile: 'prod',
         billingType: 'hourly',
         image: 'Ubuntu-24.04-Distro',
         name: 'new-node',
@@ -799,12 +799,12 @@ describe('node commands', () => {
         'Ubuntu-24.04-Distro',
         '--disk',
         '150',
-        '--alias',
+        '--profile',
         'prod'
       ]);
     } finally {
       expect(createNodeSpy).toHaveBeenCalledWith({
-        alias: 'prod',
+        profile: 'prod',
         billingType: 'hourly',
         disk: '150',
         image: 'Ubuntu-24.04-Distro',
@@ -837,12 +837,12 @@ describe('node commands', () => {
         'Ubuntu-24.04-Distro',
         '--saved-image-template-id',
         '1448',
-        '--alias',
+        '--profile',
         'prod'
       ]);
     } finally {
       expect(createNodeSpy).toHaveBeenCalledWith({
-        alias: 'prod',
+        profile: 'prod',
         billingType: 'hourly',
         image: 'Ubuntu-24.04-Distro',
         name: 'image-node',
@@ -873,7 +873,7 @@ describe('node commands', () => {
         'plan-ctx',
         '--image',
         'Ubuntu-24.04-Distro',
-        '--alias',
+        '--profile',
         'prod',
         '--location',
         'Chennai',
@@ -882,7 +882,7 @@ describe('node commands', () => {
       ]);
     } finally {
       expect(createNodeSpy).toHaveBeenCalledWith({
-        alias: 'prod',
+        profile: 'prod',
         billingType: 'hourly',
         image: 'Ubuntu-24.04-Distro',
         location: 'Chennai',
@@ -915,7 +915,7 @@ describe('node commands', () => {
       '45',
       '--security-group-id',
       '44',
-      '--alias',
+      '--profile',
       'prod'
     ]);
 
@@ -953,7 +953,7 @@ describe('node commands', () => {
       '101',
       '--security-group-id',
       '45',
-      '--alias',
+      '--profile',
       'prod'
     ]);
 
@@ -998,7 +998,7 @@ describe('node commands', () => {
       'public-ip',
       'detach',
       '101',
-      '--alias',
+      '--profile',
       'prod',
       '--project-id',
       '98765',
@@ -1008,7 +1008,7 @@ describe('node commands', () => {
     ]);
 
     expect(receivedCredentials()).toMatchObject({
-      alias: 'prod',
+      profile: 'prod',
       location: 'Chennai',
       project_id: '98765'
     });
@@ -1052,7 +1052,7 @@ describe('node commands', () => {
       'committed',
       '--committed-plan-id',
       '2711',
-      '--alias',
+      '--profile',
       'prod'
     ]);
 
@@ -1121,7 +1121,7 @@ describe('node commands', () => {
         'hourly',
         '--committed-plan-id',
         '2711',
-        '--alias',
+        '--profile',
         'prod'
       ])
     ).rejects.toMatchObject({
@@ -1143,7 +1143,7 @@ describe('node commands', () => {
       'node',
       'os',
       'list',
-      '--alias',
+      '--profile',
       'prod'
     ]);
 
@@ -1185,7 +1185,7 @@ describe('node commands', () => {
       'Ubuntu',
       '--os-version',
       '24.04',
-      '--alias',
+      '--profile',
       'prod'
     ]);
 
@@ -1262,7 +1262,7 @@ describe('node commands', () => {
       '24.04',
       '--billing-type',
       'hourly',
-      '--alias',
+      '--profile',
       'prod'
     ]);
 
@@ -1295,7 +1295,7 @@ describe('node commands', () => {
       '24.04',
       '--family',
       'General Purpose',
-      '--alias',
+      '--profile',
       'prod'
     ]);
 
@@ -1365,7 +1365,7 @@ describe('node commands', () => {
       'node',
       'power-on',
       '101',
-      '--alias',
+      '--profile',
       'prod'
     ]);
 
@@ -1396,7 +1396,7 @@ describe('node commands', () => {
       'node',
       'power-on',
       '101',
-      '--alias',
+      '--profile',
       'prod'
     ]);
 
@@ -1421,7 +1421,7 @@ describe('node commands', () => {
       'C3-4vCPU-8RAM-100DISK-C3.8GB-Ubuntu-24.04-Delhi',
       '--image',
       'Ubuntu-24.04-Distro',
-      '--alias',
+      '--profile',
       'prod',
       '--force'
     ]);
@@ -1469,7 +1469,7 @@ describe('node commands', () => {
         'plan-ctx',
         '--image',
         'Ubuntu-24.04-Distro',
-        '--alias',
+        '--profile',
         'prod',
         '--location',
         'Chennai',
@@ -1479,7 +1479,7 @@ describe('node commands', () => {
       ]);
     } finally {
       expect(upgradeNodeSpy).toHaveBeenCalledWith('101', {
-        alias: 'prod',
+        profile: 'prod',
         force: true,
         image: 'Ubuntu-24.04-Distro',
         location: 'Chennai',
@@ -1506,7 +1506,7 @@ describe('node commands', () => {
       '101',
       '--name',
       'node-a-image',
-      '--alias',
+      '--profile',
       'prod'
     ]);
 
@@ -1541,7 +1541,7 @@ describe('node commands', () => {
       '101',
       '--name',
       'node-a-image',
-      '--alias',
+      '--profile',
       'prod'
     ]);
 
@@ -1571,7 +1571,7 @@ describe('node commands', () => {
       '991',
       '--private-ip',
       '10.0.0.25',
-      '--alias',
+      '--profile',
       'prod'
     ]);
 
@@ -1619,7 +1619,7 @@ describe('node commands', () => {
       '991',
       '--private-ip',
       '10.0.0.25',
-      '--alias',
+      '--profile',
       'prod'
     ]);
 
@@ -1644,7 +1644,7 @@ describe('node commands', () => {
       '101',
       '--volume-id',
       '8801',
-      '--alias',
+      '--profile',
       'prod'
     ]);
 
@@ -1682,7 +1682,7 @@ describe('node commands', () => {
       '101',
       '--volume-id',
       '8801',
-      '--alias',
+      '--profile',
       'prod'
     ]);
 
@@ -1713,7 +1713,7 @@ describe('node commands', () => {
       '13',
       '--ssh-key-id',
       '12',
-      '--alias',
+      '--profile',
       'prod'
     ]);
 
@@ -1769,7 +1769,7 @@ describe('node commands', () => {
         '101',
         '--ssh-key-id',
         '12',
-        '--alias',
+        '--profile',
         'prod',
         '--location',
         'Chennai',
@@ -1778,7 +1778,7 @@ describe('node commands', () => {
       ]);
     } finally {
       expect(attachSshKeysSpy).toHaveBeenCalledWith('101', {
-        alias: 'prod',
+        profile: 'prod',
         location: 'Chennai',
         projectId: '98765',
         sshKeyIds: ['12']
@@ -1811,7 +1811,7 @@ describe('node commands', () => {
         '101',
         '--security-group-id',
         '44',
-        '--alias',
+        '--profile',
         'prod',
         '--location',
         'Chennai',
@@ -1828,7 +1828,7 @@ describe('node commands', () => {
         '101',
         '--security-group-id',
         '45',
-        '--alias',
+        '--profile',
         'prod',
         '--location',
         'Chennai',
@@ -1837,13 +1837,13 @@ describe('node commands', () => {
       ]);
     } finally {
       expect(attachSecurityGroupsSpy).toHaveBeenCalledWith('101', {
-        alias: 'prod',
+        profile: 'prod',
         location: 'Chennai',
         projectId: '98765',
         securityGroupIds: ['44']
       });
       expect(detachSecurityGroupsSpy).toHaveBeenCalledWith('101', {
-        alias: 'prod',
+        profile: 'prod',
         location: 'Chennai',
         projectId: '98765',
         securityGroupIds: ['45']
@@ -1871,7 +1871,7 @@ describe('node commands', () => {
         'public-ip',
         'detach',
         '101',
-        '--alias',
+        '--profile',
         'prod'
       ])
     ).rejects.toThrow(/requires confirmation/i);
@@ -1896,7 +1896,7 @@ describe('node commands', () => {
       'public-ip',
       'detach',
       '101',
-      '--alias',
+      '--profile',
       'prod',
       '--force'
     ]);
@@ -1930,7 +1930,7 @@ describe('node commands', () => {
       'public-ip',
       'detach',
       '101',
-      '--alias',
+      '--profile',
       'prod',
       '--force'
     ]);
@@ -1960,7 +1960,7 @@ describe('node commands', () => {
       'node',
       'delete',
       '101',
-      '--alias',
+      '--profile',
       'prod'
     ]);
 
@@ -1986,7 +1986,7 @@ describe('node commands', () => {
         'node',
         'delete',
         '101',
-        '--alias',
+        '--profile',
         'prod'
       ])
     ).rejects.toThrow(/requires confirmation/i);
@@ -2008,7 +2008,7 @@ describe('node commands', () => {
       'node',
       'delete',
       '101',
-      '--alias',
+      '--profile',
       'prod',
       '--force'
     ]);
@@ -2041,7 +2041,7 @@ describe('node commands', () => {
       'node',
       'delete',
       '101',
-      '--alias',
+      '--profile',
       'prod',
       '--reserve-public-ip',
       '--force'
@@ -2075,7 +2075,7 @@ describe('node commands', () => {
         'node',
         'get',
         'node-abc',
-        '--alias',
+        '--profile',
         'prod'
       ])
     ).rejects.toThrow(/Node ID must be numeric/i);

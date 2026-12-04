@@ -36,7 +36,7 @@ e2ectl tir configure --account-id <account-id> --project-id <project-id> --locat
 `e2ectl configure` runs the same steps when you choose TIR there. `tir configure` asks for each
 value in a terminal (offering what is saved as the default) and takes `--account-id`, `--project-id`
 and `--location` in scripts; a missing value fails with a message naming the flag. It saves into
-the default profile, or the profile named with `--alias`. See what is
+the default profile, or the profile named with `--profile` (or `E2E_PROFILE`). See what is
 saved with `e2ectl config list` (the TIR Context column, or `tir` in `--json`).
 
 ### Run One Command Somewhere Else

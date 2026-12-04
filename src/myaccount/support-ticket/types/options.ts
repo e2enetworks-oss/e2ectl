@@ -1,5 +1,5 @@
 export interface SupportTicketContextOptions {
-  alias?: string;
+  profile?: string;
   location?: string;
   projectId?: string;
 }

@@ -21,7 +21,7 @@ const SSH_KEY_TYPE_LABELS: Record<string, string> = {
 };
 
 export interface SshKeyContextOptions {
-  alias?: string;
+  profile?: string;
   location?: string;
   projectId?: string;
 }

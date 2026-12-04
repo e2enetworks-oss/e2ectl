@@ -123,10 +123,10 @@ describe('VolumeService', () => {
         total_page_number: 2
       });
 
-    const result = await service.listVolumes({ alias: 'prod' });
+    const result = await service.listVolumes({ profile: 'prod' });
 
     expect(receivedCredentials()).toMatchObject({
-      alias: 'prod',
+      profile: 'prod',
       location: 'Delhi',
       project_id: '98765'
     });
@@ -181,7 +181,7 @@ describe('VolumeService', () => {
       }
     });
 
-    const result = await service.getVolume('22', { alias: 'prod' });
+    const result = await service.getVolume('22', { profile: 'prod' });
 
     expect(getVolume).toHaveBeenCalledWith(22);
     expect(result).toEqual({
@@ -212,7 +212,7 @@ describe('VolumeService', () => {
     });
 
     const result = await service.deleteVolume('22', {
-      alias: 'prod',
+      profile: 'prod',
       force: true
     });
 
@@ -241,7 +241,7 @@ describe('VolumeService', () => {
     });
 
     const result = await service.deleteVolume('22', {
-      alias: 'prod',
+      profile: 'prod',
       force: true
     });
 
@@ -279,7 +279,7 @@ describe('VolumeService', () => {
 
     await expect(
       service.deleteVolume('22', {
-        alias: 'prod',
+        profile: 'prod',
         force: true
       })
     ).rejects.toBe(timeoutError);
@@ -303,7 +303,7 @@ describe('VolumeService', () => {
 
     await expect(
       service.deleteVolume('22', {
-        alias: 'prod',
+        profile: 'prod',
         force: true
       })
     ).rejects.toBe(timeoutError);
@@ -341,7 +341,7 @@ describe('VolumeService', () => {
       }
     ]);
 
-    const result = await service.listVolumePlans({ alias: 'prod' });
+    const result = await service.listVolumePlans({ profile: 'prod' });
 
     expect(result).toEqual({
       action: 'plan-list',
@@ -404,7 +404,7 @@ describe('VolumeService', () => {
     ]);
 
     const result = await service.listVolumePlans({
-      alias: 'prod',
+      profile: 'prod',
       size: '250'
     });
 
@@ -453,7 +453,7 @@ describe('VolumeService', () => {
     ]);
 
     const result = await service.listVolumePlans({
-      alias: 'prod',
+      profile: 'prod',
       availableOnly: true
     });
 
@@ -504,7 +504,7 @@ describe('VolumeService', () => {
     });
 
     const result = await service.createVolume({
-      alias: 'prod',
+      profile: 'prod',
       billingType: 'committed',
       committedPlanId: '31',
       name: 'data-01',
@@ -636,7 +636,7 @@ describe('VolumeService', () => {
 
     await expect(
       service.createVolume({
-        alias: 'prod',
+        profile: 'prod',
         billingType: 'hourly',
         name: 'data-01',
         size: '250'
@@ -672,7 +672,7 @@ describe('VolumeService', () => {
 
     await expect(
       service.createVolume({
-        alias: 'prod',
+        profile: 'prod',
         billingType: 'hourly',
         name: 'data-01',
         size: '250'
@@ -702,7 +702,7 @@ describe('VolumeService.listVolumes — pagination', () => {
       total_page_number: 1
     });
 
-    const result = await service.listVolumes({ alias: 'prod' });
+    const result = await service.listVolumes({ profile: 'prod' });
 
     expect(listVolumes).toHaveBeenCalledTimes(1);
     expect(listVolumes).toHaveBeenCalledWith(1, 100);
@@ -759,7 +759,7 @@ describe('VolumeService.listVolumes — pagination', () => {
         total_page_number: 2
       });
 
-    const result = await service.listVolumes({ alias: 'prod' });
+    const result = await service.listVolumes({ profile: 'prod' });
 
     expect(listVolumes).toHaveBeenCalledTimes(2);
     expect(listVolumes).toHaveBeenNthCalledWith(1, 1, 100);
@@ -812,7 +812,7 @@ describe('VolumeService.listVolumes — pagination', () => {
       total_page_number: 0
     });
 
-    const result = await service.listVolumes({ alias: 'prod' });
+    const result = await service.listVolumes({ profile: 'prod' });
 
     expect(listVolumes).toHaveBeenCalledTimes(1);
     expect(result.items).toHaveLength(1);
@@ -836,7 +836,7 @@ describe('VolumeService.listVolumes — pagination', () => {
       total_page_number: undefined
     });
 
-    const result = await service.listVolumes({ alias: 'prod' });
+    const result = await service.listVolumes({ profile: 'prod' });
 
     expect(listVolumes).toHaveBeenCalledTimes(1);
     expect(result.items).toHaveLength(1);
@@ -860,7 +860,9 @@ describe('VolumeService.listVolumes — pagination', () => {
       total_page_number: 999
     });
 
-    await expect(service.listVolumes({ alias: 'prod' })).rejects.toMatchObject({
+    await expect(
+      service.listVolumes({ profile: 'prod' })
+    ).rejects.toMatchObject({
       code: 'PAGINATION_LIMIT_EXCEEDED'
     });
 
@@ -887,7 +889,9 @@ describe('VolumeService.listVolumes — pagination', () => {
     });
 
     const results = await Promise.all(
-      fixtures.map((fixture) => fixture.service.listVolumes({ alias: 'prod' }))
+      fixtures.map((fixture) =>
+        fixture.service.listVolumes({ profile: 'prod' })
+      )
     );
 
     expect(results).toHaveLength(5);
@@ -910,7 +914,7 @@ describe('VolumeService.deleteVolume — edge cases', () => {
       confirmResult: false
     });
 
-    const result = await service.deleteVolume('22', { alias: 'prod' });
+    const result = await service.deleteVolume('22', { profile: 'prod' });
 
     expect(confirm).toHaveBeenCalledWith(
       'Delete volume 22? This cannot be undone.'
@@ -929,7 +933,7 @@ describe('VolumeService.deleteVolume — edge cases', () => {
     });
 
     await expect(
-      service.deleteVolume('22', { alias: 'prod' })
+      service.deleteVolume('22', { profile: 'prod' })
     ).rejects.toMatchObject({
       code: 'CONFIRMATION_REQUIRED',
       message:
@@ -950,7 +954,7 @@ describe('VolumeService.deleteVolume — edge cases', () => {
 
     await expect(
       service.deleteVolume('22', {
-        alias: 'prod',
+        profile: 'prod',
         force: true
       })
     ).rejects.toBe(error);
@@ -976,7 +980,7 @@ describe('VolumeService.listVolumePlans — edge cases', () => {
 
     await expect(
       service.listVolumePlans({
-        alias: 'prod',
+        profile: 'prod',
         size: '500'
       })
     ).rejects.toMatchObject({
@@ -1002,7 +1006,7 @@ describe('VolumeService.listVolumePlans — edge cases', () => {
 
     await expect(
       service.listVolumePlans({
-        alias: 'prod',
+        profile: 'prod',
         availableOnly: true,
         size: '250'
       })
@@ -1028,7 +1032,7 @@ describe('VolumeService.listVolumePlans — edge cases', () => {
     ]);
 
     await expect(
-      service.listVolumePlans({ alias: 'prod' })
+      service.listVolumePlans({ profile: 'prod' })
     ).rejects.toMatchObject({
       code: 'INVALID_API_RESPONSE',
       message: 'Volume plan discovery returned an invalid size value.'
@@ -1070,7 +1074,7 @@ describe('VolumeService.listVolumePlans — edge cases', () => {
     ]);
 
     await expect(
-      service.listVolumePlans({ alias: 'prod' })
+      service.listVolumePlans({ profile: 'prod' })
     ).rejects.toMatchObject({
       code: 'INVALID_API_RESPONSE',
       message:
@@ -1116,7 +1120,7 @@ describe('VolumeService.listVolumePlans — edge cases', () => {
       }
     ]);
 
-    const result = await service.listVolumePlans({ alias: 'prod' });
+    const result = await service.listVolumePlans({ profile: 'prod' });
 
     expect(result.items).toEqual([
       {
@@ -1160,7 +1164,7 @@ describe('VolumeService.createVolume — edge cases', () => {
     });
 
     const result = await service.createVolume({
-      alias: 'prod',
+      profile: 'prod',
       billingType: 'hourly',
       name: ' data-hourly ',
       size: '500'
@@ -1223,7 +1227,7 @@ describe('VolumeService.createVolume — edge cases', () => {
     });
 
     const result = await service.createVolume({
-      alias: 'prod',
+      profile: 'prod',
       billingType: 'committed',
       committedPlanId: '91',
       name: 'data-committed',
@@ -1338,7 +1342,7 @@ describe('VolumeService.createVolume — edge cases', () => {
 
     await expect(
       service.createVolume({
-        alias: 'prod',
+        profile: 'prod',
         billingType: scenario.billingType,
         name: 'vol-a',
         size: '250',
@@ -1365,7 +1369,7 @@ describe('VolumeService.createVolume — edge cases', () => {
 
     await expect(
       missing.service.createVolume({
-        alias: 'prod',
+        profile: 'prod',
         billingType: 'hourly',
         name: 'vol-a',
         size: '500'
@@ -1398,7 +1402,7 @@ describe('VolumeService.createVolume — edge cases', () => {
 
     await expect(
       ambiguous.service.createVolume({
-        alias: 'prod',
+        profile: 'prod',
         billingType: 'hourly',
         name: 'vol-a',
         size: '250'
@@ -1422,7 +1426,7 @@ describe('VolumeService.createVolume — edge cases', () => {
 
     await expect(
       unavailable.service.createVolume({
-        alias: 'prod',
+        profile: 'prod',
         billingType: 'hourly',
         name: 'vol-a',
         size: '250'
@@ -1453,7 +1457,7 @@ describe('VolumeService.createVolume — edge cases', () => {
 
     await expect(
       invalidCommitted.service.createVolume({
-        alias: 'prod',
+        profile: 'prod',
         billingType: 'committed',
         committedPlanId: '99',
         name: 'vol-a',
@@ -1496,8 +1500,8 @@ describe('VolumeService normalization details', () => {
       }
     });
 
-    const listResult = await service.listVolumes({ alias: 'prod' });
-    const getResult = await service.getVolume('42', { alias: 'prod' });
+    const listResult = await service.listVolumes({ profile: 'prod' });
+    const getResult = await service.getVolume('42', { profile: 'prod' });
 
     expect(listResult.total_count).toBe(1);
     expect(listResult.items[0]).toEqual({
@@ -1525,7 +1529,7 @@ describe('VolumeService normalization details', () => {
   it('handles invalid volume ids, invalid size labels, and non-numeric plan prices defensively', async () => {
     const invalidIdFixture = createServiceFixture();
     await expect(
-      invalidIdFixture.service.getVolume('abc', { alias: 'prod' })
+      invalidIdFixture.service.getVolume('abc', { profile: 'prod' })
     ).rejects.toMatchObject({
       code: 'INVALID_VOLUME_ID'
     });
@@ -1544,7 +1548,9 @@ describe('VolumeService normalization details', () => {
       total_count: 1,
       total_page_number: 1
     });
-    const listResult = await listFixture.service.listVolumes({ alias: 'prod' });
+    const listResult = await listFixture.service.listVolumes({
+      profile: 'prod'
+    });
 
     expect(listResult.items[0]?.size_gb).toBeNull();
 
@@ -1561,7 +1567,7 @@ describe('VolumeService normalization details', () => {
       }
     ]);
     const plansResult = await plansFixture.service.listVolumePlans({
-      alias: 'prod'
+      profile: 'prod'
     });
 
     expect(plansResult.items).toEqual([

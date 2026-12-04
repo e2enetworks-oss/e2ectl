@@ -15,7 +15,7 @@ import type {
 } from './types.js';
 
 export interface SecurityGroupContextOptions {
-  alias?: string;
+  profile?: string;
   location?: string;
   projectId?: string;
 }

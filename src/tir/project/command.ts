@@ -1,6 +1,6 @@
 import { Command } from 'commander';
 
-import { addAliasOption } from '../../app/context-options.js';
+import { addProfileOption } from '../../app/context-options.js';
 import type { CliRuntime } from '../../app/runtime.js';
 import { renderPlatformSetupResult } from '../../config/index.js';
 import { renderTirProjectResult } from './formatter.js';
@@ -11,7 +11,7 @@ import type { TirProjectContextOptions } from './types.js';
 
 interface TirConfigureOptions {
   accountId?: string;
-  alias?: string;
+  profile?: string;
   location?: string;
   projectId?: string;
 }
@@ -28,7 +28,7 @@ export function buildTirProjectCommand(runtime: CliRuntime): Command {
 
   command.helpCommand('help [command]', 'Show help for a tir project command');
 
-  addAliasOption(
+  addProfileOption(
     command
       .command('list')
       .description(
@@ -58,7 +58,7 @@ export function buildTirProjectCommand(runtime: CliRuntime): Command {
 }
 
 export function buildTirConfigureCommand(runtime: CliRuntime): Command {
-  return addAliasOption(
+  return addProfileOption(
     new Command('configure')
       .description(
         'Choose the TIR account, project and location and save them in the profile. Every later tir command uses them unless a flag or E2E_TIR_* variable says otherwise. Asks in a terminal; give the flags in scripts.'
@@ -79,7 +79,7 @@ export function buildTirConfigureCommand(runtime: CliRuntime): Command {
   ).action(async (options: TirConfigureOptions, commandInstance: Command) => {
     const json = commandInstance.optsWithGlobals<GlobalOptions>().json ?? false;
     const result = await configureTir(runtime, {
-      alias: options.alias,
+      profile: options.profile,
       canPrompt: runtime.isInteractive && !json,
       flagPrefix: '',
       values: {

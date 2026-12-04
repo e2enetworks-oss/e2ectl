@@ -88,13 +88,13 @@ describe('SshKeyService', () => {
     });
 
     const result = await service.createSshKey({
-      alias: 'prod',
+      profile: 'prod',
       label: 'demo',
       publicKeyFile: '/tmp/demo.pub'
     });
 
     expect(receivedCredentials()).toMatchObject({
-      alias: 'prod',
+      profile: 'prod',
       location: 'Delhi',
       project_id: '98765'
     });
@@ -133,7 +133,7 @@ describe('SshKeyService', () => {
       }
     ]);
 
-    const result = await service.getSshKey('15398', { alias: 'prod' });
+    const result = await service.getSshKey('15398', { profile: 'prod' });
 
     expect(result).toEqual({
       action: 'get',
@@ -166,7 +166,7 @@ describe('SshKeyService', () => {
     });
 
     await service.createSshKey({
-      alias: 'prod',
+      profile: 'prod',
       label: 'demo',
       publicKeyFile: '-'
     });
@@ -274,7 +274,7 @@ describe('SshKeyService', () => {
     });
 
     const result = await service.createSshKey({
-      alias: 'prod',
+      profile: 'prod',
       label: 'demo',
       publicKeyFile: '/tmp/demo.pub'
     });
@@ -310,7 +310,7 @@ describe('SshKeyService', () => {
       }
     ]);
 
-    const result = await service.listSshKeys({ alias: 'prod' });
+    const result = await service.listSshKeys({ profile: 'prod' });
 
     expect(result).toEqual({
       action: 'list',
@@ -335,7 +335,7 @@ describe('SshKeyService', () => {
     listSshKeys.mockResolvedValue([]);
 
     await expect(
-      service.getSshKey('15398', { alias: 'prod' })
+      service.getSshKey('15398', { profile: 'prod' })
     ).rejects.toMatchObject({
       code: 'SSH_KEY_NOT_FOUND',
       message: 'SSH key 15398 was not found.'
@@ -346,7 +346,7 @@ describe('SshKeyService', () => {
     const { listSshKeys, service } = createServiceFixture();
 
     await expect(
-      service.getSshKey('demo', { alias: 'prod' })
+      service.getSshKey('demo', { profile: 'prod' })
     ).rejects.toMatchObject({
       code: 'INVALID_SSH_KEY_ID',
       message: 'SSH key ID must be numeric.'
@@ -360,7 +360,7 @@ describe('SshKeyService', () => {
 
     await expect(
       service.deleteSshKey('demo', {
-        alias: 'prod',
+        profile: 'prod',
         force: true
       })
     ).rejects.toMatchObject({
@@ -376,7 +376,7 @@ describe('SshKeyService', () => {
       confirmResult: false
     });
 
-    const result = await service.deleteSshKey('15398', { alias: 'prod' });
+    const result = await service.deleteSshKey('15398', { profile: 'prod' });
 
     expect(confirm).toHaveBeenCalledWith(
       'Delete SSH key 15398? This cannot be undone.'
@@ -395,7 +395,7 @@ describe('SshKeyService', () => {
     });
 
     await expect(
-      service.deleteSshKey('15398', { alias: 'prod' })
+      service.deleteSshKey('15398', { profile: 'prod' })
     ).rejects.toMatchObject({
       code: 'CONFIRMATION_REQUIRED',
       message:
@@ -413,7 +413,7 @@ describe('SshKeyService', () => {
     });
 
     const result = await service.deleteSshKey('15398', {
-      alias: 'prod',
+      profile: 'prod',
       force: true
     });
 
@@ -433,7 +433,7 @@ describe('SshKeyService', () => {
       message: 'SSH Key has been deleted successfully.'
     });
 
-    const result = await service.deleteSshKey('15398', { alias: 'prod' });
+    const result = await service.deleteSshKey('15398', { profile: 'prod' });
 
     expect(confirm).toHaveBeenCalledWith(
       'Delete SSH key 15398? This cannot be undone.'

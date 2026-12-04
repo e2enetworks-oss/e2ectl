@@ -51,7 +51,7 @@ export interface EosAccessItem {
 export type EosRole = 'admin' | 'reader' | 'writer';
 
 export interface EosContextOptions {
-  alias?: string;
+  profile?: string;
   location?: string;
   projectId?: string;
 }

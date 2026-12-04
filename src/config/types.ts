@@ -31,7 +31,7 @@ export interface ConfigFile {
 export interface ResolvedCredentials {
   api_key: string;
   auth_token: string;
-  alias?: string;
+  profile?: string;
   location: string;
   project_id: string;
 }
@@ -39,7 +39,7 @@ export interface ResolvedCredentials {
 export interface ResolvedAccountCredentials {
   api_key: string;
   auth_token: string;
-  alias?: string;
+  profile?: string;
   location?: string;
   project_id?: string;
 }
@@ -49,7 +49,7 @@ export interface ResolvedTirCredentials {
   api_key: string;
   auth_token: string;
   account_id?: string;
-  alias?: string;
+  profile?: string;
   location?: string;
   project_id?: string;
 }
@@ -69,6 +69,9 @@ export const REQUIRED_CONTEXT_FIELDS = ['project_id', 'location'] as const;
 
 export type AuthField = (typeof REQUIRED_AUTH_FIELDS)[number];
 export type ContextField = (typeof REQUIRED_CONTEXT_FIELDS)[number];
+
+// Names the saved profile to use when --profile is not given.
+export const PROFILE_ENV_VAR = 'E2E_PROFILE';
 
 export const AUTH_ENV_VAR_BY_FIELD: Record<AuthField, string> = {
   api_key: 'E2E_API_KEY',

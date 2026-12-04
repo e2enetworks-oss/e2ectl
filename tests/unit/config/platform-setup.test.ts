@@ -70,7 +70,7 @@ async function storeWith(
 }
 
 interface SetupOptions {
-  alias?: string;
+  profile?: string;
   answers?: string[];
   flagPrefix?: string;
   store?: ConfigStore;
@@ -97,7 +97,7 @@ async function setup(
   let written = '';
   const outcome = await configurePlatform(
     {
-      alias: options.alias ?? 'work',
+      profile: options.profile ?? 'work',
       canPrompt: options.answers !== undefined,
       flagPrefix: options.flagPrefix ?? '',
       values: flags
@@ -340,7 +340,7 @@ describe('configurePlatform', () => {
 
   it('refuses a profile that does not exist', async () => {
     const error = await capture(
-      setup(steps(true), ALL_FLAGS, { alias: 'missing' })
+      setup(steps(true), ALL_FLAGS, { profile: 'missing' })
     );
 
     expect(error.code).toBe('PROFILE_NOT_FOUND');

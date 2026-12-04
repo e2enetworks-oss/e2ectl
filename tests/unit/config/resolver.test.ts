@@ -29,13 +29,13 @@ describe('resolveCredentials', () => {
       auth_token: 'auth-prod',
       project_id: '123',
       location: 'Delhi',
-      alias: 'prod'
+      profile: 'prod'
     });
   });
 
   it('applies flag and env context overrides on top of saved auth', () => {
     const result = resolveCredentials({
-      alias: 'prod',
+      profile: 'prod',
       config,
       env: {
         E2E_LOCATION: 'Chennai'
@@ -65,10 +65,10 @@ describe('resolveCredentials', () => {
       project_id: '789',
       location: 'Chennai'
     });
-    expect(result.alias).toBeUndefined();
+    expect(result.profile).toBeUndefined();
   });
 
-  it('returns project-scoped environment credentials without adding an alias when no profile is involved', () => {
+  it('returns project-scoped environment credentials without adding a profile when no profile is involved', () => {
     const result = resolveCredentials({
       config: { profiles: {} },
       env: {
@@ -102,7 +102,7 @@ describe('resolveCredentials', () => {
   it('omits config-path details when auth resolution fails without a config file path', () => {
     const error = captureCliError(() =>
       resolveCredentials({
-        alias: 'prod',
+        profile: 'prod',
         config: {
           profiles: {
             prod: {
@@ -117,7 +117,7 @@ describe('resolveCredentials', () => {
     expect(error.code).toBe('MISSING_AUTH_CREDENTIALS');
     expect(error.details).toEqual([
       'Missing required auth values: auth_token',
-      'Resolved profile alias: prod',
+      'Resolved profile: prod',
       'Expected environment variables: E2E_AUTH_TOKEN'
     ]);
   });
@@ -157,16 +157,16 @@ describe('resolveCredentials', () => {
     expect(error.code).toBe('MISSING_REQUEST_CONTEXT');
     expect(error.details).toEqual([
       'Missing required context values: project_id',
-      'No profile alias was provided and no default profile exists.',
+      'No profile was chosen and no default profile exists.',
       'Expected environment variables: E2E_PROJECT_ID',
       'Command flags: --project-id <unset>, --location Delhi'
     ]);
   });
 
-  it('throws when the requested alias does not exist', () => {
+  it('throws when the requested profile does not exist', () => {
     const error = captureCliError(() =>
       resolveCredentials({
-        alias: 'missing',
+        profile: 'missing',
         config,
         configPath: '/tmp/config.json',
         env: {
@@ -195,7 +195,7 @@ describe('resolveCredentials', () => {
     });
 
     expect(result).toEqual({
-      alias: 'prod',
+      profile: 'prod',
       api_key: 'api-env',
       auth_token: 'auth-env',
       project_id: '456',
@@ -213,7 +213,7 @@ describe('resolveCredentials', () => {
     expect(result.auth_token).toBe('auth-prod');
   });
 
-  it('ignores a stale default alias when env auth and env context are complete', () => {
+  it('ignores a stale default profile when env auth and env context are complete', () => {
     const result = resolveCredentials({
       config: {
         profiles: {},
@@ -236,7 +236,7 @@ describe('resolveCredentials', () => {
     });
   });
 
-  it('ignores a stale default alias when env auth and flag context are complete', () => {
+  it('ignores a stale default profile when env auth and flag context are complete', () => {
     const result = resolveCredentials({
       config: {
         profiles: {},
@@ -259,7 +259,7 @@ describe('resolveCredentials', () => {
     });
   });
 
-  it('throws a targeted config error when a stale default alias cannot be bypassed', () => {
+  it('throws a targeted config error when a stale default profile cannot be bypassed', () => {
     const error = captureCliError(() =>
       resolveCredentials({
         config: {
@@ -278,7 +278,7 @@ describe('resolveCredentials', () => {
     expect(error.code).toBe('INVALID_DEFAULT_PROFILE');
     expect(error.exitCode).toBe(EXIT_CODES.config);
     expect(error.details).toEqual([
-      'Unknown saved default alias: missing',
+      'Unknown saved default profile: missing',
       'Missing required context values without a valid default profile: project_id, location',
       'Expected environment variables: E2E_PROJECT_ID, E2E_LOCATION',
       'Config path: /tmp/config.json'
@@ -286,7 +286,7 @@ describe('resolveCredentials', () => {
     expect(error.suggestion).toContain('configure');
   });
 
-  it('includes flag details when a stale default alias still leaves auth unresolved', () => {
+  it('includes flag details when a stale default profile still leaves auth unresolved', () => {
     const error = captureCliError(() =>
       resolveCredentials({
         config: {
@@ -310,10 +310,10 @@ describe('resolveCredentials', () => {
     );
   });
 
-  it('reports resolved aliases and config paths when saved auth is incomplete', () => {
+  it('reports resolved profiles and config paths when saved auth is incomplete', () => {
     const error = captureCliError(() =>
       resolveCredentials({
-        alias: 'prod',
+        profile: 'prod',
         config: {
           profiles: {
             prod: {
@@ -329,16 +329,16 @@ describe('resolveCredentials', () => {
     expect(error.code).toBe('MISSING_AUTH_CREDENTIALS');
     expect(error.details).toEqual([
       'Missing required auth values: auth_token',
-      'Resolved profile alias: prod',
+      'Resolved profile: prod',
       'Expected environment variables: E2E_AUTH_TOKEN',
       'Config path: /tmp/config.json'
     ]);
   });
 
-  it('reports resolved aliases, flags, and config paths when project context is incomplete', () => {
+  it('reports resolved profiles, flags, and config paths when project context is incomplete', () => {
     const error = captureCliError(() =>
       resolveCredentials({
-        alias: 'prod',
+        profile: 'prod',
         config: {
           profiles: {
             prod: {
@@ -357,7 +357,7 @@ describe('resolveCredentials', () => {
     expect(error.code).toBe('MISSING_REQUEST_CONTEXT');
     expect(error.details).toEqual([
       'Missing required context values: location',
-      'Resolved profile alias: prod',
+      'Resolved profile: prod',
       'Expected environment variables: E2E_LOCATION',
       'Command flags: --project-id 123, --location <unset>',
       'Config path: /tmp/config.json'
@@ -417,13 +417,13 @@ describe('resolveAccountCredentials', () => {
     });
 
     expect(result).toEqual({
-      alias: 'prod',
+      profile: 'prod',
       api_key: 'api-prod',
       auth_token: 'auth-prod'
     });
   });
 
-  it('returns account-scoped environment credentials with optional context and no alias', () => {
+  it('returns account-scoped environment credentials with optional context and no profile', () => {
     const result = resolveAccountCredentials({
       config: {
         profiles: {}
@@ -460,7 +460,7 @@ describe('resolveAccountCredentials', () => {
     });
 
     expect(result).toEqual({
-      alias: 'prod',
+      profile: 'prod',
       api_key: 'api-prod',
       auth_token: 'auth-prod',
       project_id: '123',
@@ -468,7 +468,7 @@ describe('resolveAccountCredentials', () => {
     });
   });
 
-  it('ignores a stale default alias when environment auth is complete for account-scoped commands', () => {
+  it('ignores a stale default profile when environment auth is complete for account-scoped commands', () => {
     const result = resolveAccountCredentials({
       config: {
         profiles: {},
@@ -516,13 +516,13 @@ describe('resolveAccountCredentials', () => {
     });
 
     expect(resultWithProjectOnly).toEqual({
-      alias: 'prod',
+      profile: 'prod',
       api_key: 'api-prod',
       auth_token: 'auth-prod',
       project_id: '123'
     });
     expect(resultWithFullContext).toEqual({
-      alias: 'prod',
+      profile: 'prod',
       api_key: 'api-prod',
       auth_token: 'auth-prod',
       project_id: '123',

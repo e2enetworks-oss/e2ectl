@@ -13,14 +13,14 @@ Symptoms:
 Checks:
 
 - confirm the credential file came from MyAccount API & IAM
-- rerun `e2ectl config list` and make sure the expected alias exists
-- if you exported `E2E_API_KEY` or `E2E_AUTH_TOKEN`, they win over the default profile; pass `--alias` to use a saved profile's key and token instead (see [Which value wins](./config.md#which-value-wins))
+- rerun `e2ectl config list` and make sure the expected profile exists
+- if you exported `E2E_API_KEY` or `E2E_AUTH_TOKEN`, they win over the default profile; pass `--profile` (or set `E2E_PROFILE`) to use a saved profile's key and token instead (see [Which value wins](./config.md#which-value-wins))
 
 Fixes:
 
 - re-import the credential file with `e2ectl config import --file <path>`
 - if you need a clean replacement, use `--force` during import
-- remove an outdated alias with `e2ectl config remove --alias <profile-alias>`
+- remove an outdated profile with `e2ectl config remove --alias <profile-alias>`
 
 ## Missing Project Or Location Context
 
@@ -39,7 +39,7 @@ Fixes:
 
 - save the project and location with `e2ectl myaccount configure` (or `e2ectl tir configure` for TIR)
 - pass `--project-id <project-id> --location <location>` explicitly for one-off commands
-- verify that your default alias is the one you expect with `e2ectl config list`
+- verify that your default profile is the one you expect with `e2ectl config list`
 
 ## Catalog And Plan Validation Errors
 

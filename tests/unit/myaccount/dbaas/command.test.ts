@@ -284,7 +284,7 @@ describe('dbaas commands', () => {
     }
   }
 
-  it('lists DBaaS clusters in deterministic json mode using alias defaults', async () => {
+  it('lists DBaaS clusters in deterministic json mode using profile defaults', async () => {
     const { receivedCredentials, runtime, stdout } = createRuntimeFixture();
     await seedProfile(runtime);
     const program = createProgram(runtime);
@@ -296,12 +296,12 @@ describe('dbaas commands', () => {
       'myaccount',
       'dbaas',
       'list',
-      '--alias',
+      '--profile',
       'prod'
     ]);
 
     expect(receivedCredentials()).toMatchObject({
-      alias: 'prod',
+      profile: 'prod',
       location: 'Delhi',
       project_id: '12345'
     });
@@ -374,7 +374,7 @@ describe('dbaas commands', () => {
       'myaccount',
       'dbaas',
       'create',
-      '--alias',
+      '--profile',
       'prod',
       '--name',
       'customer-db',
@@ -407,7 +407,7 @@ describe('dbaas commands', () => {
       'dbaas',
       'plan',
       'list',
-      '--alias',
+      '--profile',
       'prod',
       '--type',
       'sql',
@@ -437,7 +437,7 @@ describe('dbaas commands', () => {
       'dbaas',
       'reset-password',
       '7869',
-      '--alias',
+      '--profile',
       'prod',
       '--password',
       'ValidPassword1!A'
@@ -450,7 +450,7 @@ describe('dbaas commands', () => {
       'dbaas',
       'delete',
       '7869',
-      '--alias',
+      '--profile',
       'prod',
       '--force'
     ]);
@@ -473,7 +473,7 @@ describe('dbaas commands', () => {
       'dbaas',
       'get',
       '7869',
-      '--alias',
+      '--profile',
       'prod'
     ]);
     await program.parseAsync([
@@ -487,7 +487,7 @@ describe('dbaas commands', () => {
       '7869',
       '--ip',
       '203.0.113.10',
-      '--alias',
+      '--profile',
       'prod'
     ]);
     await program.parseAsync([
@@ -499,7 +499,7 @@ describe('dbaas commands', () => {
       'public-ip',
       'detach',
       '7869',
-      '--alias',
+      '--profile',
       'prod',
       '--force'
     ]);
@@ -526,7 +526,7 @@ describe('dbaas commands', () => {
       'dbaas',
       'engine',
       'list',
-      '--alias',
+      '--profile',
       'prod'
     ]);
 
@@ -550,7 +550,7 @@ describe('dbaas commands', () => {
       'sql',
       '--db-version',
       '8.0',
-      '--alias',
+      '--profile',
       'prod'
     ]);
 
@@ -572,7 +572,7 @@ describe('dbaas commands', () => {
       'public-ip',
       'attach',
       '7869',
-      '--alias',
+      '--profile',
       'prod'
     ]);
 
@@ -594,7 +594,7 @@ describe('dbaas commands', () => {
       'whitelist',
       'list',
       '7869',
-      '--alias',
+      '--profile',
       'prod'
     ]);
     await program.parseAsync([
@@ -608,7 +608,7 @@ describe('dbaas commands', () => {
       '7869',
       '--ip',
       '203.0.113.10',
-      '--alias',
+      '--profile',
       'prod'
     ]);
 
@@ -683,7 +683,7 @@ describe('dbaas commands', () => {
       '7869',
       '--vpc-id',
       '501',
-      '--alias',
+      '--profile',
       'prod'
     ]);
 
@@ -711,7 +711,7 @@ describe('dbaas commands', () => {
       '7869',
       '--vpc-id',
       '501',
-      '--alias',
+      '--profile',
       'prod'
     ]);
 
@@ -761,7 +761,7 @@ describe('dbaas commands', () => {
       'dbaas',
       'delete',
       '7869',
-      '--alias',
+      '--profile',
       'prod'
     ]);
 
@@ -781,7 +781,7 @@ describe('dbaas commands', () => {
         'dbaas',
         'delete',
         '7869',
-        '--alias',
+        '--profile',
         'prod'
       ])
     ).rejects.toThrow(/confirmation/i);
@@ -803,7 +803,7 @@ describe('dbaas commands', () => {
       'dbaas',
       'reset-password',
       '7869',
-      '--alias',
+      '--profile',
       'prod',
       '--password-file',
       passwordFile

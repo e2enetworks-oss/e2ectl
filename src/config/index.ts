@@ -6,6 +6,7 @@ export {
 } from './credential-validator.js';
 export { buildConfigCommand } from './command.js';
 export {
+  chosenProfileName,
   resolveAccountCredentials,
   resolveCredentials,
   resolveStoredAccountCredentials,
@@ -41,6 +42,7 @@ export type {
 export type { CredentialResolutionStore } from './resolver.js';
 export {
   CONTEXT_ENV_VAR_BY_FIELD,
+  PROFILE_ENV_VAR,
   TIR_CONTEXT_ENV_VAR_BY_FIELD
 } from './types.js';
 export {

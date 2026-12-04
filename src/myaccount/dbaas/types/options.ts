@@ -1,5 +1,5 @@
 export interface DbaasContextOptions {
-  alias?: string;
+  profile?: string;
   location?: string;
   projectId?: string;
 }

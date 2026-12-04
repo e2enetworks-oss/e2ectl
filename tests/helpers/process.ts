@@ -15,6 +15,7 @@ const CLEARED_E2E_ENV = {
   E2E_API_KEY: undefined,
   E2E_AUTH_TOKEN: undefined,
   E2E_LOCATION: undefined,
+  E2E_PROFILE: undefined,
   E2E_PROJECT_ID: undefined,
   E2E_TIR_ACCOUNT_ID: undefined,
   E2E_TIR_LOCATION: undefined,

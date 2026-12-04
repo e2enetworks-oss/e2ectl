@@ -87,10 +87,10 @@ describe('ImageService', () => {
 
     listImages.mockResolvedValue([makeImageSummary()]);
 
-    const result = await service.listImages({ alias: 'prod' });
+    const result = await service.listImages({ profile: 'prod' });
 
     expect(receivedCredentials()).toMatchObject({
-      alias: 'prod',
+      profile: 'prod',
       location: 'Delhi',
       project_id: '98765'
     });

@@ -6,7 +6,7 @@ Every command accepts `--json` for machine-readable output.
 
 ## Before You Start
 
-- Save a default alias and default project/location context, or pass `--alias`, `--project-id`, and `--location` explicitly.
+- Save a default profile and default project/location context, or pass `--profile`, `--project-id`, and `--location` explicitly.
 - List plans with `e2ectl myaccount lb plan list`.
 - Backend servers use `name:ip:port` syntax, for example `web-1:192.168.1.1:8080`.
 

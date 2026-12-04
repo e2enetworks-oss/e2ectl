@@ -19,7 +19,7 @@ export interface TirAccountItem {
 }
 
 export interface TirAccountContextOptions {
-  alias?: string;
+  profile?: string;
 }
 
 export interface TirAccountListCommandResult {

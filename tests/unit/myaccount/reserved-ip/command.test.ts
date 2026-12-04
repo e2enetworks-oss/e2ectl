@@ -235,7 +235,7 @@ describe('reserved-ip commands', () => {
     }
   }
 
-  it('lists reserved IPs in deterministic json mode using alias defaults', async () => {
+  it('lists reserved IPs in deterministic json mode using profile defaults', async () => {
     const { receivedCredentials, runtime, stdout } = createRuntimeFixture();
     await seedProfile(runtime);
     const program = createProgram(runtime);
@@ -247,12 +247,12 @@ describe('reserved-ip commands', () => {
       'myaccount',
       'reserved-ip',
       'list',
-      '--alias',
+      '--profile',
       'prod'
     ]);
 
     expect(receivedCredentials()).toMatchObject({
-      alias: 'prod',
+      profile: 'prod',
       location: 'Delhi',
       project_id: '12345'
     });
@@ -289,7 +289,7 @@ describe('reserved-ip commands', () => {
       'myaccount',
       'reserved-ip',
       'create',
-      '--alias',
+      '--profile',
       'prod'
     ]);
 
@@ -330,7 +330,7 @@ describe('reserved-ip commands', () => {
       'reserve',
       '--node-id',
       '101',
-      '--alias',
+      '--profile',
       'prod'
     ]);
 
@@ -367,7 +367,7 @@ describe('reserved-ip commands', () => {
       'reserve',
       '--node-id',
       '101',
-      '--alias',
+      '--profile',
       'prod',
       '--location',
       'Chennai',
@@ -376,7 +376,7 @@ describe('reserved-ip commands', () => {
     ]);
 
     expect(receivedCredentials()).toMatchObject({
-      alias: 'prod',
+      profile: 'prod',
       location: 'Chennai',
       project_id: '67890'
     });
@@ -405,7 +405,7 @@ describe('reserved-ip commands', () => {
       '164.52.198.54',
       '--node-id',
       '101',
-      '--alias',
+      '--profile',
       'prod'
     ]);
 
@@ -445,7 +445,7 @@ describe('reserved-ip commands', () => {
       'reserved-ip',
       'get',
       '164.52.198.54',
-      '--alias',
+      '--profile',
       'prod',
       '--location',
       'Chennai',
@@ -454,7 +454,7 @@ describe('reserved-ip commands', () => {
     ]);
 
     expect(receivedCredentials()).toMatchObject({
-      alias: 'prod',
+      profile: 'prod',
       location: 'Chennai',
       project_id: '67890'
     });
@@ -491,7 +491,7 @@ describe('reserved-ip commands', () => {
       'reserved-ip',
       'delete',
       '164.52.198.54',
-      '--alias',
+      '--profile',
       'prod',
       '--force'
     ]);
@@ -521,7 +521,7 @@ describe('reserved-ip commands', () => {
       'reserved-ip',
       'get',
       '164.52.198.54',
-      '--alias',
+      '--profile',
       'prod'
     ]);
     await program.parseAsync([
@@ -530,7 +530,7 @@ describe('reserved-ip commands', () => {
       'myaccount',
       'reserved-ip',
       'create',
-      '--alias',
+      '--profile',
       'prod'
     ]);
     await program.parseAsync([
@@ -541,7 +541,7 @@ describe('reserved-ip commands', () => {
       'reserve',
       '--node-id',
       '101',
-      '--alias',
+      '--profile',
       'prod'
     ]);
     await program.parseAsync([
@@ -553,7 +553,7 @@ describe('reserved-ip commands', () => {
       '164.52.198.54',
       '--node-id',
       '101',
-      '--alias',
+      '--profile',
       'prod'
     ]);
     await program.parseAsync([
@@ -565,7 +565,7 @@ describe('reserved-ip commands', () => {
       '164.52.198.54',
       '--node-id',
       '101',
-      '--alias',
+      '--profile',
       'prod'
     ]);
     await program.parseAsync([
@@ -575,7 +575,7 @@ describe('reserved-ip commands', () => {
       'reserved-ip',
       'delete',
       '164.52.198.54',
-      '--alias',
+      '--profile',
       'prod',
       '--force'
     ]);
@@ -609,7 +609,7 @@ describe('reserved-ip commands', () => {
       '164.52.198.54',
       '--node-id',
       '101',
-      '--alias',
+      '--profile',
       'prod'
     ]);
 
@@ -646,7 +646,7 @@ describe('reserved-ip commands', () => {
       'myaccount',
       'reserved-ip',
       'list',
-      '--alias',
+      '--profile',
       'prod'
     ]);
 
@@ -714,7 +714,7 @@ describe('reserved-ip commands', () => {
         'create',
         '--from-node',
         '101',
-        '--alias',
+        '--profile',
         'prod'
       ],
       runtime,

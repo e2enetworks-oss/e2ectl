@@ -25,7 +25,7 @@ pattern from [Quickstart](../quickstart.md).
 e2ectl config list
 ```
 
-This is the moment to confirm the default alias and shared default project/location values before you create anything.
+This is the moment to confirm the default profile and shared default project/location values before you create anything.
 
 ## 3. Discover Projects If You Still Need One
 

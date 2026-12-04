@@ -143,7 +143,7 @@ export function buildNodeCommand(runtime: CliRuntime): Command {
   ).action(
     async (options: NodeCreateCommandOptions, commandInstance: Command) => {
       const result = await service.createNode({
-        ...(options.alias === undefined ? {} : { alias: options.alias }),
+        ...(options.profile === undefined ? {} : { profile: options.profile }),
         ...(options.billingType === undefined
           ? {}
           : { billingType: options.billingType }),
@@ -216,7 +216,7 @@ export function buildNodeCommand(runtime: CliRuntime): Command {
       commandInstance: Command
     ) => {
       const result = await service.upgradeNode(nodeId, {
-        ...(options.alias === undefined ? {} : { alias: options.alias }),
+        ...(options.profile === undefined ? {} : { profile: options.profile }),
         ...(options.force === undefined ? {} : { force: options.force }),
         ...(options.image === undefined ? {} : { image: options.image }),
         ...(options.location === undefined
@@ -573,7 +573,7 @@ function buildNodeSshKeyCommand(
       commandInstance: Command
     ) => {
       const result = await service.attachSshKeys(nodeId, {
-        ...(options.alias === undefined ? {} : { alias: options.alias }),
+        ...(options.profile === undefined ? {} : { profile: options.profile }),
         ...(options.location === undefined
           ? {}
           : {
@@ -690,7 +690,7 @@ function buildNodeSecurityGroupCommand(
       commandInstance: Command
     ) => {
       const result = await service.attachSecurityGroups(nodeId, {
-        ...(options.alias === undefined ? {} : { alias: options.alias }),
+        ...(options.profile === undefined ? {} : { profile: options.profile }),
         ...(options.location === undefined
           ? {}
           : {
@@ -728,7 +728,7 @@ function buildNodeSecurityGroupCommand(
       commandInstance: Command
     ) => {
       const result = await service.detachSecurityGroups(nodeId, {
-        ...(options.alias === undefined ? {} : { alias: options.alias }),
+        ...(options.profile === undefined ? {} : { profile: options.profile }),
         ...(options.location === undefined
           ? {}
           : {

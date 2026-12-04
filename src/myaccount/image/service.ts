@@ -9,7 +9,7 @@ import type { ImageSummary } from './types.js';
 import { normalizeRequiredString } from '../../core/normalize.js';
 
 export interface ImageContextOptions {
-  alias?: string;
+  profile?: string;
   location?: string;
   projectId?: string;
 }

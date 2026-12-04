@@ -34,6 +34,18 @@ e2ectl --json myaccount node list
 e2ectl --json tir image list
 ```
 
+## Recipe: Pick A Saved Profile Per Job
+
+`E2E_PROFILE` works like `--profile` on every command, so a job can choose its profile once:
+
+```bash
+export E2E_PROFILE=staging
+e2ectl --json myaccount node list
+```
+
+`--profile` beats `E2E_PROFILE`, and both beat the saved default. A named profile's key and token
+also beat `E2E_API_KEY` and `E2E_AUTH_TOKEN` (see [Which value wins](./config.md#which-value-wins)).
+
 ## Errors, Exit Codes And Prompts
 
 - With `--json`, results go to stdout and errors go to stderr as JSON:

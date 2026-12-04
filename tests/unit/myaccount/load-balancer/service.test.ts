@@ -2354,7 +2354,7 @@ describe('LoadBalancerService', () => {
     it('resolves credentials and passes them to client factory', async () => {
       const { service, receivedCredentials } = createServiceFixture();
 
-      await service.getLoadBalancer('10', { alias: 'prod' });
+      await service.getLoadBalancer('10', { profile: 'prod' });
 
       expect(receivedCredentials()).toMatchObject({
         api_key: 'api-key',

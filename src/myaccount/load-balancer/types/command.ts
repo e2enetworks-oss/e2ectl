@@ -17,7 +17,7 @@ export interface LoadBalancerGlobalOptions {
 }
 
 export interface LoadBalancerContextOptions {
-  alias?: string;
+  profile?: string;
   location?: string;
   projectId?: string;
 }

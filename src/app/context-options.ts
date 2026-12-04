@@ -1,18 +1,18 @@
 import { Command } from 'commander';
 
-export function addAliasOption<TCommand extends Command>(
+export function addProfileOption<TCommand extends Command>(
   command: TCommand
 ): TCommand {
   return command.option(
-    '--alias <alias>',
-    'Saved profile alias to use for this command.'
+    '--profile <profile>',
+    'Saved profile to use for this command (default: E2E_PROFILE, then the default profile).'
   );
 }
 
 export function addContextOptions<TCommand extends Command>(
   command: TCommand
 ): TCommand {
-  return addAliasOption(command)
+  return addProfileOption(command)
     .option(
       '--project-id <projectId>',
       'Override the project id for this command.'
@@ -23,7 +23,7 @@ export function addContextOptions<TCommand extends Command>(
 // The flags addTirContextOptions adds.
 export interface TirContextOptions {
   accountId?: string;
-  alias?: string;
+  profile?: string;
   location?: string;
   projectId?: string;
 }
@@ -33,7 +33,7 @@ export interface TirContextOptions {
 export function addTirContextOptions<TCommand extends Command>(
   command: TCommand
 ): TCommand {
-  return addAliasOption(command)
+  return addProfileOption(command)
     .option(
       '--account-id <accountId>',
       'TIR account id for this command (from tir account list).'

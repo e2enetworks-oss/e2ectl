@@ -144,10 +144,10 @@ describe('ReservedIpService', () => {
 
     listReservedIps.mockResolvedValue([sampleReservedIpSummary()]);
 
-    const result = await service.listReservedIps({ alias: 'prod' });
+    const result = await service.listReservedIps({ profile: 'prod' });
 
     expect(receivedCredentials()).toMatchObject({
-      alias: 'prod',
+      profile: 'prod',
       location: 'Delhi',
       project_id: '98765'
     });
@@ -185,9 +185,9 @@ describe('ReservedIpService', () => {
 
     listReservedIps.mockResolvedValue([sampleReservedIpSummary()]);
 
-    const listResult = await service.listReservedIps({ alias: 'prod' });
+    const listResult = await service.listReservedIps({ profile: 'prod' });
     const getResult = await service.getReservedIp('164.52.198.54', {
-      alias: 'prod'
+      profile: 'prod'
     });
 
     expect(getResult).toEqual({
@@ -201,7 +201,7 @@ describe('ReservedIpService', () => {
       createServiceFixture();
 
     await expect(
-      service.getReservedIp('not-an-ip', { alias: 'prod' })
+      service.getReservedIp('not-an-ip', { profile: 'prod' })
     ).rejects.toMatchObject({
       code: 'INVALID_RESERVED_IP_ADDRESS',
       message: 'Reserved IP address must be a valid IPv4 address.'
@@ -215,7 +215,7 @@ describe('ReservedIpService', () => {
 
     await expect(
       service.attachReservedIpToNode('not-an-ip', {
-        alias: 'prod',
+        profile: 'prod',
         nodeId: '101'
       })
     ).rejects.toMatchObject({
@@ -231,7 +231,7 @@ describe('ReservedIpService', () => {
 
     await expect(
       service.detachReservedIpFromNode('not-an-ip', {
-        alias: 'prod',
+        profile: 'prod',
         nodeId: '101'
       })
     ).rejects.toMatchObject({
@@ -248,7 +248,7 @@ describe('ReservedIpService', () => {
 
     await expect(
       service.deleteReservedIp('not-an-ip', {
-        alias: 'prod',
+        profile: 'prod',
         force: true
       })
     ).rejects.toMatchObject({
@@ -271,7 +271,7 @@ describe('ReservedIpService', () => {
 
     await expect(
       service.getReservedIp('164.52.198.54', {
-        alias: 'prod'
+        profile: 'prod'
       })
     ).rejects.toMatchObject({
       code: 'RESERVED_IP_NOT_FOUND',
@@ -299,7 +299,7 @@ describe('ReservedIpService', () => {
       }
     ]);
 
-    const result = await service.createReservedIp({ alias: 'prod' });
+    const result = await service.createReservedIp({ profile: 'prod' });
 
     expect(result).toEqual({
       action: 'create',
@@ -354,7 +354,7 @@ describe('ReservedIpService', () => {
         }
       ]);
 
-      const resultPromise = service.createReservedIp({ alias: 'prod' });
+      const resultPromise = service.createReservedIp({ profile: 'prod' });
 
       await vi.runAllTimersAsync();
 
@@ -387,7 +387,7 @@ describe('ReservedIpService', () => {
       listReservedIps.mockResolvedValue([]);
 
       const resultPromise = service
-        .createReservedIp({ alias: 'prod' })
+        .createReservedIp({ profile: 'prod' })
         .catch((error: unknown) => error);
 
       await vi.runAllTimersAsync();
@@ -423,7 +423,7 @@ describe('ReservedIpService', () => {
     });
 
     const result = await service.reserveNodePublicIp({
-      alias: 'prod',
+      profile: 'prod',
       nodeId: '101'
     });
 
@@ -455,7 +455,7 @@ describe('ReservedIpService', () => {
 
     await expect(
       service.reserveNodePublicIp({
-        alias: 'prod',
+        profile: 'prod',
         nodeId: '101'
       })
     ).rejects.toMatchObject({
@@ -479,7 +479,7 @@ describe('ReservedIpService', () => {
 
     await expect(
       service.reserveNodePublicIp({
-        alias: 'prod',
+        profile: 'prod',
         nodeId: '101'
       })
     ).rejects.toMatchObject({
@@ -495,7 +495,7 @@ describe('ReservedIpService', () => {
 
     await expect(
       service.reserveNodePublicIp({
-        alias: 'prod',
+        profile: 'prod',
         nodeId: 'node-a'
       })
     ).rejects.toMatchObject({
@@ -525,7 +525,7 @@ describe('ReservedIpService', () => {
     });
 
     await expect(
-      service.reservePublicIp({ alias: 'prod', nodeId: '101' })
+      service.reservePublicIp({ profile: 'prod', nodeId: '101' })
     ).resolves.toMatchObject({ action: 'reserve-node', node_id: 101 });
   });
 
@@ -556,7 +556,7 @@ describe('ReservedIpService', () => {
     });
 
     const result = await service.reservePublicIp({
-      alias: 'prod',
+      profile: 'prod',
       lbId: '10'
     });
 
@@ -585,7 +585,7 @@ describe('ReservedIpService', () => {
       const { createReservedIpClient, service } = createServiceFixture();
 
       await expect(
-        service.reservePublicIp({ alias: 'prod', ...targets })
+        service.reservePublicIp({ profile: 'prod', ...targets })
       ).rejects.toMatchObject({
         code: 'INVALID_INPUT_COMBINATION',
         message: 'Pass exactly one of --node-id or --lb-id.'
@@ -598,7 +598,7 @@ describe('ReservedIpService', () => {
     const { getLoadBalancer, service } = createServiceFixture();
 
     await expect(
-      service.reservePublicIp({ alias: 'prod', lbId: 'web-lb' })
+      service.reservePublicIp({ profile: 'prod', lbId: 'web-lb' })
     ).rejects.toMatchObject({ code: 'INVALID_NUMERIC_ID' });
     expect(getLoadBalancer).not.toHaveBeenCalled();
   });
@@ -623,7 +623,7 @@ describe('ReservedIpService', () => {
     });
 
     const result = await service.attachReservedIpToNode('164.52.198.54', {
-      alias: 'prod',
+      profile: 'prod',
       nodeId: '101'
     });
 
@@ -650,7 +650,7 @@ describe('ReservedIpService', () => {
 
     await expect(
       service.attachReservedIpToNode('164.52.198.54', {
-        alias: 'prod',
+        profile: 'prod',
         nodeId: 'node-a'
       })
     ).rejects.toMatchObject({
@@ -683,7 +683,7 @@ describe('ReservedIpService', () => {
     });
 
     const result = await service.detachReservedIpFromNode('164.52.198.54', {
-      alias: 'prod',
+      profile: 'prod',
       nodeId: '101'
     });
 
@@ -718,7 +718,7 @@ describe('ReservedIpService', () => {
 
     await expect(
       service.attachReservedIpToNode('164.52.198.54', {
-        alias: 'prod',
+        profile: 'prod',
         nodeId: '101'
       })
     ).rejects.toMatchObject({
@@ -742,7 +742,7 @@ describe('ReservedIpService', () => {
 
     await expect(
       service.detachReservedIpFromNode('164.52.198.54', {
-        alias: 'prod',
+        profile: 'prod',
         nodeId: '101'
       })
     ).rejects.toMatchObject({
@@ -758,7 +758,7 @@ describe('ReservedIpService', () => {
 
     await expect(
       service.detachReservedIpFromNode('164.52.198.54', {
-        alias: 'prod',
+        profile: 'prod',
         nodeId: 'node-a'
       })
     ).rejects.toMatchObject({
@@ -776,7 +776,7 @@ describe('ReservedIpService', () => {
     });
 
     const result = await service.deleteReservedIp('164.52.198.54', {
-      alias: 'prod'
+      profile: 'prod'
     });
 
     expect(confirm).toHaveBeenCalledWith(
@@ -796,7 +796,7 @@ describe('ReservedIpService', () => {
     });
 
     await expect(
-      service.deleteReservedIp('164.52.198.54', { alias: 'prod' })
+      service.deleteReservedIp('164.52.198.54', { profile: 'prod' })
     ).rejects.toMatchObject({
       code: 'CONFIRMATION_REQUIRED',
       message:

@@ -30,7 +30,7 @@ export type VolumeBillingType = 'committed' | 'hourly';
 export type VolumePostCommitBehavior = 'auto-renew' | 'hourly';
 
 export interface VolumeContextOptions {
-  alias?: string;
+  profile?: string;
   location?: string;
   projectId?: string;
 }

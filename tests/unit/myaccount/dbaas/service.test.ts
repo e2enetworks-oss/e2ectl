@@ -236,10 +236,10 @@ describe('DbaasService', () => {
         total_page_number: 2
       });
 
-    const result = await service.listDbaas({ alias: 'prod' });
+    const result = await service.listDbaas({ profile: 'prod' });
 
     expect(receivedCredentials()).toMatchObject({
-      alias: 'prod',
+      profile: 'prod',
       location: 'Delhi',
       project_id: '98765'
     });
@@ -321,7 +321,7 @@ describe('DbaasService', () => {
       total_page_number: 1
     });
 
-    const result = await service.listDbaas({ alias: 'prod' });
+    const result = await service.listDbaas({ profile: 'prod' });
 
     expect(result.items).toHaveLength(1);
     expect(result.items[0]?.id).toBe(7869);
@@ -357,7 +357,7 @@ describe('DbaasService', () => {
       total_page_number: 1
     });
 
-    const result = await service.listDbaas({ alias: 'prod' });
+    const result = await service.listDbaas({ profile: 'prod' });
 
     expect(result.items).toHaveLength(0);
     expect(result.total_count).toBe(0);
@@ -407,7 +407,7 @@ describe('DbaasService', () => {
     });
 
     const result = await service.createDbaas({
-      alias: 'prod',
+      profile: 'prod',
       databaseName: 'appdb',
       dbVersion: '8.0',
       name: 'customer-db',
@@ -499,7 +499,7 @@ describe('DbaasService', () => {
     getDbaas.mockResolvedValue(createMysqlCluster());
 
     await service.createDbaas({
-      alias: 'prod',
+      profile: 'prod',
       databaseName: 'appdb',
       dbVersion: '8.0',
       name: 'customer-db',
@@ -531,7 +531,7 @@ describe('DbaasService', () => {
 
     await expect(
       service.createDbaas({
-        alias: 'prod',
+        profile: 'prod',
         databaseName: 'appdb',
         dbVersion: '8.0',
         name: 'customer-db',
@@ -546,7 +546,7 @@ describe('DbaasService', () => {
 
     await expect(
       service.createDbaas({
-        alias: 'prod',
+        profile: 'prod',
         databaseName: 'appdb',
         dbVersion: '8.0',
         name: 'customer-db',
@@ -561,7 +561,7 @@ describe('DbaasService', () => {
 
     await expect(
       service.createDbaas({
-        alias: 'prod',
+        profile: 'prod',
         databaseName: 'appdb',
         dbVersion: '8.0',
         name: 'customer-db',
@@ -615,7 +615,7 @@ describe('DbaasService', () => {
     ]);
     getPublicIpStatus.mockResolvedValue({ public_ip_status: true });
 
-    const result = await service.getDbaas('7869', { alias: 'prod' });
+    const result = await service.getDbaas('7869', { profile: 'prod' });
 
     expect(result).toMatchObject({
       action: 'get',
@@ -677,7 +677,7 @@ describe('DbaasService', () => {
       template_plans: []
     });
 
-    const result = await service.listTypes({ alias: 'prod' });
+    const result = await service.listTypes({ profile: 'prod' });
 
     expect(listPlans).toHaveBeenCalledOnce();
     expect(result).toEqual({
@@ -736,7 +736,7 @@ describe('DbaasService', () => {
       });
 
     const result = await service.listPlans({
-      alias: 'prod',
+      profile: 'prod',
       dbVersion: '16',
       type: 'postgres'
     });
@@ -794,7 +794,7 @@ describe('DbaasService', () => {
     });
 
     const result = await service.listTypes({
-      alias: 'prod',
+      profile: 'prod',
       type: 'postgres'
     });
 
@@ -833,7 +833,7 @@ describe('DbaasService', () => {
     });
 
     await service.listDbaas({
-      alias: 'prod',
+      profile: 'prod',
       type: 'sql'
     });
 
@@ -850,7 +850,7 @@ describe('DbaasService', () => {
       total_page_number: 600
     });
 
-    await expect(service.listDbaas({ alias: 'prod' })).rejects.toMatchObject({
+    await expect(service.listDbaas({ profile: 'prod' })).rejects.toMatchObject({
       code: 'DBAAS_LIST_PAGINATION_LIMIT'
     });
   }, 10000);
@@ -866,7 +866,7 @@ describe('DbaasService', () => {
     });
 
     const result = await service.resetPassword('7869', {
-      alias: 'prod',
+      profile: 'prod',
       password: 'ValidPassword1!A'
     });
 
@@ -907,14 +907,14 @@ describe('DbaasService', () => {
     });
 
     const addResult = await service.addWhitelistedIp('7869', {
-      alias: 'prod',
+      profile: 'prod',
       ip: '203.0.113.10'
     });
     const listResult = await service.listWhitelistedIps('7869', {
-      alias: 'prod'
+      profile: 'prod'
     });
     const removeResult = await service.removeWhitelistedIp('7869', {
-      alias: 'prod',
+      profile: 'prod',
       ip: '203.0.113.10'
     });
 
@@ -938,13 +938,13 @@ describe('DbaasService', () => {
 
     await expect(
       service.addWhitelistedIp('7869', {
-        alias: 'prod',
+        profile: 'prod',
         ip: 'not-an-ip'
       })
     ).rejects.toThrow('IP address must be a valid IPv4 address.');
     await expect(
       service.addWhitelistedIp('7869', {
-        alias: 'prod',
+        profile: 'prod',
         ip: '203.0.113.0/24'
       })
     ).rejects.toThrow('IP address must be a valid IPv4 address.');
@@ -968,7 +968,9 @@ describe('DbaasService', () => {
         })
     );
 
-    const result = await service.listWhitelistedIps('7869', { alias: 'prod' });
+    const result = await service.listWhitelistedIps('7869', {
+      profile: 'prod'
+    });
 
     expect(listWhitelistedIps).toHaveBeenNthCalledWith(1, 7869, 1, 100);
     expect(listWhitelistedIps).toHaveBeenNthCalledWith(2, 7869, 2, 100);
@@ -986,7 +988,7 @@ describe('DbaasService', () => {
     });
 
     const result = await service.detachVpc('7869', {
-      alias: 'prod',
+      profile: 'prod',
       subnetId: '44',
       vpcId: '501'
     });
@@ -1023,7 +1025,7 @@ describe('DbaasService', () => {
     });
 
     const result = await service.attachVpc('7869', {
-      alias: 'prod',
+      profile: 'prod',
       vpcId: '501'
     });
 
@@ -1061,10 +1063,10 @@ describe('DbaasService', () => {
     });
 
     const attachResult = await service.attachPublicIp('7869', {
-      alias: 'prod'
+      profile: 'prod'
     });
     const detachResult = await service.detachPublicIp('7869', {
-      alias: 'prod'
+      profile: 'prod'
     });
 
     expect(attachPublicIp).toHaveBeenCalledWith(7869);
@@ -1087,7 +1089,7 @@ describe('DbaasService', () => {
     confirm.mockResolvedValue(false);
 
     const result = await service.detachPublicIp('7869', {
-      alias: 'prod'
+      profile: 'prod'
     });
 
     expect(detachPublicIp).not.toHaveBeenCalled();
@@ -1111,7 +1113,7 @@ describe('DbaasService', () => {
     });
 
     await service.resetPassword('7869', {
-      alias: 'prod',
+      profile: 'prod',
       passwordFile: '-'
     });
 
@@ -1127,7 +1129,7 @@ describe('DbaasService', () => {
 
     await expect(
       service.createDbaas({
-        alias: 'prod',
+        profile: 'prod',
         databaseName: 'appdb',
         dbVersion: '8.0',
         name: 'customer-db',
@@ -1157,7 +1159,7 @@ describe('DbaasService', () => {
 
     await expect(
       service.resetPassword('7869', {
-        alias: 'prod',
+        profile: 'prod',
         password: 'ValidPassword1!A'
       })
     ).rejects.toThrow(
@@ -1174,7 +1176,7 @@ describe('DbaasService', () => {
     getDbaas.mockResolvedValue(createMysqlCluster());
 
     const result = await service.deleteDbaas('7869', {
-      alias: 'prod'
+      profile: 'prod'
     });
 
     expect(result).toEqual({
@@ -1203,7 +1205,7 @@ describe('DbaasService', () => {
     });
 
     const result = await service.deleteDbaas('7869', {
-      alias: 'prod',
+      profile: 'prod',
       force: true
     });
 
@@ -1230,7 +1232,7 @@ describe('DbaasService', () => {
 
     await expect(
       service.createDbaas({
-        alias: 'prod',
+        profile: 'prod',
         databaseName: 'appdb',
         dbVersion: '8.0',
         name: 'customer-db',
@@ -1277,7 +1279,7 @@ describe('DbaasService', () => {
 
     await expect(
       service.createDbaas({
-        alias: 'prod',
+        profile: 'prod',
         databaseName: 'appdb',
         dbVersion: '8.0',
         name: 'customer-db',
@@ -1293,7 +1295,7 @@ describe('DbaasService', () => {
 
     await expect(
       service.createDbaas({
-        alias: 'prod',
+        profile: 'prod',
         billingType: 'quarterly',
         databaseName: 'appdb',
         dbVersion: '8.0',
@@ -1310,7 +1312,7 @@ describe('DbaasService', () => {
 
     await expect(
       service.createDbaas({
-        alias: 'prod',
+        profile: 'prod',
         committedPlanId: '999',
         databaseName: 'appdb',
         dbVersion: '8.0',
@@ -1329,7 +1331,7 @@ describe('DbaasService', () => {
 
     await expect(
       service.createDbaas({
-        alias: 'prod',
+        profile: 'prod',
         billingType: 'committed',
         committedPlanId: '999',
         postCommitBehavior: 'monthly',
@@ -1360,7 +1362,7 @@ describe('DbaasService', () => {
 
     await expect(
       service.createDbaas({
-        alias: 'prod',
+        profile: 'prod',
         billingType: 'committed',
         committedPlanId: '999',
         postCommitBehavior: 'hourly',
@@ -1381,7 +1383,7 @@ describe('DbaasService', () => {
 
     await expect(
       service.createDbaas({
-        alias: 'prod',
+        profile: 'prod',
         databaseName: 'appdb',
         dbVersion: '8.0',
         name: 'customer-db',
@@ -1399,7 +1401,7 @@ describe('DbaasService', () => {
 
     await expect(
       service.createDbaas({
-        alias: 'prod',
+        profile: 'prod',
         billingType: 'committed',
         databaseName: 'appdb',
         dbVersion: '8.0',
@@ -1424,7 +1426,7 @@ describe('DbaasService', () => {
 
     await expect(
       service.deleteDbaas('7869', {
-        alias: 'prod'
+        profile: 'prod'
       })
     ).rejects.toThrow(
       'Deleting a DBaaS requires confirmation in an interactive terminal.'
@@ -1439,7 +1441,7 @@ describe('DbaasService', () => {
     });
 
     await expect(
-      service.detachPublicIp('7869', { alias: 'prod' })
+      service.detachPublicIp('7869', { profile: 'prod' })
     ).rejects.toThrow(
       'Detaching a DBaaS public IP requires confirmation in an interactive terminal.'
     );
@@ -1450,7 +1452,7 @@ describe('DbaasService', () => {
   it('rejects non-numeric DBaaS IDs', async () => {
     const { service } = createServiceFixture();
 
-    await expect(service.getDbaas('abc', { alias: 'prod' })).rejects.toThrow(
+    await expect(service.getDbaas('abc', { profile: 'prod' })).rejects.toThrow(
       'DBaaS ID must be numeric.'
     );
   });
@@ -1458,7 +1460,7 @@ describe('DbaasService', () => {
   it('rejects empty DBaaS IDs', async () => {
     const { service } = createServiceFixture();
 
-    await expect(service.getDbaas('', { alias: 'prod' })).rejects.toThrow(
+    await expect(service.getDbaas('', { profile: 'prod' })).rejects.toThrow(
       'DBaaS ID cannot be empty.'
     );
   });
@@ -1467,7 +1469,7 @@ describe('DbaasService', () => {
     const { service } = createServiceFixture();
 
     await expect(
-      service.getDbaas('99999999999999999', { alias: 'prod' })
+      service.getDbaas('99999999999999999', { profile: 'prod' })
     ).rejects.toThrow('DBaaS ID is too large to represent safely.');
   });
 
@@ -1475,7 +1477,7 @@ describe('DbaasService', () => {
     const { service } = createServiceFixture();
 
     await expect(
-      service.addWhitelistedIp('7869', { alias: 'prod', ip: '' })
+      service.addWhitelistedIp('7869', { profile: 'prod', ip: '' })
     ).rejects.toThrow('IP address cannot be empty.');
   });
 
@@ -1485,7 +1487,7 @@ describe('DbaasService', () => {
     getDbaas.mockResolvedValue(createMysqlCluster());
 
     await expect(
-      service.resetPassword('7869', { alias: 'prod', password: 'tooshort' })
+      service.resetPassword('7869', { profile: 'prod', password: 'tooshort' })
     ).rejects.toThrow(
       'Password must be 16-30 characters and include uppercase, lowercase, numeric, and special characters.'
     );
@@ -1532,7 +1534,7 @@ describe('DbaasService', () => {
 
     await expect(
       service.createDbaas({
-        alias: 'prod',
+        profile: 'prod',
         databaseName: 'appdb',
         dbVersion: '8.0',
         name: 'customer-db',
@@ -1564,7 +1566,7 @@ describe('DbaasService', () => {
 
     await expect(
       service.createDbaas({
-        alias: 'prod',
+        profile: 'prod',
         databaseName: 'appdb',
         dbVersion: '5.7',
         name: 'customer-db',
@@ -1616,7 +1618,7 @@ describe('DbaasService', () => {
 
     await expect(
       service.createDbaas({
-        alias: 'prod',
+        profile: 'prod',
         databaseName: 'appdb',
         dbVersion: '8.0',
         name: 'customer-db',
@@ -1681,7 +1683,7 @@ describe('DbaasService', () => {
 
     await expect(
       service.createDbaas({
-        alias: 'prod',
+        profile: 'prod',
         databaseName: 'appdb',
         dbVersion: '8.0',
         name: 'customer-db',
@@ -1708,7 +1710,7 @@ describe('DbaasService', () => {
 
     await expect(
       service.createDbaas({
-        alias: 'prod',
+        profile: 'prod',
         databaseName: 'mydb',
         dbVersion: '10.6',
         name: 'my-cluster',
@@ -1731,7 +1733,7 @@ describe('DbaasService', () => {
 
     await expect(
       service.createDbaas({
-        alias: 'prod',
+        profile: 'prod',
         databaseName: 'mydb',
         dbVersion: '14',
         name: 'my-cluster',
@@ -1754,7 +1756,7 @@ describe('DbaasService', () => {
 
     await expect(
       service.createDbaas({
-        alias: 'prod',
+        profile: 'prod',
         databaseName: 'mydb',
         dbVersion: '16',
         name: 'my-cluster',
@@ -1772,7 +1774,7 @@ describe('DbaasService', () => {
 
     await expect(
       service.createDbaas({
-        alias: 'prod',
+        profile: 'prod',
         databaseName: 'appdb',
         dbVersion: '8.0',
         name: 'customer-db',
@@ -1821,7 +1823,7 @@ describe('DbaasService', () => {
     getDbaas.mockResolvedValue(createMysqlCluster());
 
     await service.createDbaas({
-      alias: 'prod',
+      profile: 'prod',
       databaseName: 'appdb',
       dbVersion: '8.0',
       name: 'customer-db',
@@ -1852,7 +1854,7 @@ describe('DbaasService', () => {
     });
 
     await expect(
-      service.deleteDbaas('9999', { alias: 'prod', force: true })
+      service.deleteDbaas('9999', { profile: 'prod', force: true })
     ).rejects.toThrow(
       'DBaaS 9999 is not one of the supported engines (MariaDB, MySQL, PostgreSQL).'
     );
@@ -1895,7 +1897,7 @@ describe('DbaasService', () => {
     createDbaas.mockResolvedValue({ cluster_id: 7869, name: 'customer-db' });
 
     const result = await service.createDbaas({
-      alias: 'prod',
+      profile: 'prod',
       databaseName: 'appdb',
       dbVersion: '8.0',
       name: 'customer-db',
@@ -1913,7 +1915,7 @@ describe('DbaasService', () => {
 
     await expect(
       service.createDbaas({
-        alias: 'prod',
+        profile: 'prod',
         databaseName: 'appdb',
         dbVersion: '8.0',
         name: 'my cluster!',
@@ -1931,7 +1933,7 @@ describe('DbaasService', () => {
 
     await expect(
       service.createDbaas({
-        alias: 'prod',
+        profile: 'prod',
         databaseName: 'a'.repeat(65),
         dbVersion: '8.0',
         name: 'my-cluster',
@@ -1949,7 +1951,7 @@ describe('DbaasService', () => {
 
     await expect(
       service.createDbaas({
-        alias: 'prod',
+        profile: 'prod',
         databaseName: 'appdb',
         dbVersion: '8.0',
         name: 'my-cluster',

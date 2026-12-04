@@ -2,6 +2,7 @@ import { CliError, EXIT_CODES } from '../core/errors.js';
 import { stableStringify, type JsonValue } from '../core/json.js';
 import { normalizeRequiredNumericId } from '../core/normalize.js';
 import { findLocation, normalizeLocation } from './checks.js';
+import { chosenProfileName } from './resolver.js';
 import { findProfile } from './store.js';
 import type { ConfigFile, ProfileConfig } from './types.js';
 import { VALID_LOCATIONS } from './types.js';
@@ -51,10 +52,11 @@ export interface PlatformSetupSteps {
   toProfilePatch(context: SetupContext): Partial<ProfileConfig>;
 }
 
-// One configure run: the profile named with --alias (or the default one),
+// One configure run: the profile named with --profile or E2E_PROFILE (or the
+// default one),
 // the values given as flags, and whether questions can be asked.
 export interface PlatformConfigureRequest {
-  alias?: string | undefined;
+  profile?: string | undefined;
   // False without a terminal or with --json: then a missing value is an
   // error naming the flag to add.
   canPrompt: boolean;
@@ -78,11 +80,11 @@ export interface PlatformSetupTerminal {
   };
 }
 
-// Builds the platform's steps with the key later commands use: the --alias
-// profile, otherwise E2E_API_KEY/E2E_AUTH_TOKEN, otherwise the default
+// Builds the platform's steps with the key later commands use: the --profile
+// (or E2E_PROFILE) profile, otherwise E2E_API_KEY/E2E_AUTH_TOKEN, otherwise the default
 // profile.
 export type CreateSetupSteps = (keySource: {
-  alias?: string;
+  profile?: string;
 }) => Promise<PlatformSetupSteps>;
 
 export interface PlatformSetupResult {
@@ -159,12 +161,10 @@ export async function configurePlatform(
   terminal: PlatformSetupTerminal,
   createSteps: CreateSetupSteps
 ): Promise<PlatformConfigureOutcome> {
-  const { alias, profile } = await findSetupProfile(
-    terminal.store,
-    request.alias
-  );
+  const chosen = chosenProfileName(request.profile, process.env);
+  const { alias, profile } = await findSetupProfile(terminal.store, chosen);
   const steps = await createSteps(
-    request.alias === undefined ? {} : { alias: request.alias }
+    chosen === undefined ? {} : { profile: chosen }
   );
   const run: SetupRun = {
     canPrompt: request.canPrompt,
@@ -214,8 +214,8 @@ export async function configurePlatform(
   };
 }
 
-// The profile a configure command saves into: the --alias one, or the
-// default profile.
+// The profile a configure command saves into: the --profile (or
+// E2E_PROFILE) one, or the default profile.
 async function findSetupProfile(
   store: PlatformSetupTerminal['store'],
   requested: string | undefined

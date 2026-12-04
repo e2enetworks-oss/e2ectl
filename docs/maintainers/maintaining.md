@@ -85,7 +85,7 @@ The lane now proves both direct env-backed reads and config-backed operator usag
 
 - it creates a temp `HOME`
 - it imports one disposable saved profile from the base env credentials
-- it saves default alias and default project/location context on that profile
+- it saves the default profile and default project/location context on that profile
 - it runs representative built-CLI read commands without `E2E_API_KEY`, `E2E_AUTH_TOKEN`, `E2E_PROJECT_ID`, or `E2E_LOCATION` in the command env
 - it still runs the existing list-safe and fixture-based detail/get checks
 

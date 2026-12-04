@@ -6,7 +6,7 @@
 
 ## Before You Start
 
-- Save a default alias and default project/location context, or pass `--alias`, `--project-id`, and `--location` explicitly.
+- Save a default profile and default project/location context, or pass `--profile`, `--project-id`, and `--location` explicitly.
 - Use `node os list` and `node plan list` before `node create` or `node upgrade` so you send exact plan and image identifiers from the current catalog.
 
 ## Common Tasks

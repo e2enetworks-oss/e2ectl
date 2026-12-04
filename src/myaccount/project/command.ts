@@ -1,6 +1,6 @@
 import { Command } from 'commander';
 
-import { addAliasOption } from '../../app/context-options.js';
+import { addProfileOption } from '../../app/context-options.js';
 import type { CliRuntime } from '../../app/index.js';
 import { renderPlatformSetupResult } from '../../config/index.js';
 import { formatMyAccountCommand } from '../api.js';
@@ -14,7 +14,7 @@ import {
 } from './service.js';
 
 interface MyAccountConfigureOptions {
-  alias?: string;
+  profile?: string;
   location?: string;
   projectId?: string;
 }
@@ -35,7 +35,7 @@ export function buildProjectCommand(runtime: CliRuntime): Command {
 
   command.helpCommand('help [command]', 'Show help for a project command');
 
-  addAliasOption(
+  addProfileOption(
     command
       .command('list')
       .description(
@@ -51,7 +51,7 @@ export function buildProjectCommand(runtime: CliRuntime): Command {
     );
   });
 
-  addAliasOption(
+  addProfileOption(
     command
       .command('create')
       .description('Create a new project.')
@@ -66,7 +66,7 @@ export function buildProjectCommand(runtime: CliRuntime): Command {
     );
   });
 
-  addAliasOption(
+  addProfileOption(
     command
       .command('star <projectId>')
       .description('Star a project by its numeric id.')
@@ -86,7 +86,7 @@ export function buildProjectCommand(runtime: CliRuntime): Command {
     }
   );
 
-  addAliasOption(
+  addProfileOption(
     command
       .command('unstar <projectId>')
       .description('Unstar a project by its numeric id.')
@@ -114,7 +114,7 @@ export function buildProjectCommand(runtime: CliRuntime): Command {
 }
 
 export function buildMyAccountConfigureCommand(runtime: CliRuntime): Command {
-  return addAliasOption(
+  return addProfileOption(
     new Command('configure')
       .description(
         'Choose the MyAccount project and location and save them in the profile. Every later myaccount command uses them unless a flag or E2E_PROJECT_ID/E2E_LOCATION says otherwise. Asks in a terminal; give the flags in scripts.'
@@ -133,7 +133,7 @@ export function buildMyAccountConfigureCommand(runtime: CliRuntime): Command {
       const json =
         commandInstance.optsWithGlobals<GlobalOptions>().json ?? false;
       const result = await configureMyAccount(runtime, {
-        alias: options.alias,
+        profile: options.profile,
         canPrompt: runtime.isInteractive && !json,
         flagPrefix: '',
         values: { location: options.location, project: options.projectId }

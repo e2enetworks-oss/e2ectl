@@ -449,7 +449,7 @@ export class DbaasService {
     options: DbaasContextOptions
   ): Promise<ResolvedCredentials> {
     return resolveStoredCredentials(this.dependencies.store, {
-      ...(options.alias === undefined ? {} : { alias: options.alias }),
+      ...(options.profile === undefined ? {} : { profile: options.profile }),
       ...(options.location === undefined ? {} : { location: options.location }),
       ...(options.projectId === undefined
         ? {}

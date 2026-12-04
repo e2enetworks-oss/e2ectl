@@ -75,7 +75,7 @@ describe('createRuntime', () => {
 
     const runtime = createRuntime();
     const resolvedCredentials: ResolvedCredentials = {
-      alias: 'prod',
+      profile: 'prod',
       api_key: 'api-key',
       auth_token: 'auth-token',
       location: 'Delhi',

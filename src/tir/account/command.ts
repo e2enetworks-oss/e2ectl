@@ -1,6 +1,6 @@
 import { Command } from 'commander';
 
-import { addAliasOption } from '../../app/context-options.js';
+import { addProfileOption } from '../../app/context-options.js';
 import type { CliRuntime } from '../../app/runtime.js';
 import { renderTirAccountResult } from './formatter.js';
 import { TirAccountService } from './service.js';
@@ -22,7 +22,7 @@ export function buildTirAccountCommand(runtime: CliRuntime): Command {
 
   command.helpCommand('help [command]', 'Show help for a tir account command');
 
-  addAliasOption(
+  addProfileOption(
     command
       .command('list')
       .description(

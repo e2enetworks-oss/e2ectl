@@ -157,7 +157,7 @@ describe('support-ticket commands', () => {
     });
   }
 
-  it('lists tickets in deterministic JSON mode using alias defaults', async () => {
+  it('lists tickets in deterministic JSON mode using profile defaults', async () => {
     const { receivedCredentials, runtime, stdout } = createRuntimeFixture();
     await seedProfile(runtime);
     const program = createProgram(runtime);
@@ -169,12 +169,12 @@ describe('support-ticket commands', () => {
       'myaccount',
       'support-ticket',
       'list',
-      '--alias',
+      '--profile',
       'prod'
     ]);
 
     expect(receivedCredentials()).toMatchObject({
-      alias: 'prod',
+      profile: 'prod',
       location: 'Delhi',
       project_id: '12345'
     });
@@ -197,7 +197,7 @@ describe('support-ticket commands', () => {
       'myaccount',
       'support-ticket',
       'list',
-      '--alias',
+      '--profile',
       'prod',
       '--category',
       'Cloud',
@@ -238,7 +238,7 @@ describe('support-ticket commands', () => {
       'myaccount',
       'support-ticket',
       'list',
-      '--alias',
+      '--profile',
       'prod',
       '--category',
       'Cloud,SOC,Abuse',
@@ -271,7 +271,7 @@ describe('support-ticket commands', () => {
       'myaccount',
       'support-ticket',
       'list',
-      '--alias',
+      '--profile',
       'prod',
       '--category',
       'Cloud,Billing',
@@ -303,7 +303,7 @@ describe('support-ticket commands', () => {
         'myaccount',
         'support-ticket',
         'list',
-        '--alias',
+        '--profile',
         'prod',
         '--status',
         'bogus'
@@ -322,7 +322,7 @@ describe('support-ticket commands', () => {
       'myaccount',
       'support-ticket',
       'list',
-      '--alias',
+      '--profile',
       'prod',
       '--page-no',
       '2',
@@ -348,7 +348,7 @@ describe('support-ticket commands', () => {
       'support-ticket',
       'get',
       '42',
-      '--alias',
+      '--profile',
       'prod'
     ]);
 
@@ -369,7 +369,7 @@ describe('support-ticket commands', () => {
       'support-ticket',
       'get',
       '42',
-      '--alias',
+      '--profile',
       'prod',
       '--soc-ticket'
     ]);
@@ -393,7 +393,7 @@ describe('support-ticket commands', () => {
         'support-ticket',
         'get',
         '42',
-        '--alias',
+        '--profile',
         'prod',
         '--soc-ticket',
         '--abuse-ticket'
@@ -414,7 +414,7 @@ describe('support-ticket commands', () => {
       'support-ticket',
       'department',
       'list',
-      '--alias',
+      '--profile',
       'prod'
     ]);
 
@@ -447,7 +447,7 @@ describe('support-ticket commands', () => {
       'myaccount',
       'support-ticket',
       'create',
-      '--alias',
+      '--profile',
       'prod',
       '--department-id',
       '101',
@@ -504,7 +504,7 @@ describe('support-ticket commands', () => {
       'reply',
       'create',
       '42',
-      '--alias',
+      '--profile',
       'prod',
       '--comment',
       'Any update?'
@@ -539,7 +539,7 @@ describe('support-ticket commands', () => {
       'support-ticket',
       'close',
       '466',
-      '--alias',
+      '--profile',
       'prod',
       '--comment',
       'thanks'
@@ -567,7 +567,7 @@ describe('support-ticket commands', () => {
       'support-ticket',
       'reopen',
       '466',
-      '--alias',
+      '--profile',
       'prod',
       '--comment',
       'issue recurred'
@@ -604,7 +604,7 @@ describe('support-ticket commands', () => {
       'support-ticket',
       'timeline',
       '466',
-      '--alias',
+      '--profile',
       'prod',
       '--month',
       '05',
@@ -652,7 +652,7 @@ describe('support-ticket commands', () => {
       'reply',
       'list',
       '466',
-      '--alias',
+      '--profile',
       'prod'
     ]);
 

@@ -6,7 +6,7 @@
 
 ## Before You Start
 
-- Make sure you have valid credentials through environment variables or a saved alias.
+- Make sure you have valid credentials through environment variables or a saved profile.
 - Use project commands when you need to discover, create, or star projects before choosing defaults for project-scoped resources.
 
 ## Common Tasks
@@ -37,10 +37,10 @@ e2ectl myaccount project unstar <project-id>
 
 ## Examples
 
-List projects with a specific saved alias:
+List projects with a specific saved profile:
 
 ```bash
-e2ectl myaccount project list --alias <profile-alias>
+e2ectl myaccount project list --profile <profile>
 ```
 
 Capture project output for scripts:

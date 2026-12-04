@@ -141,10 +141,10 @@ describe('SupportTicketService', () => {
       urgent_count: 2
     });
 
-    const result = await service.listTickets({ alias: 'prod' });
+    const result = await service.listTickets({ profile: 'prod' });
 
     expect(receivedCredentials()).toMatchObject({
-      alias: 'prod',
+      profile: 'prod',
       location: 'Delhi',
       project_id: '98765'
     });
@@ -185,7 +185,7 @@ describe('SupportTicketService', () => {
     });
 
     await service.listTickets({
-      alias: 'prod',
+      profile: 'prod',
       category: ['cloud,SOC,Abuse,billing']
     });
 
@@ -212,7 +212,7 @@ describe('SupportTicketService', () => {
     });
 
     await service.listTickets({
-      alias: 'prod',
+      profile: 'prod',
       priority: ['urgent'],
       status: ['open'],
       year: '2026'
@@ -224,7 +224,7 @@ describe('SupportTicketService', () => {
       year: 2026
     });
 
-    await service.listTickets({ alias: 'prod', status: ['resolved'] });
+    await service.listTickets({ profile: 'prod', status: ['resolved'] });
     expect(listTickets).toHaveBeenLastCalledWith({
       status: 'Resolved,Closed'
     });
@@ -246,7 +246,7 @@ describe('SupportTicketService', () => {
     });
 
     await service.listTickets({
-      alias: 'prod',
+      profile: 'prod',
       priority: ['High', 'Low'],
       status: ['New', 'Closed']
     });
@@ -257,11 +257,11 @@ describe('SupportTicketService', () => {
     });
 
     await expect(
-      service.listTickets({ alias: 'prod', status: ['bogus'] })
+      service.listTickets({ profile: 'prod', status: ['bogus'] })
     ).rejects.toMatchObject({ code: 'INVALID_ENUM_INPUT' });
 
     await expect(
-      service.listTickets({ alias: 'prod', category: ['NotACategory'] })
+      service.listTickets({ profile: 'prod', category: ['NotACategory'] })
     ).rejects.toMatchObject({ code: 'INVALID_ENUM_INPUT' });
   });
 
@@ -280,11 +280,11 @@ describe('SupportTicketService', () => {
       urgent_count: null
     });
 
-    await service.listTickets({ alias: 'prod', pageNo: '2', perPage: '10' });
+    await service.listTickets({ profile: 'prod', pageNo: '2', perPage: '10' });
     expect(listTickets).toHaveBeenCalledWith({ pageNo: 2, perPage: 10 });
 
     await expect(
-      service.listTickets({ alias: 'prod', pageNo: '0' })
+      service.listTickets({ profile: 'prod', pageNo: '0' })
     ).rejects.toMatchObject({
       code: 'INVALID_INTEGER_INPUT'
     });
@@ -298,7 +298,7 @@ describe('SupportTicketService', () => {
       ticket: sampleTicketDetail()
     });
 
-    const result = await service.getTicket('42', { alias: 'prod' });
+    const result = await service.getTicket('42', { profile: 'prod' });
 
     expect(getTicket).toHaveBeenCalledWith(42, {});
     expect(result.action).toBe('get');
@@ -315,7 +315,7 @@ describe('SupportTicketService', () => {
     const { getTicket, service } = createServiceFixture();
 
     await expect(
-      service.getTicket('not-an-id', { alias: 'prod' })
+      service.getTicket('not-an-id', { profile: 'prod' })
     ).rejects.toMatchObject({
       code: 'INVALID_INTEGER_INPUT'
     });
@@ -328,7 +328,7 @@ describe('SupportTicketService', () => {
     createTicket.mockResolvedValue(sampleTicketDetail());
 
     const result = await service.createTicket({
-      alias: 'prod',
+      profile: 'prod',
       component: 'Auto Scaling',
       departmentId: '101',
       description: '   VM is unreachable.   ',
@@ -371,7 +371,7 @@ describe('SupportTicketService', () => {
     });
 
     const result = await service.createTicket({
-      alias: 'prod',
+      profile: 'prod',
       component: 'Auto Scaling',
       departmentId: '101',
       description: 'VM is unreachable.',
@@ -404,7 +404,7 @@ describe('SupportTicketService', () => {
     getTicket.mockRejectedValue(new Error('temporary outage'));
 
     const result = await service.createTicket({
-      alias: 'prod',
+      profile: 'prod',
       component: 'Auto Scaling',
       departmentId: '101',
       description: 'VM is unreachable.',
@@ -437,7 +437,7 @@ describe('SupportTicketService', () => {
       }
     ]);
 
-    const result = await service.listDepartments({ alias: 'prod' });
+    const result = await service.listDepartments({ profile: 'prod' });
 
     expect(result.action).toBe('department-list');
     expect(result.departments).toEqual([
@@ -457,7 +457,7 @@ describe('SupportTicketService', () => {
     createTicket.mockResolvedValue(sampleTicketDetail());
 
     await service.createTicket({
-      alias: 'prod',
+      profile: 'prod',
       component: 'Auto Scaling',
       departmentId: '1',
       description: 'desc',
@@ -488,7 +488,7 @@ describe('SupportTicketService', () => {
 
     await expect(
       service.createTicket({
-        alias: 'prod',
+        profile: 'prod',
         component: 'Auto Scaling',
         departmentId: '1',
         description: 'd',
@@ -499,7 +499,7 @@ describe('SupportTicketService', () => {
 
     await expect(
       service.createTicket({
-        alias: 'prod',
+        profile: 'prod',
         component: 'Account Statement',
         departmentId: '2',
         description: 'd',
@@ -519,7 +519,7 @@ describe('SupportTicketService', () => {
     readAttachmentFile.mockResolvedValueOnce(Buffer.from('hello', 'utf8'));
 
     await service.createTicket({
-      alias: 'prod',
+      profile: 'prod',
       attachment: ['/tmp/logs/report.pdf'],
       component: 'Account Statement',
       departmentId: '2',
@@ -543,7 +543,7 @@ describe('SupportTicketService', () => {
 
     await expect(
       service.createTicket({
-        alias: 'prod',
+        profile: 'prod',
         attachment: ['/tmp/logs/error.txt'],
         component: 'Account Statement',
         departmentId: '2',
@@ -565,7 +565,7 @@ describe('SupportTicketService', () => {
 
     await expect(
       service.createTicket({
-        alias: 'prod',
+        profile: 'prod',
         attachment: ['/tmp/big.pdf'],
         component: 'Account Statement',
         departmentId: '2',
@@ -584,7 +584,7 @@ describe('SupportTicketService', () => {
 
     await expect(
       service.createTicket({
-        alias: 'prod',
+        profile: 'prod',
         attachment: [
           '/tmp/a.pdf',
           '/tmp/b.pdf',
@@ -611,7 +611,7 @@ describe('SupportTicketService', () => {
     createTicket.mockResolvedValue(sampleTicketDetail());
 
     await service.createTicket({
-      alias: 'prod',
+      profile: 'prod',
       cc: ['cc1@example.com', '  cc2@example.com  '],
       channel: 'Web',
       component: 'Compute',
@@ -653,7 +653,7 @@ describe('SupportTicketService', () => {
     createTicket.mockResolvedValue(sampleTicketDetail());
 
     await service.createTicket({
-      alias: 'prod',
+      profile: 'prod',
       component: 'Account Statement',
       departmentId: '2',
       description: 'Need invoice for March.',
@@ -680,7 +680,7 @@ describe('SupportTicketService', () => {
 
     await expect(
       service.createTicket({
-        alias: 'prod',
+        profile: 'prod',
         departmentId: '2',
         description: 'd',
         subject: 's',
@@ -695,7 +695,7 @@ describe('SupportTicketService', () => {
     createTicket.mockResolvedValue(sampleTicketDetail());
 
     await service.createTicket({
-      alias: 'prod',
+      profile: 'prod',
       cc: ['lead@example.com'],
       departmentId: '6',
       description: 'Pricing question.',
@@ -726,7 +726,7 @@ describe('SupportTicketService', () => {
 
     await expect(
       service.createTicket({
-        alias: 'prod',
+        profile: 'prod',
         departmentId: '1',
         description: 'd',
         priority: 'High',
@@ -744,7 +744,7 @@ describe('SupportTicketService', () => {
 
     await expect(
       service.createTicket({
-        alias: 'prod',
+        profile: 'prod',
         component: 'Auto Scaling',
         departmentId: '1',
         description: 'd',
@@ -762,7 +762,7 @@ describe('SupportTicketService', () => {
 
     await expect(
       service.createTicket({
-        alias: 'prod',
+        profile: 'prod',
         departmentId: '6',
         description: 'd',
         resource: ['1:foo'],
@@ -779,7 +779,7 @@ describe('SupportTicketService', () => {
 
     await expect(
       service.createTicket({
-        alias: 'prod',
+        profile: 'prod',
         departmentId: '101',
         description: 'desc',
         subject: 'subj',
@@ -789,7 +789,7 @@ describe('SupportTicketService', () => {
 
     await expect(
       service.createTicket({
-        alias: 'prod',
+        profile: 'prod',
         departmentId: '101',
         description: 'desc',
         priority: 'critical',
@@ -800,7 +800,7 @@ describe('SupportTicketService', () => {
 
     await expect(
       service.createTicket({
-        alias: 'prod',
+        profile: 'prod',
         contactType: 'owner',
         departmentId: '101',
         description: 'desc',
@@ -817,7 +817,7 @@ describe('SupportTicketService', () => {
 
     await expect(
       service.createTicket({
-        alias: 'prod',
+        profile: 'prod',
         departmentId: '101',
         description: 'desc',
         subject: '   ',
@@ -827,7 +827,7 @@ describe('SupportTicketService', () => {
 
     await expect(
       service.createTicket({
-        alias: 'prod',
+        profile: 'prod',
         contactEmail: 'not-an-email',
         departmentId: '101',
         description: 'desc',
@@ -838,7 +838,7 @@ describe('SupportTicketService', () => {
 
     await expect(
       service.createTicket({
-        alias: 'prod',
+        profile: 'prod',
         cc: ['ok@example.com', 'nope'],
         departmentId: '101',
         description: 'desc',
@@ -856,7 +856,7 @@ describe('SupportTicketService', () => {
     replyTicket.mockResolvedValue({ message: 'Reply posted.' });
 
     const result = await service.replyTicket('42', {
-      alias: 'prod',
+      profile: 'prod',
       comment: '  Any update?  '
     });
 
@@ -878,7 +878,7 @@ describe('SupportTicketService', () => {
     const { replyTicket, service } = createServiceFixture();
 
     await expect(
-      service.replyTicket('42', { alias: 'prod', comment: '   ' })
+      service.replyTicket('42', { profile: 'prod', comment: '   ' })
     ).rejects.toMatchObject({ code: 'EMPTY_STRING_INPUT' });
 
     expect(replyTicket).not.toHaveBeenCalled();
@@ -892,7 +892,7 @@ describe('SupportTicketService', () => {
 
     await service.replyTicket('466', {
       abuseTicket: true,
-      alias: 'prod',
+      profile: 'prod',
       attachment: ['/tmp/photo.jpg'],
       comment: 'hi',
       contactEmail: 'me@example.com',
@@ -916,7 +916,7 @@ describe('SupportTicketService', () => {
     replyTicket.mockResolvedValue({ message: 'Reply posted.' });
 
     await service.replyTicket('466', {
-      alias: 'prod',
+      profile: 'prod',
       comment: 'hi',
       socTicket: true
     });
@@ -936,7 +936,7 @@ describe('SupportTicketService', () => {
     await expect(
       service.replyTicket('466', {
         abuseTicket: true,
-        alias: 'prod',
+        profile: 'prod',
         comment: 'hi',
         socTicket: true
       })
@@ -951,7 +951,7 @@ describe('SupportTicketService', () => {
     closeTicket.mockResolvedValue({ message: 'Ticket closed.' });
 
     const result = await service.closeTicket('466', {
-      alias: 'prod',
+      profile: 'prod',
       comment: '  thanks  ',
       contactEmail: 'me@example.com',
       contactType: 'Admin'
@@ -975,7 +975,7 @@ describe('SupportTicketService', () => {
     reopenTicket.mockResolvedValue({ message: 'Ticket reopened.' });
 
     const result = await service.reopenTicket('466', {
-      alias: 'prod',
+      profile: 'prod',
       comment: '  issue recurred  ',
       contactEmail: 'me@example.com',
       contactType: 'Admin'
@@ -998,7 +998,7 @@ describe('SupportTicketService', () => {
 
     reopenTicket.mockResolvedValue({ message: 'Ticket reopened.' });
 
-    await service.reopenTicket('466', { alias: 'prod', comment: 'again' });
+    await service.reopenTicket('466', { profile: 'prod', comment: 'again' });
 
     expect(reopenTicket).toHaveBeenCalledWith(466, { comment: 'again' });
   });
@@ -1007,7 +1007,7 @@ describe('SupportTicketService', () => {
     const { reopenTicket, service } = createServiceFixture();
 
     await expect(
-      service.reopenTicket('466', { alias: 'prod', comment: '   ' })
+      service.reopenTicket('466', { profile: 'prod', comment: '   ' })
     ).rejects.toMatchObject({ code: 'EMPTY_STRING_INPUT' });
 
     expect(reopenTicket).not.toHaveBeenCalled();
@@ -1017,7 +1017,7 @@ describe('SupportTicketService', () => {
     const { reopenTicket, service } = createServiceFixture();
 
     await expect(
-      service.reopenTicket('abc', { alias: 'prod', comment: 'again' })
+      service.reopenTicket('abc', { profile: 'prod', comment: 'again' })
     ).rejects.toMatchObject({ code: 'INVALID_INTEGER_INPUT' });
 
     expect(reopenTicket).not.toHaveBeenCalled();
@@ -1036,7 +1036,7 @@ describe('SupportTicketService', () => {
       }
     ]);
 
-    const result = await service.getTimeline('466', { alias: 'prod' });
+    const result = await service.getTimeline('466', { profile: 'prod' });
 
     expect(getTimeline).toHaveBeenCalledWith(466, {});
     expect(result).toMatchObject({
@@ -1061,7 +1061,7 @@ describe('SupportTicketService', () => {
     getTimeline.mockResolvedValue([]);
 
     const result = await service.getTimeline('466', {
-      alias: 'prod',
+      profile: 'prod',
       month: '05',
       year: '2026'
     });
@@ -1074,7 +1074,7 @@ describe('SupportTicketService', () => {
     const { getTimeline, service } = createServiceFixture();
 
     await expect(
-      service.getTimeline('466', { alias: 'prod', month: '13' })
+      service.getTimeline('466', { profile: 'prod', month: '13' })
     ).rejects.toMatchObject({ code: 'INVALID_INTEGER_INPUT' });
 
     expect(getTimeline).not.toHaveBeenCalled();
@@ -1084,11 +1084,11 @@ describe('SupportTicketService', () => {
     const { getTimeline, service } = createServiceFixture();
 
     await expect(
-      service.getTimeline('466', { alias: 'prod', year: '0' })
+      service.getTimeline('466', { profile: 'prod', year: '0' })
     ).rejects.toMatchObject({ code: 'INVALID_INTEGER_INPUT' });
 
     await expect(
-      service.getTimeline('abc', { alias: 'prod' })
+      service.getTimeline('abc', { profile: 'prod' })
     ).rejects.toMatchObject({ code: 'INVALID_INTEGER_INPUT' });
 
     expect(getTimeline).not.toHaveBeenCalled();
@@ -1099,7 +1099,7 @@ describe('SupportTicketService', () => {
 
     await expect(
       service.createTicket({
-        alias: 'prod',
+        profile: 'prod',
         component: 'Auto Scaling',
         departmentId: '101',
         description: 'desc',
@@ -1143,7 +1143,7 @@ describe('SupportTicketService', () => {
       }
     ]);
 
-    const result = await service.getReplies('466', { alias: 'prod' });
+    const result = await service.getReplies('466', { profile: 'prod' });
 
     expect(listReplies).toHaveBeenCalledWith(466, {});
     expect(result).toMatchObject({
@@ -1192,7 +1192,7 @@ describe('SupportTicketService', () => {
       id: 'thread-trunc'
     });
 
-    const result = await service.getReplies('466', { alias: 'prod' });
+    const result = await service.getReplies('466', { profile: 'prod' });
 
     expect(getThread).toHaveBeenCalledTimes(1);
     expect(getThread).toHaveBeenCalledWith(466, 'thread-trunc');
@@ -1216,7 +1216,7 @@ describe('SupportTicketService', () => {
     ]);
     getThread.mockRejectedValue(new Error('boom'));
 
-    const result = await service.getReplies('466', { alias: 'prod' });
+    const result = await service.getReplies('466', { profile: 'prod' });
 
     expect(result.threads[0]?.summary).toBe('truncated...');
     // The gap must not be silent: the thread is flagged incomplete and a
@@ -1231,7 +1231,7 @@ describe('SupportTicketService', () => {
 
     listReplies.mockResolvedValue([]);
 
-    await service.getReplies('466', { abuseTicket: true, alias: 'prod' });
+    await service.getReplies('466', { abuseTicket: true, profile: 'prod' });
 
     expect(listReplies).toHaveBeenCalledWith(466, { abuse_ticket: true });
   });
@@ -1260,7 +1260,7 @@ describe('SupportTicketService', () => {
       }
     );
 
-    const result = await service.getReplies('466', { alias: 'prod' });
+    const result = await service.getReplies('466', { profile: 'prod' });
 
     expect(getThread).toHaveBeenCalledTimes(12);
     expect(maxInFlight).toBeLessThanOrEqual(5);

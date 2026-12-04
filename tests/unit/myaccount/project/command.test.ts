@@ -152,12 +152,12 @@ describe('project commands', () => {
       'myaccount',
       'project',
       'list',
-      '--alias',
+      '--profile',
       'prod'
     ]);
 
     expect(receivedCredentials()).toEqual({
-      alias: 'prod',
+      profile: 'prod',
       api_key: 'api-key',
       auth_token: 'auth-token',
       location: 'Delhi',
@@ -190,12 +190,12 @@ describe('project commands', () => {
       'myaccount',
       'project',
       'list',
-      '--alias',
+      '--profile',
       'prod'
     ]);
 
     expect(receivedCredentials()).toEqual({
-      alias: 'prod',
+      profile: 'prod',
       api_key: 'api-key',
       auth_token: 'auth-token',
       location: 'Delhi',
@@ -220,12 +220,12 @@ describe('project commands', () => {
       'create',
       '--name',
       'new-project',
-      '--alias',
+      '--profile',
       'prod'
     ]);
 
     expect(receivedCredentials()).toMatchObject({
-      alias: 'prod',
+      profile: 'prod',
       api_key: 'api-key',
       auth_token: 'auth-token'
     });
@@ -252,7 +252,7 @@ describe('project commands', () => {
       'create',
       '--name',
       'new-project',
-      '--alias',
+      '--profile',
       'prod'
     ]);
 
@@ -273,7 +273,7 @@ describe('project commands', () => {
       'project',
       'star',
       '12345',
-      '--alias',
+      '--profile',
       'prod'
     ]);
 
@@ -299,7 +299,7 @@ describe('project commands', () => {
       'project',
       'unstar',
       '12345',
-      '--alias',
+      '--profile',
       'prod'
     ]);
 
@@ -324,7 +324,7 @@ describe('project commands', () => {
       'project',
       'star',
       '12345',
-      '--alias',
+      '--profile',
       'prod'
     ]);
 

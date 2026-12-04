@@ -186,7 +186,7 @@ describe('volume commands', () => {
     }
   }
 
-  it('lists volumes in deterministic json mode using alias defaults', async () => {
+  it('lists volumes in deterministic json mode using profile defaults', async () => {
     const { receivedCredentials, runtime, stdout } = createRuntimeFixture();
     await seedProfile(runtime);
     const program = createProgram(runtime);
@@ -198,12 +198,12 @@ describe('volume commands', () => {
       'myaccount',
       'volume',
       'list',
-      '--alias',
+      '--profile',
       'prod'
     ]);
 
     expect(receivedCredentials()).toMatchObject({
-      alias: 'prod',
+      profile: 'prod',
       location: 'Delhi',
       project_id: '12345'
     });
@@ -238,7 +238,7 @@ describe('volume commands', () => {
       'myaccount',
       'volume',
       'list',
-      '--alias',
+      '--profile',
       'prod'
     ]);
 
@@ -259,7 +259,7 @@ describe('volume commands', () => {
       'volume',
       'plan',
       'list',
-      '--alias',
+      '--profile',
       'prod'
     ]);
 
@@ -281,7 +281,7 @@ describe('volume commands', () => {
       'volume',
       'plan',
       'list',
-      '--alias',
+      '--profile',
       'prod',
       '--size',
       '250',
@@ -331,7 +331,7 @@ describe('volume commands', () => {
       'volume',
       'get',
       '25550',
-      '--alias',
+      '--profile',
       'prod'
     ]);
 
@@ -366,7 +366,7 @@ describe('volume commands', () => {
       'volume',
       'get',
       '25550',
-      '--alias',
+      '--profile',
       'prod'
     ]);
 
@@ -388,7 +388,7 @@ describe('volume commands', () => {
       'volume',
       'delete',
       '25550',
-      '--alias',
+      '--profile',
       'prod',
       '--force'
     ]);
@@ -416,7 +416,7 @@ describe('volume commands', () => {
       'volume',
       'delete',
       '25550',
-      '--alias',
+      '--profile',
       'prod',
       '--force'
     ]);
@@ -437,7 +437,7 @@ describe('volume commands', () => {
       'myaccount',
       'volume',
       'create',
-      '--alias',
+      '--profile',
       'prod',
       '--name',
       'data-01',
@@ -500,7 +500,7 @@ describe('volume commands', () => {
       'myaccount',
       'volume',
       'create',
-      '--alias',
+      '--profile',
       'prod',
       '--name',
       'data-01',

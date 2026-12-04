@@ -88,7 +88,7 @@ describe('image commands', () => {
     });
   }
 
-  it('lists images in json mode using alias defaults', async () => {
+  it('lists images in json mode using profile defaults', async () => {
     const { receivedCredentials, runtime, stdout } = createRuntimeFixture();
     await seedProfile(runtime);
     const program = createProgram(runtime);
@@ -100,12 +100,12 @@ describe('image commands', () => {
       'myaccount',
       'image',
       'list',
-      '--alias',
+      '--profile',
       'prod'
     ]);
 
     expect(receivedCredentials()).toMatchObject({
-      alias: 'prod',
+      profile: 'prod',
       location: 'Delhi',
       project_id: '12345'
     });
@@ -129,7 +129,7 @@ describe('image commands', () => {
       'myaccount',
       'image',
       'list',
-      '--alias',
+      '--profile',
       'prod'
     ]);
 
@@ -151,7 +151,7 @@ describe('image commands', () => {
       'image',
       'delete',
       '1001',
-      '--alias',
+      '--profile',
       'prod',
       '--force'
     ]);
@@ -179,7 +179,7 @@ describe('image commands', () => {
       'image',
       'delete',
       '1001',
-      '--alias',
+      '--profile',
       'prod'
     ]);
 
@@ -200,7 +200,7 @@ describe('image commands', () => {
       'image',
       'update',
       '1001',
-      '--alias',
+      '--profile',
       'prod',
       '--name',
       'renamed-image'

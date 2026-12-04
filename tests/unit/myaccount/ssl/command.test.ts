@@ -61,7 +61,7 @@ describe('ssl commands', () => {
       'myaccount',
       'ssl',
       'list',
-      '--alias',
+      '--profile',
       'default'
     ]);
 
@@ -83,7 +83,7 @@ describe('ssl commands', () => {
       'myaccount',
       'ssl',
       'list',
-      '--alias',
+      '--profile',
       'default'
     ]);
 

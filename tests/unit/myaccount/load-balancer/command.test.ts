@@ -253,7 +253,7 @@ describe('lb commands', () => {
       'myaccount',
       'lb',
       'list',
-      '--alias',
+      '--profile',
       'prod'
     ]);
 
@@ -272,7 +272,7 @@ describe('lb commands', () => {
       'myaccount',
       'lb',
       'create',
-      '--alias',
+      '--profile',
       'prod',
       '--name',
       'my-alb',
@@ -305,7 +305,7 @@ describe('lb commands', () => {
       'myaccount',
       'lb',
       'create',
-      '--alias',
+      '--profile',
       'prod',
       '--name',
       'my-alb',
@@ -348,7 +348,7 @@ describe('lb commands', () => {
       'myaccount',
       'lb',
       'create',
-      '--alias',
+      '--profile',
       'prod',
       '--name',
       'my-alb',
@@ -390,7 +390,7 @@ describe('lb commands', () => {
       'myaccount',
       'lb',
       'create',
-      '--alias',
+      '--profile',
       'prod',
       '--name',
       'internal-alb',
@@ -436,7 +436,7 @@ describe('lb commands', () => {
         'myaccount',
         'lb',
         'create',
-        '--alias',
+        '--profile',
         'prod',
         '--name',
         'my-lb',
@@ -462,7 +462,7 @@ describe('lb commands', () => {
       'lb',
       'delete',
       '42',
-      '--alias',
+      '--profile',
       'prod',
       '--force'
     ]);
@@ -484,7 +484,7 @@ describe('lb commands', () => {
       'lb',
       'plan',
       'list',
-      '--alias',
+      '--profile',
       'prod'
     ]);
 
@@ -507,7 +507,7 @@ describe('lb commands', () => {
       'lb',
       'delete',
       '42',
-      '--alias',
+      '--profile',
       'prod'
     ]);
 
@@ -527,7 +527,7 @@ describe('lb commands', () => {
       'lb',
       'get',
       '10',
-      '--alias',
+      '--profile',
       'prod'
     ]);
 
@@ -547,7 +547,7 @@ describe('lb commands', () => {
       'lb',
       'update',
       '10',
-      '--alias',
+      '--profile',
       'prod',
       '--name',
       'new-name',
@@ -574,7 +574,7 @@ describe('lb commands', () => {
       'reserve',
       '--lb-id',
       '10',
-      '--alias',
+      '--profile',
       'prod'
     ]);
 
@@ -600,7 +600,7 @@ describe('lb commands', () => {
       '10',
       '--vpc-id',
       '12345',
-      '--alias',
+      '--profile',
       'prod'
     ]);
 
@@ -639,7 +639,7 @@ describe('lb commands', () => {
       'group',
       'add',
       '10',
-      '--alias',
+      '--profile',
       'prod',
       '--backend-group-name',
       'web',
@@ -670,7 +670,7 @@ describe('lb commands', () => {
       'update',
       '10',
       'web',
-      '--alias',
+      '--profile',
       'prod',
       '--backend-group-protocol',
       'HTTPS',
@@ -696,7 +696,7 @@ describe('lb commands', () => {
       'server',
       'add',
       '10',
-      '--alias',
+      '--profile',
       'prod',
       '--backend-group-name',
       'web',
@@ -775,7 +775,7 @@ describe('lb commands', () => {
       'remove',
       '10',
       'api',
-      '--alias',
+      '--profile',
       'prod'
     ]);
 
@@ -835,7 +835,7 @@ describe('lb commands', () => {
       'server',
       'remove',
       '10',
-      '--alias',
+      '--profile',
       'prod',
       '--backend-group-name',
       'web',
@@ -936,7 +936,7 @@ describe('lb commands', () => {
         'group',
         'list',
         '10',
-        '--alias',
+        '--profile',
         'prod'
       ]);
 
@@ -988,7 +988,7 @@ describe('lb commands', () => {
         '10',
         '--vpc-id',
         '100',
-        '--alias',
+        '--profile',
         'prod'
       ]);
 
@@ -1009,7 +1009,7 @@ describe('lb commands', () => {
         'lb',
         'list',
         '--json',
-        '--alias',
+        '--profile',
         'prod'
       ]);
 
@@ -1031,7 +1031,7 @@ describe('lb commands', () => {
         'get',
         '10',
         '--json',
-        '--alias',
+        '--profile',
         'prod'
       ]);
 

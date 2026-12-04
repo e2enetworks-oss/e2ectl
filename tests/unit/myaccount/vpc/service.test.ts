@@ -121,10 +121,10 @@ describe('VpcService', () => {
         total_page_number: 2
       });
 
-    const result = await service.listVpcs({ alias: 'prod' });
+    const result = await service.listVpcs({ profile: 'prod' });
 
     expect(receivedCredentials()).toMatchObject({
-      alias: 'prod',
+      profile: 'prod',
       location: 'Delhi',
       project_id: '98765'
     });
@@ -159,7 +159,7 @@ describe('VpcService', () => {
       vm_count: 2
     });
 
-    const result = await service.getVpc('27835', { alias: 'prod' });
+    const result = await service.getVpc('27835', { profile: 'prod' });
 
     expect(getVpc).toHaveBeenCalledWith(27835);
     expect(result).toEqual({
@@ -240,7 +240,7 @@ describe('VpcService', () => {
     });
 
     const result = await service.createVpc({
-      alias: 'prod',
+      profile: 'prod',
       billingType: 'committed',
       cidr: '10.10.0.0/23',
       cidrSource: 'custom',
@@ -291,7 +291,7 @@ describe('VpcService', () => {
     });
 
     const result = await service.deleteVpc('27835', {
-      alias: 'prod',
+      profile: 'prod',
       force: true
     });
 
@@ -329,7 +329,7 @@ describe('VpcService', () => {
       }
     ]);
 
-    const result = await service.listVpcPlans({ alias: 'prod' });
+    const result = await service.listVpcPlans({ profile: 'prod' });
 
     expect(result.hourly.items).toEqual([
       {
@@ -379,7 +379,7 @@ describe('VpcService.listVpcs — happy path', () => {
       total_page_number: 1
     });
 
-    const result = await service.listVpcs({ alias: 'prod' });
+    const result = await service.listVpcs({ profile: 'prod' });
 
     expect(listVpcs).toHaveBeenCalledTimes(1);
     expect(listVpcs).toHaveBeenCalledWith(1, 100);
@@ -429,7 +429,7 @@ describe('VpcService.listVpcs — happy path', () => {
         total_page_number: 2
       });
 
-    const result = await service.listVpcs({ alias: 'prod' });
+    const result = await service.listVpcs({ profile: 'prod' });
 
     expect(listVpcs).toHaveBeenCalledTimes(2);
     expect(listVpcs).toHaveBeenNthCalledWith(1, 1, 100);
@@ -474,7 +474,7 @@ describe('VpcService.listVpcs — edge cases', () => {
       total_page_number: 0
     });
 
-    const result = await service.listVpcs({ alias: 'prod' });
+    const result = await service.listVpcs({ profile: 'prod' });
 
     // The service normalises 0 → 1 via `?? 1` so the loop exits after page 1.
     expect(listVpcs).toHaveBeenCalledTimes(1);
@@ -502,7 +502,7 @@ describe('VpcService.listVpcs — edge cases', () => {
       total_page_number: undefined
     });
 
-    const result = await service.listVpcs({ alias: 'prod' });
+    const result = await service.listVpcs({ profile: 'prod' });
 
     expect(listVpcs).toHaveBeenCalledTimes(1);
     expect(result.items).toHaveLength(1);
@@ -537,7 +537,7 @@ describe('VpcService.listVpcs — pagination guard', () => {
       total_page_number: 999
     });
 
-    await expect(service.listVpcs({ alias: 'prod' })).rejects.toMatchObject({
+    await expect(service.listVpcs({ profile: 'prod' })).rejects.toMatchObject({
       code: 'PAGINATION_LIMIT_EXCEEDED',
       name: 'CliError'
     });
@@ -583,7 +583,7 @@ describe('VpcService.listVpcs — concurrency', () => {
     });
 
     const results = await Promise.all(
-      fixtures.map(({ service }) => service.listVpcs({ alias: 'prod' }))
+      fixtures.map(({ service }) => service.listVpcs({ profile: 'prod' }))
     );
 
     for (const [i, result] of results.entries()) {
@@ -614,7 +614,7 @@ describe('VpcService.createVpc — edge cases', () => {
     });
 
     const result = await service.createVpc({
-      alias: 'prod',
+      profile: 'prod',
       billingType: 'hourly',
       cidrSource: 'e2e',
       name: 'e2e-vpc'
@@ -658,7 +658,7 @@ describe('VpcService.createVpc — edge cases', () => {
     });
 
     const result = await service.createVpc({
-      alias: 'prod',
+      profile: 'prod',
       billingType: 'committed',
       cidr: '10.30.0.0/23',
       cidrSource: 'custom',
@@ -745,7 +745,7 @@ describe('VpcService.createVpc — edge cases', () => {
 
     await expect(
       service.createVpc({
-        alias: 'prod',
+        profile: 'prod',
         billingType: scenario.billingType,
         cidrSource: 'custom',
         cidr: '10.10.0.0/23',
@@ -768,7 +768,7 @@ describe('VpcService.createVpc — edge cases', () => {
 
     await expect(
       service.createVpc({
-        alias: 'prod',
+        profile: 'prod',
         billingType: 'hourly',
         cidr,
         cidrSource: cidr === '10.10.0.0/23' ? 'e2e' : 'custom',
@@ -786,7 +786,7 @@ describe('VpcService.deleteVpc — edge cases', () => {
       confirmResult: false
     });
 
-    const result = await service.deleteVpc('27835', { alias: 'prod' });
+    const result = await service.deleteVpc('27835', { profile: 'prod' });
 
     expect(confirm).toHaveBeenCalledWith(
       'Delete VPC 27835? This cannot be undone.'
@@ -809,7 +809,7 @@ describe('VpcService.deleteVpc — edge cases', () => {
     });
 
     await expect(
-      service.deleteVpc('27835', { alias: 'prod' })
+      service.deleteVpc('27835', { profile: 'prod' })
     ).rejects.toMatchObject({
       code: 'CONFIRMATION_REQUIRED',
       message:
@@ -823,7 +823,7 @@ describe('VpcService.deleteVpc — edge cases', () => {
     const { deleteVpc, service } = createServiceFixture();
 
     await expect(
-      service.deleteVpc('abc', { alias: 'prod', force: true })
+      service.deleteVpc('abc', { profile: 'prod', force: true })
     ).rejects.toMatchObject({
       code: 'INVALID_VPC_ID',
       message: 'VPC ID must be numeric.'
@@ -896,9 +896,9 @@ describe('VpcService summary normalization', () => {
       }
     ]);
 
-    const getResult = await service.getVpc('3001', { alias: 'prod' });
-    const listResult = await service.listVpcs({ alias: 'prod' });
-    const plansResult = await service.listVpcPlans({ alias: 'prod' });
+    const getResult = await service.getVpc('3001', { profile: 'prod' });
+    const listResult = await service.listVpcs({ profile: 'prod' });
+    const plansResult = await service.listVpcPlans({ profile: 'prod' });
 
     expect(getResult.vpc).toEqual({
       attached_vm_count: 0,

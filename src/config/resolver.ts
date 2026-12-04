@@ -11,6 +11,7 @@ import type {
 import {
   AUTH_ENV_VAR_BY_FIELD,
   CONTEXT_ENV_VAR_BY_FIELD,
+  PROFILE_ENV_VAR,
   REQUIRED_AUTH_FIELDS,
   REQUIRED_CONTEXT_FIELDS,
   TIR_CONTEXT_ENV_VAR_BY_FIELD
@@ -23,7 +24,7 @@ import { formatCliCommand } from '../app/metadata.js';
 import { CliError, EXIT_CODES } from '../core/errors.js';
 
 export interface ResolveCredentialsOptions {
-  alias?: string;
+  profile?: string;
   config: ConfigFile;
   configPath?: string;
   env?: NodeJS.ProcessEnv;
@@ -46,9 +47,9 @@ export interface CredentialResolutionStore {
   read(): Promise<ConfigFile>;
 }
 
-// The profile a command works with. `chosenByFlag` is true when --alias named
-// it: the alias is a flag, so the profile's key and token then beat the key
-// and token environment variables.
+// The profile a command works with. `chosenByFlag` is true when --profile or
+// E2E_PROFILE named it: that is an explicit choice, so the profile's key and
+// token then beat the key and token environment variables.
 interface SelectedProfile {
   alias: string | undefined;
   chosenByFlag: boolean;
@@ -81,7 +82,7 @@ export function resolveCredentials(
   const location = context.location ?? '';
   validateResolvedContext(projectId, location);
 
-  return withAlias<ResolvedCredentials>(
+  return withProfile<ResolvedCredentials>(
     {
       api_key: auth.values.api_key ?? '',
       auth_token: auth.values.auth_token ?? '',
@@ -106,7 +107,7 @@ export function resolveAccountCredentials(
     validateResolvedContext(context.project_id, context.location);
   }
 
-  return withAlias<ResolvedAccountCredentials>(
+  return withProfile<ResolvedAccountCredentials>(
     {
       api_key: auth.values.api_key ?? '',
       auth_token: auth.values.auth_token ?? '',
@@ -130,7 +131,7 @@ export function resolveTirCredentials(
   const context = resolveTirContext(options, selection, env);
   assertTirContext(context, requirement);
 
-  return withAlias<ResolvedTirCredentials>(
+  return withProfile<ResolvedTirCredentials>(
     {
       api_key: auth.values.api_key ?? '',
       auth_token: auth.values.auth_token ?? '',
@@ -177,12 +178,23 @@ export async function resolveStoredTirCredentials(
   );
 }
 
+// The profile the user named: --profile as given, else E2E_PROFILE (a blank
+// one counts as unset). Undefined means "use the saved default profile".
+// configure uses this too.
+export function chosenProfileName(
+  flag: string | undefined,
+  env: NodeJS.ProcessEnv
+): string | undefined {
+  return flag ?? pickValue({ env: env[PROFILE_ENV_VAR] })?.value;
+}
+
 function selectProfile(options: ResolveCredentialsOptions): SelectedProfile {
-  if (options.alias !== undefined) {
+  const chosen = chosenProfileName(options.profile, options.env ?? process.env);
+  if (chosen !== undefined) {
     return {
-      alias: options.alias,
+      alias: chosen,
       chosenByFlag: true,
-      profile: requireProfile(options, options.alias),
+      profile: requireProfile(options, chosen),
       staleDefault: undefined
     };
   }
@@ -229,8 +241,8 @@ function resolveAuth(
   return { missing: getMissingFields(REQUIRED_AUTH_FIELDS, values), values };
 }
 
-// The key and token in the shared value order. A profile named with --alias
-// counts as a flag, so it beats E2E_API_KEY and E2E_AUTH_TOKEN; the default
+// The key and token in the shared value order. A profile named with
+// --profile or E2E_PROFILE counts as a flag, so it beats E2E_API_KEY and E2E_AUTH_TOKEN; the default
 // profile comes after them. e2ectl configure uses this too.
 export function pickKeyAndToken(
   profile: ProfileConfig | undefined,
@@ -352,11 +364,11 @@ function getMissingFields<TField extends string>(
   return requiredFields.filter((field) => values[field] === undefined);
 }
 
-function withAlias<TCredentials extends { alias?: string }>(
+function withProfile<TCredentials extends { profile?: string }>(
   credentials: TCredentials,
-  alias: string | undefined
+  profile: string | undefined
 ): TCredentials {
-  return alias === undefined ? credentials : { ...credentials, alias };
+  return profile === undefined ? credentials : { ...credentials, profile };
 }
 
 function requireProfile(
@@ -368,7 +380,7 @@ function requireProfile(
     return profile;
   }
 
-  const details = [`Unknown profile alias: ${alias}`];
+  const details = [`Unknown profile: ${alias}`];
   if (options.configPath !== undefined) {
     details.push(`Config path: ${options.configPath}`);
   }
@@ -377,11 +389,11 @@ function requireProfile(
     code: 'PROFILE_NOT_FOUND',
     details,
     exitCode: EXIT_CODES.config,
-    suggestion: `Pick one from \`${formatCliCommand('config list')}\`, save it with \`${formatCliCommand(`configure --alias ${alias}`)}\`, or set E2E_API_KEY and E2E_AUTH_TOKEN.`
+    suggestion: `Pick one from \`${formatCliCommand('config list')}\`, save it with \`${formatCliCommand(`configure --profile ${alias}`)}\`, or set E2E_API_KEY and E2E_AUTH_TOKEN.`
   });
 }
 
-// A saved default alias that points at a missing profile is only an error
+// A saved default profile name that points at a missing profile is only an error
 // when the environment and flags cannot fill in what the profile would have.
 function assertDefaultProfileUsable(
   options: ResolveCredentialsOptions,
@@ -396,7 +408,7 @@ function assertDefaultProfileUsable(
     return;
   }
 
-  const details = [`Unknown saved default alias: ${selection.staleDefault}`];
+  const details = [`Unknown saved default profile: ${selection.staleDefault}`];
 
   if (missingAuthFields.length > 0) {
     details.push(
@@ -427,7 +439,7 @@ function assertDefaultProfileUsable(
       code: 'INVALID_DEFAULT_PROFILE',
       details,
       exitCode: EXIT_CODES.config,
-      suggestion: `Save it again with \`${formatCliCommand('configure')}\`, or pick another profile with --alias.`
+      suggestion: `Save it again with \`${formatCliCommand('configure')}\`, or pick another profile with --profile or E2E_PROFILE.`
     }
   );
 }
@@ -445,8 +457,8 @@ function assertAuthResolved(
   const details = [
     `Missing required auth values: ${auth.missing.join(', ')}`,
     selection.alias === undefined
-      ? 'No profile alias was provided and no default profile exists.'
-      : `Resolved profile alias: ${selection.alias}`,
+      ? 'No profile was chosen and no default profile exists.'
+      : `Resolved profile: ${selection.alias}`,
     `Expected environment variables: ${auth.missing
       .map((field) => AUTH_ENV_VAR_BY_FIELD[field])
       .join(', ')}`
@@ -471,8 +483,8 @@ function throwMissingContextError(
   const details = [
     `Missing required context values: ${missingFields.join(', ')}`,
     profileAlias === undefined
-      ? 'No profile alias was provided and no default profile exists.'
-      : `Resolved profile alias: ${profileAlias}`,
+      ? 'No profile was chosen and no default profile exists.'
+      : `Resolved profile: ${profileAlias}`,
     `Expected environment variables: ${missingFields
       .map((field) => CONTEXT_ENV_VAR_BY_FIELD[field])
       .join(', ')}`,

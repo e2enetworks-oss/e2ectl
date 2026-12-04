@@ -1,6 +1,7 @@
 import { Command, Option } from 'commander';
 
 import {
+  chosenProfileName,
   describePlatformSetup,
   findProfile,
   pickKeyAndToken,
@@ -24,7 +25,7 @@ interface GlobalOptions {
 }
 
 interface ConfigureOptions {
-  alias?: string;
+  profile?: string;
   myaccountLocation?: string;
   myaccountProjectId?: string;
   platform?: SetupPlatform[];
@@ -67,8 +68,8 @@ export function buildConfigureCommand(runtime: CliRuntime): Command {
       'Set up e2ectl: save your API key and token in a profile, then choose the account, project and location for TIR, MyAccount or both. Asks in a terminal. In scripts, give the key and token in E2E_API_KEY and E2E_AUTH_TOKEN and the values as flags; giving the flags of a platform chooses it.'
     )
     .option(
-      '--alias <alias>',
-      'Profile to save into (default: the default profile, or "default").'
+      '--profile <profile>',
+      'Profile to save into (default: E2E_PROFILE, then the default profile, or "default").'
     )
     .addOption(
       new Option(
@@ -132,14 +133,14 @@ export async function runConfigure(
     });
   }
 
-  const alias = await saveKeyAndToken(runtime, options.alias, canPrompt);
+  const alias = await saveKeyAndToken(runtime, options.profile, canPrompt);
   const platforms =
     requested.length > 0 ? requested : await askPlatforms(runtime);
 
   const results: PlatformSetupResult[] = [];
   for (const platform of platforms) {
     const outcome = await CONFIGURE_BY_PLATFORM[platform](runtime, {
-      alias,
+      profile: alias,
       canPrompt,
       flagPrefix: `${platform}-`,
       values: valuesByPlatform[platform]
@@ -168,8 +169,8 @@ function renderConfigureResult(
 
 // Key and token: in a terminal they are asked for (hidden); otherwise they
 // come from E2E_API_KEY and E2E_AUTH_TOKEN or the saved profile, in the
-// same order as every command (a profile named with --alias beats the
-// environment). They are never taken as flags, so they stay out of shell
+// same order as every command (a profile named with --profile or
+// E2E_PROFILE beats the environment). They are never taken as flags, so they stay out of shell
 // history. The token is checked against the API before anything is saved.
 async function saveKeyAndToken(
   runtime: CliRuntime,
@@ -177,7 +178,9 @@ async function saveKeyAndToken(
   canPrompt: boolean
 ): Promise<string> {
   const config = await runtime.store.read();
-  const chosenAlias = normalizeAlias(requestedAlias);
+  const chosenAlias = normalizeAlias(
+    chosenProfileName(requestedAlias, process.env)
+  );
   const alias = chosenAlias ?? config.default ?? 'default';
   const saved = findProfile(config, alias);
   const fallback = pickKeyAndToken(
@@ -230,7 +233,7 @@ function normalizeAlias(value: string | undefined): string | undefined {
     code: 'INVALID_ALIAS',
     exitCode: EXIT_CODES.usage,
     suggestion:
-      'Pass a profile name such as work with --alias, or leave it out.'
+      'Pass a profile name such as work with --profile, or leave it out.'
   });
 }
 

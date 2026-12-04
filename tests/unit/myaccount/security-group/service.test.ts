@@ -119,10 +119,10 @@ describe('SecurityGroupService', () => {
     const { listSecurityGroups, receivedCredentials, service } =
       createServiceFixture();
 
-    const result = await service.listSecurityGroups({ alias: 'prod' });
+    const result = await service.listSecurityGroups({ profile: 'prod' });
 
     expect(receivedCredentials()).toMatchObject({
-      alias: 'prod',
+      profile: 'prod',
       location: 'Delhi',
       project_id: '98765'
     });
@@ -139,7 +139,7 @@ describe('SecurityGroupService', () => {
   it('gets one security group through the detail path', async () => {
     const { getSecurityGroup, service } = createServiceFixture();
 
-    const result = await service.getSecurityGroup('57358', { alias: 'prod' });
+    const result = await service.getSecurityGroup('57358', { profile: 'prod' });
 
     expect(getSecurityGroup).toHaveBeenCalledWith(57358);
     expect(result).toEqual({
@@ -153,7 +153,7 @@ describe('SecurityGroupService', () => {
       createServiceFixture();
 
     const result = await service.createSecurityGroup({
-      alias: 'prod',
+      profile: 'prod',
       default: true,
       name: 'web-sg',
       rulesFile: '/tmp/rules.json'
@@ -196,7 +196,7 @@ describe('SecurityGroupService', () => {
     });
 
     const result = await service.createSecurityGroup({
-      alias: 'prod',
+      profile: 'prod',
       name: 'stdin-sg',
       rulesFile: '-'
     });
@@ -236,7 +236,7 @@ describe('SecurityGroupService', () => {
 
     await expect(
       noMatches.service.createSecurityGroup({
-        alias: 'prod',
+        profile: 'prod',
         name: 'missing-id-sg',
         rulesFile: '/tmp/rules.json'
       })
@@ -262,7 +262,7 @@ describe('SecurityGroupService', () => {
 
     await expect(
       duplicateMatches.service.createSecurityGroup({
-        alias: 'prod',
+        profile: 'prod',
         name: 'duplicate-sg',
         rulesFile: '/tmp/rules.json'
       })
@@ -285,7 +285,7 @@ describe('SecurityGroupService', () => {
     });
 
     const result = await service.createSecurityGroup({
-      alias: 'prod',
+      profile: 'prod',
       name: 'api-sg',
       rulesFile: '/tmp/rules.json'
     });
@@ -315,7 +315,7 @@ describe('SecurityGroupService', () => {
     } = createServiceFixture();
 
     const result = await service.updateSecurityGroup('57358', {
-      alias: 'prod',
+      profile: 'prod',
       name: 'web-sg',
       rulesFile: '-'
     });
@@ -344,7 +344,7 @@ describe('SecurityGroupService', () => {
       createServiceFixture();
 
     const result = await service.updateSecurityGroup('57358', {
-      alias: 'prod',
+      profile: 'prod',
       description: 'edge ingress',
       name: 'edge-sg',
       rulesFile: '/tmp/rules.json'
@@ -373,7 +373,7 @@ describe('SecurityGroupService', () => {
       createServiceFixture();
 
     await service.updateSecurityGroup('57358', {
-      alias: 'prod',
+      profile: 'prod',
       description: '   ',
       name: 'blank-desc-sg',
       rulesFile: '/tmp/rules.json'
@@ -397,7 +397,7 @@ describe('SecurityGroupService', () => {
     });
 
     const result = await service.updateSecurityGroup('57358', {
-      alias: 'prod',
+      profile: 'prod',
       name: 'web-sg',
       rulesFile: '/tmp/rules.json'
     });
@@ -418,7 +418,7 @@ describe('SecurityGroupService', () => {
 
     await expect(
       service.createSecurityGroup({
-        alias: 'prod',
+        profile: 'prod',
         name: 'web-sg',
         rulesFile: '/tmp/bad-rules.json'
       })
@@ -441,7 +441,7 @@ describe('SecurityGroupService', () => {
 
     await expect(
       service.updateSecurityGroup('57358', {
-        alias: 'prod',
+        profile: 'prod',
         name: 'web-sg',
         rulesFile: '/tmp/bad-rules.json'
       })
@@ -463,7 +463,7 @@ describe('SecurityGroupService', () => {
 
     await expect(
       service.createSecurityGroup({
-        alias: 'prod',
+        profile: 'prod',
         name: 'web-sg',
         rulesFile: '   '
       })
@@ -484,7 +484,7 @@ describe('SecurityGroupService', () => {
 
     await expect(
       service.createSecurityGroup({
-        alias: 'prod',
+        profile: 'prod',
         name: 'web-sg',
         rulesFile: '/tmp/empty-rules.json'
       })
@@ -507,7 +507,7 @@ describe('SecurityGroupService', () => {
 
     await expect(
       service.createSecurityGroup({
-        alias: 'prod',
+        profile: 'prod',
         name: 'web-sg',
         rulesFile: '/tmp/object-rules.json'
       })
@@ -526,7 +526,7 @@ describe('SecurityGroupService', () => {
 
     await expect(
       service.createSecurityGroup({
-        alias: 'prod',
+        profile: 'prod',
         name: 'web-sg',
         rulesFile: '/tmp/null-rule.json'
       })
@@ -544,7 +544,7 @@ describe('SecurityGroupService', () => {
 
     await expect(
       fileFixture.service.createSecurityGroup({
-        alias: 'prod',
+        profile: 'prod',
         name: 'web-sg',
         rulesFile: '/tmp/missing-rules.json'
       })
@@ -559,7 +559,7 @@ describe('SecurityGroupService', () => {
 
     await expect(
       stdinFixture.service.createSecurityGroup({
-        alias: 'prod',
+        profile: 'prod',
         name: 'stdin-sg',
         rulesFile: '-'
       })
@@ -575,7 +575,7 @@ describe('SecurityGroupService', () => {
 
     await expect(
       service.getSecurityGroup('web-sg', {
-        alias: 'prod'
+        profile: 'prod'
       })
     ).rejects.toMatchObject({
       code: 'INVALID_SECURITY_GROUP_ID',
@@ -592,7 +592,7 @@ describe('SecurityGroupService', () => {
 
     await expect(
       service.updateSecurityGroup('web-sg', {
-        alias: 'prod',
+        profile: 'prod',
         name: 'web-sg',
         rulesFile: '/tmp/rules.json'
       })
@@ -611,7 +611,7 @@ describe('SecurityGroupService', () => {
 
     await expect(
       service.deleteSecurityGroup('9007199254740992', {
-        alias: 'prod',
+        profile: 'prod',
         force: true
       })
     ).rejects.toMatchObject({
@@ -626,7 +626,7 @@ describe('SecurityGroupService', () => {
     const { deleteSecurityGroup, service } = createServiceFixture();
 
     const result = await service.deleteSecurityGroup('57358', {
-      alias: 'prod',
+      profile: 'prod',
       force: true
     });
 
@@ -688,11 +688,11 @@ describe('SecurityGroupService', () => {
     });
 
     const getResult = await service.getSecurityGroup('57358', {
-      alias: 'prod'
+      profile: 'prod'
     });
-    const listResult = await service.listSecurityGroups({ alias: 'prod' });
+    const listResult = await service.listSecurityGroups({ profile: 'prod' });
     const deleteResult = await service.deleteSecurityGroup('57358', {
-      alias: 'prod',
+      profile: 'prod',
       force: true
     });
 
@@ -738,7 +738,7 @@ describe('SecurityGroupService', () => {
     });
 
     const result = await service.deleteSecurityGroup('57358', {
-      alias: 'prod'
+      profile: 'prod'
     });
 
     expect(confirm).toHaveBeenCalledWith(
@@ -762,7 +762,7 @@ describe('SecurityGroupService', () => {
 
     await expect(
       service.deleteSecurityGroup('57358', {
-        alias: 'prod'
+        profile: 'prod'
       })
     ).rejects.toMatchObject({
       code: 'CONFIRMATION_REQUIRED',

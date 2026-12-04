@@ -335,11 +335,11 @@ describe('NodeService', () => {
     const { powerOffNode, powerOnNode, receivedCredentials, service } =
       createServiceFixture();
 
-    const powerOn = await service.powerOnNode('101', { alias: 'prod' });
-    const powerOff = await service.powerOffNode('101', { alias: 'prod' });
+    const powerOn = await service.powerOnNode('101', { profile: 'prod' });
+    const powerOff = await service.powerOffNode('101', { profile: 'prod' });
 
     expect(receivedCredentials()).toMatchObject({
-      alias: 'prod',
+      profile: 'prod',
       location: 'Delhi',
       project_id: '98765'
     });
@@ -378,7 +378,7 @@ describe('NodeService', () => {
       isInteractive: true
     });
 
-    const result = await service.detachPublicIp('101', { alias: 'prod' });
+    const result = await service.detachPublicIp('101', { profile: 'prod' });
 
     expect(getNode).toHaveBeenCalledWith('101');
     expect(confirm).toHaveBeenCalledWith(
@@ -413,7 +413,7 @@ describe('NodeService', () => {
 
     await expect(
       service.detachPublicIp('101', {
-        alias: 'prod',
+        profile: 'prod',
         force: true
       })
     ).rejects.toThrow('This node does not have a current public IP to detach.');
@@ -435,7 +435,7 @@ describe('NodeService', () => {
 
     await expect(
       service.detachPublicIp('101', {
-        alias: 'prod',
+        profile: 'prod',
         force: true
       })
     ).rejects.toThrow(
@@ -453,7 +453,7 @@ describe('NodeService', () => {
 
     await expect(
       service.detachPublicIp('101', {
-        alias: 'prod'
+        profile: 'prod'
       })
     ).rejects.toThrow(
       'Detaching a node public IP requires confirmation in an interactive terminal.'
@@ -467,7 +467,7 @@ describe('NodeService', () => {
     const { saveNodeImage, service } = createServiceFixture();
 
     const result = await service.saveNodeImage('101', {
-      alias: 'prod',
+      profile: 'prod',
       name: 'node-a-image'
     });
 
@@ -491,7 +491,7 @@ describe('NodeService', () => {
     });
 
     const result = await service.upgradeNode('101', {
-      alias: 'prod',
+      profile: 'prod',
       image: 'Ubuntu-24.04-Distro',
       plan: 'C3-4vCPU-8RAM-100DISK-C3.8GB-Ubuntu-24.04-Delhi'
     });
@@ -530,7 +530,7 @@ describe('NodeService', () => {
     });
 
     const result = await service.upgradeNode('101', {
-      alias: 'prod',
+      profile: 'prod',
       image: 'Ubuntu-24.04-Distro',
       plan: 'C3-4vCPU-8RAM-100DISK-C3.8GB-Ubuntu-24.04-Delhi'
     });
@@ -553,13 +553,13 @@ describe('NodeService', () => {
     const { attachNodeVpc, detachNodeVpc, service } = createServiceFixture();
 
     const attachResult = await service.attachVpc('101', {
-      alias: 'prod',
+      profile: 'prod',
       privateIp: '10.0.0.25',
       subnetId: '991',
       vpcId: '23082'
     });
     const detachResult = await service.detachVpc('101', {
-      alias: 'prod',
+      profile: 'prod',
       privateIp: '10.0.0.25',
       subnetId: '991',
       vpcId: '23082'
@@ -596,11 +596,11 @@ describe('NodeService', () => {
       createServiceFixture();
 
     const attachResult = await service.attachVolume('101', {
-      alias: 'prod',
+      profile: 'prod',
       volumeId: '8801'
     });
     const detachResult = await service.detachVolume('101', {
-      alias: 'prod',
+      profile: 'prod',
       volumeId: '8801'
     });
 
@@ -637,11 +637,11 @@ describe('NodeService', () => {
     } = createServiceFixture();
 
     const attachResult = await service.attachSecurityGroups('101', {
-      alias: 'prod',
+      profile: 'prod',
       securityGroupIds: ['44', '45', '44']
     });
     const detachResult = await service.detachSecurityGroups('101', {
-      alias: 'prod',
+      profile: 'prod',
       securityGroupIds: ['45']
     });
 
@@ -686,7 +686,7 @@ describe('NodeService', () => {
 
     await expect(
       service.detachSecurityGroups('101', {
-        alias: 'prod',
+        profile: 'prod',
         securityGroupIds: ['45']
       })
     ).rejects.toMatchObject({
@@ -702,7 +702,7 @@ describe('NodeService', () => {
     const { attachSshKeys, listSshKeys, service } = createServiceFixture();
 
     const result = await service.attachSshKeys('101', {
-      alias: 'prod',
+      profile: 'prod',
       sshKeyIds: ['12', '13', '12']
     });
 
@@ -744,7 +744,7 @@ describe('NodeService', () => {
 
     await expect(
       service.attachSshKeys('101', {
-        alias: 'prod',
+        profile: 'prod',
         sshKeyIds: ['12', '99']
       })
     ).rejects.toMatchObject({
@@ -767,7 +767,7 @@ describe('NodeService', () => {
     } = createServiceFixture();
 
     await service.createNode({
-      alias: 'prod',
+      profile: 'prod',
       image: 'Ubuntu-24.04-Distro',
       name: 'demo-node',
       plan: 'plan-123',
@@ -803,7 +803,7 @@ describe('NodeService', () => {
     const { createNode, service } = createServiceFixture();
 
     await service.createNode({
-      alias: 'prod',
+      profile: 'prod',
       disk: '150',
       image: 'Ubuntu-24.04-Distro',
       name: 'demo-node',
@@ -833,7 +833,7 @@ describe('NodeService', () => {
 
     await expect(
       service.createNode({
-        alias: 'prod',
+        profile: 'prod',
         image: 'Ubuntu-24.04-Distro',
         name: 'demo-node',
         plan: 'E1-2vCPU-6RAM-0DISK-E1.6GB-Ubuntu-24.04-Delhi'
@@ -851,7 +851,7 @@ describe('NodeService', () => {
 
     await expect(
       service.createNode({
-        alias: 'prod',
+        profile: 'prod',
         disk: '150',
         image: 'Ubuntu-24.04-Distro',
         name: 'demo-node',
@@ -871,7 +871,7 @@ describe('NodeService', () => {
 
     await expect(
       service.createNode({
-        alias: 'prod',
+        profile: 'prod',
         image: 'Ubuntu-24.04-Distro',
         name: 'demo-node',
         plan: 'plan-123',
@@ -898,7 +898,7 @@ describe('NodeService', () => {
 
     await expect(
       service.createNode({
-        alias: 'prod',
+        profile: 'prod',
         image: '   ',
         name: 'demo-node',
         plan: 'plan-123',
@@ -927,7 +927,7 @@ describe('NodeService', () => {
 
     await expect(
       service.createNode({
-        alias: 'prod',
+        profile: 'prod',
         disk: '0',
         image: 'Ubuntu-24.04-Distro',
         name: 'demo-node',
@@ -950,7 +950,7 @@ describe('NodeService', () => {
 
     await expect(
       service.createNode({
-        alias: 'prod',
+        profile: 'prod',
         disk: '175',
         image: 'Ubuntu-24.04-Distro',
         name: 'demo-node',
@@ -969,7 +969,7 @@ describe('NodeService', () => {
 
     await expect(
       service.createNode({
-        alias: 'prod',
+        profile: 'prod',
         disk: '130',
         image: 'Ubuntu-24.04-Distro',
         name: 'demo-node',
@@ -987,7 +987,7 @@ describe('NodeService', () => {
     const { createNode, service } = createServiceFixture();
 
     const result = await service.createNode({
-      alias: 'prod',
+      profile: 'prod',
       billingType: 'committed',
       committedPlanId: '2711',
       image: 'Ubuntu-24.04-Distro',
@@ -1025,7 +1025,7 @@ describe('NodeService', () => {
     });
 
     const result = await service.deleteNode('101', {
-      alias: 'prod',
+      profile: 'prod',
       force: true
     });
 
@@ -1045,7 +1045,7 @@ describe('NodeService', () => {
     });
 
     const result = await service.deleteNode('101', {
-      alias: 'prod',
+      profile: 'prod',
       force: true,
       reservePublicIp: true
     });
@@ -1069,7 +1069,7 @@ describe('NodeService', () => {
     });
 
     const result = await service.deleteNode('101', {
-      alias: 'prod',
+      profile: 'prod',
       reservePublicIp: true
     });
 
@@ -1088,7 +1088,7 @@ describe('NodeService', () => {
     });
 
     await expect(
-      service.deleteNode('101', { alias: 'prod' })
+      service.deleteNode('101', { profile: 'prod' })
     ).rejects.toMatchObject({
       code: 'CONFIRMATION_REQUIRED',
       message:
@@ -1105,7 +1105,7 @@ describe('NodeService', () => {
 
     await expect(
       service.upgradeNode('101', {
-        alias: 'prod',
+        profile: 'prod',
         image: 'Ubuntu-24.04-Distro',
         plan: 'C3-4vCPU-8RAM-100DISK-C3.8GB-Ubuntu-24.04-Delhi'
       })
@@ -1151,7 +1151,7 @@ describe('NodeService', () => {
     const { createNode, service } = createServiceFixture();
 
     await service.createNode({
-      alias: 'prod',
+      profile: 'prod',
       image: 'Ubuntu-24.04-Distro',
       name: 'image-node',
       plan: 'plan-123',
@@ -1181,7 +1181,7 @@ describe('NodeService', () => {
 
     await expect(
       service.createNode({
-        alias: 'prod',
+        profile: 'prod',
         name: 'demo-node',
         plan: 'plan-123'
       })
@@ -1245,7 +1245,7 @@ describe('NodeService', () => {
     ]);
 
     const result = await service.listCatalogPlans({
-      alias: 'prod',
+      profile: 'prod',
       billingType: 'all',
       category: 'Ubuntu',
       displayCategory: 'Linux Virtual Node',

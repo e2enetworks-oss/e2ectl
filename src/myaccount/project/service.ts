@@ -10,7 +10,7 @@ import type { ProjectSummary } from './types.js';
 import { normalizeRequiredString } from '../../core/normalize.js';
 
 export interface ProjectContextOptions {
-  alias?: string;
+  profile?: string;
 }
 
 export interface ProjectItem {
@@ -22,12 +22,12 @@ export interface ProjectItem {
 }
 
 export interface ProjectCreateOptions {
-  alias?: string;
+  profile?: string;
   name: string;
 }
 
 export interface ProjectStarOptions {
-  alias?: string;
+  profile?: string;
 }
 
 export interface ProjectListCommandResult {

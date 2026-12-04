@@ -182,7 +182,7 @@ describe('e2ectl configure in a terminal', () => {
 
   it('keeps the saved key and token when Enter is pressed', async () => {
     const { config, validate } = await configure(
-      ['configure', '--alias', 'work'],
+      ['configure', '--profile', 'work'],
       {
         answers: ['2', '', 'Delhi'],
         savedProfile: true,
@@ -198,7 +198,7 @@ describe('e2ectl configure in a terminal', () => {
   });
 
   it('says whether Enter keeps the saved key or uses the environment', async () => {
-    const saved = await configure(['configure', '--alias', 'work'], {
+    const saved = await configure(['configure', '--profile', 'work'], {
       answers: ['2', '', 'Delhi'],
       savedProfile: true,
       secrets: ['', '']
@@ -296,7 +296,7 @@ describe('e2ectl configure without a terminal', () => {
     expect(config.profiles.default?.tir).toBeUndefined();
   });
 
-  it('keeps the saved key of a profile named with --alias over the environment', async () => {
+  it('keeps the saved key of a profile named with --profile over the environment', async () => {
     const flags = [
       '--myaccount-project-id',
       '46',
@@ -304,9 +304,12 @@ describe('e2ectl configure without a terminal', () => {
       'Delhi'
     ];
 
-    const named = await configure(['configure', '--alias', 'work', ...flags], {
-      savedProfile: true
-    });
+    const named = await configure(
+      ['configure', '--profile', 'work', ...flags],
+      {
+        savedProfile: true
+      }
+    );
     const unnamed = await configure(['configure', ...flags], {
       savedProfile: true
     });
@@ -315,12 +318,30 @@ describe('e2ectl configure without a terminal', () => {
     expect(unnamed.config.profiles.work?.api_key).toBe('env-key');
   });
 
+  it('saves into the E2E_PROFILE profile and keeps its key over the environment', async () => {
+    vi.stubEnv('E2E_PROFILE', 'work');
+
+    const { config } = await configure(
+      [
+        'configure',
+        '--myaccount-project-id',
+        '46',
+        '--myaccount-location',
+        'Delhi'
+      ],
+      { savedProfile: true }
+    );
+
+    expect(config.profiles.work?.api_key).toBe('saved-key');
+    expect(config.profiles.work?.myaccount?.project_id).toBe('46');
+  });
+
   it.each(['', '  ', '__proto__', 'constructor'])(
     'refuses the profile name "%s"',
     async (alias) => {
       const error = await configureError([
         'configure',
-        '--alias',
+        '--profile',
         alias,
         '--platform',
         'tir'

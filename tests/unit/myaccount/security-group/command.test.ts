@@ -176,7 +176,7 @@ describe('security-group commands', () => {
     }
   }
 
-  it('lists security groups in deterministic json mode using alias defaults', async () => {
+  it('lists security groups in deterministic json mode using profile defaults', async () => {
     const { receivedCredentials, runtime, stdout } = createRuntimeFixture();
     await seedProfile(runtime);
     const program = createProgram(runtime);
@@ -188,12 +188,12 @@ describe('security-group commands', () => {
       'myaccount',
       'security-group',
       'list',
-      '--alias',
+      '--profile',
       'prod'
     ]);
 
     expect(receivedCredentials()).toMatchObject({
-      alias: 'prod',
+      profile: 'prod',
       location: 'Delhi',
       project_id: '12345'
     });
@@ -225,7 +225,7 @@ describe('security-group commands', () => {
       'myaccount',
       'security-group',
       'list',
-      '--alias',
+      '--profile',
       'prod'
     ]);
 
@@ -247,7 +247,7 @@ describe('security-group commands', () => {
       'myaccount',
       'security-group',
       'create',
-      '--alias',
+      '--profile',
       'prod',
       '--name',
       'web-sg',
@@ -291,7 +291,7 @@ describe('security-group commands', () => {
       'myaccount',
       'security-group',
       'create',
-      '--alias',
+      '--profile',
       'prod',
       '--name',
       'web-sg',
@@ -322,7 +322,7 @@ describe('security-group commands', () => {
       'security-group',
       'get',
       '57358',
-      '--alias',
+      '--profile',
       'prod'
     ]);
 
@@ -353,7 +353,7 @@ describe('security-group commands', () => {
       'security-group',
       'get',
       '57358',
-      '--alias',
+      '--profile',
       'prod'
     ]);
 
@@ -377,7 +377,7 @@ describe('security-group commands', () => {
       'security-group',
       'update',
       '57358',
-      '--alias',
+      '--profile',
       'prod',
       '--name',
       'web-sg',
@@ -419,7 +419,7 @@ describe('security-group commands', () => {
       'security-group',
       'update',
       '57358',
-      '--alias',
+      '--profile',
       'prod',
       '--name',
       'web-sg',
@@ -447,7 +447,7 @@ describe('security-group commands', () => {
       'security-group',
       'delete',
       '57358',
-      '--alias',
+      '--profile',
       'prod',
       '--force'
     ]);
@@ -477,7 +477,7 @@ describe('security-group commands', () => {
       'security-group',
       'delete',
       '57358',
-      '--alias',
+      '--profile',
       'prod',
       '--force'
     ]);
@@ -501,7 +501,7 @@ describe('security-group commands', () => {
       'security-group',
       'delete',
       '57358',
-      '--alias',
+      '--profile',
       'prod'
     ]);
 

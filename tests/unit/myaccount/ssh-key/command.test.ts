@@ -145,7 +145,7 @@ describe('ssh-key commands', () => {
     }
   }
 
-  it('lists SSH keys in deterministic json mode using alias defaults', async () => {
+  it('lists SSH keys in deterministic json mode using profile defaults', async () => {
     const { receivedCredentials, runtime, stdout } = createRuntimeFixture();
     await seedProfile(runtime);
     const program = createProgram(runtime);
@@ -157,12 +157,12 @@ describe('ssh-key commands', () => {
       'myaccount',
       'ssh-key',
       'list',
-      '--alias',
+      '--profile',
       'prod'
     ]);
 
     expect(receivedCredentials()).toMatchObject({
-      alias: 'prod',
+      profile: 'prod',
       location: 'Delhi',
       project_id: '12345'
     });
@@ -196,7 +196,7 @@ describe('ssh-key commands', () => {
       'myaccount',
       'ssh-key',
       'list',
-      '--alias',
+      '--profile',
       'prod'
     ]);
 
@@ -224,7 +224,7 @@ describe('ssh-key commands', () => {
       'myaccount',
       'ssh-key',
       'create',
-      '--alias',
+      '--profile',
       'prod',
       '--label',
       'demo',
@@ -272,7 +272,7 @@ describe('ssh-key commands', () => {
       'myaccount',
       'ssh-key',
       'create',
-      '--alias',
+      '--profile',
       'prod',
       '--label',
       'demo',
@@ -301,7 +301,7 @@ describe('ssh-key commands', () => {
       'myaccount',
       'ssh-key',
       'create',
-      '--alias',
+      '--profile',
       'prod',
       '--label',
       'other',
@@ -328,7 +328,7 @@ describe('ssh-key commands', () => {
       'ssh-key',
       'get',
       '15398',
-      '--alias',
+      '--profile',
       'prod'
     ]);
 
@@ -362,7 +362,7 @@ describe('ssh-key commands', () => {
       'ssh-key',
       'get',
       '15398',
-      '--alias',
+      '--profile',
       'prod'
     ]);
 
@@ -385,7 +385,7 @@ describe('ssh-key commands', () => {
       'ssh-key',
       'delete',
       '15398',
-      '--alias',
+      '--profile',
       'prod',
       '--force'
     ]);
@@ -413,7 +413,7 @@ describe('ssh-key commands', () => {
       'ssh-key',
       'delete',
       '15398',
-      '--alias',
+      '--profile',
       'prod',
       '--force'
     ]);
@@ -437,7 +437,7 @@ describe('ssh-key commands', () => {
       'ssh-key',
       'delete',
       '15398',
-      '--alias',
+      '--profile',
       'prod'
     ]);
 

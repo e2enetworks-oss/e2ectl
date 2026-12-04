@@ -102,23 +102,23 @@ describe('MyAccount value order', () => {
 describe('key and token order', () => {
   const env = { E2E_API_KEY: 'key-env', E2E_AUTH_TOKEN: 'token-env' };
 
-  it('uses the --alias profile key and token over the environment', () => {
+  it('uses the --profile profile key and token over the environment', () => {
     const result = resolveCredentials({
-      alias: 'work',
+      profile: 'work',
       config: twoProfileConfig(),
       env: { ...env, E2E_PROJECT_ID: '201', E2E_LOCATION: 'Chennai' }
     });
 
     expect(result).toMatchObject({
-      alias: 'work',
+      profile: 'work',
       api_key: 'key-work',
       auth_token: 'token-work'
     });
   });
 
-  it('still lets the project and location environment variables beat the --alias profile', () => {
+  it('still lets the project and location environment variables beat the --profile profile', () => {
     const result = resolveCredentials({
-      alias: 'work',
+      profile: 'work',
       config: twoProfileConfig(),
       env: { E2E_PROJECT_ID: '201', E2E_LOCATION: 'Chennai' }
     });
@@ -127,11 +127,11 @@ describe('key and token order', () => {
     expect(result.location).toBe('Chennai');
   });
 
-  it('uses the environment key and token over the default profile when no --alias is given', () => {
+  it('uses the environment key and token over the default profile when no --profile is given', () => {
     const result = resolveCredentials({ config: twoProfileConfig(), env });
 
     expect(result).toMatchObject({
-      alias: 'home',
+      profile: 'home',
       api_key: 'key-env',
       auth_token: 'token-env',
       project_id: '300'
@@ -147,9 +147,52 @@ describe('key and token order', () => {
     });
   });
 
-  it('uses the --alias profile key and token for TIR too', () => {
+  it('uses the E2E_PROFILE profile, and its key and token beat the environment', () => {
+    const result = resolveCredentials({
+      config: twoProfileConfig(),
+      env: { ...env, E2E_PROFILE: 'work' }
+    });
+
+    expect(result).toMatchObject({
+      profile: 'work',
+      api_key: 'key-work',
+      auth_token: 'token-work'
+    });
+  });
+
+  it('lets --profile beat E2E_PROFILE', () => {
+    const result = resolveCredentials({
+      profile: 'home',
+      config: twoProfileConfig(),
+      env: { E2E_PROFILE: 'work' }
+    });
+
+    expect(result).toMatchObject({ profile: 'home', api_key: 'key-home' });
+  });
+
+  it('treats a blank E2E_PROFILE as unset', () => {
+    const result = resolveCredentials({
+      config: twoProfileConfig(),
+      env: { E2E_PROFILE: '  ' }
+    });
+
+    expect(result.profile).toBe('home');
+  });
+
+  it('fails when E2E_PROFILE names a profile that does not exist', () => {
+    const error = captureCliError(() =>
+      resolveCredentials({
+        config: twoProfileConfig(),
+        env: { ...env, E2E_PROFILE: 'missing' }
+      })
+    );
+
+    expect(error.code).toBe('PROFILE_NOT_FOUND');
+  });
+
+  it('uses the --profile profile key and token for TIR too', () => {
     const result = resolveTirCredentials(
-      { alias: 'work', config: twoProfileConfig(), env },
+      { profile: 'work', config: twoProfileConfig(), env },
       'auth'
     );
 
@@ -289,7 +332,7 @@ describe('TIR value order', () => {
     );
 
     expect(result).toEqual({
-      alias: 'home',
+      profile: 'home',
       api_key: 'key-home',
       auth_token: 'token-home'
     });

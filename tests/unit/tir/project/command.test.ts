@@ -152,7 +152,7 @@ describe('tir configure', () => {
       'tir',
       'configure',
       ...flags,
-      '--alias',
+      '--profile',
       'work'
     ]);
 

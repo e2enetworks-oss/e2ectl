@@ -12,7 +12,7 @@ export interface TirProjectItem {
 
 export interface TirProjectContextOptions {
   accountId?: string;
-  alias?: string;
+  profile?: string;
 }
 
 export interface TirProjectListCommandResult {

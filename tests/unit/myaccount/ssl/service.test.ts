@@ -33,7 +33,7 @@ describe('SslService', () => {
       store
     });
 
-    const result = await service.listCertificates({ alias: 'prod' });
+    const result = await service.listCertificates({ profile: 'prod' });
 
     expect(result).toEqual({
       action: 'list',

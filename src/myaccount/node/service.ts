@@ -62,7 +62,7 @@ import {
 } from '../../core/normalize.js';
 
 export interface NodeContextOptions {
-  alias?: string;
+  profile?: string;
   location?: string;
   projectId?: string;
 }

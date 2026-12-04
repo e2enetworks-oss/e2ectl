@@ -188,7 +188,7 @@ export function renderProductFiles(names) {
   const directory = `src/${platform}/${product}`;
   const pathConstant = `${product.toUpperCase().replaceAll('-', '_')}_PATH`;
   const contextOptions = `export interface ${baseName}ContextOptions {
-  alias?: string;${contextFields.map((field) => `\n  ${field}?: string;`).join('')}
+  profile?: string;${contextFields.map((field) => `\n  ${field}?: string;`).join('')}
 }`;
 
   return {

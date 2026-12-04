@@ -94,10 +94,10 @@ describe('ProjectService', () => {
       })
     );
 
-    const result = await service.listProjects({ alias: 'prod' });
+    const result = await service.listProjects({ profile: 'prod' });
 
     expect(receivedCredentials()).toEqual({
-      alias: 'prod',
+      profile: 'prod',
       api_key: 'api-key',
       auth_token: 'auth-token',
       location: 'Delhi',
@@ -134,13 +134,13 @@ describe('ProjectService', () => {
       );
 
     const result = await service.createProject({
-      alias: 'prod',
+      profile: 'prod',
       name: 'new-project'
     });
 
     expect(createProject).toHaveBeenCalledWith({ name: 'new-project' });
     expect(receivedCredentials()).toMatchObject({
-      alias: 'prod',
+      profile: 'prod',
       api_key: 'api-key',
       auth_token: 'auth-token'
     });
@@ -156,7 +156,7 @@ describe('ProjectService', () => {
       createConfig({ defaultLocation: 'Delhi', defaultProjectId: '98765' })
     );
 
-    const result = await service.starProject('98765', { alias: 'prod' });
+    const result = await service.starProject('98765', { profile: 'prod' });
 
     expect(starUnstarProject).toHaveBeenCalledWith({
       is_starred: true,
@@ -175,7 +175,7 @@ describe('ProjectService', () => {
       createConfig({ defaultLocation: 'Delhi', defaultProjectId: '98765' })
     );
 
-    const result = await service.unstarProject('46430', { alias: 'prod' });
+    const result = await service.unstarProject('46430', { profile: 'prod' });
 
     expect(starUnstarProject).toHaveBeenCalledWith({
       is_starred: false,
@@ -194,9 +194,9 @@ describe('ProjectService', () => {
       createConfig({ defaultLocation: 'Delhi', defaultProjectId: '98765' })
     );
 
-    await expect(service.starProject('abc', { alias: 'prod' })).rejects.toThrow(
-      'Project ID must be numeric.'
-    );
+    await expect(
+      service.starProject('abc', { profile: 'prod' })
+    ).rejects.toThrow('Project ID must be numeric.');
   });
 
   it('rejects an unsafe-large project id for star', async () => {
@@ -205,7 +205,7 @@ describe('ProjectService', () => {
     );
 
     await expect(
-      service.starProject('9007199254740992', { alias: 'prod' })
+      service.starProject('9007199254740992', { profile: 'prod' })
     ).rejects.toThrow('Project ID is too large to represent safely.');
   });
 
@@ -215,7 +215,7 @@ describe('ProjectService', () => {
     );
 
     await expect(
-      service.starProject('99999', { alias: 'prod' })
+      service.starProject('99999', { profile: 'prod' })
     ).rejects.toThrow('Project 99999 was not found.');
   });
 
@@ -228,18 +228,18 @@ describe('ProjectService', () => {
     );
 
     await expect(
-      service.createProject({ alias: 'prod', name: '   ' })
+      service.createProject({ profile: 'prod', name: '   ' })
     ).rejects.toThrow('Name cannot be empty.');
   });
 
-  it('still works when the selected alias has no saved project or location defaults', async () => {
+  it('still works when the selected profile has no saved project or location defaults', async () => {
     const { receivedCredentials, service } =
       createServiceFixture(createConfig());
 
-    const result = await service.listProjects({ alias: 'prod' });
+    const result = await service.listProjects({ profile: 'prod' });
 
     expect(receivedCredentials()).toEqual({
-      alias: 'prod',
+      profile: 'prod',
       api_key: 'api-key',
       auth_token: 'auth-token'
     });

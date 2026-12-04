@@ -14,6 +14,8 @@ MyAccount commands (`e2ectl myaccount ...`) manage compute nodes, databases, loa
   `e2ectl myaccount configure` once per profile to choose them again.
 - `config set-context` is gone; use `e2ectl myaccount configure` or `e2ectl tir configure`.
 - `config list --json` shows each profile's context under `myaccount` and `tir`.
+- `--alias <name>` is now `--profile <name>` on every command. `E2E_PROFILE` picks a saved
+  profile when `--profile` is not given.
 
 ## Requirements
 

@@ -27,7 +27,7 @@ export type VpcCidrSource = 'custom' | 'e2e';
 export type VpcPostCommitBehavior = 'auto-renew' | 'hourly';
 
 export interface VpcContextOptions {
-  alias?: string;
+  profile?: string;
   location?: string;
   projectId?: string;
 }

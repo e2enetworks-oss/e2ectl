@@ -86,7 +86,7 @@ describe('runCli', () => {
       'Error: Unknown command "node".\n\nNext step: Commands now start with the platform name. Did you mean "e2ectl myaccount node list"?\n'
     ],
     [
-      ['node', 'get', '123', '--alias', 'prod', '--json'],
+      ['node', 'get', '123', '--profile', 'prod', '--json'],
       'Error: Unknown command "node".\n\nNext step: Commands now start with the platform name. Did you mean "e2ectl myaccount node get"?\n'
     ],
     [
@@ -106,7 +106,7 @@ describe('runCli', () => {
       'Error: Unknown command "lst".\n\nNext step: Did you mean "e2ectl myaccount node list"? Run e2ectl myaccount node --help to see the commands.\n'
     ],
     [
-      ['myaccount', 'nod', 'list', '--alias', 'prod'],
+      ['myaccount', 'nod', 'list', '--profile', 'prod'],
       'Error: Unknown command "nod".\n\nNext step: Did you mean "e2ectl myaccount node"? Run e2ectl myaccount --help to see the commands.\n'
     ],
     [
@@ -114,7 +114,7 @@ describe('runCli', () => {
       'Error: Unknown command "nod".\n\nNext step: Did you mean "e2ectl myaccount node"? Run e2ectl myaccount --help to see the commands.\n'
     ],
     [
-      ['nod', 'list', '--alias', 'prod'],
+      ['nod', 'list', '--profile', 'prod'],
       'Error: Unknown command "nod".\n\nNext step: Commands now start with the platform name. Did you mean "e2ectl myaccount node list"?\n'
     ],
     [
@@ -134,7 +134,7 @@ describe('runCli', () => {
       'Error: Unknown command "node".\n\nNext step: Commands now start with the platform name. Did you mean "e2ectl myaccount node"?\n'
     ],
     [
-      ['xyz', '--alias', 'prod'],
+      ['xyz', '--profile', 'prod'],
       'Error: Unknown command "xyz".\n\nNext step: Run e2ectl --help to see the commands.\n'
     ]
   ])('names an unknown command in %j', async (args, expected) => {

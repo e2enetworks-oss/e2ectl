@@ -56,7 +56,7 @@ If setup fails, start with [Authentication and import problems](./troubleshootin
 e2ectl config list
 ```
 
-Most project-scoped commands can omit `--alias`, `--project-id`, and `--location` once a default alias and shared default context are saved.
+Most project-scoped commands can omit `--profile`, `--project-id`, and `--location` once a default profile and shared default context are saved.
 
 If you only need account-scoped project commands, see the [project guide](./project.md). Those commands need authentication, but they do not require project or location context.
 
