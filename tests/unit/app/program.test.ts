@@ -161,4 +161,18 @@ describe('createProgram', () => {
     // sample product without failing this test.
     expect(commands).toEqual(expect.arrayContaining(EXPECTED_COMMANDS));
   });
+
+  it('shows --json and --no-input on a nested command help page', () => {
+    const program = createProgram();
+    const nodeList = program.commands
+      .find((command) => command.name() === 'myaccount')
+      ?.commands.find((command) => command.name() === 'node')
+      ?.commands.find((command) => command.name() === 'list');
+
+    const help = nodeList?.helpInformation() ?? '';
+
+    expect(help).toContain('Global Options:');
+    expect(help).toContain('--json');
+    expect(help).toContain('--no-input');
+  });
 });

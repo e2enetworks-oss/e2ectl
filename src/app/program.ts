@@ -41,5 +41,13 @@ export function createProgram(runtime: CliRuntime = createRuntime()): Command {
     program.outputHelp();
   });
 
+  showGlobalOptionsInHelp(program);
   return program;
+}
+
+// --json and --no-input on every help page. addCommand() does not pass help
+// settings down, so each command gets them.
+function showGlobalOptionsInHelp(command: Command): void {
+  command.configureHelp({ showGlobalOptions: true });
+  command.commands.forEach(showGlobalOptionsInHelp);
 }
