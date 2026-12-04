@@ -357,14 +357,7 @@ async function attachPublicIpStep(
   }
 ): Promise<void> {
   await runJsonCommand<DbaasNetworkAttachJson>(
-    [
-      'myaccount',
-      'dbaas',
-      'network',
-      'public-ip',
-      'attach',
-      String(options.dbaasId)
-    ],
+    ['myaccount', 'dbaas', 'public-ip', 'attach', String(options.dbaasId)],
     context.dbaasEnv
   );
 
@@ -383,7 +376,6 @@ async function detachPublicIpStep(
     [
       'myaccount',
       'dbaas',
-      'network',
       'public-ip',
       'detach',
       String(options.dbaasId),
@@ -408,7 +400,6 @@ async function detachVpcStep(
     [
       'myaccount',
       'dbaas',
-      'network',
       'vpc',
       'detach',
       String(options.dbaasId),

@@ -228,7 +228,7 @@ describe('dbaas formatter', () => {
   it('renders plans guidance for both engine discovery and template selection', () => {
     const engineOutput = renderDbaasResult(
       {
-        action: 'types',
+        action: 'engine-list',
         filters: {
           type: null
         },
@@ -247,7 +247,7 @@ describe('dbaas formatter', () => {
     );
     const templateOutput = renderDbaasResult(
       {
-        action: 'plans',
+        action: 'plan-list',
         filters: {
           type: 'PostgreSQL',
           version: '16'
@@ -275,7 +275,7 @@ describe('dbaas formatter', () => {
     expect(engineOutput).toContain('Supported DBaaS engine types (1)');
     expect(engineOutput).toContain(
       formatCliCommand(
-        'myaccount dbaas plans --type <database-type> --db-version <version>'
+        'myaccount dbaas plan list --type <database-type> --db-version <version>'
       )
     );
     expect(templateOutput).toContain('Plans for PostgreSQL 16 (1)');
@@ -391,7 +391,7 @@ describe('dbaas formatter', () => {
   it('renders types in json mode', () => {
     const json = renderDbaasResult(
       {
-        action: 'types',
+        action: 'engine-list',
         filters: {
           type: null
         },
@@ -413,7 +413,7 @@ describe('dbaas formatter', () => {
       action: string;
       items: Array<{ software_id: number; engine: string }>;
     };
-    expect(parsed.action).toBe('types');
+    expect(parsed.action).toBe('engine-list');
     expect(parsed.items[0]?.software_id).toBe(401);
     expect(parsed.items[0]?.engine).toBe('Relational');
   });
@@ -421,7 +421,7 @@ describe('dbaas formatter', () => {
   it('renders template plans in json mode', () => {
     const json = renderDbaasResult(
       {
-        action: 'plans',
+        action: 'plan-list',
         filters: {
           type: 'PostgreSQL',
           version: '16'
@@ -450,7 +450,7 @@ describe('dbaas formatter', () => {
       action: string;
       items: Array<{ available: boolean; price_per_hour: null }>;
     };
-    expect(parsed.action).toBe('plans');
+    expect(parsed.action).toBe('plan-list');
     expect(parsed.items[0]?.available).toBe(true);
     expect(parsed.items[0]?.price_per_hour).toBeNull();
   });
@@ -827,7 +827,7 @@ describe('dbaas formatter', () => {
   it('renders empty types output', () => {
     const output = renderDbaasResult(
       {
-        action: 'types',
+        action: 'engine-list',
         filters: {
           type: null
         },
@@ -843,7 +843,7 @@ describe('dbaas formatter', () => {
   it('renders empty template plans output', () => {
     const output = renderDbaasResult(
       {
-        action: 'plans',
+        action: 'plan-list',
         filters: {
           type: 'PostgreSQL',
           version: '16'
@@ -895,7 +895,7 @@ describe('dbaas formatter', () => {
   it('renders plans human output with non-empty committed SKUs', () => {
     const output = renderDbaasResult(
       {
-        action: 'plans',
+        action: 'plan-list',
         filters: { type: 'MySQL', version: '8.0' },
         items: [
           {
@@ -1132,7 +1132,7 @@ describe('dbaas formatter', () => {
   it('renders types output with non-null type filter', () => {
     const output = renderDbaasResult(
       {
-        action: 'types',
+        action: 'engine-list',
         filters: { type: 'MySQL' },
         items: [
           {
@@ -1155,7 +1155,7 @@ describe('dbaas formatter', () => {
     const json = JSON.parse(
       renderDbaasResult(
         {
-          action: 'plans',
+          action: 'plan-list',
           filters: { type: 'MySQL', version: '8.0' },
           items: [
             {
@@ -1196,7 +1196,7 @@ describe('dbaas formatter', () => {
       }>;
     };
 
-    expect(json.action).toBe('plans');
+    expect(json.action).toBe('plan-list');
     expect(json.items[0]?.committed_sku[0]?.committed_sku_id).toBe(101);
     expect(json.items[0]?.committed_sku[0]?.committed_days).toBe(365);
   });

@@ -116,7 +116,7 @@ export interface DbaasGetCommandResult {
 }
 
 export interface DbaasListTypesCommandResult {
-  action: 'types';
+  action: 'engine-list';
   filters: {
     type: SupportedDatabaseType | null;
   };
@@ -125,7 +125,7 @@ export interface DbaasListTypesCommandResult {
 }
 
 export interface DbaasPlansCommandResult {
-  action: 'plans';
+  action: 'plan-list';
   filters: {
     type: SupportedDatabaseType;
     version: string;

@@ -681,7 +681,7 @@ describe('DbaasService', () => {
 
     expect(listPlans).toHaveBeenCalledOnce();
     expect(result).toEqual({
-      action: 'types',
+      action: 'engine-list',
       filters: {
         type: null
       },
@@ -742,7 +742,7 @@ describe('DbaasService', () => {
     });
 
     expect(result).toEqual({
-      action: 'plans',
+      action: 'plan-list',
       filters: {
         type: 'PostgreSQL',
         version: '16'
@@ -799,7 +799,7 @@ describe('DbaasService', () => {
     });
 
     expect(result).toEqual({
-      action: 'types',
+      action: 'engine-list',
       filters: {
         type: 'PostgreSQL'
       },
@@ -1305,25 +1305,6 @@ describe('DbaasService', () => {
     ).rejects.toThrow('Billing type must be one of: hourly, committed.');
   });
 
-  it('rejects --committed-renewal when billing type is not committed', async () => {
-    const { service } = createServiceFixture();
-
-    await expect(
-      service.createDbaas({
-        alias: 'prod',
-        committedRenewal: 'hourly',
-        databaseName: 'appdb',
-        dbVersion: '8.0',
-        name: 'customer-db',
-        password: 'ValidPassword1!A',
-        plan: 'General Purpose Small',
-        type: 'sql'
-      })
-    ).rejects.toThrow(
-      '--committed-renewal can only be used with --billing-type committed.'
-    );
-  });
-
   it('rejects --committed-plan-id when billing type is not committed', async () => {
     const { service } = createServiceFixture();
 
@@ -1343,7 +1324,7 @@ describe('DbaasService', () => {
     );
   });
 
-  it('rejects invalid --committed-renewal values', async () => {
+  it('rejects invalid --post-commit-behavior values', async () => {
     const { service } = createServiceFixture();
 
     await expect(
@@ -1351,7 +1332,7 @@ describe('DbaasService', () => {
         alias: 'prod',
         billingType: 'committed',
         committedPlanId: '999',
-        committedRenewal: 'monthly',
+        postCommitBehavior: 'monthly',
         databaseName: 'appdb',
         dbVersion: '8.0',
         name: 'customer-db',
@@ -1359,10 +1340,10 @@ describe('DbaasService', () => {
         plan: 'General Purpose Small',
         type: 'sql'
       })
-    ).rejects.toThrow('Committed renewal must be auto-renew or hourly.');
+    ).rejects.toThrow('Post-commit behavior must be auto-renew or hourly.');
   });
 
-  it('accepts --committed-renewal hourly and passes it through to the API', async () => {
+  it('accepts --post-commit-behavior hourly and passes it through to the API', async () => {
     const { listPlans, service } = createServiceFixture();
 
     listPlans
@@ -1382,7 +1363,7 @@ describe('DbaasService', () => {
         alias: 'prod',
         billingType: 'committed',
         committedPlanId: '999',
-        committedRenewal: 'hourly',
+        postCommitBehavior: 'hourly',
         databaseName: 'appdb',
         dbVersion: '8.0',
         name: 'customer-db',

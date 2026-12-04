@@ -143,7 +143,7 @@ export function resolveSoftware(
       code: 'DBAAS_VERSION_NOT_FOUND',
       details: [`Available versions: ${versionsSummary}`],
       exitCode: EXIT_CODES.usage,
-      suggestion: `Run ${formatMyAccountCommand(`dbaas types --type ${typeToFlagValue(requestedType)}`)} to inspect valid versions.`
+      suggestion: `Run ${formatMyAccountCommand(`dbaas engine list --type ${typeToFlagValue(requestedType)}`)} to inspect valid versions.`
     }
   );
 }
@@ -161,7 +161,7 @@ export function resolveTemplatePlan(
     throw new CliError(`No DBaaS plan matches "${requestedPlan}".`, {
       code: 'DBAAS_PLAN_NOT_FOUND',
       exitCode: EXIT_CODES.usage,
-      suggestion: `Run ${formatMyAccountCommand('dbaas plans')} with the same --type and --db-version values, then retry with one of the listed plan names.`
+      suggestion: `Run ${formatMyAccountCommand('dbaas plan list')} with the same --type and --db-version values, then retry with one of the listed plan names.`
     });
   }
 
@@ -185,7 +185,7 @@ export function resolveTemplatePlan(
         details,
         exitCode: EXIT_CODES.usage,
         suggestion:
-          'Retry with a more specific plan name after reviewing the output of dbaas plans.'
+          'Retry with a more specific plan name after reviewing the output of dbaas plan list.'
       }
     );
   }
@@ -196,7 +196,7 @@ export function resolveTemplatePlan(
       code: 'DBAAS_PLAN_UNAVAILABLE',
       exitCode: EXIT_CODES.usage,
       suggestion:
-        'Choose a plan row marked Available=yes from dbaas plans, or retry later once inventory returns.'
+        'Choose a plan row marked Available=yes from dbaas plan list, or retry later once inventory returns.'
     }
   );
 }

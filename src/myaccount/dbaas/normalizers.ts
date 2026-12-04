@@ -95,11 +95,11 @@ export function normalizeCommittedRenewal(
     return 'hourly_billing';
   }
 
-  throw new CliError('Committed renewal must be auto-renew or hourly.', {
-    code: 'INVALID_DBAAS_COMMITTED_RENEWAL',
+  throw new CliError('Post-commit behavior must be auto-renew or hourly.', {
+    code: 'INVALID_DBAAS_POST_COMMIT_BEHAVIOR',
     exitCode: EXIT_CODES.usage,
     suggestion:
-      'Pass --committed-renewal auto-renew to renew automatically, or --committed-renewal hourly to switch to hourly billing after the term.'
+      'Pass --post-commit-behavior auto-renew to renew automatically, or --post-commit-behavior hourly to switch to hourly billing after the term.'
   });
 }
 
@@ -237,19 +237,9 @@ export function normalizeDbaasCreateInput(
     options.committedPlanId
   );
 
-  if (options.committedRenewal !== undefined && billingType !== 'committed') {
-    throw new CliError(
-      '--committed-renewal can only be used with --billing-type committed.',
-      {
-        code: 'UNEXPECTED_COMMITTED_RENEWAL',
-        exitCode: EXIT_CODES.usage,
-        suggestion:
-          'Remove --committed-renewal, or add --billing-type committed.'
-      }
-    );
-  }
-
-  const committedRenewal = normalizeCommittedRenewal(options.committedRenewal);
+  const committedRenewal = normalizeCommittedRenewal(
+    options.postCommitBehavior
+  );
   const vpcId =
     options.vpcId === undefined
       ? null

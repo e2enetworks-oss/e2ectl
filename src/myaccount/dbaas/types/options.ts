@@ -20,7 +20,7 @@ export interface DbaasListOptions extends DbaasContextOptions {
 export interface DbaasCreateOptions extends DbaasContextOptions {
   billingType?: string;
   committedPlanId?: string;
-  committedRenewal?: string;
+  postCommitBehavior?: string;
   databaseName: string;
   dbVersion: string;
   name: string;

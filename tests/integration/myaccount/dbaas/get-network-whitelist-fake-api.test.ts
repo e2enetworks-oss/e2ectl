@@ -326,19 +326,11 @@ describe('dbaas get/whitelist against a fake MyAccount API', () => {
   it('attaches and detaches DBaaS public IPs through the expected endpoints', async () => {
     await withDbaasNetworkApi(async ({ env, server }) => {
       const attachPublicIpResult = await runBuiltCli(
-        ['myaccount', 'dbaas', 'network', 'public-ip', 'attach', '7869'],
+        ['myaccount', 'dbaas', 'public-ip', 'attach', '7869'],
         { env }
       );
       const attachPublicIpJsonResult = await runBuiltCli(
-        [
-          '--json',
-          'myaccount',
-          'dbaas',
-          'network',
-          'public-ip',
-          'attach',
-          '7869'
-        ],
+        ['--json', 'myaccount', 'dbaas', 'public-ip', 'attach', '7869'],
         { env }
       );
       const detachPublicIpResult = await runBuiltCli(
@@ -346,7 +338,6 @@ describe('dbaas get/whitelist against a fake MyAccount API', () => {
           '--json',
           'myaccount',
           'dbaas',
-          'network',
           'public-ip',
           'detach',
           '7869',
@@ -355,15 +346,7 @@ describe('dbaas get/whitelist against a fake MyAccount API', () => {
         { env }
       );
       const detachPublicIpHumanResult = await runBuiltCli(
-        [
-          'myaccount',
-          'dbaas',
-          'network',
-          'public-ip',
-          'detach',
-          '7869',
-          '--force'
-        ],
+        ['myaccount', 'dbaas', 'public-ip', 'detach', '7869', '--force'],
         { env }
       );
 
@@ -406,16 +389,7 @@ describe('dbaas get/whitelist against a fake MyAccount API', () => {
   it('attaches and detaches VPCs with resolved VPC metadata', async () => {
     await withDbaasNetworkApi(async ({ env, server }) => {
       const attachVpcResult = await runBuiltCli(
-        [
-          'myaccount',
-          'dbaas',
-          'network',
-          'vpc',
-          'attach',
-          '7869',
-          '--vpc-id',
-          '501'
-        ],
+        ['myaccount', 'dbaas', 'vpc', 'attach', '7869', '--vpc-id', '501'],
         { env }
       );
       const attachVpcJsonResult = await runBuiltCli(
@@ -423,7 +397,6 @@ describe('dbaas get/whitelist against a fake MyAccount API', () => {
           '--json',
           'myaccount',
           'dbaas',
-          'network',
           'vpc',
           'attach',
           '7869',
@@ -436,7 +409,6 @@ describe('dbaas get/whitelist against a fake MyAccount API', () => {
         [
           'myaccount',
           'dbaas',
-          'network',
           'vpc',
           'detach',
           '7869',
@@ -452,7 +424,6 @@ describe('dbaas get/whitelist against a fake MyAccount API', () => {
           '--json',
           'myaccount',
           'dbaas',
-          'network',
           'vpc',
           'detach',
           '7869',

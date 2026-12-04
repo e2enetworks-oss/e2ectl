@@ -61,9 +61,20 @@ export function buildDbaasCommand(runtime: CliRuntime): Command {
 
   command.helpCommand('help [command]', 'Show help for a dbaas command');
 
+  const engineCommand = command
+    .command('engine')
+    .description('Discover DBaaS engine types and versions.');
+  engineCommand.helpCommand(
+    'help [command]',
+    'Show help for a dbaas engine command'
+  );
+  engineCommand.action(() => {
+    engineCommand.outputHelp();
+  });
+
   addContextOptions(
-    command
-      .command('types')
+    engineCommand
+      .command('list')
       .description(
         'List supported DBaaS engine types and versions available for your account.'
       )
@@ -75,11 +86,22 @@ export function buildDbaasCommand(runtime: CliRuntime): Command {
     await runDbaasAction(commandInstance, () => service.listTypes(options));
   });
 
+  const planCommand = command
+    .command('plan')
+    .description('Discover DBaaS plans before creation.');
+  planCommand.helpCommand(
+    'help [command]',
+    'Show help for a dbaas plan command'
+  );
+  planCommand.action(() => {
+    planCommand.outputHelp();
+  });
+
   addContextOptions(
-    command
-      .command('plans')
+    planCommand
+      .command('list')
       .description(
-        `List hourly template plans and committed SKU options for a specific engine version. Run ${formatMyAccountCommand('dbaas types')} first to find valid --type and --db-version values.`
+        `List hourly template plans and committed SKU options for a specific engine version. Run ${formatMyAccountCommand('dbaas engine list')} first to find valid --type and --db-version values.`
       )
       .requiredOption(
         '--type <databaseType>',
@@ -124,7 +146,7 @@ export function buildDbaasCommand(runtime: CliRuntime): Command {
     command
       .command('create')
       .description(
-        `Create a DBaaS cluster. Run ${formatMyAccountCommand('dbaas types')} then ${formatMyAccountCommand('dbaas plans --type <type> --db-version <version>')} first to discover plan names and committed SKU IDs.`
+        `Create a DBaaS cluster. Run ${formatMyAccountCommand('dbaas engine list')} then ${formatMyAccountCommand('dbaas plan list --type <type> --db-version <version>')} first to discover plan names and committed SKU IDs.`
       )
       .requiredOption('--name <name>', 'DBaaS cluster name.')
       .requiredOption(
@@ -134,7 +156,7 @@ export function buildDbaasCommand(runtime: CliRuntime): Command {
       .requiredOption('--db-version <version>', 'Database engine version.')
       .requiredOption(
         '--plan <plan>',
-        'Template plan name from the dbaas plans output.'
+        'Template plan name from the dbaas plan list output.'
       )
       .requiredOption(
         '--database-name <databaseName>',
@@ -164,10 +186,7 @@ export function buildDbaasCommand(runtime: CliRuntime): Command {
         ).default(undefined)
       )
       .addOption(
-        new Option(
-          '--billing-type <billingType>',
-          'Billing type: hourly (default) or committed.'
-        )
+        new Option('--billing-type <billingType>', 'Billing type.')
           .choices(['hourly', 'committed'])
           .default('hourly')
       )
@@ -177,9 +196,11 @@ export function buildDbaasCommand(runtime: CliRuntime): Command {
       )
       .addOption(
         new Option(
-          '--committed-renewal <committedRenewal>',
-          'What happens when the committed term ends: auto-renew (default) or hourly.'
-        ).choices(['auto-renew', 'hourly'])
+          '--post-commit-behavior <behavior>',
+          'What happens when the committed term ends (committed billing only).'
+        )
+          .choices(['auto-renew', 'hourly'])
+          .default('auto-renew')
       )
       .option(
         '--vpc-id <vpcId>',
@@ -193,24 +214,10 @@ export function buildDbaasCommand(runtime: CliRuntime): Command {
     await runDbaasAction(commandInstance, () => service.createDbaas(options));
   });
 
-  const networkCommand = command
-    .command('network')
-    .description('Manage DBaaS VPC and public IP networking.');
-  networkCommand.helpCommand(
-    'help [command]',
-    'Show help for a dbaas network command'
-  );
-  networkCommand.action(() => {
-    networkCommand.outputHelp();
-  });
-
-  const vpcCommand = networkCommand
+  const vpcCommand = command
     .command('vpc')
     .description('Manage DBaaS VPC attachments.');
-  vpcCommand.helpCommand(
-    'help [command]',
-    'Show help for a dbaas network vpc command'
-  );
+  vpcCommand.helpCommand('help [command]', 'Show help for a dbaas vpc command');
   vpcCommand.action(() => {
     vpcCommand.outputHelp();
   });
@@ -262,12 +269,12 @@ export function buildDbaasCommand(runtime: CliRuntime): Command {
     }
   );
 
-  const publicIpCommand = networkCommand
+  const publicIpCommand = command
     .command('public-ip')
     .description('Manage DBaaS public IP access.');
   publicIpCommand.helpCommand(
     'help [command]',
-    'Show help for a dbaas network public-ip command'
+    'Show help for a dbaas public-ip command'
   );
   publicIpCommand.action(() => {
     publicIpCommand.outputHelp();

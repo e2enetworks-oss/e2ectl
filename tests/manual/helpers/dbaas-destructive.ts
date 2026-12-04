@@ -150,7 +150,6 @@ export async function runDbaasDestructiveCleanup(
         [
           'myaccount',
           'dbaas',
-          'network',
           'vpc',
           'detach',
           String(dbaasToDelete),

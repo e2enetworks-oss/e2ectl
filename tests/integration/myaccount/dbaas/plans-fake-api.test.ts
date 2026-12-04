@@ -5,7 +5,7 @@ import { runBuiltCli } from '../../../helpers/process.js';
 import { startTestHttpServer } from '../../../helpers/http-server.js';
 import { createTempHome } from '../../../helpers/temp-home.js';
 
-describe('dbaas plans against a fake MyAccount API', () => {
+describe('dbaas plan list against a fake MyAccount API', () => {
   it('lists supported engine versions in deterministic json mode', async () => {
     const server = await startTestHttpServer({
       'GET /myaccount/api/v1/rds/plans/': () => ({
@@ -40,7 +40,7 @@ describe('dbaas plans against a fake MyAccount API', () => {
       await seedDefaultProfile(tempHome);
 
       const result = await runBuiltCli(
-        ['--json', 'myaccount', 'dbaas', 'types'],
+        ['--json', 'myaccount', 'dbaas', 'engine', 'list'],
         {
           env: {
             HOME: tempHome.path,
@@ -52,7 +52,7 @@ describe('dbaas plans against a fake MyAccount API', () => {
       expect(result.exitCode).toBe(0);
       expect(result.stdout).toBe(
         `${stableStringify({
-          action: 'types',
+          action: 'engine-list',
           filters: {
             type: null
           },
@@ -118,12 +118,15 @@ describe('dbaas plans against a fake MyAccount API', () => {
     try {
       await seedDefaultProfile(tempHome);
 
-      const result = await runBuiltCli(['myaccount', 'dbaas', 'types'], {
-        env: {
-          HOME: tempHome.path,
-          [MYACCOUNT_BASE_URL_ENV_VAR]: `${server.baseUrl}/myaccount/api/v1`
+      const result = await runBuiltCli(
+        ['myaccount', 'dbaas', 'engine', 'list'],
+        {
+          env: {
+            HOME: tempHome.path,
+            [MYACCOUNT_BASE_URL_ENV_VAR]: `${server.baseUrl}/myaccount/api/v1`
+          }
         }
-      });
+      );
 
       expect(result.exitCode).toBe(0);
       expect(result.stderr).toBe('');
@@ -135,7 +138,7 @@ describe('dbaas plans against a fake MyAccount API', () => {
         result.stdout.indexOf('10.6')
       );
       expect(result.stdout).toContain(
-        'e2ectl myaccount dbaas plans --type <database-type> --db-version <version>'
+        'e2ectl myaccount dbaas plan list --type <database-type> --db-version <version>'
       );
     } finally {
       await server.close();
@@ -196,7 +199,8 @@ describe('dbaas plans against a fake MyAccount API', () => {
         [
           'myaccount',
           'dbaas',
-          'plans',
+          'plan',
+          'list',
           '--type',
           'postgres',
           '--db-version',
@@ -329,7 +333,8 @@ describe('dbaas plans against a fake MyAccount API', () => {
           '--json',
           'myaccount',
           'dbaas',
-          'plans',
+          'plan',
+          'list',
           '--type',
           'postgres',
           '--db-version',
@@ -347,7 +352,7 @@ describe('dbaas plans against a fake MyAccount API', () => {
       expect(result.stderr).toBe('');
       expect(result.stdout).toBe(
         `${stableStringify({
-          action: 'plans',
+          action: 'plan-list',
           filters: {
             type: 'PostgreSQL',
             version: '16'
@@ -454,7 +459,8 @@ describe('dbaas plans against a fake MyAccount API', () => {
         [
           'myaccount',
           'dbaas',
-          'plans',
+          'plan',
+          'list',
           '--type',
           'maria',
           '--db-version',

@@ -149,9 +149,9 @@ function renderDbaasHuman(result: DbaasCommandResult): string {
       return result.items.length === 0
         ? 'No supported DBaaS clusters found.\n'
         : `${formatDbaasListTable(result.items)}\n`;
-    case 'types':
+    case 'engine-list':
       return renderListTypesHuman(result);
-    case 'plans':
+    case 'plan-list':
       return renderTemplatePlansHuman(result);
     case 'reset-password':
       return renderResetPasswordHuman(result);
@@ -284,7 +284,7 @@ function renderListTypesHuman(result: {
   return (
     `${scope}\n${formatDbaasListTypesTable(result.items)}\n\n` +
     'Inspect plans for one engine version:\n' +
-    `${formatMyAccountCommand('dbaas plans --type <database-type> --db-version <version>')}\n`
+    `${formatMyAccountCommand('dbaas plan list --type <database-type> --db-version <version>')}\n`
   );
 }
 
@@ -428,9 +428,9 @@ function normalizeDbaasJson(result: DbaasCommandResult): JsonValue {
         total_count: result.total_count,
         total_page_number: result.total_page_number
       };
-    case 'types':
+    case 'engine-list':
       return {
-        action: 'types',
+        action: 'engine-list',
         filters: { type: result.filters.type },
         items: result.items.map((item) => ({
           description: item.description,
@@ -441,9 +441,9 @@ function normalizeDbaasJson(result: DbaasCommandResult): JsonValue {
         })),
         total_count: result.total_count
       };
-    case 'plans':
+    case 'plan-list':
       return {
-        action: 'plans',
+        action: 'plan-list',
         filters: { type: result.filters.type, version: result.filters.version },
         items: result.items.map((item) => ({
           available: item.available,

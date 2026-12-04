@@ -333,15 +333,17 @@ describe('dbaas commands', () => {
     );
   });
 
-  it('shows the plans subcommand in help output', async () => {
+  it('shows the plan and engine groups in help output', async () => {
     const help = await renderHelp(['dbaas', '--help']);
 
     expect(help).toContain(
       'Manage MyAccount MariaDB, MySQL, and PostgreSQL DBaaS clusters.'
     );
-    expect(help).toContain('plans');
+    expect(help).toContain('plan');
+    expect(help).toContain('engine');
     expect(help).toContain('reset-password');
-    expect(help).toContain('network');
+    expect(help).toContain('vpc');
+    expect(help).toContain('public-ip');
     expect(help).toContain('whitelist');
   });
 
@@ -351,6 +353,13 @@ describe('dbaas commands', () => {
     expect(help).toContain('--password <password>');
     expect(help).toContain('--password-file <path>');
     expect(help).toContain('or - to read from stdin');
+    expect(help).toContain('--post-commit-behavior <behavior>');
+    expect(help).toContain(
+      '(choices: "hourly", "committed", default: "hourly")'
+    );
+    expect(help).toContain(
+      '(choices: "auto-renew", "hourly", default: "auto-renew")'
+    );
   });
 
   it('creates DBaaS clusters through the command surface in json mode', async () => {
@@ -386,7 +395,7 @@ describe('dbaas commands', () => {
     expect(stdout.buffer).toContain('"type": "MySQL"');
   });
 
-  it('lists plans through the plans subcommand', async () => {
+  it('lists plans through plan list', async () => {
     const { runtime, stdout } = createRuntimeFixture();
     await seedProfile(runtime);
     const program = createProgram(runtime);
@@ -396,7 +405,8 @@ describe('dbaas commands', () => {
       CLI_COMMAND_NAME,
       'myaccount',
       'dbaas',
-      'plans',
+      'plan',
+      'list',
       '--alias',
       'prod',
       '--type',
@@ -412,7 +422,7 @@ describe('dbaas commands', () => {
     const help = await renderHelp(['dbaas']);
 
     expect(help).toContain('dbaas');
-    expect(help).toContain('plans');
+    expect(help).toContain('plan');
   });
 
   it('resets passwords and deletes DBaaS clusters through the command surface', async () => {
@@ -486,7 +496,6 @@ describe('dbaas commands', () => {
       '--json',
       'myaccount',
       'dbaas',
-      'network',
       'public-ip',
       'detach',
       '7869',
@@ -515,7 +524,8 @@ describe('dbaas commands', () => {
       CLI_COMMAND_NAME,
       'myaccount',
       'dbaas',
-      'types',
+      'engine',
+      'list',
       '--alias',
       'prod'
     ]);
@@ -534,7 +544,8 @@ describe('dbaas commands', () => {
       '--json',
       'myaccount',
       'dbaas',
-      'plans',
+      'plan',
+      'list',
       '--type',
       'sql',
       '--db-version',
@@ -543,11 +554,11 @@ describe('dbaas commands', () => {
       'prod'
     ]);
 
-    expect(stdout.buffer).toContain('"action": "plans"');
+    expect(stdout.buffer).toContain('"action": "plan-list"');
     expect(stdout.buffer).toContain('General Purpose Small');
   });
 
-  it('attaches a public IP through the network command surface', async () => {
+  it('attaches a public IP through the command surface', async () => {
     const { runtime, stdout, stub } = createRuntimeFixture();
     await seedProfile(runtime);
     const program = createProgram(runtime);
@@ -558,7 +569,6 @@ describe('dbaas commands', () => {
       '--json',
       'myaccount',
       'dbaas',
-      'network',
       'public-ip',
       'attach',
       '7869',
@@ -614,19 +624,14 @@ describe('dbaas commands', () => {
     });
   });
 
-  it('shows help for network and whitelist action groups', async () => {
-    const networkHelp = await renderHelp(['dbaas', 'network', '--help']);
+  it('shows help for vpc, public-ip and whitelist groups', async () => {
+    const dbaasHelp = await renderHelp(['dbaas', '--help']);
     const whitelistHelp = await renderHelp(['dbaas', 'whitelist', '--help']);
-    const vpcHelp = await renderHelp(['dbaas', 'network', 'vpc', '--help']);
-    const publicIpHelp = await renderHelp([
-      'dbaas',
-      'network',
-      'public-ip',
-      '--help'
-    ]);
+    const vpcHelp = await renderHelp(['dbaas', 'vpc', '--help']);
+    const publicIpHelp = await renderHelp(['dbaas', 'public-ip', '--help']);
 
-    expect(networkHelp).toContain('vpc');
-    expect(networkHelp).toContain('public-ip');
+    expect(dbaasHelp).toContain('vpc');
+    expect(dbaasHelp).toContain('public-ip');
     expect(vpcHelp).toContain('attach');
     expect(vpcHelp).toContain('detach');
     expect(publicIpHelp).toContain('attach');
@@ -661,7 +666,7 @@ describe('dbaas commands', () => {
     };
   }
 
-  it('attaches and detaches a VPC through the network command surface', async () => {
+  it('attaches and detaches a VPC through the command surface', async () => {
     const fixture = createRuntimeFixture();
     const runtime = createVpcEnabledRuntime(fixture);
     await seedProfile(runtime);
@@ -673,7 +678,6 @@ describe('dbaas commands', () => {
       '--json',
       'myaccount',
       'dbaas',
-      'network',
       'vpc',
       'attach',
       '7869',
@@ -690,7 +694,7 @@ describe('dbaas commands', () => {
     );
   });
 
-  it('detaches a VPC through the network command surface', async () => {
+  it('detaches a VPC through the command surface', async () => {
     const fixture = createRuntimeFixture();
     const runtime = createVpcEnabledRuntime(fixture);
     await seedProfile(runtime);
@@ -702,7 +706,6 @@ describe('dbaas commands', () => {
       '--json',
       'myaccount',
       'dbaas',
-      'network',
       'vpc',
       'detach',
       '7869',
@@ -719,7 +722,7 @@ describe('dbaas commands', () => {
     );
   });
 
-  it('reports commander errors when network vpc attach or whitelist add are invoked without required arguments', async () => {
+  it('reports commander errors when vpc attach or whitelist add are invoked without required arguments', async () => {
     const vpcAttachFixture = createRuntimeFixture();
     const vpcAttachProgram = createProgram(vpcAttachFixture.runtime);
     await expect(
@@ -728,7 +731,6 @@ describe('dbaas commands', () => {
         CLI_COMMAND_NAME,
         'myaccount',
         'dbaas',
-        'network',
         'vpc',
         'attach'
       ])

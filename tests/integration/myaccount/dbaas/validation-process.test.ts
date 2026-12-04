@@ -125,11 +125,12 @@ describe('dbaas validation through the built CLI', () => {
     );
   });
 
-  it('rejects dbaas plans --db-version without --type', async () => {
+  it('rejects dbaas plan list --db-version without --type', async () => {
     const result = await runBuiltCli([
       'myaccount',
       'dbaas',
-      'plans',
+      'plan',
+      'list',
       '--db-version',
       '16'
     ]);
@@ -217,16 +218,7 @@ describe('dbaas validation through the built CLI', () => {
         'Error: DBaaS ID must be numeric.\n\nNext step: Pass the numeric dbaas id with <dbaasId>.\n'
     },
     {
-      args: [
-        'myaccount',
-        'dbaas',
-        'network',
-        'vpc',
-        'attach',
-        '7869',
-        '--vpc-id',
-        ' '
-      ],
+      args: ['myaccount', 'dbaas', 'vpc', 'attach', '7869', '--vpc-id', ' '],
       stderr:
         'Error: VPC ID cannot be empty.\n\nNext step: Pass a non-empty value with --vpc-id.\n'
     },
@@ -257,7 +249,7 @@ describe('dbaas validation through the built CLI', () => {
         'Error: IP address must be a valid IPv4 address.\n\nNext step: Pass an IPv4 address such as 203.0.113.10.\n'
     },
     {
-      args: ['myaccount', 'dbaas', 'network', 'public-ip', 'detach', '7869'],
+      args: ['myaccount', 'dbaas', 'public-ip', 'detach', '7869'],
       stderr:
         'Error: Detaching a DBaaS public IP requires confirmation in an interactive terminal.\n\nNext step: Re-run the command with --force only if you accept that external DBaaS connectivity will be lost.\n'
     }
@@ -365,7 +357,7 @@ describe('dbaas validation through the built CLI', () => {
       expect(result.exitCode).toBe(2);
       expect(result.stdout).toBe('');
       expect(result.stderr).toBe(
-        'Error: No DBaaS plan matches "Unknown Plan".\n\nNext step: Run e2ectl myaccount dbaas plans with the same --type and --db-version values, then retry with one of the listed plan names.\n'
+        'Error: No DBaaS plan matches "Unknown Plan".\n\nNext step: Run e2ectl myaccount dbaas plan list with the same --type and --db-version values, then retry with one of the listed plan names.\n'
       );
     } finally {
       await server.close();

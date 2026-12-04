@@ -258,7 +258,7 @@ export class DbaasService {
         : allItems.filter((item) => item.type === requestedType);
 
     return {
-      action: 'types',
+      action: 'engine-list',
       filters: { type: requestedType },
       items,
       total_count: items.length
@@ -285,7 +285,7 @@ export class DbaasService {
     );
 
     return {
-      action: 'plans',
+      action: 'plan-list',
       filters: { type: requestedType, version: requestedVersion },
       items,
       total_count: items.length

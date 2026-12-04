@@ -7,7 +7,7 @@
 ## Before You Start
 
 - Choose the intended project and location first.
-- Run `dbaas types` to see available engine types and versions, then `dbaas plans --type <type> --db-version <version>` to see all hourly plans and committed SKU options for that version.
+- Run `dbaas engine list` to see available engine types and versions, then `dbaas plan list --type <type> --db-version <version>` to see all hourly plans and committed SKU options for that version.
 - Supported user-facing database types are `maria`, `sql`, and `postgres`.
 
 ## Common Tasks
@@ -15,19 +15,19 @@
 ### Discover Supported Engine Types
 
 ```bash
-e2ectl myaccount dbaas types
+e2ectl myaccount dbaas engine list
 ```
 
 Filter to one database family:
 
 ```bash
-e2ectl myaccount dbaas types --type postgres
+e2ectl myaccount dbaas engine list --type postgres
 ```
 
 ### Discover Plans For An Engine Version
 
 ```bash
-e2ectl myaccount dbaas plans --type postgres --db-version 16
+e2ectl myaccount dbaas plan list --type postgres --db-version 16
 ```
 
 This shows all hourly template plans and committed SKU options for that engine version. Use the plan name with `--plan` and the committed SKU ID with `--billing-type committed --committed-plan-id <id>` when creating a cluster.
@@ -76,7 +76,7 @@ If you want a different admin user, also pass `--username <username>`.
 
 #### Committed (Reserved) Billing
 
-Use `--billing-type committed` with a SKU ID from `dbaas plans`:
+Use `--billing-type committed` with a SKU ID from `dbaas plan list`:
 
 ```bash
 e2ectl myaccount dbaas create \
@@ -90,7 +90,7 @@ e2ectl myaccount dbaas create \
   --committed-plan-id <sku-id>
 ```
 
-By default the committed term auto-renews. Pass `--committed-renewal hourly` to switch to hourly billing when the term ends.
+`--billing-type` defaults to `hourly`. By default the committed term auto-renews (`--post-commit-behavior auto-renew`). Pass `--post-commit-behavior hourly` to switch to hourly billing when the term ends.
 
 #### Create With A VPC
 
@@ -113,16 +113,16 @@ When a VPC is attached during creation, public IP access is enabled by default. 
 
 ### Attach A VPC To An Existing Cluster
 
-The cluster must be in Running state. Attach with the network vpc command:
+The cluster must be in Running state. Attach with the vpc command:
 
 ```bash
-e2ectl myaccount dbaas network vpc attach <dbaas-id> --vpc-id <vpc-id>
+e2ectl myaccount dbaas vpc attach <dbaas-id> --vpc-id <vpc-id>
 ```
 
 Detach a VPC:
 
 ```bash
-e2ectl myaccount dbaas network vpc detach <dbaas-id> --vpc-id <vpc-id>
+e2ectl myaccount dbaas vpc detach <dbaas-id> --vpc-id <vpc-id>
 ```
 
 For non-default VPCs, add `--subnet-id <subnet-id>`.
@@ -132,19 +132,19 @@ For non-default VPCs, add `--subnet-id <subnet-id>`.
 Attaching a public IP enables external access:
 
 ```bash
-e2ectl myaccount dbaas network public-ip attach <dbaas-id>
+e2ectl myaccount dbaas public-ip attach <dbaas-id>
 ```
 
 Detaching a public IP removes external access. The CLI warns that connectivity will be lost and asks for confirmation:
 
 ```bash
-e2ectl myaccount dbaas network public-ip detach <dbaas-id>
+e2ectl myaccount dbaas public-ip detach <dbaas-id>
 ```
 
 For non-interactive automation, pass `--force` only when you explicitly accept the connectivity loss:
 
 ```bash
-e2ectl myaccount dbaas network public-ip detach <dbaas-id> --force
+e2ectl myaccount dbaas public-ip detach <dbaas-id> --force
 ```
 
 ### Manage Whitelisted IPs
@@ -187,10 +187,10 @@ Full discovery-to-create flow for a PostgreSQL cluster:
 
 ```bash
 # 1. See what versions are available
-e2ectl myaccount dbaas types --type postgres
+e2ectl myaccount dbaas engine list --type postgres
 
 # 2. See hourly plans and committed options for that version
-e2ectl myaccount dbaas plans --type postgres --db-version 16
+e2ectl myaccount dbaas plan list --type postgres --db-version 16
 
 # 3. Create with hourly billing
 e2ectl myaccount dbaas create \
@@ -206,7 +206,7 @@ Create a MySQL cluster with committed billing attached to a VPC:
 
 ```bash
 # Get the committed SKU ID from plans output
-e2ectl myaccount dbaas plans --type sql --db-version 8.0
+e2ectl myaccount dbaas plan list --type sql --db-version 8.0
 
 e2ectl myaccount dbaas create \
   --name prod-db \
@@ -228,9 +228,9 @@ e2ectl --json myaccount dbaas list
 
 ## Automation Notes
 
-- Use `dbaas types --json` to enumerate available engine families and versions.
-- Use `dbaas plans --json --type <type> --db-version <version>` when automation needs exact template-plan rows and committed SKU IDs before creating a cluster. Both hourly plans and committed SKUs are included in the same response.
-- Use `dbaas list --json` when later steps need the numeric DBaaS id for `get`, `reset-password`, `network`, `whitelist`, or `delete`.
+- Use `dbaas engine list --json` to enumerate available engine families and versions.
+- Use `dbaas plan list --json --type <type> --db-version <version>` when automation needs exact template-plan rows and committed SKU IDs before creating a cluster. Both hourly plans and committed SKUs are included in the same response.
+- Use `dbaas list --json` when later steps need the numeric DBaaS id for `get`, `reset-password`, `vpc`, `public-ip`, `whitelist`, or `delete`.
 - Use `dbaas get --json <id>` when automation needs plan name, price, DBaaS configuration, VPC details, whitelisted IPs, public IP information, and connection port.
 - Prefer `--password-file <path>` or `--password-file -` over `--password <password>` so DBaaS admin passwords do not end up in shell history or CI logs.
 - In non-interactive environments, pass `--force` to `dbaas delete`. For public IP detach, `--force` means you accept that external DBaaS connectivity will be removed.

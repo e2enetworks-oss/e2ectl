@@ -274,7 +274,7 @@ describe('dbaas create against a fake MyAccount API', () => {
           'committed',
           '--committed-plan-id',
           '7701',
-          '--committed-renewal',
+          '--post-commit-behavior',
           'hourly',
           '--vpc-id',
           '501',
