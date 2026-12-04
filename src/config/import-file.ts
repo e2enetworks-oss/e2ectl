@@ -53,12 +53,15 @@ export function parseImportedProfiles(
   }
 
   if (!isRecord(parsed)) {
-    throw new CliError('Import file must be a JSON object keyed by alias.', {
-      code: 'INVALID_IMPORT_FILE_SHAPE',
-      exitCode: EXIT_CODES.config,
-      suggestion:
-        'Expected a top-level object like {"prod": {"api_key": "...", "api_auth_token": "..."}}.'
-    });
+    throw new CliError(
+      'Import file must be a JSON object keyed by profile name.',
+      {
+        code: 'INVALID_IMPORT_FILE_SHAPE',
+        exitCode: EXIT_CODES.config,
+        suggestion:
+          'Expected a top-level object like {"prod": {"api_key": "...", "api_auth_token": "..."}}.'
+      }
+    );
   }
 
   const importedProfiles: Record<string, ImportedProfileSecrets> = {};
@@ -66,18 +69,19 @@ export function parseImportedProfiles(
   for (const [rawAlias, rawProfile] of Object.entries(parsed)) {
     const alias = rawAlias.trim();
     if (alias.length === 0) {
-      throw new CliError('Import file contains an empty alias key.', {
-        code: 'INVALID_IMPORT_ALIAS',
+      throw new CliError('Import file contains an empty profile name.', {
+        code: 'INVALID_IMPORT_PROFILE',
         exitCode: EXIT_CODES.config,
-        suggestion: 'Rename the alias keys in the JSON file and retry.'
+        suggestion: 'Give every profile in the JSON file a name and retry.'
       });
     }
 
     if (!isRecord(rawProfile)) {
-      throw new CliError(`Alias "${alias}" must map to a JSON object.`, {
+      throw new CliError(`Profile "${alias}" must map to a JSON object.`, {
         code: 'INVALID_IMPORT_PROFILE',
         exitCode: EXIT_CODES.config,
-        suggestion: 'Each alias must include api_key and api_auth_token fields.'
+        suggestion:
+          'Each profile must include api_key and api_auth_token fields.'
       });
     }
 
@@ -85,10 +89,11 @@ export function parseImportedProfiles(
     const authToken = requireAuthToken(rawProfile, alias);
 
     if (importedProfiles[alias] !== undefined) {
-      throw new CliError(`Import file contains duplicate alias "${alias}".`, {
-        code: 'DUPLICATE_IMPORT_ALIAS',
+      throw new CliError(`Import file contains duplicate profile "${alias}".`, {
+        code: 'DUPLICATE_IMPORT_PROFILE',
         exitCode: EXIT_CODES.config,
-        suggestion: 'Ensure each alias appears only once in the JSON file.'
+        suggestion:
+          'Ensure each profile name appears only once in the JSON file.'
       });
     }
 
@@ -99,7 +104,7 @@ export function parseImportedProfiles(
   }
 
   if (Object.keys(importedProfiles).length === 0) {
-    throw new CliError('Import file does not contain any aliases.', {
+    throw new CliError('Import file does not contain any profiles.', {
       code: 'EMPTY_IMPORT_FILE',
       exitCode: EXIT_CODES.config,
       suggestion: 'Choose a file that includes at least one saved credential.'
@@ -119,11 +124,11 @@ function requireAuthToken(
   }
 
   throw new CliError(
-    `Alias "${alias}" is missing api_auth_token in the import file.`,
+    `Profile "${alias}" is missing api_auth_token in the import file.`,
     {
       code: 'INVALID_IMPORT_AUTH_TOKEN',
       exitCode: EXIT_CODES.config,
-      suggestion: 'Each alias must include a non-empty api_auth_token field.'
+      suggestion: 'Each profile must include a non-empty api_auth_token field.'
     }
   );
 }
@@ -138,11 +143,11 @@ function requireNonEmptyString(
   }
 
   throw new CliError(
-    `Alias "${alias}" is missing ${fieldName} in the import file.`,
+    `Profile "${alias}" is missing ${fieldName} in the import file.`,
     {
       code: 'INVALID_IMPORT_FIELD',
       exitCode: EXIT_CODES.config,
-      suggestion: `Each alias must include a non-empty ${fieldName} field.`
+      suggestion: `Each profile must include a non-empty ${fieldName} field.`
     }
   );
 }

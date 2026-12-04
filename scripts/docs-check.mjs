@@ -5,16 +5,12 @@ import { fileURLToPath } from 'node:url';
 const scriptDir = dirname(fileURLToPath(import.meta.url));
 const repoRoot = resolve(scriptDir, '..');
 const docsRoot = resolve(repoRoot, 'docs');
-const ignoredFiles = new Set([resolve(docsRoot, 'docs-split-plan.md')]);
 
 const markdownFiles = [
   resolve(repoRoot, 'README.md'),
   resolve(repoRoot, 'CONTRIBUTING.md'),
   ...collectMarkdownFiles(docsRoot)
-].filter(
-  (file, index, files) =>
-    !ignoredFiles.has(file) && files.indexOf(file) === index
-);
+].filter((file, index, files) => files.indexOf(file) === index);
 
 const headingCache = new Map();
 const failures = [];

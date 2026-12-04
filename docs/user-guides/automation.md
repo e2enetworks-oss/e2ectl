@@ -4,10 +4,79 @@ This guide turns the same command model from the interactive docs into safer scr
 
 ## Start With The Same Mental Model
 
-- discover exact ids first with list or catalog commands
+- discover exact ids first with list commands (including `os list` and `plan list`)
+- set up once with `e2ectl configure` (flags only, no prompts), or skip saved profiles and use
+  environment variables
 - store defaults once with `config import --no-input`
 - use `--json` when a later step needs machine-readable output
 - avoid inline secrets on the command line where they can leak into shell history
+
+## Recipe: Set Up In One Command
+
+The key and token come from the environment; the values come from flags. Giving a platform's flags
+sets that platform up:
+
+```bash
+E2E_API_KEY=<key> E2E_AUTH_TOKEN=<token> e2ectl configure \
+  --tir-account-id <account-id> --tir-project-id <project-id> --tir-location Delhi \
+  --myaccount-project-id <project-id> --myaccount-location Chennai
+```
+
+## Recipe: No Saved Profile At All
+
+Every command also works from environment variables alone:
+
+```bash
+export E2E_API_KEY=<key> E2E_AUTH_TOKEN=<token>
+export E2E_MYACCOUNT_PROJECT_ID=<project-id> E2E_MYACCOUNT_LOCATION=Chennai  # MyAccount
+export E2E_TIR_ACCOUNT_ID=<account-id> E2E_TIR_PROJECT_ID=<project-id> E2E_TIR_LOCATION=Delhi  # TIR
+e2ectl --json myaccount node list
+e2ectl --json tir image list
+```
+
+## Recipe: Pick A Saved Profile Per Job
+
+`E2E_PROFILE` picks the profile when `--profile` is not given, so a job can choose its profile
+once:
+
+```bash
+export E2E_PROFILE=staging
+e2ectl --json myaccount node list
+```
+
+`--profile` beats `E2E_PROFILE`, and both beat the saved default. Only a `--profile` profile's key
+and token beat `E2E_API_KEY` and `E2E_AUTH_TOKEN`; when those variables are set they win over
+the `E2E_PROFILE` profile's key and token (see [Which value wins](./config.md#which-value-wins)).
+
+## Errors, Exit Codes And Prompts
+
+- With `--json`, results go to stdout and errors go to stderr as JSON:
+  `{"error":{"code":"...","message":"...","details":[...],"next_step":"...","exit_code":2}}`.
+- `--json` and `--no-input` never ask a question, even inside a terminal. A command that would ask
+  fails instead and names the flag to add, for example `--force` for a delete.
+- A command whose stdout is piped still asks on stderr when stdin and stderr are a terminal; use
+  `--no-input` or `--json` in scripts.
+- Exit codes:
+
+| Code | Meaning                                                                  | Retry?     |
+| ---- | ------------------------------------------------------------------------ | ---------- |
+| 0    | Success                                                                  | -          |
+| 1    | E2E refused the request (for example a bad id), or a change may have run | No, check  |
+| 2    | Usage: a missing or wrong flag or argument                               | No, fix it |
+| 3    | The key or token was refused                                             | No         |
+| 4    | Config: no profile, or no project chosen                                 | No, set up |
+| 5    | Network: a list or get call timed out, was rate limited or failed        | Yes        |
+
+Only reads exit 5. A create, update or delete that times out or hits a server error may still have
+gone through, so it exits 1 and the next step says to check with the matching `list` or `get` command
+before running it again. The same goes for `myaccount node create --wait` when the wait fails: the
+node exists and is billed, and its id is in the error's `details` as `Node ID: <id>`.
+
+Answers that retrying cannot change also exit 1, even on a read: something was not found, the API
+returned an unexpected shape (for example a node without a VM id), or a list was longer than the
+CLI pages through.
+
+For TIR, a 403 means the key cannot use that account or project, so it exits 1, not 3.
 
 ## Recipe: Import A Profile Without Prompts
 
@@ -15,8 +84,8 @@ This guide turns the same command model from the interactive docs into safer scr
 e2ectl config import \
   --file /secure/path/myaccount-config.json \
   --default ci \
-  --default-project-id <project-id> \
-  --default-location <location> \
+  --myaccount-project-id <project-id> \
+  --myaccount-location <location> \
   --no-input
 ```
 
@@ -25,9 +94,9 @@ Use a private file path or a secret-mounted workspace location. Do not paste the
 ## Recipe: Capture Discovery Output With `--json`
 
 ```bash
-e2ectl --json node catalog os > os.json
-e2ectl --json node list > nodes.json
-e2ectl --json volume plans --size <size-gb> > volume-plans.json
+e2ectl --json myaccount node os list > os.json
+e2ectl --json myaccount node list > nodes.json
+e2ectl --json myaccount volume plan list --size <size-gb> > volume-plans.json
 ```
 
 Human-readable output is best for operators. `--json` is for automation contracts.
@@ -40,11 +109,11 @@ Pass explicit values for every command that might otherwise prompt:
 e2ectl config import \
   --file /secure/path/myaccount-config.json \
   --default ci \
-  --default-project-id <project-id> \
-  --default-location <location> \
+  --myaccount-project-id <project-id> \
+  --myaccount-location <location> \
   --no-input
 
-e2ectl node create \
+e2ectl myaccount node create \
   --name <node-name> \
   --plan <plan> \
   --image <image> \
@@ -59,16 +128,16 @@ e2ectl node create \
   env:
     HOME: ${{ runner.temp }}/e2ectl-home
     E2E_CONFIG_JSON: ${{ secrets.E2E_CONFIG_JSON }}
-    E2E_PROJECT_ID: ${{ secrets.E2E_PROJECT_ID }}
-    E2E_LOCATION: ${{ secrets.E2E_LOCATION }}
+    E2E_MYACCOUNT_PROJECT_ID: ${{ secrets.E2E_MYACCOUNT_PROJECT_ID }}
+    E2E_MYACCOUNT_LOCATION: ${{ secrets.E2E_MYACCOUNT_LOCATION }}
   run: |
     mkdir -p "$HOME"
     printf '%s' "$E2E_CONFIG_JSON" > "$HOME/myaccount-config.json"
     e2ectl config import \
       --file "$HOME/myaccount-config.json" \
       --default ci \
-      --default-project-id "$E2E_PROJECT_ID" \
-      --default-location "$E2E_LOCATION" \
+      --myaccount-project-id "$E2E_MYACCOUNT_PROJECT_ID" \
+      --myaccount-location "$E2E_MYACCOUNT_LOCATION" \
       --no-input
 ```
 
@@ -77,14 +146,14 @@ Keep secrets in the workflow's secret store. Do not echo token values into logs.
 ## Recipe: Build A Catalog-First Provision Flow
 
 ```bash
-e2ectl --json node catalog plans \
+e2ectl --json myaccount node plan list \
   --display-category "<display-category>" \
   --category "<category>" \
   --os "<os>" \
   --os-version "<os-version>" \
   --billing-type hourly > node-plans.json
 
-e2ectl node create \
+e2ectl myaccount node create \
   --name <node-name> \
   --plan <plan> \
   --image <image>
@@ -92,31 +161,35 @@ e2ectl node create \
 
 The exact `plan`, `image`, and committed-plan identifiers should come from the current catalog output for the branch you are operating on.
 
+With `--json`, `node create` puts the created nodes under `items`, the same key every list uses, so `jq '.items[0].id'` reads the new node id.
+
+Every list command puts its rows under `items`. Where one list mixes kinds, a field tells them apart: `vpc plan list` gives each plan a `billing_type` (`hourly` or `committed`), and `lb backend group list` gives each group a `protocol` (`HTTP`, `HTTPS` or `TCP`).
+
 ## Recipe: Create A Node From A Saved Image
 
 ```bash
 # 1. Find the template_id of the saved image
-e2ectl --json image list > images.json
+e2ectl --json myaccount image list > images.json
 
 # 2. Create using the same --plan and --image as a regular node create,
-#    plus --saved-image-template-id from the Template ID column
-e2ectl node create \
+#    plus --saved-image-id from the Template ID column
+e2ectl myaccount node create \
   --name <node-name> \
   --plan <plan> \
   --image <image> \
-  --saved-image-template-id <template-id>
+  --saved-image-id <template-id>
 ```
 
-`--image` is the catalog image identifier (e.g. `Ubuntu-24.04-Distro`), the same value used for a regular node create. `--saved-image-template-id` is the integer `template_id` from `image list` output.
+`--image` is the catalog image identifier (e.g. `Ubuntu-24.04-Distro`), the same value used for a regular node create. `--saved-image-id` is the integer `template_id` from `image list` output.
 
 ## Recipe: Provision And Inspect A Load Balancer
 
 ```bash
 # 1. Discover available plans
-e2ectl --json lb plans > lb-plans.json
+e2ectl --json myaccount lb plan list > lb-plans.json
 
 # 2. Create an ALB (plan name from plans output)
-e2ectl lb create \
+e2ectl myaccount lb create \
   --name my-alb \
   --plan E2E-LB-2 \
   --frontend-protocol HTTP \
@@ -126,21 +199,21 @@ e2ectl lb create \
   --backend-group-server server-1:10.0.0.1:8080
 
 # 3. List load balancers and capture the id
-e2ectl --json lb list > lbs.json
+e2ectl --json myaccount lb list > lbs.json
 # { "action": "list", "items": [{ "id": 42, "appliance_name": "my-alb", ... }] }
 
 LB_ID=42
 
 # 4. Inspect backend groups and servers in the full LB detail
-e2ectl --json lb get "$LB_ID" > lb-detail.json
+e2ectl --json myaccount lb get "$LB_ID" > lb-detail.json
 
 # 5. Add a second server to an existing group
-e2ectl lb backend server add "$LB_ID" \
+e2ectl myaccount lb backend server add "$LB_ID" \
   --backend-group-name web \
   --backend-group-server server-2:10.0.0.2:8080
 
 # 6. Delete when done
-e2ectl lb delete "$LB_ID" --force
+e2ectl myaccount lb delete "$LB_ID" --force
 ```
 
 The `--json` flag on `lb list` returns an object with `action` and `items`. Each item contains `id`, `appliance_name`, `status`, `lb_mode`, `lb_type`, `public_ip`, `public_ip_reserved`, and `private_ip`.
@@ -152,10 +225,10 @@ The `--json` flag on `lb get` returns the backend load balancer detail object. F
 Destructive commands should stay obvious and targeted:
 
 ```bash
-e2ectl reserved-ip delete <ip-address> --force
-e2ectl volume delete <volume-id> --force
-e2ectl vpc delete <vpc-id> --force
-e2ectl ssh-key delete <ssh-key-id> --force
+e2ectl myaccount reserved-ip delete <ip-address> --force
+e2ectl myaccount volume delete <volume-id> --force
+e2ectl myaccount vpc delete <vpc-id> --force
+e2ectl myaccount ssh-key delete <ssh-key-id> --force
 ```
 
 Prefer recording the ids you create so teardown steps know exactly what to delete.

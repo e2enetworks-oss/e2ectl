@@ -26,9 +26,9 @@ export async function createConfigBackedReadOnlyHome(
       importFilePath,
       '--default',
       readOnlyEnv.configProfile.alias,
-      '--default-project-id',
+      '--myaccount-project-id',
       readOnlyEnv.configProfile.defaultProjectId,
-      '--default-location',
+      '--myaccount-location',
       readOnlyEnv.configProfile.defaultLocation,
       '--no-input'
     ],

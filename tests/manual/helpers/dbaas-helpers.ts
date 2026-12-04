@@ -1,7 +1,7 @@
 // Shared utilities for DBaaS manual live tests
 
 export interface DbaasListTypesJson {
-  action: 'types';
+  action: 'engine-list';
   items: Array<{
     type: string;
     version: string;
@@ -9,7 +9,7 @@ export interface DbaasListTypesJson {
 }
 
 export interface DbaasPlansJson {
-  action: 'plans';
+  action: 'plan-list';
   items: Array<{
     name: string;
     template_id: number;
@@ -140,7 +140,12 @@ export async function waitForDbaasStatus(
 
   while (Date.now() <= deadline) {
     try {
-      const result = await runCommand(['dbaas', 'get', String(dbaasId)]);
+      const result = await runCommand([
+        'myaccount',
+        'dbaas',
+        'get',
+        String(dbaasId)
+      ]);
 
       if (
         result.dbaas.status !== null &&

@@ -11,8 +11,7 @@ describe('resolveCredentials', () => {
       prod: {
         api_key: 'api-prod',
         auth_token: 'auth-prod',
-        default_project_id: '123',
-        default_location: 'Delhi'
+        myaccount: { location: 'Delhi', project_id: '123' }
       }
     },
     default: 'prod'
@@ -30,17 +29,16 @@ describe('resolveCredentials', () => {
       auth_token: 'auth-prod',
       project_id: '123',
       location: 'Delhi',
-      alias: 'prod',
-      source: 'profile'
+      profile: 'prod'
     });
   });
 
   it('applies flag and env context overrides on top of saved auth', () => {
     const result = resolveCredentials({
-      alias: 'prod',
+      profile: 'prod',
       config,
       env: {
-        E2E_LOCATION: 'Chennai'
+        E2E_MYACCOUNT_LOCATION: 'Chennai'
       },
       projectId: '456'
     });
@@ -48,7 +46,6 @@ describe('resolveCredentials', () => {
     expect(result.project_id).toBe('456');
     expect(result.location).toBe('Chennai');
     expect(result.api_key).toBe('api-prod');
-    expect(result.source).toBe('profile');
   });
 
   it('uses environment auth and context without a saved profile', () => {
@@ -57,8 +54,8 @@ describe('resolveCredentials', () => {
       env: {
         E2E_API_KEY: 'api-env',
         E2E_AUTH_TOKEN: 'auth-env',
-        E2E_PROJECT_ID: '789',
-        E2E_LOCATION: 'Chennai'
+        E2E_MYACCOUNT_PROJECT_ID: '789',
+        E2E_MYACCOUNT_LOCATION: 'Chennai'
       }
     });
 
@@ -66,20 +63,19 @@ describe('resolveCredentials', () => {
       api_key: 'api-env',
       auth_token: 'auth-env',
       project_id: '789',
-      location: 'Chennai',
-      source: 'env'
+      location: 'Chennai'
     });
-    expect(result.alias).toBeUndefined();
+    expect(result.profile).toBeUndefined();
   });
 
-  it('returns project-scoped environment credentials without adding an alias when no profile is involved', () => {
+  it('returns project-scoped environment credentials without adding a profile when no profile is involved', () => {
     const result = resolveCredentials({
       config: { profiles: {} },
       env: {
         E2E_API_KEY: 'api-env',
         E2E_AUTH_TOKEN: 'auth-env',
-        E2E_PROJECT_ID: '790',
-        E2E_LOCATION: 'Delhi'
+        E2E_MYACCOUNT_PROJECT_ID: '790',
+        E2E_MYACCOUNT_LOCATION: 'Delhi'
       }
     });
 
@@ -87,8 +83,7 @@ describe('resolveCredentials', () => {
       api_key: 'api-env',
       auth_token: 'auth-env',
       location: 'Delhi',
-      project_id: '790',
-      source: 'env'
+      project_id: '790'
     });
   });
 
@@ -107,7 +102,7 @@ describe('resolveCredentials', () => {
   it('omits config-path details when auth resolution fails without a config file path', () => {
     const error = captureCliError(() =>
       resolveCredentials({
-        alias: 'prod',
+        profile: 'prod',
         config: {
           profiles: {
             prod: {
@@ -122,7 +117,7 @@ describe('resolveCredentials', () => {
     expect(error.code).toBe('MISSING_AUTH_CREDENTIALS');
     expect(error.details).toEqual([
       'Missing required auth values: auth_token',
-      'Resolved profile alias: prod',
+      'Resolved profile: prod',
       'Expected environment variables: E2E_AUTH_TOKEN'
     ]);
   });
@@ -142,7 +137,7 @@ describe('resolveCredentials', () => {
         configPath: '/tmp/config.json',
         env: {}
       })
-    ).toThrowError(/Unable to resolve MyAccount project context/);
+    ).toThrowError(/No MyAccount project and location chosen/);
   });
 
   it('omits config-path details when context resolution fails without a config file path', () => {
@@ -162,23 +157,23 @@ describe('resolveCredentials', () => {
     expect(error.code).toBe('MISSING_REQUEST_CONTEXT');
     expect(error.details).toEqual([
       'Missing required context values: project_id',
-      'No profile alias was provided and no default profile exists.',
-      'Expected environment variables: E2E_PROJECT_ID',
+      'No profile was chosen and no default profile exists.',
+      'Expected environment variables: E2E_MYACCOUNT_PROJECT_ID',
       'Command flags: --project-id <unset>, --location Delhi'
     ]);
   });
 
-  it('throws when the requested alias does not exist', () => {
+  it('throws when the requested profile does not exist', () => {
     const error = captureCliError(() =>
       resolveCredentials({
-        alias: 'missing',
+        profile: 'missing',
         config,
         configPath: '/tmp/config.json',
         env: {
           E2E_API_KEY: 'api-env',
           E2E_AUTH_TOKEN: 'auth-env',
-          E2E_LOCATION: 'Delhi',
-          E2E_PROJECT_ID: '46429'
+          E2E_MYACCOUNT_LOCATION: 'Delhi',
+          E2E_MYACCOUNT_PROJECT_ID: '98765'
         }
       })
     );
@@ -194,22 +189,31 @@ describe('resolveCredentials', () => {
       env: {
         E2E_API_KEY: 'api-env',
         E2E_AUTH_TOKEN: 'auth-env',
-        E2E_PROJECT_ID: '456',
-        E2E_LOCATION: 'Chennai'
+        E2E_MYACCOUNT_PROJECT_ID: '456',
+        E2E_MYACCOUNT_LOCATION: 'Chennai'
       }
     });
 
     expect(result).toEqual({
-      alias: 'prod',
+      profile: 'prod',
       api_key: 'api-env',
       auth_token: 'auth-env',
       project_id: '456',
-      location: 'Chennai',
-      source: 'mixed'
+      location: 'Chennai'
     });
   });
 
-  it('ignores a stale default alias when env auth and env context are complete', () => {
+  it('reports mixed auth when the key and token come from different places', () => {
+    const result = resolveCredentials({
+      config,
+      env: { E2E_API_KEY: 'api-env' }
+    });
+
+    expect(result.api_key).toBe('api-env');
+    expect(result.auth_token).toBe('auth-prod');
+  });
+
+  it('ignores a stale default profile when env auth and env context are complete', () => {
     const result = resolveCredentials({
       config: {
         profiles: {},
@@ -219,21 +223,20 @@ describe('resolveCredentials', () => {
       env: {
         E2E_API_KEY: 'api-env',
         E2E_AUTH_TOKEN: 'auth-env',
-        E2E_LOCATION: 'Delhi',
-        E2E_PROJECT_ID: '46429'
+        E2E_MYACCOUNT_LOCATION: 'Delhi',
+        E2E_MYACCOUNT_PROJECT_ID: '98765'
       }
     });
 
     expect(result).toEqual({
       api_key: 'api-env',
       auth_token: 'auth-env',
-      project_id: '46429',
-      location: 'Delhi',
-      source: 'env'
+      project_id: '98765',
+      location: 'Delhi'
     });
   });
 
-  it('ignores a stale default alias when env auth and flag context are complete', () => {
+  it('ignores a stale default profile when env auth and flag context are complete', () => {
     const result = resolveCredentials({
       config: {
         profiles: {},
@@ -252,12 +255,11 @@ describe('resolveCredentials', () => {
       api_key: 'api-env',
       auth_token: 'auth-env',
       project_id: '789',
-      location: 'Chennai',
-      source: 'env'
+      location: 'Chennai'
     });
   });
 
-  it('throws a targeted config error when a stale default alias cannot be bypassed', () => {
+  it('throws a targeted config error when a stale default profile cannot be bypassed', () => {
     const error = captureCliError(() =>
       resolveCredentials({
         config: {
@@ -276,15 +278,15 @@ describe('resolveCredentials', () => {
     expect(error.code).toBe('INVALID_DEFAULT_PROFILE');
     expect(error.exitCode).toBe(EXIT_CODES.config);
     expect(error.details).toEqual([
-      'Unknown saved default alias: missing',
+      'Unknown saved default profile: missing',
       'Missing required context values without a valid default profile: project_id, location',
-      'Expected environment variables: E2E_PROJECT_ID, E2E_LOCATION',
+      'Expected environment variables: E2E_MYACCOUNT_PROJECT_ID, E2E_MYACCOUNT_LOCATION',
       'Config path: /tmp/config.json'
     ]);
-    expect(error.suggestion).toContain('Fix the saved default profile');
+    expect(error.suggestion).toContain('configure');
   });
 
-  it('includes flag details when a stale default alias still leaves auth unresolved', () => {
+  it('includes flag details when a stale default profile still leaves auth unresolved', () => {
     const error = captureCliError(() =>
       resolveCredentials({
         config: {
@@ -294,7 +296,7 @@ describe('resolveCredentials', () => {
         configPath: '/tmp/config.json',
         env: {},
         location: 'Delhi',
-        projectId: '46429'
+        projectId: '98765'
       })
     );
 
@@ -302,16 +304,16 @@ describe('resolveCredentials', () => {
     expect(error.details).toEqual(
       expect.arrayContaining([
         'Missing required auth values without a valid default profile: api_key, auth_token',
-        'Command flags: --project-id 46429, --location Delhi',
+        'Command flags: --project-id 98765, --location Delhi',
         'Config path: /tmp/config.json'
       ])
     );
   });
 
-  it('reports resolved aliases and config paths when saved auth is incomplete', () => {
+  it('reports resolved profiles and config paths when saved auth is incomplete', () => {
     const error = captureCliError(() =>
       resolveCredentials({
-        alias: 'prod',
+        profile: 'prod',
         config: {
           profiles: {
             prod: {
@@ -327,22 +329,22 @@ describe('resolveCredentials', () => {
     expect(error.code).toBe('MISSING_AUTH_CREDENTIALS');
     expect(error.details).toEqual([
       'Missing required auth values: auth_token',
-      'Resolved profile alias: prod',
+      'Resolved profile: prod',
       'Expected environment variables: E2E_AUTH_TOKEN',
       'Config path: /tmp/config.json'
     ]);
   });
 
-  it('reports resolved aliases, flags, and config paths when project context is incomplete', () => {
+  it('reports resolved profiles, flags, and config paths when project context is incomplete', () => {
     const error = captureCliError(() =>
       resolveCredentials({
-        alias: 'prod',
+        profile: 'prod',
         config: {
           profiles: {
             prod: {
               api_key: 'api-prod',
               auth_token: 'auth-prod',
-              default_project_id: '123'
+              myaccount: { project_id: '123' }
             }
           }
         },
@@ -355,8 +357,8 @@ describe('resolveCredentials', () => {
     expect(error.code).toBe('MISSING_REQUEST_CONTEXT');
     expect(error.details).toEqual([
       'Missing required context values: location',
-      'Resolved profile alias: prod',
-      'Expected environment variables: E2E_LOCATION',
+      'Resolved profile: prod',
+      'Expected environment variables: E2E_MYACCOUNT_LOCATION',
       'Command flags: --project-id 123, --location <unset>',
       'Config path: /tmp/config.json'
     ]);
@@ -370,8 +372,7 @@ describe('resolveCredentials', () => {
             prod: {
               api_key: 'api-prod',
               auth_token: 'auth-prod',
-              default_project_id: 'abc',
-              default_location: 'Delhi'
+              myaccount: { location: 'Delhi', project_id: 'abc' }
             }
           },
           default: 'prod'
@@ -386,8 +387,7 @@ describe('resolveCredentials', () => {
             prod: {
               api_key: 'api-prod',
               auth_token: 'auth-prod',
-              default_project_id: '123',
-              default_location: 'Atlantis'
+              myaccount: { location: 'Atlantis', project_id: '123' }
             }
           },
           default: 'prod'
@@ -396,7 +396,7 @@ describe('resolveCredentials', () => {
       })
     );
 
-    expect(projectError.code).toBe('INVALID_PROJECT_ID');
+    expect(projectError.code).toBe('INVALID_NUMERIC_ID');
     expect(locationError.code).toBe('INVALID_LOCATION');
   });
 });
@@ -417,14 +417,13 @@ describe('resolveAccountCredentials', () => {
     });
 
     expect(result).toEqual({
-      alias: 'prod',
+      profile: 'prod',
       api_key: 'api-prod',
-      auth_token: 'auth-prod',
-      source: 'profile'
+      auth_token: 'auth-prod'
     });
   });
 
-  it('returns account-scoped environment credentials with optional context and no alias', () => {
+  it('returns account-scoped environment credentials with optional context and no profile', () => {
     const result = resolveAccountCredentials({
       config: {
         profiles: {}
@@ -432,8 +431,8 @@ describe('resolveAccountCredentials', () => {
       env: {
         E2E_API_KEY: 'api-env',
         E2E_AUTH_TOKEN: 'auth-env',
-        E2E_PROJECT_ID: '123',
-        E2E_LOCATION: 'Chennai'
+        E2E_MYACCOUNT_PROJECT_ID: '123',
+        E2E_MYACCOUNT_LOCATION: 'Chennai'
       }
     });
 
@@ -441,8 +440,7 @@ describe('resolveAccountCredentials', () => {
       api_key: 'api-env',
       auth_token: 'auth-env',
       location: 'Chennai',
-      project_id: '123',
-      source: 'env'
+      project_id: '123'
     });
   });
 
@@ -453,8 +451,7 @@ describe('resolveAccountCredentials', () => {
           prod: {
             api_key: 'api-prod',
             auth_token: 'auth-prod',
-            default_project_id: '123',
-            default_location: 'Delhi'
+            myaccount: { location: 'Delhi', project_id: '123' }
           }
         },
         default: 'prod'
@@ -463,16 +460,15 @@ describe('resolveAccountCredentials', () => {
     });
 
     expect(result).toEqual({
-      alias: 'prod',
+      profile: 'prod',
       api_key: 'api-prod',
       auth_token: 'auth-prod',
       project_id: '123',
-      location: 'Delhi',
-      source: 'profile'
+      location: 'Delhi'
     });
   });
 
-  it('ignores a stale default alias when environment auth is complete for account-scoped commands', () => {
+  it('ignores a stale default profile when environment auth is complete for account-scoped commands', () => {
     const result = resolveAccountCredentials({
       config: {
         profiles: {},
@@ -487,8 +483,7 @@ describe('resolveAccountCredentials', () => {
 
     expect(result).toEqual({
       api_key: 'api-env',
-      auth_token: 'auth-env',
-      source: 'env'
+      auth_token: 'auth-env'
     });
   });
 
@@ -499,8 +494,7 @@ describe('resolveAccountCredentials', () => {
           prod: {
             api_key: 'api-prod',
             auth_token: 'auth-prod',
-            default_project_id: '123',
-            default_location: '   '
+            myaccount: { location: '   ', project_id: '123' }
           }
         },
         default: 'prod'
@@ -513,8 +507,7 @@ describe('resolveAccountCredentials', () => {
           prod: {
             api_key: 'api-prod',
             auth_token: 'auth-prod',
-            default_project_id: '123',
-            default_location: 'Delhi'
+            myaccount: { location: 'Delhi', project_id: '123' }
           }
         },
         default: 'prod'
@@ -523,19 +516,17 @@ describe('resolveAccountCredentials', () => {
     });
 
     expect(resultWithProjectOnly).toEqual({
-      alias: 'prod',
+      profile: 'prod',
       api_key: 'api-prod',
       auth_token: 'auth-prod',
-      project_id: '123',
-      source: 'profile'
+      project_id: '123'
     });
     expect(resultWithFullContext).toEqual({
-      alias: 'prod',
+      profile: 'prod',
       api_key: 'api-prod',
       auth_token: 'auth-prod',
       project_id: '123',
-      location: 'Delhi',
-      source: 'profile'
+      location: 'Delhi'
     });
   });
 
@@ -547,8 +538,7 @@ describe('resolveAccountCredentials', () => {
             prod: {
               api_key: 'api-prod',
               auth_token: 'auth-prod',
-              default_project_id: 'bad-id',
-              default_location: 'Delhi'
+              myaccount: { location: 'Delhi', project_id: 'bad-id' }
             }
           },
           default: 'prod'
@@ -563,8 +553,7 @@ describe('resolveAccountCredentials', () => {
             prod: {
               api_key: 'api-prod',
               auth_token: 'auth-prod',
-              default_project_id: '123',
-              default_location: 'Atlantis'
+              myaccount: { location: 'Atlantis', project_id: '123' }
             }
           },
           default: 'prod'
@@ -573,7 +562,7 @@ describe('resolveAccountCredentials', () => {
       })
     );
 
-    expect(invalidProject.code).toBe('INVALID_PROJECT_ID');
+    expect(invalidProject.code).toBe('INVALID_NUMERIC_ID');
     expect(invalidLocation.code).toBe('INVALID_LOCATION');
   });
 });

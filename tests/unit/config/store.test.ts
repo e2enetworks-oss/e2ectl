@@ -35,14 +35,12 @@ describe('ConfigStore', () => {
     await store.upsertProfile('zeta', {
       api_key: ' api-zeta ',
       auth_token: ' auth-zeta ',
-      default_project_id: '2',
-      default_location: 'Delhi'
+      myaccount: { location: 'Delhi', project_id: '2' }
     });
     await store.upsertProfile('alpha', {
       api_key: ' api-alpha ',
       auth_token: ' auth-alpha ',
-      default_project_id: '1',
-      default_location: 'Chennai'
+      myaccount: { location: 'Chennai', project_id: '1' }
     });
 
     const content = await readFile(configPath, 'utf8');
@@ -52,8 +50,7 @@ describe('ConfigStore', () => {
     expect(parsedConfig.profiles.alpha).toEqual({
       api_key: 'api-alpha',
       auth_token: 'auth-alpha',
-      default_project_id: '1',
-      default_location: 'Chennai'
+      myaccount: { location: 'Chennai', project_id: '1' }
     });
   });
 
@@ -145,8 +142,7 @@ describe('ConfigStore', () => {
           prod: {
             api_key: 'api-prod',
             auth_token: 'auth-prod',
-            default_project_id: '46429',
-            default_location: 'Delhi'
+            myaccount: { location: 'Delhi', project_id: '98765' }
           }
         }
       });
@@ -198,16 +194,61 @@ describe('ConfigStore', () => {
     });
 
     const nextConfig = await store.updateProfile('prod', {
-      default_project_id: '46429',
-      default_location: 'Delhi'
+      myaccount: { location: 'Delhi', project_id: '98765' }
     });
 
     expect(nextConfig.profiles.prod).toEqual({
       api_key: 'api-prod',
       auth_token: 'auth-prod',
-      default_project_id: '46429',
-      default_location: 'Delhi'
+      myaccount: { location: 'Delhi', project_id: '98765' }
     });
+  });
+
+  // Names a user types are looked up as own keys, never on Object.prototype.
+  it('does not find built-in object names as profiles', async () => {
+    const root = await mkdtemp(path.join(os.tmpdir(), 'e2ectl-config-'));
+    const store = new ConfigStore({
+      configPath: path.join(root, '.e2e', 'config.json')
+    });
+    await store.upsertProfile('work', {
+      api_key: 'key',
+      auth_token: 'token'
+    });
+
+    await expect(store.hasProfile('constructor')).resolves.toBe(false);
+    await expect(store.hasProfile('toString')).resolves.toBe(false);
+    await expect(store.hasProfile('work')).resolves.toBe(true);
+  });
+
+  it('names a missing profile instead of crashing on update', async () => {
+    const root = await mkdtemp(path.join(os.tmpdir(), 'e2ectl-config-'));
+    const store = new ConfigStore({
+      configPath: path.join(root, '.e2e', 'config.json')
+    });
+
+    await expect(
+      store.updateProfile('nope', { myaccount: { location: 'Delhi' } })
+    ).rejects.toMatchObject({
+      code: 'PROFILE_NOT_FOUND',
+      exitCode: EXIT_CODES.config
+    });
+  });
+
+  it('keeps a profile named __proto__ as an ordinary profile', async () => {
+    const root = await mkdtemp(path.join(os.tmpdir(), 'e2ectl-config-'));
+    const configPath = path.join(root, '.e2e', 'config.json');
+    await mkdir(path.dirname(configPath), { recursive: true });
+    await writeFile(
+      configPath,
+      '{"profiles":{"__proto__":{"api_key":"k","auth_token":"t"}}}',
+      { encoding: 'utf8', mode: 0o600 }
+    );
+    const store = new ConfigStore({ configPath });
+
+    const config = await store.read();
+
+    expect(Object.keys(config.profiles)).toEqual(['__proto__']);
+    expect(Object.getPrototypeOf(config.profiles)).toBe(Object.prototype);
   });
 
   it('reassigns the default alias when the current default is removed', async () => {
@@ -218,14 +259,12 @@ describe('ConfigStore', () => {
     await store.upsertProfile('prod', {
       api_key: 'api-prod',
       auth_token: 'auth-prod',
-      default_project_id: '1',
-      default_location: 'Delhi'
+      myaccount: { location: 'Delhi', project_id: '1' }
     });
     await store.upsertProfile('dev', {
       api_key: 'api-dev',
       auth_token: 'auth-dev',
-      default_project_id: '2',
-      default_location: 'Chennai'
+      myaccount: { location: 'Chennai', project_id: '2' }
     });
     await store.setDefault('prod');
 
@@ -233,6 +272,114 @@ describe('ConfigStore', () => {
 
     expect(nextConfig.default).toBe('dev');
     expect(Object.keys(nextConfig.profiles)).toEqual(['dev']);
+  });
+});
+
+describe('ConfigStore TIR context', () => {
+  async function createStoreWithFile(contents: unknown): Promise<{
+    configPath: string;
+    store: ConfigStore;
+  }> {
+    const root = await mkdtemp(path.join(os.tmpdir(), 'e2ectl-config-'));
+    const configPath = path.join(root, '.e2e', 'config.json');
+    await mkdir(path.dirname(configPath), { recursive: true });
+    await writeFile(configPath, JSON.stringify(contents), 'utf8');
+    await chmod(configPath, 0o600);
+
+    return { configPath, store: new ConfigStore({ configPath }) };
+  }
+
+  it('reads a config file written before the TIR context existed', async () => {
+    const oldConfig = {
+      default: 'prod',
+      profiles: {
+        prod: {
+          api_key: 'api-prod',
+          auth_token: 'auth-prod',
+          myaccount: { location: 'Chennai', project_id: '98765' }
+        }
+      }
+    };
+    const { configPath, store } = await createStoreWithFile(oldConfig);
+
+    await expect(store.read()).resolves.toEqual(oldConfig);
+    expect(JSON.parse(await readFile(configPath, 'utf8'))).toEqual(oldConfig);
+  });
+
+  it('saves a trimmed TIR context and drops empty values', async () => {
+    const root = await mkdtemp(path.join(os.tmpdir(), 'e2ectl-config-'));
+    const store = new ConfigStore({
+      configPath: path.join(root, '.e2e', 'config.json')
+    });
+
+    await store.upsertProfile('prod', {
+      api_key: 'api-prod',
+      auth_token: 'auth-prod',
+      tir: { account_id: ' 1234 ', location: '', project_id: '91011' }
+    });
+    await store.upsertProfile('dev', {
+      api_key: 'api-dev',
+      auth_token: 'auth-dev',
+      tir: { account_id: ' ' }
+    });
+
+    const config = await store.read();
+
+    expect(config.profiles.prod?.tir).toEqual({
+      account_id: '1234',
+      project_id: '91011'
+    });
+    expect(config.profiles.dev).toEqual({
+      api_key: 'api-dev',
+      auth_token: 'auth-dev'
+    });
+  });
+
+  it('keeps the TIR context when the MyAccount defaults change', async () => {
+    const { store } = await createStoreWithFile({
+      profiles: {
+        prod: {
+          api_key: 'api-prod',
+          auth_token: 'auth-prod',
+          tir: { account_id: '1234', location: 'Delhi', project_id: '91011' }
+        }
+      }
+    });
+
+    const nextConfig = await store.updateProfile('prod', {
+      myaccount: { location: 'Chennai', project_id: '98765' }
+    });
+
+    expect(nextConfig.profiles.prod?.tir).toEqual({
+      account_id: '1234',
+      location: 'Delhi',
+      project_id: '91011'
+    });
+  });
+
+  it.each([
+    [
+      'not an object',
+      'not-an-object',
+      'Profile "prod" field "tir" must be an object when present.'
+    ],
+    [
+      'a field that is not text',
+      { project_id: 91011 },
+      'Profile "prod" field "tir.project_id" must be a string when present.'
+    ]
+  ])('rejects a TIR context that is %s', async (_label, tir, problem) => {
+    const { store } = await createStoreWithFile({
+      profiles: {
+        prod: { api_key: 'api-prod', auth_token: 'auth-prod', tir }
+      }
+    });
+
+    await expect(store.read()).rejects.toMatchObject({
+      code: 'CONFIG_INVALID_SHAPE',
+      exitCode: EXIT_CODES.config,
+      details: expect.arrayContaining([`Problem: ${problem}`]) as unknown
+    });
   });
 });
 
@@ -281,8 +428,7 @@ describe('ConfigStore – atomic write guarantees', () => {
         staging: {
           api_key: 'api-staging',
           auth_token: 'auth-staging',
-          default_project_id: '99',
-          default_location: 'Mumbai'
+          myaccount: { location: 'Mumbai', project_id: '99' }
         },
         prod: { api_key: 'api-prod', auth_token: 'auth-prod' }
       },
@@ -299,8 +445,7 @@ describe('ConfigStore – atomic write guarantees', () => {
         staging: {
           api_key: 'api-staging',
           auth_token: 'auth-staging',
-          default_project_id: '99',
-          default_location: 'Mumbai'
+          myaccount: { location: 'Mumbai', project_id: '99' }
         }
       },
       default: 'prod'

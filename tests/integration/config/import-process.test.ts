@@ -39,9 +39,9 @@ describe('config import process flow', () => {
           importFilePath,
           '--default',
           'prod',
-          '--default-project-id',
-          '46429',
-          '--default-location',
+          '--myaccount-project-id',
+          '98765',
+          '--myaccount-location',
           'Delhi',
           '--no-input'
         ],
@@ -67,8 +67,7 @@ describe('config import process flow', () => {
           prod: {
             api_key: 'api-key-1234',
             auth_token: 'auth-token-5678',
-            default_project_id: '46429',
-            default_location: 'Delhi'
+            myaccount: { location: 'Delhi', project_id: '98765' }
           }
         }
       });
@@ -114,8 +113,7 @@ describe('config import process flow', () => {
           prod: {
             api_key: 'api-existing',
             auth_token: 'auth-existing',
-            default_project_id: '46429',
-            default_location: 'Delhi'
+            myaccount: { location: 'Delhi', project_id: '98765' }
           }
         }
       });
@@ -150,8 +148,7 @@ describe('config import process flow', () => {
           prod: {
             api_key: 'api-imported',
             auth_token: 'auth-imported',
-            default_project_id: '46429',
-            default_location: 'Delhi'
+            myaccount: { location: 'Delhi', project_id: '98765' }
           }
         }
       });
@@ -202,7 +199,7 @@ describe('config import process flow', () => {
       expect(result.exitCode).toBe(3);
       expect(result.stdout).toBe('');
       expect(result.stderr).toBe(
-        'Error: Imported credentials for alias "prod" are invalid.\n\nDetails:\n- MyAccount API request failed: Authentication credentials were not provided.\n\nNext step: Verify the API key and auth token for that alias, then re-import the credentials.\n'
+        'Error: Imported credentials for profile "prod" are invalid.\n\nDetails:\n- MyAccount API request failed: Authentication credentials were not provided.\n\nNext step: Verify the API key and auth token for that profile, then re-import the credentials.\n'
       );
       await expect(tempHome.readConfig()).resolves.toEqual({
         profiles: {}

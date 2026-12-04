@@ -10,13 +10,14 @@ It keeps the first success milestone simple: import one profile, discover one va
 - Pick a project and location you are comfortable using for a first node.
 - Keep the credential file private and disposable in local screenshots or notes.
 
-## 1. Import The Downloaded Credentials
+## 1. Set Up e2ectl
 
 ```bash
-e2ectl config import --file ~/Downloads/myaccount-config.json
+e2ectl configure
 ```
 
-If you are working non-interactively, use the explicit pattern from [Quickstart](../quickstart.md).
+Choose MyAccount when it asks for platforms. If you are working non-interactively, use the flag
+pattern from [Quickstart](../quickstart.md).
 
 ## 2. Confirm The Saved Profile
 
@@ -24,18 +25,18 @@ If you are working non-interactively, use the explicit pattern from [Quickstart]
 e2ectl config list
 ```
 
-This is the moment to confirm the default alias and shared default project/location values before you create anything.
+This is the moment to confirm the default profile and shared default project/location values before you create anything.
 
 ## 3. Discover Projects If You Still Need One
 
 ```bash
-e2ectl project list
+e2ectl myaccount project list
 ```
 
 If you need a new project first:
 
 ```bash
-e2ectl project create --name <project-name>
+e2ectl myaccount project create --name <project-name>
 ```
 
 ## 4. Find A Known-Good Catalog Row
@@ -43,13 +44,13 @@ e2ectl project create --name <project-name>
 Start with the available OS rows:
 
 ```bash
-e2ectl node catalog os
+e2ectl myaccount node os list
 ```
 
 Then choose one row and ask for exact hourly plans and images:
 
 ```bash
-e2ectl node catalog plans \
+e2ectl myaccount node plan list \
   --display-category "<display-category>" \
   --category "<category>" \
   --os "<os>" \
@@ -64,20 +65,20 @@ For a first node, an hourly path keeps the decision surface smaller. You can rev
 **From a catalog image (standard):**
 
 ```bash
-e2ectl node create \
+e2ectl myaccount node create \
   --name <node-name> \
   --plan <plan> \
   --image <image>
 ```
 
-**From a saved image** — use the same `--plan` and `--image` as above, plus the `Template ID` from `e2ectl image list`:
+**From a saved image** — use the same `--plan` and `--image` as above, plus the `Template ID` from `e2ectl myaccount image list`:
 
 ```bash
-e2ectl node create \
+e2ectl myaccount node create \
   --name <node-name> \
   --plan <plan> \
   --image <image> \
-  --saved-image-template-id <template-id>
+  --saved-image-id <template-id>
 ```
 
 If the selected plan is `E1` or `E1WC`, also pass `--disk <size-gb>`.
@@ -87,8 +88,8 @@ If you already have a saved SSH key id, you can add it during create with repeat
 ## 6. Confirm The Result
 
 ```bash
-e2ectl node list
-e2ectl node get <node-id>
+e2ectl myaccount node list
+e2ectl myaccount node get <node-id>
 ```
 
 You have reached the first success milestone once the new node appears in list output and `node get` returns the expected record.

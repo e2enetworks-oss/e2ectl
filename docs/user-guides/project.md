@@ -2,11 +2,11 @@
 
 ## What This Command Group Does
 
-`e2ectl project` manages account-scoped MyAccount projects. These commands need authentication, but they do not require `--project-id` or `--location`.
+`e2ectl myaccount project` manages account-scoped MyAccount projects. These commands need authentication, but they do not require `--project-id` or `--location`.
 
 ## Before You Start
 
-- Make sure you have valid credentials through environment variables or a saved alias.
+- Make sure you have valid credentials through environment variables or a saved profile.
 - Use project commands when you need to discover, create, or star projects before choosing defaults for project-scoped resources.
 
 ## Common Tasks
@@ -14,39 +14,39 @@
 ### List Accessible Projects
 
 ```bash
-e2ectl project list
+e2ectl myaccount project list
 ```
 
 ### Create A Project
 
 ```bash
-e2ectl project create --name <project-name>
+e2ectl myaccount project create --name <project-name>
 ```
 
 ### Star A Project
 
 ```bash
-e2ectl project star <project-id>
+e2ectl myaccount project star <project-id>
 ```
 
 ### Unstar A Project
 
 ```bash
-e2ectl project unstar <project-id>
+e2ectl myaccount project unstar <project-id>
 ```
 
 ## Examples
 
-List projects with a specific saved alias:
+List projects with a specific saved profile:
 
 ```bash
-e2ectl project list --alias <profile-alias>
+e2ectl myaccount project list --profile <profile>
 ```
 
 Capture project output for scripts:
 
 ```bash
-e2ectl --json project list
+e2ectl --json myaccount project list
 ```
 
 ## Automation Notes

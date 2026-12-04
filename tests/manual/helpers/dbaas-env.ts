@@ -24,8 +24,8 @@ export function readDbaasManualEnv(
 
   const apiKey = requiredValues.E2E_API_KEY!;
   const authToken = requiredValues.E2E_AUTH_TOKEN!;
-  const projectId = requiredValues.E2E_PROJECT_ID!;
-  const location = requiredValues.E2E_LOCATION!;
+  const projectId = requiredValues.E2E_MYACCOUNT_PROJECT_ID!;
+  const location = requiredValues.E2E_MYACCOUNT_LOCATION!;
   const prefix = normalizePrefix(env.E2ECTL_DBAAS_PREFIX);
 
   return {

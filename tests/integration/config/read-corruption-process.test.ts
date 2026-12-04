@@ -60,7 +60,7 @@ describe('config read process flow', () => {
           '\n' +
           'Details:\n' +
           '- Path: ~/.e2e/config.json\n' +
-          '- Problem: "profiles" must be an object keyed by alias.\n' +
+          '- Problem: "profiles" must be an object keyed by profile name.\n' +
           '\n' +
           'Next step: Restore a valid config file or re-import your credentials, then retry.\n'
       );

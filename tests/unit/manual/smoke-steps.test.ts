@@ -57,7 +57,7 @@ describe('manual smoke step helpers', () => {
 
     runJsonCommandMock.mockResolvedValueOnce({
       action: 'create',
-      nodes: [
+      items: [
         {
           id: 101
         }
@@ -85,6 +85,7 @@ describe('manual smoke step helpers', () => {
     });
     expect(runJsonCommandMock).toHaveBeenCalledWith(
       [
+        'myaccount',
         'node',
         'create',
         '--name',
@@ -151,8 +152,8 @@ describe('manual smoke step helpers', () => {
     expect(runJsonCommandMock).toHaveBeenNthCalledWith(
       4,
       [
+        'myaccount',
         'node',
-        'action',
         'security-group',
         'attach',
         '101',
@@ -164,15 +165,16 @@ describe('manual smoke step helpers', () => {
     expect(runJsonCommandMock).toHaveBeenNthCalledWith(
       5,
       [
+        'myaccount',
         'node',
-        'action',
         'security-group',
         'detach',
         '101',
         '--security-group-id',
         '88'
       ],
-      context.smokeEnv
+      context.smokeEnv,
+      { retryWhileBusy: true }
     );
     expect(manifest.security_group_id).toBe(88);
     expect(manifest.security_group_attached_node_id).toBeNull();
@@ -208,13 +210,28 @@ describe('manual smoke step helpers', () => {
 
     expect(runJsonCommandMock).toHaveBeenNthCalledWith(
       3,
-      ['reserved-ip', 'attach', 'node', '203.0.113.20', '--node-id', '101'],
+      [
+        'myaccount',
+        'reserved-ip',
+        'attach',
+        '203.0.113.20',
+        '--node-id',
+        '101'
+      ],
       context.smokeEnv
     );
     expect(runJsonCommandMock).toHaveBeenNthCalledWith(
       4,
-      ['reserved-ip', 'detach', 'node', '203.0.113.20', '--node-id', '101'],
-      context.smokeEnv
+      [
+        'myaccount',
+        'reserved-ip',
+        'detach',
+        '203.0.113.20',
+        '--node-id',
+        '101'
+      ],
+      context.smokeEnv,
+      { retryWhileBusy: true }
     );
     expect(manifest.addon_reserved_ip).toBe('203.0.113.20');
     expect(manifest.addon_reserved_ip_attached_node_id).toBeNull();
@@ -302,6 +319,7 @@ describe('manual smoke step helpers', () => {
     expect(runJsonCommandMock).toHaveBeenNthCalledWith(
       1,
       [
+        'myaccount',
         'volume',
         'create',
         '--name',
@@ -315,13 +333,14 @@ describe('manual smoke step helpers', () => {
     );
     expect(runJsonCommandMock).toHaveBeenNthCalledWith(
       3,
-      ['node', 'action', 'volume', 'attach', '101', '--volume-id', '8801'],
+      ['myaccount', 'node', 'volume', 'attach', '101', '--volume-id', '8801'],
       context.smokeEnv
     );
     expect(runJsonCommandMock).toHaveBeenNthCalledWith(
       4,
-      ['node', 'action', 'volume', 'detach', '101', '--volume-id', '8801'],
-      context.smokeEnv
+      ['myaccount', 'node', 'volume', 'detach', '101', '--volume-id', '8801'],
+      context.smokeEnv,
+      { retryWhileBusy: true }
     );
     expect(waitForVolumeStatusMock).toHaveBeenNthCalledWith(
       1,
@@ -384,7 +403,7 @@ describe('manual smoke step helpers', () => {
         node_id: 101,
         result: {
           message: 'attached',
-          project_id: '46429'
+          project_id: '98765'
         },
         vpc: {
           id: 23082,
@@ -406,7 +425,7 @@ describe('manual smoke step helpers', () => {
         node_id: 101,
         result: {
           message: 'detached',
-          project_id: '46429'
+          project_id: '98765'
         },
         vpc: {
           id: 23082,
@@ -436,13 +455,14 @@ describe('manual smoke step helpers', () => {
     });
     expect(runJsonCommandMock).toHaveBeenNthCalledWith(
       4,
-      ['node', 'action', 'vpc', 'attach', '101', '--vpc-id', '23082'],
+      ['myaccount', 'node', 'vpc', 'attach', '101', '--vpc-id', '23082'],
       context.smokeEnv
     );
     expect(runJsonCommandMock).toHaveBeenNthCalledWith(
       6,
-      ['node', 'action', 'vpc', 'detach', '101', '--vpc-id', '23082'],
-      context.smokeEnv
+      ['myaccount', 'node', 'vpc', 'detach', '101', '--vpc-id', '23082'],
+      context.smokeEnv,
+      { retryWhileBusy: true }
     );
     expect(manifest.vpc_id).toBe(23082);
     expect(manifest.vpc_attached_node_id).toBeNull();
@@ -480,7 +500,7 @@ describe('manual smoke step helpers', () => {
         node_id: 101,
         result: {
           message: 'attached',
-          project_id: '46429'
+          project_id: '98765'
         },
         vpc: {
           id: 23082,
@@ -502,7 +522,7 @@ describe('manual smoke step helpers', () => {
         node_id: 101,
         result: {
           message: 'detached',
-          project_id: '46429'
+          project_id: '98765'
         },
         vpc: {
           id: 23082,
@@ -540,12 +560,12 @@ describe('manual smoke step helpers', () => {
 
     expect(runJsonCommandMock).toHaveBeenNthCalledWith(
       7,
-      ['vpc', 'delete', '23082', '--force'],
+      ['myaccount', 'vpc', 'delete', '23082', '--force'],
       context.smokeEnv
     );
     expect(runJsonCommandMock).toHaveBeenNthCalledWith(
       8,
-      ['vpc', 'delete', '23082', '--force'],
+      ['myaccount', 'vpc', 'delete', '23082', '--force'],
       context.smokeEnv
     );
     expect(manifest.vpc_deleted).toBe(true);
@@ -669,7 +689,7 @@ describe('manual smoke step helpers', () => {
         }
       })
       .mockResolvedValueOnce({
-        action: 'save-image',
+        action: 'image-create',
         image_name: 'release-smoke-image',
         node_id: 101,
         result: {
@@ -729,12 +749,21 @@ describe('manual smoke step helpers', () => {
     );
     expect(runJsonCommandMock).toHaveBeenNthCalledWith(
       3,
-      ['node', 'action', 'save-image', '101', '--name', 'release-smoke-image'],
+      [
+        'myaccount',
+        'node',
+        'image',
+        'create',
+        '101',
+        '--name',
+        'release-smoke-image'
+      ],
       context.smokeEnv
     );
     expect(runJsonCommandMock).toHaveBeenNthCalledWith(
       4,
       [
+        'myaccount',
         'node',
         'upgrade',
         '101',
@@ -750,7 +779,7 @@ describe('manual smoke step helpers', () => {
     expect(manifest.saved_image_id).toBe('img-455');
   });
 
-  it('accepts save-image responses without an image id and skips saved-image cleanup tracking', async () => {
+  it('looks up the saved image id when image create does not return one, so cleanup can delete it', async () => {
     const { context, manifest } = createFixture();
 
     waitForNodeReadinessMock
@@ -816,7 +845,7 @@ describe('manual smoke step helpers', () => {
         }
       })
       .mockResolvedValueOnce({
-        action: 'save-image',
+        action: 'image-create',
         image_name: 'release-smoke-image',
         node_id: 101,
         result: {
@@ -825,6 +854,16 @@ describe('manual smoke step helpers', () => {
           image_id: null,
           status: 'In Progress'
         }
+      })
+      .mockResolvedValueOnce({
+        action: 'list',
+        items: [
+          { image_id: '3001', image_name: 'someone-elses-image' },
+          {
+            image_id: '3053',
+            image_name: 'release-smoke-image_1792855557_1792855557'
+          }
+        ]
       })
       .mockResolvedValueOnce({
         action: 'upgrade',
@@ -854,8 +893,12 @@ describe('manual smoke step helpers', () => {
     expect(result).toEqual({
       publicIp: '203.0.113.12'
     });
-    expect(manifest.saved_image_deleted).toBe(true);
-    expect(manifest.saved_image_id).toBeNull();
+    expect(runJsonCommandMock).toHaveBeenCalledWith(
+      ['myaccount', 'image', 'list'],
+      context.smokeEnv
+    );
+    expect(manifest.saved_image_deleted).toBe(false);
+    expect(manifest.saved_image_id).toBe('3053');
   });
 
   it('reserves a node public ip, deletes the node, and deletes the preserved reserved ip', async () => {
@@ -871,7 +914,7 @@ describe('manual smoke step helpers', () => {
     });
     runJsonCommandMock
       .mockResolvedValueOnce({
-        action: 'reserve-node',
+        action: 'reserve',
         ip_address: '203.0.113.21'
       })
       .mockResolvedValueOnce({})
@@ -893,13 +936,14 @@ describe('manual smoke step helpers', () => {
 
     expect(runJsonCommandMock).toHaveBeenNthCalledWith(
       1,
-      ['reserved-ip', 'reserve', 'node', '101'],
+      ['myaccount', 'reserved-ip', 'reserve', '--node-id', '101'],
       context.smokeEnv
     );
     expect(runJsonCommandMock).toHaveBeenNthCalledWith(
       2,
-      ['node', 'delete', '101', '--force'],
-      context.smokeEnv
+      ['myaccount', 'node', 'delete', '101', '--force'],
+      context.smokeEnv,
+      { retryWhileBusy: true }
     );
     expect(manifest.preserved_reserved_ip).toBe('203.0.113.21');
     expect(manifest.node_deleted).toBe(true);
@@ -942,8 +986,9 @@ describe('manual smoke step helpers', () => {
       publicIp: '203.0.113.33'
     });
     expect(runJsonCommandMock).toHaveBeenCalledWith(
-      ['node', 'action', 'public-ip', 'detach', '101', '--force'],
-      context.smokeEnv
+      ['myaccount', 'node', 'public-ip', 'detach', '101', '--force'],
+      context.smokeEnv,
+      { retryWhileBusy: true }
     );
     expect(waitForNodeStatusMock).toHaveBeenCalledWith(101, context.smokeEnv, {
       acceptedStatuses: ['Running'],
@@ -971,7 +1016,7 @@ describe('manual smoke step helpers', () => {
     });
 
     expect(runJsonCommandMock).toHaveBeenCalledWith(
-      ['ssh-key', 'delete', '12', '--force'],
+      ['myaccount', 'ssh-key', 'delete', '12', '--force'],
       context.smokeEnv
     );
     expect(manifest.ssh_key_attached_node_id).toBeNull();
@@ -1018,7 +1063,7 @@ function createFixture() {
       nodeImage: 'Ubuntu-24.04-Distro',
       nodePlan: 'C3.8GB',
       prefix: 'release-smoke',
-      projectId: '46429',
+      projectId: '98765',
       upgradeImage: 'Ubuntu-24.04-Distro',
       upgradePlan: 'C3.16GB'
     }
