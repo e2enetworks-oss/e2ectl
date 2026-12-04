@@ -4,12 +4,10 @@ on:
   push:
     branches:
       - develop
-      - platform-split
   pull_request:
     branches:
       - develop
       - main
-      - platform-split
   merge_group:
     branches:
       - main
