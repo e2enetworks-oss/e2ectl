@@ -80,7 +80,7 @@ describe('volume formatter', () => {
   it('renders human plan guidance for discovery-first volume creation', () => {
     const output = renderVolumeResult(
       {
-        action: 'plans',
+        action: 'plan-list',
         filters: {
           available_only: false,
           size_gb: 250
@@ -126,7 +126,7 @@ describe('volume formatter', () => {
   it('renders a compact shared committed-term reference for multi-size discovery', () => {
     const output = renderVolumeResult(
       {
-        action: 'plans',
+        action: 'plan-list',
         filters: {
           available_only: false,
           size_gb: null
@@ -174,7 +174,7 @@ describe('volume formatter', () => {
     expect(output).toContain('Committed Terms');
     expect(output).toContain('30 Days Committed');
     expect(output).toContain(
-      formatCliCommand('myaccount volume plans --size <size-gb>')
+      formatCliCommand('myaccount volume plan list --size <size-gb>')
     );
     expect(output).not.toContain('Committed Options For 250 GB');
   });
@@ -291,7 +291,7 @@ describe('volume formatter', () => {
   it('renders empty available-only plan output clearly', () => {
     const output = renderVolumeResult(
       {
-        action: 'plans',
+        action: 'plan-list',
         filters: {
           available_only: true,
           size_gb: null
@@ -483,7 +483,7 @@ describe('volume formatter', () => {
   it('renders the single-size no-committed-options branch clearly', () => {
     const output = renderVolumeResult(
       {
-        action: 'plans',
+        action: 'plan-list',
         filters: {
           available_only: false,
           size_gb: 250
@@ -510,7 +510,7 @@ describe('volume formatter', () => {
   it('renders a committed-pricing guidance branch when committed options vary by size', () => {
     const output = renderVolumeResult(
       {
-        action: 'plans',
+        action: 'plan-list',
         filters: {
           available_only: false,
           size_gb: null
@@ -557,7 +557,7 @@ describe('volume formatter', () => {
     expect(output).toContain('Committed Pricing');
     expect(output).toContain('Committed options vary by size.');
     expect(output).toContain(
-      formatCliCommand('myaccount volume plans --size <size-gb>')
+      formatCliCommand('myaccount volume plan list --size <size-gb>')
     );
     expect(output).not.toContain('Committed Terms');
   });
@@ -565,7 +565,7 @@ describe('volume formatter', () => {
   it('omits committed guidance entirely when no committed plans are available for any size', () => {
     const output = renderVolumeResult(
       {
-        action: 'plans',
+        action: 'plan-list',
         filters: {
           available_only: false,
           size_gb: null
@@ -680,7 +680,7 @@ describe('volume formatter', () => {
   it('shows generic committed-pricing guidance when sizes have mismatched committed option counts', () => {
     const output = renderVolumeResult(
       {
-        action: 'plans',
+        action: 'plan-list',
         filters: { available_only: false, size_gb: null },
         items: [
           {

@@ -1,4 +1,4 @@
-import { Command } from 'commander';
+import { Command, Option } from 'commander';
 
 import { addContextOptions } from '../../app/context-options.js';
 import { formatMyAccountCommand } from '../api.js';
@@ -34,6 +34,7 @@ export function buildVolumeCommand(runtime: CliRuntime): Command {
   );
 
   command.helpCommand('help [command]', 'Show help for a volume command');
+  command.addCommand(buildVolumePlanCommand(service, runtime));
   command.addCommand(buildVolumeSnapshotCommand(service, runtime));
 
   addContextOptions(
@@ -54,47 +55,28 @@ export function buildVolumeCommand(runtime: CliRuntime): Command {
 
   addContextOptions(
     command
-      .command('plans')
-      .description(
-        'Discover available volume sizes, derived IOPS, and committed options before creation.'
-      )
-      .option(
-        '--size <size>',
-        'Inspect one size in GB with exact committed pricing.'
-      )
-      .option(
-        '--available-only',
-        'Hide sizes that are currently unavailable in inventory.'
-      )
-  ).action(async (options: VolumePlansOptions, commandInstance: Command) => {
-    const result = await service.listVolumePlans(options);
-    runtime.stdout.write(
-      renderVolumeResult(
-        result,
-        commandInstance.optsWithGlobals<GlobalOptions>().json ?? false
-      )
-    );
-  });
-
-  addContextOptions(
-    command
       .command('create')
       .description(
-        `Create a block storage volume. Inspect \`${formatMyAccountCommand('volume plans')}\` first so the CLI can derive IOPS from a valid size.`
+        `Create a block storage volume. Inspect \`${formatMyAccountCommand('volume plan list')}\` first so the CLI can derive IOPS from a valid size.`
       )
       .requiredOption('--name <name>', 'Volume name.')
       .requiredOption('--size <size>', 'Volume size in GB.')
-      .requiredOption(
-        '--billing-type <billingType>',
-        'Billing type: hourly or committed.'
+      .addOption(
+        new Option('--billing-type <billingType>', 'Billing type.')
+          .choices(['hourly', 'committed'])
+          .default('hourly')
       )
       .option(
         '--committed-plan-id <committedPlanId>',
-        `Committed volume plan identifier from \`${formatMyAccountCommand('volume plans')}\`.`
+        `Committed volume plan identifier from \`${formatMyAccountCommand('volume plan list')}\`.`
       )
-      .option(
-        '--post-commit-behavior <behavior>',
-        'Committed renewal behavior: auto-renew or hourly-billing.'
+      .addOption(
+        new Option(
+          '--post-commit-behavior <behavior>',
+          'What happens when the committed term ends (committed billing only).'
+        )
+          .choices(['auto-renew', 'hourly'])
+          .default('auto-renew')
       )
   ).action(async (options: VolumeCreateOptions, commandInstance: Command) => {
     const result = await service.createVolume(options);
@@ -110,13 +92,13 @@ export function buildVolumeCommand(runtime: CliRuntime): Command {
     command
       .command('resize <volumeId>')
       .description(
-        'Grow an attached volume to a larger size from volume plans. E2E resizes it through the node it is attached to; the volume keeps its name and data.'
+        'Grow an attached volume to a larger size from volume plan list. E2E resizes it through the node it is attached to; the volume keeps its name and data.'
       )
-      .requiredOption('--size <size>', 'New size in GB, from volume plans.')
+      .requiredOption('--size <size>', 'New size in GB, from volume plan list.')
       .option('--force', 'Skip the confirmation prompt.')
       .addHelpText(
         'after',
-        `\nExample:\n  ${formatMyAccountCommand('volume resize 5 --size 250 --force')}\nSizes come from ${formatMyAccountCommand('volume plans')}.\n`
+        `\nExample:\n  ${formatMyAccountCommand('volume resize 5 --size 250 --force')}\nSizes come from ${formatMyAccountCommand('volume plan list')}.\n`
       )
   ).action(
     async (
@@ -180,12 +162,52 @@ export function buildVolumeCommand(runtime: CliRuntime): Command {
   return command;
 }
 
+function buildVolumePlanCommand(
+  service: VolumeService,
+  runtime: CliRuntime
+): Command {
+  const command = new Command('plan').description(
+    'Discover volume plans before creation.'
+  );
+
+  command.helpCommand('help [command]', 'Show help for a volume plan command');
+  addContextOptions(
+    command
+      .command('list')
+      .description(
+        'Discover available volume sizes, derived IOPS, and committed options before creation.'
+      )
+      .option(
+        '--size <size>',
+        'Inspect one size in GB with exact committed pricing.'
+      )
+      .option(
+        '--available-only',
+        'Hide sizes that are currently unavailable in inventory.'
+      )
+  ).action(async (options: VolumePlansOptions, commandInstance: Command) => {
+    const result = await service.listVolumePlans(options);
+    runtime.stdout.write(
+      renderVolumeResult(
+        result,
+        commandInstance.optsWithGlobals<GlobalOptions>().json ?? false
+      )
+    );
+  });
+
+  command.action(() => {
+    command.outputHelp();
+  });
+
+  return command;
+}
+
 function buildVolumeSnapshotCommand(
   service: VolumeService,
   runtime: CliRuntime
 ): Command {
   const command = new Command('snapshot').description(
-    'Take, list and delete volume snapshots, and save one as a new volume (the safe restore: the volume is not changed). The volume must be attached to a node.'
+    'Take, list and delete volume snapshots, and restore one as a new volume (the volume is not changed). The volume must be attached to a node.'
   );
   const write = (
     result: Awaited<ReturnType<VolumeService['listSnapshots']>>,
@@ -256,9 +278,9 @@ function buildVolumeSnapshotCommand(
 
   addContextOptions(
     command
-      .command('save-volume <volumeId> <snapshotId>')
+      .command('restore <volumeId> <snapshotId>')
       .description(
-        'Save a snapshot as a new volume. The volume is not changed; the new volume is billed like any volume.'
+        'Restore a snapshot as a new volume. The volume is not changed; the new volume is billed like any volume.'
       )
       .requiredOption('--name <name>', 'Name for the new volume.')
   ).action(

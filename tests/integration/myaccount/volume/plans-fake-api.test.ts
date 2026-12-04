@@ -5,7 +5,7 @@ import { runBuiltCli } from '../../../helpers/process.js';
 import { startTestHttpServer } from '../../../helpers/http-server.js';
 import { createTempHome } from '../../../helpers/temp-home.js';
 
-describe('volume plans against a fake MyAccount API', () => {
+describe('volume plan list against a fake MyAccount API', () => {
   it('reads the backend discovery endpoint and emits grouped plan data', async () => {
     const server = await startTestHttpServer({
       'GET /myaccount/api/v1/block_storage/plans/': () => ({
@@ -49,7 +49,7 @@ describe('volume plans against a fake MyAccount API', () => {
       await seedDefaultProfile(tempHome);
 
       const result = await runBuiltCli(
-        ['--json', 'myaccount', 'volume', 'plans'],
+        ['--json', 'myaccount', 'volume', 'plan', 'list'],
         {
           env: {
             HOME: tempHome.path,
@@ -62,7 +62,7 @@ describe('volume plans against a fake MyAccount API', () => {
       expect(result.stderr).toBe('');
       expect(result.stdout).toBe(
         `${stableStringify({
-          action: 'plans',
+          action: 'plan-list',
           filters: {
             available_only: false,
             size_gb: null
@@ -160,7 +160,8 @@ describe('volume plans against a fake MyAccount API', () => {
           '--json',
           'myaccount',
           'volume',
-          'plans',
+          'plan',
+          'list',
           '--size',
           '250',
           '--available-only'
@@ -177,7 +178,7 @@ describe('volume plans against a fake MyAccount API', () => {
       expect(result.stderr).toBe('');
       expect(result.stdout).toBe(
         `${stableStringify({
-          action: 'plans',
+          action: 'plan-list',
           filters: {
             available_only: true,
             size_gb: 250

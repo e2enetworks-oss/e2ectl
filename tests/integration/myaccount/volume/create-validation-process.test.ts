@@ -42,7 +42,7 @@ describe('volume create validation through the built CLI', () => {
     expect(result.exitCode).toBe(2);
     expect(result.stdout).toBe('');
     expect(result.stderr).toBe(
-      `Error: Committed plan ID is required when --billing-type committed is used.\n\nNext step: Run ${formatCliCommand('myaccount volume plans --size 250')}, then pass one plan id with --committed-plan-id.\n`
+      `Error: Committed plan ID is required when --billing-type committed is used.\n\nNext step: Run ${formatCliCommand('myaccount volume plan list --size 250')}, then pass one plan id with --committed-plan-id.\n`
     );
   });
 
@@ -65,28 +65,6 @@ describe('volume create validation through the built CLI', () => {
     expect(result.stdout).toBe('');
     expect(result.stderr).toBe(
       'Error: Committed plan ID can only be used with --billing-type committed.\n\nNext step: Remove --committed-plan-id, or switch to --billing-type committed.\n'
-    );
-  });
-
-  it('rejects unexpected post-commit behavior on hourly billing', async () => {
-    const result = await runBuiltCli([
-      'myaccount',
-      'volume',
-      'create',
-      '--name',
-      'data-01',
-      '--size',
-      '250',
-      '--billing-type',
-      'hourly',
-      '--post-commit-behavior',
-      'auto-renew'
-    ]);
-
-    expect(result.exitCode).toBe(2);
-    expect(result.stdout).toBe('');
-    expect(result.stderr).toBe(
-      'Error: --post-commit-behavior can only be used with --billing-type committed.\n\nNext step: Remove --post-commit-behavior, or switch to --billing-type committed.\n'
     );
   });
 
@@ -192,7 +170,7 @@ describe('volume create validation through the built CLI', () => {
       expect(result.exitCode).toBe(2);
       expect(result.stdout).toBe('');
       expect(result.stderr).toBe(
-        `Error: No active volume plan matches 250 GB in the selected location.\n\nNext step: Run ${formatCliCommand('myaccount volume plans')} to inspect available sizes, then retry with one of the listed GB values.\n`
+        `Error: No active volume plan matches 250 GB in the selected location.\n\nNext step: Run ${formatCliCommand('myaccount volume plan list')} to inspect available sizes, then retry with one of the listed GB values.\n`
       );
     } finally {
       await server.close();
@@ -258,7 +236,7 @@ describe('volume create validation through the built CLI', () => {
       expect(result.exitCode).toBe(2);
       expect(result.stdout).toBe('');
       expect(result.stderr).toBe(
-        `Error: Multiple active volume plans match 250 GB, so the CLI cannot derive a unique IOPS value safely.\n\nDetails:\n- size_gb=250, iops=5000, available=true, hourly_price=1.71\n- size_gb=250, iops=6000, available=true, hourly_price=1.71\n\nNext step: Review ${formatCliCommand('myaccount volume plans')} and wait for the platform plan set to become unambiguous for that size.\n`
+        `Error: Multiple active volume plans match 250 GB, so the CLI cannot derive a unique IOPS value safely.\n\nDetails:\n- size_gb=250, iops=5000, available=true, hourly_price=1.71\n- size_gb=250, iops=6000, available=true, hourly_price=1.71\n\nNext step: Review ${formatCliCommand('myaccount volume plan list')} and wait for the platform plan set to become unambiguous for that size.\n`
       );
     } finally {
       await server.close();

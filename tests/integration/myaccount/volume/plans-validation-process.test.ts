@@ -4,7 +4,7 @@ import { runBuiltCli } from '../../../helpers/process.js';
 import { startTestHttpServer } from '../../../helpers/http-server.js';
 import { createTempHome } from '../../../helpers/temp-home.js';
 
-describe('volume plans validation through the built CLI', () => {
+describe('volume plan list validation through the built CLI', () => {
   it('rejects non-numeric size filters before making network calls', async () => {
     const tempHome = await createTempHome();
 
@@ -12,7 +12,7 @@ describe('volume plans validation through the built CLI', () => {
       await seedDefaultProfile(tempHome);
 
       const result = await runBuiltCli(
-        ['myaccount', 'volume', 'plans', '--size', 'two-fifty'],
+        ['myaccount', 'volume', 'plan', 'list', '--size', 'two-fifty'],
         {
           env: {
             HOME: tempHome.path
@@ -57,7 +57,15 @@ describe('volume plans validation through the built CLI', () => {
       await seedDefaultProfile(tempHome);
 
       const result = await runBuiltCli(
-        ['myaccount', 'volume', 'plans', '--size', '250', '--available-only'],
+        [
+          'myaccount',
+          'volume',
+          'plan',
+          'list',
+          '--size',
+          '250',
+          '--available-only'
+        ],
         {
           env: {
             HOME: tempHome.path,

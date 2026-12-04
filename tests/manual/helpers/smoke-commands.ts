@@ -47,7 +47,7 @@ export async function discoverAvailableVolumeSize(
   smokeEnv: SmokeEnv
 ): Promise<number> {
   const volumePlans = await runJsonCommand<VolumePlansJson>(
-    ['myaccount', 'volume', 'plans', '--available-only'],
+    ['myaccount', 'volume', 'plan', 'list', '--available-only'],
     smokeEnv
   );
   const size = volumePlans.items[0]?.size_gb;

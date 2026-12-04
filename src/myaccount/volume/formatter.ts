@@ -22,11 +22,11 @@ export function renderVolumeSnapshotResult(
     return `${stableStringify(result as unknown as JsonValue)}\n`;
   }
 
-  if (result.action !== 'snapshot-save-volume') {
+  if (result.action !== 'snapshot-restore') {
     return formatSnapshotResult('volume', result.volume_id, result);
   }
 
-  return `Saving snapshot ${result.snapshot_id} of volume ${result.volume_id} as a new volume "${result.volume_name}". The volume itself is not changed.\nFind the new volume with ${formatMyAccountCommand('volume list')}.\n`;
+  return `Restoring snapshot ${result.snapshot_id} of volume ${result.volume_id} as a new volume "${result.volume_name}". The volume itself is not changed.\nFind the new volume with ${formatMyAccountCommand('volume list')}.\n`;
 }
 
 export function renderVolumeResult(
@@ -156,7 +156,7 @@ function renderVolumeHuman(result: VolumeCommandResult): string {
       return result.items.length === 0
         ? 'No volumes found.\n'
         : `${formatVolumeListTable(result.items)}\n`;
-    case 'plans': {
+    case 'plan-list': {
       const sortedItems = sortVolumePlans(result.items);
       const scopeSummary = formatVolumePlansScope(result);
 
@@ -243,9 +243,9 @@ function normalizeVolumeJson(result: VolumeCommandResult): JsonValue {
         total_count: result.total_count,
         total_page_number: result.total_page_number
       };
-    case 'plans':
+    case 'plan-list':
       return {
-        action: 'plans',
+        action: 'plan-list',
         filters: {
           available_only: result.filters.available_only,
           size_gb: result.filters.size_gb
@@ -332,7 +332,7 @@ function renderCommittedPlansSection(
     return (
       `Committed Terms\n${formatVolumeCommittedPlanReferenceTable(sharedCommittedPlans)}\n` +
       'Committed totals vary by size. Inspect one size for exact committed pricing:\n' +
-      `${formatMyAccountCommand('volume plans --size <size-gb>')}\n`
+      `${formatMyAccountCommand('volume plan list --size <size-gb>')}\n`
     );
   }
 
@@ -340,7 +340,7 @@ function renderCommittedPlansSection(
     return (
       'Committed Pricing\n' +
       'Committed options vary by size. Inspect one size for exact committed pricing:\n' +
-      `${formatMyAccountCommand('volume plans --size <size-gb>')}\n`
+      `${formatMyAccountCommand('volume plan list --size <size-gb>')}\n`
     );
   }
 

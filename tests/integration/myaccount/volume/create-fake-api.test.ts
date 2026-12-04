@@ -66,7 +66,7 @@ describe('volume create against a fake MyAccount API', () => {
           '--committed-plan-id',
           '31',
           '--post-commit-behavior',
-          'hourly-billing'
+          'hourly'
         ],
         {
           env: {
@@ -89,7 +89,7 @@ describe('volume create against a fake MyAccount API', () => {
               term_days: 30,
               total_price: 1000
             },
-            post_commit_behavior: 'hourly-billing',
+            post_commit_behavior: 'hourly',
             type: 'committed'
           },
           requested: {

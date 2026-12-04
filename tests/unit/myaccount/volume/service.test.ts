@@ -344,7 +344,7 @@ describe('VolumeService', () => {
     const result = await service.listVolumePlans({ alias: 'prod' });
 
     expect(result).toEqual({
-      action: 'plans',
+      action: 'plan-list',
       filters: {
         available_only: false,
         size_gb: null
@@ -409,7 +409,7 @@ describe('VolumeService', () => {
     });
 
     expect(result).toEqual({
-      action: 'plans',
+      action: 'plan-list',
       filters: {
         available_only: false,
         size_gb: 250
@@ -458,7 +458,7 @@ describe('VolumeService', () => {
     });
 
     expect(result).toEqual({
-      action: 'plans',
+      action: 'plan-list',
       filters: {
         available_only: true,
         size_gb: null
@@ -508,7 +508,7 @@ describe('VolumeService', () => {
       billingType: 'committed',
       committedPlanId: '31',
       name: 'data-01',
-      postCommitBehavior: 'hourly-billing',
+      postCommitBehavior: 'hourly',
       size: '250'
     });
 
@@ -529,7 +529,7 @@ describe('VolumeService', () => {
           term_days: 30,
           total_price: 1000
         },
-        post_commit_behavior: 'hourly-billing',
+        post_commit_behavior: 'hourly',
         type: 'committed'
       },
       requested: {
@@ -592,18 +592,6 @@ describe('VolumeService', () => {
     ).rejects.toMatchObject({
       message:
         'Committed plan ID can only be used with --billing-type committed.'
-    });
-
-    await expect(
-      service.createVolume({
-        billingType: 'hourly',
-        name: 'data-01',
-        postCommitBehavior: 'auto-renew',
-        size: '250'
-      })
-    ).rejects.toMatchObject({
-      message:
-        '--post-commit-behavior can only be used with --billing-type committed.'
     });
   });
 
@@ -1276,14 +1264,6 @@ describe('VolumeService.createVolume — edge cases', () => {
         billingType: 'hourly',
         code: 'UNEXPECTED_COMMITTED_PLAN_ID',
         options: { committedPlanId: '31' }
-      }
-    ],
-    [
-      'rejects post-commit behavior on hourly billing',
-      {
-        billingType: 'hourly',
-        code: 'UNEXPECTED_POST_COMMIT_BEHAVIOR',
-        options: { postCommitBehavior: 'auto-renew' }
       }
     ],
     [

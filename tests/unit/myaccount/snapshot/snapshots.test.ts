@@ -333,7 +333,7 @@ describe('volume snapshots', () => {
         'myaccount',
         'volume',
         'snapshot',
-        'save-volume',
+        'restore',
         '5',
         '7',
         '--name',

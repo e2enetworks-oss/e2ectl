@@ -91,7 +91,7 @@ describe('node and volume snapshots against a fake MyAccount API', () => {
           await run([
             'volume',
             'snapshot',
-            'save-volume',
+            'restore',
             '5',
             '7',
             '--name',

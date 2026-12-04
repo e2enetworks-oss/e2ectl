@@ -13,7 +13,7 @@ This workflow covers the common follow-up path after a node already exists: add 
 Discover the size and billing option first:
 
 ```bash
-e2ectl myaccount volume plans --size <size-gb>
+e2ectl myaccount volume plan list --size <size-gb>
 ```
 
 Create the volume:
@@ -36,7 +36,7 @@ e2ectl myaccount node volume attach <node-id> --volume-id <volume-id>
 Review the available billing options:
 
 ```bash
-e2ectl myaccount vpc plans
+e2ectl myaccount vpc plan list
 ```
 
 Create the VPC:
@@ -62,13 +62,13 @@ Allocate a new reserved IP or preserve the node's current public IP:
 
 ```bash
 e2ectl myaccount reserved-ip create
-e2ectl myaccount reserved-ip reserve node <node-id>
+e2ectl myaccount reserved-ip reserve --node-id <node-id>
 ```
 
 Attach the reserved IP to the node:
 
 ```bash
-e2ectl myaccount reserved-ip attach node <ip-address> --node-id <node-id>
+e2ectl myaccount reserved-ip attach <ip-address> --node-id <node-id>
 ```
 
 ## 4. Attach Security Groups And SSH Keys
@@ -117,7 +117,7 @@ e2ectl myaccount reserved-ip get <ip-address>
 ```bash
 e2ectl myaccount node volume detach <node-id> --volume-id <volume-id>
 e2ectl myaccount node vpc detach <node-id> --vpc-id <vpc-id>
-e2ectl myaccount reserved-ip detach node <ip-address> --node-id <node-id>
+e2ectl myaccount reserved-ip detach <ip-address> --node-id <node-id>
 e2ectl myaccount node security-group detach <node-id> --security-group-id <security-group-id>
 ```
 

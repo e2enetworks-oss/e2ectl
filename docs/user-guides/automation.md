@@ -76,7 +76,7 @@ Use a private file path or a secret-mounted workspace location. Do not paste the
 ```bash
 e2ectl --json myaccount node os list > os.json
 e2ectl --json myaccount node list > nodes.json
-e2ectl --json myaccount volume plans --size <size-gb> > volume-plans.json
+e2ectl --json myaccount volume plan list --size <size-gb> > volume-plans.json
 ```
 
 Human-readable output is best for operators. `--json` is for automation contracts.

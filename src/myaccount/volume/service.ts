@@ -27,7 +27,7 @@ const VOLUME_LIST_MAX_PAGES = 500;
 const FRONTEND_BILLING_MONTH_HOURS = 730;
 
 export type VolumeBillingType = 'committed' | 'hourly';
-export type VolumePostCommitBehavior = 'auto-renew' | 'hourly-billing';
+export type VolumePostCommitBehavior = 'auto-renew' | 'hourly';
 
 export interface VolumeContextOptions {
   alias?: string;
@@ -98,7 +98,7 @@ export interface VolumeListCommandResult {
 }
 
 export interface VolumePlansCommandResult {
-  action: 'plans';
+  action: 'plan-list';
   filters: {
     available_only: boolean;
     size_gb: number | null;
@@ -177,7 +177,7 @@ export type VolumeSnapshotCommandResult =
       volume_id: number;
     }
   | {
-      action: 'snapshot-save-volume';
+      action: 'snapshot-restore';
       message: string;
       snapshot_id: string;
       volume_id: number;
@@ -340,7 +340,7 @@ export class VolumeService {
         {
           code: 'VOLUME_PLAN_NOT_FOUND',
           exitCode: EXIT_CODES.usage,
-          suggestion: `Run ${formatMyAccountCommand('volume plans')} to inspect available sizes, then retry with one of the listed GB values.`
+          suggestion: `Run ${formatMyAccountCommand('volume plan list')} to inspect available sizes, then retry with one of the listed GB values.`
         }
       );
     }
@@ -367,7 +367,7 @@ export class VolumeService {
     }
 
     return {
-      action: 'plans',
+      action: 'plan-list',
       filters: {
         available_only: availableOnly,
         size_gb: requestedSizeGb
@@ -560,7 +560,7 @@ export class VolumeService {
     });
 
     return {
-      action: 'snapshot-save-volume',
+      action: 'snapshot-restore',
       message: result.message,
       snapshot_id: normalizedSnapshotId,
       volume_id: normalizedVolumeId,
@@ -609,7 +609,7 @@ function normalizeVolumeCreateBilling(
       {
         code: 'MISSING_COMMITTED_PLAN_ID',
         exitCode: EXIT_CODES.usage,
-        suggestion: `Run ${formatMyAccountCommand(`volume plans --size ${sizeGb}`)}, then pass one plan id with --committed-plan-id.`
+        suggestion: `Run ${formatMyAccountCommand(`volume plan list --size ${sizeGb}`)}, then pass one plan id with --committed-plan-id.`
       }
     );
   }
@@ -622,18 +622,6 @@ function normalizeVolumeCreateBilling(
         exitCode: EXIT_CODES.usage,
         suggestion:
           'Remove --committed-plan-id, or switch to --billing-type committed.'
-      }
-    );
-  }
-
-  if (billingType === 'hourly' && postCommitBehavior !== undefined) {
-    throw new CliError(
-      '--post-commit-behavior can only be used with --billing-type committed.',
-      {
-        code: 'UNEXPECTED_POST_COMMIT_BEHAVIOR',
-        exitCode: EXIT_CODES.usage,
-        suggestion:
-          'Remove --post-commit-behavior, or switch to --billing-type committed.'
       }
     );
   }
@@ -657,7 +645,7 @@ function selectVolumeCreatePlan(
       {
         code: 'VOLUME_PLAN_NOT_FOUND',
         exitCode: EXIT_CODES.usage,
-        suggestion: `Run ${formatMyAccountCommand('volume plans')} to inspect available sizes, then retry with one of the listed GB values.`
+        suggestion: `Run ${formatMyAccountCommand('volume plan list')} to inspect available sizes, then retry with one of the listed GB values.`
       }
     );
   }
@@ -672,7 +660,7 @@ function selectVolumeCreatePlan(
             `size_gb=${plan.size_gb}, iops=${plan.iops}, available=${plan.available}, hourly_price=${plan.hourly_price ?? 'unknown'}`
         ),
         exitCode: EXIT_CODES.usage,
-        suggestion: `Review ${formatMyAccountCommand('volume plans')} and wait for the platform plan set to become unambiguous for that size.`
+        suggestion: `Review ${formatMyAccountCommand('volume plan list')} and wait for the platform plan set to become unambiguous for that size.`
       }
     );
   }
@@ -687,7 +675,7 @@ function selectVolumeCreatePlan(
     {
       code: 'UNAVAILABLE_VOLUME_PLAN',
       exitCode: EXIT_CODES.usage,
-      suggestion: `Run ${formatMyAccountCommand('volume plans')} again later and choose a size marked as available.`
+      suggestion: `Run ${formatMyAccountCommand('volume plan list')} again later and choose a size marked as available.`
     }
   );
 }
@@ -1066,7 +1054,7 @@ function selectCommittedPlan(
     {
       code: 'INVALID_COMMITTED_PLAN_ID',
       exitCode: EXIT_CODES.usage,
-      suggestion: `Run ${formatMyAccountCommand(`volume plans --size ${plan.size_gb}`)} and choose a committed plan id listed for that size.`
+      suggestion: `Run ${formatMyAccountCommand(`volume plan list --size ${plan.size_gb}`)} and choose a committed plan id listed for that size.`
     }
   );
 }
@@ -1095,19 +1083,16 @@ function normalizePostCommitBehavior(
 
   const normalized = value.trim().toLowerCase();
 
-  if (normalized === 'auto-renew' || normalized === 'hourly-billing') {
+  if (normalized === 'auto-renew' || normalized === 'hourly') {
     return normalized;
   }
 
-  throw new CliError(
-    'Post-commit behavior must be auto-renew or hourly-billing.',
-    {
-      code: 'INVALID_POST_COMMIT_BEHAVIOR',
-      exitCode: EXIT_CODES.usage,
-      suggestion:
-        'Pass --post-commit-behavior auto-renew to renew the plan, or --post-commit-behavior hourly-billing to fall back to hourly billing.'
-    }
-  );
+  throw new CliError('Post-commit behavior must be auto-renew or hourly.', {
+    code: 'INVALID_POST_COMMIT_BEHAVIOR',
+    exitCode: EXIT_CODES.usage,
+    suggestion:
+      'Pass --post-commit-behavior auto-renew to renew the plan, or --post-commit-behavior hourly to fall back to hourly billing.'
+  });
 }
 
 function normalizePositiveInteger(
@@ -1214,7 +1199,7 @@ function assertCanGrowTo(
     {
       code: 'VOLUME_SIZE_NOT_LARGER',
       exitCode: EXIT_CODES.usage,
-      suggestion: `Pass a size above ${currentSizeGb} GB from ${formatMyAccountCommand('volume plans')}.`
+      suggestion: `Pass a size above ${currentSizeGb} GB from ${formatMyAccountCommand('volume plan list')}.`
     }
   );
 }
@@ -1227,7 +1212,7 @@ function assertListedSize(sizeGb: number, plans: VolumePlanItem[]): void {
   throw new CliError(`${sizeGb} GB is not a volume size E2E offers.`, {
     code: 'INVALID_VOLUME_SIZE',
     exitCode: EXIT_CODES.usage,
-    suggestion: `Pick a size from ${formatMyAccountCommand('volume plans')}.`
+    suggestion: `Pick a size from ${formatMyAccountCommand('volume plan list')}.`
   });
 }
 

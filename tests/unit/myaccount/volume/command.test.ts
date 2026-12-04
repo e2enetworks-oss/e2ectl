@@ -257,7 +257,8 @@ describe('volume commands', () => {
       CLI_COMMAND_NAME,
       'myaccount',
       'volume',
-      'plans',
+      'plan',
+      'list',
       '--alias',
       'prod'
     ]);
@@ -278,7 +279,8 @@ describe('volume commands', () => {
       '--json',
       'myaccount',
       'volume',
-      'plans',
+      'plan',
+      'list',
       '--alias',
       'prod',
       '--size',
@@ -288,7 +290,7 @@ describe('volume commands', () => {
 
     expect(stdout.buffer).toBe(
       `${stableStringify({
-        action: 'plans',
+        action: 'plan-list',
         filters: {
           available_only: true,
           size_gb: 250
@@ -528,6 +530,12 @@ describe('volume commands', () => {
     expect(help).toContain('Create a block storage volume.');
     expect(help).toContain('--committed-plan-id <committedPlanId>');
     expect(help).toContain('--post-commit-behavior <behavior>');
+    expect(help).toContain(
+      '(choices: "hourly", "committed", default: "hourly")'
+    );
+    expect(help).toContain(
+      '(choices: "auto-renew", "hourly", default: "auto-renew")'
+    );
   });
 
   it('shows help for volume delete', async () => {
