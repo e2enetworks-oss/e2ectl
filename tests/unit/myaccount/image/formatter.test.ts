@@ -104,10 +104,10 @@ describe('image formatter', () => {
     expect(output).toBe('Deletion cancelled.\n');
   });
 
-  it('renders human rename output', () => {
+  it('renders human update output', () => {
     const output = renderImageResult(
       {
-        action: 'rename',
+        action: 'update',
         id: '1001',
         message: 'Image name changed successfully',
         name: 'new-name'
@@ -115,16 +115,16 @@ describe('image formatter', () => {
       false
     );
     expect(output).toBe(
-      'Renamed image 1001.\n' +
+      'Updated image 1001.\n' +
         'New Name: new-name\n' +
         'Message: Image name changed successfully\n'
     );
   });
 
-  it('suppresses generic success messages for human rename output', () => {
+  it('suppresses generic success messages for human update output', () => {
     const output = renderImageResult(
       {
-        action: 'rename',
+        action: 'update',
         id: '1001',
         message: 'Success',
         name: 'new-name'
@@ -132,7 +132,7 @@ describe('image formatter', () => {
       false
     );
 
-    expect(output).toBe('Renamed image 1001.\nNew Name: new-name\n');
+    expect(output).toBe('Updated image 1001.\nNew Name: new-name\n');
   });
 
   it('renders stable json list output with scaler_group_count', () => {
@@ -190,10 +190,10 @@ describe('image formatter', () => {
     expect(parsed.message).toBe('');
   });
 
-  it('renders deterministic json for rename', () => {
+  it('renders deterministic json for update', () => {
     const output = renderImageResult(
       {
-        action: 'rename',
+        action: 'update',
         id: '1001',
         message: 'Image name changed successfully',
         name: 'new-name'
@@ -204,7 +204,7 @@ describe('image formatter', () => {
       action: string;
       name: string;
     };
-    expect(parsed.action).toBe('rename');
+    expect(parsed.action).toBe('update');
     expect(parsed.name).toBe('new-name');
   });
 });

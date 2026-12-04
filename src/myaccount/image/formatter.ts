@@ -53,9 +53,9 @@ function renderImageHuman(result: ImageCommandResult): string {
             `Deleted image ${result.id}.`,
             formatApiMessage(result.message)
           );
-    case 'rename': {
+    case 'update': {
       const lines = [
-        `Renamed image ${result.id}.`,
+        `Updated image ${result.id}.`,
         `New Name: ${result.name}`,
         ...formatApiMessage(result.message)
       ];
@@ -85,9 +85,9 @@ function normalizeJsonResult(result: ImageCommandResult): JsonValue {
             id: result.id,
             message: result.message ?? ''
           };
-    case 'rename':
+    case 'update':
       return {
-        action: 'rename',
+        action: 'update',
         id: result.id,
         message: result.message,
         name: result.name

@@ -80,7 +80,7 @@ const EXPECTED_COMMANDS = [
   'myaccount node delete',
   'myaccount image list',
   'myaccount image delete',
-  'myaccount image rename',
+  'myaccount image update',
   'myaccount reserved-ip list',
   'myaccount reserved-ip get',
   'myaccount reserved-ip create',

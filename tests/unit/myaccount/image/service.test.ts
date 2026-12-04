@@ -259,7 +259,7 @@ describe('ImageService', () => {
     expect(deleteImage).not.toHaveBeenCalled();
   });
 
-  it('renames an image', async () => {
+  it('updates an image name', async () => {
     const { renameImage, service } = createServiceFixture();
 
     renameImage.mockResolvedValue({
@@ -267,18 +267,18 @@ describe('ImageService', () => {
       status: true
     });
 
-    const result = await service.renameImage('1001', { name: 'new-name' });
+    const result = await service.updateImage('1001', { name: 'new-name' });
 
     expect(renameImage).toHaveBeenCalledWith('1001', 'new-name');
     expect(result).toEqual({
-      action: 'rename',
+      action: 'update',
       id: '1001',
       message: 'Image name changed successfully',
       name: 'new-name'
     });
   });
 
-  it('trims image ids before rename requests', async () => {
+  it('trims image ids before update requests', async () => {
     const { renameImage, service } = createServiceFixture();
 
     renameImage.mockResolvedValue({
@@ -286,28 +286,28 @@ describe('ImageService', () => {
       status: true
     });
 
-    const result = await service.renameImage(' 1001 ', { name: 'new-name' });
+    const result = await service.updateImage(' 1001 ', { name: 'new-name' });
 
     expect(renameImage).toHaveBeenCalledWith('1001', 'new-name');
     expect(result.id).toBe('1001');
   });
 
-  it('rejects blank image ids on rename', async () => {
+  it('rejects blank image ids on update', async () => {
     const { renameImage, service } = createServiceFixture();
 
     await expect(
-      service.renameImage('   ', { name: 'new-name' })
+      service.updateImage('   ', { name: 'new-name' })
     ).rejects.toMatchObject({
       message: 'Image ID cannot be empty.'
     });
     expect(renameImage).not.toHaveBeenCalled();
   });
 
-  it('rejects blank name on rename', async () => {
+  it('rejects blank name on update', async () => {
     const { service } = createServiceFixture();
 
     await expect(
-      service.renameImage('1001', { name: '' })
+      service.updateImage('1001', { name: '' })
     ).rejects.toMatchObject({ message: 'Name cannot be empty.' });
   });
 });

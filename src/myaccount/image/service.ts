@@ -18,7 +18,7 @@ export interface ImageDeleteOptions extends ImageContextOptions {
   force?: boolean;
 }
 
-export interface ImageRenameOptions extends ImageContextOptions {
+export interface ImageUpdateOptions extends ImageContextOptions {
   name: string;
 }
 
@@ -49,15 +49,15 @@ export interface ImageDeleteCommandResult {
   message?: string;
 }
 
-export interface ImageRenameCommandResult {
-  action: 'rename';
+export interface ImageUpdateCommandResult {
+  action: 'update';
   id: string;
   message: string;
   name: string;
 }
 
 export type ImageCommandResult =
-  ImageDeleteCommandResult | ImageListCommandResult | ImageRenameCommandResult;
+  ImageDeleteCommandResult | ImageListCommandResult | ImageUpdateCommandResult;
 
 interface ImageStore {
   readonly configPath: string;
@@ -113,17 +113,17 @@ export class ImageService {
     };
   }
 
-  async renameImage(
+  async updateImage(
     imageId: string,
-    options: ImageRenameOptions
-  ): Promise<ImageRenameCommandResult> {
+    options: ImageUpdateOptions
+  ): Promise<ImageUpdateCommandResult> {
     const normalizedImageId = normalizeImageId(imageId);
     const name = normalizeRequiredString(options.name, 'Name', '--name');
     const client = await this.createImageClient(options);
     const result = await client.renameImage(normalizedImageId, name);
 
     return {
-      action: 'rename',
+      action: 'update',
       id: normalizedImageId,
       message: result.message,
       name

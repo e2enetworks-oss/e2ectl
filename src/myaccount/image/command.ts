@@ -13,7 +13,7 @@ interface GlobalOptions {
   json?: boolean;
 }
 
-interface ImageRenameCommandOptions extends ImageContextOptions {
+interface ImageUpdateCommandOptions extends ImageContextOptions {
   name: string;
 }
 
@@ -70,16 +70,16 @@ export function buildImageCommand(runtime: CliRuntime): Command {
 
   addContextOptions(
     command
-      .command('rename <imageId>')
-      .description('Rename a saved image.')
+      .command('update <imageId>')
+      .description('Update a saved image (its name).')
       .requiredOption('--name <name>', 'New name for the image.')
   ).action(
     async (
       imageId: string,
-      options: ImageRenameCommandOptions,
+      options: ImageUpdateCommandOptions,
       commandInstance: Command
     ) => {
-      const result = await service.renameImage(imageId, options);
+      const result = await service.updateImage(imageId, options);
       runtime.stdout.write(
         renderImageResult(
           result,

@@ -5,8 +5,8 @@ import { runBuiltCli } from '../../../helpers/process.js';
 import { startTestHttpServer } from '../../../helpers/http-server.js';
 import { createTempHome } from '../../../helpers/temp-home.js';
 
-describe('image rename against a fake MyAccount API', () => {
-  it('renames a saved image and emits deterministic json', async () => {
+describe('image update against a fake MyAccount API', () => {
+  it('updates a saved image name and emits deterministic json', async () => {
     const server = await startTestHttpServer({
       'PUT /myaccount/api/v1/images/1001/': () => ({
         body: {
@@ -30,7 +30,7 @@ describe('image rename against a fake MyAccount API', () => {
           '--json',
           'myaccount',
           'image',
-          'rename',
+          'update',
           '1001',
           '--name',
           'renamed-image'
@@ -47,7 +47,7 @@ describe('image rename against a fake MyAccount API', () => {
       expect(result.stderr).toBe('');
       expect(result.stdout).toBe(
         `${stableStringify({
-          action: 'rename',
+          action: 'update',
           id: '1001',
           message: 'Saved image renamed successfully.',
           name: 'renamed-image'

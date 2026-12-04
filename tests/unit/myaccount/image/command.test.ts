@@ -187,7 +187,7 @@ describe('image commands', () => {
     expect(stdout.buffer).toBe('Deletion cancelled.\n');
   });
 
-  it('renames an image', async () => {
+  it('updates an image name', async () => {
     const { imageStub, runtime, stdout } = createRuntimeFixture();
     await seedProfile(runtime);
     const program = createProgram(runtime);
@@ -198,7 +198,7 @@ describe('image commands', () => {
       '--json',
       'myaccount',
       'image',
-      'rename',
+      'update',
       '1001',
       '--alias',
       'prod',
@@ -211,7 +211,7 @@ describe('image commands', () => {
       action: string;
       name: string;
     };
-    expect(parsed.action).toBe('rename');
+    expect(parsed.action).toBe('update');
     expect(parsed.name).toBe('renamed-image');
   });
 
@@ -229,7 +229,7 @@ describe('image commands', () => {
     expect(imageCommand?.commands.map((c) => c.name())).not.toContain('get');
     expect(imageCommand?.commands.map((c) => c.name())).not.toContain('import');
     expect(imageCommand?.commands.map((c) => c.name())).toContain('delete');
-    expect(imageCommand?.commands.map((c) => c.name())).toContain('rename');
+    expect(imageCommand?.commands.map((c) => c.name())).toContain('update');
     expect(imageCommand?.commands.map((c) => c.name())).not.toContain(
       'create-node'
     );

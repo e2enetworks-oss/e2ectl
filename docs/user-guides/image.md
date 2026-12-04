@@ -2,7 +2,7 @@
 
 ## What This Command Group Does
 
-`e2ectl myaccount image` lists, renames, and deletes saved images.
+`e2ectl myaccount image` lists, updates, and deletes saved images.
 
 Saved images are reusable images for your selected project and location. A common flow is to create one from an existing node with `e2ectl myaccount node image create`, then use that saved image for later node launches.
 
@@ -24,7 +24,7 @@ e2ectl myaccount image list
 ### Rename A Saved Image
 
 ```bash
-e2ectl myaccount image rename <image-id> --name <new-image-name>
+e2ectl myaccount image update <image-id> --name <new-image-name>
 ```
 
 ### Create A Node From A Saved Image
