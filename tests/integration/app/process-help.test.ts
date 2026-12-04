@@ -48,4 +48,25 @@ describe('built CLI help', () => {
     expect(result.stdout).toContain('remove');
     expect(result.stdout).not.toMatch(/^\s+add\b/m);
   });
+
+  it.each([
+    [['help', 'myaccount', 'node', 'snapshot']],
+    [['myaccount', 'node', 'snapshot', 'help']],
+    [['myaccount', 'help', 'node', 'snapshot']]
+  ])('shows the same nested help page for %j', async (args) => {
+    const result = await runBuiltCli(args);
+
+    expect(result.exitCode).toBe(0);
+    expect(result.stderr).toBe('');
+    expect(result.stdout).toMatch(
+      /^Usage: e2ectl myaccount node snapshot \[options\] \[command\]/
+    );
+  });
+
+  it('shows a platform help page for "myaccount help"', async () => {
+    const result = await runBuiltCli(['myaccount', 'help']);
+
+    expect(result.exitCode).toBe(0);
+    expect(result.stdout).toMatch(/^Usage: e2ectl myaccount \[options\]/);
+  });
 });

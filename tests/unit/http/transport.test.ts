@@ -697,6 +697,40 @@ describe('HttpTransport', () => {
     });
   });
 
+  it('aborts a GET that runs past the timeout, tries it once more, then exits 5', async () => {
+    const fetchFn = vi.fn(
+      (_input: string, init?: RequestInit) =>
+        new Promise<Response>((_resolve, reject) => {
+          init?.signal?.addEventListener('abort', () => {
+            reject(Object.assign(new Error('aborted'), { name: 'AbortError' }));
+          });
+        })
+    );
+    const transport = new HttpTransport(credentials, {
+      apiName: 'MyAccount',
+      baseUrl: MYACCOUNT_BASE_URL,
+      projectContext,
+      fetchFn,
+      timeoutMs: 5
+    });
+
+    const error = await transport
+      .get('/nodes/')
+      .catch((caught: unknown) => caught);
+
+    expect(fetchFn).toHaveBeenCalledTimes(2);
+    expect(error).toBeInstanceOf(AppError);
+    expect(error).toMatchObject({
+      code: 'API_TIMEOUT',
+      details: [
+        'Timed out after 5ms',
+        `Request URL: ${MYACCOUNT_BASE_URL}/nodes/?apikey=%5BREDACTED%5D&project_id=123&location=Delhi`
+      ],
+      exitCode: 5,
+      suggestion: expect.stringContaining('E2E did not answer in time.')
+    });
+  });
+
   it('treats a 403 as a refused account or project, not a refused key, when the platform says so', async () => {
     const transport = new HttpTransport(credentials, {
       apiName: 'TIR',
