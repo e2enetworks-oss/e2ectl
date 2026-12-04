@@ -620,7 +620,9 @@ describe('lb update, vpc and reserve commands against a fake MyAccount API', () 
         }
       );
 
-      expect(result.exitCode).toBe(5);
+      // Exit 1, not 5: a response without a VM ID will not fix itself on retry.
+
+      expect(result.exitCode).toBe(1);
       expect(result.stderr).toContain('did not include the VM ID');
     } finally {
       await server.close();

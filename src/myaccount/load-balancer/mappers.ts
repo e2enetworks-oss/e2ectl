@@ -231,7 +231,7 @@ export function resolveLoadBalancerMutationContext(
       `Load balancer ${lbId} returned no configuration context.`,
       {
         code: 'LOAD_BALANCER_CONTEXT_MISSING',
-        exitCode: EXIT_CODES.network,
+        exitCode: EXIT_CODES.general,
         suggestion: `Run ${formatMyAccountCommand(`lb get ${lbId}`)} to inspect current state.`
       }
     );

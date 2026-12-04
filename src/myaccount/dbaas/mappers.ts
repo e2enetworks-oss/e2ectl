@@ -467,8 +467,8 @@ export function extractCreatedDbaasId(result: DbaasCreateResult): number {
     'The DBaaS create response did not include a usable cluster id.',
     {
       code: 'INVALID_DBAAS_CREATE_RESPONSE',
-      exitCode: EXIT_CODES.network,
-      suggestion: `Retry the command. If the resource was created, use ${formatMyAccountCommand('dbaas list')} to find it.`
+      exitCode: EXIT_CODES.general,
+      suggestion: `The cluster may have been created. Check with ${formatMyAccountCommand('dbaas list')} before running create again.`
     }
   );
 }

@@ -293,7 +293,7 @@ export function getLoadBalancerVmId(
     `Load balancer ${lbId} did not include the VM ID required to reserve its public IP.`,
     {
       code: 'LOAD_BALANCER_VM_ID_MISSING',
-      exitCode: EXIT_CODES.network,
+      exitCode: EXIT_CODES.general,
       suggestion: `Run ${formatMyAccountCommand(`lb get ${lbId}`)} to confirm the API response includes node_detail.vm_id.`
     }
   );

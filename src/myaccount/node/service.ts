@@ -1503,7 +1503,7 @@ function assertNodeVmId(node: NodeDetails, nodeId: number): number {
     {
       code: 'INVALID_NODE_DETAILS',
       details: [`Node ID: ${nodeId}`],
-      exitCode: EXIT_CODES.network,
+      exitCode: EXIT_CODES.general,
       suggestion:
         'Retry the command. If the problem persists, inspect the node details response.'
     }
@@ -1523,7 +1523,7 @@ function assertNodePublicIpForDetach(
   throw new CliError('This node does not have a current public IP to detach.', {
     code: 'NODE_PUBLIC_IP_UNAVAILABLE',
     details: [`Node ID: ${nodeId}`],
-    exitCode: EXIT_CODES.network,
+    exitCode: EXIT_CODES.general,
     suggestion:
       'Pick a node with an assigned public IP, then retry the public-ip detach command.'
   });

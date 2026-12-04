@@ -128,7 +128,9 @@ describe('node public-ip detach against a fake MyAccount API', () => {
         }
       );
 
-      expect(result.exitCode).toBe(5);
+      // Exit 1, not 5: a missing IP or vm_id will not fix itself on retry.
+
+      expect(result.exitCode).toBe(1);
       expect(result.stdout).toBe('');
       expect(result.stderr).toBe(
         'Error: This node does not have a current public IP to detach.\n\nDetails:\n- Node ID: 101\n\nNext step: Pick a node with an assigned public IP, then retry the public-ip detach command.\n'
@@ -176,7 +178,9 @@ describe('node public-ip detach against a fake MyAccount API', () => {
         }
       );
 
-      expect(result.exitCode).toBe(5);
+      // Exit 1, not 5: a missing IP or vm_id will not fix itself on retry.
+
+      expect(result.exitCode).toBe(1);
       expect(result.stdout).toBe('');
       expect(result.stderr).toBe(
         'Error: The MyAccount API did not return a VM ID for this node.\n\nDetails:\n- Node ID: 101\n\nNext step: Retry the command. If the problem persists, inspect the node details response.\n'

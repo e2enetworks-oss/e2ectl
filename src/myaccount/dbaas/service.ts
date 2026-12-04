@@ -574,7 +574,7 @@ export class DbaasService {
       'DBaaS whitelist listing exceeded the maximum supported pagination depth.',
       {
         code: 'DBAAS_WHITELIST_PAGINATION_LIMIT',
-        exitCode: EXIT_CODES.network,
+        exitCode: EXIT_CODES.general,
         suggestion:
           'Retry the command. If the problem persists, narrow the whitelist by removing stale entries.'
       }
@@ -611,7 +611,7 @@ export class DbaasService {
       'DBaaS listing exceeded the maximum supported pagination depth.',
       {
         code: 'DBAAS_LIST_PAGINATION_LIMIT',
-        exitCode: EXIT_CODES.network,
+        exitCode: EXIT_CODES.general,
         suggestion:
           'Retry the command. If the problem persists, narrow the result set or inspect the account in the MyAccount UI.'
       }

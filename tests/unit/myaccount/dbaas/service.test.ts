@@ -1542,9 +1542,11 @@ describe('DbaasService', () => {
         plan: 'General Purpose Small',
         type: 'sql'
       })
-    ).rejects.toThrow(
-      'The DBaaS create response did not include a usable cluster id.'
-    );
+    ).rejects.toMatchObject({
+      // Exit 1, not 5: the create may have gone through, so it must not be retried blindly.
+      exitCode: 1,
+      message: 'The DBaaS create response did not include a usable cluster id.'
+    });
 
     expect(getDbaas).not.toHaveBeenCalled();
   });

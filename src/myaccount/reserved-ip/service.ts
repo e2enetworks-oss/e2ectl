@@ -197,8 +197,8 @@ export class ReservedIpService {
         `Reserved IP ${createdReservedIp.ip_address} did not appear in inventory after the create request succeeded.`,
         {
           code: 'RESERVED_IP_INVENTORY_TIMEOUT',
-          exitCode: EXIT_CODES.network,
-          suggestion: `Run ${formatMyAccountCommand('reserved-ip list')} to confirm the latest inventory, then retry if needed.`
+          exitCode: EXIT_CODES.general,
+          suggestion: `The reserved IP was created. Check with ${formatMyAccountCommand('reserved-ip list')} before creating another.`
         }
       );
     }
@@ -486,7 +486,7 @@ function assertReservedIpAddress(ipAddress: string): string {
 function buildReservedIpNotFoundError(ipAddress: string): CliError {
   return new CliError(`Reserved IP ${ipAddress} was not found.`, {
     code: 'RESERVED_IP_NOT_FOUND',
-    exitCode: EXIT_CODES.network,
+    exitCode: EXIT_CODES.general,
     suggestion: `Run ${formatMyAccountCommand('reserved-ip list')} to inspect available reserved IPs, then retry with an exact ip_address.`
   });
 }
@@ -528,7 +528,7 @@ function assertNodeVmId(node: NodeDetails, nodeId: number): number {
     {
       code: 'INVALID_NODE_DETAILS',
       details: [`Node ID: ${nodeId}`],
-      exitCode: EXIT_CODES.network,
+      exitCode: EXIT_CODES.general,
       suggestion:
         'Retry the command. If the problem persists, inspect the node details response.'
     }
@@ -547,7 +547,7 @@ function assertNodePublicIp(node: NodeDetails, nodeId: number): string {
     {
       code: 'NODE_PUBLIC_IP_UNAVAILABLE',
       details: [`Node ID: ${nodeId}`],
-      exitCode: EXIT_CODES.network,
+      exitCode: EXIT_CODES.general,
       suggestion:
         'Pick a node with an assigned public IP, then retry the reserve command.'
     }

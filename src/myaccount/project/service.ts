@@ -191,7 +191,7 @@ async function findProjectById(
   if (match === undefined) {
     throw new CliError(`Project ${projectId} was not found.`, {
       code: 'PROJECT_NOT_FOUND',
-      exitCode: EXIT_CODES.network,
+      exitCode: EXIT_CODES.general,
       suggestion: `Run ${formatMyAccountCommand('project list')} to inspect available projects, then retry with an exact project id.`
     });
   }

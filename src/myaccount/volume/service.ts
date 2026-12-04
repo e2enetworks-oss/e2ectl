@@ -398,7 +398,7 @@ export class VolumeService {
           `Volume list exceeded the maximum page limit (${VOLUME_LIST_MAX_PAGES}).`,
           {
             code: 'PAGINATION_LIMIT_EXCEEDED',
-            exitCode: EXIT_CODES.network,
+            exitCode: EXIT_CODES.general,
             suggestion:
               'The API returned an unexpectedly large result set. Retry the command or contact support.'
           }
@@ -799,7 +799,7 @@ async function volumeStillExists(
         `Volume list exceeded the maximum page limit (${VOLUME_LIST_MAX_PAGES}).`,
         {
           code: 'PAGINATION_LIMIT_EXCEEDED',
-          exitCode: EXIT_CODES.network,
+          exitCode: EXIT_CODES.general,
           suggestion:
             'The API returned an unexpectedly large result set. Retry the command or contact support.'
         }
@@ -933,7 +933,7 @@ function mergeCommittedOptions(
         `Volume plan discovery returned conflicting committed plan details for plan id ${option.id}.`,
         {
           code: 'INVALID_API_RESPONSE',
-          exitCode: EXIT_CODES.network,
+          exitCode: EXIT_CODES.general,
           suggestion:
             'Retry the command. If the conflict persists, inspect the backend plan data.'
         }
@@ -1027,7 +1027,7 @@ function normalizePlanSize(value: number): number {
       'Volume plan discovery returned an invalid size value.',
       {
         code: 'INVALID_API_RESPONSE',
-        exitCode: EXIT_CODES.network,
+        exitCode: EXIT_CODES.general,
         suggestion:
           'Retry the command. If the issue persists, inspect the backend block storage plan data.'
       }

@@ -294,7 +294,7 @@ function findSshKeyById(
 
   throw new CliError(`SSH key ${sshKeyId} was not found.`, {
     code: 'SSH_KEY_NOT_FOUND',
-    exitCode: EXIT_CODES.network,
+    exitCode: EXIT_CODES.general,
     suggestion: `Run ${formatMyAccountCommand('ssh-key list')} to inspect the available saved SSH keys.`
   });
 }

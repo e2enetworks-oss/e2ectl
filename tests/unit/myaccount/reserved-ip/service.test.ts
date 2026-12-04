@@ -394,6 +394,8 @@ describe('ReservedIpService', () => {
 
       await expect(resultPromise).resolves.toMatchObject({
         code: 'RESERVED_IP_INVENTORY_TIMEOUT',
+        // Exit 1, not 5: the IP was created, so a retry would reserve another.
+        exitCode: 1,
         message:
           'Reserved IP 164.52.198.54 did not appear in inventory after the create request succeeded.'
       });

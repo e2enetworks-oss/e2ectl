@@ -265,7 +265,9 @@ describe('reserved-ip node attach/detach/reserve against a fake MyAccount API', 
         }
       );
 
-      expect(result.exitCode).toBe(5);
+      // Exit 1, not 5: a missing IP or vm_id will not fix itself on retry.
+
+      expect(result.exitCode).toBe(1);
       expect(result.stdout).toBe('');
       expect(result.stderr).toContain(
         'Error: This node does not have a current public IP to reserve.'
@@ -316,7 +318,9 @@ describe('reserved-ip node attach/detach/reserve against a fake MyAccount API', 
         }
       );
 
-      expect(result.exitCode).toBe(5);
+      // Exit 1, not 5: a missing IP or vm_id will not fix itself on retry.
+
+      expect(result.exitCode).toBe(1);
       expect(result.stdout).toBe('');
       expect(result.stderr).toContain(
         'Error: The MyAccount API did not return a VM ID for this node.'
@@ -367,7 +371,9 @@ describe('reserved-ip node attach/detach/reserve against a fake MyAccount API', 
         }
       );
 
-      expect(result.exitCode).toBe(5);
+      // Exit 1, not 5: a missing IP or vm_id will not fix itself on retry.
+
+      expect(result.exitCode).toBe(1);
       expect(result.stdout).toBe('');
       expect(result.stderr).toContain(
         'Error: The MyAccount API did not return a VM ID for this node.'

@@ -525,7 +525,7 @@ function assertVpcListPageLimit(currentPage: number): void {
     `VPC list exceeded the maximum page limit (${VPC_LIST_MAX_PAGES}).`,
     {
       code: 'PAGINATION_LIMIT_EXCEEDED',
-      exitCode: EXIT_CODES.network,
+      exitCode: EXIT_CODES.general,
       suggestion:
         'The API returned an unexpectedly large result set. Retry the command or contact support.'
     }

@@ -176,7 +176,9 @@ describe('reserved-ip get/delete against a fake MyAccount API', () => {
         }
       );
 
-      expect(result.exitCode).toBe(5);
+      // Exit 1, not 5: not found is not a network failure; retrying will not help.
+
+      expect(result.exitCode).toBe(1);
       expect(result.stdout).toBe('');
       expect(result.stderr).toBe(
         'Error: Reserved IP 164.52.198.54 was not found.\n\nNext step: Run e2ectl myaccount reserved-ip list to inspect available reserved IPs, then retry with an exact ip_address.\n'
