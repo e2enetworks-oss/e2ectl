@@ -34,7 +34,7 @@ interface JsonCommandResult {
 }
 
 interface NodeCatalogOsJson extends JsonCommandResult {
-  entries: Array<{
+  items: Array<{
     category: string;
     display_category: string;
     os: string;
@@ -67,12 +67,7 @@ interface VolumeListJson extends JsonCommandResult {
 }
 
 interface VpcPlansJson extends JsonCommandResult {
-  committed: {
-    items: unknown[];
-  };
-  hourly: {
-    items: unknown[];
-  };
+  items: Array<{ billing_type: string }>;
 }
 
 interface VpcListJson extends JsonCommandResult {
@@ -186,9 +181,9 @@ describeManual('manual read-only built CLI checks', () => {
       ]);
 
       expect(osCatalog.action).toBe('os-list');
-      expect(osCatalog.entries.length).toBeGreaterThan(0);
+      expect(osCatalog.items.length).toBeGreaterThan(0);
 
-      const entry = osCatalog.entries[0];
+      const entry = osCatalog.items[0];
 
       expect(entry).toBeDefined();
 
@@ -267,8 +262,10 @@ describeManual('manual read-only built CLI checks', () => {
       ]);
 
       expect(vpcPlans.action).toBe('plan-list');
-      expect(Array.isArray(vpcPlans.hourly.items)).toBe(true);
-      expect(Array.isArray(vpcPlans.committed.items)).toBe(true);
+      expect(Array.isArray(vpcPlans.items)).toBe(true);
+      for (const plan of vpcPlans.items) {
+        expect(['committed', 'hourly']).toContain(plan.billing_type);
+      }
 
       const vpcList = await runJsonCommand<VpcListJson>([
         'myaccount',
