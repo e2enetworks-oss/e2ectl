@@ -5,7 +5,7 @@ import { runBuiltCli } from '../../../helpers/process.js';
 import { startTestHttpServer } from '../../../helpers/http-server.js';
 import { createTempHome } from '../../../helpers/temp-home.js';
 
-describe('vpc plans against a fake MyAccount API', () => {
+describe('vpc plan list against a fake MyAccount API', () => {
   it('reads the backend discovery endpoint and emits clean billing sections', async () => {
     const server = await startTestHttpServer({
       'GET /myaccount/api/v1/vpc/plans/': () => ({
@@ -45,7 +45,7 @@ describe('vpc plans against a fake MyAccount API', () => {
       await seedDefaultProfile(tempHome);
 
       const result = await runBuiltCli(
-        ['--json', 'myaccount', 'vpc', 'plans'],
+        ['--json', 'myaccount', 'vpc', 'plan', 'list'],
         {
           env: {
             HOME: tempHome.path,
@@ -58,7 +58,7 @@ describe('vpc plans against a fake MyAccount API', () => {
       expect(result.stderr).toBe('');
       expect(result.stdout).toBe(
         `${stableStringify({
-          action: 'plans',
+          action: 'plan-list',
           committed: {
             default_post_commit_behavior: 'auto-renew',
             items: [
@@ -77,7 +77,7 @@ describe('vpc plans against a fake MyAccount API', () => {
                 total_price: 7800
               }
             ],
-            supported_post_commit_behaviors: ['auto-renew', 'hourly-billing']
+            supported_post_commit_behaviors: ['auto-renew', 'hourly']
           },
           hourly: {
             items: [

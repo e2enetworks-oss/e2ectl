@@ -24,7 +24,7 @@ const DEFAULT_VPC_POST_COMMIT_BEHAVIOR: VpcPostCommitBehavior = 'auto-renew';
 
 export type VpcBillingType = 'committed' | 'hourly';
 export type VpcCidrSource = 'custom' | 'e2e';
-export type VpcPostCommitBehavior = 'auto-renew' | 'hourly-billing';
+export type VpcPostCommitBehavior = 'auto-renew' | 'hourly';
 
 export interface VpcContextOptions {
   alias?: string;
@@ -93,7 +93,7 @@ export interface VpcListCommandResult {
 }
 
 export interface VpcPlansCommandResult {
-  action: 'plans';
+  action: 'plan-list';
   committed: {
     default_post_commit_behavior: VpcPostCommitBehavior;
     items: VpcCommittedPlanItem[];
@@ -291,7 +291,7 @@ function normalizeVpcCreateBilling(
         {
           code: 'MISSING_COMMITTED_PLAN_ID',
           exitCode: EXIT_CODES.usage,
-          suggestion: `Run ${formatMyAccountCommand('vpc plans')} first, then pass one plan id with --committed-plan-id.`
+          suggestion: `Run ${formatMyAccountCommand('vpc plan list')} first, then pass one plan id with --committed-plan-id.`
         }
       );
     }
@@ -312,18 +312,6 @@ function normalizeVpcCreateBilling(
         exitCode: EXIT_CODES.usage,
         suggestion:
           'Remove --committed-plan-id, or switch to --billing-type committed.'
-      }
-    );
-  }
-
-  if (normalizedPostCommitBehavior !== undefined) {
-    throw new CliError(
-      '--post-commit-behavior can only be used with --billing-type committed.',
-      {
-        code: 'UNEXPECTED_POST_COMMIT_BEHAVIOR',
-        exitCode: EXIT_CODES.usage,
-        suggestion:
-          'Remove --post-commit-behavior, or switch to --billing-type committed.'
       }
     );
   }
@@ -455,11 +443,11 @@ function summarizeVpcDeleteResult(
 
 function summarizeVpcPlansResult(plans: VpcPlan[]): VpcPlansCommandResult {
   return {
-    action: 'plans',
+    action: 'plan-list',
     committed: {
       default_post_commit_behavior: DEFAULT_VPC_POST_COMMIT_BEHAVIOR,
       items: summarizeCommittedVpcPlans(plans),
-      supported_post_commit_behaviors: ['auto-renew', 'hourly-billing']
+      supported_post_commit_behaviors: ['auto-renew', 'hourly']
     },
     hourly: {
       items: summarizeHourlyVpcPlans(plans)
@@ -686,19 +674,16 @@ function normalizePostCommitBehavior(
 
   const normalized = value.trim().toLowerCase();
 
-  if (normalized === 'auto-renew' || normalized === 'hourly-billing') {
+  if (normalized === 'auto-renew' || normalized === 'hourly') {
     return normalized;
   }
 
-  throw new CliError(
-    'Post-commit behavior must be auto-renew or hourly-billing.',
-    {
-      code: 'INVALID_POST_COMMIT_BEHAVIOR',
-      exitCode: EXIT_CODES.usage,
-      suggestion:
-        'Pass --post-commit-behavior auto-renew to renew the plan, or --post-commit-behavior hourly-billing to fall back to hourly billing.'
-    }
-  );
+  throw new CliError('Post-commit behavior must be auto-renew or hourly.', {
+    code: 'INVALID_POST_COMMIT_BEHAVIOR',
+    exitCode: EXIT_CODES.usage,
+    suggestion:
+      'Pass --post-commit-behavior auto-renew to renew the plan, or --post-commit-behavior hourly to fall back to hourly billing.'
+  });
 }
 
 function normalizeOptionalInteger(

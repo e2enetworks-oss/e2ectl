@@ -7,7 +7,7 @@
 ## Before You Start
 
 - Choose the intended project and location first.
-- Use `vpc plans` before `vpc create` so you can intentionally choose hourly or committed billing.
+- Use `vpc plan list` before `vpc create` so you can intentionally choose hourly or committed billing.
 - Treat the canonical VPC id as the `network_id` shown in create, get, and list output.
 
 ## Common Tasks
@@ -15,7 +15,7 @@
 ### Discover VPC Billing Options
 
 ```bash
-e2ectl myaccount vpc plans
+e2ectl myaccount vpc plan list
 ```
 
 ### List And Inspect VPCs
@@ -36,7 +36,7 @@ e2ectl myaccount vpc create \
 
 For custom CIDRs, use `--cidr-source custom --cidr <cidr>`.
 
-For committed billing, add `--committed-plan-id <committed-plan-id>` and, if needed, `--post-commit-behavior <behavior>`.
+`--billing-type` defaults to `hourly`. For committed billing, pass `--billing-type committed --committed-plan-id <committed-plan-id>` and, if needed, `--post-commit-behavior auto-renew|hourly` (default `auto-renew`).
 
 ### Attach Or Detach A VPC From A Node
 
@@ -73,7 +73,7 @@ e2ectl myaccount vpc delete <vpc-id> --force
 
 ## Automation Notes
 
-- Use `vpc plans --json` when a later step needs an exact committed plan id.
+- Use `vpc plan list --json` when a later step needs an exact committed plan id.
 - Store the returned `network_id` from create output and use that canonical id in later attach, get, and delete calls.
 
 ## Related Guides

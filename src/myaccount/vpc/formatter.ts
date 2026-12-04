@@ -125,7 +125,7 @@ function renderVpcHuman(result: VpcCommandResult): string {
       return result.items.length === 0
         ? 'No VPCs found.\n'
         : `${formatVpcListTable(result.items)}\n`;
-    case 'plans': {
+    case 'plan-list': {
       const hourlySection =
         result.hourly.items.length === 0
           ? 'Hourly\nNo hourly plans found.\n'
@@ -209,9 +209,9 @@ function normalizeVpcJson(result: VpcCommandResult): JsonValue {
         total_count: result.total_count,
         total_page_number: result.total_page_number
       };
-    case 'plans':
+    case 'plan-list':
       return {
-        action: 'plans',
+        action: 'plan-list',
         committed: {
           ...result.committed,
           items: sortVpcCommittedPlans(result.committed.items).map((item) =>

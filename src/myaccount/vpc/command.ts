@@ -1,4 +1,4 @@
-import { Command } from 'commander';
+import { Command, Option } from 'commander';
 
 import { addContextOptions } from '../../app/context-options.js';
 import { formatMyAccountCommand } from '../api.js';
@@ -30,6 +30,7 @@ export function buildVpcCommand(runtime: CliRuntime): Command {
   );
 
   command.helpCommand('help [command]', 'Show help for a vpc command');
+  command.addCommand(buildVpcPlanCommand(service, runtime));
 
   addContextOptions(
     command
@@ -49,30 +50,15 @@ export function buildVpcCommand(runtime: CliRuntime): Command {
 
   addContextOptions(
     command
-      .command('plans')
-      .description(
-        'Discover hourly and committed VPC billing options before creation.'
-      )
-  ).action(async (options: VpcContextOptions, commandInstance: Command) => {
-    const result = await service.listVpcPlans(options);
-    runtime.stdout.write(
-      renderVpcResult(
-        result,
-        commandInstance.optsWithGlobals<GlobalOptions>().json ?? false
-      )
-    );
-  });
-
-  addContextOptions(
-    command
       .command('create')
       .description(
-        `Create a VPC. Inspect \`${formatMyAccountCommand('vpc plans')}\` first to choose hourly or committed billing intentionally. Follow-up commands use the VPC ID shown in the response.`
+        `Create a VPC. Inspect \`${formatMyAccountCommand('vpc plan list')}\` first to choose hourly or committed billing intentionally. Follow-up commands use the VPC ID shown in the response.`
       )
       .requiredOption('--name <name>', 'VPC name.')
-      .requiredOption(
-        '--billing-type <billingType>',
-        'Billing type: hourly or committed.'
+      .addOption(
+        new Option('--billing-type <billingType>', 'Billing type.')
+          .choices(['hourly', 'committed'])
+          .default('hourly')
       )
       .requiredOption(
         '--cidr-source <cidrSource>',
@@ -84,11 +70,15 @@ export function buildVpcCommand(runtime: CliRuntime): Command {
       )
       .option(
         '--committed-plan-id <committedPlanId>',
-        `Committed VPC plan identifier from \`${formatMyAccountCommand('vpc plans')}\`.`
+        `Committed VPC plan identifier from \`${formatMyAccountCommand('vpc plan list')}\`.`
       )
-      .option(
-        '--post-commit-behavior <behavior>',
-        'Committed renewal behavior: auto-renew or hourly-billing.'
+      .addOption(
+        new Option(
+          '--post-commit-behavior <behavior>',
+          'What happens when the committed term ends (committed billing only).'
+        )
+          .choices(['auto-renew', 'hourly'])
+          .default('auto-renew')
       )
   ).action(async (options: VpcCreateOptions, commandInstance: Command) => {
     const result = await service.createVpc(options);
@@ -144,6 +134,39 @@ export function buildVpcCommand(runtime: CliRuntime): Command {
       );
     }
   );
+
+  command.action(() => {
+    command.outputHelp();
+  });
+
+  return command;
+}
+
+function buildVpcPlanCommand(
+  service: VpcService,
+  runtime: CliRuntime
+): Command {
+  const command = new Command('plan').description(
+    'Discover VPC plans before creation.'
+  );
+
+  command.helpCommand('help [command]', 'Show help for a vpc plan command');
+
+  addContextOptions(
+    command
+      .command('list')
+      .description(
+        'Discover hourly and committed VPC billing options before creation.'
+      )
+  ).action(async (options: VpcContextOptions, commandInstance: Command) => {
+    const result = await service.listVpcPlans(options);
+    runtime.stdout.write(
+      renderVpcResult(
+        result,
+        commandInstance.optsWithGlobals<GlobalOptions>().json ?? false
+      )
+    );
+  });
 
   command.action(() => {
     command.outputHelp();

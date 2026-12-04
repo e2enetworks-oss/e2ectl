@@ -267,7 +267,8 @@ describe('vpc commands', () => {
       CLI_COMMAND_NAME,
       'myaccount',
       'vpc',
-      'plans',
+      'plan',
+      'list',
       '--alias',
       'prod'
     ]);
@@ -494,6 +495,12 @@ describe('vpc commands', () => {
 
     expect(help).toContain('Create a VPC.');
     expect(help).toContain('--cidr-source <cidrSource>');
+    expect(help).toContain(
+      '(choices: "hourly", "committed", default: "hourly")'
+    );
+    expect(help).toContain(
+      '(choices: "auto-renew", "hourly", default: "auto-renew")'
+    );
     expect(help).toContain('--committed-plan-id <committedPlanId>');
   });
 

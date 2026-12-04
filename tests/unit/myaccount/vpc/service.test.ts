@@ -246,7 +246,7 @@ describe('VpcService', () => {
       cidrSource: 'custom',
       committedPlanId: '91',
       name: 'prod-vpc',
-      postCommitBehavior: 'hourly-billing'
+      postCommitBehavior: 'hourly'
     });
 
     expect(createVpc).toHaveBeenCalledWith({
@@ -260,7 +260,7 @@ describe('VpcService', () => {
       action: 'create',
       billing: {
         committed_plan_id: 91,
-        post_commit_behavior: 'hourly-billing',
+        post_commit_behavior: 'hourly',
         type: 'committed'
       },
       cidr: {
@@ -690,14 +690,6 @@ describe('VpcService.createVpc — edge cases', () => {
       }
     ],
     [
-      'rejects post-commit behavior on hourly billing',
-      {
-        billingType: 'hourly',
-        code: 'UNEXPECTED_POST_COMMIT_BEHAVIOR',
-        options: { postCommitBehavior: 'auto-renew' }
-      }
-    ],
-    [
       'rejects invalid billing types',
       {
         billingType: 'weekly',
@@ -933,7 +925,7 @@ describe('VpcService summary normalization', () => {
     });
     expect(listResult.total_count).toBe(1);
     expect(plansResult).toEqual({
-      action: 'plans',
+      action: 'plan-list',
       committed: {
         default_post_commit_behavior: 'auto-renew',
         items: [
@@ -945,7 +937,7 @@ describe('VpcService summary normalization', () => {
             total_price: 7800
           }
         ],
-        supported_post_commit_behaviors: ['auto-renew', 'hourly-billing']
+        supported_post_commit_behaviors: ['auto-renew', 'hourly']
       },
       hourly: {
         items: [

@@ -88,7 +88,7 @@ describe('vpc formatter', () => {
   it('renders VPC plan guidance for both committed CIDR modes', () => {
     const output = renderVpcResult(
       {
-        action: 'plans',
+        action: 'plan-list',
         committed: {
           default_post_commit_behavior: 'auto-renew',
           items: [
@@ -100,7 +100,7 @@ describe('vpc formatter', () => {
               total_price: 7800
             }
           ],
-          supported_post_commit_behaviors: ['auto-renew', 'hourly-billing']
+          supported_post_commit_behaviors: ['auto-renew', 'hourly']
         },
         hourly: {
           items: [
@@ -132,7 +132,7 @@ describe('vpc formatter', () => {
   it('omits non-authoritative committed hourly pricing from json output', () => {
     const output = renderVpcResult(
       {
-        action: 'plans',
+        action: 'plan-list',
         committed: {
           default_post_commit_behavior: 'auto-renew',
           items: [
@@ -144,7 +144,7 @@ describe('vpc formatter', () => {
               total_price: 7800
             }
           ],
-          supported_post_commit_behaviors: ['auto-renew', 'hourly-billing']
+          supported_post_commit_behaviors: ['auto-renew', 'hourly']
         },
         hourly: {
           items: []
@@ -260,11 +260,11 @@ describe('vpc formatter', () => {
   it('renders empty hourly and committed plan sections', () => {
     const output = renderVpcResult(
       {
-        action: 'plans',
+        action: 'plan-list',
         committed: {
           default_post_commit_behavior: 'auto-renew',
           items: [],
-          supported_post_commit_behaviors: ['auto-renew', 'hourly-billing']
+          supported_post_commit_behaviors: ['auto-renew', 'hourly']
         },
         hourly: {
           items: []
@@ -479,7 +479,7 @@ describe('vpc formatter', () => {
   it('sorts VPC plans json output deterministically across hourly and committed sections', () => {
     const output = renderVpcResult(
       {
-        action: 'plans',
+        action: 'plan-list',
         committed: {
           default_post_commit_behavior: 'auto-renew',
           items: [
@@ -498,7 +498,7 @@ describe('vpc formatter', () => {
               total_price: 3000
             }
           ],
-          supported_post_commit_behaviors: ['auto-renew', 'hourly-billing']
+          supported_post_commit_behaviors: ['auto-renew', 'hourly']
         },
         hourly: {
           items: [
@@ -561,7 +561,7 @@ describe('vpc formatter', () => {
   it('renders plans output with committed options but no hourly plans', () => {
     const output = renderVpcResult(
       {
-        action: 'plans',
+        action: 'plan-list',
         committed: {
           default_post_commit_behavior: 'auto-renew',
           items: [
@@ -573,7 +573,7 @@ describe('vpc formatter', () => {
               total_price: 7800
             }
           ],
-          supported_post_commit_behaviors: ['auto-renew', 'hourly-billing']
+          supported_post_commit_behaviors: ['auto-renew', 'hourly']
         },
         hourly: {
           items: []

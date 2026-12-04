@@ -46,7 +46,7 @@ describe('vpc create against a fake MyAccount API', () => {
           '--committed-plan-id',
           '91',
           '--post-commit-behavior',
-          'hourly-billing'
+          'hourly'
         ],
         {
           env: {
@@ -63,7 +63,7 @@ describe('vpc create against a fake MyAccount API', () => {
           action: 'create',
           billing: {
             committed_plan_id: 91,
-            post_commit_behavior: 'hourly-billing',
+            post_commit_behavior: 'hourly',
             type: 'committed'
           },
           cidr: {
