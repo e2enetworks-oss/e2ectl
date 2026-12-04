@@ -7,14 +7,14 @@
 ## Before You Start
 
 - Save a default alias and default project/location context, or pass `--alias`, `--project-id`, and `--location` explicitly.
-- Use `node catalog` before `node create` or `node upgrade` so you send exact plan and image identifiers from the current catalog.
+- Use `node os list` and `node plan list` before `node create` or `node upgrade` so you send exact plan and image identifiers from the current catalog.
 
 ## Common Tasks
 
 ### Discover OS Rows
 
 ```bash
-e2ectl myaccount node catalog os
+e2ectl myaccount node os list
 ```
 
 The rows include GPU nodes where the location offers them: display category `GPU`, category `Gpu`.
@@ -23,7 +23,7 @@ A location without GPUs shows no GPU rows.
 ### Discover Exact Plans And Images
 
 ```bash
-e2ectl myaccount node catalog plans \
+e2ectl myaccount node plan list \
   --display-category "<display-category>" \
   --category "<category>" \
   --os "<os>" \
@@ -42,7 +42,7 @@ Narrow the list with these filters:
 For example, every GPU plan with an A100 and at least 32 vCPUs:
 
 ```bash
-e2ectl myaccount node catalog plans --location Delhi \
+e2ectl myaccount node plan list --location Delhi \
   --display-category GPU --category Gpu --os Ubuntu --os-version 24.04 \
   --gpu-type A100 --min-vcpu 32
 ```
@@ -86,7 +86,7 @@ e2ectl myaccount node create \
   --saved-image-template-id <template-id>
 ```
 
-`<catalog-image>` is the same image identifier from `node catalog plans` (e.g. `Ubuntu-24.04-Distro`). Find `<template-id>` in the `Template ID` column of `e2ectl myaccount image list`.
+`<catalog-image>` is the same image identifier from `node plan list` (e.g. `Ubuntu-24.04-Distro`). Find `<template-id>` in the `Template ID` column of `e2ectl myaccount image list`.
 
 ### Upgrade A Node
 
@@ -107,21 +107,21 @@ e2ectl myaccount node upgrade <node-id> --plan <plan> --image <image>
 ### Power A Node Off Or On
 
 ```bash
-e2ectl myaccount node action power-off <node-id>
-e2ectl myaccount node action power-on <node-id>
+e2ectl myaccount node power-off <node-id>
+e2ectl myaccount node power-on <node-id>
 ```
 
 ### Reboot A Node
 
 ```bash
-e2ectl myaccount node action reboot <node-id>
+e2ectl myaccount node reboot <node-id>
 ```
 
 ### Protect A Node From Deletion
 
 ```bash
-e2ectl myaccount node action protect <node-id>
-e2ectl myaccount node action unprotect <node-id>
+e2ectl myaccount node protect <node-id>
+e2ectl myaccount node unprotect <node-id>
 ```
 
 A protected node cannot be deleted until protection is turned off. `node get` shows
@@ -142,7 +142,7 @@ To restore, save the snapshot as a new image, then create a node from that image
 snapshot came from is never overwritten:
 
 ```bash
-e2ectl myaccount node snapshot save-image <node-id> <snapshot-id> --name restored
+e2ectl myaccount node image create <node-id> --snapshot-id <snapshot-id> --name restored
 e2ectl myaccount image list
 e2ectl myaccount node create --name <name> --plan <plan> --image <catalog-image> \
   --saved-image-template-id <template-id>
@@ -151,15 +151,15 @@ e2ectl myaccount node create --name <name> --plan <plan> --image <catalog-image>
 ### Save A Node As An Image
 
 ```bash
-e2ectl myaccount node action save-image <node-id> --name <image-name>
+e2ectl myaccount node image create <node-id> --name <image-name>
 ```
 
-Manage saved images later with `e2ectl myaccount image list`, `e2ectl myaccount image rename`, and `e2ectl myaccount image delete`. Create nodes from saved images with `e2ectl myaccount node create --image <catalog-image> --saved-image-template-id <template-id>` — `--image` takes the same catalog image value as a regular node create.
+Manage saved images later with `e2ectl myaccount image list`, `e2ectl myaccount image update`, and `e2ectl myaccount image delete`. Create nodes from saved images with `e2ectl myaccount node create --image <catalog-image> --saved-image-template-id <template-id>` — `--image` takes the same catalog image value as a regular node create.
 
 ### Detach The Current Primary Public IP
 
 ```bash
-e2ectl myaccount node action public-ip detach <node-id>
+e2ectl myaccount node public-ip detach <node-id>
 ```
 
 ### Delete A Node
@@ -174,13 +174,13 @@ e2ectl myaccount node delete <node-id> --reserve-public-ip
 Attach a volume to an existing node:
 
 ```bash
-e2ectl myaccount node action volume attach <node-id> --volume-id <volume-id>
+e2ectl myaccount node volume attach <node-id> --volume-id <volume-id>
 ```
 
 Attach a VPC with an explicit subnet:
 
 ```bash
-e2ectl myaccount node action vpc attach <node-id> \
+e2ectl myaccount node vpc attach <node-id> \
   --vpc-id <vpc-id> \
   --subnet-id <subnet-id>
 ```
@@ -188,14 +188,14 @@ e2ectl myaccount node action vpc attach <node-id> \
 Attach multiple security groups:
 
 ```bash
-e2ectl myaccount node action security-group attach <node-id> \
+e2ectl myaccount node security-group attach <node-id> \
   --security-group-id <security-group-id-1> \
   --security-group-id <security-group-id-2>
 ```
 
 ## Automation Notes
 
-- `node catalog os`, `node catalog plans`, `node list`, and `node get` are the safest discovery-first commands for scripts.
+- `node os list`, `node plan list`, `node list`, and `node get` are the safest discovery-first commands for scripts.
 - Use `--json` when later steps need node ids, plan ids, or image ids.
 - Keep create and upgrade flows catalog-first so automation stays aligned with the branch's shipped API surface.
 

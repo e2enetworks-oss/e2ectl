@@ -6,7 +6,7 @@ import { runBuiltCli } from '../../../helpers/process.js';
 import { createTempHome } from '../../../helpers/temp-home.js';
 
 describe('node power actions against a fake MyAccount API', () => {
-  it('powers on nodes through the node action endpoint', async () => {
+  it('powers on nodes through the node endpoint', async () => {
     const server = await startTestHttpServer({
       'PUT /myaccount/api/v1/nodes/101/actions/': () => ({
         body: {
@@ -29,7 +29,7 @@ describe('node power actions against a fake MyAccount API', () => {
       await seedDefaultProfile(tempHome);
 
       const result = await runBuiltCli(
-        ['--json', 'myaccount', 'node', 'action', 'power-on', '101'],
+        ['--json', 'myaccount', 'node', 'power-on', '101'],
         {
           env: {
             HOME: tempHome.path,
@@ -71,7 +71,7 @@ describe('node power actions against a fake MyAccount API', () => {
     }
   });
 
-  it('powers off nodes through the node action endpoint', async () => {
+  it('powers off nodes through the node endpoint', async () => {
     const server = await startTestHttpServer({
       'PUT /myaccount/api/v1/nodes/101/actions/': () => ({
         body: {
@@ -94,7 +94,7 @@ describe('node power actions against a fake MyAccount API', () => {
       await seedDefaultProfile(tempHome);
 
       const result = await runBuiltCli(
-        ['--json', 'myaccount', 'node', 'action', 'power-off', '101'],
+        ['--json', 'myaccount', 'node', 'power-off', '101'],
         {
           env: {
             HOME: tempHome.path,
@@ -165,7 +165,7 @@ describe('node power actions against a fake MyAccount API', () => {
       await seedDefaultProfile(tempHome);
 
       const powerOnResult = await runBuiltCli(
-        ['myaccount', 'node', 'action', 'power-on', '101'],
+        ['myaccount', 'node', 'power-on', '101'],
         {
           env: {
             HOME: tempHome.path,
@@ -174,7 +174,7 @@ describe('node power actions against a fake MyAccount API', () => {
         }
       );
       const powerOffResult = await runBuiltCli(
-        ['myaccount', 'node', 'action', 'power-off', '101'],
+        ['myaccount', 'node', 'power-off', '101'],
         {
           env: {
             HOME: tempHome.path,

@@ -175,14 +175,14 @@ describeManual('manual read-only built CLI checks', () => {
   );
 
   it(
-    'covers node catalog and node list via the built CLI',
+    'covers node os list, node plan list and node list via the built CLI',
     { timeout: MANUAL_READ_ONLY_TEST_TIMEOUT_MS },
     async () => {
       const osCatalog = await runJsonCommand<NodeCatalogOsJson>([
         'myaccount',
         'node',
-        'catalog',
-        'os'
+        'os',
+        'list'
       ]);
 
       expect(osCatalog.action).toBe('catalog-os');
@@ -195,8 +195,8 @@ describeManual('manual read-only built CLI checks', () => {
       const plans = await runJsonCommand<NodeCatalogPlansJson>([
         'myaccount',
         'node',
-        'catalog',
-        'plans',
+        'plan',
+        'list',
         '--display-category',
         entry!.display_category,
         '--category',

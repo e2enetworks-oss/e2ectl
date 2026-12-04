@@ -1,7 +1,7 @@
 import { retryWhileBusy } from '../../../scripts/helpers/manual-smoke-cleanup.mjs';
 
 const serverError = new Error(
-  'Command failed: e2ectl myaccount node action volume detach 1\n- HTTP status: 500 Internal Server Error'
+  'Command failed: e2ectl myaccount node volume detach 1\n- HTTP status: 500 Internal Server Error'
 );
 
 describe('retryWhileBusy', () => {

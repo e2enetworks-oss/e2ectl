@@ -47,7 +47,6 @@ describe('node public-ip detach against a fake MyAccount API', () => {
           '--json',
           'myaccount',
           'node',
-          'action',
           'public-ip',
           'detach',
           '101',
@@ -120,15 +119,7 @@ describe('node public-ip detach against a fake MyAccount API', () => {
       await seedDefaultProfile(tempHome);
 
       const result = await runBuiltCli(
-        [
-          'myaccount',
-          'node',
-          'action',
-          'public-ip',
-          'detach',
-          '101',
-          '--force'
-        ],
+        ['myaccount', 'node', 'public-ip', 'detach', '101', '--force'],
         {
           env: {
             HOME: tempHome.path,
@@ -176,15 +167,7 @@ describe('node public-ip detach against a fake MyAccount API', () => {
       await seedDefaultProfile(tempHome);
 
       const result = await runBuiltCli(
-        [
-          'myaccount',
-          'node',
-          'action',
-          'public-ip',
-          'detach',
-          '101',
-          '--force'
-        ],
+        ['myaccount', 'node', 'public-ip', 'detach', '101', '--force'],
         {
           env: {
             HOME: tempHome.path,
@@ -241,7 +224,7 @@ describe('node public-ip detach against a fake MyAccount API', () => {
       await seedDefaultProfile(tempHome);
 
       const result = await runBuiltCli(
-        ['myaccount', 'node', 'action', 'public-ip', 'detach', '101'],
+        ['myaccount', 'node', 'public-ip', 'detach', '101'],
         {
           env: {
             HOME: tempHome.path,

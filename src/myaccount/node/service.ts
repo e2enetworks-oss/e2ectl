@@ -1229,7 +1229,7 @@ function explainProtectedDelete(error: unknown, nodeId: number): unknown {
     cause: error,
     code: 'NODE_DELETE_PROTECTED',
     exitCode: EXIT_CODES.usage,
-    suggestion: `Run ${formatMyAccountCommand(`node action unprotect ${nodeId}`)}, then delete it again.`
+    suggestion: `Run ${formatMyAccountCommand(`node unprotect ${nodeId}`)}, then delete it again.`
   });
 }
 
@@ -1401,8 +1401,8 @@ function currentImageError(
 ): CliError {
   const catalogCommand =
     row === undefined
-      ? 'node catalog os'
-      : `node catalog plans --display-category "${row.display_category}" --category "${row.category}" --os "${row.os}" --os-version "${row.os_version}"`;
+      ? 'node os list'
+      : `node plan list --display-category "${row.display_category}" --category "${row.category}" --os "${row.os}" --os-version "${row.os_version}"`;
 
   return new CliError(message, {
     code: 'NODE_IMAGE_UNKNOWN',
@@ -1566,7 +1566,7 @@ function normalizeNodeCreatePayloadInput(
       {
         code: 'MISSING_IMAGE_FLAG',
         exitCode: EXIT_CODES.usage,
-        suggestion: `Pass the catalog image with --image. For saved-image launches, keep --image and add --saved-image-template-id. Run ${formatMyAccountCommand('node catalog plans')} to find a valid plan/image pair.`
+        suggestion: `Pass the catalog image with --image. For saved-image launches, keep --image and add --saved-image-template-id. Run ${formatMyAccountCommand('node plan list')} to find a valid plan/image pair.`
       }
     );
   }
@@ -1603,7 +1603,7 @@ function normalizeCommittedPlanId(
         {
           code: 'MISSING_COMMITTED_PLAN_ID',
           exitCode: EXIT_CODES.usage,
-          suggestion: `Run ${formatMyAccountCommand('node catalog plans')} first, then pass one plan id with --committed-plan-id.`
+          suggestion: `Run ${formatMyAccountCommand('node plan list')} first, then pass one plan id with --committed-plan-id.`
         }
       );
     }
@@ -1679,7 +1679,7 @@ function assertNodeCreateDiskCompatibility(
       code: 'UNEXPECTED_DISK_SIZE',
       exitCode: EXIT_CODES.usage,
       suggestion:
-        'Remove --disk, or retry with an E1 or E1WC plan from node catalog plans.'
+        'Remove --disk, or retry with an E1 or E1WC plan from node plan list.'
     });
   }
 
@@ -1687,7 +1687,7 @@ function assertNodeCreateDiskCompatibility(
     throw new CliError('Disk size is required for E1 and E1WC plans.', {
       code: 'MISSING_DISK_SIZE',
       exitCode: EXIT_CODES.usage,
-      suggestion: `Run ${formatMyAccountCommand('node catalog plans')} first, then retry with --disk <size-gb>. ${formatCustomStorageDiskHint()}`
+      suggestion: `Run ${formatMyAccountCommand('node plan list')} first, then retry with --disk <size-gb>. ${formatCustomStorageDiskHint()}`
     });
   }
 }

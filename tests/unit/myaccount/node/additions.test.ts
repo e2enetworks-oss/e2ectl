@@ -193,7 +193,7 @@ describe('node delete with protection on', () => {
 
     expect(error).toMatchObject({
       code: 'NODE_DELETE_PROTECTED',
-      suggestion: expect.stringContaining('node action unprotect 101') as string
+      suggestion: expect.stringContaining('node unprotect 101') as string
     });
   });
 
@@ -444,7 +444,7 @@ describe('node upgrade keeps the image', () => {
 
     expect(error).toMatchObject({ code: 'NODE_IMAGE_UNKNOWN' });
     expect((error as CliError).suggestion).toContain(
-      'node catalog plans --display-category "Linux Virtual Node"'
+      'node plan list --display-category "Linux Virtual Node"'
     );
   });
 
@@ -489,7 +489,7 @@ describe('node upgrade keeps the image', () => {
   });
 });
 
-describe('node catalog GPU rows and filters', () => {
+describe('node os and plan list GPU rows and filters', () => {
   it('lists GPU rows once and skips groups without OS rows', () => {
     const entries = summarizeNodeCatalogOs(CATALOG);
 
@@ -607,10 +607,10 @@ describe('node commands for the additions', () => {
 
   it('prints reboot, protect and unprotect results', async () => {
     expect(
-      await run(fakeClient(), ['myaccount', 'node', 'action', 'reboot', '101'])
+      await run(fakeClient(), ['myaccount', 'node', 'reboot', '101'])
     ).toContain('Requested reboot for node 101.');
     expect(
-      await run(fakeClient(), ['myaccount', 'node', 'action', 'protect', '101'])
+      await run(fakeClient(), ['myaccount', 'node', 'protect', '101'])
     ).toContain('Turned on deletion protection for node 101.');
     expect(
       JSON.parse(
@@ -618,7 +618,6 @@ describe('node commands for the additions', () => {
           '--json',
           'myaccount',
           'node',
-          'action',
           'unprotect',
           '101'
         ])
@@ -652,8 +651,8 @@ describe('node commands for the additions', () => {
     const output = await run(fakeClient(), [
       'myaccount',
       'node',
-      'catalog',
-      'plans',
+      'plan',
+      'list',
       '--display-category',
       'Linux Virtual Node',
       '--category',

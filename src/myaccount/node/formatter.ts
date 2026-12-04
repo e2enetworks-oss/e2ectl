@@ -453,7 +453,7 @@ function formatNodeCatalogOsResult(
 
   return (
     `${formatNodeCatalogOsTable(entries)}\n\nUse one row with:\n` +
-    `${formatMyAccountCommand('node catalog plans --display-category <value> --category <value> --os <value> --os-version <value>')}\n`
+    `${formatMyAccountCommand('node plan list --display-category <value> --category <value> --os <value> --os-version <value>')}\n`
   );
 }
 
@@ -705,7 +705,7 @@ function renderNodeCreateJson(
     },
     created: result.result.total_number_of_node_created,
     ...(result.node === undefined ? {} : { node: result.node }),
-    nodes: result.result.node_create_response,
+    items: result.result.node_create_response,
     requested: result.result.total_number_of_node_requested
   });
 }

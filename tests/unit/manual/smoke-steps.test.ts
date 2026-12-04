@@ -57,7 +57,7 @@ describe('manual smoke step helpers', () => {
 
     runJsonCommandMock.mockResolvedValueOnce({
       action: 'create',
-      nodes: [
+      items: [
         {
           id: 101
         }
@@ -154,7 +154,6 @@ describe('manual smoke step helpers', () => {
       [
         'myaccount',
         'node',
-        'action',
         'security-group',
         'attach',
         '101',
@@ -168,7 +167,6 @@ describe('manual smoke step helpers', () => {
       [
         'myaccount',
         'node',
-        'action',
         'security-group',
         'detach',
         '101',
@@ -337,30 +335,12 @@ describe('manual smoke step helpers', () => {
     );
     expect(runJsonCommandMock).toHaveBeenNthCalledWith(
       3,
-      [
-        'myaccount',
-        'node',
-        'action',
-        'volume',
-        'attach',
-        '101',
-        '--volume-id',
-        '8801'
-      ],
+      ['myaccount', 'node', 'volume', 'attach', '101', '--volume-id', '8801'],
       context.smokeEnv
     );
     expect(runJsonCommandMock).toHaveBeenNthCalledWith(
       4,
-      [
-        'myaccount',
-        'node',
-        'action',
-        'volume',
-        'detach',
-        '101',
-        '--volume-id',
-        '8801'
-      ],
+      ['myaccount', 'node', 'volume', 'detach', '101', '--volume-id', '8801'],
       context.smokeEnv,
       { retryWhileBusy: true }
     );
@@ -477,30 +457,12 @@ describe('manual smoke step helpers', () => {
     });
     expect(runJsonCommandMock).toHaveBeenNthCalledWith(
       4,
-      [
-        'myaccount',
-        'node',
-        'action',
-        'vpc',
-        'attach',
-        '101',
-        '--vpc-id',
-        '23082'
-      ],
+      ['myaccount', 'node', 'vpc', 'attach', '101', '--vpc-id', '23082'],
       context.smokeEnv
     );
     expect(runJsonCommandMock).toHaveBeenNthCalledWith(
       6,
-      [
-        'myaccount',
-        'node',
-        'action',
-        'vpc',
-        'detach',
-        '101',
-        '--vpc-id',
-        '23082'
-      ],
+      ['myaccount', 'node', 'vpc', 'detach', '101', '--vpc-id', '23082'],
       context.smokeEnv,
       { retryWhileBusy: true }
     );
@@ -792,8 +754,8 @@ describe('manual smoke step helpers', () => {
       [
         'myaccount',
         'node',
-        'action',
-        'save-image',
+        'image',
+        'create',
         '101',
         '--name',
         'release-smoke-image'
@@ -1026,7 +988,7 @@ describe('manual smoke step helpers', () => {
       publicIp: '203.0.113.33'
     });
     expect(runJsonCommandMock).toHaveBeenCalledWith(
-      ['myaccount', 'node', 'action', 'public-ip', 'detach', '101', '--force'],
+      ['myaccount', 'node', 'public-ip', 'detach', '101', '--force'],
       context.smokeEnv,
       { retryWhileBusy: true }
     );

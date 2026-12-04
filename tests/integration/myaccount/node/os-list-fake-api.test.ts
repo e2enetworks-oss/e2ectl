@@ -5,7 +5,7 @@ import { runBuiltCli } from '../../../helpers/process.js';
 import { startTestHttpServer } from '../../../helpers/http-server.js';
 import { createTempHome } from '../../../helpers/temp-home.js';
 
-describe('node catalog os against a fake MyAccount API', () => {
+describe('node os list against a fake MyAccount API', () => {
   it('renders deterministic json from the compiled CLI', async () => {
     const server = await startTestHttpServer({
       'GET /myaccount/api/v1/images/category-list/': () => ({
@@ -58,7 +58,7 @@ describe('node catalog os against a fake MyAccount API', () => {
       await seedDefaultProfile(tempHome);
 
       const result = await runBuiltCli(
-        ['--json', 'myaccount', 'node', 'catalog', 'os'],
+        ['--json', 'myaccount', 'node', 'os', 'list'],
         {
           env: {
             HOME: tempHome.path,

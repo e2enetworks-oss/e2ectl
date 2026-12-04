@@ -76,9 +76,8 @@ export function buildNodeCommand(runtime: CliRuntime): Command {
   const command = new Command('node').description('Manage MyAccount nodes.');
 
   command.helpCommand('help [command]', 'Show help for a node command');
-  command.addCommand(buildNodeCatalogCommand(service, runtime));
-  command.addCommand(buildNodeActionCommand(service, runtime));
-  command.addCommand(buildNodeSnapshotCommand(service, runtime));
+  command.addCommand(buildNodeOsCommand(service, runtime));
+  command.addCommand(buildNodePlanCommand(service, runtime));
 
   addContextOptions(
     command
@@ -100,17 +99,17 @@ export function buildNodeCommand(runtime: CliRuntime): Command {
     command
       .command('create')
       .description(
-        `Create a new node from an exact catalog plan and catalog image. To launch from a saved image, still pass the catalog \`--image\` and add \`--saved-image-template-id\`. Use committed billing only after selecting a committed plan id from \`${formatMyAccountCommand('node catalog plans')}\`. E1 and E1WC plans also require --disk.`
+        `Create a new node from an exact catalog plan and catalog image. To launch from a saved image, still pass the catalog \`--image\` and add \`--saved-image-template-id\`. Use committed billing only after selecting a committed plan id from \`${formatMyAccountCommand('node plan list')}\`. E1 and E1WC plans also require --disk.`
       )
       .requiredOption('--name <name>', 'Node name.')
       .requiredOption('--plan <plan>', 'MyAccount node plan identifier.')
       .addHelpText(
         'after',
-        `\nExample:\n  ${formatMyAccountCommand('node create --name web-1 --plan <plan> --image <image> --wait')}\nFind <plan> and <image> with ${formatMyAccountCommand('node catalog plans')}.\n`
+        `\nExample:\n  ${formatMyAccountCommand('node create --name web-1 --plan <plan> --image <image> --wait')}\nFind <plan> and <image> with ${formatMyAccountCommand('node plan list')}.\n`
       )
       .option(
         '--image <image>',
-        'Catalog image identifier returned by node catalog plans.'
+        'Catalog image identifier returned by node plan list.'
       )
       .option(
         '--saved-image-template-id <savedImageTemplateId>',
@@ -126,7 +125,7 @@ export function buildNodeCommand(runtime: CliRuntime): Command {
       )
       .option(
         '--committed-plan-id <committedPlanId>',
-        `Committed plan id returned by \`${formatMyAccountCommand('node catalog plans')}\`.`
+        `Committed plan id returned by \`${formatMyAccountCommand('node plan list')}\`.`
       )
       .option(
         '--disk <disk>',
@@ -266,6 +265,15 @@ export function buildNodeCommand(runtime: CliRuntime): Command {
     }
   );
 
+  addNodeStateCommands(command, service, runtime);
+  command.addCommand(buildNodeImageCommand(service, runtime));
+  command.addCommand(buildNodeSnapshotCommand(service, runtime));
+  command.addCommand(buildNodePublicIpCommand(service, runtime));
+  command.addCommand(buildNodeVpcCommand(service, runtime));
+  command.addCommand(buildNodeVolumeCommand(service, runtime));
+  command.addCommand(buildNodeSecurityGroupCommand(service, runtime));
+  command.addCommand(buildNodeSshKeyCommand(service, runtime));
+
   command.action(() => {
     command.outputHelp();
   });
@@ -278,7 +286,7 @@ function buildNodeSnapshotCommand(
   runtime: CliRuntime
 ): Command {
   const command = new Command('snapshot').description(
-    'Take, list and delete node snapshots, and save one as an image (the safe restore: the node is not changed).'
+    'Take, list and delete node snapshots. To restore one, save it as an image with node image create --snapshot-id (the node is not changed).'
   );
   const write = (
     result: Awaited<ReturnType<NodeService['listSnapshots']>>,
@@ -343,27 +351,6 @@ function buildNodeSnapshotCommand(
     }
   );
 
-  addContextOptions(
-    command
-      .command('save-image <nodeId> <snapshotId>')
-      .description(
-        'Save a snapshot as a new image. The node is not changed; create a new node from the image to restore.'
-      )
-      .requiredOption('--name <name>', 'Name for the new image.')
-  ).action(
-    async (
-      nodeId: string,
-      snapshotId: string,
-      options: NodeContextOptions & { name: string },
-      instance: Command
-    ) => {
-      write(
-        await service.saveSnapshotAsImage(nodeId, snapshotId, options),
-        instance
-      );
-    }
-  );
-
   command.action(() => {
     command.outputHelp();
   });
@@ -371,16 +358,11 @@ function buildNodeSnapshotCommand(
   return command;
 }
 
-function buildNodeActionCommand(
+function addNodeStateCommands(
+  command: Command,
   service: NodeService,
   runtime: CliRuntime
-): Command {
-  const command = new Command('action').description(
-    'Run power, reboot, protection, image, public-IP, and attachment actions on a node.'
-  );
-
-  command.helpCommand('help [command]', 'Show help for a node action command');
-
+): void {
   addContextOptions(
     command.command('power-on <nodeId>').description('Power on a node.')
   ).action(
@@ -469,33 +451,51 @@ function buildNodeActionCommand(
       }
     );
   }
+}
+
+function buildNodeImageCommand(
+  service: NodeService,
+  runtime: CliRuntime
+): Command {
+  const command = new Command('image').description(
+    'Save a node, or one of its snapshots, as a new image.'
+  );
+
+  command.helpCommand('help [command]', 'Show help for a node image command');
 
   addContextOptions(
     command
-      .command('save-image <nodeId>')
-      .description('Save a node as an image.')
+      .command('create <nodeId>')
+      .description(
+        'Save a node as a new image. With --snapshot-id, save that snapshot instead. The node is not changed; create a new node from the image to restore.'
+      )
       .requiredOption('--name <name>', 'Image name.')
+      .option(
+        '--snapshot-id <snapshotId>',
+        'Snapshot to save instead of the node (the ID column from node snapshot list).'
+      )
   ).action(
     async (
       nodeId: string,
-      options: NodeSaveImageOptions,
+      options: NodeSaveImageOptions & { snapshotId?: string },
       commandInstance: Command
     ) => {
-      const result = await service.saveNodeImage(nodeId, options);
+      const json =
+        commandInstance.optsWithGlobals<GlobalOptions>().json ?? false;
       runtime.stdout.write(
-        renderNodeResult(
-          result,
-          commandInstance.optsWithGlobals<GlobalOptions>().json ?? false
-        )
+        options.snapshotId === undefined
+          ? renderNodeResult(await service.saveNodeImage(nodeId, options), json)
+          : renderNodeSnapshotResult(
+              await service.saveSnapshotAsImage(
+                nodeId,
+                options.snapshotId,
+                options
+              ),
+              json
+            )
       );
     }
   );
-
-  command.addCommand(buildNodeActionPublicIpCommand(service, runtime));
-  command.addCommand(buildNodeActionVpcCommand(service, runtime));
-  command.addCommand(buildNodeActionVolumeCommand(service, runtime));
-  command.addCommand(buildNodeActionSecurityGroupCommand(service, runtime));
-  command.addCommand(buildNodeActionSshKeyCommand(service, runtime));
 
   command.action(() => {
     command.outputHelp();
@@ -504,7 +504,7 @@ function buildNodeActionCommand(
   return command;
 }
 
-function buildNodeActionPublicIpCommand(
+function buildNodePublicIpCommand(
   service: NodeService,
   runtime: CliRuntime
 ): Command {
@@ -514,7 +514,7 @@ function buildNodeActionPublicIpCommand(
 
   command.helpCommand(
     'help [command]',
-    'Show help for a node action public-ip command'
+    'Show help for a node public-ip command'
   );
 
   addContextOptions(
@@ -547,7 +547,7 @@ function buildNodeActionPublicIpCommand(
   return command;
 }
 
-function buildNodeActionSshKeyCommand(
+function buildNodeSshKeyCommand(
   service: NodeService,
   runtime: CliRuntime
 ): Command {
@@ -555,10 +555,7 @@ function buildNodeActionSshKeyCommand(
     'Attach saved SSH keys to a node.'
   );
 
-  command.helpCommand(
-    'help [command]',
-    'Show help for a node action ssh-key command'
-  );
+  command.helpCommand('help [command]', 'Show help for a node ssh-key command');
 
   addContextOptions(
     command
@@ -605,7 +602,7 @@ function buildNodeActionSshKeyCommand(
   return command;
 }
 
-function buildNodeActionVolumeCommand(
+function buildNodeVolumeCommand(
   service: NodeService,
   runtime: CliRuntime
 ): Command {
@@ -613,10 +610,7 @@ function buildNodeActionVolumeCommand(
     'Attach or detach volumes on a node.'
   );
 
-  command.helpCommand(
-    'help [command]',
-    'Show help for a node action volume command'
-  );
+  command.helpCommand('help [command]', 'Show help for a node volume command');
 
   addContextOptions(
     command
@@ -667,7 +661,7 @@ function buildNodeActionVolumeCommand(
   return command;
 }
 
-function buildNodeActionSecurityGroupCommand(
+function buildNodeSecurityGroupCommand(
   service: NodeService,
   runtime: CliRuntime
 ): Command {
@@ -677,7 +671,7 @@ function buildNodeActionSecurityGroupCommand(
 
   command.helpCommand(
     'help [command]',
-    'Show help for a node action security-group command'
+    'Show help for a node security-group command'
   );
 
   addContextOptions(
@@ -763,7 +757,7 @@ function buildNodeActionSecurityGroupCommand(
   return command;
 }
 
-function buildNodeActionVpcCommand(
+function buildNodeVpcCommand(
   service: NodeService,
   runtime: CliRuntime
 ): Command {
@@ -771,10 +765,7 @@ function buildNodeActionVpcCommand(
     'Attach or detach a VPC on a node.'
   );
 
-  command.helpCommand(
-    'help [command]',
-    'Show help for a node action vpc command'
-  );
+  command.helpCommand('help [command]', 'Show help for a node vpc command');
 
   addContextOptions(
     command
@@ -835,19 +826,19 @@ function buildNodeActionVpcCommand(
   return command;
 }
 
-function buildNodeCatalogCommand(
+function buildNodeOsCommand(
   service: NodeService,
   runtime: CliRuntime
 ): Command {
-  const command = new Command('catalog').description(
-    'Discover valid OS, plan, and image combinations for node creation.'
+  const command = new Command('os').description(
+    'Discover the OS rows that node plan list takes.'
   );
 
-  command.helpCommand('help [command]', 'Show help for a node catalog command');
+  command.helpCommand('help [command]', 'Show help for a node os command');
 
   addContextOptions(
     command
-      .command('os')
+      .command('list')
       .description(
         'List OS rows that can be used to query valid plan/image pairs.'
       )
@@ -861,9 +852,26 @@ function buildNodeCatalogCommand(
     );
   });
 
+  command.action(() => {
+    command.outputHelp();
+  });
+
+  return command;
+}
+
+function buildNodePlanCommand(
+  service: NodeService,
+  runtime: CliRuntime
+): Command {
+  const command = new Command('plan').description(
+    'Discover valid plan and image pairs for node creation.'
+  );
+
+  command.helpCommand('help [command]', 'Show help for a node plan command');
+
   addContextOptions(
     command
-      .command('plans')
+      .command('list')
       .description(
         'List config-first plan and billing options for a selected OS row.'
       )

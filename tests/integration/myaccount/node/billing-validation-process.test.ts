@@ -2,12 +2,12 @@ import { formatCliCommand } from '../../../../src/app/metadata.js';
 import { runBuiltCli } from '../../../helpers/process.js';
 
 describe('node billing validation through the built CLI', () => {
-  it('rejects invalid billing types for catalog plans', async () => {
+  it('rejects invalid billing types for node plan list', async () => {
     const result = await runBuiltCli([
       'myaccount',
       'node',
-      'catalog',
-      'plans',
+      'plan',
+      'list',
       '--display-category',
       'Linux Virtual Node',
       '--category',
@@ -45,7 +45,7 @@ describe('node billing validation through the built CLI', () => {
     expect(result.exitCode).toBe(2);
     expect(result.stdout).toBe('');
     expect(result.stderr).toBe(
-      `Error: Committed plan ID is required when --billing-type committed is used.\n\nNext step: Run ${formatCliCommand('myaccount node catalog plans')} first, then pass one plan id with --committed-plan-id.\n`
+      `Error: Committed plan ID is required when --billing-type committed is used.\n\nNext step: Run ${formatCliCommand('myaccount node plan list')} first, then pass one plan id with --committed-plan-id.\n`
     );
   });
 
@@ -133,7 +133,7 @@ describe('node billing validation through the built CLI', () => {
     expect(result.exitCode).toBe(2);
     expect(result.stdout).toBe('');
     expect(result.stderr).toBe(
-      'Error: Disk size is required for E1 and E1WC plans.\n\nNext step: Run e2ectl myaccount node catalog plans first, then retry with --disk <size-gb>. Allowed sizes: 75-2400 GB; 25 GB steps below 150 GB; 50 GB steps at or above 150 GB.\n'
+      'Error: Disk size is required for E1 and E1WC plans.\n\nNext step: Run e2ectl myaccount node plan list first, then retry with --disk <size-gb>. Allowed sizes: 75-2400 GB; 25 GB steps below 150 GB; 50 GB steps at or above 150 GB.\n'
     );
   });
 
@@ -155,7 +155,7 @@ describe('node billing validation through the built CLI', () => {
     expect(result.exitCode).toBe(2);
     expect(result.stdout).toBe('');
     expect(result.stderr).toBe(
-      'Error: Disk size can only be used with E1 or E1WC plans.\n\nNext step: Remove --disk, or retry with an E1 or E1WC plan from node catalog plans.\n'
+      'Error: Disk size can only be used with E1 or E1WC plans.\n\nNext step: Remove --disk, or retry with an E1 or E1WC plan from node plan list.\n'
     );
   });
 

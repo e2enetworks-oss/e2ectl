@@ -5,13 +5,13 @@ import { startTestHttpServer } from '../../../helpers/http-server.js';
 import { runBuiltCli } from '../../../helpers/process.js';
 import { createTempHome } from '../../../helpers/temp-home.js';
 
-describe('node action validation through the built CLI', () => {
-  it('rejects missing image names for save-image', async () => {
+describe('node validation through the built CLI', () => {
+  it('rejects missing image names for image create', async () => {
     const result = await runBuiltCli([
       'myaccount',
       'node',
-      'action',
-      'save-image',
+      'image',
+      'create',
       '101'
     ]);
 
@@ -26,7 +26,6 @@ describe('node action validation through the built CLI', () => {
     const result = await runBuiltCli([
       'myaccount',
       'node',
-      'action',
       'vpc',
       'attach',
       '101'
@@ -43,7 +42,6 @@ describe('node action validation through the built CLI', () => {
     const result = await runBuiltCli([
       'myaccount',
       'node',
-      'action',
       'volume',
       'attach',
       '101'
@@ -60,7 +58,6 @@ describe('node action validation through the built CLI', () => {
     const result = await runBuiltCli([
       'myaccount',
       'node',
-      'action',
       'ssh-key',
       'attach',
       '101'
@@ -73,7 +70,7 @@ describe('node action validation through the built CLI', () => {
     );
   });
 
-  it('fails before the node action request when an ssh key id does not resolve', async () => {
+  it('fails before the node request when an ssh key id does not resolve', async () => {
     const server = await startTestHttpServer({
       'GET /myaccount/api/v1/ssh_keys/': () => ({
         body: {
@@ -97,16 +94,7 @@ describe('node action validation through the built CLI', () => {
       await seedDefaultProfile(tempHome);
 
       const result = await runBuiltCli(
-        [
-          'myaccount',
-          'node',
-          'action',
-          'ssh-key',
-          'attach',
-          '101',
-          '--ssh-key-id',
-          '99'
-        ],
+        ['myaccount', 'node', 'ssh-key', 'attach', '101', '--ssh-key-id', '99'],
         {
           env: {
             HOME: tempHome.path,

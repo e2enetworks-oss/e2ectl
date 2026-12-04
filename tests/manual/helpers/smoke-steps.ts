@@ -14,7 +14,7 @@ import {
 
 interface NodeCreateJson {
   action: 'create';
-  nodes: Array<{
+  items: Array<{
     id: number;
   }>;
 }
@@ -287,7 +287,7 @@ export async function createNodeStep(
     ],
     context.smokeEnv
   );
-  const nodeId = nodeCreate.nodes[0]?.id;
+  const nodeId = nodeCreate.items[0]?.id;
 
   if (!Number.isInteger(nodeId)) {
     throw new Error('Expected node create to return exactly one node id.');
@@ -395,7 +395,6 @@ export async function runSecurityGroupSteps(
     [
       'myaccount',
       'node',
-      'action',
       'security-group',
       'attach',
       String(options.nodeId),
@@ -413,7 +412,6 @@ export async function runSecurityGroupSteps(
     [
       'myaccount',
       'node',
-      'action',
       'security-group',
       'detach',
       String(options.nodeId),
@@ -561,7 +559,6 @@ export async function runVolumeSteps(
     [
       'myaccount',
       'node',
-      'action',
       'volume',
       'attach',
       String(options.nodeId),
@@ -594,7 +591,6 @@ export async function runVolumeSteps(
     [
       'myaccount',
       'node',
-      'action',
       'volume',
       'detach',
       String(options.nodeId),
@@ -693,7 +689,6 @@ export async function runVpcSteps(
     [
       'myaccount',
       'node',
-      'action',
       'vpc',
       'attach',
       String(options.nodeId),
@@ -726,7 +721,6 @@ export async function runVpcSteps(
     [
       'myaccount',
       'node',
-      'action',
       'vpc',
       'detach',
       String(options.nodeId),
@@ -811,7 +805,6 @@ export async function runSshKeyCreateAndAttachSteps(
     [
       'myaccount',
       'node',
-      'action',
       'ssh-key',
       'attach',
       String(options.nodeId),
@@ -853,7 +846,7 @@ export async function runNodeLifecycleActionSteps(
   let publicIp = requirePublicIp(nodeGet, options.nodeId);
 
   const powerOff = await runJsonCommand<NodePowerJson>(
-    ['myaccount', 'node', 'action', 'power-off', String(options.nodeId)],
+    ['myaccount', 'node', 'power-off', String(options.nodeId)],
     context.smokeEnv
   );
 
@@ -867,7 +860,7 @@ export async function runNodeLifecycleActionSteps(
   });
 
   const powerOn = await runJsonCommand<NodePowerJson>(
-    ['myaccount', 'node', 'action', 'power-on', String(options.nodeId)],
+    ['myaccount', 'node', 'power-on', String(options.nodeId)],
     context.smokeEnv
   );
 
@@ -884,8 +877,8 @@ export async function runNodeLifecycleActionSteps(
     [
       'myaccount',
       'node',
-      'action',
-      'save-image',
+      'image',
+      'create',
       String(options.nodeId),
       '--name',
       options.saveImageName
@@ -901,7 +894,7 @@ export async function runNodeLifecycleActionSteps(
     saveImage.action !== 'save-image' ||
     saveImage.node_id !== options.nodeId
   ) {
-    throw new Error('Expected node save-image to target the created node.');
+    throw new Error('Expected node image create to target the created node.');
   }
 
   await updateManifest(context, (manifest) => {
@@ -963,7 +956,6 @@ export async function runNodePublicIpDetachStep(
     [
       'myaccount',
       'node',
-      'action',
       'public-ip',
       'detach',
       String(options.nodeId),

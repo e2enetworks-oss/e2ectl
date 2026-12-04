@@ -205,7 +205,7 @@ describe('node formatter', () => {
             billing_type: 'hourly'
           },
           created: 1,
-          nodes: [],
+          items: [],
           requested: 1
         },
         null,
@@ -305,7 +305,7 @@ describe('node formatter', () => {
     expect(output).toContain('Use one row with:');
     expect(output).toContain(
       formatCliCommand(
-        'myaccount node catalog plans --display-category <value> --category <value> --os <value> --os-version <value>'
+        'myaccount node plan list --display-category <value> --category <value> --os <value> --os-version <value>'
       )
     );
   });
@@ -1292,7 +1292,7 @@ describe('node formatter', () => {
     expect(output).toContain('Location: Delhi');
   });
 
-  it('renders deterministic json for the new node action results', () => {
+  it('renders deterministic json for the new node results', () => {
     const output = renderNodeResult(
       {
         action: 'vpc-attach',
@@ -1374,7 +1374,7 @@ describe('node formatter', () => {
     );
   });
 
-  it('renders grouped deterministic json for catalog plans', () => {
+  it('renders grouped deterministic json for node plan list', () => {
     const output = renderNodeResult(
       {
         action: 'catalog-plans',
@@ -1603,7 +1603,7 @@ describe('node formatter', () => {
     expect(emptyListOutput).toBe('No nodes found.\n');
   });
 
-  it('renders save-image output for humans', () => {
+  it('renders image create output for humans', () => {
     const output = renderNodeResult(
       {
         action: 'save-image',

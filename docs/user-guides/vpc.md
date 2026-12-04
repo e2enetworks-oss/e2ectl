@@ -2,7 +2,7 @@
 
 ## What This Command Group Does
 
-`e2ectl myaccount vpc` discovers billing plans, creates VPC networks, lists and inspects them, and deletes them. VPC attach and detach flows use `e2ectl myaccount node action vpc`.
+`e2ectl myaccount vpc` discovers billing plans, creates VPC networks, lists and inspects them, and deletes them. VPC attach and detach flows use `e2ectl myaccount node vpc`.
 
 ## Before You Start
 
@@ -41,8 +41,8 @@ For committed billing, add `--committed-plan-id <committed-plan-id>` and, if nee
 ### Attach Or Detach A VPC From A Node
 
 ```bash
-e2ectl myaccount node action vpc attach <node-id> --vpc-id <vpc-id>
-e2ectl myaccount node action vpc detach <node-id> --vpc-id <vpc-id>
+e2ectl myaccount node vpc attach <node-id> --vpc-id <vpc-id>
+e2ectl myaccount node vpc detach <node-id> --vpc-id <vpc-id>
 ```
 
 Add `--subnet-id <subnet-id>` or `--private-ip <private-ip>` only when your workflow needs them.

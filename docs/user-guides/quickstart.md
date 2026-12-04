@@ -65,13 +65,13 @@ If you only need account-scoped project commands, see the [project guide](./proj
 Start with OS discovery:
 
 ```bash
-e2ectl myaccount node catalog os
+e2ectl myaccount node os list
 ```
 
 Then ask for exact plans and images:
 
 ```bash
-e2ectl myaccount node catalog plans \
+e2ectl myaccount node plan list \
   --display-category "<display-category>" \
   --category "<category>" \
   --os "<os>" \

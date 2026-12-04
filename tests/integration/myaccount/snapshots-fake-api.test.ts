@@ -63,9 +63,10 @@ describe('node and volume snapshots against a fake MyAccount API', () => {
         (
           await run([
             'node',
-            'snapshot',
-            'save-image',
+            'image',
+            'create',
             '101',
+            '--snapshot-id',
             '901',
             '--name',
             'img'

@@ -28,7 +28,7 @@ e2ectl myaccount volume create \
 Attach it to the node:
 
 ```bash
-e2ectl myaccount node action volume attach <node-id> --volume-id <volume-id>
+e2ectl myaccount node volume attach <node-id> --volume-id <volume-id>
 ```
 
 ## 2. Attach A VPC
@@ -51,7 +51,7 @@ e2ectl myaccount vpc create \
 Attach it to the node:
 
 ```bash
-e2ectl myaccount node action vpc attach <node-id> --vpc-id <vpc-id>
+e2ectl myaccount node vpc attach <node-id> --vpc-id <vpc-id>
 ```
 
 Add `--subnet-id <subnet-id>` or `--private-ip <private-ip>` only when your network design calls for them.
@@ -84,7 +84,7 @@ e2ectl myaccount security-group create \
 Attach it to the node:
 
 ```bash
-e2ectl myaccount node action security-group attach <node-id> \
+e2ectl myaccount node security-group attach <node-id> \
   --security-group-id <security-group-id>
 ```
 
@@ -99,7 +99,7 @@ e2ectl myaccount ssh-key create \
 Attach it to the node:
 
 ```bash
-e2ectl myaccount node action ssh-key attach <node-id> \
+e2ectl myaccount node ssh-key attach <node-id> \
   --ssh-key-id <ssh-key-id>
 ```
 
@@ -115,10 +115,10 @@ e2ectl myaccount reserved-ip get <ip-address>
 ## 6. Detach Or Clean Up Later
 
 ```bash
-e2ectl myaccount node action volume detach <node-id> --volume-id <volume-id>
-e2ectl myaccount node action vpc detach <node-id> --vpc-id <vpc-id>
+e2ectl myaccount node volume detach <node-id> --volume-id <volume-id>
+e2ectl myaccount node vpc detach <node-id> --vpc-id <vpc-id>
 e2ectl myaccount reserved-ip detach node <ip-address> --node-id <node-id>
-e2ectl myaccount node action security-group detach <node-id> --security-group-id <security-group-id>
+e2ectl myaccount node security-group detach <node-id> --security-group-id <security-group-id>
 ```
 
 Then delete any disposable resources you no longer need:

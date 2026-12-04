@@ -45,26 +45,25 @@ const EXPECTED_COMMANDS = [
   'myaccount lb backend group remove',
   'myaccount lb backend server add',
   'myaccount lb backend server remove',
-  'myaccount node catalog os',
-  'myaccount node catalog plans',
-  'myaccount node action power-on',
-  'myaccount node action power-off',
-  'myaccount node action save-image',
-  'myaccount node action reboot',
-  'myaccount node action protect',
-  'myaccount node action unprotect',
-  'myaccount node action public-ip detach',
-  'myaccount node action vpc attach',
-  'myaccount node action vpc detach',
-  'myaccount node action volume attach',
-  'myaccount node action volume detach',
-  'myaccount node action security-group attach',
-  'myaccount node action security-group detach',
-  'myaccount node action ssh-key attach',
+  'myaccount node os list',
+  'myaccount node plan list',
+  'myaccount node power-on',
+  'myaccount node power-off',
+  'myaccount node image create',
+  'myaccount node reboot',
+  'myaccount node protect',
+  'myaccount node unprotect',
+  'myaccount node public-ip detach',
+  'myaccount node vpc attach',
+  'myaccount node vpc detach',
+  'myaccount node volume attach',
+  'myaccount node volume detach',
+  'myaccount node security-group attach',
+  'myaccount node security-group detach',
+  'myaccount node ssh-key attach',
   'myaccount node snapshot list',
   'myaccount node snapshot create',
   'myaccount node snapshot delete',
-  'myaccount node snapshot save-image',
   'myaccount eos bucket list',
   'myaccount eos bucket create',
   'myaccount eos bucket delete',
@@ -158,7 +157,7 @@ describe('createProgram', () => {
   it('registers every command under its expected name', () => {
     const commands = listRunnableCommands(createProgram());
 
-    expect(EXPECTED_COMMANDS).toHaveLength(122);
+    expect(EXPECTED_COMMANDS).toHaveLength(121);
     // Contains rather than equals, so the generator check in CI can add a
     // sample product without failing this test.
     expect(commands).toEqual(expect.arrayContaining(EXPECTED_COMMANDS));

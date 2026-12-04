@@ -2,7 +2,7 @@
 
 ## What This Command Group Does
 
-`e2ectl myaccount volume` discovers plans, creates block storage volumes, lists and inspects them, and deletes them. Volume attach and detach flows use `e2ectl myaccount node action volume`.
+`e2ectl myaccount volume` discovers plans, creates block storage volumes, lists and inspects them, and deletes them. Volume attach and detach flows use `e2ectl myaccount node volume`.
 
 ## Before You Start
 
@@ -44,8 +44,8 @@ For committed billing, add `--committed-plan-id <committed-plan-id>` and, if nee
 ### Attach Or Detach A Volume From A Node
 
 ```bash
-e2ectl myaccount node action volume attach <node-id> --volume-id <volume-id>
-e2ectl myaccount node action volume detach <node-id> --volume-id <volume-id>
+e2ectl myaccount node volume attach <node-id> --volume-id <volume-id>
+e2ectl myaccount node volume detach <node-id> --volume-id <volume-id>
 ```
 
 ### Grow A Volume

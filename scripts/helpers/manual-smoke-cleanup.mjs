@@ -224,7 +224,6 @@ async function cleanupVolumeAttachment(context, fail) {
   const cliResult = await context.runCliCleanup([
     'myaccount',
     'node',
-    'action',
     'volume',
     'detach',
     String(nodeId),
@@ -287,7 +286,6 @@ async function cleanupVpcAttachment(context, fail) {
   const cliResult = await context.runCliCleanup([
     'myaccount',
     'node',
-    'action',
     'vpc',
     'detach',
     String(nodeId),

@@ -218,9 +218,10 @@ describe('node snapshots', () => {
       [
         'myaccount',
         'node',
-        'snapshot',
-        'save-image',
+        'image',
+        'create',
         '101',
+        '--snapshot-id',
         '92250583-5db2-4907-805c-358cad55d91d',
         '--name',
         'restored'
@@ -247,23 +248,33 @@ describe('node snapshots', () => {
   });
 
   it.each([
-    ['delete', 'not-a-listed-id', '--force'],
-    ['save-image', 'not-a-listed-id', '--name', 'restored']
-  ])('says an unknown snapshot id is not found before %s', async (...args) => {
-    const mocks = nodeMocks();
-    const [subcommand, ...rest] = args;
+    ['snapshot', 'delete', '101', 'not-a-listed-id', '--force'],
+    [
+      'image',
+      'create',
+      '101',
+      '--snapshot-id',
+      'not-a-listed-id',
+      '--name',
+      'restored'
+    ]
+  ])(
+    'says an unknown snapshot id is not found before %s %s',
+    async (...args) => {
+      const mocks = nodeMocks();
 
-    await expect(
-      run(['myaccount', 'node', 'snapshot', subcommand, '101', ...rest], {
-        node: nodeClient(mocks)
-      })
-    ).rejects.toMatchObject({
-      code: 'SNAPSHOT_NOT_FOUND',
-      message: 'Snapshot not-a-listed-id was not found on node 101.'
-    });
-    expect(mocks.deleteSnapshot).not.toHaveBeenCalled();
-    expect(mocks.saveSnapshotAsImage).not.toHaveBeenCalled();
-  });
+      await expect(
+        run(['myaccount', 'node', ...args], {
+          node: nodeClient(mocks)
+        })
+      ).rejects.toMatchObject({
+        code: 'SNAPSHOT_NOT_FOUND',
+        message: 'Snapshot not-a-listed-id was not found on node 101.'
+      });
+      expect(mocks.deleteSnapshot).not.toHaveBeenCalled();
+      expect(mocks.saveSnapshotAsImage).not.toHaveBeenCalled();
+    }
+  );
 });
 
 describe('volume snapshots', () => {
@@ -308,7 +319,7 @@ describe('volume snapshots', () => {
     ).rejects.toMatchObject({
       code: 'VOLUME_NOT_ATTACHED',
       suggestion: expect.stringContaining(
-        'node action volume attach <node-id> --volume-id 5'
+        'node volume attach <node-id> --volume-id 5'
       ) as string
     });
   });

@@ -42,7 +42,7 @@ class StubTransport implements ApiTransport {
 }
 
 describe('NodeApiClient', () => {
-  it('powers on nodes through the node action path', async () => {
+  it('powers on nodes through the node path', async () => {
     const transport = new StubTransport();
     const client = new NodeApiClient(transport);
 
@@ -68,7 +68,7 @@ describe('NodeApiClient', () => {
     expect(result.id).toBe(701);
   });
 
-  it('powers off nodes through the node action path', async () => {
+  it('powers off nodes through the node path', async () => {
     const transport = new StubTransport();
     const client = new NodeApiClient(transport);
 
@@ -93,7 +93,7 @@ describe('NodeApiClient', () => {
     });
   });
 
-  it('saves node images through the node action path', async () => {
+  it('saves node images through the node path', async () => {
     const transport = new StubTransport();
     const client = new NodeApiClient(transport);
 
@@ -192,7 +192,7 @@ describe('NodeApiClient', () => {
     expect(request.body).not.toHaveProperty('committed_id');
   });
 
-  it('attaches saved ssh keys through the node action path', async () => {
+  it('attaches saved ssh keys through the node path', async () => {
     const transport = new StubTransport();
     const client = new NodeApiClient(transport);
     const sshKeys = [

@@ -84,7 +84,7 @@ function buildCatalogResponse(options?: {
   };
 }
 
-describe('node catalog plans against a fake MyAccount API', () => {
+describe('node plan list against a fake MyAccount API', () => {
   it('passes the selected OS query and emits grouped deterministic json', async () => {
     const server = await startTestHttpServer({
       'GET /myaccount/api/v1/images/': () => ({
@@ -101,8 +101,8 @@ describe('node catalog plans against a fake MyAccount API', () => {
           '--json',
           'myaccount',
           'node',
-          'catalog',
-          'plans',
+          'plan',
+          'list',
           '--display-category',
           'Linux Virtual Node',
           '--category',
@@ -226,8 +226,8 @@ describe('node catalog plans against a fake MyAccount API', () => {
           '--json',
           'myaccount',
           'node',
-          'catalog',
-          'plans',
+          'plan',
+          'list',
           '--display-category',
           'Linux Virtual Node',
           '--category',
@@ -275,8 +275,8 @@ describe('node catalog plans against a fake MyAccount API', () => {
         [
           'myaccount',
           'node',
-          'catalog',
-          'plans',
+          'plan',
+          'list',
           '--display-category',
           'Linux Virtual Node',
           '--category',
@@ -328,8 +328,8 @@ describe('node catalog plans against a fake MyAccount API', () => {
         [
           'myaccount',
           'node',
-          'catalog',
-          'plans',
+          'plan',
+          'list',
           '--display-category',
           'Linux Virtual Node',
           '--category',
@@ -380,8 +380,8 @@ describe('node catalog plans against a fake MyAccount API', () => {
           '--json',
           'myaccount',
           'node',
-          'catalog',
-          'plans',
+          'plan',
+          'list',
           '--display-category',
           'Linux Virtual Node',
           '--category',

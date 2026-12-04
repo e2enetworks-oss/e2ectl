@@ -692,7 +692,7 @@ describe('node commands', () => {
           billing_type: 'hourly'
         },
         created: 1,
-        nodes: [
+        items: [
           {
             created_at: '2026-03-11T10:00:00Z',
             id: 205,
@@ -906,7 +906,6 @@ describe('node commands', () => {
       '--json',
       'myaccount',
       'node',
-      'action',
       'security-group',
       'attach',
       '101',
@@ -949,7 +948,6 @@ describe('node commands', () => {
       '--json',
       'myaccount',
       'node',
-      'action',
       'security-group',
       'detach',
       '101',
@@ -997,7 +995,6 @@ describe('node commands', () => {
       '--json',
       'myaccount',
       'node',
-      'action',
       'public-ip',
       'detach',
       '101',
@@ -1085,7 +1082,7 @@ describe('node commands', () => {
           post_commit_behavior: 'auto_renew'
         },
         created: 1,
-        nodes: [
+        items: [
           {
             created_at: '2026-03-11T10:00:00Z',
             id: 205,
@@ -1144,8 +1141,8 @@ describe('node commands', () => {
       '--json',
       'myaccount',
       'node',
-      'catalog',
       'os',
+      'list',
       '--alias',
       'prod'
     ]);
@@ -1178,8 +1175,8 @@ describe('node commands', () => {
       '--json',
       'myaccount',
       'node',
-      'catalog',
-      'plans',
+      'plan',
+      'list',
       '--display-category',
       'Linux Virtual Node',
       '--category',
@@ -1243,7 +1240,7 @@ describe('node commands', () => {
     );
   });
 
-  it('passes through the requested billing filter for catalog plans', async () => {
+  it('passes through the requested billing filter for node plan list', async () => {
     const { runtime, stdout } = createRuntimeFixture();
     await seedProfile(runtime);
     const program = createProgram(runtime);
@@ -1253,8 +1250,8 @@ describe('node commands', () => {
       CLI_COMMAND_NAME,
       'myaccount',
       'node',
-      'catalog',
-      'plans',
+      'plan',
+      'list',
       '--display-category',
       'Linux Virtual Node',
       '--category',
@@ -1275,7 +1272,7 @@ describe('node commands', () => {
     expect(stdout.buffer).not.toContain('Create committed from config #1:');
   });
 
-  it('applies the optional family filter client-side for catalog plans', async () => {
+  it('applies the optional family filter client-side for node plan list', async () => {
     const { nodeStub, runtime, stdout } = createRuntimeFixture();
     await seedProfile(runtime);
     const program = createProgram(runtime);
@@ -1286,8 +1283,8 @@ describe('node commands', () => {
       '--json',
       'myaccount',
       'node',
-      'catalog',
-      'plans',
+      'plan',
+      'list',
       '--display-category',
       'Linux Virtual Node',
       '--category',
@@ -1324,32 +1321,38 @@ describe('node commands', () => {
     );
   });
 
-  it('renders catalog help when the catalog namespace is called without a subcommand', async () => {
+  it('renders help when the os and plan namespaces are called without a subcommand', async () => {
     const { runtime } = createRuntimeFixture();
     const program = createProgram(runtime);
     const nodeCommand = program.commands
       .find((c) => c.name() === 'myaccount')
       ?.commands.find((c) => c.name() === 'node');
-    const catalogCommand = nodeCommand?.commands.find(
-      (c) => c.name() === 'catalog'
-    );
+    const osCommand = nodeCommand?.commands.find((c) => c.name() === 'os');
+    const planCommand = nodeCommand?.commands.find((c) => c.name() === 'plan');
 
     await program.parseAsync([
       'node',
       CLI_COMMAND_NAME,
       'myaccount',
       'node',
-      'catalog'
+      'os'
+    ]);
+    await program.parseAsync([
+      'node',
+      CLI_COMMAND_NAME,
+      'myaccount',
+      'node',
+      'plan'
     ]);
 
-    expect(catalogCommand?.helpInformation()).toContain(
-      'Discover valid OS, plan, and image combinations for node creation.'
+    expect(osCommand?.helpInformation()).toContain('list');
+    expect(planCommand?.helpInformation()).toContain(
+      'Discover valid plan and image pairs for node creation.'
     );
-    expect(catalogCommand?.helpInformation()).toContain('plans');
-    expect(catalogCommand?.helpInformation()).toContain('os');
+    expect(planCommand?.helpInformation()).toContain('list');
   });
 
-  it('requests power-on through the node action subtree', async () => {
+  it('requests power-on through the node subtree', async () => {
     const { nodeStub, runtime, stdout } = createRuntimeFixture();
     await seedProfile(runtime);
     const program = createProgram(runtime);
@@ -1360,7 +1363,6 @@ describe('node commands', () => {
       '--json',
       'myaccount',
       'node',
-      'action',
       'power-on',
       '101',
       '--alias',
@@ -1392,7 +1394,6 @@ describe('node commands', () => {
       CLI_COMMAND_NAME,
       'myaccount',
       'node',
-      'action',
       'power-on',
       '101',
       '--alias',
@@ -1489,7 +1490,7 @@ describe('node commands', () => {
     }
   });
 
-  it('requests save-image with the provided name', async () => {
+  it('requests node image create with the provided name', async () => {
     const { nodeStub, runtime, stdout } = createRuntimeFixture();
     await seedProfile(runtime);
     const program = createProgram(runtime);
@@ -1500,8 +1501,8 @@ describe('node commands', () => {
       '--json',
       'myaccount',
       'node',
-      'action',
-      'save-image',
+      'image',
+      'create',
       '101',
       '--name',
       'node-a-image',
@@ -1525,7 +1526,7 @@ describe('node commands', () => {
     );
   });
 
-  it('renders human save-image output when json mode is off', async () => {
+  it('renders human node image create output when json mode is off', async () => {
     const { runtime, stdout } = createRuntimeFixture();
     await seedProfile(runtime);
     const program = createProgram(runtime);
@@ -1535,8 +1536,8 @@ describe('node commands', () => {
       CLI_COMMAND_NAME,
       'myaccount',
       'node',
-      'action',
-      'save-image',
+      'image',
+      'create',
       '101',
       '--name',
       'node-a-image',
@@ -1561,7 +1562,6 @@ describe('node commands', () => {
       '--json',
       'myaccount',
       'node',
-      'action',
       'vpc',
       'attach',
       '101',
@@ -1610,7 +1610,6 @@ describe('node commands', () => {
       CLI_COMMAND_NAME,
       'myaccount',
       'node',
-      'action',
       'vpc',
       'attach',
       '101',
@@ -1640,7 +1639,6 @@ describe('node commands', () => {
       '--json',
       'myaccount',
       'node',
-      'action',
       'volume',
       'detach',
       '101',
@@ -1679,7 +1677,6 @@ describe('node commands', () => {
       CLI_COMMAND_NAME,
       'myaccount',
       'node',
-      'action',
       'volume',
       'detach',
       '101',
@@ -1696,7 +1693,7 @@ describe('node commands', () => {
     );
   });
 
-  it('resolves saved ssh key ids before sending the node action request', async () => {
+  it('resolves saved ssh key ids before sending the node request', async () => {
     const { nodeStub, runtime, sshKeyStub, stdout } = createRuntimeFixture();
     await seedProfile(runtime);
     const program = createProgram(runtime);
@@ -1707,7 +1704,6 @@ describe('node commands', () => {
       '--json',
       'myaccount',
       'node',
-      'action',
       'ssh-key',
       'attach',
       '101',
@@ -1768,7 +1764,6 @@ describe('node commands', () => {
         CLI_COMMAND_NAME,
         'myaccount',
         'node',
-        'action',
         'ssh-key',
         'attach',
         '101',
@@ -1811,7 +1806,6 @@ describe('node commands', () => {
         CLI_COMMAND_NAME,
         'myaccount',
         'node',
-        'action',
         'security-group',
         'attach',
         '101',
@@ -1829,7 +1823,6 @@ describe('node commands', () => {
         CLI_COMMAND_NAME,
         'myaccount',
         'node',
-        'action',
         'security-group',
         'detach',
         '101',
@@ -1875,7 +1868,6 @@ describe('node commands', () => {
         CLI_COMMAND_NAME,
         'myaccount',
         'node',
-        'action',
         'public-ip',
         'detach',
         '101',
@@ -1901,7 +1893,6 @@ describe('node commands', () => {
       '--json',
       'myaccount',
       'node',
-      'action',
       'public-ip',
       'detach',
       '101',
@@ -1936,7 +1927,6 @@ describe('node commands', () => {
       CLI_COMMAND_NAME,
       'myaccount',
       'node',
-      'action',
       'public-ip',
       'detach',
       '101',
@@ -2091,7 +2081,7 @@ describe('node commands', () => {
     ).rejects.toThrow(/Node ID must be numeric/i);
   });
 
-  it('shows node help with the action and catalog namespaces', () => {
+  it('shows node help with the state verbs and the os, plan and image namespaces', () => {
     const { runtime } = createRuntimeFixture();
     const program = createProgram(runtime);
     const nodeCommand = program.commands
@@ -2099,33 +2089,42 @@ describe('node commands', () => {
       ?.commands.find((command) => command.name() === 'node');
 
     expect(nodeCommand).toBeDefined();
-    expect(nodeCommand?.helpInformation()).toContain('action');
-    expect(nodeCommand?.helpInformation()).toContain('catalog');
-    expect(nodeCommand?.helpInformation()).toContain('create');
+    const help = nodeCommand?.helpInformation() ?? '';
+    for (const name of [
+      'os',
+      'plan',
+      'image',
+      'power-on',
+      'protect',
+      'create'
+    ]) {
+      expect(help).toContain(name);
+    }
+    expect(help).not.toMatch(/^ {2}(action|catalog) /m);
   });
 
-  it('renders help when action namespaces are called without a concrete subcommand', async () => {
+  it('renders help when node namespaces are called without a concrete subcommand', async () => {
     const { runtime } = createRuntimeFixture();
     const program = createProgram(runtime);
     const nodeCommand = program.commands
       .find((c) => c.name() === 'myaccount')
       ?.commands.find((command) => command.name() === 'node');
-    const actionCommand = nodeCommand?.commands.find(
-      (command) => command.name() === 'action'
+    const imageCommand = nodeCommand?.commands.find(
+      (command) => command.name() === 'image'
     );
-    const publicIpCommand = actionCommand?.commands.find(
+    const publicIpCommand = nodeCommand?.commands.find(
       (command) => command.name() === 'public-ip'
     );
-    const sshKeyCommand = actionCommand?.commands.find(
+    const sshKeyCommand = nodeCommand?.commands.find(
       (command) => command.name() === 'ssh-key'
     );
-    const volumeCommand = actionCommand?.commands.find(
+    const volumeCommand = nodeCommand?.commands.find(
       (command) => command.name() === 'volume'
     );
-    const securityGroupCommand = actionCommand?.commands.find(
+    const securityGroupCommand = nodeCommand?.commands.find(
       (command) => command.name() === 'security-group'
     );
-    const vpcCommand = actionCommand?.commands.find(
+    const vpcCommand = nodeCommand?.commands.find(
       (command) => command.name() === 'vpc'
     );
 
@@ -2135,14 +2134,13 @@ describe('node commands', () => {
       CLI_COMMAND_NAME,
       'myaccount',
       'node',
-      'action'
+      'image'
     ]);
     await program.parseAsync([
       'node',
       CLI_COMMAND_NAME,
       'myaccount',
       'node',
-      'action',
       'public-ip'
     ]);
     await program.parseAsync([
@@ -2150,7 +2148,6 @@ describe('node commands', () => {
       CLI_COMMAND_NAME,
       'myaccount',
       'node',
-      'action',
       'ssh-key'
     ]);
     await program.parseAsync([
@@ -2158,7 +2155,6 @@ describe('node commands', () => {
       CLI_COMMAND_NAME,
       'myaccount',
       'node',
-      'action',
       'volume'
     ]);
     await program.parseAsync([
@@ -2166,7 +2162,6 @@ describe('node commands', () => {
       CLI_COMMAND_NAME,
       'myaccount',
       'node',
-      'action',
       'security-group'
     ]);
     await program.parseAsync([
@@ -2174,11 +2169,10 @@ describe('node commands', () => {
       CLI_COMMAND_NAME,
       'myaccount',
       'node',
-      'action',
       'vpc'
     ]);
 
-    expect(actionCommand?.helpInformation()).toContain('save-image');
+    expect(imageCommand?.helpInformation()).toContain('create');
     expect(publicIpCommand?.helpInformation()).toContain('detach');
     expect(sshKeyCommand?.helpInformation()).toContain('attach');
     expect(volumeCommand?.helpInformation()).toContain('detach');

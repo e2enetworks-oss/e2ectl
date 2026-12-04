@@ -2,7 +2,7 @@
 
 ## What This Command Group Does
 
-`e2ectl myaccount ssh-key` creates, lists, inspects, and deletes saved SSH public keys. Attach flows use `e2ectl myaccount node action ssh-key`.
+`e2ectl myaccount ssh-key` creates, lists, inspects, and deletes saved SSH public keys. Attach flows use `e2ectl myaccount node ssh-key`.
 
 ## Before You Start
 
@@ -44,7 +44,7 @@ cat ~/.ssh/id_ed25519.pub | e2ectl myaccount ssh-key create \
 ### Attach Saved SSH Keys To A Node
 
 ```bash
-e2ectl myaccount node action ssh-key attach <node-id> \
+e2ectl myaccount node ssh-key attach <node-id> \
   --ssh-key-id <ssh-key-id>
 ```
 
@@ -73,7 +73,7 @@ e2ectl myaccount ssh-key delete <ssh-key-id> --force
 ## Automation Notes
 
 - Keep public key material in files or stdin instead of long inline shell arguments.
-- Use `--json` when later steps need saved SSH key ids for node-create or node-action flows.
+- Use `--json` when later steps need saved SSH key ids for node create or node ssh-key attach.
 
 ## Related Guides
 

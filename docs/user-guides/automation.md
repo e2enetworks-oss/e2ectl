@@ -74,7 +74,7 @@ Use a private file path or a secret-mounted workspace location. Do not paste the
 ## Recipe: Capture Discovery Output With `--json`
 
 ```bash
-e2ectl --json myaccount node catalog os > os.json
+e2ectl --json myaccount node os list > os.json
 e2ectl --json myaccount node list > nodes.json
 e2ectl --json myaccount volume plans --size <size-gb> > volume-plans.json
 ```
@@ -126,7 +126,7 @@ Keep secrets in the workflow's secret store. Do not echo token values into logs.
 ## Recipe: Build A Catalog-First Provision Flow
 
 ```bash
-e2ectl --json myaccount node catalog plans \
+e2ectl --json myaccount node plan list \
   --display-category "<display-category>" \
   --category "<category>" \
   --os "<os>" \
@@ -140,6 +140,8 @@ e2ectl myaccount node create \
 ```
 
 The exact `plan`, `image`, and committed-plan identifiers should come from the current catalog output for the branch you are operating on.
+
+With `--json`, `node create` puts the created nodes under `items`, the same key every list uses, so `jq '.items[0].id'` reads the new node id.
 
 ## Recipe: Create A Node From A Saved Image
 

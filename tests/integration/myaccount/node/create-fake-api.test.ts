@@ -71,7 +71,7 @@ describe('node create against a fake MyAccount API', () => {
             billing_type: 'hourly'
           },
           created: 1,
-          nodes: [
+          items: [
             {
               created_at: '2026-03-11T10:00:00Z',
               id: 205,
@@ -186,7 +186,7 @@ describe('node create against a fake MyAccount API', () => {
             billing_type: 'hourly'
           },
           created: 1,
-          nodes: [
+          items: [
             {
               created_at: '2026-03-11T10:00:00Z',
               id: 205,
@@ -282,7 +282,7 @@ describe('node create against a fake MyAccount API', () => {
             post_commit_behavior: 'auto_renew'
           },
           created: 1,
-          nodes: [
+          items: [
             {
               created_at: '2026-03-11T10:00:00Z',
               id: 205,
@@ -423,7 +423,7 @@ describe('node create against a fake MyAccount API', () => {
             billing_type: 'hourly'
           },
           created: 1,
-          nodes: [
+          items: [
             {
               created_at: '2026-03-11T10:00:00Z',
               id: 205,

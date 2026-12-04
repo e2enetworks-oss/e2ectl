@@ -2,7 +2,7 @@
 
 ## What This Command Group Does
 
-`e2ectl myaccount security-group` creates, updates, lists, inspects, and deletes security groups. Attach and detach flows use `e2ectl myaccount node action security-group`.
+`e2ectl myaccount security-group` creates, updates, lists, inspects, and deletes security groups. Attach and detach flows use `e2ectl myaccount node security-group`.
 
 ## Before You Start
 
@@ -37,10 +37,10 @@ e2ectl myaccount security-group update <security-group-id> \
 ### Attach Or Detach Security Groups On A Node
 
 ```bash
-e2ectl myaccount node action security-group attach <node-id> \
+e2ectl myaccount node security-group attach <node-id> \
   --security-group-id <security-group-id>
 
-e2ectl myaccount node action security-group detach <node-id> \
+e2ectl myaccount node security-group detach <node-id> \
   --security-group-id <security-group-id>
 ```
 

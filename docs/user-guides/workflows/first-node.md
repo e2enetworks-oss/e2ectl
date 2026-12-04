@@ -44,13 +44,13 @@ e2ectl myaccount project create --name <project-name>
 Start with the available OS rows:
 
 ```bash
-e2ectl myaccount node catalog os
+e2ectl myaccount node os list
 ```
 
 Then choose one row and ask for exact hourly plans and images:
 
 ```bash
-e2ectl myaccount node catalog plans \
+e2ectl myaccount node plan list \
   --display-category "<display-category>" \
   --category "<category>" \
   --os "<os>" \

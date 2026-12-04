@@ -54,7 +54,6 @@ describe('node ssh-key attach against a fake MyAccount API', () => {
           '--json',
           'myaccount',
           'node',
-          'action',
           'ssh-key',
           'attach',
           '101',

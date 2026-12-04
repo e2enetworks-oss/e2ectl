@@ -1242,7 +1242,7 @@ function requireAttachedVmId(volume: VolumeDetails, volumeId: number): number {
   throw new CliError(`Volume ${volumeId} is not attached to a node.`, {
     code: 'VOLUME_NOT_ATTACHED',
     exitCode: EXIT_CODES.usage,
-    suggestion: `Attach it first with ${formatMyAccountCommand(`node action volume attach <node-id> --volume-id ${volumeId}`)}.`
+    suggestion: `Attach it first with ${formatMyAccountCommand(`node volume attach <node-id> --volume-id ${volumeId}`)}.`
   });
 }
 

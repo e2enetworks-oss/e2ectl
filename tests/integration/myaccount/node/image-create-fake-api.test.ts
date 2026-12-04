@@ -5,8 +5,8 @@ import { startTestHttpServer } from '../../../helpers/http-server.js';
 import { runBuiltCli } from '../../../helpers/process.js';
 import { createTempHome } from '../../../helpers/temp-home.js';
 
-describe('node save-image action against a fake MyAccount API', () => {
-  it('sends the save-image payload and emits deterministic json', async () => {
+describe('node image create against a fake MyAccount API', () => {
+  it('sends the image create payload and emits deterministic json', async () => {
     const server = await startTestHttpServer({
       'PUT /myaccount/api/v1/nodes/101/actions/': () => ({
         body: {
@@ -34,8 +34,8 @@ describe('node save-image action against a fake MyAccount API', () => {
           '--json',
           'myaccount',
           'node',
-          'action',
-          'save-image',
+          'image',
+          'create',
           '101',
           '--name',
           'node-a-image'
@@ -74,7 +74,7 @@ describe('node save-image action against a fake MyAccount API', () => {
     }
   });
 
-  it('renders human save-image output with action details', async () => {
+  it('renders human image create output with action details', async () => {
     const server = await startTestHttpServer({
       'PUT /myaccount/api/v1/nodes/101/actions/': () => ({
         body: {
@@ -101,8 +101,8 @@ describe('node save-image action against a fake MyAccount API', () => {
         [
           'myaccount',
           'node',
-          'action',
-          'save-image',
+          'image',
+          'create',
           '101',
           '--name',
           'node-a-image'

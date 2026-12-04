@@ -56,7 +56,7 @@ Checks:
 
 Fixes:
 
-- use `e2ectl myaccount node catalog plans ...` before node create or upgrade
+- use `e2ectl myaccount node plan list ...` before node create or upgrade
 - use `e2ectl myaccount volume plans` before volume create
 - use `e2ectl myaccount vpc plans` before VPC create
 

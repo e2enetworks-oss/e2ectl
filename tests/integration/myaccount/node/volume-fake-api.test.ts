@@ -5,8 +5,8 @@ import { startTestHttpServer } from '../../../helpers/http-server.js';
 import { runBuiltCli } from '../../../helpers/process.js';
 import { createTempHome } from '../../../helpers/temp-home.js';
 
-describe('node security-group actions against a fake MyAccount API', () => {
-  it('attaches security groups after resolving the node vm id', async () => {
+describe('node volume actions against a fake MyAccount API', () => {
+  it('attaches volumes after resolving the node vm id from node details', async () => {
     const server = await startTestHttpServer({
       'GET /myaccount/api/v1/nodes/101/': () => ({
         body: {
@@ -15,7 +15,6 @@ describe('node security-group actions against a fake MyAccount API', () => {
             id: 101,
             name: 'node-a',
             plan: 'C3.8GB',
-            security_group_count: 2,
             status: 'Running',
             vm_id: 100157
           },
@@ -23,12 +22,15 @@ describe('node security-group actions against a fake MyAccount API', () => {
           message: 'OK'
         }
       }),
-      'POST /myaccount/api/v1/security_group/100157/attach/': () => ({
+      'PUT /myaccount/api/v1/block_storage/8801/vm/attach/': () => ({
         body: {
           code: 200,
-          data: {},
+          data: {
+            image_id: 8801,
+            vm_id: 100157
+          },
           errors: {},
-          message: 'Security Group Attached Successfully'
+          message: 'Block Storage is Attached to VM.'
         }
       })
     });
@@ -42,16 +44,11 @@ describe('node security-group actions against a fake MyAccount API', () => {
           '--json',
           'myaccount',
           'node',
-          'action',
-          'security-group',
+          'volume',
           'attach',
           '101',
-          '--security-group-id',
-          '44',
-          '--security-group-id',
-          '45',
-          '--security-group-id',
-          '44'
+          '--volume-id',
+          '8801'
         ],
         {
           env: {
@@ -65,21 +62,28 @@ describe('node security-group actions against a fake MyAccount API', () => {
       expect(result.stderr).toBe('');
       expect(result.stdout).toBe(
         `${stableStringify({
-          action: 'security-group-attach',
+          action: 'volume-attach',
           node_id: 101,
+          node_vm_id: 100157,
           result: {
-            message: 'Security Group Attached Successfully'
+            message: 'Block Storage is Attached to VM.'
           },
-          security_group_ids: [44, 45]
+          volume: {
+            id: 8801
+          }
         })}\n`
       );
       expect(server.requests).toHaveLength(2);
+      expect(server.requests[0]).toMatchObject({
+        method: 'GET',
+        pathname: '/myaccount/api/v1/nodes/101/'
+      });
       expect(server.requests[1]).toMatchObject({
-        method: 'POST',
-        pathname: '/myaccount/api/v1/security_group/100157/attach/'
+        method: 'PUT',
+        pathname: '/myaccount/api/v1/block_storage/8801/vm/attach/'
       });
       expect(JSON.parse(server.requests[1]!.body)).toEqual({
-        security_group_ids: [44, 45]
+        vm_id: 100157
       });
     } finally {
       await server.close();
@@ -87,7 +91,7 @@ describe('node security-group actions against a fake MyAccount API', () => {
     }
   });
 
-  it('detaches security groups after resolving the node vm id', async () => {
+  it('detaches volumes after resolving the node vm id from node details', async () => {
     const server = await startTestHttpServer({
       'GET /myaccount/api/v1/nodes/101/': () => ({
         body: {
@@ -96,7 +100,6 @@ describe('node security-group actions against a fake MyAccount API', () => {
             id: 101,
             name: 'node-a',
             plan: 'C3.8GB',
-            security_group_count: 2,
             status: 'Running',
             vm_id: 100157
           },
@@ -104,12 +107,15 @@ describe('node security-group actions against a fake MyAccount API', () => {
           message: 'OK'
         }
       }),
-      'POST /myaccount/api/v1/security_group/100157/detach/': () => ({
+      'PUT /myaccount/api/v1/block_storage/8801/vm/detach/': () => ({
         body: {
           code: 200,
-          data: {},
+          data: {
+            image_id: 8801,
+            vm_id: 100157
+          },
           errors: {},
-          message: 'Security Groups Detached Successfully'
+          message: 'Block Storage Detach Process is Started.'
         }
       })
     });
@@ -123,12 +129,11 @@ describe('node security-group actions against a fake MyAccount API', () => {
           '--json',
           'myaccount',
           'node',
-          'action',
-          'security-group',
+          'volume',
           'detach',
           '101',
-          '--security-group-id',
-          '45'
+          '--volume-id',
+          '8801'
         ],
         {
           env: {
@@ -142,16 +147,19 @@ describe('node security-group actions against a fake MyAccount API', () => {
       expect(result.stderr).toBe('');
       expect(result.stdout).toBe(
         `${stableStringify({
-          action: 'security-group-detach',
+          action: 'volume-detach',
           node_id: 101,
+          node_vm_id: 100157,
           result: {
-            message: 'Security Groups Detached Successfully'
+            message: 'Block Storage Detach Process is Started.'
           },
-          security_group_ids: [45]
+          volume: {
+            id: 8801
+          }
         })}\n`
       );
       expect(JSON.parse(server.requests[1]!.body)).toEqual({
-        security_group_ids: [45]
+        vm_id: 100157
       });
     } finally {
       await server.close();
@@ -159,7 +167,7 @@ describe('node security-group actions against a fake MyAccount API', () => {
     }
   });
 
-  it('blocks detaching the last remaining security group before calling the detach endpoint', async () => {
+  it('renders human volume action output', async () => {
     const server = await startTestHttpServer({
       'GET /myaccount/api/v1/nodes/101/': () => ({
         body: {
@@ -168,7 +176,6 @@ describe('node security-group actions against a fake MyAccount API', () => {
             id: 101,
             name: 'node-a',
             plan: 'C3.8GB',
-            security_group_count: 1,
             status: 'Running',
             vm_id: 100157
           },
@@ -176,12 +183,15 @@ describe('node security-group actions against a fake MyAccount API', () => {
           message: 'OK'
         }
       }),
-      'POST /myaccount/api/v1/security_group/100157/detach/': () => ({
+      'PUT /myaccount/api/v1/block_storage/8801/vm/attach/': () => ({
         body: {
           code: 200,
-          data: {},
+          data: {
+            image_id: 8801,
+            vm_id: 100157
+          },
           errors: {},
-          message: 'Security Groups Detached Successfully'
+          message: 'Block Storage is Attached to VM.'
         }
       })
     });
@@ -191,81 +201,7 @@ describe('node security-group actions against a fake MyAccount API', () => {
       await seedDefaultProfile(tempHome);
 
       const result = await runBuiltCli(
-        [
-          'myaccount',
-          'node',
-          'action',
-          'security-group',
-          'detach',
-          '101',
-          '--security-group-id',
-          '45'
-        ],
-        {
-          env: {
-            HOME: tempHome.path,
-            [MYACCOUNT_BASE_URL_ENV_VAR]: `${server.baseUrl}/myaccount/api/v1`
-          }
-        }
-      );
-
-      expect(result.exitCode).toBe(2);
-      expect(result.stdout).toBe('');
-      expect(result.stderr).toBe(
-        'Error: Node 101 must keep at least one attached security group.\n\nDetails:\n- Attached security groups: 1\n- Requested detach count: 1\n\nNext step: Detach fewer security groups, or attach another security group before retrying.\n'
-      );
-      expect(server.requests).toHaveLength(1);
-      expect(server.requests[0]?.method).toBe('GET');
-    } finally {
-      await server.close();
-      await tempHome.cleanup();
-    }
-  });
-
-  it('renders human security-group action output', async () => {
-    const server = await startTestHttpServer({
-      'GET /myaccount/api/v1/nodes/101/': () => ({
-        body: {
-          code: 200,
-          data: {
-            id: 101,
-            name: 'node-a',
-            plan: 'C3.8GB',
-            security_group_count: 2,
-            status: 'Running',
-            vm_id: 100157
-          },
-          errors: {},
-          message: 'OK'
-        }
-      }),
-      'POST /myaccount/api/v1/security_group/100157/attach/': () => ({
-        body: {
-          code: 200,
-          data: {},
-          errors: {},
-          message: 'Security Group Attached Successfully'
-        }
-      })
-    });
-    const tempHome = await createTempHome();
-
-    try {
-      await seedDefaultProfile(tempHome);
-
-      const result = await runBuiltCli(
-        [
-          'myaccount',
-          'node',
-          'action',
-          'security-group',
-          'attach',
-          '101',
-          '--security-group-id',
-          '44',
-          '--security-group-id',
-          '45'
-        ],
+        ['myaccount', 'node', 'volume', 'attach', '101', '--volume-id', '8801'],
         {
           env: {
             HOME: tempHome.path,
@@ -276,12 +212,10 @@ describe('node security-group actions against a fake MyAccount API', () => {
 
       expect(result.exitCode).toBe(0);
       expect(result.stderr).toBe('');
+      expect(result.stdout).toContain('Requested volume attach for node 101.');
+      expect(result.stdout).toContain('Volume ID: 8801');
       expect(result.stdout).toContain(
-        'Requested security-group attach for node 101.'
-      );
-      expect(result.stdout).toContain('Security Group IDs: 44, 45');
-      expect(result.stdout).toContain(
-        'Message: Security Group Attached Successfully'
+        'Message: Block Storage is Attached to VM.'
       );
     } finally {
       await server.close();

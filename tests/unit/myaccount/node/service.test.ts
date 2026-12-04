@@ -463,7 +463,7 @@ describe('NodeService', () => {
     expect(detachNodePublicIp).not.toHaveBeenCalled();
   });
 
-  it('maps save-image to the backend action payload and result summary', async () => {
+  it('maps image create to the backend action payload and result summary', async () => {
     const { saveNodeImage, service } = createServiceFixture();
 
     const result = await service.saveNodeImage('101', {
@@ -739,7 +739,7 @@ describe('NodeService', () => {
     });
   });
 
-  it('fails before sending the node action when an ssh key id does not resolve', async () => {
+  it('fails before sending the node when an ssh key id does not resolve', async () => {
     const { attachSshKeys, service } = createServiceFixture();
 
     await expect(
@@ -1193,7 +1193,7 @@ describe('NodeService', () => {
     expect(createNodeClient).not.toHaveBeenCalled();
   });
 
-  it('groups catalog plans by config and keeps committed options nested', async () => {
+  it('groups node plan list by config and keeps committed options nested', async () => {
     const { listNodeCatalogPlans, service } = createServiceFixture();
 
     listNodeCatalogPlans.mockResolvedValue([
@@ -1328,7 +1328,7 @@ describe('NodeService', () => {
     });
   });
 
-  it('filters catalog plans for committed-only and hourly-only views', async () => {
+  it('filters node plan list for committed-only and hourly-only views', async () => {
     const { listNodeCatalogPlans, service } = createServiceFixture();
 
     listNodeCatalogPlans.mockResolvedValue([
@@ -1398,7 +1398,7 @@ describe('NodeService', () => {
     ).toBe(true);
   });
 
-  it('filters catalog plans by family client-side and reports empty family matches deterministically', async () => {
+  it('filters node plan list by family client-side and reports empty family matches deterministically', async () => {
     const { listNodeCatalogPlans, service } = createServiceFixture();
 
     listNodeCatalogPlans.mockResolvedValue([

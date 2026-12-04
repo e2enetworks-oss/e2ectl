@@ -141,7 +141,7 @@ Required smoke env vars:
 - `E2ECTL_SMOKE_UPGRADE_PLAN`
 - `E2ECTL_SMOKE_UPGRADE_IMAGE`
 
-For `E2ECTL_SMOKE_NODE_PLAN` and `E2ECTL_SMOKE_UPGRADE_PLAN`, use the full `items[].plan` value from `e2ectl --json myaccount node catalog plans ...`, not the shorter `sku` label.
+For `E2ECTL_SMOKE_NODE_PLAN` and `E2ECTL_SMOKE_UPGRADE_PLAN`, use the full `items[].plan` value from `e2ectl --json myaccount node plan list ...`, not the shorter `sku` label.
 
 Optional smoke env vars:
 
@@ -156,13 +156,13 @@ Validation rules:
 Expanded destructive proof surface:
 
 - node create/delete
-- node action security-group attach/detach
-- node action volume attach/detach
-- node action vpc attach/detach
-- node action ssh-key attach
-- node action power-off
-- node action power-on
-- node action save-image
+- node security-group attach/detach
+- node volume attach/detach
+- node vpc attach/detach
+- node ssh-key attach
+- node power-off
+- node power-on
+- node image create
 - node upgrade
 - reserved-ip create/get/attach/detach/delete/reserve-node
 - volume create/get/delete

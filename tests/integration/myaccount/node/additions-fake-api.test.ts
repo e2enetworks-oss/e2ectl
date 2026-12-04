@@ -50,7 +50,7 @@ describe('node additions against a fake MyAccount API', () => {
     ['reboot', 'reboot'],
     ['protect', 'enable_accidental_protection'],
     ['unprotect', 'disable_accidental_protection']
-  ])('sends node action %s as %s', async (command, type) => {
+  ])('sends node %s as %s', async (command, type) => {
     const result = await runAgainst(
       {
         [`PUT ${API}/nodes/101/actions/`]: () =>
@@ -62,7 +62,7 @@ describe('node additions against a fake MyAccount API', () => {
             status: 'Done'
           })
       },
-      ['--json', 'myaccount', 'node', 'action', command, '101']
+      ['--json', 'myaccount', 'node', command, '101']
     );
 
     expect(result.exitCode).toBe(0);
@@ -155,7 +155,7 @@ describe('node additions against a fake MyAccount API', () => {
     });
   });
 
-  it('catalog plans filters GPU plans by card, vCPU and RAM', async () => {
+  it('node plan list filters GPU plans by card, vCPU and RAM', async () => {
     const result = await runAgainst(
       {
         [`GET ${API}/images/`]: () =>
@@ -188,8 +188,8 @@ describe('node additions against a fake MyAccount API', () => {
         '--json',
         'myaccount',
         'node',
-        'catalog',
-        'plans',
+        'plan',
+        'list',
         '--display-category',
         'GPU',
         '--category',

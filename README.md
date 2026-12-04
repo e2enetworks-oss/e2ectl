@@ -58,9 +58,9 @@ Steps 3 and 4 use MyAccount, so choose it during setup too.
 3. Discover an exact node plan and image:
 
 ```bash
-e2ectl myaccount node catalog os
+e2ectl myaccount node os list
 
-e2ectl myaccount node catalog plans \
+e2ectl myaccount node plan list \
   --display-category "<display-category>" \
   --category "<category>" \
   --os "<os>" \
