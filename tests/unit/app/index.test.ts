@@ -204,6 +204,39 @@ describe('runCli', () => {
     }
   });
 
+  // Past the last command group, "help" is a value such as a node id, not a
+  // request for help.
+  it('treats help after a leaf command as a value', async () => {
+    const { runtime, stderr } = createRuntimeFixture();
+    const writeSpy = vi
+      .spyOn(process.stdout, 'write')
+      .mockImplementation(() => true);
+
+    try {
+      const exitCode = await runCli(
+        [
+          'node',
+          CLI_COMMAND_NAME,
+          'myaccount',
+          'node',
+          'snapshot',
+          'delete',
+          'help',
+          '5'
+        ],
+        runtime,
+        stderr
+      );
+
+      expect(exitCode).not.toBe(0);
+      expect(writeSpy).not.toHaveBeenCalledWith(
+        expect.stringContaining('Usage:')
+      );
+    } finally {
+      writeSpy.mockRestore();
+    }
+  });
+
   // Under --json a group on its own would print help text and exit 0, which
   // a script cannot tell from success.
   it.each([

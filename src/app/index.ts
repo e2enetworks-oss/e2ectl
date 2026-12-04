@@ -121,16 +121,33 @@ function subcommandRequiredError(group: Command): CliError {
 // "help myaccount node snapshot", "myaccount help node snapshot" and
 // "--json help myaccount node" show the same page as
 // "myaccount node snapshot --help"; Commander's own help command only
-// follows one word. A trailing "help" is left alone: it may be a value.
+// follows one word. "help" counts only while the words still name command
+// groups, so a value such as a snapshot named "help" is left alone.
 function withHelpAtAnyDepth(program: Command, args: string[]): string[] {
   const words = readCommandWords(program, args);
-  const helpIndex = words.indexOf('help');
-  if (helpIndex === -1 || helpIndex === words.length - 1) {
-    return args;
+  let group = program;
+
+  for (const [index, word] of words.entries()) {
+    if (word === 'help' && index < words.length - 1) {
+      const position = args.indexOf('help');
+      return [
+        ...args.slice(0, position),
+        ...args.slice(position + 1),
+        '--help'
+      ];
+    }
+
+    const next = group.commands.find(
+      (command) => command.name() === word || command.aliases().includes(word)
+    );
+    if (next === undefined || next.commands.length === 0) {
+      return args;
+    }
+
+    group = next;
   }
 
-  const position = args.indexOf('help');
-  return [...args.slice(0, position), ...args.slice(position + 1), '--help'];
+  return args;
 }
 
 // Checks the command words typed (before any option) against the command

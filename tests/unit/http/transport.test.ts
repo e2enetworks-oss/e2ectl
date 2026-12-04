@@ -651,6 +651,30 @@ describe('HttpTransport', () => {
     }
   );
 
+  it('does not ask to check first when a POST was rate limited', async () => {
+    const transport = new HttpTransport(credentials, {
+      apiName: 'MyAccount',
+      baseUrl: MYACCOUNT_BASE_URL,
+      projectContext,
+      fetchFn: () =>
+        Promise.resolve(
+          createFetchResponse(
+            { message: 'Slow down' },
+            { ok: false, status: 429, statusText: 'Too Many Requests' }
+          )
+        )
+    });
+
+    const error = await transport
+      .request({ method: 'POST', path: '/nodes/', body: {} })
+      .catch((caught: unknown) => caught);
+
+    expect(error).toMatchObject({ exitCode: 1 });
+    expect((error as { suggestion: string }).suggestion).not.toContain(
+      'may have gone through'
+    );
+  });
+
   it('gives a POST that times out exit 1 and says to check before retrying', async () => {
     const transport = new HttpTransport(credentials, {
       apiName: 'MyAccount',

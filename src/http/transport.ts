@@ -557,7 +557,9 @@ function retrySuggestionFor(
   input: FallbackApiErrorInput,
   suggestion: string
 ): string {
-  return isRetryableStatus(input.response.status)
+  // A 429 was refused before anything ran, so it never needs checking.
+  const status = input.response.status;
+  return isRetryableStatus(status) && status !== 429
     ? retrySuggestion(input.method, suggestion)
     : suggestion;
 }
