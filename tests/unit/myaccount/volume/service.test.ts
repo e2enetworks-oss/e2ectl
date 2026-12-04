@@ -13,7 +13,7 @@ function createConfig(): ConfigFile {
       prod: {
         api_key: 'api-key',
         auth_token: 'auth-token',
-        myaccount: { location: 'Delhi', project_id: '46429' }
+        myaccount: { location: 'Delhi', project_id: '98765' }
       }
     }
   };
@@ -128,7 +128,7 @@ describe('VolumeService', () => {
     expect(receivedCredentials()).toMatchObject({
       alias: 'prod',
       location: 'Delhi',
-      project_id: '46429'
+      project_id: '98765'
     });
     expect(listVolumes).toHaveBeenNthCalledWith(1, 1, 100);
     expect(listVolumes).toHaveBeenNthCalledWith(2, 2, 100);

@@ -51,7 +51,7 @@ describe('node delete against a fake MyAccount API', () => {
         query: {
           apikey: 'prod-api-key',
           location: 'Delhi',
-          project_id: '46429'
+          project_id: '98765'
         }
       });
       expect(server.requests[0]!.body).toBe('');
@@ -114,7 +114,7 @@ describe('node delete against a fake MyAccount API', () => {
         query: {
           apikey: 'prod-api-key',
           location: 'Delhi',
-          project_id: '46429',
+          project_id: '98765',
           reserve_ip_required: 'true'
         }
       });

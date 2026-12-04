@@ -48,7 +48,7 @@ describe('VpcApiClient', () => {
     transport.postMock.mockResolvedValue(
       envelope(
         {
-          project_id: '46429',
+          project_id: '98765',
           vpc_id: 23082,
           vpc_name: 'prod-vpc'
         },
@@ -77,7 +77,7 @@ describe('VpcApiClient', () => {
     });
     expect(result).toEqual({
       message: 'VPC attached successfully.',
-      project_id: '46429',
+      project_id: '98765',
       vpc_id: 23082,
       vpc_name: 'prod-vpc'
     });
@@ -98,7 +98,7 @@ describe('VpcApiClient', () => {
       envelope({
         is_credit_sufficient: true,
         network_id: 27835,
-        project_id: '46429',
+        project_id: '98765',
         vpc_id: 3956,
         vpc_name: 'prod-vpc'
       })
@@ -206,7 +206,7 @@ describe('VpcApiClient', () => {
     transport.postMock.mockResolvedValue(
       envelope(
         {
-          project_id: '46429',
+          project_id: '98765',
           vpc_id: 23082,
           vpc_name: 'prod-vpc'
         },
@@ -238,7 +238,7 @@ describe('VpcApiClient', () => {
     transport.deleteMock.mockResolvedValue(
       envelope(
         {
-          project_id: '46429',
+          project_id: '98765',
           vpc_id: 23082,
           vpc_name: 'prod-vpc'
         },
@@ -254,7 +254,7 @@ describe('VpcApiClient', () => {
     expect(result).toEqual({
       message: 'Delete Vpc Initiated Successfully',
       result: {
-        project_id: '46429',
+        project_id: '98765',
         vpc_id: 23082,
         vpc_name: 'prod-vpc'
       }

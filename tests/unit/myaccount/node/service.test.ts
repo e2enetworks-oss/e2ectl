@@ -17,7 +17,7 @@ function createConfig(): ConfigFile {
       prod: {
         api_key: 'api-key',
         auth_token: 'auth-token',
-        myaccount: { location: 'Delhi', project_id: '46429' }
+        myaccount: { location: 'Delhi', project_id: '98765' }
       }
     }
   };
@@ -238,7 +238,7 @@ function createServiceFixture(options?: {
   const attachNodeVpc = vi.fn(() =>
     Promise.resolve({
       message: 'VPC attached successfully.',
-      project_id: '46429',
+      project_id: '98765',
       vpc_id: 23082,
       vpc_name: 'prod-vpc'
     })
@@ -246,7 +246,7 @@ function createServiceFixture(options?: {
   const detachNodeVpc = vi.fn(() =>
     Promise.resolve({
       message: 'VPC detached successfully.',
-      project_id: '46429',
+      project_id: '98765',
       vpc_id: 23082,
       vpc_name: 'prod-vpc'
     })
@@ -341,7 +341,7 @@ describe('NodeService', () => {
     expect(receivedCredentials()).toMatchObject({
       alias: 'prod',
       location: 'Delhi',
-      project_id: '46429'
+      project_id: '98765'
     });
     expect(powerOnNode).toHaveBeenCalledWith('101');
     expect(powerOffNode).toHaveBeenCalledWith('101');
@@ -587,7 +587,7 @@ describe('NodeService', () => {
     });
     expect(detachResult.result).toEqual({
       message: 'VPC detached successfully.',
-      project_id: '46429'
+      project_id: '98765'
     });
   });
 

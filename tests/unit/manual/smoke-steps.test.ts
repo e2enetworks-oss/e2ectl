@@ -425,7 +425,7 @@ describe('manual smoke step helpers', () => {
         node_id: 101,
         result: {
           message: 'attached',
-          project_id: '46429'
+          project_id: '98765'
         },
         vpc: {
           id: 23082,
@@ -447,7 +447,7 @@ describe('manual smoke step helpers', () => {
         node_id: 101,
         result: {
           message: 'detached',
-          project_id: '46429'
+          project_id: '98765'
         },
         vpc: {
           id: 23082,
@@ -540,7 +540,7 @@ describe('manual smoke step helpers', () => {
         node_id: 101,
         result: {
           message: 'attached',
-          project_id: '46429'
+          project_id: '98765'
         },
         vpc: {
           id: 23082,
@@ -562,7 +562,7 @@ describe('manual smoke step helpers', () => {
         node_id: 101,
         result: {
           message: 'detached',
-          project_id: '46429'
+          project_id: '98765'
         },
         vpc: {
           id: 23082,
@@ -1103,7 +1103,7 @@ function createFixture() {
       nodeImage: 'Ubuntu-24.04-Distro',
       nodePlan: 'C3.8GB',
       prefix: 'release-smoke',
-      projectId: '46429',
+      projectId: '98765',
       upgradeImage: 'Ubuntu-24.04-Distro',
       upgradePlan: 'C3.16GB'
     }

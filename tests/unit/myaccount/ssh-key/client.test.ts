@@ -72,7 +72,7 @@ describe('SshKeyApiClient', () => {
       envelope({
         label: 'admin@laptop',
         pk: 15398,
-        project_id: '46429',
+        project_id: '98765',
         ssh_key: 'ssh-ed25519 AAAAC3Nza admin@laptop',
         timestamp: '19-Feb-2025'
       })
@@ -89,7 +89,7 @@ describe('SshKeyApiClient', () => {
         ssh_key: 'ssh-ed25519 AAAAC3Nza admin@laptop'
       }
     });
-    expect(result.project_id).toBe('46429');
+    expect(result.project_id).toBe('98765');
   });
 
   it('deletes SSH keys through the API v1 delete path', async () => {

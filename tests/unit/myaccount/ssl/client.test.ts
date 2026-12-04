@@ -51,8 +51,8 @@ describe('SslApiClient', () => {
     const certs: SslCertificateSummary[] = [
       {
         id: 1772,
-        ssl_cert_name: 'hiteshsadhwani.xyz domain certificate',
-        ssl_domain_name: 'hiteshsadhwani.xyz',
+        ssl_cert_name: 'example.com domain certificate',
+        ssl_domain_name: 'example.com',
         ssl_certificate_type: 'Imported',
         ssl_certificate_state: 'NA',
         expiry_date: '30/Mar/2026 12:03 PM',

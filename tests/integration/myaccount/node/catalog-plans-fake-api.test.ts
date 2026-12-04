@@ -201,7 +201,7 @@ describe('node catalog plans against a fake MyAccount API', () => {
           location: 'Delhi',
           os: 'Ubuntu',
           osversion: '24.04',
-          project_id: '46429'
+          project_id: '98765'
         }
       });
     } finally {
@@ -428,7 +428,7 @@ describe('node catalog plans against a fake MyAccount API', () => {
           location: 'Delhi',
           os: 'Ubuntu',
           osversion: '24.04',
-          project_id: '46429'
+          project_id: '98765'
         }
       });
     } finally {

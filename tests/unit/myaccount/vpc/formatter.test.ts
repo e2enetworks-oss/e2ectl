@@ -180,7 +180,7 @@ describe('vpc formatter', () => {
           id: 27835,
           name: 'prod-vpc',
           network_id: 27835,
-          project_id: '46429',
+          project_id: '98765',
           vpc_id: 3956
         }
       },
@@ -211,7 +211,7 @@ describe('vpc formatter', () => {
         vpc: {
           id: 27835,
           name: 'prod-vpc',
-          project_id: '46429'
+          project_id: '98765'
         }
       },
       false
@@ -297,7 +297,7 @@ describe('vpc formatter', () => {
           id: 27835,
           name: 'prod-vpc',
           network_id: 27835,
-          project_id: '46429',
+          project_id: '98765',
           vpc_id: 3956
         }
       },
@@ -321,7 +321,7 @@ describe('vpc formatter', () => {
           id: 27835,
           name: 'prod-vpc',
           network_id: 27835,
-          project_id: '46429',
+          project_id: '98765',
           vpc_id: 3956
         }
       })}\n`
@@ -346,7 +346,7 @@ describe('vpc formatter', () => {
           id: 27836,
           name: 'hourly-vpc',
           network_id: 27836,
-          project_id: '46429',
+          project_id: '98765',
           vpc_id: 3957
         }
       },
@@ -367,7 +367,7 @@ describe('vpc formatter', () => {
         vpc: {
           id: 27835,
           name: 'prod-vpc',
-          project_id: '46429'
+          project_id: '98765'
         }
       },
       true
@@ -381,7 +381,7 @@ describe('vpc formatter', () => {
         vpc: {
           id: 27835,
           name: 'prod-vpc',
-          project_id: '46429'
+          project_id: '98765'
         }
       })}\n`
     );
@@ -646,7 +646,7 @@ describe('vpc formatter', () => {
           id: 27836,
           name: 'test-vpc',
           network_id: 27836,
-          project_id: '46429',
+          project_id: '98765',
           vpc_id: 3957
         }
       },
@@ -666,7 +666,7 @@ describe('vpc formatter', () => {
         vpc: {
           id: 27835,
           name: 'prod-vpc',
-          project_id: '46429'
+          project_id: '98765'
         }
       },
       true
@@ -679,7 +679,7 @@ describe('vpc formatter', () => {
         vpc: {
           id: 27835,
           name: 'prod-vpc',
-          project_id: '46429'
+          project_id: '98765'
         }
       })}\n`
     );

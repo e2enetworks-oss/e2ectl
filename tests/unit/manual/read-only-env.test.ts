@@ -24,7 +24,7 @@ describe('read-only env parsing', () => {
       E2E_API_KEY: ' demo-api-key ',
       E2E_AUTH_TOKEN: ' demo-auth-token ',
       E2E_LOCATION: ' Delhi ',
-      E2E_PROJECT_ID: ' 46429 '
+      E2E_PROJECT_ID: ' 98765 '
     });
 
     expect(result.cliEnv).toEqual({
@@ -32,14 +32,14 @@ describe('read-only env parsing', () => {
       E2E_API_KEY: 'demo-api-key',
       E2E_AUTH_TOKEN: 'demo-auth-token',
       E2E_LOCATION: 'Delhi',
-      E2E_PROJECT_ID: '46429'
+      E2E_PROJECT_ID: '98765'
     });
     expect(result.configProfile).toEqual({
       alias: 'manual-read-only',
       apiKey: 'demo-api-key',
       authToken: 'demo-auth-token',
       defaultLocation: 'Delhi',
-      defaultProjectId: '46429'
+      defaultProjectId: '98765'
     });
     expect(result.fixtures).toEqual({
       nodeId: '101',
@@ -57,7 +57,7 @@ describe('read-only env parsing', () => {
       E2E_API_KEY: ' demo-api-key ',
       E2E_AUTH_TOKEN: ' demo-auth-token ',
       E2E_LOCATION: ' Delhi ',
-      E2E_PROJECT_ID: ' 46429 '
+      E2E_PROJECT_ID: ' 98765 '
     });
 
     expect(

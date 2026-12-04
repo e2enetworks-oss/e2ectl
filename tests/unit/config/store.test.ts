@@ -142,7 +142,7 @@ describe('ConfigStore', () => {
           prod: {
             api_key: 'api-prod',
             auth_token: 'auth-prod',
-            myaccount: { location: 'Delhi', project_id: '46429' }
+            myaccount: { location: 'Delhi', project_id: '98765' }
           }
         }
       });
@@ -194,13 +194,13 @@ describe('ConfigStore', () => {
     });
 
     const nextConfig = await store.updateProfile('prod', {
-      myaccount: { location: 'Delhi', project_id: '46429' }
+      myaccount: { location: 'Delhi', project_id: '98765' }
     });
 
     expect(nextConfig.profiles.prod).toEqual({
       api_key: 'api-prod',
       auth_token: 'auth-prod',
-      myaccount: { location: 'Delhi', project_id: '46429' }
+      myaccount: { location: 'Delhi', project_id: '98765' }
     });
   });
 
@@ -296,7 +296,7 @@ describe('ConfigStore TIR context', () => {
         prod: {
           api_key: 'api-prod',
           auth_token: 'auth-prod',
-          myaccount: { location: 'Chennai', project_id: '46429' }
+          myaccount: { location: 'Chennai', project_id: '98765' }
         }
       }
     };
@@ -347,7 +347,7 @@ describe('ConfigStore TIR context', () => {
     });
 
     const nextConfig = await store.updateProfile('prod', {
-      myaccount: { location: 'Chennai', project_id: '46429' }
+      myaccount: { location: 'Chennai', project_id: '98765' }
     });
 
     expect(nextConfig.profiles.prod?.tir).toEqual({

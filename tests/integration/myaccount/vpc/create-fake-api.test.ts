@@ -14,7 +14,7 @@ describe('vpc create against a fake MyAccount API', () => {
           data: {
             is_credit_sufficient: true,
             network_id: 27835,
-            project_id: '46429',
+            project_id: '98765',
             vpc_id: 3956,
             vpc_name: 'prod-vpc'
           },
@@ -75,7 +75,7 @@ describe('vpc create against a fake MyAccount API', () => {
             id: 27835,
             name: 'prod-vpc',
             network_id: 27835,
-            project_id: '46429',
+            project_id: '98765',
             vpc_id: 3956
           }
         })}\n`
@@ -88,7 +88,7 @@ describe('vpc create against a fake MyAccount API', () => {
         query: {
           apikey: 'prod-api-key',
           location: 'Delhi',
-          project_id: '46429'
+          project_id: '98765'
         }
       });
       expect(JSON.parse(server.requests[0]!.body)).toEqual({

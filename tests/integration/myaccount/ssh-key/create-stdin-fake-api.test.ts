@@ -17,7 +17,7 @@ describe('ssh-key create from stdin against a fake MyAccount API', () => {
           data: {
             label: 'demo',
             pk: 15399,
-            project_id: '46429',
+            project_id: '98765',
             ssh_key: 'ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAABAQ demo@laptop',
             timestamp: '19-Feb-2025'
           },
@@ -62,7 +62,7 @@ describe('ssh-key create from stdin against a fake MyAccount API', () => {
             created_at: '19-Feb-2025',
             id: 15399,
             label: 'demo',
-            project_id: '46429',
+            project_id: '98765',
             project_name: null,
             public_key: 'ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAABAQ demo@laptop',
             type: 'RSA'

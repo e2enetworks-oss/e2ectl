@@ -135,7 +135,7 @@ describe('vpc get/delete against a fake MyAccount API', () => {
         body: {
           code: 200,
           data: {
-            project_id: '46429',
+            project_id: '98765',
             vpc_id: 27835,
             vpc_name: 'prod-vpc'
           },
@@ -169,7 +169,7 @@ describe('vpc get/delete against a fake MyAccount API', () => {
           vpc: {
             id: 27835,
             name: 'prod-vpc',
-            project_id: '46429'
+            project_id: '98765'
           }
         })}\n`
       );

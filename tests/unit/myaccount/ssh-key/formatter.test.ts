@@ -34,7 +34,7 @@ describe('ssh-key formatter', () => {
           created_at: '19-Feb-2025',
           id: 15398,
           label: 'demo',
-          project_id: '46429',
+          project_id: '98765',
           project_name: null,
           public_key: 'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAA demo@laptop',
           type: 'ED25519'
@@ -56,7 +56,7 @@ describe('ssh-key formatter', () => {
           created_at: '19-Feb-2025',
           id: 15398,
           label: 'demo',
-          project_id: '46429',
+          project_id: '98765',
           project_name: 'default-project',
           public_key: 'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAA demo@laptop',
           type: 'ED25519'

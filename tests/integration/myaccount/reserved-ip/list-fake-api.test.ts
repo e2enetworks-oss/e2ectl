@@ -116,7 +116,7 @@ describe('reserved-ip list against a fake MyAccount API', () => {
         pathname: '/myaccount/api/v1/reserve_ips/',
         query: {
           location: 'Delhi',
-          project_id: '46429'
+          project_id: '98765'
         }
       });
     } finally {

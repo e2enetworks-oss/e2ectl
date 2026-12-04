@@ -7,7 +7,7 @@ export async function seedDefaultProfile(tempHome: TempHome): Promise<void> {
       prod: {
         api_key: 'prod-api-key',
         auth_token: 'prod-auth-token',
-        myaccount: { location: 'Delhi', project_id: '46429' }
+        myaccount: { location: 'Delhi', project_id: '98765' }
       }
     }
   });

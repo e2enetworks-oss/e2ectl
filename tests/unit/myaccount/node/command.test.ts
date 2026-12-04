@@ -565,14 +565,14 @@ describe('node commands', () => {
       '--alias',
       'prod',
       '--project-id',
-      '46429',
+      '98765',
       '--location',
       'Chennai'
     ]);
 
     expect(receivedCredentials()).toMatchObject({
       alias: 'prod',
-      project_id: '46429',
+      project_id: '98765',
       location: 'Chennai'
     });
   });
@@ -878,7 +878,7 @@ describe('node commands', () => {
         '--location',
         'Chennai',
         '--project-id',
-        '46429'
+        '98765'
       ]);
     } finally {
       expect(createNodeSpy).toHaveBeenCalledWith({
@@ -888,7 +888,7 @@ describe('node commands', () => {
         location: 'Chennai',
         name: 'ctx-node',
         plan: 'plan-ctx',
-        projectId: '46429',
+        projectId: '98765',
         sshKeyIds: []
       });
       createNodeSpy.mockRestore();
@@ -1004,7 +1004,7 @@ describe('node commands', () => {
       '--alias',
       'prod',
       '--project-id',
-      '46429',
+      '98765',
       '--location',
       'Chennai',
       '--force'
@@ -1013,7 +1013,7 @@ describe('node commands', () => {
     expect(receivedCredentials()).toMatchObject({
       alias: 'prod',
       location: 'Chennai',
-      project_id: '46429'
+      project_id: '98765'
     });
     expect(nodeStub.getNode).toHaveBeenCalledWith('101');
     // --json never asks; --force is what lets it go ahead.
@@ -1473,7 +1473,7 @@ describe('node commands', () => {
         '--location',
         'Chennai',
         '--project-id',
-        '46429',
+        '98765',
         '--force'
       ]);
     } finally {
@@ -1483,7 +1483,7 @@ describe('node commands', () => {
         image: 'Ubuntu-24.04-Distro',
         location: 'Chennai',
         plan: 'plan-ctx',
-        projectId: '46429'
+        projectId: '98765'
       });
       upgradeNodeSpy.mockRestore();
     }
@@ -1779,13 +1779,13 @@ describe('node commands', () => {
         '--location',
         'Chennai',
         '--project-id',
-        '46429'
+        '98765'
       ]);
     } finally {
       expect(attachSshKeysSpy).toHaveBeenCalledWith('101', {
         alias: 'prod',
         location: 'Chennai',
-        projectId: '46429',
+        projectId: '98765',
         sshKeyIds: ['12']
       });
       attachSshKeysSpy.mockRestore();
@@ -1822,7 +1822,7 @@ describe('node commands', () => {
         '--location',
         'Chennai',
         '--project-id',
-        '46429'
+        '98765'
       ]);
       await program.parseAsync([
         'node',
@@ -1840,19 +1840,19 @@ describe('node commands', () => {
         '--location',
         'Chennai',
         '--project-id',
-        '46429'
+        '98765'
       ]);
     } finally {
       expect(attachSecurityGroupsSpy).toHaveBeenCalledWith('101', {
         alias: 'prod',
         location: 'Chennai',
-        projectId: '46429',
+        projectId: '98765',
         securityGroupIds: ['44']
       });
       expect(detachSecurityGroupsSpy).toHaveBeenCalledWith('101', {
         alias: 'prod',
         location: 'Chennai',
-        projectId: '46429',
+        projectId: '98765',
         securityGroupIds: ['45']
       });
       attachSecurityGroupsSpy.mockRestore();

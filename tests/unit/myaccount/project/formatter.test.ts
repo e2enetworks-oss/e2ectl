@@ -18,7 +18,7 @@ describe('renderProjectResult', () => {
           is_default: true,
           is_starred: false,
           name: 'default-project',
-          project_id: 46429
+          project_id: 98765
         }
       ]
     };
@@ -37,7 +37,7 @@ describe('renderProjectResult', () => {
             is_default: true,
             is_starred: false,
             name: 'default-project',
-            project_id: 46429
+            project_id: 98765
           },
           {
             is_cli_default_project: false,
@@ -74,14 +74,14 @@ describe('renderProjectResult', () => {
     const result = {
       action: 'star' as const,
       name: 'my-project',
-      project_id: 46429
+      project_id: 98765
     };
 
     expect(renderProjectResult(result, false)).toBe(
-      'Starred project: my-project\nID: 46429\n'
+      'Starred project: my-project\nID: 98765\n'
     );
     expect(renderProjectResult(result, true)).toBe(
-      `${stableStringify({ action: 'star', name: 'my-project', project_id: 46429 })}\n`
+      `${stableStringify({ action: 'star', name: 'my-project', project_id: 98765 })}\n`
     );
   });
 
@@ -89,14 +89,14 @@ describe('renderProjectResult', () => {
     const result = {
       action: 'unstar' as const,
       name: 'my-project',
-      project_id: 46429
+      project_id: 98765
     };
 
     expect(renderProjectResult(result, false)).toBe(
-      'Unstarred project: my-project\nID: 46429\n'
+      'Unstarred project: my-project\nID: 98765\n'
     );
     expect(renderProjectResult(result, true)).toBe(
-      `${stableStringify({ action: 'unstar', name: 'my-project', project_id: 46429 })}\n`
+      `${stableStringify({ action: 'unstar', name: 'my-project', project_id: 98765 })}\n`
     );
   });
 

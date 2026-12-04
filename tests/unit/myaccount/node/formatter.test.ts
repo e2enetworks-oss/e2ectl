@@ -1299,7 +1299,7 @@ describe('node formatter', () => {
         node_id: 101,
         result: {
           message: 'VPC attached successfully.',
-          project_id: '46429'
+          project_id: '98765'
         },
         vpc: {
           id: 23082,
@@ -1318,7 +1318,7 @@ describe('node formatter', () => {
           node_id: 101,
           result: {
             message: 'VPC attached successfully.',
-            project_id: '46429'
+            project_id: '98765'
           },
           vpc: {
             id: 23082,
@@ -1571,7 +1571,7 @@ describe('node formatter', () => {
         node_id: 101,
         result: {
           message: 'VPC detached successfully.',
-          project_id: '46429'
+          project_id: '98765'
         },
         vpc: {
           id: 23082,
@@ -1841,7 +1841,7 @@ describe('node formatter', () => {
         node_id: 101,
         result: {
           message: 'VPC attached successfully.',
-          project_id: '46429'
+          project_id: '98765'
         },
         vpc: {
           id: 23082,
@@ -1858,7 +1858,7 @@ describe('node formatter', () => {
         node_id: 101,
         result: {
           message: 'VPC detached successfully.',
-          project_id: '46429'
+          project_id: '98765'
         },
         vpc: {
           id: 23082,

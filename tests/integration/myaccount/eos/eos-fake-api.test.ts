@@ -98,7 +98,7 @@ describe('eos against a fake MyAccount API', () => {
       expect(grant?.query).toMatchObject({
         bucket_name: 'e2ectl-test',
         location: 'Delhi',
-        project_id: '46429'
+        project_id: '98765'
       });
       expect(JSON.parse(grant?.body ?? '{}')).toEqual({
         role_name: 'Bucket Writer',

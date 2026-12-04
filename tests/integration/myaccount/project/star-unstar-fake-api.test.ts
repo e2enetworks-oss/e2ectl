@@ -13,7 +13,7 @@ function projectListHandler() {
           is_default: true,
           is_starred: false,
           name: 'default-project',
-          project_id: 46429
+          project_id: 98765
         },
         {
           is_default: false,
@@ -69,7 +69,7 @@ describe('project star/unstar against a fake MyAccount API', () => {
       });
 
       const result = await runBuiltCli(
-        ['--json', 'myaccount', 'project', 'star', '46429'],
+        ['--json', 'myaccount', 'project', 'star', '98765'],
         {
           env: {
             HOME: tempHome.path,
@@ -84,7 +84,7 @@ describe('project star/unstar against a fake MyAccount API', () => {
         `${stableStringify({
           action: 'star',
           name: 'default-project',
-          project_id: 46429
+          project_id: 98765
         })}\n`
       );
 
@@ -95,7 +95,7 @@ describe('project star/unstar against a fake MyAccount API', () => {
       expect(putBody).toMatchObject({
         is_starred: true,
         name: 'default-project',
-        project_id: 46429
+        project_id: 98765
       });
     } finally {
       await server.close();
@@ -175,7 +175,7 @@ describe('project star/unstar against a fake MyAccount API', () => {
       });
 
       const result = await runBuiltCli(
-        ['myaccount', 'project', 'star', '46429'],
+        ['myaccount', 'project', 'star', '98765'],
         {
           env: {
             HOME: tempHome.path,
@@ -187,7 +187,7 @@ describe('project star/unstar against a fake MyAccount API', () => {
       expect(result.exitCode).toBe(0);
       expect(result.stderr).toBe('');
       expect(result.stdout).toContain('Starred project: default-project');
-      expect(result.stdout).toContain('ID: 46429');
+      expect(result.stdout).toContain('ID: 98765');
     } finally {
       await server.close();
       await tempHome.cleanup();

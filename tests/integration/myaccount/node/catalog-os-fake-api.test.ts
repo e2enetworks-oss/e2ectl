@@ -100,7 +100,7 @@ describe('node catalog os against a fake MyAccount API', () => {
         query: {
           apikey: 'prod-api-key',
           location: 'Delhi',
-          project_id: '46429'
+          project_id: '98765'
         }
       });
     } finally {

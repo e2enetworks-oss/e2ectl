@@ -34,7 +34,7 @@ function sampleProjects() {
       is_default: true,
       is_starred: false,
       name: 'default-project',
-      project_id: 46429
+      project_id: 98765
     },
     {
       is_default: false,
@@ -90,7 +90,7 @@ describe('ProjectService', () => {
     const { receivedCredentials, service } = createServiceFixture(
       createConfig({
         defaultLocation: 'Delhi',
-        defaultProjectId: '46429'
+        defaultProjectId: '98765'
       })
     );
 
@@ -101,7 +101,7 @@ describe('ProjectService', () => {
       api_key: 'api-key',
       auth_token: 'auth-token',
       location: 'Delhi',
-      project_id: '46429'
+      project_id: '98765'
     });
     expect(result).toEqual({
       action: 'list',
@@ -111,7 +111,7 @@ describe('ProjectService', () => {
           is_default: true,
           is_starred: false,
           name: 'default-project',
-          project_id: 46429
+          project_id: 98765
         },
         {
           is_cli_default_project: false,
@@ -129,7 +129,7 @@ describe('ProjectService', () => {
       createServiceFixture(
         createConfig({
           defaultLocation: 'Delhi',
-          defaultProjectId: '46429'
+          defaultProjectId: '98765'
         })
       );
 
@@ -153,26 +153,26 @@ describe('ProjectService', () => {
 
   it('stars a project by looking up its name then sending a PUT', async () => {
     const { service, starUnstarProject } = createServiceFixture(
-      createConfig({ defaultLocation: 'Delhi', defaultProjectId: '46429' })
+      createConfig({ defaultLocation: 'Delhi', defaultProjectId: '98765' })
     );
 
-    const result = await service.starProject('46429', { alias: 'prod' });
+    const result = await service.starProject('98765', { alias: 'prod' });
 
     expect(starUnstarProject).toHaveBeenCalledWith({
       is_starred: true,
       name: 'default-project',
-      project_id: 46429
+      project_id: 98765
     });
     expect(result).toEqual({
       action: 'star',
       name: 'default-project',
-      project_id: 46429
+      project_id: 98765
     });
   });
 
   it('unstars a project by looking up its name then sending a PUT', async () => {
     const { service, starUnstarProject } = createServiceFixture(
-      createConfig({ defaultLocation: 'Delhi', defaultProjectId: '46429' })
+      createConfig({ defaultLocation: 'Delhi', defaultProjectId: '98765' })
     );
 
     const result = await service.unstarProject('46430', { alias: 'prod' });
@@ -191,7 +191,7 @@ describe('ProjectService', () => {
 
   it('rejects non-numeric project id for star', async () => {
     const { service } = createServiceFixture(
-      createConfig({ defaultLocation: 'Delhi', defaultProjectId: '46429' })
+      createConfig({ defaultLocation: 'Delhi', defaultProjectId: '98765' })
     );
 
     await expect(service.starProject('abc', { alias: 'prod' })).rejects.toThrow(
@@ -201,7 +201,7 @@ describe('ProjectService', () => {
 
   it('rejects an unsafe-large project id for star', async () => {
     const { service } = createServiceFixture(
-      createConfig({ defaultLocation: 'Delhi', defaultProjectId: '46429' })
+      createConfig({ defaultLocation: 'Delhi', defaultProjectId: '98765' })
     );
 
     await expect(
@@ -211,7 +211,7 @@ describe('ProjectService', () => {
 
   it('rejects unknown project id for star', async () => {
     const { service } = createServiceFixture(
-      createConfig({ defaultLocation: 'Delhi', defaultProjectId: '46429' })
+      createConfig({ defaultLocation: 'Delhi', defaultProjectId: '98765' })
     );
 
     await expect(
@@ -223,7 +223,7 @@ describe('ProjectService', () => {
     const { service } = createServiceFixture(
       createConfig({
         defaultLocation: 'Delhi',
-        defaultProjectId: '46429'
+        defaultProjectId: '98765'
       })
     );
 

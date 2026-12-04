@@ -12,7 +12,7 @@ function createConfig(): ConfigFile {
       prod: {
         api_key: 'api-key',
         auth_token: 'auth-token',
-        myaccount: { location: 'Delhi', project_id: '46429' }
+        myaccount: { location: 'Delhi', project_id: '98765' }
       }
     }
   };
@@ -126,7 +126,7 @@ describe('VpcService', () => {
     expect(receivedCredentials()).toMatchObject({
       alias: 'prod',
       location: 'Delhi',
-      project_id: '46429'
+      project_id: '98765'
     });
     expect(listVpcs).toHaveBeenNthCalledWith(1, 1, 100);
     expect(listVpcs).toHaveBeenNthCalledWith(2, 2, 100);
@@ -234,7 +234,7 @@ describe('VpcService', () => {
     createVpc.mockResolvedValue({
       is_credit_sufficient: true,
       network_id: 27835,
-      project_id: '46429',
+      project_id: '98765',
       vpc_id: 3956,
       vpc_name: 'prod-vpc'
     });
@@ -272,7 +272,7 @@ describe('VpcService', () => {
         id: 27835,
         name: 'prod-vpc',
         network_id: 27835,
-        project_id: '46429',
+        project_id: '98765',
         vpc_id: 3956
       }
     });
@@ -284,7 +284,7 @@ describe('VpcService', () => {
     deleteVpc.mockResolvedValue({
       message: 'Delete Vpc Initiated Successfully',
       result: {
-        project_id: '46429',
+        project_id: '98765',
         vpc_id: 27835,
         vpc_name: 'prod-vpc'
       }
@@ -303,7 +303,7 @@ describe('VpcService', () => {
       vpc: {
         id: 27835,
         name: 'prod-vpc',
-        project_id: '46429'
+        project_id: '98765'
       }
     });
   });
@@ -652,7 +652,7 @@ describe('VpcService.createVpc — edge cases', () => {
     createVpc.mockResolvedValue({
       is_credit_sufficient: true,
       network_id: 27837,
-      project_id: '46429',
+      project_id: '98765',
       vpc_id: 3958,
       vpc_name: 'committed-vpc'
     });

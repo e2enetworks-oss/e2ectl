@@ -18,7 +18,7 @@ describe('config list json process flow', () => {
           prod: {
             api_key: 'prod-api-key-3333',
             auth_token: 'prod-auth-token-4444',
-            myaccount: { location: 'Delhi', project_id: '46429' }
+            myaccount: { location: 'Delhi', project_id: '98765' }
           }
         }
       });
@@ -49,7 +49,7 @@ describe('config list json process flow', () => {
               api_key: '****3333',
               auth_token: '****4444',
               isDefault: true,
-              myaccount: { location: 'Delhi', project_id: '46429' },
+              myaccount: { location: 'Delhi', project_id: '98765' },
               tir: null
             }
           ]

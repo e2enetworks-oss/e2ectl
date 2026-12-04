@@ -15,7 +15,7 @@ describe('project list against a fake MyAccount API', () => {
               is_default: true,
               is_starred: false,
               name: 'default-project',
-              project_id: 46429
+              project_id: 98765
             }
           ],
           errors: {},
@@ -57,7 +57,7 @@ describe('project list against a fake MyAccount API', () => {
               is_default: true,
               is_starred: false,
               name: 'default-project',
-              project_id: 46429
+              project_id: 98765
             }
           ]
         })}\n`
@@ -95,7 +95,7 @@ describe('project list against a fake MyAccount API', () => {
               is_default: true,
               is_starred: false,
               name: 'default-project',
-              project_id: 46429
+              project_id: 98765
             }
           ],
           errors: {},

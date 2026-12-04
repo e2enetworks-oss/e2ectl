@@ -69,7 +69,7 @@ describe('ProjectApiClient', () => {
 
     transport.requestMock.mockResolvedValue(
       envelope({
-        project_id: 46429,
+        project_id: 98765,
         project_name: 'default-project'
       })
     );
@@ -77,17 +77,17 @@ describe('ProjectApiClient', () => {
     const result = await client.starUnstarProject({
       is_starred: true,
       name: 'default-project',
-      project_id: 46429
+      project_id: 98765
     });
 
     expect(transport.requestMock).toHaveBeenCalledWith({
-      body: { is_starred: true, name: 'default-project', project_id: 46429 },
+      body: { is_starred: true, name: 'default-project', project_id: 98765 },
       includeProjectContext: false,
       method: 'PUT',
       path: '/pbac/project/'
     });
     expect(result).toEqual({
-      project_id: 46429,
+      project_id: 98765,
       project_name: 'default-project'
     });
   });
@@ -102,7 +102,7 @@ describe('ProjectApiClient', () => {
           is_default: true,
           is_starred: false,
           name: 'default-project',
-          project_id: 46429
+          project_id: 98765
         }
       ])
     );
@@ -112,7 +112,7 @@ describe('ProjectApiClient', () => {
     expect(transport.getMock).toHaveBeenCalledWith('/pbac/project/', {
       includeProjectContext: false
     });
-    expect(result[0]?.project_id).toBe(46429);
+    expect(result[0]?.project_id).toBe(98765);
   });
 });
 

@@ -40,7 +40,7 @@ describe('config import process flow', () => {
           '--default',
           'prod',
           '--default-project-id',
-          '46429',
+          '98765',
           '--default-location',
           'Delhi',
           '--no-input'
@@ -67,7 +67,7 @@ describe('config import process flow', () => {
           prod: {
             api_key: 'api-key-1234',
             auth_token: 'auth-token-5678',
-            myaccount: { location: 'Delhi', project_id: '46429' }
+            myaccount: { location: 'Delhi', project_id: '98765' }
           }
         }
       });
@@ -113,7 +113,7 @@ describe('config import process flow', () => {
           prod: {
             api_key: 'api-existing',
             auth_token: 'auth-existing',
-            myaccount: { location: 'Delhi', project_id: '46429' }
+            myaccount: { location: 'Delhi', project_id: '98765' }
           }
         }
       });
@@ -148,7 +148,7 @@ describe('config import process flow', () => {
           prod: {
             api_key: 'api-imported',
             auth_token: 'auth-imported',
-            myaccount: { location: 'Delhi', project_id: '46429' }
+            myaccount: { location: 'Delhi', project_id: '98765' }
           }
         }
       });

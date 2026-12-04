@@ -37,7 +37,7 @@ describe('config formatter', () => {
         prod: {
           api_key: '1234567890abcdef',
           auth_token: 'x'.repeat(2048) + 'hUpk',
-          myaccount: { location: 'Delhi', project_id: '46429' }
+          myaccount: { location: 'Delhi', project_id: '98765' }
         }
       },
       default: 'prod'

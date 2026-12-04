@@ -17,7 +17,7 @@ describe('ssh-key create from a file against a fake MyAccount API', () => {
           data: {
             label: 'demo',
             pk: 15398,
-            project_id: '46429',
+            project_id: '98765',
             ssh_key: 'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAA demo@laptop',
             timestamp: '19-Feb-2025'
           },
@@ -65,7 +65,7 @@ describe('ssh-key create from a file against a fake MyAccount API', () => {
             created_at: '19-Feb-2025',
             id: 15398,
             label: 'demo',
-            project_id: '46429',
+            project_id: '98765',
             project_name: null,
             public_key: 'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAA demo@laptop',
             type: 'ED25519'
@@ -81,7 +81,7 @@ describe('ssh-key create from a file against a fake MyAccount API', () => {
         query: {
           apikey: 'prod-api-key',
           location: 'Delhi',
-          project_id: '46429'
+          project_id: '98765'
         }
       });
       expect(JSON.parse(server.requests[1]!.body)).toEqual({

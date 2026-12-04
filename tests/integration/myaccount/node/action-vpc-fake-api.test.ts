@@ -12,7 +12,7 @@ describe('node VPC actions against a fake MyAccount API', () => {
         body: {
           code: 200,
           data: {
-            project_id: '46429',
+            project_id: '98765',
             vpc_id: 23082,
             vpc_name: 'prod-vpc'
           },
@@ -58,7 +58,7 @@ describe('node VPC actions against a fake MyAccount API', () => {
           node_id: 101,
           result: {
             message: 'VPC attached successfully.',
-            project_id: '46429'
+            project_id: '98765'
           },
           vpc: {
             id: 23082,
@@ -87,7 +87,7 @@ describe('node VPC actions against a fake MyAccount API', () => {
         body: {
           code: 200,
           data: {
-            project_id: '46429',
+            project_id: '98765',
             vpc_id: 23082,
             vpc_name: 'prod-vpc'
           },
@@ -129,7 +129,7 @@ describe('node VPC actions against a fake MyAccount API', () => {
           node_id: 101,
           result: {
             message: 'VPC attached successfully.',
-            project_id: '46429'
+            project_id: '98765'
           },
           vpc: {
             id: 23082,
@@ -156,7 +156,7 @@ describe('node VPC actions against a fake MyAccount API', () => {
         body: {
           code: 200,
           data: {
-            project_id: '46429',
+            project_id: '98765',
             vpc_id: 23082,
             vpc_name: 'prod-vpc'
           },
@@ -198,7 +198,7 @@ describe('node VPC actions against a fake MyAccount API', () => {
           node_id: 101,
           result: {
             message: 'VPC detached successfully.',
-            project_id: '46429'
+            project_id: '98765'
           },
           vpc: {
             id: 23082,
@@ -225,7 +225,7 @@ describe('node VPC actions against a fake MyAccount API', () => {
         body: {
           code: 200,
           data: {
-            project_id: '46429',
+            project_id: '98765',
             vpc_id: 23082,
             vpc_name: 'prod-vpc'
           },

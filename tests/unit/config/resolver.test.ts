@@ -173,7 +173,7 @@ describe('resolveCredentials', () => {
           E2E_API_KEY: 'api-env',
           E2E_AUTH_TOKEN: 'auth-env',
           E2E_LOCATION: 'Delhi',
-          E2E_PROJECT_ID: '46429'
+          E2E_PROJECT_ID: '98765'
         }
       })
     );
@@ -224,14 +224,14 @@ describe('resolveCredentials', () => {
         E2E_API_KEY: 'api-env',
         E2E_AUTH_TOKEN: 'auth-env',
         E2E_LOCATION: 'Delhi',
-        E2E_PROJECT_ID: '46429'
+        E2E_PROJECT_ID: '98765'
       }
     });
 
     expect(result).toEqual({
       api_key: 'api-env',
       auth_token: 'auth-env',
-      project_id: '46429',
+      project_id: '98765',
       location: 'Delhi'
     });
   });
@@ -296,7 +296,7 @@ describe('resolveCredentials', () => {
         configPath: '/tmp/config.json',
         env: {},
         location: 'Delhi',
-        projectId: '46429'
+        projectId: '98765'
       })
     );
 
@@ -304,7 +304,7 @@ describe('resolveCredentials', () => {
     expect(error.details).toEqual(
       expect.arrayContaining([
         'Missing required auth values without a valid default profile: api_key, auth_token',
-        'Command flags: --project-id 46429, --location Delhi',
+        'Command flags: --project-id 98765, --location Delhi',
         'Config path: /tmp/config.json'
       ])
     );

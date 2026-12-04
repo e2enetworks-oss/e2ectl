@@ -12,7 +12,7 @@ function createConfig(): ConfigFile {
       prod: {
         api_key: 'api-key',
         auth_token: 'auth-token',
-        myaccount: { location: 'Delhi', project_id: '46429' }
+        myaccount: { location: 'Delhi', project_id: '98765' }
       }
     }
   };
@@ -82,7 +82,7 @@ describe('SshKeyService', () => {
     createSshKey.mockResolvedValue({
       label: 'demo',
       pk: 15398,
-      project_id: '46429',
+      project_id: '98765',
       ssh_key: 'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAA demo@laptop',
       timestamp: '19-Feb-2025'
     });
@@ -96,7 +96,7 @@ describe('SshKeyService', () => {
     expect(receivedCredentials()).toMatchObject({
       alias: 'prod',
       location: 'Delhi',
-      project_id: '46429'
+      project_id: '98765'
     });
     expect(createSshKey).toHaveBeenCalledWith({
       label: 'demo',
@@ -110,7 +110,7 @@ describe('SshKeyService', () => {
         created_at: '19-Feb-2025',
         id: 15398,
         label: 'demo',
-        project_id: '46429',
+        project_id: '98765',
         project_name: null,
         public_key: 'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAA demo@laptop',
         type: 'ED25519'
@@ -160,7 +160,7 @@ describe('SshKeyService', () => {
     createSshKey.mockResolvedValue({
       label: 'demo',
       pk: 15399,
-      project_id: '46429',
+      project_id: '98765',
       ssh_key: 'ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAABAQ demo@laptop',
       timestamp: '19-Feb-2025'
     });
@@ -268,7 +268,7 @@ describe('SshKeyService', () => {
     createSshKey.mockResolvedValue({
       label: 'demo',
       pk: 15400,
-      project_id: '46429',
+      project_id: '98765',
       ssh_key: 'ssh-weird AAAA demo@laptop',
       timestamp: '19-Feb-2025'
     });
@@ -287,7 +287,7 @@ describe('SshKeyService', () => {
         created_at: '19-Feb-2025',
         id: 15400,
         label: 'demo',
-        project_id: '46429',
+        project_id: '98765',
         project_name: null,
         public_key: 'ssh-weird AAAA demo@laptop',
         type: 'Unknown'
