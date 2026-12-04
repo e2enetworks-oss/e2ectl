@@ -212,17 +212,19 @@ function normalizeVpcJson(result: VpcCommandResult): JsonValue {
     case 'plan-list':
       return {
         action: 'plan-list',
-        committed: {
-          ...result.committed,
-          items: sortVpcCommittedPlans(result.committed.items).map((item) =>
+        default_post_commit_behavior:
+          result.committed.default_post_commit_behavior,
+        // Hourly plans first, then committed ones; billing_type tells them apart.
+        items: [
+          ...sortVpcHourlyPlans(result.hourly.items).map((item) =>
+            normalizeVpcHourlyPlanJsonItem(item)
+          ),
+          ...sortVpcCommittedPlans(result.committed.items).map((item) =>
             normalizeVpcCommittedPlanJsonItem(item)
           )
-        },
-        hourly: {
-          items: sortVpcHourlyPlans(result.hourly.items).map((item) =>
-            normalizeVpcHourlyPlanJsonItem(item)
-          )
-        }
+        ],
+        supported_post_commit_behaviors:
+          result.committed.supported_post_commit_behaviors
       };
   }
 }
@@ -231,6 +233,7 @@ function normalizeVpcCommittedPlanJsonItem(
   item: VpcCommittedPlanItem
 ): JsonValue {
   return {
+    billing_type: 'committed',
     currency: item.currency,
     id: item.id,
     name: item.name,
@@ -241,6 +244,7 @@ function normalizeVpcCommittedPlanJsonItem(
 
 function normalizeVpcHourlyPlanJsonItem(item: VpcHourlyPlanItem): JsonValue {
   return {
+    billing_type: 'hourly',
     currency: item.currency,
     location: item.location,
     name: item.name,

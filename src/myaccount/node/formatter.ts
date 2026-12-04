@@ -529,7 +529,7 @@ function renderNodeJson(result: NodeCommandResult): string {
     case 'os-list':
       return renderJson({
         action: 'os-list',
-        entries: result.entries
+        items: result.entries
       });
     case 'plan-list':
       return renderNodeCatalogPlansJson(result);

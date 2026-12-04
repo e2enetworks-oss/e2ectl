@@ -1154,7 +1154,7 @@ describe('node commands', () => {
     expect(stdout.buffer).toBe(
       toJsonOutput({
         action: 'os-list',
-        entries: [
+        items: [
           {
             category: 'Ubuntu',
             display_category: 'Linux Virtual Node',

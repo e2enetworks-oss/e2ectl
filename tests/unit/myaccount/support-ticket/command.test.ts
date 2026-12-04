@@ -421,10 +421,11 @@ describe('support-ticket commands', () => {
     expect(supportTicketStub.listDepartments).toHaveBeenCalledTimes(1);
     const parsed = JSON.parse(stdout.buffer) as {
       action: string;
-      departments: Array<{ id: number; name: string }>;
+      items: Array<{ id: number; name: string }>;
     };
     expect(parsed.action).toBe('department-list');
-    expect(parsed.departments).toEqual([
+    expect(parsed).not.toHaveProperty('departments');
+    expect(parsed.items).toEqual([
       {
         description: 'Infra and platform issues',
         id: 101,
@@ -659,9 +660,9 @@ describe('support-ticket commands', () => {
     expect(supportTicketStub.listReplies).toHaveBeenCalledWith(466, {});
     const parsed = JSON.parse(stdout.buffer) as {
       action: string;
-      threads: Array<{ id: string }>;
+      items: Array<{ id: string }>;
     };
     expect(parsed.action).toBe('reply-list');
-    expect(parsed.threads.map((thread) => thread.id)).toEqual(['thread-1']);
+    expect(parsed.items.map((thread) => thread.id)).toEqual(['thread-1']);
   });
 });

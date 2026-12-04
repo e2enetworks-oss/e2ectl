@@ -197,7 +197,7 @@ function normalizeSupportTicketJson(
     case 'department-list':
       return {
         action: 'department-list',
-        departments: result.departments.map((department) => ({
+        items: result.departments.map((department) => ({
           description: department.description,
           id: department.id,
           is_default: department.is_default,
@@ -265,7 +265,7 @@ function normalizeSupportTicketJson(
     case 'reply-list':
       return {
         action: 'reply-list',
-        threads: result.threads.map((thread) =>
+        items: result.threads.map((thread) =>
           normalizeSupportTicketThreadJson(thread)
         ),
         ticket_id: result.ticket_id

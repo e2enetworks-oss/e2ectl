@@ -247,7 +247,7 @@ describe('support-ticket get and reply list against a fake MyAccount API', () =>
 
       const parsed = JSON.parse(result.stdout) as {
         action: string;
-        threads: Array<{
+        items: Array<{
           attachments: Array<{ file_name: string }>;
           id: string;
           summary: string;
@@ -257,12 +257,12 @@ describe('support-ticket get and reply list against a fake MyAccount API', () =>
 
       expect(parsed.action).toBe('reply-list');
       expect(parsed.ticket_id).toBe(466);
-      expect(parsed.threads).toHaveLength(2);
-      expect(parsed.threads[0]?.id).toBe('thread-1');
-      expect(parsed.threads[0]?.attachments).toEqual([
+      expect(parsed.items).toHaveLength(2);
+      expect(parsed.items[0]?.id).toBe('thread-1');
+      expect(parsed.items[0]?.attachments).toEqual([
         { download_url: 'https://example.com/foo.png', file_name: 'foo.png' }
       ]);
-      expect(parsed.threads[1]?.summary).toBe(
+      expect(parsed.items[1]?.summary).toBe(
         'Long reply truncated but here is the full text.'
       );
 

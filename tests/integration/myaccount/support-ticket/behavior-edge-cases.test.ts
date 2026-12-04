@@ -221,9 +221,9 @@ describe('support-ticket behavior edge cases', () => {
 
       expect(result.exitCode).toBe(0);
       const parsed = JSON.parse(result.stdout) as {
-        threads: Array<{ summary: string }>;
+        items: Array<{ summary: string }>;
       };
-      expect(parsed.threads[0]?.summary).toBe('Long reply truncated...');
+      expect(parsed.items[0]?.summary).toBe('Long reply truncated...');
     } finally {
       await server.close();
       await tempHome.cleanup();

@@ -417,8 +417,52 @@ describe('renderLoadBalancerResult', () => {
       };
       const output = renderLoadBalancerResult(result, true);
       const parsed = JSON.parse(output) as { action: string; lb_id: string };
-      expect(parsed.action).toBe('backend-group-list');
-      expect(parsed.lb_id).toBe('10');
+      expect(parsed).toEqual({
+        action: 'backend-group-list',
+        items: [],
+        lb_id: '10',
+        lb_mode: 'HTTP'
+      });
+    });
+
+    it('lists HTTP and TCP backend groups in one items array with a protocol', () => {
+      const result: LoadBalancerCommandResult = {
+        action: 'backend-group-list',
+        lb_id: '10',
+        lb_mode: 'HTTP',
+        backends: [
+          {
+            name: 'web',
+            domain_name: '',
+            backend_mode: 'http',
+            balance: 'roundrobin',
+            backend_ssl: true,
+            http_check: false,
+            check_url: '/',
+            servers: []
+          }
+        ],
+        tcp_backends: [
+          {
+            backend_name: 'tcp-grp',
+            port: 8080,
+            balance: 'leastconn',
+            servers: []
+          }
+        ]
+      };
+      const parsed = JSON.parse(renderLoadBalancerResult(result, true)) as {
+        items: Array<{ name: string; protocol: string }>;
+      };
+
+      expect(parsed).not.toHaveProperty('backends');
+      expect(parsed).not.toHaveProperty('tcp_backends');
+      expect(parsed.items.map((group) => [group.name, group.protocol])).toEqual(
+        [
+          ['web', 'HTTPS'],
+          ['tcp-grp', 'TCP']
+        ]
+      );
     });
   });
 

@@ -72,7 +72,7 @@ describe('node os list against a fake MyAccount API', () => {
       expect(result.stdout).toBe(
         `${stableStringify({
           action: 'os-list',
-          entries: [
+          items: [
             {
               category: 'Gpu',
               display_category: 'GPU',

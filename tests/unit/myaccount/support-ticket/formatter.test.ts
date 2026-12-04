@@ -192,10 +192,10 @@ describe('support-ticket formatter', () => {
 
     const json = JSON.parse(renderSupportTicketResult(result, true)) as {
       action: string;
-      departments: Array<{ id: number; name: string }>;
+      items: Array<{ id: number; name: string }>;
     };
     expect(json.action).toBe('department-list');
-    expect(json.departments[0]?.id).toBe(101);
+    expect(json.items[0]?.id).toBe(101);
   });
 
   it('renders an empty departments message', () => {
@@ -486,7 +486,7 @@ describe('support-ticket formatter', () => {
 
     const parsed = JSON.parse(json) as {
       action: string;
-      threads: Array<{
+      items: Array<{
         attachments: Array<{ file_name: string }>;
         id: string;
         is_summary_complete: boolean;
@@ -495,9 +495,9 @@ describe('support-ticket formatter', () => {
     };
     expect(parsed.action).toBe('reply-list');
     expect(parsed.ticket_id).toBe(466);
-    expect(parsed.threads[0]?.id).toBe('thread-1');
-    expect(parsed.threads[0]?.attachments[0]?.file_name).toBe('log.txt');
-    expect(parsed.threads[0]?.is_summary_complete).toBe(true);
+    expect(parsed.items[0]?.id).toBe('thread-1');
+    expect(parsed.items[0]?.attachments[0]?.file_name).toBe('log.txt');
+    expect(parsed.items[0]?.is_summary_complete).toBe(true);
   });
 
   it('renders a get result without an account manager row when none is provided', () => {

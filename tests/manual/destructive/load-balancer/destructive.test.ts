@@ -116,7 +116,7 @@ interface LbBackendGroupAddJson {
 interface LbBackendGroupListJson {
   action: string;
   lb_id: string;
-  backends: Array<{ name: string }>;
+  items: Array<{ name: string }>;
 }
 
 interface LbBackendGroupUpdateJson {
@@ -694,7 +694,7 @@ async function listBackendGroupsStep(
         throw new Error('Expected backend group list to succeed.');
       }
 
-      return result.backends.some((group) => group.name === expectedGroupName)
+      return result.items.some((group) => group.name === expectedGroupName)
         ? true
         : undefined;
     },

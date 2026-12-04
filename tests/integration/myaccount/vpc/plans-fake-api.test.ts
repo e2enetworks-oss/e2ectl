@@ -59,48 +59,41 @@ describe('vpc plan list against a fake MyAccount API', () => {
       expect(result.stdout).toBe(
         `${stableStringify({
           action: 'plan-list',
-          committed: {
-            default_post_commit_behavior: 'auto-renew',
-            items: [
-              {
-                currency: 'INR',
-                id: 31,
-                name: '30 Days',
-                term_days: 30,
-                total_price: 3000
-              },
-              {
-                currency: 'INR',
-                id: 91,
-                name: '90 Days',
-                term_days: 90,
-                total_price: 7800
-              }
-            ],
-            supported_post_commit_behaviors: ['auto-renew', 'hourly']
-          },
-          hourly: {
-            items: [
-              {
-                currency: 'INR',
-                location: 'Delhi',
-                name: 'VPC',
-                price_per_hour: 4.79,
-                price_per_month: 3500
-              }
-            ]
-          }
+          default_post_commit_behavior: 'auto-renew',
+          items: [
+            {
+              billing_type: 'hourly',
+              currency: 'INR',
+              location: 'Delhi',
+              name: 'VPC',
+              price_per_hour: 4.79,
+              price_per_month: 3500
+            },
+            {
+              billing_type: 'committed',
+              currency: 'INR',
+              id: 31,
+              name: '30 Days',
+              term_days: 30,
+              total_price: 3000
+            },
+            {
+              billing_type: 'committed',
+              currency: 'INR',
+              id: 91,
+              name: '90 Days',
+              term_days: 90,
+              total_price: 7800
+            }
+          ],
+          supported_post_commit_behaviors: ['auto-renew', 'hourly']
         })}\n`
       );
       const payload = JSON.parse(result.stdout) as {
-        committed: { items: Array<Record<string, unknown>> };
+        items: Array<Record<string, unknown>>;
       };
-      expect(payload.committed.items[0]).not.toHaveProperty(
-        'effective_price_per_hour'
-      );
-      expect(payload.committed.items[1]).not.toHaveProperty(
-        'effective_price_per_hour'
-      );
+      expect(payload.items[1]).not.toHaveProperty('effective_price_per_hour');
+      expect(payload.items[2]).not.toHaveProperty('effective_price_per_hour');
 
       expect(server.requests).toHaveLength(1);
       expect(server.requests[0]).toMatchObject({

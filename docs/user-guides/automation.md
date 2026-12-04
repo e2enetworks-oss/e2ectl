@@ -161,6 +161,8 @@ The exact `plan`, `image`, and committed-plan identifiers should come from the c
 
 With `--json`, `node create` puts the created nodes under `items`, the same key every list uses, so `jq '.items[0].id'` reads the new node id.
 
+Every list command puts its rows under `items`. Where one list mixes kinds, a field tells them apart: `vpc plan list` gives each plan a `billing_type` (`hourly` or `committed`), and `lb backend group list` gives each group a `protocol` (`HTTP`, `HTTPS` or `TCP`).
+
 ## Recipe: Create A Node From A Saved Image
 
 ```bash

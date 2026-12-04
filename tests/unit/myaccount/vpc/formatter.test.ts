@@ -154,12 +154,11 @@ describe('vpc formatter', () => {
     );
 
     const payload = JSON.parse(output) as {
-      committed: { items: Array<Record<string, unknown>> };
+      items: Array<Record<string, unknown>>;
     };
 
-    expect(payload.committed.items[0]).not.toHaveProperty(
-      'effective_price_per_hour'
-    );
+    expect(payload.items[0]).toMatchObject({ billing_type: 'committed' });
+    expect(payload.items[0]).not.toHaveProperty('effective_price_per_hour');
   });
 
   it('renders VPC create human output with the next-step hint', () => {

@@ -305,10 +305,21 @@ function normalizeBackendOrNetworkJson(
     case 'backend-group-list':
       return {
         action: 'backend-group-list',
+        // HTTP(S) and TCP groups in one list; protocol tells them apart,
+        // and TCP groups also get the `name` HTTP groups have.
+        items: [
+          ...result.backends.map((group) => ({
+            ...group,
+            protocol: group.backend_ssl ? 'HTTPS' : 'HTTP'
+          })),
+          ...result.tcp_backends.map((group) => ({
+            ...group,
+            name: group.backend_name,
+            protocol: 'TCP'
+          }))
+        ] as unknown as JsonValue,
         lb_id: result.lb_id,
-        lb_mode: result.lb_mode,
-        backends: result.backends as unknown as JsonValue,
-        tcp_backends: result.tcp_backends as unknown as JsonValue
+        lb_mode: result.lb_mode
       };
 
     case 'backend-group-add':
