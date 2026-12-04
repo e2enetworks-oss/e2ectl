@@ -107,7 +107,8 @@ export class EosService {
         `Access key ${created.access_key} was created, but E2E sent no secret key for it.`,
         {
           code: 'EOS_KEY_SECRET_MISSING',
-          exitCode: EXIT_CODES.network,
+          // The key exists; running create again makes a second one.
+          exitCode: EXIT_CODES.general,
           suggestion: `Delete it with ${formatMyAccountCommand(`eos key delete ${created.access_key}`)} and create another.`
         }
       );

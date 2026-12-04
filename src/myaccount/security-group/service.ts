@@ -518,7 +518,8 @@ async function resolveCreatedSecurityGroupId(
     {
       code: 'SECURITY_GROUP_ID_LOOKUP_FAILED',
       details: [`Matching security groups found: ${matches.length}`],
-      exitCode: EXIT_CODES.network,
+      // The group exists; running create again makes a second one.
+      exitCode: EXIT_CODES.general,
       suggestion: `Run ${formatMyAccountCommand('security-group list')} and use the exact name to inspect the new security-group id.`
     }
   );

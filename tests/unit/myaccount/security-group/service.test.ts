@@ -241,7 +241,9 @@ describe('SecurityGroupService', () => {
         rulesFile: '/tmp/rules.json'
       })
     ).rejects.toMatchObject({
-      code: 'SECURITY_GROUP_ID_LOOKUP_FAILED'
+      code: 'SECURITY_GROUP_ID_LOOKUP_FAILED',
+      // Exit 1, not the "safe to retry" 5: the group exists.
+      exitCode: 1
     });
 
     const duplicateMatches = createServiceFixture();

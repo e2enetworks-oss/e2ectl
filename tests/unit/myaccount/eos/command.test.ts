@@ -188,6 +188,8 @@ describe('eos keys', () => {
       run(['myaccount', 'eos', 'key', 'create', '--name', 'ci2026'], mocks)
     ).rejects.toMatchObject({
       code: 'EOS_KEY_SECRET_MISSING',
+      // Exit 1, not the "safe to retry" 5: the key exists.
+      exitCode: 1,
       suggestion: expect.stringContaining('eos key delete AKEXAMPLE') as string
     });
   });
