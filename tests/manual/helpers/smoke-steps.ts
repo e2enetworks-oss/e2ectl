@@ -1008,7 +1008,7 @@ export async function runNodeDeleteSteps(
 
   if (preservedReservedIp.length === 0) {
     throw new Error(
-      'Expected reserved-ip reserve node to return a preserved IP address.'
+      'Expected reserved-ip reserve --node-id to return a preserved IP address.'
     );
   }
 

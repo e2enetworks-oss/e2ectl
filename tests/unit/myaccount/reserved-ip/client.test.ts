@@ -187,7 +187,7 @@ describe('ReservedIpApiClient', () => {
     });
   });
 
-  it('detaches node primary public IPs through the public reserve-ip action path', async () => {
+  it('detaches node primary public IPs through the public IP detach action path', async () => {
     const transport = new StubTransport();
     const client = new ReservedIpApiClient(transport);
 

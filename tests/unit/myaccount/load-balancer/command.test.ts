@@ -472,7 +472,7 @@ describe('lb commands', () => {
     expect(stdout.buffer).toContain('42');
   });
 
-  it('lists load balancer plans', async () => {
+  it('lists load balancer plans with plan list', async () => {
     const { runtime, stdout } = createRuntimeFixture();
     await seedProfile(runtime);
     const program = createProgram(runtime);
@@ -874,7 +874,7 @@ describe('lb commands', () => {
     expect(help).toContain(
       '(choices: "auto-renew", "hourly", default: "auto-renew")'
     );
-    expect(help).not.toContain('--committed-plan <');
+    expect(help).not.toMatch(/--committed-plan\s/);
   });
 
   it('vpc and plan sub-commands with no sub-command print help without throwing', async () => {

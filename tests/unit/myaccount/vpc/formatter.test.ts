@@ -558,7 +558,7 @@ describe('vpc formatter', () => {
     expect(output).not.toContain('Subnet Details:');
   });
 
-  it('renders plans output with committed options but no hourly plans', () => {
+  it('renders plans output with committed options but no hourly plan rows', () => {
     const output = renderVpcResult(
       {
         action: 'plan-list',

@@ -94,7 +94,7 @@ describeManual('manual read-only load-balancer built CLI checks', () => {
   );
 
   it(
-    'covers lb list and lb plans via the built CLI',
+    'covers lb list and lb plan list via the built CLI',
     { timeout: MANUAL_READ_ONLY_TEST_TIMEOUT_MS },
     async () => {
       const lbList = await runJsonCommand<LbListJson>([

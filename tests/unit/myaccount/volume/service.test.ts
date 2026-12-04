@@ -1012,7 +1012,7 @@ describe('VolumeService.listVolumePlans — edge cases', () => {
     });
   });
 
-  it('rejects invalid or conflicting plan data from the API before returning plans', async () => {
+  it('rejects invalid or conflicting plan data from the API before returning the plan list', async () => {
     const { listVolumePlans, service } = createServiceFixture();
 
     listVolumePlans.mockResolvedValue([

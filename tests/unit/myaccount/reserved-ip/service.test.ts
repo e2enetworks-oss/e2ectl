@@ -441,7 +441,7 @@ describe('ReservedIpService', () => {
     });
   });
 
-  it('fails clearly for reserve node when the node has no public IP', async () => {
+  it('fails clearly for reserve --node-id when the node has no public IP', async () => {
     const { getNode, reserveNodePublicIp, service } = createServiceFixture();
 
     getNode.mockResolvedValue({
@@ -466,7 +466,7 @@ describe('ReservedIpService', () => {
     expect(reserveNodePublicIp).not.toHaveBeenCalled();
   });
 
-  it('fails clearly for reserve node when node details do not include a vm_id', async () => {
+  it('fails clearly for reserve --node-id when node details do not include a vm_id', async () => {
     const { getNode, reserveNodePublicIp, service } = createServiceFixture();
 
     getNode.mockResolvedValue({
@@ -490,7 +490,7 @@ describe('ReservedIpService', () => {
     expect(reserveNodePublicIp).not.toHaveBeenCalled();
   });
 
-  it('fails locally for reserve node when the node id is not numeric', async () => {
+  it('fails locally for reserve --node-id when the node id is not numeric', async () => {
     const { createReservedIpClient, getNode, service } = createServiceFixture();
 
     await expect(
