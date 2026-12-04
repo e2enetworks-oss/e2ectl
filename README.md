@@ -16,10 +16,14 @@ MyAccount commands (`e2ectl myaccount ...`) manage compute nodes, databases, loa
 - `config list --json` shows each profile's context under `myaccount` and `tir`.
 - The flag that picks a saved profile is now `--profile <name>` on every command. `E2E_PROFILE`
   picks one when `--profile` is not given.
-- `E2E_PROJECT_ID` and `E2E_LOCATION` are now `E2E_MYACCOUNT_PROJECT_ID` and
-  `E2E_MYACCOUNT_LOCATION`. The old names are not read.
+- The MyAccount project and location variables are now `E2E_MYACCOUNT_PROJECT_ID` and
+  `E2E_MYACCOUNT_LOCATION`, like the `E2E_TIR_*` ones. The old names are not read.
 - `config set-default <profile>` and `config remove <profile>` take the profile as an argument.
 - `config list --json` names the default flag `is_default`.
+- `--json` `action` values follow the command names, for example `os-list`, `plan-list` and
+  `image-create` for node, and `attach`, `detach` and `reserve` for reserved IPs.
+- Errors that a retry cannot fix (not found, an unexpected API answer) exit 1 instead of 5. See
+  [exit codes](./docs/user-guides/automation.md#errors-exit-codes-and-prompts).
 
 ## Requirements
 
