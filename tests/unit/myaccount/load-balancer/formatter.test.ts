@@ -1,6 +1,10 @@
 import { renderLoadBalancerResult } from '../../../../src/myaccount/load-balancer/formatter.js';
 import { stableStringify } from '../../../../src/core/json.js';
-import type { LoadBalancerCommandResult } from '../../../../src/myaccount/load-balancer/types/index.js';
+import type {
+  LoadBalancerCommandResult,
+  LoadBalancerDetails,
+  LoadBalancerServer
+} from '../../../../src/myaccount/load-balancer/types/index.js';
 
 describe('renderLoadBalancerResult', () => {
   describe('list', () => {
@@ -463,6 +467,77 @@ describe('renderLoadBalancerResult', () => {
           ['tcp-grp', 'TCP']
         ]
       );
+    });
+
+    it('prints only known fields for each backend group', () => {
+      const result: LoadBalancerCommandResult = {
+        action: 'backend-group-list',
+        lb_id: '10',
+        lb_mode: 'HTTP',
+        backends: [
+          {
+            name: 'web',
+            domain_name: '',
+            backend_mode: 'http',
+            balance: 'roundrobin',
+            backend_ssl: false,
+            http_check: true,
+            check_url: '/',
+            scaler_id: 'internal',
+            scaler_port: '9000',
+            servers: [
+              {
+                backend_name: 'web1',
+                backend_ip: '10.0.0.1',
+                backend_port: 8080,
+                apiOnly: 'x'
+              } as LoadBalancerServer
+            ]
+          }
+        ],
+        tcp_backends: [
+          {
+            backend_name: 'tcp-grp',
+            port: 3306,
+            balance: 'leastconn',
+            servers: []
+          }
+        ]
+      };
+
+      expect(JSON.parse(renderLoadBalancerResult(result, true))).toEqual({
+        action: 'backend-group-list',
+        items: [
+          {
+            balance: 'roundrobin',
+            check_url: '/',
+            domain_name: '',
+            http_check: true,
+            name: 'web',
+            port: null,
+            protocol: 'HTTP',
+            servers: [
+              {
+                backend_ip: '10.0.0.1',
+                backend_name: 'web1',
+                backend_port: 8080
+              }
+            ]
+          },
+          {
+            balance: 'leastconn',
+            check_url: null,
+            domain_name: null,
+            http_check: null,
+            name: 'tcp-grp',
+            port: 3306,
+            protocol: 'TCP',
+            servers: []
+          }
+        ],
+        lb_id: '10',
+        lb_mode: 'HTTP'
+      });
     });
   });
 
@@ -938,12 +1013,143 @@ describe('renderLoadBalancerResult', () => {
           private_ip: null
         }
       };
-      const parsed = JSON.parse(renderLoadBalancerResult(result, true)) as {
-        action: string;
-        item: { id: number };
-      };
-      expect(parsed.action).toBe('get');
-      expect(parsed.item.id).toBe(10);
+      expect(JSON.parse(renderLoadBalancerResult(result, true))).toEqual({
+        action: 'get',
+        item: {
+          appliance_name: 'my-alb',
+          backend_groups: [],
+          billing_type: null,
+          created_at: null,
+          id: 10,
+          lb_mode: 'HTTP',
+          lb_port: null,
+          lb_type: 'external',
+          plan_name: null,
+          price: null,
+          private_ip: null,
+          public_ip: '1.2.3.4',
+          public_ip_reserved: false,
+          redirect_to_https: false,
+          reserved_ip: null,
+          ssl_certificate_id: null,
+          status: 'RUNNING',
+          vpcs: []
+        }
+      });
+    });
+
+    it('prints only known fields in get JSON, never the passphrase', () => {
+      const item = {
+        id: 20,
+        appliance_name: 'enc-alb',
+        status: 'RUNNING',
+        lb_mode: 'HTTPS',
+        lb_type: 'external',
+        public_ip: '1.2.3.4',
+        public_ip_reserved: true,
+        private_ip: '10.0.0.9',
+        created_at: '2026-01-01T00:00:00Z',
+        node_detail: {
+          billing_type: 'hourly',
+          plan_name: 'E2E-LB-2',
+          price: '2.5',
+          vm_id: 777
+        },
+        appliance_instance: [
+          { context: { encryption_passphrase: 'raw-instance-secret' } }
+        ],
+        context: [
+          {
+            encryption_passphrase: 'context-secret',
+            isEncryptionEnabled: true,
+            lb_port: '443',
+            lb_reserve_ip: '5.5.5.5',
+            ssl_context: { ssl_certificate_id: 99, redirect_to_https: true },
+            vpc_list: [
+              {
+                vpc_name: 'my-vpc',
+                network_id: 1,
+                ipv4_cidr: '10.0.0.0/24',
+                ip: '10.0.0.10'
+              }
+            ],
+            backends: [
+              {
+                name: 'web',
+                domain_name: 'example.com',
+                backend_mode: 'https',
+                balance: 'roundrobin',
+                backend_ssl: true,
+                http_check: true,
+                check_url: '/health',
+                scaler_id: 'internal',
+                servers: [
+                  {
+                    backend_name: 'web1',
+                    backend_ip: '10.0.0.2',
+                    backend_port: 8443
+                  }
+                ]
+              }
+            ],
+            tcp_backend: []
+          }
+        ]
+      } as LoadBalancerDetails;
+      const output = renderLoadBalancerResult({ action: 'get', item }, true);
+
+      expect(output).not.toContain('secret');
+      expect(output).not.toContain('encryption_passphrase');
+      expect(output).not.toContain('isEncryptionEnabled');
+      expect(JSON.parse(output)).toEqual({
+        action: 'get',
+        item: {
+          appliance_name: 'enc-alb',
+          backend_groups: [
+            {
+              balance: 'roundrobin',
+              check_url: '/health',
+              domain_name: 'example.com',
+              http_check: true,
+              name: 'web',
+              port: null,
+              protocol: 'HTTPS',
+              servers: [
+                {
+                  backend_ip: '10.0.0.2',
+                  backend_name: 'web1',
+                  backend_port: 8443
+                }
+              ]
+            }
+          ],
+          billing_type: 'hourly',
+          created_at: '2026-01-01T00:00:00Z',
+          id: 20,
+          lb_mode: 'HTTPS',
+          lb_port: '443',
+          lb_type: 'external',
+          plan_name: 'E2E-LB-2',
+          price: '2.5',
+          private_ip: '10.0.0.9',
+          public_ip: '1.2.3.4',
+          public_ip_reserved: true,
+          redirect_to_https: true,
+          reserved_ip: '5.5.5.5',
+          ssl_certificate_id: 99,
+          status: 'RUNNING',
+          vpcs: [
+            {
+              ip: '10.0.0.10',
+              ipv4_cidr: '10.0.0.0/24',
+              network_id: 1,
+              subnet_id: null,
+              subnet_name: null,
+              vpc_name: 'my-vpc'
+            }
+          ]
+        }
+      });
     });
   });
 
