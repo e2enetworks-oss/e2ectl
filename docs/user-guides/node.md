@@ -148,6 +148,20 @@ e2ectl myaccount node create --name <name> --plan <plan> --image <catalog-image>
   --saved-image-template-id <template-id>
 ```
 
+`node image create --json` has the same keys with or without `--snapshot-id`; each path fills
+what its API call returns and sets the rest to `null`:
+
+```json
+{
+  "action": "image-create",
+  "image_name": "restored",
+  "message": "<API message, or null when saving the node itself>",
+  "node_id": 101,
+  "result": "<action details object, or null with --snapshot-id>",
+  "snapshot_id": "<snapshot-id, or null when saving the node itself>"
+}
+```
+
 ### Save A Node As An Image
 
 ```bash

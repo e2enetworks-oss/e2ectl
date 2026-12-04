@@ -54,13 +54,15 @@ describe('node image create against a fake MyAccount API', () => {
         `${stableStringify({
           action: 'image-create',
           image_name: 'node-a-image',
+          message: null,
           node_id: 101,
           result: {
             action_id: 703,
             created_at: '2026-03-14T08:20:00Z',
             image_id: 'img-455',
             status: 'In Progress'
-          }
+          },
+          snapshot_id: null
         })}\n`
       );
       expect(server.requests).toHaveLength(1);

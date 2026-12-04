@@ -238,6 +238,35 @@ describe('node snapshots', () => {
     expect(output).toContain('--saved-image-template-id');
   });
 
+  it('emits the same JSON keys as saving the node itself', async () => {
+    const output = JSON.parse(
+      await run(
+        [
+          '--json',
+          'myaccount',
+          'node',
+          'image',
+          'create',
+          '101',
+          '--snapshot-id',
+          '92250583-5db2-4907-805c-358cad55d91d',
+          '--name',
+          'restored'
+        ],
+        { node: nodeClient() }
+      )
+    ) as unknown;
+
+    expect(output).toEqual({
+      action: 'image-create',
+      image_name: 'restored',
+      message: expect.any(String) as unknown,
+      node_id: 101,
+      result: null,
+      snapshot_id: '92250583-5db2-4907-805c-358cad55d91d'
+    });
+  });
+
   it('refuses a snapshot id with other characters', async () => {
     await expect(
       run(

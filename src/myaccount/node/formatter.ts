@@ -27,6 +27,7 @@ import type {
   NodeProtectionCommandResult,
   NodeRebootCommandResult,
   NodeResolvedSshKeySummary,
+  NodeSaveImageCommandResult,
   NodeSnapshotCommandResult,
   NodeCatalogPlansSummary
 } from './service.js';
@@ -36,7 +37,9 @@ export function renderNodeSnapshotResult(
   json: boolean
 ): string {
   if (json) {
-    return renderJson(result);
+    return result.action === 'image-create'
+      ? renderImageCreateJson(result)
+      : renderJson(result);
   }
 
   if (result.action !== 'image-create') {
@@ -549,12 +552,7 @@ function renderNodeJson(result: NodeCommandResult): string {
     case 'public-ip-detach':
       return renderNodePublicIpDetachJson(result);
     case 'image-create':
-      return renderJson({
-        action: 'image-create',
-        image_name: result.image_name,
-        node_id: result.node_id,
-        result: normalizeNodeActionJson(result.result)
-      });
+      return renderImageCreateJson(result);
     case 'upgrade':
       return renderNodeUpgradeJson(result);
     default:
@@ -783,6 +781,24 @@ function renderNodeUpgradeJson(
           }
         }
   );
+}
+
+// Both ways of creating an image (from the node, or from one of its
+// snapshots with --snapshot-id) emit the same keys; each fills what its API
+// call returns and leaves the rest null.
+function renderImageCreateJson(
+  result:
+    | NodeSaveImageCommandResult
+    | Extract<NodeSnapshotCommandResult, { action: 'image-create' }>
+): string {
+  return renderJson({
+    action: 'image-create',
+    image_name: result.image_name,
+    message: 'message' in result ? result.message : null,
+    node_id: result.node_id,
+    result: 'result' in result ? normalizeNodeActionJson(result.result) : null,
+    snapshot_id: 'snapshot_id' in result ? result.snapshot_id : null
+  });
 }
 
 function renderJson(value: unknown): string {

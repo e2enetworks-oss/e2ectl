@@ -187,7 +187,9 @@ interface NodePublicIpDetachJson {
 interface NodeSaveImageJson {
   action: 'image-create';
   image_name: string;
+  message: string | null;
   node_id: number;
+  snapshot_id: string | null;
   result: {
     action_id: number;
     created_at: string;
