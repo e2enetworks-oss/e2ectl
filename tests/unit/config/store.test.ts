@@ -204,6 +204,53 @@ describe('ConfigStore', () => {
     });
   });
 
+  // Names a user types are looked up as own keys, never on Object.prototype.
+  it('does not find built-in object names as profiles', async () => {
+    const root = await mkdtemp(path.join(os.tmpdir(), 'e2ectl-config-'));
+    const store = new ConfigStore({
+      configPath: path.join(root, '.e2e', 'config.json')
+    });
+    await store.upsertProfile('work', {
+      api_key: 'key',
+      auth_token: 'token'
+    });
+
+    await expect(store.hasProfile('constructor')).resolves.toBe(false);
+    await expect(store.hasProfile('toString')).resolves.toBe(false);
+    await expect(store.hasProfile('work')).resolves.toBe(true);
+  });
+
+  it('names a missing profile instead of crashing on update', async () => {
+    const root = await mkdtemp(path.join(os.tmpdir(), 'e2ectl-config-'));
+    const store = new ConfigStore({
+      configPath: path.join(root, '.e2e', 'config.json')
+    });
+
+    await expect(
+      store.updateProfile('nope', { myaccount: { location: 'Delhi' } })
+    ).rejects.toMatchObject({
+      code: 'PROFILE_NOT_FOUND',
+      exitCode: EXIT_CODES.config
+    });
+  });
+
+  it('keeps a profile named __proto__ as an ordinary profile', async () => {
+    const root = await mkdtemp(path.join(os.tmpdir(), 'e2ectl-config-'));
+    const configPath = path.join(root, '.e2e', 'config.json');
+    await mkdir(path.dirname(configPath), { recursive: true });
+    await writeFile(
+      configPath,
+      '{"profiles":{"__proto__":{"api_key":"k","auth_token":"t"}}}',
+      { encoding: 'utf8', mode: 0o600 }
+    );
+    const store = new ConfigStore({ configPath });
+
+    const config = await store.read();
+
+    expect(Object.keys(config.profiles)).toEqual(['__proto__']);
+    expect(Object.getPrototypeOf(config.profiles)).toBe(Object.prototype);
+  });
+
   it('reassigns the default alias when the current default is removed', async () => {
     const root = await mkdtemp(path.join(os.tmpdir(), 'e2ectl-config-'));
     const configPath = path.join(root, '.e2e', 'config.json');

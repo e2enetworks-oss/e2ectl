@@ -2,6 +2,7 @@ import { CliError, EXIT_CODES } from '../core/errors.js';
 import { formatCliCommand } from '../app/metadata.js';
 import type { ApiAuthCredentials } from '../http/index.js';
 import { readImportedProfiles } from './import-file.js';
+import { findProfile } from './store.js';
 import type { ConfigFile, MyAccountContext, ProfileConfig } from './types.js';
 import { VALID_LOCATIONS } from './types.js';
 import { normalizeRequiredString } from '../core/normalize.js';
@@ -119,7 +120,7 @@ export class ConfigService {
       }
 
       importedProfiles[alias] = {
-        ...preserveExistingProfileContext(currentConfig.profiles[alias]),
+        ...preserveExistingProfileContext(findProfile(currentConfig, alias)),
         api_key: importedProfile.api_key,
         auth_token: importedProfile.auth_token
       };
@@ -249,7 +250,7 @@ export class ConfigService {
     importedAliases: string[]
   ): Promise<void> {
     const existingAliases = importedAliases.filter(
-      (alias) => currentConfig.profiles[alias] !== undefined
+      (alias) => findProfile(currentConfig, alias) !== undefined
     );
 
     if (existingAliases.length === 0 || (options.force ?? false)) {
@@ -422,7 +423,7 @@ function getProfile(
   profiles: Record<string, ProfileConfig>,
   alias: string
 ): ProfileConfig {
-  const profile = profiles[alias];
+  const profile = Object.hasOwn(profiles, alias) ? profiles[alias] : undefined;
   if (profile === undefined) {
     throw new CliError(`Profile "${alias}" could not be resolved.`, {
       code: 'PROFILE_NOT_FOUND',

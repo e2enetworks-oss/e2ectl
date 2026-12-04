@@ -11,6 +11,7 @@ import {
 import os from 'node:os';
 import path from 'node:path';
 
+import { formatCliCommand } from '../app/metadata.js';
 import { CliError, EXIT_CODES } from '../core/errors.js';
 import { isNonEmptyString, isRecord } from '../core/guards.js';
 import { stableStringify, type JsonValue } from '../core/json.js';
@@ -118,7 +119,15 @@ export class ConfigStore {
     patch: Partial<ProfileConfig>
   ): Promise<ConfigFile> {
     const config = await this.read();
-    const currentProfile = config.profiles[alias];
+    const currentProfile = findProfile(config, alias);
+    if (currentProfile === undefined) {
+      throw new CliError(`Profile "${alias}" was not found.`, {
+        code: 'PROFILE_NOT_FOUND',
+        exitCode: EXIT_CODES.config,
+        suggestion: `Run ${formatCliCommand('config list')} to see the saved profiles.`
+      });
+    }
+
     const nextConfig: ConfigFile = {
       ...config,
       profiles: {
@@ -126,7 +135,7 @@ export class ConfigStore {
         [alias]: normalizeProfile({
           ...currentProfile,
           ...patch
-        } as ProfileConfig)
+        })
       }
     };
     await this.write(nextConfig);
@@ -135,7 +144,7 @@ export class ConfigStore {
 
   async hasProfile(alias: string): Promise<boolean> {
     const config = await this.read();
-    return config.profiles[alias] !== undefined;
+    return findProfile(config, alias) !== undefined;
   }
 }
 
@@ -336,10 +345,14 @@ function validateConfigShape(value: unknown, configPath: string): ConfigFile {
     );
   }
 
-  const profiles: Record<string, ProfileConfig> = {};
-  for (const [alias, rawProfile] of Object.entries(value.profiles)) {
-    profiles[alias] = validateProfileShape(alias, rawProfile, configPath);
-  }
+  // fromEntries, not assignment: a "__proto__" profile name would otherwise
+  // replace the object's prototype and vanish.
+  const profiles: Record<string, ProfileConfig> = Object.fromEntries(
+    Object.entries(value.profiles).map(([alias, rawProfile]) => [
+      alias,
+      validateProfileShape(alias, rawProfile, configPath)
+    ])
+  );
 
   return value.default === undefined
     ? {
