@@ -15,13 +15,47 @@ MyAccount commands (`e2ectl myaccount ...`) manage compute nodes, databases, loa
 - `config set-context` is gone; use `e2ectl myaccount configure` or `e2ectl tir configure`.
 - `config list --json` shows each profile's context under `myaccount` and `tir`.
 - The flag that picks a saved profile is now `--profile <name>` on every command. `E2E_PROFILE`
-  picks one when `--profile` is not given.
+  picks one when `--profile` is not given; `E2E_API_KEY` and `E2E_AUTH_TOKEN` still win over its
+  key and token, as they do over the default profile.
 - The MyAccount project and location variables are now `E2E_MYACCOUNT_PROJECT_ID` and
   `E2E_MYACCOUNT_LOCATION`, like the `E2E_TIR_*` ones. The old names are not read.
 - `config set-default <profile>` and `config remove <profile>` take the profile as an argument.
-- `config list --json` names the default flag `is_default`.
-- `--json` `action` values follow the command names, for example `os-list`, `plan-list` and
-  `image-create` for node, and `attach`, `detach` and `reserve` for reserved IPs.
+- Commands and flags that were renamed (old spelling, then the new one):
+  - node: `node catalog os` is `node os list`; `node catalog plans` is `node plan list`;
+    `node action power-on|power-off|reboot|protect|unprotect` is `node <verb>`;
+    `node action save-image` and `node snapshot save-image` are `node image create` (add
+    `--snapshot-id <id>` to save a snapshot); `node action public-ip|volume|vpc|security-group|ssh-key`
+    is `node <child> attach|detach`; `node create --saved-image-template-id` is `--saved-image-id`.
+  - volume: `volume plans` is `volume plan list`; `volume snapshot save-volume` is
+    `volume snapshot restore`.
+  - vpc: `vpc plans` is `vpc plan list`.
+  - lb: `lb plans` is `lb plan list`; `lb network vpc` is `lb vpc`;
+    `lb network reserve-ip reserve <lbId>` is `reserved-ip reserve --lb-id <lbId>`; `--subnet`,
+    `--security-group` and `--reserve-ip` are `--subnet-id`, `--security-group-id` and
+    `--reserved-ip`; `--committed-plan` is removed (use `--committed-plan-id`).
+  - dbaas: `dbaas types` is `dbaas engine list`; `dbaas plans` is `dbaas plan list`;
+    `dbaas network vpc|public-ip` is `dbaas vpc|public-ip`; `--committed-renewal` is
+    `--post-commit-behavior`, and its `hourly-billing` value is `hourly`.
+  - image: `image rename` is `image update`.
+  - reserved-ip: `reserve node <nodeId>` is `reserve --node-id <id>` (or `--lb-id <id>`);
+    `attach node <ip>` and `detach node <ip>` are `attach <ip> --node-id <id>` and
+    `detach <ip> --node-id <id>`.
+  - support-ticket: `get-replies` is `reply list`; `reply` is `reply create`; `departments` is
+    `department list`; `create --ticket-category` is `--category`; `create --department` is
+    `--department-id`.
+  - ssh-key: `ssh-key create --label` is `--name`.
+  - config: `config import --default-project-id` and `--default-location` are
+    `--myaccount-project-id` and `--myaccount-location`.
+- `--billing-type` on node, volume, vpc, lb and dbaas now defaults to `hourly`, so
+  `--committed-plan-id` needs `--billing-type committed`. `node create` takes
+  `--post-commit-behavior auto-renew|hourly` like the other products.
+- `--json` changes: every list puts its rows under `items` (`node create` `nodes`,
+  `node os list` `entries`, `support-ticket department list` `departments`,
+  `support-ticket reply list` `threads`, `lb backend group list` `backends` and `tcp_backends`,
+  and `vpc plan list` `committed.items` and `hourly.items`); `config list` names each profile's
+  `alias` as `name` and `isDefault` as `is_default`; `config import` reports `imported_aliases` as
+  `imported_profiles`; `action` values follow the command paths, for example `os-list`,
+  `plan-list` and `image-create` for node, and `attach`, `detach` and `reserve` for reserved IPs.
 - Errors that a retry cannot fix (not found, an unexpected API answer) exit 1 instead of 5. See
   [exit codes](./docs/user-guides/automation.md#errors-exit-codes-and-prompts).
 

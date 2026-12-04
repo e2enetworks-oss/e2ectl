@@ -54,6 +54,8 @@ the `E2E_PROFILE` profile's key and token (see [Which value wins](./config.md#wh
   `{"error":{"code":"...","message":"...","details":[...],"next_step":"...","exit_code":2}}`.
 - `--json` and `--no-input` never ask a question, even inside a terminal. A command that would ask
   fails instead and names the flag to add, for example `--force` for a delete.
+- A command whose stdout is piped still asks on stderr when stdin and stderr are a terminal; use
+  `--no-input` or `--json` in scripts.
 - Exit codes:
 
 | Code | Meaning                                                                  | Retry?     |
