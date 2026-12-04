@@ -35,11 +35,11 @@ function renderSupportTicketHuman(result: SupportTicketCommandResult): string {
       return renderCreateHuman(result);
     case 'get':
       return renderGetHuman(result);
-    case 'departments':
+    case 'department-list':
       return renderDepartmentsHuman(result);
     case 'list':
       return renderListHuman(result);
-    case 'reply':
+    case 'reply-create':
       return renderReplyHuman(result);
     case 'close':
       return renderCloseHuman(result);
@@ -47,7 +47,7 @@ function renderSupportTicketHuman(result: SupportTicketCommandResult): string {
       return renderReopenHuman(result);
     case 'timeline':
       return renderTimelineHuman(result);
-    case 'get-replies':
+    case 'reply-list':
       return renderRepliesHuman(result);
   }
 }
@@ -77,8 +77,8 @@ function renderGetHuman(result: SupportTicketGetCommandResult): string {
   return (
     `${formatSupportTicketDetailTable(result.ticket, result.account_manager)}\n` +
     formatHint(
-      `read the conversation with ${formatMyAccountCommand('support-ticket get-replies ' + id)}, ` +
-        `or respond with ${formatMyAccountCommand('support-ticket reply ' + id)}.`
+      `read the conversation with ${formatMyAccountCommand('support-ticket reply list ' + id)}, ` +
+        `or respond with ${formatMyAccountCommand('support-ticket reply create ' + id)}.`
     )
   );
 }
@@ -93,7 +93,7 @@ function renderDepartmentsHuman(
   return (
     `${formatSupportTicketDepartmentsTable(result.departments)}\n` +
     formatHint(
-      `pass an id from the ID column as ${formatMyAccountCommand('support-ticket create --department <department-id>')} to route a new ticket.`
+      `pass an id from the ID column as ${formatMyAccountCommand('support-ticket create --department-id <department-id>')} to route a new ticket.`
     )
   );
 }
@@ -116,7 +116,7 @@ function renderReplyHuman(result: SupportTicketReplyCommandResult): string {
     `Replied to support ticket ${result.ticket_id}.\n` +
     `Message: ${result.message || '--'}\n` +
     formatHint(
-      `view the full conversation with ${formatMyAccountCommand('support-ticket get-replies ' + String(result.ticket_id))}.`
+      `view the full conversation with ${formatMyAccountCommand('support-ticket reply list ' + String(result.ticket_id))}.`
     )
   );
 }
@@ -136,7 +136,7 @@ function renderReopenHuman(result: SupportTicketReopenCommandResult): string {
     `Reopened support ticket ${result.ticket_id}.\n` +
     `Message: ${result.message || '--'}\n` +
     formatHint(
-      `add a reply with ${formatMyAccountCommand('support-ticket reply ' + String(result.ticket_id))}, ` +
+      `add a reply with ${formatMyAccountCommand('support-ticket reply create ' + String(result.ticket_id))}, ` +
         `or close it again with ${formatMyAccountCommand('support-ticket close ' + String(result.ticket_id))}.`
     )
   );
@@ -165,7 +165,7 @@ function renderRepliesHuman(result: SupportTicketRepliesCommandResult): string {
   return (
     `Replies on support ticket ${result.ticket_id}:\n${formatSupportTicketRepliesTable(result.threads)}\n` +
     formatHint(
-      `respond to this ticket with ${formatMyAccountCommand('support-ticket reply ' + String(result.ticket_id))}.`
+      `respond to this ticket with ${formatMyAccountCommand('support-ticket reply create ' + String(result.ticket_id))}.`
     )
   );
 }
@@ -194,9 +194,9 @@ function normalizeSupportTicketJson(
         detail_loaded: result.detail_loaded,
         ticket: normalizeSupportTicketDetailJson(result.ticket)
       };
-    case 'departments':
+    case 'department-list':
       return {
-        action: 'departments',
+        action: 'department-list',
         departments: result.departments.map((department) => ({
           description: department.description,
           id: department.id,
@@ -228,9 +228,9 @@ function normalizeSupportTicketJson(
           urgent_count: result.page.urgent_count
         }
       };
-    case 'reply':
+    case 'reply-create':
       return {
-        action: 'reply',
+        action: 'reply-create',
         message: result.message,
         ticket_id: result.ticket_id
       };
@@ -262,9 +262,9 @@ function normalizeSupportTicketJson(
         },
         ticket_id: result.ticket_id
       };
-    case 'get-replies':
+    case 'reply-list':
       return {
-        action: 'get-replies',
+        action: 'reply-list',
         threads: result.threads.map((thread) =>
           normalizeSupportTicketThreadJson(thread)
         ),

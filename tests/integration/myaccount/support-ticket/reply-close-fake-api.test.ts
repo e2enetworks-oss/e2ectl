@@ -28,6 +28,7 @@ describe('support-ticket reply/close against a fake MyAccount API', () => {
           'myaccount',
           'support-ticket',
           'reply',
+          'create',
           '42',
           '--comment',
           '  Any update?  '
@@ -44,7 +45,7 @@ describe('support-ticket reply/close against a fake MyAccount API', () => {
       expect(result.stderr).toBe('');
       expect(result.stdout).toBe(
         `${stableStringify({
-          action: 'reply',
+          action: 'reply-create',
           message: 'Reply posted.',
           ticket_id: 42
         })}\n`
@@ -91,6 +92,7 @@ describe('support-ticket reply/close against a fake MyAccount API', () => {
           'myaccount',
           'support-ticket',
           'reply',
+          'create',
           '466',
           '--comment',
           'see attached',

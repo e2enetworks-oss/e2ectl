@@ -95,7 +95,7 @@ function sampleReplies(
   overrides: Partial<SupportTicketRepliesCommandResult> = {}
 ): SupportTicketRepliesCommandResult {
   return {
-    action: 'get-replies',
+    action: 'reply-list',
     threads: [],
     ticket_id: 466,
     warnings: [],
@@ -174,7 +174,7 @@ describe('support-ticket formatter', () => {
 
   it('renders a departments table and deterministic JSON', () => {
     const result = {
-      action: 'departments' as const,
+      action: 'department-list' as const,
       departments: [
         {
           description: 'Infra issues',
@@ -194,14 +194,14 @@ describe('support-ticket formatter', () => {
       action: string;
       departments: Array<{ id: number; name: string }>;
     };
-    expect(json.action).toBe('departments');
+    expect(json.action).toBe('department-list');
     expect(json.departments[0]?.id).toBe(101);
   });
 
   it('renders an empty departments message', () => {
     expect(
       renderSupportTicketResult(
-        { action: 'departments', departments: [] },
+        { action: 'department-list', departments: [] },
         false
       )
     ).toBe('No support ticket departments found.\n');
@@ -276,7 +276,7 @@ describe('support-ticket formatter', () => {
   it('emits deterministic JSON for reply output', () => {
     const json = renderSupportTicketResult(
       {
-        action: 'reply',
+        action: 'reply-create',
         message: 'Reply posted.',
         ticket_id: 42
       },
@@ -284,7 +284,7 @@ describe('support-ticket formatter', () => {
     );
 
     expect(JSON.parse(json)).toEqual({
-      action: 'reply',
+      action: 'reply-create',
       message: 'Reply posted.',
       ticket_id: 42
     });
@@ -292,12 +292,12 @@ describe('support-ticket formatter', () => {
 
   it('renders human-readable reply and close confirmations with -- when message is empty', () => {
     const reply = renderSupportTicketResult(
-      { action: 'reply', message: '', ticket_id: 42 },
+      { action: 'reply-create', message: '', ticket_id: 42 },
       false
     );
     expect(reply).toContain('Replied to support ticket 42.\nMessage: --\n');
     expect(reply).toContain('Tip: ');
-    expect(reply).toContain('support-ticket get-replies 42');
+    expect(reply).toContain('support-ticket reply list 42');
 
     const close = renderSupportTicketResult(
       { action: 'close', message: 'Ticket closed.', ticket_id: 99 },
@@ -332,7 +332,7 @@ describe('support-ticket formatter', () => {
       'Reopened support ticket 99.\nMessage: Ticket reopened.\n'
     );
     expect(reopen).toContain('Tip: ');
-    expect(reopen).toContain('support-ticket reply 99');
+    expect(reopen).toContain('support-ticket reply create 99');
     expect(reopen).toContain('support-ticket close 99');
 
     expect(
@@ -493,7 +493,7 @@ describe('support-ticket formatter', () => {
       }>;
       ticket_id: number;
     };
-    expect(parsed.action).toBe('get-replies');
+    expect(parsed.action).toBe('reply-list');
     expect(parsed.ticket_id).toBe(466);
     expect(parsed.threads[0]?.id).toBe('thread-1');
     expect(parsed.threads[0]?.attachments[0]?.file_name).toBe('log.txt');

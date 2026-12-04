@@ -22,13 +22,13 @@ export interface SupportTicketCreateOptions extends SupportTicketContextOptions 
   component?: string;
   contactEmail?: string;
   contactType?: string;
-  department: string;
+  departmentId: string;
   description: string;
   isPriorityTicket?: boolean;
   priority?: string;
   resource?: string[];
   subject: string;
-  ticketCategory: string;
+  category: string;
 }
 
 export interface SupportTicketGetOptions extends SupportTicketContextOptions {

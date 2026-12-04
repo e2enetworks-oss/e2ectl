@@ -330,12 +330,12 @@ describe('SupportTicketService', () => {
     const result = await service.createTicket({
       alias: 'prod',
       component: 'Auto Scaling',
-      department: '101',
+      departmentId: '101',
       description: '   VM is unreachable.   ',
       priority: 'High',
       resource: ['2464:node-a:10.0.0.1'],
       subject: '  Cannot reach my VM ',
-      ticketCategory: 'cloud'
+      category: 'cloud'
     });
 
     expect(createTicket).toHaveBeenCalledWith({
@@ -373,11 +373,11 @@ describe('SupportTicketService', () => {
     const result = await service.createTicket({
       alias: 'prod',
       component: 'Auto Scaling',
-      department: '101',
+      departmentId: '101',
       description: 'VM is unreachable.',
       priority: 'High',
       subject: 'Cannot reach my VM',
-      ticketCategory: 'Cloud'
+      category: 'Cloud'
     });
 
     // The follow-up detail fetch keys off the local id returned by create.
@@ -406,11 +406,11 @@ describe('SupportTicketService', () => {
     const result = await service.createTicket({
       alias: 'prod',
       component: 'Auto Scaling',
-      department: '101',
+      departmentId: '101',
       description: 'VM is unreachable.',
       priority: 'High',
       subject: 'Cannot reach my VM',
-      ticketCategory: 'Cloud'
+      category: 'Cloud'
     });
 
     expect(result.detail_loaded).toBe(false);
@@ -439,7 +439,7 @@ describe('SupportTicketService', () => {
 
     const result = await service.listDepartments({ alias: 'prod' });
 
-    expect(result.action).toBe('departments');
+    expect(result.action).toBe('department-list');
     expect(result.departments).toEqual([
       {
         description: null,
@@ -459,11 +459,11 @@ describe('SupportTicketService', () => {
     await service.createTicket({
       alias: 'prod',
       component: 'Auto Scaling',
-      department: '1',
+      departmentId: '1',
       description: 'desc',
       priority: 'High',
       subject: 'subj',
-      ticketCategory: 'Cloud'
+      category: 'Cloud'
     });
 
     expect(createTicket).toHaveBeenCalledWith({
@@ -490,10 +490,10 @@ describe('SupportTicketService', () => {
       service.createTicket({
         alias: 'prod',
         component: 'Auto Scaling',
-        department: '1',
+        departmentId: '1',
         description: 'd',
         subject: 's',
-        ticketCategory: 'Cloud'
+        category: 'Cloud'
       })
     ).rejects.toMatchObject({ code: 'MISSING_REQUIRED_INPUT' });
 
@@ -501,10 +501,10 @@ describe('SupportTicketService', () => {
       service.createTicket({
         alias: 'prod',
         component: 'Account Statement',
-        department: '2',
+        departmentId: '2',
         description: 'd',
         subject: 's',
-        ticketCategory: 'Billing'
+        category: 'Billing'
       })
     ).rejects.toMatchObject({ code: 'MISSING_REQUIRED_INPUT' });
 
@@ -522,11 +522,11 @@ describe('SupportTicketService', () => {
       alias: 'prod',
       attachment: ['/tmp/logs/report.pdf'],
       component: 'Account Statement',
-      department: '2',
+      departmentId: '2',
       description: 'd',
       priority: 'Medium',
       subject: 's',
-      ticketCategory: 'Billing'
+      category: 'Billing'
     });
 
     expect(readAttachmentFile).toHaveBeenCalledWith('/tmp/logs/report.pdf');
@@ -546,11 +546,11 @@ describe('SupportTicketService', () => {
         alias: 'prod',
         attachment: ['/tmp/logs/error.txt'],
         component: 'Account Statement',
-        department: '2',
+        departmentId: '2',
         description: 'd',
         priority: 'Medium',
         subject: 's',
-        ticketCategory: 'Billing'
+        category: 'Billing'
       })
     ).rejects.toMatchObject({ code: 'UNSUPPORTED_ATTACHMENT_TYPE' });
 
@@ -568,11 +568,11 @@ describe('SupportTicketService', () => {
         alias: 'prod',
         attachment: ['/tmp/big.pdf'],
         component: 'Account Statement',
-        department: '2',
+        departmentId: '2',
         description: 'd',
         priority: 'Medium',
         subject: 's',
-        ticketCategory: 'Billing'
+        category: 'Billing'
       })
     ).rejects.toMatchObject({ code: 'ATTACHMENT_TOO_LARGE' });
 
@@ -594,11 +594,11 @@ describe('SupportTicketService', () => {
           '/tmp/f.pdf'
         ],
         component: 'Account Statement',
-        department: '2',
+        departmentId: '2',
         description: 'd',
         priority: 'Medium',
         subject: 's',
-        ticketCategory: 'Billing'
+        category: 'Billing'
       })
     ).rejects.toMatchObject({ code: 'TOO_MANY_ATTACHMENTS' });
 
@@ -617,13 +617,13 @@ describe('SupportTicketService', () => {
       component: 'Compute',
       contactEmail: 'me@example.com',
       contactType: 'technical lead',
-      department: '101',
+      departmentId: '101',
       description: 'VM is unreachable.',
       isPriorityTicket: true,
       priority: 'high',
       resource: ['2464:node-a', '2465:node-b'],
       subject: 'Cannot reach my VM',
-      ticketCategory: 'Cloud'
+      category: 'Cloud'
     });
 
     expect(createTicket).toHaveBeenCalledWith({
@@ -655,11 +655,11 @@ describe('SupportTicketService', () => {
     await service.createTicket({
       alias: 'prod',
       component: 'Account Statement',
-      department: '2',
+      departmentId: '2',
       description: 'Need invoice for March.',
       priority: 'Medium',
       subject: 'Invoice request',
-      ticketCategory: 'Billing'
+      category: 'Billing'
     });
 
     expect(createTicket).toHaveBeenCalledWith({
@@ -681,10 +681,10 @@ describe('SupportTicketService', () => {
     await expect(
       service.createTicket({
         alias: 'prod',
-        department: '2',
+        departmentId: '2',
         description: 'd',
         subject: 's',
-        ticketCategory: 'Billing'
+        category: 'Billing'
       })
     ).rejects.toMatchObject({ code: 'MISSING_REQUIRED_INPUT' });
   });
@@ -697,11 +697,11 @@ describe('SupportTicketService', () => {
     await service.createTicket({
       alias: 'prod',
       cc: ['lead@example.com'],
-      department: '6',
+      departmentId: '6',
       description: 'Pricing question.',
       priority: 'High',
       subject: 'Volume pricing',
-      ticketCategory: 'Sales'
+      category: 'Sales'
     });
 
     expect(createTicket).toHaveBeenCalledWith({
@@ -727,12 +727,12 @@ describe('SupportTicketService', () => {
     await expect(
       service.createTicket({
         alias: 'prod',
-        department: '1',
+        departmentId: '1',
         description: 'd',
         priority: 'High',
         resource: ['2464:node-a'],
         subject: 's',
-        ticketCategory: 'Cloud'
+        category: 'Cloud'
       })
     ).rejects.toMatchObject({ code: 'MISSING_REQUIRED_INPUT' });
 
@@ -746,11 +746,11 @@ describe('SupportTicketService', () => {
       service.createTicket({
         alias: 'prod',
         component: 'Auto Scaling',
-        department: '1',
+        departmentId: '1',
         description: 'd',
         resource: ['just-a-name'],
         subject: 's',
-        ticketCategory: 'Cloud'
+        category: 'Cloud'
       })
     ).rejects.toMatchObject({ code: 'INVALID_RESOURCE_INPUT' });
 
@@ -763,38 +763,38 @@ describe('SupportTicketService', () => {
     await expect(
       service.createTicket({
         alias: 'prod',
-        department: '6',
+        departmentId: '6',
         description: 'd',
         resource: ['1:foo'],
         subject: 's',
-        ticketCategory: 'Sales'
+        category: 'Sales'
       })
     ).rejects.toMatchObject({ code: 'INVALID_INPUT_COMBINATION' });
 
     expect(createTicket).not.toHaveBeenCalled();
   });
 
-  it('rejects invalid ticket-category, priority, and contact-type values locally', async () => {
+  it('rejects invalid category, priority, and contact-type values locally', async () => {
     const { createTicket, service } = createServiceFixture();
 
     await expect(
       service.createTicket({
         alias: 'prod',
-        department: '101',
+        departmentId: '101',
         description: 'desc',
         subject: 'subj',
-        ticketCategory: 'cloudy'
+        category: 'cloudy'
       })
     ).rejects.toMatchObject({ code: 'INVALID_ENUM_INPUT' });
 
     await expect(
       service.createTicket({
         alias: 'prod',
-        department: '101',
+        departmentId: '101',
         description: 'desc',
         priority: 'critical',
         subject: 'subj',
-        ticketCategory: 'Cloud'
+        category: 'Cloud'
       })
     ).rejects.toMatchObject({ code: 'INVALID_ENUM_INPUT' });
 
@@ -802,10 +802,10 @@ describe('SupportTicketService', () => {
       service.createTicket({
         alias: 'prod',
         contactType: 'owner',
-        department: '101',
+        departmentId: '101',
         description: 'desc',
         subject: 'subj',
-        ticketCategory: 'Cloud'
+        category: 'Cloud'
       })
     ).rejects.toMatchObject({ code: 'INVALID_ENUM_INPUT' });
 
@@ -818,10 +818,10 @@ describe('SupportTicketService', () => {
     await expect(
       service.createTicket({
         alias: 'prod',
-        department: '101',
+        departmentId: '101',
         description: 'desc',
         subject: '   ',
-        ticketCategory: 'Cloud'
+        category: 'Cloud'
       })
     ).rejects.toMatchObject({ code: 'EMPTY_STRING_INPUT' });
 
@@ -829,10 +829,10 @@ describe('SupportTicketService', () => {
       service.createTicket({
         alias: 'prod',
         contactEmail: 'not-an-email',
-        department: '101',
+        departmentId: '101',
         description: 'desc',
         subject: 'subj',
-        ticketCategory: 'Cloud'
+        category: 'Cloud'
       })
     ).rejects.toMatchObject({ code: 'INVALID_EMAIL_INPUT' });
 
@@ -840,10 +840,10 @@ describe('SupportTicketService', () => {
       service.createTicket({
         alias: 'prod',
         cc: ['ok@example.com', 'nope'],
-        department: '101',
+        departmentId: '101',
         description: 'desc',
         subject: 'subj',
-        ticketCategory: 'Cloud'
+        category: 'Cloud'
       })
     ).rejects.toMatchObject({ code: 'INVALID_EMAIL_INPUT' });
 
@@ -868,7 +868,7 @@ describe('SupportTicketService', () => {
       soc_ticket: false
     });
     expect(result).toEqual({
-      action: 'reply',
+      action: 'reply-create',
       message: 'Reply posted.',
       ticket_id: 42
     });
@@ -1101,11 +1101,11 @@ describe('SupportTicketService', () => {
       service.createTicket({
         alias: 'prod',
         component: 'Auto Scaling',
-        department: '101',
+        departmentId: '101',
         description: 'desc',
         priority: 'High',
         subject: 'Café outage 🚨',
-        ticketCategory: 'Cloud'
+        category: 'Cloud'
       })
     ).rejects.toMatchObject({ code: 'NON_ASCII_INPUT' });
 
@@ -1147,7 +1147,7 @@ describe('SupportTicketService', () => {
 
     expect(listReplies).toHaveBeenCalledWith(466, {});
     expect(result).toMatchObject({
-      action: 'get-replies',
+      action: 'reply-list',
       ticket_id: 466
     });
     expect(result.threads).toHaveLength(1);

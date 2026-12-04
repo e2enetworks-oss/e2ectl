@@ -210,7 +210,7 @@ describe('support-ticket behavior edge cases', () => {
       await seedDefaultProfile(tempHome);
 
       const result = await runBuiltCli(
-        ['--json', 'myaccount', 'support-ticket', 'get-replies', '466'],
+        ['--json', 'myaccount', 'support-ticket', 'reply', 'list', '466'],
         {
           env: {
             HOME: tempHome.path,

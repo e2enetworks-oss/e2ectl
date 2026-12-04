@@ -5,13 +5,13 @@ import { runBuiltCli } from '../../../helpers/process.js';
 import { createTempHome } from '../../../helpers/temp-home.js';
 
 const REQUIRED_CREATE_ARGS = [
-  '--department',
+  '--department-id',
   '101',
   '--subject',
   'subj',
   '--description',
   'desc',
-  '--ticket-category',
+  '--category',
   'Cloud',
   '--component',
   'Auto Scaling',
@@ -190,14 +190,14 @@ describe('support-ticket input validation errors', () => {
     }
   });
 
-  it('rejects a non-numeric ticket id on get-replies', async () => {
+  it('rejects a non-numeric ticket id on reply list', async () => {
     const tempHome = await createTempHome();
 
     try {
       await seedDefaultProfile(tempHome);
 
       const result = await runBuiltCli(
-        ['myaccount', 'support-ticket', 'get-replies', '0'],
+        ['myaccount', 'support-ticket', 'reply', 'list', '0'],
         {
           env: { HOME: tempHome.path }
         }
@@ -217,7 +217,15 @@ describe('support-ticket input validation errors', () => {
       await seedDefaultProfile(tempHome);
 
       const result = await runBuiltCli(
-        ['myaccount', 'support-ticket', 'reply', 'abc', '--comment', 'hi'],
+        [
+          'myaccount',
+          'support-ticket',
+          'reply',
+          'create',
+          'abc',
+          '--comment',
+          'hi'
+        ],
         { env: { HOME: tempHome.path } }
       );
 
@@ -258,13 +266,13 @@ describe('support-ticket input validation errors', () => {
           'myaccount',
           'support-ticket',
           'create',
-          '--department',
+          '--department-id',
           '101',
           '--subject',
           longSubject,
           '--description',
           'desc',
-          '--ticket-category',
+          '--category',
           'Cloud',
           '--component',
           'Auto Scaling',
@@ -293,13 +301,13 @@ describe('support-ticket input validation errors', () => {
           'myaccount',
           'support-ticket',
           'create',
-          '--department',
+          '--department-id',
           '101',
           '--subject',
           'Café outage 🚨',
           '--description',
           'desc',
-          '--ticket-category',
+          '--category',
           'Cloud',
           '--component',
           'Auto Scaling',
@@ -328,13 +336,13 @@ describe('support-ticket input validation errors', () => {
           'myaccount',
           'support-ticket',
           'create',
-          '--department',
+          '--department-id',
           '101',
           '--subject',
           'subj',
           '--description',
           'desc',
-          '--ticket-category',
+          '--category',
           'Cloud',
           '--component',
           'Auto Scaling',
@@ -469,13 +477,13 @@ describe('support-ticket input validation errors', () => {
           'myaccount',
           'support-ticket',
           'create',
-          '--department',
+          '--department-id',
           '101',
           '--subject',
           'subj',
           '--description',
           'desc',
-          '--ticket-category',
+          '--category',
           'Cloud',
           '--priority',
           'High'
@@ -501,13 +509,13 @@ describe('support-ticket input validation errors', () => {
           'myaccount',
           'support-ticket',
           'create',
-          '--department',
+          '--department-id',
           '101',
           '--subject',
           'subj',
           '--description',
           'desc',
-          '--ticket-category',
+          '--category',
           'Network',
           '--resource',
           '1:node-a'

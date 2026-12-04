@@ -412,7 +412,8 @@ describe('support-ticket commands', () => {
       '--json',
       'myaccount',
       'support-ticket',
-      'departments',
+      'department',
+      'list',
       '--alias',
       'prod'
     ]);
@@ -422,7 +423,7 @@ describe('support-ticket commands', () => {
       action: string;
       departments: Array<{ id: number; name: string }>;
     };
-    expect(parsed.action).toBe('departments');
+    expect(parsed.action).toBe('department-list');
     expect(parsed.departments).toEqual([
       {
         description: 'Infra and platform issues',
@@ -448,13 +449,13 @@ describe('support-ticket commands', () => {
       'create',
       '--alias',
       'prod',
-      '--department',
+      '--department-id',
       '101',
       '--subject',
       'Cannot reach my VM',
       '--description',
       'VM is unreachable.',
-      '--ticket-category',
+      '--category',
       'Cloud',
       '--component',
       'Auto Scaling',
@@ -501,6 +502,7 @@ describe('support-ticket commands', () => {
       'myaccount',
       'support-ticket',
       'reply',
+      'create',
       '42',
       '--alias',
       'prod',
@@ -517,7 +519,7 @@ describe('support-ticket commands', () => {
     });
     expect(stdout.buffer).toBe(
       `${stableStringify({
-        action: 'reply',
+        action: 'reply-create',
         message: 'Reply posted.',
         ticket_id: 42
       })}\n`
@@ -624,7 +626,7 @@ describe('support-ticket commands', () => {
     expect(parsed.events.map((event) => event.event_type)).toEqual(['created']);
   });
 
-  it('lists replies via the get-replies subcommand', async () => {
+  it('lists replies via reply list', async () => {
     const { runtime, stdout, supportTicketStub } = createRuntimeFixture();
     await seedProfile(runtime);
     supportTicketStub.listReplies.mockResolvedValueOnce([
@@ -647,7 +649,8 @@ describe('support-ticket commands', () => {
       '--json',
       'myaccount',
       'support-ticket',
-      'get-replies',
+      'reply',
+      'list',
       '466',
       '--alias',
       'prod'
@@ -658,7 +661,7 @@ describe('support-ticket commands', () => {
       action: string;
       threads: Array<{ id: string }>;
     };
-    expect(parsed.action).toBe('get-replies');
+    expect(parsed.action).toBe('reply-list');
     expect(parsed.threads.map((thread) => thread.id)).toEqual(['thread-1']);
   });
 });

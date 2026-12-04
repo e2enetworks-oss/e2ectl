@@ -4,7 +4,7 @@ import { startTestHttpServer } from '../../../helpers/http-server.js';
 import { runBuiltCli } from '../../../helpers/process.js';
 import { createTempHome } from '../../../helpers/temp-home.js';
 
-describe('support-ticket get/get-replies against a fake MyAccount API', () => {
+describe('support-ticket get and reply list against a fake MyAccount API', () => {
   it('fetches a ticket detail, normalizes HTML description, and forwards contact filters', async () => {
     const server = await startTestHttpServer({
       'GET /myaccount/api/v1/ticket_management/ticket/42/': () => ({
@@ -233,7 +233,7 @@ describe('support-ticket get/get-replies against a fake MyAccount API', () => {
       await seedDefaultProfile(tempHome);
 
       const result = await runBuiltCli(
-        ['--json', 'myaccount', 'support-ticket', 'get-replies', '466'],
+        ['--json', 'myaccount', 'support-ticket', 'reply', 'list', '466'],
         {
           env: {
             HOME: tempHome.path,
@@ -255,7 +255,7 @@ describe('support-ticket get/get-replies against a fake MyAccount API', () => {
         ticket_id: number;
       };
 
-      expect(parsed.action).toBe('get-replies');
+      expect(parsed.action).toBe('reply-list');
       expect(parsed.ticket_id).toBe(466);
       expect(parsed.threads).toHaveLength(2);
       expect(parsed.threads[0]?.id).toBe('thread-1');
@@ -294,7 +294,7 @@ describe('support-ticket get/get-replies against a fake MyAccount API', () => {
       await seedDefaultProfile(tempHome);
 
       const result = await runBuiltCli(
-        ['myaccount', 'support-ticket', 'get-replies', '466'],
+        ['myaccount', 'support-ticket', 'reply', 'list', '466'],
         {
           env: {
             HOME: tempHome.path,
@@ -344,7 +344,7 @@ describe('support-ticket get/get-replies against a fake MyAccount API', () => {
       await seedDefaultProfile(tempHome);
 
       const result = await runBuiltCli(
-        ['myaccount', 'support-ticket', 'get-replies', '466'],
+        ['myaccount', 'support-ticket', 'reply', 'list', '466'],
         {
           env: {
             HOME: tempHome.path,

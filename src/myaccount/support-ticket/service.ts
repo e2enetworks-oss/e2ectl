@@ -97,7 +97,7 @@ export class SupportTicketService {
     const departments = await client.listDepartments();
 
     return {
-      action: 'departments',
+      action: 'department-list',
       departments: departments.map((department) =>
         normalizeSupportTicketDepartment(department)
       )
@@ -198,7 +198,7 @@ export class SupportTicketService {
     });
 
     return {
-      action: 'reply',
+      action: 'reply-create',
       message: result.message,
       ticket_id: normalizedTicketId
     };
@@ -333,7 +333,7 @@ export class SupportTicketService {
     ).length;
 
     return {
-      action: 'get-replies',
+      action: 'reply-list',
       ticket_id: normalizedTicketId,
       threads: expandedThreads,
       warnings:
@@ -380,11 +380,14 @@ function parseCreateTicketInput(
     '--description',
     DESCRIPTION_MAX_LENGTH
   );
-  const department = assertPositiveInteger(options.department, '--department');
+  const department = assertPositiveInteger(
+    options.departmentId,
+    '--department-id'
+  );
   const ticketCategory = assertEnum(
-    options.ticketCategory,
+    options.category,
     VALID_TICKET_CATEGORIES,
-    '--ticket-category'
+    '--category'
   );
   const priority =
     options.priority === undefined
@@ -427,7 +430,7 @@ function assertCreateTicketCategoryRules(
 ): void {
   if (CATEGORIES_REQUIRING_COMPONENT.has(ticketCategory) && !component) {
     throw new CliError(
-      `--component is required when --ticket-category is ${ticketCategory}.`,
+      `--component is required when --category is ${ticketCategory}.`,
       {
         code: 'MISSING_REQUIRED_INPUT',
         exitCode: EXIT_CODES.usage,
@@ -440,7 +443,7 @@ function assertCreateTicketCategoryRules(
     priority === undefined
   ) {
     throw new CliError(
-      `--priority is required when --ticket-category is ${ticketCategory}.`,
+      `--priority is required when --category is ${ticketCategory}.`,
       {
         code: 'MISSING_REQUIRED_INPUT',
         exitCode: EXIT_CODES.usage,
@@ -458,7 +461,7 @@ function assertCreateTicketCategoryRules(
       {
         code: 'INVALID_INPUT_COMBINATION',
         exitCode: EXIT_CODES.usage,
-        suggestion: `Drop --resource when --ticket-category is ${ticketCategory}.`
+        suggestion: `Drop --resource when --category is ${ticketCategory}.`
       }
     );
   }

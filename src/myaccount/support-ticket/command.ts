@@ -116,8 +116,8 @@ export function buildSupportTicketCommand(runtime: CliRuntime): Command {
     }
   );
 
-  addTicketTypeOptions(
-    addContextOptions(
+  addContextOptions(
+    addTicketTypeOptions(
       command
         .command('get <ticketId>')
         .description('Get details for one support ticket by its local id.')
@@ -145,42 +145,22 @@ export function buildSupportTicketCommand(runtime: CliRuntime): Command {
     }
   );
 
-  addTicketTypeOptions(
-    addContextOptions(
-      command
-        .command('get-replies <ticketId>')
-        .description(
-          'List the conversation threads (comments + replies) on a ticket.'
-        )
-        .option(
-          '--contact-email <email>',
-          'Contact person email to scope the request.'
-        )
-        .option(
-          '--contact-type <type>',
-          'Contact person type: Technical Lead, Billing, Manager, or Admin.'
-        )
-    )
-  ).action(
-    async (
-      ticketId: string,
-      options: SupportTicketGetOptions,
-      commandInstance: Command
-    ) => {
-      const result = await service.getReplies(ticketId, options);
-      writeSupportTicketResult(
-        runtime,
-        result,
-        commandInstance.optsWithGlobals<GlobalOptions>().json ?? false
-      );
-    }
+  const departmentCommand = command
+    .command('department')
+    .description('Discover support ticket departments.');
+  departmentCommand.helpCommand(
+    'help [command]',
+    'Show help for a support-ticket department command'
   );
+  departmentCommand.action(() => {
+    departmentCommand.outputHelp();
+  });
 
   addContextOptions(
-    command
-      .command('departments')
+    departmentCommand
+      .command('list')
       .description(
-        'List the support ticket departments and their ids (use the id with create --department).'
+        'List the support ticket departments and their ids (use the id with create --department-id).'
       )
   ).action(
     async (options: SupportTicketListOptions, commandInstance: Command) => {
@@ -233,12 +213,11 @@ function buildSupportTicketCreateCommand(
   service: SupportTicketService,
   runtime: CliRuntime
 ): Command {
-  const command = addContextOptions(
-    new Command('create').description('Open a new support ticket.')
-  )
+  const command = new Command('create')
+    .description('Open a new support ticket.')
     .requiredOption(
-      '--department <departmentId>',
-      `Numeric department id. Run ${formatMyAccountCommand('support-ticket departments')} to discover valid ids.`
+      '--department-id <departmentId>',
+      `Numeric department id. Run ${formatMyAccountCommand('support-ticket department list')} to discover valid ids.`
     )
     .requiredOption(
       '--subject <subject>',
@@ -249,7 +228,7 @@ function buildSupportTicketCreateCommand(
       'Ticket description (<= 6000 chars).'
     )
     .requiredOption(
-      '--ticket-category <category>',
+      '--category <category>',
       'One of: Cloud, Network, Billing, Sales.'
     )
     .option(
@@ -291,6 +270,7 @@ function buildSupportTicketCreateCommand(
       'Mark this ticket as a priority (chat) ticket.'
     )
     .option('--channel <channel>', 'Origin channel (defaults to Web).');
+  addContextOptions(command);
 
   command.action(
     async (options: SupportTicketCreateOptions, commandInstance: Command) => {
@@ -310,31 +290,71 @@ function buildSupportTicketReplyCommand(
   service: SupportTicketService,
   runtime: CliRuntime
 ): Command {
-  const command = addTicketTypeOptions(
-    addContextOptions(
-      new Command('reply')
-        .description('Post a reply on an existing support ticket.')
-        .argument('<ticketId>', 'Support ticket id.')
+  const command = new Command('reply').description(
+    'List and post replies on a support ticket.'
+  );
+  command.helpCommand(
+    'help [command]',
+    'Show help for a support-ticket reply command'
+  );
+  command.action(() => {
+    command.outputHelp();
+  });
+
+  addContextOptions(
+    addTicketTypeOptions(
+      command
+        .command('list <ticketId>')
+        .description(
+          'List the conversation threads (comments + replies) on a ticket.'
+        )
+        .option(
+          '--contact-email <email>',
+          'Contact person email to scope the request.'
+        )
+        .option(
+          '--contact-type <type>',
+          'Contact person type: Technical Lead, Billing, Manager, or Admin.'
+        )
     )
-      .requiredOption('--comment <comment>', 'Reply body (<= 250 chars).')
-      .option('--channel <channel>', 'Reply channel (e.g. Email, Web).')
-      .option(
-        '--attachment <path>',
-        'Attach a file (read from disk and base64-encoded). Repeat for multiple attachments.',
-        collectValues,
-        []
-      )
-      .option(
-        '--contact-email <email>',
-        'Contact person email scope for the reply.'
-      )
-      .option(
-        '--contact-type <type>',
-        'Contact person type: Technical Lead, Billing, Manager, or Admin.'
-      )
+  ).action(
+    async (
+      ticketId: string,
+      options: SupportTicketGetOptions,
+      commandInstance: Command
+    ) => {
+      const result = await service.getReplies(ticketId, options);
+      writeSupportTicketResult(
+        runtime,
+        result,
+        commandInstance.optsWithGlobals<GlobalOptions>().json ?? false
+      );
+    }
   );
 
-  command.action(
+  addContextOptions(
+    addTicketTypeOptions(
+      command
+        .command('create <ticketId>')
+        .description('Post a reply on an existing support ticket.')
+        .requiredOption('--comment <comment>', 'Reply body (<= 250 chars).')
+        .option('--channel <channel>', 'Reply channel (e.g. Email, Web).')
+        .option(
+          '--attachment <path>',
+          'Attach a file (read from disk and base64-encoded). Repeat for multiple attachments.',
+          collectValues,
+          []
+        )
+        .option(
+          '--contact-email <email>',
+          'Contact person email scope for the reply.'
+        )
+        .option(
+          '--contact-type <type>',
+          'Contact person type: Technical Lead, Billing, Manager, or Admin.'
+        )
+    )
+  ).action(
     async (
       ticketId: string,
       options: SupportTicketReplyOptions,
@@ -356,11 +376,9 @@ function buildSupportTicketCloseCommand(
   service: SupportTicketService,
   runtime: CliRuntime
 ): Command {
-  const command = addContextOptions(
-    new Command('close')
-      .description('Post a closing comment on a ticket and resolve it.')
-      .argument('<ticketId>', 'Support ticket id.')
-  )
+  const command = new Command('close')
+    .description('Post a closing comment on a ticket and resolve it.')
+    .argument('<ticketId>', 'Support ticket id.')
     .requiredOption('--comment <comment>', 'Closing comment (<= 250 chars).')
     .option(
       '--contact-email <email>',
@@ -370,6 +388,7 @@ function buildSupportTicketCloseCommand(
       '--contact-type <type>',
       'Contact person type: Technical Lead, Billing, Manager, or Admin.'
     );
+  addContextOptions(command);
 
   command.action(
     async (
@@ -393,11 +412,9 @@ function buildSupportTicketReopenCommand(
   service: SupportTicketService,
   runtime: CliRuntime
 ): Command {
-  const command = addContextOptions(
-    new Command('reopen')
-      .description('Reopen a closed ticket with a comment explaining why.')
-      .argument('<ticketId>', 'Support ticket id.')
-  )
+  const command = new Command('reopen')
+    .description('Reopen a closed ticket with a comment explaining why.')
+    .argument('<ticketId>', 'Support ticket id.')
     .requiredOption(
       '--comment <comment>',
       'Reason for reopening (<= 250 chars).'
@@ -410,6 +427,7 @@ function buildSupportTicketReopenCommand(
       '--contact-type <type>',
       'Contact person type: Technical Lead, Billing, Manager, or Admin.'
     );
+  addContextOptions(command);
 
   command.action(
     async (

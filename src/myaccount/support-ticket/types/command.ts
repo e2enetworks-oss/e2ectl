@@ -93,7 +93,7 @@ export interface SupportTicketGetCommandResult {
 }
 
 export interface SupportTicketDepartmentsCommandResult {
-  action: 'departments';
+  action: 'department-list';
   departments: SupportTicketDepartmentItem[];
 }
 
@@ -108,7 +108,7 @@ export interface SupportTicketCreateCommandResult {
 }
 
 export interface SupportTicketReplyCommandResult {
-  action: 'reply';
+  action: 'reply-create';
   message: string;
   ticket_id: number;
 }
@@ -144,7 +144,7 @@ export interface SupportTicketTimelineCommandResult {
 }
 
 export interface SupportTicketRepliesCommandResult {
-  action: 'get-replies';
+  action: 'reply-list';
   threads: SupportTicketThreadItem[];
   ticket_id: number;
   warnings: readonly string[];
