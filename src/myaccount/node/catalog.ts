@@ -270,7 +270,8 @@ function matchesGpuType(
 
 function summarizeGpu(plan: NodeCatalogPlan): NodeCatalogGpuSummary | null {
   const card = plan.gpu_card_details;
-  if (card === undefined || !('CARD_TYPE' in card)) {
+  // E2E may send null, nothing or {} for a CPU plan.
+  if (card === undefined || card === null || !('CARD_TYPE' in card)) {
     return null;
   }
 

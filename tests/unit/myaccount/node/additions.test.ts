@@ -327,9 +327,12 @@ describe('node create --wait', () => {
       .createNode({ ...CREATE, wait: true })
       .catch((caught: unknown) => caught);
 
+    // Exit 1, not the "safe to retry" 5: the node exists, and running create
+    // again would make a second one. The id is a detail so scripts can find it.
     expect(error).toMatchObject({
       code: 'NODE_WAIT_FAILED',
-      details: ['Reason: MyAccount API request timed out.']
+      details: ['Node ID: 101', 'Reason: MyAccount API request timed out.'],
+      exitCode: EXIT_CODES.general
     });
     expect((error as CliError).message).toContain('Node 101 was created');
   });
@@ -550,6 +553,16 @@ describe('node catalog GPU rows and filters', () => {
       memory_gb: 16,
       type: 'Nvidia-T4'
     });
+  });
+
+  it('treats a null GPU card as a plan without a GPU', () => {
+    const items = normalizeNodeCatalogPlanItems(
+      [plan({ gpu_card_details: null, name: 'CPU', plan: 'cpu' })],
+      'all',
+      {}
+    );
+
+    expect(items.map((item) => item.config.gpu)).toEqual([null]);
   });
 
   it('explains an empty result caused by the filters', () => {

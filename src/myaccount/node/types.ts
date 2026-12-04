@@ -125,7 +125,7 @@ export interface NodeCatalogPlan {
   bitninja_discount_percentage?: number;
   cpu_type?: string;
   currency?: string;
-  gpu_card_details?: NodeCatalogGpuCard | Record<string, never>;
+  gpu_card_details?: NodeCatalogGpuCard | Record<string, never> | null;
   image: string;
   is_blockstorage_attachable?: boolean;
   location?: string;

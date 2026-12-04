@@ -1139,7 +1139,8 @@ export class NodeService {
         'E2E did not return the new node, so the CLI cannot wait for it.',
         {
           code: 'NODE_WAIT_FAILED',
-          exitCode: EXIT_CODES.network,
+          // The create went through, so running it again makes a second node.
+          exitCode: EXIT_CODES.general,
           suggestion: `Run ${formatMyAccountCommand('node list')} to find the node and check its status.`
         }
       );
@@ -1157,6 +1158,7 @@ export class NodeService {
         `Node ${nodeId} is not running after ${minutes} minutes.`,
         {
           code: 'NODE_WAIT_TIMEOUT',
+          details: [`Node ID: ${nodeId}`],
           exitCode: EXIT_CODES.general,
           suggestion: `The node exists and is billed. Check it with ${formatMyAccountCommand(`node get ${nodeId}`)}, or delete it with ${formatMyAccountCommand(`node delete ${nodeId}`)}.`
         }
@@ -1283,6 +1285,7 @@ async function checkNodeReady(
       `Node ${nodeId} failed to start (status: ${node.status}).`,
       {
         code: 'NODE_CREATE_FAILED',
+        details: [`Node ID: ${nodeId}`],
         exitCode: EXIT_CODES.general,
         suggestion: `Delete it with ${formatMyAccountCommand(`node delete ${nodeId}`)} and create it again, or contact support if it keeps failing.`
       }
@@ -1302,10 +1305,17 @@ function toNodeWaitError(error: unknown, nodeId: number): CliError {
     {
       cause: error,
       code: 'NODE_WAIT_FAILED',
-      details: error instanceof Error ? [`Reason: ${error.message}`] : [],
-      // Keep the exit code of what went wrong, for example 3 for a revoked
-      // token; anything else counts as a network failure.
-      exitCode: error instanceof AppError ? error.exitCode : EXIT_CODES.network,
+      details: [
+        `Node ID: ${nodeId}`,
+        ...(error instanceof Error ? [`Reason: ${error.message}`] : [])
+      ],
+      // Keep 3 for a revoked token. Anything else exits 1, never the "safe
+      // to retry" 5: the node was created, so running create again makes a
+      // second one.
+      exitCode:
+        error instanceof AppError && error.exitCode === EXIT_CODES.auth
+          ? EXIT_CODES.auth
+          : EXIT_CODES.general,
       suggestion: `The node exists and is billed. Check it with ${formatMyAccountCommand(`node get ${nodeId}`)}.`
     }
   );
