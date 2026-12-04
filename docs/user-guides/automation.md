@@ -42,14 +42,21 @@ e2ectl --json tir image list
   fails instead and names the flag to add, for example `--force` for a delete.
 - Exit codes:
 
-| Code | Meaning                                                  | Retry?     |
-| ---- | -------------------------------------------------------- | ---------- |
-| 0    | Success                                                  | -          |
-| 1    | E2E refused the request (for example a bad id), or other | No         |
-| 2    | Usage: a missing or wrong flag or argument               | No, fix it |
-| 3    | The key or token was refused                             | No         |
-| 4    | Config: no profile, or no project chosen                 | No, set up |
-| 5    | Network: timeout, rate limit or server error             | Yes        |
+| Code | Meaning                                                                    | Retry?     |
+| ---- | -------------------------------------------------------------------------- | ---------- |
+| 0    | Success                                                                    | -          |
+| 1    | E2E refused the request (for example a bad id), or a change may have run   | No, check  |
+| 2    | Usage: a missing or wrong flag or argument                                 | No, fix it |
+| 3    | The key or token was refused                                               | No         |
+| 4    | Config: no profile, or no project chosen                                   | No, set up |
+| 5    | Network: a list, get or catalog call timed out, was rate limited or failed | Yes        |
+
+Only reads exit 5. A create, update or delete that times out or hits a server error may still have
+gone through, so it exits 1 and the next step says to check with the matching `list` or `get` command
+before running it again. The same goes for `myaccount node create --wait` when the wait fails: the
+node exists and is billed, and its id is in the error's `details` as `Node ID: <id>`.
+
+For TIR, a 403 means the key cannot use that account or project, so it exits 1, not 3.
 
 ## Recipe: Import A Profile Without Prompts
 

@@ -573,6 +573,8 @@ describe('HttpTransport', () => {
     });
   });
 
+  // A DELETE that hits a rate limit or server error may still have gone
+  // through, so it exits 1, not the "safe to retry" 5 a GET gets.
   it.each([
     [
       412,
@@ -595,10 +597,10 @@ describe('HttpTransport', () => {
       3,
       'No client found for API Key ****-key'
     ],
-    [429, 'Too Many Requests', { message: 'Slow down' }, 5, 'Slow down'],
-    [502, 'Bad Gateway', { message: 'Upstream down' }, 5, 'Upstream down']
+    [429, 'Too Many Requests', { message: 'Slow down' }, 1, 'Slow down'],
+    [502, 'Bad Gateway', { message: 'Upstream down' }, 1, 'Upstream down']
   ])(
-    'turns a %s reply into exit %s with a useful message',
+    'turns a %s reply to a DELETE into exit %s with a useful message',
     async (status, statusText, payload, exitCode, message) => {
       const transport = new HttpTransport(credentials, {
         apiName: 'MyAccount',
@@ -621,6 +623,109 @@ describe('HttpTransport', () => {
       expect(JSON.stringify(error)).not.toContain('api-key"');
     }
   );
+
+  it.each([
+    ['GET', 5],
+    ['POST', 1]
+  ] as const)(
+    'gives a %s that hits a server error exit %s',
+    async (method, exitCode) => {
+      const transport = new HttpTransport(credentials, {
+        apiName: 'MyAccount',
+        baseUrl: MYACCOUNT_BASE_URL,
+        projectContext,
+        fetchFn: () =>
+          Promise.resolve(
+            createFetchResponse(
+              { message: 'Upstream down' },
+              { ok: false, status: 503, statusText: 'Service Unavailable' }
+            )
+          )
+      });
+
+      const error = await transport
+        .request({ method, path: '/nodes/' })
+        .catch((caught: unknown) => caught);
+
+      expect(error).toMatchObject({ exitCode });
+    }
+  );
+
+  it('gives a POST that times out exit 1 and says to check before retrying', async () => {
+    const transport = new HttpTransport(credentials, {
+      apiName: 'MyAccount',
+      baseUrl: MYACCOUNT_BASE_URL,
+      projectContext,
+      fetchFn: () =>
+        Promise.reject(
+          Object.assign(new Error('aborted'), { name: 'AbortError' })
+        )
+    });
+
+    const error = await transport
+      .request({ method: 'POST', path: '/nodes/', body: {} })
+      .catch((caught: unknown) => caught);
+
+    expect(error).toMatchObject({
+      code: 'API_TIMEOUT',
+      exitCode: 1,
+      suggestion: expect.stringContaining('may have gone through')
+    });
+  });
+
+  it('treats a 403 as a refused account or project, not a refused key, when the platform says so', async () => {
+    const transport = new HttpTransport(credentials, {
+      apiName: 'TIR',
+      baseUrl: MYACCOUNT_BASE_URL,
+      forbiddenSuggestion: 'Check the TIR account and project.',
+      fetchFn: () =>
+        Promise.resolve(
+          createFetchResponse(
+            { message: 'Forbidden' },
+            { ok: false, status: 403, statusText: 'Forbidden' }
+          )
+        )
+    });
+
+    const error = await transport
+      .get('/teams/')
+      .catch((caught: unknown) => caught);
+
+    expect(error).toMatchObject({
+      exitCode: 1,
+      suggestion: 'Check the TIR account and project.'
+    });
+  });
+
+  it('hides the key and token in an unexpected 200 reply', async () => {
+    const transport = new HttpTransport(credentials, {
+      apiName: 'MyAccount',
+      baseUrl: MYACCOUNT_BASE_URL,
+      projectContext,
+      fetchFn: () =>
+        Promise.resolve(
+          createFetchResponse(undefined, {
+            ok: true,
+            status: 200,
+            statusText: 'OK',
+            json: () => Promise.reject(new SyntaxError('Unexpected token <')),
+            text: () =>
+              Promise.resolve(
+                `<html>key ${credentials.api_key} token ${credentials.auth_token}</html>`
+              )
+          })
+        )
+    });
+
+    const error = await transport
+      .get('/nodes/')
+      .catch((caught: unknown) => caught);
+
+    expect(error).toMatchObject({ code: 'INVALID_API_RESPONSE' });
+    const text = JSON.stringify(error);
+    expect(text).not.toContain(credentials.api_key);
+    expect(text).not.toContain(credentials.auth_token);
+  });
 
   it('hides secret keys in a response preview and keeps the HTTP status', async () => {
     const transport = new HttpTransport(credentials, {

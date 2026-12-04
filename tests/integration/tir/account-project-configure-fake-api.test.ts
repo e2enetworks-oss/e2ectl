@@ -202,7 +202,9 @@ describe('tir account, project and configure against a fake TIR API', () => {
         }
       );
 
-      expect(result.exitCode).toBe(3);
+      // A TIR 403 means the key cannot use that account or project, not a
+      // refused key, so it exits 1 rather than 3.
+      expect(result.exitCode).toBe(1);
       expect(result.stderr).toContain('TIR API request failed: User not found');
       expect(result.stderr).toContain(
         'Next step: Check the TIR account and project'

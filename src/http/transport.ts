@@ -37,7 +37,8 @@ export interface HttpTransportOptions extends ApiClientOptions {
   // platform can never send requests to another platform's API by mistake.
   baseUrl: string;
   // Next step shown when the API answers 403. Defaults to checking the
-  // key and token.
+  // key and token. When set, a 403 means the key cannot use that account or
+  // project (exit 1), not that the key or token was refused (exit 3).
   forbiddenSuggestion?: string;
   // When set, every request sends the credentials' project_id and location
   // unless the call passes includeProjectContext: false.
@@ -190,6 +191,7 @@ export class HttpTransport implements ApiTransport {
     const parsedResponse: FallbackApiErrorInput = {
       apiName: this.apiName,
       forbiddenSuggestion: this.forbiddenSuggestion,
+      method: options.method,
       path: options.path,
       payload,
       request_url: sanitizeUrl(requestUrl),
@@ -220,9 +222,11 @@ export class HttpTransport implements ApiTransport {
         {
           code: 'INVALID_API_RESPONSE',
           details: buildInvalidResponseDetails(parsedResponse),
-          exitCode: EXIT_CODES.network,
-          suggestion:
+          exitCode: retryExitCode(options.method),
+          suggestion: retrySuggestion(
+            options.method,
             'Retry the command and inspect the API response if the issue persists.'
+          )
         }
       );
     }
@@ -252,9 +256,11 @@ export class HttpTransport implements ApiTransport {
         new AppError(`The ${this.apiName} API request timed out.`, {
           code: 'API_TIMEOUT',
           details: [`Timed out after ${this.timeoutMs}ms`, location],
-          exitCode: EXIT_CODES.network,
-          suggestion:
+          exitCode: retryExitCode(method),
+          suggestion: retrySuggestion(
+            method,
             'E2E did not answer in time. Retry the command; if it keeps timing out, check your network or try again later.'
+          )
         })
       );
     }
@@ -268,9 +274,11 @@ export class HttpTransport implements ApiTransport {
             code: 'API_NETWORK_ERROR',
             cause: error,
             details: [`Reason: ${error.message}`, location],
-            exitCode: EXIT_CODES.network,
-            suggestion:
+            exitCode: retryExitCode(method),
+            suggestion: retrySuggestion(
+              method,
               'Check network access and API availability, then retry the command.'
+            )
           }
         )
       );
@@ -383,6 +391,7 @@ interface ParsedResponseBody {
 interface FallbackApiErrorInput extends ParsedResponseBody {
   apiName: string;
   forbiddenSuggestion: string | undefined;
+  method: HttpMethod;
   path: string;
   request_url: string;
   response: FetchLikeResponse;
@@ -445,7 +454,7 @@ function parseCustomSuccessResponse<TResponse>(
   } catch (error: unknown) {
     const details = buildInvalidResponseDetails(input);
     if (error instanceof Error) {
-      details.push(`Reason: ${error.message}`);
+      details.push(hideSecrets(`Reason: ${error.message}`, input.secrets));
     }
 
     throw new AppError(
@@ -453,9 +462,11 @@ function parseCustomSuccessResponse<TResponse>(
       {
         code: 'INVALID_API_RESPONSE',
         details,
-        exitCode: EXIT_CODES.network,
-        suggestion:
+        exitCode: retryExitCode(input.method),
+        suggestion: retrySuggestion(
+          input.method,
           'Retry the command and inspect the API response if the issue persists.'
+        )
       }
     );
   }
@@ -495,11 +506,11 @@ function buildFallbackApiError(
   return new AppError(`${input.apiName} API request failed: ${message}`, {
     code: 'API_REQUEST_FAILED',
     details,
-    exitCode: chooseFailureExitCode(response.status, message),
+    exitCode: chooseFailureExitCode(input, message),
     httpStatus: response.status,
-    suggestion: chooseFailureSuggestion(
-      response.status,
-      input.forbiddenSuggestion
+    suggestion: retrySuggestionFor(
+      input,
+      chooseFailureSuggestion(response.status, input.forbiddenSuggestion)
     )
   });
 }
@@ -507,16 +518,54 @@ function buildFallbackApiError(
 // 3 for a key or token E2E refuses (it answers an unknown key with 404),
 // 5 for failures worth retrying (timeouts, rate limits, server errors), and
 // 1 for anything else E2E refused, such as a bad id: retrying will not help.
-function chooseFailureExitCode(status: number, message: string): ExitCode {
-  if (status === 401 || status === 403 || /no client found/i.test(message)) {
+// A platform that sets forbiddenSuggestion answers 403 for an account or
+// project the key cannot use, so that 403 is 1, not 3.
+function chooseFailureExitCode(
+  input: FallbackApiErrorInput,
+  message: string
+): ExitCode {
+  const { status } = input.response;
+  const forbiddenMeansAuth =
+    status === 403 && input.forbiddenSuggestion === undefined;
+  if (
+    status === 401 ||
+    forbiddenMeansAuth ||
+    /no client found/i.test(message)
+  ) {
     return EXIT_CODES.auth;
   }
 
-  if (status === 408 || status === 429 || status >= 500) {
-    return EXIT_CODES.network;
+  if (isRetryableStatus(status)) {
+    return retryExitCode(input.method);
   }
 
   return EXIT_CODES.general;
+}
+
+function isRetryableStatus(status: number): boolean {
+  return status === 408 || status === 429 || status >= 500;
+}
+
+// Only a failed GET is safe to run again (exit 5). A create, update or
+// delete that timed out or hit a server error may still have gone through,
+// so it exits 1 and the next step says to check first.
+function retryExitCode(method: HttpMethod): ExitCode {
+  return method === 'GET' ? EXIT_CODES.network : EXIT_CODES.general;
+}
+
+function retrySuggestionFor(
+  input: FallbackApiErrorInput,
+  suggestion: string
+): string {
+  return isRetryableStatus(input.response.status)
+    ? retrySuggestion(input.method, suggestion)
+    : suggestion;
+}
+
+function retrySuggestion(method: HttpMethod, getSuggestion: string): string {
+  return method === 'GET'
+    ? getSuggestion
+    : 'The change may have gone through. Check with the matching list or get command before running it again.';
 }
 
 // The API's message, unless it only repeats the HTTP status text and a
@@ -574,7 +623,7 @@ function buildInvalidResponseDetails(input: FallbackApiErrorInput): string[] {
     details.push(`Response preview: ${input.preview}`);
   }
 
-  return details;
+  return details.map((line) => hideSecrets(line, input.secrets));
 }
 
 function extractFallbackApiMessage(payload: unknown): string | undefined {
