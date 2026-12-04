@@ -10,6 +10,7 @@ import type {
   LoadBalancerBackendServerAddCommandResult,
   LoadBalancerBackendServerDeleteCommandResult,
   LoadBalancerCommittedPlan,
+  LoadBalancerCommittedStatus,
   LoadBalancerContextPayload,
   LoadBalancerCreateCommandResult,
   LoadBalancerCommandResult,
@@ -415,7 +416,9 @@ function normalizeLoadBalancerCreateJson(
     billing: {
       committed_plan_id: result.billing.committed_plan_id,
       committed_plan_name: result.billing.committed_plan_name,
-      post_commit_behavior: result.billing.post_commit_behavior,
+      post_commit_behavior: toCliPostCommitBehavior(
+        result.billing.post_commit_behavior
+      ),
       type: result.billing.type
     },
     requested: {
@@ -818,4 +821,16 @@ function formatFieldTable(rows: Array<[string, string]>): string {
   }
 
   return table.toString();
+}
+
+// --json uses the flag's spelling (auto-renew, hourly), like node, volume
+// and vpc, not the API's (auto_renew, hourly_billing).
+function toCliPostCommitBehavior(
+  status: LoadBalancerCommittedStatus | null
+): 'auto-renew' | 'hourly' | null {
+  if (status === null) {
+    return null;
+  }
+
+  return status === 'hourly_billing' ? 'hourly' : 'auto-renew';
 }

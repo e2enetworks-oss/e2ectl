@@ -550,7 +550,7 @@ describe('lb create against a fake MyAccount API', () => {
           billing: {
             committed_plan_id: 901,
             committed_plan_name: '90 Days',
-            post_commit_behavior: 'hourly_billing',
+            post_commit_behavior: 'hourly',
             type: 'committed'
           },
           requested: {
