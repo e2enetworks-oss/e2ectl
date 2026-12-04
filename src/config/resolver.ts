@@ -47,15 +47,17 @@ export interface CredentialResolutionStore {
   read(): Promise<ConfigFile>;
 }
 
-// The profile a command works with. `chosenByFlag` is true when --profile or
-// E2E_PROFILE named it: that is an explicit choice, so the profile's key and
-// token then beat the key and token environment variables.
+// The profile a command works with. `chosenByFlag` is true only when the
+// --profile flag named it: then the profile's key and token beat
+// E2E_API_KEY and E2E_AUTH_TOKEN. A profile named by E2E_PROFILE ranks like
+// the saved default, after those variables (as AWS_PROFILE does).
 interface SelectedProfile {
   alias: string | undefined;
   chosenByFlag: boolean;
   profile: ProfileConfig | undefined;
-  // A saved default alias whose profile no longer exists.
-  staleDefault: string | undefined;
+  // A profile named by E2E_PROFILE or the saved default that does not exist.
+  // It is only an error when flags and the environment cannot stand in for it.
+  missing: { name: string; source: 'default' | 'env' } | undefined;
 }
 
 interface ResolvedAuth {
@@ -72,7 +74,12 @@ export function resolveCredentials(
   const context = resolveMyAccountContext(options, selection, env);
   const missingContext = getMissingFields(REQUIRED_CONTEXT_FIELDS, context);
 
-  assertDefaultProfileUsable(options, selection, auth.missing, missingContext);
+  assertMissingProfileUnneeded(
+    options,
+    selection,
+    auth.missing,
+    missingContext
+  );
   assertAuthResolved(options, selection, auth, 'MyAccount');
   if (missingContext.length > 0) {
     throwMissingContextError(options, selection.alias, missingContext);
@@ -101,7 +108,7 @@ export function resolveAccountCredentials(
   const auth = resolveAuth(selection, env);
   const context = resolveMyAccountContext(options, selection, env);
 
-  assertDefaultProfileUsable(options, selection, auth.missing, []);
+  assertMissingProfileUnneeded(options, selection, auth.missing, []);
   assertAuthResolved(options, selection, auth, 'MyAccount');
   if (context.project_id !== undefined && context.location !== undefined) {
     validateResolvedContext(context.project_id, context.location);
@@ -125,7 +132,7 @@ export function resolveTirCredentials(
   const selection = selectProfile(options);
   const auth = resolveAuth(selection, env);
 
-  assertDefaultProfileUsable(options, selection, auth.missing, []);
+  assertMissingProfileUnneeded(options, selection, auth.missing, []);
   assertAuthResolved(options, selection, auth, 'TIR');
 
   const context = resolveTirContext(options, selection, env);
@@ -180,7 +187,7 @@ export async function resolveStoredTirCredentials(
 
 // The profile the user named: --profile as given, else E2E_PROFILE (a blank
 // one counts as unset). Undefined means "use the saved default profile".
-// configure uses this too.
+// configure uses it to pick the profile it saves into.
 export function chosenProfileName(
   flag: string | undefined,
   env: NodeJS.ProcessEnv
@@ -189,35 +196,30 @@ export function chosenProfileName(
 }
 
 function selectProfile(options: ResolveCredentialsOptions): SelectedProfile {
-  const chosen = chosenProfileName(options.profile, options.env ?? process.env);
-  if (chosen !== undefined) {
+  if (options.profile !== undefined) {
     return {
-      alias: chosen,
+      alias: options.profile,
       chosenByFlag: true,
-      profile: requireProfile(options, chosen),
-      staleDefault: undefined
+      profile: requireProfile(options, options.profile),
+      missing: undefined
     };
   }
 
-  const defaultAlias = options.config.default;
-  const defaultProfile =
-    defaultAlias === undefined
-      ? undefined
-      : findProfile(options.config, defaultAlias);
-  if (defaultProfile === undefined) {
-    return {
-      alias: undefined,
-      chosenByFlag: false,
-      profile: undefined,
-      staleDefault: defaultAlias
-    };
-  }
+  const envName = pickValue({
+    env: (options.env ?? process.env)[PROFILE_ENV_VAR]
+  })?.value;
+  const name = envName ?? options.config.default;
+  const profile =
+    name === undefined ? undefined : findProfile(options.config, name);
 
   return {
-    alias: defaultAlias,
+    alias: profile === undefined ? undefined : name,
     chosenByFlag: false,
-    profile: defaultProfile,
-    staleDefault: undefined
+    profile,
+    missing:
+      name === undefined || profile !== undefined
+        ? undefined
+        : { name, source: envName === undefined ? 'default' : 'env' }
   };
 }
 
@@ -241,9 +243,10 @@ function resolveAuth(
   return { missing: getMissingFields(REQUIRED_AUTH_FIELDS, values), values };
 }
 
-// The key and token in the shared value order. A profile named with
-// --profile or E2E_PROFILE counts as a flag, so it beats E2E_API_KEY and E2E_AUTH_TOKEN; the default
-// profile comes after them. e2ectl configure uses this too.
+// The key and token in the shared value order. A profile named with the
+// --profile flag counts as a flag, so it beats E2E_API_KEY and
+// E2E_AUTH_TOKEN; an E2E_PROFILE or default profile comes after them.
+// e2ectl configure uses this too.
 export function pickKeyAndToken(
   profile: ProfileConfig | undefined,
   chosenByFlag: boolean,
@@ -380,6 +383,13 @@ function requireProfile(
     return profile;
   }
 
+  throwProfileNotFound(options, alias);
+}
+
+function throwProfileNotFound(
+  options: ResolveCredentialsOptions,
+  alias: string
+): never {
   const details = [`Unknown profile: ${alias}`];
   if (options.configPath !== undefined) {
     details.push(`Config path: ${options.configPath}`);
@@ -393,22 +403,27 @@ function requireProfile(
   });
 }
 
-// A saved default profile name that points at a missing profile is only an error
-// when the environment and flags cannot fill in what the profile would have.
-function assertDefaultProfileUsable(
+// An E2E_PROFILE or saved default name that points at a missing profile is
+// only an error when the environment and flags cannot fill in what the
+// profile would have.
+function assertMissingProfileUnneeded(
   options: ResolveCredentialsOptions,
   selection: SelectedProfile,
   missingAuthFields: AuthField[],
   missingContextFields: ContextField[]
 ): void {
+  const missing = selection.missing;
   if (
-    selection.staleDefault === undefined ||
+    missing === undefined ||
     (missingAuthFields.length === 0 && missingContextFields.length === 0)
   ) {
     return;
   }
+  if (missing.source === 'env') {
+    throwProfileNotFound(options, missing.name);
+  }
 
-  const details = [`Unknown saved default profile: ${selection.staleDefault}`];
+  const details = [`Unknown saved default profile: ${missing.name}`];
 
   if (missingAuthFields.length > 0) {
     details.push(
@@ -433,15 +448,12 @@ function assertDefaultProfileUsable(
     details.push(`Config path: ${options.configPath}`);
   }
 
-  throw new CliError(
-    `Default profile "${selection.staleDefault}" is invalid.`,
-    {
-      code: 'INVALID_DEFAULT_PROFILE',
-      details,
-      exitCode: EXIT_CODES.config,
-      suggestion: `Save it again with \`${formatCliCommand('configure')}\`, or pick another profile with --profile or E2E_PROFILE.`
-    }
-  );
+  throw new CliError(`Default profile "${missing.name}" is invalid.`, {
+    code: 'INVALID_DEFAULT_PROFILE',
+    details,
+    exitCode: EXIT_CODES.config,
+    suggestion: `Save it again with \`${formatCliCommand('configure')}\`, or pick another profile with --profile or E2E_PROFILE.`
+  });
 }
 
 function assertAuthResolved(

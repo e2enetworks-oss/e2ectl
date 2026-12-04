@@ -81,8 +81,8 @@ export interface PlatformSetupTerminal {
 }
 
 // Builds the platform's steps with the key later commands use: the --profile
-// (or E2E_PROFILE) profile, otherwise E2E_API_KEY/E2E_AUTH_TOKEN, otherwise the default
-// profile.
+// profile, otherwise E2E_API_KEY/E2E_AUTH_TOKEN, otherwise the E2E_PROFILE or
+// default profile.
 export type CreateSetupSteps = (keySource: {
   profile?: string;
 }) => Promise<PlatformSetupSteps>;
@@ -163,8 +163,10 @@ export async function configurePlatform(
 ): Promise<PlatformConfigureOutcome> {
   const chosen = chosenProfileName(request.profile, process.env);
   const { alias, profile } = await findSetupProfile(terminal.store, chosen);
+  // Only the --profile flag is passed on: the resolver reads E2E_PROFILE
+  // itself and ranks it after E2E_API_KEY and E2E_AUTH_TOKEN.
   const steps = await createSteps(
-    chosen === undefined ? {} : { profile: chosen }
+    request.profile === undefined ? {} : { profile: request.profile }
   );
   const run: SetupRun = {
     canPrompt: request.canPrompt,

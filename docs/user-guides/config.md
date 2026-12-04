@@ -66,21 +66,27 @@ then the saved profile. The first one that is set wins.
 | Value                          | Flag                                                           | Environment variable                                           | Saved profile                                  |
 | ------------------------------ | -------------------------------------------------------------- | -------------------------------------------------------------- | ---------------------------------------------- |
 | Profile                        | `--profile`                                                    | `E2E_PROFILE`                                                  | the default profile                            |
-| API key and token              | `--profile` (the profile it names)                             | `E2E_API_KEY`, `E2E_AUTH_TOKEN`                                | the default profile                            |
+| API key and token              | `--profile` (the profile it names)                             | `E2E_API_KEY`, `E2E_AUTH_TOKEN`                                | the `E2E_PROFILE` profile, else the default    |
 | MyAccount project              | `--project-id`                                                 | `E2E_MYACCOUNT_PROJECT_ID`                                     | `myaccount.project_id` on the profile          |
 | MyAccount location             | `--location`                                                   | `E2E_MYACCOUNT_LOCATION`                                       | `myaccount.location` on the profile            |
 | TIR account, project, location | `--account-id`, `--project-id`, `--location` on `tir` commands | `E2E_TIR_ACCOUNT_ID`, `E2E_TIR_PROJECT_ID`, `E2E_TIR_LOCATION` | saved by `tir configure` (see [TIR](./tir.md)) |
 
-Two things follow from this:
+A few things follow from this:
 
-- `--profile prod` (or `E2E_PROFILE=prod`) uses the `prod` key and token even when
-  `E2E_API_KEY` and `E2E_AUTH_TOKEN` are set: naming a profile is an explicit choice. Without
-  `--profile` or `E2E_PROFILE`, those environment variables win over the default profile.
-- `--profile` beats `E2E_PROFILE`. A blank `E2E_PROFILE` counts as unset; one that names a
-  missing profile is an error.
-- `--profile` and `E2E_PROFILE` only choose the key and token. If `E2E_MYACCOUNT_PROJECT_ID`
-  or `E2E_MYACCOUNT_LOCATION` is set, it still wins over the project and location saved on that
-  profile. Unset them, or pass `--project-id` and `--location`, when you switch profiles.
+- Only the `--profile` flag beats `E2E_API_KEY` and `E2E_AUTH_TOKEN`: `--profile prod` uses the
+  `prod` key and token even when those variables are set. A profile picked with `E2E_PROFILE`
+  ranks like the saved default, so the variables win over its key and token (as
+  `AWS_ACCESS_KEY_ID` beats `AWS_PROFILE`).
+- `--profile` beats `E2E_PROFILE`, and `E2E_PROFILE` beats the saved default. A blank
+  `E2E_PROFILE` counts as unset. One that names a missing profile is ignored while the
+  environment and flags supply every value the command needs (like a saved default that no
+  longer exists); otherwise it fails with `PROFILE_NOT_FOUND`. `--profile` naming a missing
+  profile always fails.
+- The chosen profile still supplies its saved project and location, but
+  `E2E_MYACCOUNT_PROJECT_ID` or `E2E_MYACCOUNT_LOCATION`, when set, wins over them. Unset them,
+  or pass `--project-id` and `--location`, when you switch profiles.
+- `configure`, `myaccount configure` and `tir configure` save into the `--profile` profile, else
+  the `E2E_PROFILE` profile, else the default.
 
 Account-scoped `project` commands use the same key and token, but they do not need a project or
 location.

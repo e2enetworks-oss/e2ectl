@@ -154,7 +154,7 @@ describe('key and token order', () => {
     });
   });
 
-  it('uses the E2E_PROFILE profile, and its key and token beat the environment', () => {
+  it('uses the E2E_PROFILE profile, but the environment key and token beat it', () => {
     const result = resolveCredentials({
       config: twoProfileConfig(),
       env: { ...env, E2E_PROFILE: 'work' }
@@ -162,9 +162,32 @@ describe('key and token order', () => {
 
     expect(result).toMatchObject({
       profile: 'work',
+      api_key: 'key-env',
+      auth_token: 'token-env',
+      project_id: '400'
+    });
+  });
+
+  it('uses the E2E_PROFILE profile key and token when the environment has none', () => {
+    const result = resolveCredentials({
+      config: twoProfileConfig(),
+      env: { E2E_PROFILE: 'work' }
+    });
+
+    expect(result).toMatchObject({
+      profile: 'work',
       api_key: 'key-work',
       auth_token: 'token-work'
     });
+  });
+
+  it('lets the project environment variable beat the E2E_PROFILE profile', () => {
+    const result = resolveCredentials({
+      config: twoProfileConfig(),
+      env: { E2E_PROFILE: 'work', E2E_MYACCOUNT_PROJECT_ID: '201' }
+    });
+
+    expect(result.project_id).toBe('201');
   });
 
   it('lets --profile beat E2E_PROFILE', () => {
@@ -186,11 +209,58 @@ describe('key and token order', () => {
     expect(result.profile).toBe('home');
   });
 
-  it('fails when E2E_PROFILE names a profile that does not exist', () => {
+  it('ignores an E2E_PROFILE that does not exist when the environment has every value', () => {
+    const result = resolveCredentials({
+      config: twoProfileConfig(),
+      env: {
+        ...env,
+        E2E_PROFILE: 'missing',
+        E2E_MYACCOUNT_PROJECT_ID: '201',
+        E2E_MYACCOUNT_LOCATION: 'Chennai'
+      }
+    });
+
+    expect(result).toMatchObject({
+      api_key: 'key-env',
+      auth_token: 'token-env',
+      project_id: '201'
+    });
+    expect(result.profile).toBeUndefined();
+  });
+
+  it('ignores an E2E_PROFILE that does not exist for TIR when the environment has the key and token', () => {
+    const result = resolveTirCredentials(
+      {
+        config: twoProfileConfig(),
+        env: { ...env, E2E_PROFILE: 'missing' }
+      },
+      'auth'
+    );
+
+    expect(result.api_key).toBe('key-env');
+  });
+
+  it('fails when E2E_PROFILE names a missing profile that is needed', () => {
     const error = captureCliError(() =>
       resolveCredentials({
         config: twoProfileConfig(),
         env: { ...env, E2E_PROFILE: 'missing' }
+      })
+    );
+
+    expect(error.code).toBe('PROFILE_NOT_FOUND');
+  });
+
+  it('fails when --profile names a profile that does not exist, even with the environment set', () => {
+    const error = captureCliError(() =>
+      resolveCredentials({
+        profile: 'missing',
+        config: twoProfileConfig(),
+        env: {
+          ...env,
+          E2E_MYACCOUNT_PROJECT_ID: '201',
+          E2E_MYACCOUNT_LOCATION: 'Chennai'
+        }
       })
     );
 

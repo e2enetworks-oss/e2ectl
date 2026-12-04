@@ -169,9 +169,9 @@ function renderConfigureResult(
 
 // Key and token: in a terminal they are asked for (hidden); otherwise they
 // come from E2E_API_KEY and E2E_AUTH_TOKEN or the saved profile, in the
-// same order as every command (a profile named with --profile or
-// E2E_PROFILE beats the environment). They are never taken as flags, so they stay out of shell
-// history. The token is checked against the API before anything is saved.
+// same order as every command (a profile named with --profile beats the
+// environment; an E2E_PROFILE or default profile does not). They are never
+// taken as flags, so they stay out of shell history. The token is checked against the API before anything is saved.
 async function saveKeyAndToken(
   runtime: CliRuntime,
   requestedAlias: string | undefined,
@@ -185,7 +185,7 @@ async function saveKeyAndToken(
   const saved = findProfile(config, alias);
   const fallback = pickKeyAndToken(
     saved,
-    chosenAlias !== undefined,
+    requestedAlias !== undefined,
     process.env
   );
   const apiKey = await readSecret(runtime, canPrompt, 'API key', {

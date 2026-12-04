@@ -318,7 +318,7 @@ describe('e2ectl configure without a terminal', () => {
     expect(unnamed.config.profiles.work?.api_key).toBe('env-key');
   });
 
-  it('saves into the E2E_PROFILE profile and keeps its key over the environment', async () => {
+  it('saves into the E2E_PROFILE profile, taking the environment key over its saved one', async () => {
     vi.stubEnv('E2E_PROFILE', 'work');
 
     const { config } = await configure(
@@ -332,7 +332,7 @@ describe('e2ectl configure without a terminal', () => {
       { savedProfile: true }
     );
 
-    expect(config.profiles.work?.api_key).toBe('saved-key');
+    expect(config.profiles.work?.api_key).toBe('env-key');
     expect(config.profiles.work?.myaccount?.project_id).toBe('46');
   });
 
