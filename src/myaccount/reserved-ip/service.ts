@@ -7,7 +7,12 @@ import {
 } from '../../config/index.js';
 import { formatMyAccountCommand } from '../api.js';
 import { CliError, EXIT_CODES } from '../../core/errors.js';
+import { normalizeRequiredNumericId } from '../../core/normalize.js';
 import { pollUntilFound } from '../../core/waiter.js';
+import {
+  resolveReservableLoadBalancerIp,
+  type LoadBalancerClient
+} from '../load-balancer/index.js';
 import type { NodeClient, NodeDetails } from '../node/index.js';
 import type { ReservedIpClient } from './client.js';
 import type {
@@ -31,6 +36,11 @@ export interface ReservedIpNodeTargetOptions extends ReservedIpContextOptions {
 }
 
 export type ReservedIpNodeActionOptions = ReservedIpNodeTargetOptions;
+
+export interface ReservedIpReserveOptions extends ReservedIpContextOptions {
+  lbId?: string;
+  nodeId?: string;
+}
 
 export interface ReservedIpAttachmentNodeItem {
   id: number | null;
@@ -98,12 +108,22 @@ export interface ReservedIpReserveNodeCommandResult {
   status: string | null;
 }
 
+export interface ReservedIpReserveLoadBalancerCommandResult {
+  action: 'reserve-lb';
+  ip_address: string;
+  lb_id: number;
+  lb_name: string;
+  message: string;
+  status: string | null;
+}
+
 export type ReservedIpCommandResult =
   | ReservedIpCreateCommandResult
   | ReservedIpDeleteCommandResult
   | ReservedIpGetCommandResult
   | ReservedIpListCommandResult
   | ReservedIpNodeActionCommandResult
+  | ReservedIpReserveLoadBalancerCommandResult
   | ReservedIpReserveNodeCommandResult;
 
 interface ReservedIpStore {
@@ -113,6 +133,9 @@ interface ReservedIpStore {
 
 export interface ReservedIpServiceDependencies {
   confirm(message: string): Promise<boolean>;
+  createLoadBalancerClient(
+    credentials: ResolvedCredentials
+  ): LoadBalancerClient;
   createNodeClient(credentials: ResolvedCredentials): NodeClient;
   createReservedIpClient(credentials: ResolvedCredentials): ReservedIpClient;
   isInteractive: boolean;
@@ -249,10 +272,65 @@ export class ReservedIpService {
     );
   }
 
+  // `reserved-ip reserve` takes exactly one of --node-id or --lb-id.
+  async reservePublicIp(
+    options: ReservedIpReserveOptions
+  ): Promise<
+    | ReservedIpReserveLoadBalancerCommandResult
+    | ReservedIpReserveNodeCommandResult
+  > {
+    const { lbId, nodeId } = options;
+
+    if (nodeId !== undefined && lbId === undefined) {
+      return await this.reserveNodePublicIp({ ...options, nodeId });
+    }
+
+    if (lbId !== undefined && nodeId === undefined) {
+      return await this.reserveLoadBalancerPublicIp(lbId, options);
+    }
+
+    throw new CliError('Pass exactly one of --node-id or --lb-id.', {
+      code: 'INVALID_INPUT_COMBINATION',
+      exitCode: EXIT_CODES.usage,
+      suggestion: `Run ${formatMyAccountCommand('reserved-ip reserve --node-id <node-id>')} for a node, or ${formatMyAccountCommand('reserved-ip reserve --lb-id <lb-id>')} for an external load balancer.`
+    });
+  }
+
+  async reserveLoadBalancerPublicIp(
+    lbId: string,
+    options: ReservedIpContextOptions
+  ): Promise<ReservedIpReserveLoadBalancerCommandResult> {
+    const normalizedLbId = normalizeRequiredNumericId(
+      lbId,
+      'Load balancer ID',
+      '--lb-id'
+    );
+    const credentials = await this.resolveContext(options);
+    const lb = await this.dependencies
+      .createLoadBalancerClient(credentials)
+      .getLoadBalancer(String(normalizedLbId));
+    const { publicIp, vmId } = resolveReservableLoadBalancerIp(
+      lb,
+      String(normalizedLbId)
+    );
+    const result = await this.dependencies
+      .createReservedIpClient(credentials)
+      .reserveNodePublicIp(publicIp, { type: 'live-reserve', vm_id: vmId });
+
+    return {
+      action: 'reserve-lb',
+      ip_address: result.ip_address,
+      lb_id: normalizedLbId,
+      lb_name: lb.appliance_name,
+      message: result.message,
+      status: result.status
+    };
+  }
+
   async reserveNodePublicIp(
     options: ReservedIpNodeTargetOptions
   ): Promise<ReservedIpReserveNodeCommandResult> {
-    const normalizedNodeId = assertNodeId(options.nodeId, '<nodeId>');
+    const normalizedNodeId = assertNodeId(options.nodeId);
     const credentials = await this.resolveContext(options);
     const reservedIpClient =
       this.dependencies.createReservedIpClient(credentials);

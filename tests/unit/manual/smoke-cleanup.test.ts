@@ -26,7 +26,7 @@ describe('manual smoke cleanup orchestration', () => {
 
     expect(result.hadFailures).toBe(false);
     expect(events).toEqual([
-      'cli:myaccount reserved-ip detach node 203.0.113.20 --node-id 101',
+      'cli:myaccount reserved-ip detach 203.0.113.20 --node-id 101',
       'cli:myaccount node volume detach 101 --volume-id 8801',
       'cli:myaccount node vpc detach 101 --vpc-id 23082',
       'cli:myaccount node delete 101 --force',

@@ -96,7 +96,7 @@ function baseCreateArgs(overrides: string[] = []) {
 }
 
 describe('lb create against a fake MyAccount API', () => {
-  it('fails before network when --reserve-ip is combined with --lb-type internal', async () => {
+  it('fails before network when --reserved-ip is combined with --lb-type internal', async () => {
     const result = await runBuiltCli([
       'myaccount',
       'lb',
@@ -111,7 +111,7 @@ describe('lb create against a fake MyAccount API', () => {
       'internal',
       '--vpc-id',
       '12345',
-      '--reserve-ip',
+      '--reserved-ip',
       '1.2.3.4',
       '--backend-group-name',
       'web',
@@ -122,7 +122,7 @@ describe('lb create against a fake MyAccount API', () => {
     expect(result.exitCode).toBe(2);
     expect(result.stdout).toBe('');
     expect(result.stderr).toContain(
-      '--reserve-ip cannot be used with --lb-type internal.'
+      '--reserved-ip cannot be used with --lb-type internal.'
     );
   });
 
@@ -412,7 +412,7 @@ describe('lb create against a fake MyAccount API', () => {
           'web',
           '--backend-group-server',
           's1:10.0.0.1:8080',
-          '--reserve-ip',
+          '--reserved-ip',
           '9.9.9.9'
         ],
         {
@@ -509,10 +509,12 @@ describe('lb create against a fake MyAccount API', () => {
           '80',
           '--vpc-id',
           '12345',
-          '--committed-plan',
-          '90 Days',
+          '--billing-type',
+          'committed',
+          '--committed-plan-id',
+          '901',
           '--post-commit-behavior',
-          'hourly-billing',
+          'hourly',
           '--backend-group-name',
           'web',
           '--backend-group-server',
@@ -722,105 +724,6 @@ describe('lb create against a fake MyAccount API', () => {
     }
   });
 
-  it('fails when both --committed-plan and --committed-plan-id are specified', async () => {
-    const server = await startTestHttpServer({
-      'POST /myaccount/api/v1/appliances/load-balancers/': () => ({
-        body: buildCreateResponse()
-      })
-    });
-    const tempHome = await createTempHome();
-
-    try {
-      await seedDefaultProfile(tempHome);
-
-      const result = await runBuiltCli(
-        [
-          'myaccount',
-          'lb',
-          'create',
-          '--name',
-          'test',
-          '--plan',
-          'LB-2',
-          '--frontend-protocol',
-          'HTTP',
-          '--port',
-          '80',
-          '--backend-group-name',
-          'web',
-          '--backend-group-server',
-          's1:10.0.0.1:8080',
-          '--committed-plan',
-          '90 Days',
-          '--committed-plan-id',
-          '901'
-        ],
-        {
-          env: {
-            HOME: tempHome.path,
-            [MYACCOUNT_BASE_URL_ENV_VAR]: `${server.baseUrl}/myaccount/api/v1`
-          }
-        }
-      );
-
-      expect(result.exitCode).not.toBe(0);
-      expect(result.stderr).toContain('Choose either');
-    } finally {
-      await server.close();
-      await tempHome.cleanup();
-    }
-  });
-
-  it('fails when --post-commit-behavior is specified without a committed plan', async () => {
-    const server = await startTestHttpServer({
-      'GET /myaccount/api/v1/appliance-type/': () => ({
-        body: buildPlansResponse()
-      }),
-      'POST /myaccount/api/v1/appliances/load-balancers/': () => ({
-        body: buildCreateResponse()
-      })
-    });
-    const tempHome = await createTempHome();
-
-    try {
-      await seedDefaultProfile(tempHome);
-
-      const result = await runBuiltCli(
-        [
-          'myaccount',
-          'lb',
-          'create',
-          '--name',
-          'test',
-          '--plan',
-          'LB-2',
-          '--frontend-protocol',
-          'HTTP',
-          '--port',
-          '80',
-          '--backend-group-name',
-          'web',
-          '--backend-group-server',
-          's1:10.0.0.1:8080',
-          '--post-commit-behavior',
-          'auto-renew'
-        ],
-        {
-          env: {
-            HOME: tempHome.path,
-            [MYACCOUNT_BASE_URL_ENV_VAR]: `${server.baseUrl}/myaccount/api/v1`
-          }
-        }
-      );
-
-      expect(result.exitCode).not.toBe(0);
-      expect(result.stderr).toContain('post-commit-behavior');
-    } finally {
-      await server.close();
-      await tempHome.cleanup();
-    }
-  });
-
   it('fails when --billing-type hourly is combined with committed options', async () => {
     const result = await runBuiltCli(
       baseCreateArgs(['--billing-type', 'hourly', '--committed-plan-id', '901'])
@@ -828,7 +731,9 @@ describe('lb create against a fake MyAccount API', () => {
 
     expect(result.exitCode).toBe(2);
     expect(result.stdout).toBe('');
-    expect(result.stderr).toContain('--billing-type hourly cannot be used');
+    expect(result.stderr).toContain(
+      '--committed-plan-id can only be used with --billing-type committed.'
+    );
   });
 
   it('fails when --billing-type committed omits the committed plan selector', async () => {
@@ -900,7 +805,12 @@ describe('lb create against a fake MyAccount API', () => {
       await seedDefaultProfile(tempHome);
 
       const result = await runBuiltCli(
-        baseCreateArgs(['--committed-plan', '90 Days']),
+        baseCreateArgs([
+          '--billing-type',
+          'committed',
+          '--committed-plan-id',
+          '901'
+        ]),
         {
           env: {
             HOME: tempHome.path,
@@ -931,7 +841,12 @@ describe('lb create against a fake MyAccount API', () => {
       await seedDefaultProfile(tempHome);
 
       const result = await runBuiltCli(
-        baseCreateArgs(['--committed-plan-id', '902']),
+        baseCreateArgs([
+          '--billing-type',
+          'committed',
+          '--committed-plan-id',
+          '902'
+        ]),
         {
           env: {
             HOME: tempHome.path,
@@ -962,7 +877,7 @@ describe('lb create against a fake MyAccount API', () => {
       await seedDefaultProfile(tempHome);
 
       const result = await runBuiltCli(
-        baseCreateArgs(['--reserve-ip', '9.9.9.9']),
+        baseCreateArgs(['--reserved-ip', '9.9.9.9']),
         {
           env: {
             HOME: tempHome.path,
@@ -1004,7 +919,7 @@ describe('lb create against a fake MyAccount API', () => {
       await seedDefaultProfile(tempHome);
 
       const result = await runBuiltCli(
-        baseCreateArgs(['--reserve-ip', '9.9.9.9']),
+        baseCreateArgs(['--reserved-ip', '9.9.9.9']),
         {
           env: {
             HOME: tempHome.path,

@@ -1,5 +1,6 @@
 export { buildLoadBalancerCommand } from './command.js';
 export { LoadBalancerApiClient, type LoadBalancerClient } from './client.js';
+export { resolveReservableLoadBalancerIp } from './service.js';
 export type {
   LoadBalancerAclMapRule,
   LoadBalancerAclRule,

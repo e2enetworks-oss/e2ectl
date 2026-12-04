@@ -63,7 +63,7 @@ describe('lb list against a fake MyAccount API', () => {
 
       expect(result.exitCode).toBe(0);
       expect(result.stdout).toContain('No load balancers found.');
-      expect(result.stdout).toContain('e2ectl myaccount lb plans');
+      expect(result.stdout).toContain('e2ectl myaccount lb plan list');
     } finally {
       await server.close();
       await tempHome.cleanup();

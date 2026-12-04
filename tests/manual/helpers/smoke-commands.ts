@@ -15,7 +15,7 @@ export interface NodeGetJson {
 }
 
 interface VolumePlansJson {
-  action: 'plans';
+  action: 'plan-list';
   items: Array<{
     available: boolean;
     size_gb: number;

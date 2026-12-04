@@ -3,7 +3,10 @@ import type {
   ResolvedCredentials
 } from '../../../../src/config/index.js';
 import type { LoadBalancerClient } from '../../../../src/myaccount/load-balancer/client.js';
-import { LoadBalancerService } from '../../../../src/myaccount/load-balancer/service.js';
+import {
+  LoadBalancerService,
+  resolveReservableLoadBalancerIp
+} from '../../../../src/myaccount/load-balancer/service.js';
 import type {
   LoadBalancerCreateRequest,
   LoadBalancerDetails,
@@ -387,7 +390,7 @@ describe('LoadBalancerService', () => {
 
       const result = await service.listPlans({});
 
-      expect(result.action).toBe('plans');
+      expect(result.action).toBe('plan-list');
       expect(result.items).toHaveLength(1);
       expect(result.items[0]!.name).toBe('LB-2');
       expect(listLoadBalancerPlans).toHaveBeenCalled();
@@ -399,7 +402,7 @@ describe('LoadBalancerService', () => {
 
       const result = await service.listPlans({});
 
-      expect(result.action).toBe('plans');
+      expect(result.action).toBe('plan-list');
       expect(result.items).toHaveLength(0);
     });
   });
@@ -478,7 +481,7 @@ describe('LoadBalancerService', () => {
         port: '80',
         backendGroupName: 'web',
         backendGroupServer: ['server-1:10.0.0.1:8080'],
-        reserveIp: '203.0.113.10'
+        reservedIp: '203.0.113.10'
       });
 
       expect(listReservedIps).toHaveBeenCalled();
@@ -487,7 +490,7 @@ describe('LoadBalancerService', () => {
       expect(body.lb_reserve_ip).toBe('203.0.113.10');
     });
 
-    it('rejects create when --reserve-ip is not in inventory', async () => {
+    it('rejects create when --reserved-ip is not in inventory', async () => {
       const { service, listReservedIps, createLoadBalancer } =
         createServiceFixture();
       listReservedIps.mockResolvedValue([
@@ -502,13 +505,13 @@ describe('LoadBalancerService', () => {
           port: '80',
           backendGroupName: 'web',
           backendGroupServer: ['server-1:10.0.0.1:8080'],
-          reserveIp: '203.0.113.10'
+          reservedIp: '203.0.113.10'
         })
       ).rejects.toMatchObject({ code: 'RESERVE_IP_NOT_FOUND' });
       expect(createLoadBalancer).not.toHaveBeenCalled();
     });
 
-    it('rejects create when --reserve-ip is already attached', async () => {
+    it('rejects create when --reserved-ip is already attached', async () => {
       const { service, listReservedIps, createLoadBalancer } =
         createServiceFixture();
       listReservedIps.mockResolvedValue([
@@ -528,7 +531,7 @@ describe('LoadBalancerService', () => {
           port: '80',
           backendGroupName: 'web',
           backendGroupServer: ['server-1:10.0.0.1:8080'],
-          reserveIp: '203.0.113.10'
+          reservedIp: '203.0.113.10'
         })
       ).rejects.toMatchObject({ code: 'RESERVE_IP_NOT_AVAILABLE' });
       expect(createLoadBalancer).not.toHaveBeenCalled();
@@ -606,12 +609,13 @@ describe('LoadBalancerService', () => {
         createServiceFixture();
 
       const result = await service.createLoadBalancer({
-        committedPlan: '90 Days',
+        billingType: 'committed',
+        committedPlanId: '901',
         frontendProtocol: 'HTTP',
         name: 'committed-alb',
         plan: 'LB-2',
         port: '80',
-        postCommitBehavior: 'hourly-billing',
+        postCommitBehavior: 'hourly',
         backendGroupName: 'web',
         backendGroupServer: ['srv-1:10.0.0.1:80']
       });
@@ -708,12 +712,12 @@ describe('LoadBalancerService', () => {
       ).rejects.toThrow('--port must be an integer');
     });
 
-    it('creates a committed LB with --billing-type committed and --committed-plan', async () => {
+    it('creates a committed LB with --billing-type committed and --committed-plan-id', async () => {
       const { service, createLoadBalancer } = createServiceFixture();
 
       const result = await service.createLoadBalancer({
         billingType: 'committed',
-        committedPlan: '90 Days',
+        committedPlanId: '901',
         frontendProtocol: 'HTTP',
         name: 'committed-alb',
         plan: 'LB-2',
@@ -743,23 +747,6 @@ describe('LoadBalancerService', () => {
       expect(result.billing.type).toBe('hourly');
       expect(result.billing.committed_plan_id).toBeNull();
       expect(createLoadBalancer).toHaveBeenCalledOnce();
-    });
-
-    it('rejects --billing-type hourly with --committed-plan', async () => {
-      const { service } = createServiceFixture();
-
-      await expect(
-        service.createLoadBalancer({
-          billingType: 'hourly',
-          committedPlan: '90 Days',
-          frontendProtocol: 'HTTP',
-          name: 'lb',
-          plan: 'LB-2',
-          port: '80',
-          backendGroupName: 'web',
-          backendGroupServer: ['srv-1:10.0.0.1:80']
-        })
-      ).rejects.toMatchObject({ code: 'BILLING_TYPE_CONFLICT' });
     });
 
     it('rejects --billing-type hourly with --committed-plan-id', async () => {
@@ -793,41 +780,6 @@ describe('LoadBalancerService', () => {
           backendGroupServer: ['srv-1:10.0.0.1:80']
         })
       ).rejects.toMatchObject({ code: 'COMMITTED_PLAN_SELECTOR_REQUIRED' });
-    });
-
-    it('rejects selecting both committed selectors', async () => {
-      const { service } = createServiceFixture();
-
-      await expect(
-        service.createLoadBalancer({
-          committedPlan: '90 Days',
-          committedPlanId: '901',
-          frontendProtocol: 'HTTP',
-          name: 'lb',
-          plan: 'LB-2',
-          port: '80',
-          backendGroupName: 'web',
-          backendGroupServer: ['srv-1:10.0.0.1:80']
-        })
-      ).rejects.toMatchObject({ code: 'COMMITTED_PLAN_SELECTOR_CONFLICT' });
-    });
-
-    it('rejects post-commit behavior without a committed selector', async () => {
-      const { service } = createServiceFixture();
-
-      await expect(
-        service.createLoadBalancer({
-          frontendProtocol: 'HTTP',
-          name: 'lb',
-          plan: 'LB-2',
-          port: '80',
-          postCommitBehavior: 'hourly-billing',
-          backendGroupName: 'web',
-          backendGroupServer: ['srv-1:10.0.0.1:80']
-        })
-      ).rejects.toMatchObject({
-        code: 'LOAD_BALANCER_POST_COMMIT_BEHAVIOR_REQUIRES_COMMITTED_PLAN'
-      });
     });
 
     it('creates an internal LB using --vpc-id option instead of networkId', async () => {
@@ -892,7 +844,8 @@ describe('LoadBalancerService', () => {
 
       await expect(
         service.createLoadBalancer({
-          committedPlan: '90 Days',
+          billingType: 'committed',
+          committedPlanId: '901',
           frontendProtocol: 'HTTP',
           name: 'lb',
           plan: 'nonexistent-plan',
@@ -920,7 +873,8 @@ describe('LoadBalancerService', () => {
 
       await expect(
         service.createLoadBalancer({
-          committedPlan: '90 Days',
+          billingType: 'committed',
+          committedPlanId: '901',
           frontendProtocol: 'HTTP',
           name: 'lb',
           plan: 'LB-2',
@@ -930,24 +884,6 @@ describe('LoadBalancerService', () => {
         })
       ).rejects.toMatchObject({
         code: 'LOAD_BALANCER_COMMITTED_PLAN_UNAVAILABLE'
-      });
-    });
-
-    it('throws LOAD_BALANCER_COMMITTED_PLAN_NOT_FOUND when committed plan name does not match', async () => {
-      const { service } = createServiceFixture();
-
-      await expect(
-        service.createLoadBalancer({
-          committedPlan: 'nonexistent-option',
-          frontendProtocol: 'HTTP',
-          name: 'lb',
-          plan: 'LB-2',
-          port: '80',
-          backendGroupName: 'web',
-          backendGroupServer: ['srv-1:10.0.0.1:80']
-        })
-      ).rejects.toMatchObject({
-        code: 'LOAD_BALANCER_COMMITTED_PLAN_NOT_FOUND'
       });
     });
 
@@ -974,7 +910,8 @@ describe('LoadBalancerService', () => {
 
       await expect(
         service.createLoadBalancer({
-          committedPlan: '90 Days',
+          billingType: 'committed',
+          committedPlanId: '901',
           postCommitBehavior: 'invalid-behavior',
           frontendProtocol: 'HTTP',
           name: 'lb',
@@ -1151,65 +1088,49 @@ describe('LoadBalancerService', () => {
     });
   });
 
-  describe('reservePublicIp', () => {
-    it('reserves the current LB public IP through the reserved IP live-reserve path', async () => {
-      const { service, reserveNodePublicIp } = createServiceFixture();
-
-      const result = await service.reservePublicIp('10', {});
-
-      expect(reserveNodePublicIp).toHaveBeenCalledWith('1.2.3.4', {
-        type: 'live-reserve',
-        vm_id: 1001
-      });
-      expect(result.action).toBe('network-reserve-ip-reserve');
-      expect(result.reserve_ip).toBe('1.2.3.4');
-    });
-
-    it('rejects reserve when the LB public IP is already reserved', async () => {
-      const { service, getLoadBalancer, reserveNodePublicIp } =
-        createServiceFixture();
-      getLoadBalancer.mockResolvedValue(
-        createAlbDetails({ public_ip_reserved: true })
+  describe('resolveReservableLoadBalancerIp', () => {
+    it('returns the current LB public IP and VM id for the live-reserve path', () => {
+      expect(resolveReservableLoadBalancerIp(createAlbDetails(), '10')).toEqual(
+        { publicIp: '1.2.3.4', vmId: 1001 }
       );
-
-      await expect(service.reservePublicIp('10', {})).rejects.toMatchObject({
-        code: 'LOAD_BALANCER_PUBLIC_IP_ALREADY_RESERVED'
-      });
-      expect(reserveNodePublicIp).not.toHaveBeenCalled();
     });
 
-    it('rejects reserve when context already marks the public IP as reserved', async () => {
-      const { service, getLoadBalancer, reserveNodePublicIp } =
-        createServiceFixture();
-      getLoadBalancer.mockResolvedValue(
-        createAlbDetails({
-          public_ip_reserved: false,
-          context: [
-            {
-              backends: [],
-              lb_port: '80',
-              lb_reserve_ip: '1.2.3.4',
-              node_list_type: 'S',
-              plan_name: 'LB-2',
-              tcp_backend: []
-            }
-          ]
+    it('rejects reserve when the LB public IP is already reserved', () => {
+      expect(() =>
+        resolveReservableLoadBalancerIp(
+          createAlbDetails({ public_ip_reserved: true }),
+          '10'
+        )
+      ).toThrow(
+        expect.objectContaining({
+          code: 'LOAD_BALANCER_PUBLIC_IP_ALREADY_RESERVED'
         })
       );
-
-      await expect(service.reservePublicIp('10', {})).rejects.toMatchObject({
-        code: 'LOAD_BALANCER_PUBLIC_IP_ALREADY_RESERVED'
-      });
-      expect(reserveNodePublicIp).not.toHaveBeenCalled();
     });
 
-    it('uses node_detail.public_ip when the top-level public IP is absent', async () => {
-      const { service, getLoadBalancer, reserveNodePublicIp } =
-        createServiceFixture();
-      reserveNodePublicIp.mockResolvedValue({
-        ip_address: '2.2.2.2',
-        message: 'Reserved.'
+    it('rejects reserve when context already marks the public IP as reserved', () => {
+      const details = createAlbDetails({
+        public_ip_reserved: false,
+        context: [
+          {
+            backends: [],
+            lb_port: '80',
+            lb_reserve_ip: '1.2.3.4',
+            node_list_type: 'S',
+            plan_name: 'LB-2',
+            tcp_backend: []
+          }
+        ]
       });
+
+      expect(() => resolveReservableLoadBalancerIp(details, '10')).toThrow(
+        expect.objectContaining({
+          code: 'LOAD_BALANCER_PUBLIC_IP_ALREADY_RESERVED'
+        })
+      );
+    });
+
+    it('uses node_detail.public_ip when the top-level public IP is absent', () => {
       const details = createAlbDetails({
         node_detail: {
           public_ip: '2.2.2.2',
@@ -1217,46 +1138,37 @@ describe('LoadBalancerService', () => {
         }
       });
       delete details.public_ip;
-      getLoadBalancer.mockResolvedValue(details);
 
-      const result = await service.reservePublicIp('10', {});
-
-      expect(reserveNodePublicIp).toHaveBeenCalledWith('2.2.2.2', {
-        type: 'live-reserve',
-        vm_id: 1001
+      expect(resolveReservableLoadBalancerIp(details, '10')).toEqual({
+        publicIp: '2.2.2.2',
+        vmId: 1001
       });
-      expect(result.reserve_ip).toBe('2.2.2.2');
     });
 
-    it('rejects reserve for internal load balancers', async () => {
-      const { service, getLoadBalancer, reserveNodePublicIp } =
-        createServiceFixture();
-      getLoadBalancer.mockResolvedValue(
-        createAlbDetails({
-          lb_type: 'internal',
-          context: [
-            {
-              backends: [],
-              lb_port: '80',
-              node_list_type: 'S',
-              plan_name: 'LB-2',
-              tcp_backend: [],
-              vpc_list: [
-                {
-                  ipv4_cidr: '10.10.0.0/16',
-                  network_id: 12345,
-                  vpc_name: 'prod-vpc'
-                }
-              ]
-            }
-          ]
-        })
-      );
-
-      await expect(service.reservePublicIp('10', {})).rejects.toMatchObject({
-        code: 'RESERVE_IP_REQUIRES_EXTERNAL_LB'
+    it('rejects reserve for internal load balancers', () => {
+      const details = createAlbDetails({
+        lb_type: 'internal',
+        context: [
+          {
+            backends: [],
+            lb_port: '80',
+            node_list_type: 'S',
+            plan_name: 'LB-2',
+            tcp_backend: [],
+            vpc_list: [
+              {
+                ipv4_cidr: '10.10.0.0/16',
+                network_id: 12345,
+                vpc_name: 'prod-vpc'
+              }
+            ]
+          }
+        ]
       });
-      expect(reserveNodePublicIp).not.toHaveBeenCalled();
+
+      expect(() => resolveReservableLoadBalancerIp(details, '10')).toThrow(
+        expect.objectContaining({ code: 'RESERVE_IP_REQUIRES_EXTERNAL_LB' })
+      );
     });
   });
 
@@ -2331,7 +2243,7 @@ describe('LoadBalancerService', () => {
 
       const result = await service.attachVpc('10', { vpcId: '12345' });
 
-      expect(result.action).toBe('network-vpc-attach');
+      expect(result.action).toBe('vpc-attach');
       expect(result.lb_id).toBe('10');
       expect(result.vpc_id).toBe('12345');
       expect(updateLoadBalancer).toHaveBeenCalledOnce();
@@ -2343,10 +2255,10 @@ describe('LoadBalancerService', () => {
 
       const result = await service.attachVpc('10', {
         vpcId: '12345',
-        subnet: '1'
+        subnetId: '1'
       });
 
-      expect(result.action).toBe('network-vpc-attach');
+      expect(result.action).toBe('vpc-attach');
       expect(result.subnet_id).toBe('1');
       expect(updateLoadBalancer).toHaveBeenCalledOnce();
     });
@@ -2379,7 +2291,7 @@ describe('LoadBalancerService', () => {
 
       const result = await service.detachVpc('10', { vpcId: '100' });
 
-      expect(result.action).toBe('network-vpc-detach');
+      expect(result.action).toBe('vpc-detach');
       expect(result.lb_id).toBe('10');
       expect(result.vpc_id).toBe('100');
       expect(updateLoadBalancer).toHaveBeenCalledOnce();
@@ -2469,7 +2381,7 @@ describe('LoadBalancerService', () => {
       });
     });
 
-    it('throws INTERNAL_LB_NO_RESERVE_IP when internal LB has --reserve-ip', async () => {
+    it('throws INTERNAL_LB_NO_RESERVE_IP when internal LB has --reserved-ip', async () => {
       const { service } = createServiceFixture();
 
       await expect(
@@ -2479,7 +2391,7 @@ describe('LoadBalancerService', () => {
           frontendProtocol: 'HTTP',
           lbType: 'internal',
           vpcId: '123',
-          reserveIp: '203.0.113.10',
+          reservedIp: '203.0.113.10',
           backendGroupName: 'web',
           backendGroupServer: ['srv-1:10.0.0.1:80']
         })

@@ -316,7 +316,7 @@ describe('reserved-ip commands', () => {
     expect(reservedIpStub.listReservedIps).toHaveBeenCalledTimes(1);
   });
 
-  it('reserves a node current public IP through reserve node', async () => {
+  it('reserves a node current public IP through reserve --node-id', async () => {
     const { getNode, reservedIpStub, runtime, stdout } = createRuntimeFixture();
     await seedProfile(runtime);
     const program = createProgram(runtime);
@@ -328,7 +328,7 @@ describe('reserved-ip commands', () => {
       'myaccount',
       'reserved-ip',
       'reserve',
-      'node',
+      '--node-id',
       '101',
       '--alias',
       'prod'
@@ -365,7 +365,7 @@ describe('reserved-ip commands', () => {
       'myaccount',
       'reserved-ip',
       'reserve',
-      'node',
+      '--node-id',
       '101',
       '--alias',
       'prod',
@@ -402,7 +402,6 @@ describe('reserved-ip commands', () => {
       'myaccount',
       'reserved-ip',
       'attach',
-      'node',
       '164.52.198.54',
       '--node-id',
       '101',
@@ -540,7 +539,7 @@ describe('reserved-ip commands', () => {
       'myaccount',
       'reserved-ip',
       'reserve',
-      'node',
+      '--node-id',
       '101',
       '--alias',
       'prod'
@@ -551,7 +550,6 @@ describe('reserved-ip commands', () => {
       'myaccount',
       'reserved-ip',
       'attach',
-      'node',
       '164.52.198.54',
       '--node-id',
       '101',
@@ -564,7 +562,6 @@ describe('reserved-ip commands', () => {
       'myaccount',
       'reserved-ip',
       'detach',
-      'node',
       '164.52.198.54',
       '--node-id',
       '101',
@@ -609,7 +606,6 @@ describe('reserved-ip commands', () => {
       'myaccount',
       'reserved-ip',
       'detach',
-      'node',
       '164.52.198.54',
       '--node-id',
       '101',
@@ -670,90 +666,39 @@ describe('reserved-ip commands', () => {
   it('shows help for reserved-ip reserve', async () => {
     const output = await renderHelp(['reserved-ip', 'reserve', '--help']);
 
-    expect(output).toContain(
-      "Preserve a target resource's current public IP as a reserved IP."
-    );
-    expect(output).toContain('node [options] <nodeId>');
+    expect(output).toContain('Pass exactly one of --node-id or --lb-id.');
+    expect(output).toContain('--node-id <nodeId>');
+    expect(output).toContain('--lb-id <lbId>');
   });
 
-  it('shows help for reserved-ip attach node', async () => {
-    const output = await renderHelp([
-      'reserved-ip',
-      'attach',
-      'node',
-      '--help'
-    ]);
+  it('shows help for reserved-ip attach', async () => {
+    const output = await renderHelp(['reserved-ip', 'attach', '--help']);
 
+    expect(output).toContain('attach [options] <ipAddress>');
     expect(output).toContain('Attach a reserved IP to a node.');
     expect(output).toContain('--node-id <nodeId>');
   });
 
-  it('shows help for reserved-ip detach node', async () => {
-    const output = await renderHelp([
-      'reserved-ip',
-      'detach',
-      'node',
-      '--help'
-    ]);
+  it('shows help for reserved-ip detach', async () => {
+    const output = await renderHelp(['reserved-ip', 'detach', '--help']);
 
+    expect(output).toContain('detach [options] <ipAddress>');
     expect(output).toContain('Detach a reserved IP from a node.');
     expect(output).toContain('--node-id <nodeId>');
   });
 
-  it('renders reserved-ip namespace help when intermediate commands are called without a subcommand', async () => {
+  it('keeps create, reserve, attach and detach as leaf commands', () => {
     const { runtime } = createRuntimeFixture();
-    const program = createProgram(runtime);
-    const reservedIpCommand = program.commands
-      .find((c) => c.name() === 'myaccount')
+    const reservedIpCommand = createProgram(runtime)
+      .commands.find((c) => c.name() === 'myaccount')
       ?.commands.find((command) => command.name() === 'reserved-ip');
-    const reserveCommand = reservedIpCommand?.commands.find(
-      (command) => command.name() === 'reserve'
-    );
-    const attachCommand = reservedIpCommand?.commands.find(
-      (command) => command.name() === 'attach'
-    );
-    const detachCommand = reservedIpCommand?.commands.find(
-      (command) => command.name() === 'detach'
-    );
 
-    await program.parseAsync([
-      'node',
-      CLI_COMMAND_NAME,
-      'myaccount',
-      'reserved-ip'
-    ]);
-    await program.parseAsync([
-      'node',
-      CLI_COMMAND_NAME,
-      'myaccount',
-      'reserved-ip',
-      'reserve'
-    ]);
-    await program.parseAsync([
-      'node',
-      CLI_COMMAND_NAME,
-      'myaccount',
-      'reserved-ip',
-      'attach'
-    ]);
-    await program.parseAsync([
-      'node',
-      CLI_COMMAND_NAME,
-      'myaccount',
-      'reserved-ip',
-      'detach'
-    ]);
-
-    expect(reservedIpCommand?.helpInformation()).toContain('create');
-    expect(reserveCommand?.helpInformation()).toContain(
-      'node [options] <nodeId>'
-    );
-    expect(attachCommand?.helpInformation()).toContain(
-      'node [options] <ipAddress>'
-    );
-    expect(detachCommand?.helpInformation()).toContain(
-      'node [options] <ipAddress>'
-    );
+    for (const name of ['create', 'reserve', 'attach', 'detach']) {
+      const child = reservedIpCommand?.commands.find(
+        (command) => command.name() === name
+      );
+      expect(child?.commands).toEqual([]);
+    }
   });
 
   it('rejects the removed --from-node flag', async () => {

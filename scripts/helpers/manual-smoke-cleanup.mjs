@@ -143,7 +143,6 @@ async function cleanupAddonReservedIpAttachment(context, fail) {
     'myaccount',
     'reserved-ip',
     'detach',
-    'node',
     manifest.addon_reserved_ip,
     '--node-id',
     String(manifest.addon_reserved_ip_attached_node_id)

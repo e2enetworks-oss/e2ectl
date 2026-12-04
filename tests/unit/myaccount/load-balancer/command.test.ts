@@ -315,8 +315,10 @@ describe('lb commands', () => {
       'HTTP',
       '--port',
       '80',
-      '--committed-plan',
-      '90 Days',
+      '--billing-type',
+      'committed',
+      '--committed-plan-id',
+      '901',
       '--backend-group-name',
       'web',
       '--backend-group-server',
@@ -358,8 +360,8 @@ describe('lb commands', () => {
       '80',
       '--billing-type',
       'committed',
-      '--committed-plan',
-      '90 Days',
+      '--committed-plan-id',
+      '901',
       '--backend-group-name',
       'web',
       '--backend-group-server',
@@ -480,7 +482,8 @@ describe('lb commands', () => {
       CLI_COMMAND_NAME,
       'myaccount',
       'lb',
-      'plans',
+      'plan',
+      'list',
       '--alias',
       'prod'
     ]);
@@ -558,7 +561,7 @@ describe('lb commands', () => {
     expect(stdout.buffer).toContain('Updated.');
   });
 
-  it('reserves the current public IP via lb network reserve-ip reserve', async () => {
+  it('reserves the current LB public IP via reserved-ip reserve --lb-id', async () => {
     const { runtime, stdout, reservedIpStub } = createRuntimeFixture();
     await seedProfile(runtime);
     const program = createProgram(runtime);
@@ -567,10 +570,9 @@ describe('lb commands', () => {
       'node',
       CLI_COMMAND_NAME,
       'myaccount',
-      'lb',
-      'network',
-      'reserve-ip',
+      'reserved-ip',
       'reserve',
+      '--lb-id',
       '10',
       '--alias',
       'prod'
@@ -583,7 +585,7 @@ describe('lb commands', () => {
     expect(stdout.buffer).toContain('IP reserved successfully.');
   });
 
-  it('attaches a VPC via lb network vpc attach', async () => {
+  it('attaches a VPC via lb vpc attach', async () => {
     const { runtime, stdout, lbStub } = createRuntimeFixture();
     await seedProfile(runtime);
     const program = createProgram(runtime);
@@ -593,7 +595,6 @@ describe('lb commands', () => {
       CLI_COMMAND_NAME,
       'myaccount',
       'lb',
-      'network',
       'vpc',
       'attach',
       '10',
@@ -856,18 +857,35 @@ describe('lb commands', () => {
     ).resolves.not.toThrow();
   });
 
-  it('network sub-command with no sub-command prints help without throwing', async () => {
+  it('shows the 1.0 create flags and billing defaults in help', () => {
+    const { runtime } = createRuntimeFixture();
+    const help = createProgram(runtime)
+      .commands.find((c) => c.name() === 'myaccount')
+      ?.commands.find((c) => c.name() === 'lb')
+      ?.commands.find((c) => c.name() === 'create')
+      ?.helpInformation();
+
+    expect(help).toContain('--subnet-id <subnetId>');
+    expect(help).toContain('--security-group-id <securityGroupId>');
+    expect(help).toContain('--reserved-ip <ip>');
+    expect(help).toContain(
+      '(choices: "hourly", "committed", default: "hourly")'
+    );
+    expect(help).toContain(
+      '(choices: "auto-renew", "hourly", default: "auto-renew")'
+    );
+    expect(help).not.toContain('--committed-plan <');
+  });
+
+  it('vpc and plan sub-commands with no sub-command print help without throwing', async () => {
     const { runtime } = createRuntimeFixture();
     const program = createProgram(runtime);
 
     await expect(
-      program.parseAsync([
-        'node',
-        CLI_COMMAND_NAME,
-        'myaccount',
-        'lb',
-        'network'
-      ])
+      program.parseAsync(['node', CLI_COMMAND_NAME, 'myaccount', 'lb', 'vpc'])
+    ).resolves.not.toThrow();
+    await expect(
+      program.parseAsync(['node', CLI_COMMAND_NAME, 'myaccount', 'lb', 'plan'])
     ).resolves.not.toThrow();
   });
 
@@ -926,7 +944,7 @@ describe('lb commands', () => {
     });
   });
 
-  describe('lb network vpc detach', () => {
+  describe('lb vpc detach', () => {
     it('detaches a VPC from a load balancer', async () => {
       const { runtime, stdout, lbStub } = createRuntimeFixture();
       await seedProfile(runtime);
@@ -965,7 +983,6 @@ describe('lb commands', () => {
         CLI_COMMAND_NAME,
         'myaccount',
         'lb',
-        'network',
         'vpc',
         'detach',
         '10',

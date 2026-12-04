@@ -7,7 +7,7 @@
 ## Before You Start
 
 - Make sure you are operating in the intended project and location.
-- Decide whether you are allocating a new reserved IP or preserving a node's current public IP.
+- Decide whether you are allocating a new reserved IP or preserving the current public IP of a node or an external load balancer.
 
 ## Common Tasks
 
@@ -29,22 +29,27 @@ e2ectl myaccount reserved-ip get <ip-address>
 e2ectl myaccount reserved-ip create
 ```
 
-### Preserve A Node's Current Public IP
+### Preserve The Current Public IP Of A Node Or Load Balancer
+
+Pass exactly one of `--node-id` or `--lb-id`:
 
 ```bash
-e2ectl myaccount reserved-ip reserve node <node-id>
+e2ectl myaccount reserved-ip reserve --node-id <node-id>
+e2ectl myaccount reserved-ip reserve --lb-id <lb-id>
 ```
+
+A load balancer must be external, with a public IPv4 address that is not already reserved.
 
 ### Attach A Reserved IP To A Node
 
 ```bash
-e2ectl myaccount reserved-ip attach node <ip-address> --node-id <node-id>
+e2ectl myaccount reserved-ip attach <ip-address> --node-id <node-id>
 ```
 
 ### Detach A Reserved IP From A Node
 
 ```bash
-e2ectl myaccount reserved-ip detach node <ip-address> --node-id <node-id>
+e2ectl myaccount reserved-ip detach <ip-address> --node-id <node-id>
 ```
 
 ### Delete A Reserved IP

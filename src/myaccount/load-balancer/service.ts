@@ -123,7 +123,7 @@ export class LoadBalancerService {
     const client = await this.createClient(options);
     const items = await client.listLoadBalancerPlans();
 
-    return { action: 'plans', items };
+    return { action: 'plan-list', items };
   }
 
   async createLoadBalancer(
@@ -135,27 +135,31 @@ export class LoadBalancerService {
     assertInternalLoadBalancerOptions(
       lbType,
       requestedVpcId,
-      options.reserveIp
+      options.reservedIp
     );
     const networkId = requestedVpcId
       ? normalizeRequiredNumericId(requestedVpcId, 'Network ID', '--vpc-id')
       : null;
     const subnetId =
-      options.subnet === undefined
+      options.subnetId === undefined
         ? null
-        : normalizeRequiredNumericId(options.subnet, 'Subnet ID', '--subnet');
+        : normalizeRequiredNumericId(
+            options.subnetId,
+            'Subnet ID',
+            '--subnet-id'
+          );
     const port = resolveCreateFrontendPort(options.port, mode);
     const algorithm = assertAlgorithm(options.algorithm ?? 'roundrobin');
     assertCreateBillingOptionShape(options);
     const credentials = await this.resolveContext(options);
     const client = this.dependencies.createLoadBalancerClient(credentials);
     const reserveIp =
-      options.reserveIp === undefined
+      options.reservedIp === undefined
         ? ''
         : await resolveAvailableReservedIp(
             this.dependencies.createReservedIpClient(credentials),
-            options.reserveIp,
-            '--reserve-ip'
+            options.reservedIp,
+            '--reserved-ip'
           );
 
     const sslCertificateId = resolveCreateSslCertificateId(
@@ -641,54 +645,6 @@ export class LoadBalancerService {
     };
   }
 
-  async reservePublicIp(
-    lbId: string,
-    options: LoadBalancerContextOptions
-  ): Promise<LoadBalancerNetworkCommandResult> {
-    normalizeRequiredNumericId(lbId, 'Load balancer ID', '<lbId>');
-    const credentials = await this.resolveContext(options);
-    const client = this.dependencies.createLoadBalancerClient(credentials);
-    const lb = await client.getLoadBalancer(lbId);
-    const mutation = resolveLoadBalancerMutationContext(lb, lbId);
-
-    if (
-      normalizeExistingLoadBalancerType(lb, mutation.context) === 'internal'
-    ) {
-      throw new CliError(
-        'Reserved public IPs can only be attached to external load balancers.',
-        {
-          code: 'RESERVE_IP_REQUIRES_EXTERNAL_LB',
-          exitCode: EXIT_CODES.usage
-        }
-      );
-    }
-
-    if (isLoadBalancerPublicIpReserved(lb, mutation.context)) {
-      throw new CliError(
-        `Load balancer ${lbId} public IP is already reserved.`,
-        {
-          code: 'LOAD_BALANCER_PUBLIC_IP_ALREADY_RESERVED',
-          exitCode: EXIT_CODES.usage,
-          suggestion: `Run ${formatMyAccountCommand(`lb get ${lbId}`)} to inspect the current public IP.`
-        }
-      );
-    }
-
-    const publicIp = getReservableLoadBalancerPublicIp(lb, lbId);
-    const vmId = getLoadBalancerVmId(lb, lbId);
-    const result = await this.dependencies
-      .createReservedIpClient(credentials)
-      .reserveNodePublicIp(publicIp, { type: 'live-reserve', vm_id: vmId });
-
-    return {
-      action: 'network-reserve-ip-reserve',
-      lb_id: lbId,
-      lb_name: lb.appliance_name,
-      message: result.message,
-      reserve_ip: result.ip_address
-    };
-  }
-
   async attachVpc(
     lbId: string,
     options: LoadBalancerVpcAttachOptions
@@ -700,9 +656,13 @@ export class LoadBalancerService {
       '--vpc-id'
     );
     const subnetId =
-      options.subnet === undefined
+      options.subnetId === undefined
         ? null
-        : normalizeRequiredNumericId(options.subnet, 'Subnet ID', '--subnet');
+        : normalizeRequiredNumericId(
+            options.subnetId,
+            'Subnet ID',
+            '--subnet-id'
+          );
     const credentials = await this.resolveContext(options);
     const client = this.dependencies.createLoadBalancerClient(credentials);
     const lb = await client.getLoadBalancer(lbId);
@@ -719,7 +679,7 @@ export class LoadBalancerService {
     });
 
     return {
-      action: 'network-vpc-attach',
+      action: 'vpc-attach',
       lb_id: lbId,
       lb_name: lb.appliance_name,
       message: result.message,
@@ -764,7 +724,7 @@ export class LoadBalancerService {
     });
 
     return {
-      action: 'network-vpc-detach',
+      action: 'vpc-detach',
       lb_id: lbId,
       lb_name: lb.appliance_name,
       message: result.message,
@@ -903,7 +863,7 @@ async function resolveAvailableReservedIp(
 function assertInternalLoadBalancerOptions(
   lbType: LoadBalancerVpc,
   requestedVpcId: string | undefined,
-  reserveIp: string | undefined
+  reservedIp: string | undefined
 ): void {
   if (lbType !== 'internal') {
     return;
@@ -918,12 +878,15 @@ function assertInternalLoadBalancerOptions(
     });
   }
 
-  if (reserveIp !== undefined) {
-    throw new CliError('--reserve-ip cannot be used with --lb-type internal.', {
-      code: 'INTERNAL_LB_NO_RESERVE_IP',
-      exitCode: EXIT_CODES.usage,
-      suggestion: 'Internal load balancers cannot have a public reserved IP.'
-    });
+  if (reservedIp !== undefined) {
+    throw new CliError(
+      '--reserved-ip cannot be used with --lb-type internal.',
+      {
+        code: 'INTERNAL_LB_NO_RESERVE_IP',
+        exitCode: EXIT_CODES.usage,
+        suggestion: 'Internal load balancers cannot have a public reserved IP.'
+      }
+    );
   }
 }
 
@@ -1054,9 +1017,6 @@ function pickCreateBillingSelectionOptions(
     ...(options.billingType === undefined
       ? {}
       : { billingType: options.billingType }),
-    ...(options.committedPlan === undefined
-      ? {}
-      : { committedPlan: options.committedPlan }),
     ...(options.committedPlanId === undefined
       ? {}
       : { committedPlanId: options.committedPlanId }),
@@ -1076,7 +1036,7 @@ function normalizeOptionalSecurityGroupId(
   return normalizeRequiredNumericId(
     securityGroupId,
     'Security group ID',
-    '--security-group'
+    '--security-group-id'
   );
 }
 
@@ -1347,4 +1307,36 @@ function assertCanDelete(isInteractive: boolean): void {
       suggestion: 'Re-run the command with --force to skip the prompt.'
     }
   );
+}
+
+// Checks that a load balancer's current public IP can be reserved and returns
+// what the reserve request needs. Used by `reserved-ip reserve --lb-id`.
+export function resolveReservableLoadBalancerIp(
+  lb: LoadBalancerDetails,
+  lbId: string
+): { publicIp: string; vmId: number } {
+  const mutation = resolveLoadBalancerMutationContext(lb, lbId);
+
+  if (normalizeExistingLoadBalancerType(lb, mutation.context) === 'internal') {
+    throw new CliError(
+      'Reserved public IPs can only be attached to external load balancers.',
+      {
+        code: 'RESERVE_IP_REQUIRES_EXTERNAL_LB',
+        exitCode: EXIT_CODES.usage
+      }
+    );
+  }
+
+  if (isLoadBalancerPublicIpReserved(lb, mutation.context)) {
+    throw new CliError(`Load balancer ${lbId} public IP is already reserved.`, {
+      code: 'LOAD_BALANCER_PUBLIC_IP_ALREADY_RESERVED',
+      exitCode: EXIT_CODES.usage,
+      suggestion: `Run ${formatMyAccountCommand(`lb get ${lbId}`)} to inspect the current public IP.`
+    });
+  }
+
+  return {
+    publicIp: getReservableLoadBalancerPublicIp(lb, lbId),
+    vmId: getLoadBalancerVmId(lb, lbId)
+  };
 }

@@ -26,7 +26,6 @@ export interface LoadBalancerServiceDependencies {
 
 export interface LoadBalancerCreateBillingSelectionOptions {
   billingType?: string;
-  committedPlan?: string;
   committedPlanId?: string;
   postCommitBehavior?: string;
 }

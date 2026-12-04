@@ -117,6 +117,7 @@ describe('reserved-ip create against a fake MyAccount API', () => {
     expect(result.stderr).toBe('');
     expect(result.stdout).not.toContain('node [options] <nodeId>');
     expect(result.stdout).not.toContain('--from-node');
+    expect(result.stdout).not.toContain('help [command]');
   });
 
   it('renders human reserved-IP create output with the next-step hint', async () => {

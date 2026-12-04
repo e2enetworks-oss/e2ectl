@@ -157,7 +157,8 @@ interface LbUpdateJson {
 
 interface LbReserveIpJson {
   action: string;
-  lb_id: string;
+  ip_address: string;
+  lb_id: number;
   message: string;
 }
 
@@ -602,20 +603,11 @@ async function attachVpcStep(
   vpcId: string
 ): Promise<void> {
   const result = await runJsonCommand<LbAttachVpcJson>(
-    [
-      'myaccount',
-      'lb',
-      'network',
-      'vpc',
-      'attach',
-      String(lbId),
-      '--vpc-id',
-      vpcId
-    ],
+    ['myaccount', 'lb', 'vpc', 'attach', String(lbId), '--vpc-id', vpcId],
     context.lbEnv
   );
 
-  if (result.action !== 'network-vpc-attach') {
+  if (result.action !== 'vpc-attach') {
     throw new Error('Expected VPC attach to succeed.');
   }
 }
@@ -644,20 +636,11 @@ async function detachVpcStep(
   vpcId: string
 ): Promise<void> {
   const result = await runJsonCommand<LbDetachVpcJson>(
-    [
-      'myaccount',
-      'lb',
-      'network',
-      'vpc',
-      'detach',
-      String(lbId),
-      '--vpc-id',
-      vpcId
-    ],
+    ['myaccount', 'lb', 'vpc', 'detach', String(lbId), '--vpc-id', vpcId],
     context.lbEnv
   );
 
-  if (result.action !== 'network-vpc-detach') {
+  if (result.action !== 'vpc-detach') {
     throw new Error('Expected VPC detach to succeed.');
   }
 }
@@ -831,11 +814,11 @@ async function reserveIpStep(
   lbId: number
 ): Promise<void> {
   const result = await runJsonCommand<LbReserveIpJson>(
-    ['myaccount', 'lb', 'network', 'reserve-ip', 'reserve', String(lbId)],
+    ['myaccount', 'reserved-ip', 'reserve', '--lb-id', String(lbId)],
     context.lbEnv
   );
 
-  if (result.action !== 'network-reserve-ip-reserve') {
+  if (result.action !== 'reserve-lb') {
     throw new Error('Expected reserve IP to succeed.');
   }
 }

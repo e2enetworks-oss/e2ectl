@@ -1,20 +1,20 @@
 # Load Balancer Guide
 
-The `lb` command group manages E2E Networks load balancers. It supports ALB (`HTTP`, `HTTPS`, `BOTH`) and NLB (`TCP`) creation, LB-level updates, network attachments, backend groups, and backend servers.
+The `lb` command group manages E2E Networks load balancers. It supports ALB (`HTTP`, `HTTPS`, `BOTH`) and NLB (`TCP`) creation, LB-level updates, VPC attachments, backend groups, and backend servers.
 
 Every command accepts `--json` for machine-readable output.
 
 ## Before You Start
 
 - Save a default alias and default project/location context, or pass `--alias`, `--project-id`, and `--location` explicitly.
-- List plans with `e2ectl myaccount lb plans`.
+- List plans with `e2ectl myaccount lb plan list`.
 - Backend servers use `name:ip:port` syntax, for example `web-1:192.168.1.1:8080`.
 
 ## List And Inspect
 
 ```bash
 e2ectl myaccount lb list
-e2ectl myaccount lb plans
+e2ectl myaccount lb plan list
 e2ectl myaccount lb get <lbId>
 ```
 
@@ -23,9 +23,9 @@ e2ectl myaccount lb get <lbId>
 `--port` defaults to `80` for HTTP and `443` for HTTPS/BOTH, so it can be omitted for those protocols.
 
 Use `e2ectl myaccount node list` to find the private IP of your backend nodes.
-Use `e2ectl myaccount reserved-ip list` to find an unattached reserved IP for `--reserve-ip`.
-If `--reserve-ip` is not specified, a random public IP is automatically allocated as part of the selected plan.
-Use `e2ectl myaccount security-group list` to find a security group ID for `--security-group`.
+Use `e2ectl myaccount reserved-ip list` to find an unattached reserved IP for `--reserved-ip`.
+If `--reserved-ip` is not specified, a random public IP is automatically allocated as part of the selected plan.
+Use `e2ectl myaccount security-group list` to find a security group ID for `--security-group-id`.
 
 ```bash
 e2ectl myaccount lb create \
@@ -37,8 +37,8 @@ e2ectl myaccount lb create \
   --backend-group-protocol HTTP \
   --backend-group-server web-1:192.168.1.1:8080 \
   --backend-group-server web-2:192.168.1.2:8080 \
-  --reserve-ip 203.0.113.10 \
-  --security-group 42
+  --reserved-ip 203.0.113.10 \
+  --security-group-id 42
 ```
 
 ALB frontend protocols are `HTTP`, `HTTPS`, and `BOTH`. ALB backend protocols are `HTTP` and `HTTPS`. ALB health checks are always enabled with check URL `/`.
@@ -60,7 +60,7 @@ e2ectl myaccount lb create \
 
 `--port` is required for TCP as there is no standard default.
 
-Use `e2ectl myaccount node list` to find node IPs. Use `e2ectl myaccount reserved-ip list` for `--reserve-ip`; only unattached reserved IPs with `Reserved` or `Available` status can be selected during create.
+Use `e2ectl myaccount node list` to find node IPs. Use `e2ectl myaccount reserved-ip list` for `--reserved-ip`; only unattached reserved IPs with `Reserved` or `Available` status can be selected during create.
 
 ```bash
 e2ectl myaccount lb create \
@@ -71,7 +71,7 @@ e2ectl myaccount lb create \
   --backend-group-name tcp-main \
   --backend-group-server app-1:192.168.1.10:9000 \
   --backend-group-server app-2:192.168.1.11:9000 \
-  --reserve-ip 203.0.113.10
+  --reserved-ip 203.0.113.10
 ```
 
 NLB has no backend protocol. The backend group port follows the frontend port.
@@ -79,7 +79,7 @@ NLB has no backend protocol. The backend group port follows the frontend port.
 ## Create An Internal LB
 
 Use `e2ectl myaccount vpc list` to find the VPC ID for `--vpc-id`. The `--vpc-id` flag is required with `--lb-type internal`.
-`--reserve-ip` cannot be used with internal LBs.
+`--reserved-ip` cannot be used with internal LBs.
 
 ```bash
 e2ectl myaccount lb create \
@@ -95,7 +95,7 @@ e2ectl myaccount lb create \
 
 ## External LBs With VPC
 
-External LBs can optionally attach to a VPC with `--vpc-id`. Both `--vpc-id` and `--reserve-ip` can be used together on external LBs.
+External LBs can optionally attach to a VPC with `--vpc-id`. Both `--vpc-id` and `--reserved-ip` can be used together on external LBs.
 
 ## Update LB Settings
 
@@ -110,16 +110,16 @@ e2ectl myaccount lb update <lbId> --ssl-certificate-id 456
 
 ALBs can move among `HTTP`, `HTTPS`, and `BOTH`. NLBs stay `TCP`; the CLI does not allow changing an ALB to TCP or a TCP NLB to an ALB protocol. SSL updates are ALB-only, and `--redirect-http-to-https` is valid only with `--frontend-protocol BOTH`.
 
-## Network Attachments
+## VPC Attachments And Reserved IPs
 
-Use `e2ectl myaccount lb network reserve-ip reserve <lbId>` to preserve an external LB's current public IP as a reserved IP when it is not already reserved.
+Use `e2ectl myaccount reserved-ip reserve --lb-id <lbId>` to preserve an external LB's current public IP as a reserved IP when it is not already reserved.
 Use `e2ectl myaccount vpc list` to find the VPC ID for `vpc attach/detach`.
 
 ```bash
-e2ectl myaccount lb network reserve-ip reserve <lbId>
-e2ectl myaccount lb network vpc attach <lbId> --vpc-id <vpcId>
-e2ectl myaccount lb network vpc attach <lbId> --vpc-id <vpcId> --subnet <subnetId>
-e2ectl myaccount lb network vpc detach <lbId> --vpc-id <vpcId>
+e2ectl myaccount reserved-ip reserve --lb-id <lbId>
+e2ectl myaccount lb vpc attach <lbId> --vpc-id <vpcId>
+e2ectl myaccount lb vpc attach <lbId> --vpc-id <vpcId> --subnet-id <subnetId>
+e2ectl myaccount lb vpc detach <lbId> --vpc-id <vpcId>
 ```
 
 Reserving a public IP is for external load balancers with an assigned public IPv4 address. If the public IP is already reserved, `lb get` and `lb list` show `(Reserved)` next to the public IP. VPC attachment switches the LB to internal and clears the reserved public IP field.
@@ -177,7 +177,7 @@ Without `--force`, interactive terminals are prompted for confirmation. `--reser
 
 ## Billing Options
 
-By default, load balancers are created with hourly billing. Use `--billing-type committed` to select a committed (term-based) plan instead.
+`--billing-type` defaults to `hourly`. Use `--billing-type committed --committed-plan-id <id>` to select a committed (term-based) plan instead.
 
 ```bash
 # Hourly billing (default)
@@ -192,20 +192,6 @@ e2ectl myaccount lb create \
 ```
 
 ```bash
-# Committed billing with a named plan
-e2ectl myaccount lb create \
-  --name my-lb \
-  --plan E2E-LB-2 \
-  --frontend-protocol HTTP \
-  --billing-type committed \
-  --committed-plan "90 Days" \
-  --post-commit-behavior auto-renew \
-  --backend-group-name web \
-  --backend-group-protocol HTTP \
-  --backend-group-server web-1:192.168.1.1:8080
-```
-
-```bash
 # Committed billing with a plan ID
 e2ectl myaccount lb create \
   --name my-lb \
@@ -213,18 +199,16 @@ e2ectl myaccount lb create \
   --frontend-protocol HTTP \
   --billing-type committed \
   --committed-plan-id 901 \
-  --post-commit-behavior hourly-billing \
+  --post-commit-behavior hourly \
   --backend-group-name web \
   --backend-group-protocol HTTP \
   --backend-group-server web-1:192.168.1.1:8080
 ```
 
-Use `e2ectl myaccount lb plans` to see available committed options for each base plan. The `--post-commit-behavior` flag controls what happens when the committed term ends:
+Use `e2ectl myaccount lb plan list` to see available committed options for each base plan. The `--post-commit-behavior` flag controls what happens when the committed term ends:
 
-- `auto-renew` — automatically renew the committed term
-- `hourly-billing` — switch to hourly billing after the term expires
-
-You cannot use `--committed-plan` and `--committed-plan-id` together — pick one.
+- `auto-renew` (default) — automatically renew the committed term
+- `hourly` — switch to hourly billing after the term expires
 
 ## Load Balancing Algorithms
 

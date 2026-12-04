@@ -60,7 +60,7 @@ function buildSparsePlansResponse() {
   };
 }
 
-describe('lb plans against a fake MyAccount API', () => {
+describe('lb plan list against a fake MyAccount API', () => {
   it('emits committed plan data in deterministic JSON', async () => {
     const server = await startTestHttpServer({
       'GET /myaccount/api/v1/appliance-type/': () => ({
@@ -72,18 +72,21 @@ describe('lb plans against a fake MyAccount API', () => {
     try {
       await seedDefaultProfile(tempHome);
 
-      const result = await runBuiltCli(['--json', 'myaccount', 'lb', 'plans'], {
-        env: {
-          HOME: tempHome.path,
-          [MYACCOUNT_BASE_URL_ENV_VAR]: `${server.baseUrl}/myaccount/api/v1`
+      const result = await runBuiltCli(
+        ['--json', 'myaccount', 'lb', 'plan', 'list'],
+        {
+          env: {
+            HOME: tempHome.path,
+            [MYACCOUNT_BASE_URL_ENV_VAR]: `${server.baseUrl}/myaccount/api/v1`
+          }
         }
-      });
+      );
 
       expect(result.exitCode).toBe(0);
       expect(result.stderr).toBe('');
       expect(result.stdout).toBe(
         stableStringify({
-          action: 'plans',
+          action: 'plan-list',
           items: [
             {
               committed_sku: [
@@ -124,7 +127,7 @@ describe('lb plans against a fake MyAccount API', () => {
     try {
       await seedDefaultProfile(tempHome);
 
-      const result = await runBuiltCli(['myaccount', 'lb', 'plans'], {
+      const result = await runBuiltCli(['myaccount', 'lb', 'plan', 'list'], {
         env: {
           HOME: tempHome.path,
           [MYACCOUNT_BASE_URL_ENV_VAR]: `${server.baseUrl}/myaccount/api/v1`
@@ -154,7 +157,7 @@ describe('lb plans against a fake MyAccount API', () => {
     try {
       await seedDefaultProfile(tempHome);
 
-      const result = await runBuiltCli(['myaccount', 'lb', 'plans'], {
+      const result = await runBuiltCli(['myaccount', 'lb', 'plan', 'list'], {
         env: {
           HOME: tempHome.path,
           [MYACCOUNT_BASE_URL_ENV_VAR]: `${server.baseUrl}/myaccount/api/v1`

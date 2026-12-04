@@ -48,7 +48,6 @@ describe('reserved-ip node attach/detach/reserve against a fake MyAccount API', 
           'myaccount',
           'reserved-ip',
           'attach',
-          'node',
           '164.52.198.54',
           '--node-id',
           '101'
@@ -129,7 +128,6 @@ describe('reserved-ip node attach/detach/reserve against a fake MyAccount API', 
           'myaccount',
           'reserved-ip',
           'detach',
-          'node',
           '164.52.198.54',
           '--node-id',
           '101'
@@ -203,7 +201,7 @@ describe('reserved-ip node attach/detach/reserve against a fake MyAccount API', 
       await seedDefaultProfile(tempHome);
 
       const result = await runBuiltCli(
-        ['--json', 'myaccount', 'reserved-ip', 'reserve', 'node', '101'],
+        ['--json', 'myaccount', 'reserved-ip', 'reserve', '--node-id', '101'],
         {
           env: {
             HOME: tempHome.path,
@@ -258,7 +256,7 @@ describe('reserved-ip node attach/detach/reserve against a fake MyAccount API', 
       await seedDefaultProfile(tempHome);
 
       const result = await runBuiltCli(
-        ['myaccount', 'reserved-ip', 'reserve', 'node', '101'],
+        ['myaccount', 'reserved-ip', 'reserve', '--node-id', '101'],
         {
           env: {
             HOME: tempHome.path,
@@ -306,7 +304,6 @@ describe('reserved-ip node attach/detach/reserve against a fake MyAccount API', 
           'myaccount',
           'reserved-ip',
           'attach',
-          'node',
           '164.52.198.54',
           '--node-id',
           '101'
@@ -358,7 +355,6 @@ describe('reserved-ip node attach/detach/reserve against a fake MyAccount API', 
           'myaccount',
           'reserved-ip',
           'detach',
-          'node',
           '164.52.198.54',
           '--node-id',
           '101'
@@ -380,6 +376,22 @@ describe('reserved-ip node attach/detach/reserve against a fake MyAccount API', 
     } finally {
       await server.close();
       await tempHome.cleanup();
+    }
+  });
+
+  it('rejects reserve unless exactly one of --node-id or --lb-id is passed', async () => {
+    for (const targets of [[], ['--node-id', '101', '--lb-id', '10']]) {
+      const result = await runBuiltCli([
+        'myaccount',
+        'reserved-ip',
+        'reserve',
+        ...targets
+      ]);
+
+      expect(result.exitCode).toBe(2);
+      expect(result.stderr).toContain(
+        'Pass exactly one of --node-id or --lb-id.'
+      );
     }
   });
 });

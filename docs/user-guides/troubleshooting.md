@@ -68,7 +68,7 @@ Symptom: `MyAccount API request failed: Precondition Failed` with "Unable to fir
 
 Cause: The `--plan` value does not match any base plan name exactly.
 
-Fix: Run `e2ectl myaccount lb plans` and copy the plan name from the Plan column (for example `E2E-LB-2`). The plan name is case-sensitive and must match exactly.
+Fix: Run `e2ectl myaccount lb plan list` and copy the plan name from the Plan column (for example `E2E-LB-2`). The plan name is case-sensitive and must match exactly.
 
 ### NLB_SINGLE_BACKEND_GROUP
 

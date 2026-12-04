@@ -162,11 +162,11 @@ describeManual('manual read-only built CLI checks', () => {
         expect(Array.isArray(projectList.items)).toBe(true);
 
         const volumePlans = await runJsonCommand<VolumePlansJson>(
-          ['myaccount', 'volume', 'plans'],
+          ['myaccount', 'volume', 'plan', 'list'],
           configBackedCliEnv
         );
 
-        expect(volumePlans.action).toBe('plans');
+        expect(volumePlans.action).toBe('plan-list');
         expect(Array.isArray(volumePlans.items)).toBe(true);
       } finally {
         await tempHome.cleanup();
@@ -243,10 +243,11 @@ describeManual('manual read-only built CLI checks', () => {
       const volumePlans = await runJsonCommand<VolumePlansJson>([
         'myaccount',
         'volume',
-        'plans'
+        'plan',
+        'list'
       ]);
 
-      expect(volumePlans.action).toBe('plans');
+      expect(volumePlans.action).toBe('plan-list');
       expect(Array.isArray(volumePlans.items)).toBe(true);
 
       const volumeList = await runJsonCommand<VolumeListJson>([
@@ -261,10 +262,11 @@ describeManual('manual read-only built CLI checks', () => {
       const vpcPlans = await runJsonCommand<VpcPlansJson>([
         'myaccount',
         'vpc',
-        'plans'
+        'plan',
+        'list'
       ]);
 
-      expect(vpcPlans.action).toBe('plans');
+      expect(vpcPlans.action).toBe('plan-list');
       expect(Array.isArray(vpcPlans.hourly.items)).toBe(true);
       expect(Array.isArray(vpcPlans.committed.items)).toBe(true);
 

@@ -72,11 +72,11 @@ describeManual('manual read-only load-balancer built CLI checks', () => {
         expect(Array.isArray(lbList.items)).toBe(true);
 
         const lbPlans = await runJsonCommand<LbPlansJson>(
-          ['myaccount', 'lb', 'plans'],
+          ['myaccount', 'lb', 'plan', 'list'],
           configBackedCliEnv
         );
 
-        expect(lbPlans.action).toBe('plans');
+        expect(lbPlans.action).toBe('plan-list');
         expect(Array.isArray(lbPlans.items)).toBe(true);
         expect(lbPlans.items.length).toBeGreaterThan(0);
 
@@ -109,10 +109,11 @@ describeManual('manual read-only load-balancer built CLI checks', () => {
       const lbPlans = await runJsonCommand<LbPlansJson>([
         'myaccount',
         'lb',
-        'plans'
+        'plan',
+        'list'
       ]);
 
-      expect(lbPlans.action).toBe('plans');
+      expect(lbPlans.action).toBe('plan-list');
       expect(Array.isArray(lbPlans.items)).toBe(true);
       expect(lbPlans.items.length).toBeGreaterThan(0);
       expect(lbPlans.items[0]).toHaveProperty('name');

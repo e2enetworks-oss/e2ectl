@@ -75,6 +75,12 @@ function renderReservedIpHuman(result: ReservedIpCommandResult): string {
       return result.items.length === 0
         ? 'No reserved IPs found.\n'
         : `${formatReservedIpListTable(result.items)}\n`;
+    case 'reserve-lb':
+      return (
+        `Reserved current public IP ${result.ip_address} from load balancer ${result.lb_id} (${result.lb_name}).\n` +
+        `Status: ${result.status ?? '--'}\n` +
+        `Message: ${result.message}\n`
+      );
     case 'reserve-node':
       return (
         `Reserved current public IP ${result.ip_address} from node ${result.node_id}.\n` +
@@ -183,6 +189,15 @@ function normalizeReservedIpJson(result: ReservedIpCommandResult): JsonValue {
         items: sortReservedIpItems(result.items).map((item) =>
           normalizeReservedIpItemJson(item)
         )
+      };
+    case 'reserve-lb':
+      return {
+        action: 'reserve-lb',
+        ip_address: result.ip_address,
+        lb_id: result.lb_id,
+        lb_name: result.lb_name,
+        message: result.message,
+        status: result.status
       };
     case 'reserve-node':
       return {

@@ -337,25 +337,12 @@ export function resolveCreateBillingFromPlans(
       {
         code: 'LOAD_BALANCER_PLAN_NOT_FOUND',
         exitCode: EXIT_CODES.usage,
-        suggestion: `Run ${formatMyAccountCommand('lb plans')} to list valid base plans and committed options.`
+        suggestion: `Run ${formatMyAccountCommand('lb plan list')} to list valid base plans and committed options.`
       }
     );
   }
 
-  if (
-    options.committedPlan === undefined &&
-    options.committedPlanId === undefined
-  ) {
-    if (options.postCommitBehavior !== undefined) {
-      throw new CliError(
-        '--post-commit-behavior can only be used with --committed-plan or --committed-plan-id.',
-        {
-          code: 'LOAD_BALANCER_POST_COMMIT_BEHAVIOR_REQUIRES_COMMITTED_PLAN',
-          exitCode: EXIT_CODES.usage
-        }
-      );
-    }
-
+  if (options.committedPlanId === undefined) {
     return {
       basePlanName: basePlan.name,
       committedPlanId: null,
@@ -372,27 +359,23 @@ export function resolveCreateBillingFromPlans(
       {
         code: 'LOAD_BALANCER_COMMITTED_PLAN_UNAVAILABLE',
         exitCode: EXIT_CODES.usage,
-        suggestion: `Run ${formatMyAccountCommand('lb plans')} to choose a base plan with committed options.`
+        suggestion: `Run ${formatMyAccountCommand('lb plan list')} to choose a base plan with committed options.`
       }
     );
   }
 
-  const matchedCommittedPlan =
-    options.committedPlanId !== undefined
-      ? findCommittedPlanById(committedPlans, options.committedPlanId)
-      : findCommittedPlanByName(committedPlans, options.committedPlan ?? '');
+  const matchedCommittedPlan = findCommittedPlanById(
+    committedPlans,
+    options.committedPlanId
+  );
 
   if (matchedCommittedPlan === undefined) {
-    const selection =
-      options.committedPlanId !== undefined
-        ? `ID ${options.committedPlanId}`
-        : `"${options.committedPlan}"`;
     throw new CliError(
-      `Committed plan ${selection} does not exist for base plan "${basePlan.name}".`,
+      `Committed plan ID ${options.committedPlanId} does not exist for base plan "${basePlan.name}".`,
       {
         code: 'LOAD_BALANCER_COMMITTED_PLAN_NOT_FOUND',
         exitCode: EXIT_CODES.usage,
-        suggestion: `Run ${formatMyAccountCommand('lb plans --json')} to inspect committed plans for "${basePlan.name}".`
+        suggestion: `Run ${formatMyAccountCommand('lb plan list --json')} to inspect committed plans for "${basePlan.name}".`
       }
     );
   }
@@ -424,42 +407,27 @@ export function assertCreateBillingOptionShape(
     );
   }
 
-  const hasCommittedSelector =
-    options.committedPlan !== undefined ||
-    options.committedPlanId !== undefined;
+  const hasCommittedPlanId = options.committedPlanId !== undefined;
 
-  if (options.billingType === 'hourly' && hasCommittedSelector) {
+  if (options.billingType === 'hourly' && hasCommittedPlanId) {
     throw new CliError(
-      '--billing-type hourly cannot be used with --committed-plan or --committed-plan-id.',
+      '--committed-plan-id can only be used with --billing-type committed.',
       {
         code: 'BILLING_TYPE_CONFLICT',
         exitCode: EXIT_CODES.usage,
         suggestion:
-          'Remove --billing-type or change it to --billing-type committed.'
+          'Remove --committed-plan-id, or add --billing-type committed.'
       }
     );
   }
 
-  if (options.billingType === 'committed' && !hasCommittedSelector) {
+  if (options.billingType === 'committed' && !hasCommittedPlanId) {
     throw new CliError(
-      '--billing-type committed requires --committed-plan <name> or --committed-plan-id <id>.',
+      '--billing-type committed requires --committed-plan-id <id>.',
       {
         code: 'COMMITTED_PLAN_SELECTOR_REQUIRED',
         exitCode: EXIT_CODES.usage,
-        suggestion: `Run ${formatMyAccountCommand('lb plans')} to find committed options for your base plan.`
-      }
-    );
-  }
-
-  if (
-    options.committedPlan !== undefined &&
-    options.committedPlanId !== undefined
-  ) {
-    throw new CliError(
-      'Choose either --committed-plan or --committed-plan-id, not both.',
-      {
-        code: 'COMMITTED_PLAN_SELECTOR_CONFLICT',
-        exitCode: EXIT_CODES.usage
+        suggestion: `Run ${formatMyAccountCommand('lb plan list')} to find committed options for your base plan.`
       }
     );
   }
@@ -494,22 +462,6 @@ function findCommittedPlanById(
   );
 }
 
-function findCommittedPlanByName(
-  committedPlans: LoadBalancerCommittedPlan[],
-  committedPlanName: string
-): LoadBalancerCommittedPlan | undefined {
-  const normalizedCommittedPlanName = assertNonEmpty(
-    committedPlanName,
-    '--committed-plan'
-  ).toLowerCase();
-
-  return committedPlans.find(
-    (plan) =>
-      plan.committed_sku_name.trim().toLowerCase() ===
-      normalizedCommittedPlanName
-  );
-}
-
 function normalizePostCommitBehavior(
   value: string | undefined
 ): LoadBalancerCommittedStatus {
@@ -517,16 +469,16 @@ function normalizePostCommitBehavior(
     return LOAD_BALANCER_DEFAULT_POST_COMMIT_BEHAVIOR;
   }
 
-  const normalizedValue = value.trim().toLowerCase().replace(/-/g, '_');
-  if (
-    normalizedValue === 'auto_renew' ||
-    normalizedValue === 'hourly_billing'
-  ) {
-    return normalizedValue;
+  const normalizedValue = value.trim().toLowerCase();
+  if (normalizedValue === 'auto-renew') {
+    return 'auto_renew';
+  }
+  if (normalizedValue === 'hourly') {
+    return 'hourly_billing';
   }
 
   throw new CliError(
-    '--post-commit-behavior must be one of: auto-renew, hourly-billing.',
+    '--post-commit-behavior must be one of: auto-renew, hourly.',
     {
       code: 'INVALID_LOAD_BALANCER_POST_COMMIT_BEHAVIOR',
       exitCode: EXIT_CODES.usage

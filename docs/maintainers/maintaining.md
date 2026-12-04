@@ -242,7 +242,7 @@ If a DBaaS operation fails because the cluster is not yet running, wait for `dba
 
 ### LB Destructive Lane
 
-This lane creates and deletes an actual load balancer, performing the full lifecycle: create, VPC attach/detach, backend group add/update/remove, backend server add/remove, network reserve-ip, and delete. Run it only with disposable quota and credentials.
+This lane creates and deletes an actual load balancer, performing the full lifecycle: create, VPC attach/detach, backend group add/update/remove, backend server add/remove, `reserved-ip reserve --lb-id`, and delete. Run it only with disposable quota and credentials.
 
 Command:
 
@@ -274,14 +274,14 @@ Optional env vars:
 
 Destructive proof surface:
 
-- `lb list`, `lb plans`, `ssl list`
+- `lb list`, `lb plan list`, `ssl list`
 - `lb create` (HTTP, hourly, external)
 - `lb get` (status polling until RUNNING)
-- `lb update` (rename)
-- `lb network vpc attach` / `lb network vpc detach`
+- `lb update` (new name)
+- `lb vpc attach` / `lb vpc detach`
 - `lb backend group add` / `lb backend group list` / `lb backend group update` / `lb backend group remove`
 - `lb backend server add` / `lb backend server remove`
-- `lb network reserve-ip reserve`
+- `reserved-ip reserve --lb-id`
 - `lb delete --force`
 
 On failure, the test prints the manifest path (`.manual-lb/*-manifest.json`) and the LB ID for manual cleanup. Cleanup attempts `lb delete --force` in `finally` if the LB was not already deleted.

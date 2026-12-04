@@ -191,7 +191,7 @@ function buildUpdateResponse() {
   };
 }
 
-describe('lb update and network commands against a fake MyAccount API', () => {
+describe('lb update, vpc and reserve commands against a fake MyAccount API', () => {
   it('lb update patches ALB protocol and SSL certificate into the full PUT body', async () => {
     const server = await startTestHttpServer({
       'GET /myaccount/api/v1/appliances/10/': () => ({
@@ -237,7 +237,7 @@ describe('lb update and network commands against a fake MyAccount API', () => {
     }
   });
 
-  it('lb network reserve-ip reserve reserves the current public IP', async () => {
+  it('reserved-ip reserve --lb-id reserves the current LB public IP', async () => {
     const server = await startTestHttpServer({
       'GET /myaccount/api/v1/appliances/10/': () => ({
         body: buildAlbGetResponse()
@@ -263,7 +263,7 @@ describe('lb update and network commands against a fake MyAccount API', () => {
       await seedDefaultProfile(tempHome);
 
       const result = await runBuiltCli(
-        ['myaccount', 'lb', 'network', 'reserve-ip', 'reserve', '10'],
+        ['myaccount', 'reserved-ip', 'reserve', '--lb-id', '10'],
         {
           env: {
             HOME: tempHome.path,
@@ -284,7 +284,7 @@ describe('lb update and network commands against a fake MyAccount API', () => {
     }
   });
 
-  it('lb network vpc attach resolves VPC details and switches to internal', async () => {
+  it('lb vpc attach resolves VPC details and switches to internal', async () => {
     const server = await startTestHttpServer({
       'GET /myaccount/api/v1/appliances/10/': () => ({
         body: buildAlbGetResponse()
@@ -302,16 +302,7 @@ describe('lb update and network commands against a fake MyAccount API', () => {
       await seedDefaultProfile(tempHome);
 
       const result = await runBuiltCli(
-        [
-          'myaccount',
-          'lb',
-          'network',
-          'vpc',
-          'attach',
-          '10',
-          '--vpc-id',
-          '12345'
-        ],
+        ['myaccount', 'lb', 'vpc', 'attach', '10', '--vpc-id', '12345'],
         {
           env: {
             HOME: tempHome.path,
@@ -484,7 +475,7 @@ describe('lb update and network commands against a fake MyAccount API', () => {
     }
   });
 
-  it('lb network vpc detach removes the final VPC and switches to external', async () => {
+  it('lb vpc detach removes the final VPC and switches to external', async () => {
     const server = await startTestHttpServer({
       'GET /myaccount/api/v1/appliances/10/': () => ({
         body: buildVpcAttachedAlbGetResponse()
@@ -499,16 +490,7 @@ describe('lb update and network commands against a fake MyAccount API', () => {
       await seedDefaultProfile(tempHome);
 
       const result = await runBuiltCli(
-        [
-          'myaccount',
-          'lb',
-          'network',
-          'vpc',
-          'detach',
-          '10',
-          '--vpc-id',
-          '12345'
-        ],
+        ['myaccount', 'lb', 'vpc', 'detach', '10', '--vpc-id', '12345'],
         {
           env: {
             HOME: tempHome.path,
@@ -539,16 +521,7 @@ describe('lb update and network commands against a fake MyAccount API', () => {
       await seedDefaultProfile(tempHome);
 
       const result = await runBuiltCli(
-        [
-          'myaccount',
-          'lb',
-          'network',
-          'vpc',
-          'detach',
-          '10',
-          '--vpc-id',
-          '12345'
-        ],
+        ['myaccount', 'lb', 'vpc', 'detach', '10', '--vpc-id', '12345'],
         {
           env: {
             HOME: tempHome.path,
@@ -579,7 +552,7 @@ describe('lb update and network commands against a fake MyAccount API', () => {
       await seedDefaultProfile(tempHome);
 
       const result = await runBuiltCli(
-        ['myaccount', 'lb', 'network', 'reserve-ip', 'reserve', '10'],
+        ['myaccount', 'reserved-ip', 'reserve', '--lb-id', '10'],
         {
           env: {
             HOME: tempHome.path,
@@ -609,7 +582,7 @@ describe('lb update and network commands against a fake MyAccount API', () => {
       await seedDefaultProfile(tempHome);
 
       const result = await runBuiltCli(
-        ['myaccount', 'lb', 'network', 'reserve-ip', 'reserve', '10'],
+        ['myaccount', 'reserved-ip', 'reserve', '--lb-id', '10'],
         {
           env: {
             HOME: tempHome.path,
@@ -638,7 +611,7 @@ describe('lb update and network commands against a fake MyAccount API', () => {
       await seedDefaultProfile(tempHome);
 
       const result = await runBuiltCli(
-        ['myaccount', 'lb', 'network', 'reserve-ip', 'reserve', '10'],
+        ['myaccount', 'reserved-ip', 'reserve', '--lb-id', '10'],
         {
           env: {
             HOME: tempHome.path,

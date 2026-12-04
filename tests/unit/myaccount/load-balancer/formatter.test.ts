@@ -8,7 +8,7 @@ describe('renderLoadBalancerResult', () => {
       const result: LoadBalancerCommandResult = { action: 'list', items: [] };
       const output = renderLoadBalancerResult(result, false);
       expect(output).toContain('No load balancers found.');
-      expect(output).toContain('e2ectl myaccount lb plans');
+      expect(output).toContain('e2ectl myaccount lb plan list');
     });
 
     it('renders a table when items exist', () => {
@@ -220,10 +220,10 @@ describe('renderLoadBalancerResult', () => {
     });
   });
 
-  describe('plans', () => {
+  describe('plan list', () => {
     it('renders base plans and committed options in tables', () => {
       const result: LoadBalancerCommandResult = {
-        action: 'plans',
+        action: 'plan-list',
         items: [
           {
             committed_sku: [
@@ -255,7 +255,7 @@ describe('renderLoadBalancerResult', () => {
 
     it('renders committed options in deterministic JSON', () => {
       const result: LoadBalancerCommandResult = {
-        action: 'plans',
+        action: 'plan-list',
         items: [
           {
             committed_sku: [
@@ -281,7 +281,7 @@ describe('renderLoadBalancerResult', () => {
 
       expect(renderLoadBalancerResult(result, true)).toBe(
         stableStringify({
-          action: 'plans',
+          action: 'plan-list',
           items: [
             {
               committed_sku: [
@@ -654,7 +654,10 @@ describe('renderLoadBalancerResult', () => {
 
   describe('plans edge cases', () => {
     it('renders "No load balancer plans available." when items is empty', () => {
-      const result: LoadBalancerCommandResult = { action: 'plans', items: [] };
+      const result: LoadBalancerCommandResult = {
+        action: 'plan-list',
+        items: []
+      };
       expect(renderLoadBalancerResult(result, false)).toBe(
         'No load balancer plans available.\n'
       );
@@ -662,7 +665,7 @@ describe('renderLoadBalancerResult', () => {
 
     it('renders "No committed plans found." when committed_sku is empty', () => {
       const result: LoadBalancerCommandResult = {
-        action: 'plans',
+        action: 'plan-list',
         items: [
           {
             committed_sku: [],
@@ -682,7 +685,7 @@ describe('renderLoadBalancerResult', () => {
 
     it('renders "--" for undefined committed_days', () => {
       const result: LoadBalancerCommandResult = {
-        action: 'plans',
+        action: 'plan-list',
         items: [
           {
             committed_sku: [
@@ -705,7 +708,7 @@ describe('renderLoadBalancerResult', () => {
 
     it('renders "--" for absent optional plan fields', () => {
       const result: LoadBalancerCommandResult = {
-        action: 'plans',
+        action: 'plan-list',
         items: [
           {
             committed_sku: [],
@@ -722,7 +725,7 @@ describe('renderLoadBalancerResult', () => {
 
     it('renders "--" for negative plan prices and scalar values', () => {
       const result: LoadBalancerCommandResult = {
-        action: 'plans',
+        action: 'plan-list',
         items: [
           {
             committed_sku: [
@@ -1022,24 +1025,10 @@ describe('renderLoadBalancerResult', () => {
     });
   });
 
-  describe('network actions', () => {
-    it('renders network-reserve-ip-reserve (human)', () => {
+  describe('vpc actions', () => {
+    it('renders vpc-attach (human)', () => {
       const result: LoadBalancerCommandResult = {
-        action: 'network-reserve-ip-reserve',
-        lb_id: '10',
-        lb_name: 'my-alb',
-        message: 'IP reserved successfully.',
-        reserve_ip: '5.5.5.5'
-      };
-      const output = renderLoadBalancerResult(result, false);
-      expect(output).toContain('IP reserved successfully.');
-      expect(output).toContain('5.5.5.5');
-      expect(output).toContain('e2ectl myaccount lb get 10');
-    });
-
-    it('renders network-vpc-attach (human)', () => {
-      const result: LoadBalancerCommandResult = {
-        action: 'network-vpc-attach',
+        action: 'vpc-attach',
         lb_id: '10',
         lb_name: 'my-alb',
         message: 'VPC attached.',
@@ -1052,9 +1041,9 @@ describe('renderLoadBalancerResult', () => {
       expect(output).toContain('sub-1');
     });
 
-    it('renders network-vpc-detach (human)', () => {
+    it('renders vpc-detach (human)', () => {
       const result: LoadBalancerCommandResult = {
-        action: 'network-vpc-detach',
+        action: 'vpc-detach',
         lb_id: '10',
         lb_name: 'my-alb',
         message: 'VPC detached.'
@@ -1063,9 +1052,9 @@ describe('renderLoadBalancerResult', () => {
       expect(output).toContain('VPC detached.');
     });
 
-    it('renders JSON for network actions', () => {
+    it('renders JSON for vpc actions', () => {
       const result: LoadBalancerCommandResult = {
-        action: 'network-vpc-attach',
+        action: 'vpc-attach',
         lb_id: '10',
         lb_name: 'my-alb',
         message: 'VPC attached.',
@@ -1075,7 +1064,7 @@ describe('renderLoadBalancerResult', () => {
         action: string;
         lb_id: string;
       };
-      expect(parsed.action).toBe('network-vpc-attach');
+      expect(parsed.action).toBe('vpc-attach');
       expect(parsed.lb_id).toBe('10');
     });
   });
@@ -1280,14 +1269,14 @@ describe('renderLoadBalancerResult', () => {
   describe('plans – JSON with empty items', () => {
     it('renders JSON plans with empty items correctly', () => {
       const result: LoadBalancerCommandResult = {
-        action: 'plans',
+        action: 'plan-list',
         items: []
       };
 
       const output = renderLoadBalancerResult(result, true);
 
       expect(output).toContain('"action"');
-      expect(output).toContain('"plans"');
+      expect(output).toContain('"plan-list"');
       expect(output).toContain('"items"');
       const parsed = JSON.parse(output) as { items: unknown[] };
       expect(parsed.items).toEqual([]);

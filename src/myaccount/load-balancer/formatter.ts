@@ -32,9 +32,8 @@ type LoadBalancerBackendOrNetworkResult = Extract<
       | 'backend-group-update'
       | 'backend-server-add'
       | 'backend-server-remove'
-      | 'network-reserve-ip-reserve'
-      | 'network-vpc-attach'
-      | 'network-vpc-detach';
+      | 'vpc-attach'
+      | 'vpc-detach';
   }
 >;
 
@@ -64,7 +63,7 @@ function renderLoadBalancerHuman(result: LoadBalancerCommandResult): string {
     case 'update':
       return renderLoadBalancerUpdateHuman(result);
 
-    case 'plans':
+    case 'plan-list':
       return renderLoadBalancerPlansHuman(result);
 
     default:
@@ -72,7 +71,7 @@ function renderLoadBalancerHuman(result: LoadBalancerCommandResult): string {
   }
 }
 
-// Backend group, backend server and network actions live in their own switch
+// Backend group, backend server and VPC actions live in their own switch
 // so neither switch grows too long.
 function renderBackendOrNetworkHuman(
   result: LoadBalancerBackendOrNetworkResult
@@ -96,9 +95,8 @@ function renderBackendOrNetworkHuman(
     case 'backend-server-remove':
       return renderBackendServerRemoveHuman(result);
 
-    case 'network-reserve-ip-reserve':
-    case 'network-vpc-attach':
-    case 'network-vpc-detach':
+    case 'vpc-attach':
+    case 'vpc-detach':
       return renderNetworkChangeHuman(result);
   }
 }
@@ -110,7 +108,7 @@ function renderLoadBalancerListHuman(
     return (
       'No load balancers found.\n' +
       hint(
-        `Run "${formatMyAccountCommand('lb plans')}" to see available plans, then "${formatMyAccountCommand('lb create')}" to create one.`
+        `Run "${formatMyAccountCommand('lb plan list')}" to see available plans, then "${formatMyAccountCommand('lb create')}" to create one.`
       )
     );
   }
@@ -239,8 +237,6 @@ function renderNetworkChangeHuman(
     ['Load Balancer ID', result.lb_id],
     ['Name', result.lb_name]
   ];
-  if (result.reserve_ip !== undefined)
-    netRows.push(['Reserved IP', result.reserve_ip]);
   if (result.vpc_id !== undefined) netRows.push(['VPC ID', result.vpc_id]);
   if (result.subnet_id !== undefined)
     netRows.push(['Subnet ID', result.subnet_id]);
@@ -294,7 +290,7 @@ function normalizeLoadBalancerJson(
         message: result.message
       };
 
-    case 'plans':
+    case 'plan-list':
       return normalizeLoadBalancerPlansJson(result);
 
     default:
@@ -364,9 +360,8 @@ function normalizeBackendOrNetworkJson(
         server_name: result.server_name
       };
 
-    case 'network-reserve-ip-reserve':
-    case 'network-vpc-attach':
-    case 'network-vpc-detach':
+    case 'vpc-attach':
+    case 'vpc-detach':
       return {
         action: result.action,
         lb_id: result.lb_id,
@@ -445,7 +440,7 @@ function normalizeLoadBalancerPlansJson(
   result: LoadBalancerPlansCommandResult
 ): JsonValue {
   return {
-    action: 'plans',
+    action: 'plan-list',
     items: result.items.map((item) => ({
       committed_sku: (item.committed_sku ?? []).map((plan) => ({
         committed_days: plan.committed_days ?? null,

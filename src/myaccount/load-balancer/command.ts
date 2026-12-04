@@ -46,6 +46,7 @@ export function buildLoadBalancerCommand(runtime: CliRuntime): Command {
   );
 
   command.helpCommand('help [command]', 'Show help for an lb command');
+  command.addCommand(buildPlanCommand(service, runtime));
 
   addContextOptions(
     command
@@ -54,15 +55,6 @@ export function buildLoadBalancerCommand(runtime: CliRuntime): Command {
   ).action(
     async (options: LoadBalancerContextOptions, commandInstance: Command) => {
       const result = await service.listLoadBalancers(options);
-      writeResult(runtime, commandInstance, result);
-    }
-  );
-
-  addContextOptions(
-    command.command('plans').description('List available load balancer plans.')
-  ).action(
-    async (options: LoadBalancerContextOptions, commandInstance: Command) => {
-      const result = await service.listPlans(options);
       writeResult(runtime, commandInstance, result);
     }
   );
@@ -89,7 +81,7 @@ export function buildLoadBalancerCommand(runtime: CliRuntime): Command {
       .requiredOption('--name <name>', 'Load balancer name.')
       .requiredOption(
         '--plan <plan>',
-        'Load balancer base plan name exactly as shown by "lb plans".'
+        'Load balancer base plan name exactly as shown by "lb plan list".'
       )
       .addOption(
         new Option(
@@ -105,24 +97,21 @@ export function buildLoadBalancerCommand(runtime: CliRuntime): Command {
         'Frontend listener port. Defaults to 80 for HTTP, 443 for HTTPS/BOTH. Required for TCP.'
       )
       .addOption(
-        new Option(
-          '--billing-type <billingType>',
-          'Billing type for the load balancer.'
-        ).choices(LOAD_BALANCER_BILLING_TYPES)
-      )
-      .option(
-        '--committed-plan <name>',
-        'Committed plan name for the selected base plan.'
+        new Option('--billing-type <billingType>', 'Billing type.')
+          .choices(LOAD_BALANCER_BILLING_TYPES)
+          .default('hourly')
       )
       .option(
         '--committed-plan-id <id>',
-        'Committed plan ID for the selected base plan.'
+        'Committed plan ID for the selected base plan. Requires --billing-type committed.'
       )
       .addOption(
         new Option(
           '--post-commit-behavior <behavior>',
-          'What should happen after the committed term ends.'
-        ).choices(LOAD_BALANCER_POST_COMMIT_BEHAVIORS)
+          'What happens when the committed term ends (committed billing only).'
+        )
+          .choices(LOAD_BALANCER_POST_COMMIT_BEHAVIORS)
+          .default('auto-renew')
       )
       .addOption(
         new Option(
@@ -136,7 +125,7 @@ export function buildLoadBalancerCommand(runtime: CliRuntime): Command {
         '--vpc-id <vpcId>',
         'VPC or network ID to attach. Required when --lb-type is internal.'
       )
-      .option('--subnet <subnetId>', 'Subnet ID for --vpc-id.')
+      .option('--subnet-id <subnetId>', 'Subnet ID for --vpc-id.')
       .requiredOption(
         '--backend-group-name <name>',
         'Initial backend group name.'
@@ -164,7 +153,7 @@ export function buildLoadBalancerCommand(runtime: CliRuntime): Command {
           .argParser((v) => v.toUpperCase())
       )
       .option(
-        '--reserve-ip <ip>',
+        '--reserved-ip <ip>',
         'Unattached reserved public IP for an external load balancer. Cannot be used with --lb-type internal.'
       )
       .option(
@@ -172,7 +161,7 @@ export function buildLoadBalancerCommand(runtime: CliRuntime): Command {
         'SSL certificate ID. Required for HTTPS or BOTH.'
       )
       .option(
-        '--security-group <securityGroupId>',
+        '--security-group-id <securityGroupId>',
         'Security group ID to attach to the load balancer.'
       )
   ).action(
@@ -231,7 +220,7 @@ export function buildLoadBalancerCommand(runtime: CliRuntime): Command {
     }
   );
 
-  command.addCommand(buildNetworkCommand(service, runtime));
+  command.addCommand(buildVpcCommand(service, runtime));
   command.addCommand(buildBackendCommand(service, runtime));
 
   command.action(() => {
@@ -241,46 +230,20 @@ export function buildLoadBalancerCommand(runtime: CliRuntime): Command {
   return command;
 }
 
-function buildNetworkCommand(
+function buildPlanCommand(
   service: LoadBalancerService,
   runtime: CliRuntime
 ): Command {
-  const command = new Command('network').description(
-    'Manage load balancer network attachments.'
+  const command = new Command('plan').description(
+    'Discover load balancer plans before creation.'
   );
-  command.helpCommand('help [command]', 'Show help for lb network commands');
-  command.addCommand(buildReserveIpCommand(service, runtime));
-  command.addCommand(buildVpcCommand(service, runtime));
-  command.action(() => {
-    command.outputHelp();
-  });
-  return command;
-}
-
-function buildReserveIpCommand(
-  service: LoadBalancerService,
-  runtime: CliRuntime
-): Command {
-  const command = new Command('reserve-ip').description(
-    "Reserve a load balancer's current public IP."
-  );
-
-  command.helpCommand(
-    'help [command]',
-    'Show help for lb network reserve-ip commands'
-  );
+  command.helpCommand('help [command]', 'Show help for lb plan commands');
 
   addContextOptions(
-    command
-      .command('reserve <lbId>')
-      .description("Reserve an external load balancer's current public IP.")
+    command.command('list').description('List available load balancer plans.')
   ).action(
-    async (
-      lbId: string,
-      options: LoadBalancerContextOptions,
-      commandInstance: Command
-    ) => {
-      const result = await service.reservePublicIp(lbId, options);
+    async (options: LoadBalancerContextOptions, commandInstance: Command) => {
+      const result = await service.listPlans(options);
       writeResult(runtime, commandInstance, result);
     }
   );
@@ -299,17 +262,14 @@ function buildVpcCommand(
     'Manage load balancer VPC attachment.'
   );
 
-  command.helpCommand(
-    'help [command]',
-    'Show help for lb network vpc commands'
-  );
+  command.helpCommand('help [command]', 'Show help for lb vpc commands');
 
   addContextOptions(
     command
       .command('attach <lbId>')
       .description('Attach a load balancer to a VPC.')
       .requiredOption('--vpc-id <vpcId>', 'VPC or network ID to attach.')
-      .option('--subnet <subnetId>', 'Subnet ID to attach.')
+      .option('--subnet-id <subnetId>', 'Subnet ID to attach.')
   ).action(
     async (
       lbId: string,

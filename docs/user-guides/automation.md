@@ -164,7 +164,7 @@ e2ectl myaccount node create \
 
 ```bash
 # 1. Discover available plans
-e2ectl --json myaccount lb plans > lb-plans.json
+e2ectl --json myaccount lb plan list > lb-plans.json
 
 # 2. Create an ALB (plan name from plans output)
 e2ectl myaccount lb create \

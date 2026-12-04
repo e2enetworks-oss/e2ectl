@@ -2,6 +2,7 @@ import type {
   ConfigFile,
   ResolvedCredentials
 } from '../../../../src/config/index.js';
+import type { LoadBalancerClient } from '../../../../src/myaccount/load-balancer/index.js';
 import { ReservedIpService } from '../../../../src/myaccount/reserved-ip/service.js';
 import type { NodeClient } from '../../../../src/myaccount/node/index.js';
 import type { ReservedIpClient } from '../../../../src/myaccount/reserved-ip/index.js';
@@ -57,9 +58,11 @@ function createServiceFixture(options?: {
   getNode: ReturnType<typeof vi.fn>;
   listReservedIps: ReturnType<typeof vi.fn>;
   receivedCredentials: () => ResolvedCredentials | undefined;
+  getLoadBalancer: ReturnType<typeof vi.fn>;
   reserveNodePublicIp: ReturnType<typeof vi.fn>;
   service: ReservedIpService;
 } {
+  const getLoadBalancer = vi.fn();
   const attachReservedIpToNode = vi.fn();
   const createReservedIp = vi.fn();
   const deleteReservedIp = vi.fn();
@@ -106,6 +109,9 @@ function createServiceFixture(options?: {
   );
   const service = new ReservedIpService({
     confirm,
+    createLoadBalancerClient: vi.fn(
+      () => ({ getLoadBalancer }) as unknown as LoadBalancerClient
+    ),
     createNodeClient: vi.fn(() => nodeClient),
     createReservedIpClient,
     isInteractive: options?.isInteractive ?? true,
@@ -122,6 +128,7 @@ function createServiceFixture(options?: {
     createReservedIpClient,
     deleteReservedIp,
     detachReservedIpFromNode,
+    getLoadBalancer,
     getNode,
     listReservedIps,
     receivedCredentials: () => credentials,
@@ -498,6 +505,102 @@ describe('ReservedIpService', () => {
 
     expect(createReservedIpClient).not.toHaveBeenCalled();
     expect(getNode).not.toHaveBeenCalled();
+  });
+
+  it('reserves through --node-id when only --node-id is passed', async () => {
+    const { getNode, reserveNodePublicIp, service } = createServiceFixture();
+
+    getNode.mockResolvedValue({
+      id: 101,
+      name: 'node-a',
+      plan: 'C3.8GB',
+      public_ip_address: '164.52.198.55',
+      status: 'Running',
+      vm_id: 100157
+    });
+    reserveNodePublicIp.mockResolvedValue({
+      ip_address: '164.52.198.55',
+      message: 'IP reserved successfully.',
+      status: 'Live Reserved'
+    });
+
+    await expect(
+      service.reservePublicIp({ alias: 'prod', nodeId: '101' })
+    ).resolves.toMatchObject({ action: 'reserve-node', node_id: 101 });
+  });
+
+  it('reserves an external load balancer public IP through --lb-id', async () => {
+    const { getLoadBalancer, getNode, reserveNodePublicIp, service } =
+      createServiceFixture();
+
+    getLoadBalancer.mockResolvedValue({
+      appliance_name: 'web-lb',
+      context: [
+        {
+          backends: [],
+          lb_port: '80',
+          node_list_type: 'S',
+          plan_name: 'LB-2',
+          tcp_backend: []
+        }
+      ],
+      id: 10,
+      node_detail: { public_ip: '203.0.113.20', vm_id: 1001 },
+      public_ip: '203.0.113.20',
+      status: 'Running'
+    });
+    reserveNodePublicIp.mockResolvedValue({
+      ip_address: '203.0.113.20',
+      message: 'IP reserved successfully.',
+      status: 'Live Reserved'
+    });
+
+    const result = await service.reservePublicIp({
+      alias: 'prod',
+      lbId: '10'
+    });
+
+    expect(getLoadBalancer).toHaveBeenCalledWith('10');
+    expect(getNode).not.toHaveBeenCalled();
+    expect(reserveNodePublicIp).toHaveBeenCalledWith('203.0.113.20', {
+      type: 'live-reserve',
+      vm_id: 1001
+    });
+    expect(result).toEqual({
+      action: 'reserve-lb',
+      ip_address: '203.0.113.20',
+      lb_id: 10,
+      lb_name: 'web-lb',
+      message: 'IP reserved successfully.',
+      status: 'Live Reserved'
+    });
+  });
+
+  it.each([
+    ['neither', {}],
+    ['both', { lbId: '10', nodeId: '101' }]
+  ])(
+    'rejects reserve when %s of --node-id and --lb-id is passed',
+    async (_label, targets) => {
+      const { createReservedIpClient, service } = createServiceFixture();
+
+      await expect(
+        service.reservePublicIp({ alias: 'prod', ...targets })
+      ).rejects.toMatchObject({
+        code: 'INVALID_INPUT_COMBINATION',
+        message: 'Pass exactly one of --node-id or --lb-id.'
+      });
+      expect(createReservedIpClient).not.toHaveBeenCalled();
+    }
+  );
+
+  it('fails locally for reserve when the load balancer id is not numeric', async () => {
+    const { getLoadBalancer, service } = createServiceFixture();
+
+    await expect(
+      service.reservePublicIp({ alias: 'prod', lbId: 'web-lb' })
+    ).rejects.toMatchObject({ code: 'INVALID_NUMERIC_ID' });
+    expect(getLoadBalancer).not.toHaveBeenCalled();
   });
 
   it('attaches reserved IPs to nodes after resolving the backend vm_id from the CLI node id', async () => {

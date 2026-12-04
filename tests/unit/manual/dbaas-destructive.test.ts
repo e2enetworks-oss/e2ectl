@@ -173,16 +173,7 @@ describe('manual DBaaS destructive helpers', () => {
 
     expect(result.exitCode).toBe(0);
     expect(runJsonCommand.mock.calls.map(([args]) => args)).toEqual([
-      [
-        'myaccount',
-        'dbaas',
-        'network',
-        'vpc',
-        'detach',
-        '7869',
-        '--vpc-id',
-        '9876'
-      ],
+      ['myaccount', 'dbaas', 'vpc', 'detach', '7869', '--vpc-id', '9876'],
       ['myaccount', 'dbaas', 'delete', '7869', '--force'],
       ['myaccount', 'vpc', 'delete', '9876', '--force']
     ]);

@@ -24,7 +24,6 @@ export interface LoadBalancerContextOptions {
 
 export interface LoadBalancerCreateOptions extends LoadBalancerContextOptions {
   billingType?: string;
-  committedPlan?: string;
   committedPlanId?: string;
   lbType?: string;
   name: string;
@@ -34,12 +33,12 @@ export interface LoadBalancerCreateOptions extends LoadBalancerContextOptions {
   networkId?: string;
   postCommitBehavior?: string;
   vpcId?: string;
-  subnet?: string;
+  subnetId?: string;
   backendGroupName?: string;
   backendGroupServer?: string[];
   algorithm?: string;
   backendGroupProtocol?: string;
-  reserveIp?: string;
+  reservedIp?: string;
   securityGroupId?: string;
   sslCertificateId?: string;
 }
@@ -57,7 +56,7 @@ export interface LoadBalancerUpdateOptions extends LoadBalancerContextOptions {
 }
 
 export interface LoadBalancerVpcAttachOptions extends LoadBalancerContextOptions {
-  subnet?: string;
+  subnetId?: string;
   vpcId: string;
 }
 
@@ -185,18 +184,16 @@ export interface LoadBalancerBackendServerDeleteCommandResult {
 }
 
 export interface LoadBalancerNetworkCommandResult {
-  action:
-    'network-reserve-ip-reserve' | 'network-vpc-attach' | 'network-vpc-detach';
+  action: 'vpc-attach' | 'vpc-detach';
   lb_id: string;
   lb_name: string;
   message: string;
-  reserve_ip?: string;
   vpc_id?: string;
   subnet_id?: string;
 }
 
 export interface LoadBalancerPlansCommandResult {
-  action: 'plans';
+  action: 'plan-list';
   items: LoadBalancerPlan[];
 }
 

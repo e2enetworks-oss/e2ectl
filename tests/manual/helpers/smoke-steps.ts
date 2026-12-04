@@ -465,7 +465,6 @@ export async function runAddonReservedIpSteps(
       'myaccount',
       'reserved-ip',
       'attach',
-      'node',
       addonReservedIp,
       '--node-id',
       String(options.nodeId)
@@ -482,7 +481,6 @@ export async function runAddonReservedIpSteps(
       'myaccount',
       'reserved-ip',
       'detach',
-      'node',
       addonReservedIp,
       '--node-id',
       String(options.nodeId)
@@ -997,7 +995,13 @@ export async function runNodeDeleteSteps(
   });
 
   const preserveNodeIp = await runJsonCommand<ReservedIpReserveNodeJson>(
-    ['myaccount', 'reserved-ip', 'reserve', 'node', String(options.nodeId)],
+    [
+      'myaccount',
+      'reserved-ip',
+      'reserve',
+      '--node-id',
+      String(options.nodeId)
+    ],
     context.smokeEnv
   );
   const preservedReservedIp = preserveNodeIp.ip_address;

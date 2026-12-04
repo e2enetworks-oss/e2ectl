@@ -214,7 +214,6 @@ describe('manual smoke step helpers', () => {
         'myaccount',
         'reserved-ip',
         'attach',
-        'node',
         '203.0.113.20',
         '--node-id',
         '101'
@@ -227,7 +226,6 @@ describe('manual smoke step helpers', () => {
         'myaccount',
         'reserved-ip',
         'detach',
-        'node',
         '203.0.113.20',
         '--node-id',
         '101'
@@ -938,7 +936,7 @@ describe('manual smoke step helpers', () => {
 
     expect(runJsonCommandMock).toHaveBeenNthCalledWith(
       1,
-      ['myaccount', 'reserved-ip', 'reserve', 'node', '101'],
+      ['myaccount', 'reserved-ip', 'reserve', '--node-id', '101'],
       context.smokeEnv
     );
     expect(runJsonCommandMock).toHaveBeenNthCalledWith(
