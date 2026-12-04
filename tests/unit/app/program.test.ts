@@ -156,7 +156,7 @@ describe('createProgram', () => {
   it('registers every command under its expected name', () => {
     const commands = listRunnableCommands(createProgram());
 
-    expect(EXPECTED_COMMANDS).toHaveLength(121);
+    expect(EXPECTED_COMMANDS).toHaveLength(120);
     // Contains rather than equals, so the generator check in CI can add a
     // sample product without failing this test.
     expect(commands).toEqual(expect.arrayContaining(EXPECTED_COMMANDS));
