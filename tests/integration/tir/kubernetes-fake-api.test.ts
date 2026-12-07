@@ -1125,6 +1125,10 @@ describe('tir kubernetes against a fake TIR API', () => {
       expect(result.exitCode).toBe(1);
       expect(result.stderr).toContain('TIR_WAIT_TIMEOUT');
       expect(result.stderr).toContain('Kubernetes cluster 103');
+      const error = JSON.parse(
+        result.stderr.slice(result.stderr.indexOf('{'))
+      ) as { error: { done_ids: number[] } };
+      expect(error.error.done_ids).toEqual([103]);
     } finally {
       await stop(cluster);
     }
@@ -1163,6 +1167,10 @@ describe('tir kubernetes against a fake TIR API', () => {
       expect(result.exitCode).toBe(1);
       expect(result.stderr).toContain('TIR_WAIT_TIMEOUT');
       expect(result.stderr).toContain('Node pool 413');
+      const error = JSON.parse(
+        result.stderr.slice(result.stderr.indexOf('{'))
+      ) as { error: { done_ids: number[] } };
+      expect(error.error.done_ids).toEqual([413]);
     } finally {
       await stop(pool);
     }
