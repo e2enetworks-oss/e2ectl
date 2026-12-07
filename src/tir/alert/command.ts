@@ -91,7 +91,7 @@ export function buildTirAlertCommand(runtime: CliRuntime): Command {
     command
       .command('create')
       .description(
-        'Create an alert rule. It watches nothing until it is attached to a running resource.'
+        `Create an alert rule. It watches nothing until it is attached with \`${formatTirCommand('instance alert attach <instanceId> --alert-id <id>')}\`.`
       )
       .requiredOption('--name <name>', 'Rule name, unique in the project.')
       .addOption(
