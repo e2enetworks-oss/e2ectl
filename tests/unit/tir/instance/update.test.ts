@@ -1,9 +1,5 @@
 import { createHarness, failureOf, NOTEBOOK, readsOf } from './harness.js';
 
-beforeEach(() => {
-  vi.stubEnv('E2ECTL_TEST_TIR_POLL_INTERVAL_MS', '1');
-});
-
 const COMMITTED = {
   committed_info: {
     end_date: '2027-01-03T09:35:18Z',

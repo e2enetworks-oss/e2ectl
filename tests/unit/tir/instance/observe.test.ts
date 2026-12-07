@@ -1,9 +1,5 @@
 import { createHarness, readsOf } from './harness.js';
 
-beforeEach(() => {
-  vi.stubEnv('E2ECTL_TEST_TIR_POLL_INTERVAL_MS', '1');
-});
-
 const SAVED = {
   created_at: '2026-12-05T10:00:00Z',
   created_by: { email: 'someone@example.com' },

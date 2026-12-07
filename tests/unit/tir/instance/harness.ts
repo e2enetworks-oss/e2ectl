@@ -183,6 +183,7 @@ export interface HarnessOptions {
   interactive?: boolean;
   location?: string;
   notebooks?: Partial<Record<keyof TirNotebookClient, unknown>>;
+  pollIntervalMs?: number;
 }
 
 export async function createHarness(
@@ -286,26 +287,30 @@ export async function createHarness(
     stdout: new MemoryWriter()
   };
 
-  const runtime: CliRuntime = createTestRuntime({
-    confirm: harness.confirm,
-    createTirDatasetClient: () =>
-      harness.datasets as unknown as TirDatasetClient,
-    createTirImageClient: () => harness.images,
-    createTirNotebookClient: () => harness.notebooks,
-    createTirPfsClient: () => harness.pfs as unknown as TirPfsClient,
-    createTirPlanClient: () => harness.plans,
-    createTirRegistryClient: () =>
-      harness.registry as unknown as TirRegistryClient,
-    createTirReservedIpClient: () =>
-      harness.reservedIps as unknown as TirReservedIpClient,
-    createTirSecurityGroupClient: () =>
-      harness.securityGroups as unknown as TirSecurityGroupClient,
-    createTirSshKeyClient: () => harness.sshKeys as unknown as TirSshKeyClient,
-    isInteractive: options.interactive ?? false,
-    stderr: harness.stderr,
-    stdout: harness.stdout,
-    store
-  });
+  const runtime: CliRuntime & { pollIntervalMs: number } = {
+    ...createTestRuntime({
+      confirm: harness.confirm,
+      createTirDatasetClient: () =>
+        harness.datasets as unknown as TirDatasetClient,
+      createTirImageClient: () => harness.images,
+      createTirNotebookClient: () => harness.notebooks,
+      createTirPfsClient: () => harness.pfs as unknown as TirPfsClient,
+      createTirPlanClient: () => harness.plans,
+      createTirRegistryClient: () =>
+        harness.registry as unknown as TirRegistryClient,
+      createTirReservedIpClient: () =>
+        harness.reservedIps as unknown as TirReservedIpClient,
+      createTirSecurityGroupClient: () =>
+        harness.securityGroups as unknown as TirSecurityGroupClient,
+      createTirSshKeyClient: () =>
+        harness.sshKeys as unknown as TirSshKeyClient,
+      isInteractive: options.interactive ?? false,
+      stderr: harness.stderr,
+      stdout: harness.stdout,
+      store
+    }),
+    pollIntervalMs: options.pollIntervalMs ?? 1
+  };
 
   return {
     ...harness,
