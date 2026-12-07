@@ -45,6 +45,16 @@ describe('tir kubernetes reads and plan list', () => {
     });
   });
 
+  it('reports no storage price when the storage group is missing', async () => {
+    const harness = await createHarness({ storage: {} });
+
+    const result = (await harness.run(['plan', 'list'])) as {
+      storage: unknown;
+    };
+
+    expect(result.storage).toBeNull();
+  });
+
   it('normalizes a cluster: roles, memory, prefixed keys, null autoscaling', async () => {
     const harness = await createHarness();
 
@@ -346,6 +356,105 @@ describe('tir kubernetes node pools', () => {
     );
   });
 
+  it('warns about a NoExecute taint on update', async () => {
+    const harness = await createHarness();
+
+    const result = (await harness.run([
+      'node-pool',
+      'update',
+      '103',
+      '412',
+      '--taint',
+      'dedicated=system:NoExecute'
+    ])) as { warnings?: string[] };
+
+    expect(result.warnings?.[0]).toContain('NoExecute');
+  });
+
+  it('sends a renewal change as a PUT', async () => {
+    const harness = await createHarness({
+      kubernetes: { getCluster: vi.fn().mockResolvedValue(committedProd()) }
+    });
+
+    await harness.run([
+      'node-pool',
+      'update',
+      '103',
+      '412',
+      '--post-commit-behavior',
+      'hourly'
+    ]);
+
+    expect(harness.kubernetes.updateCommittedPlan).toHaveBeenCalledWith(
+      103,
+      412,
+      {
+        next_sku_item_price_id: 1565,
+        updation_policy: 'convert_to_hourly_billing'
+      }
+    );
+  });
+
+  it('refuses a convert when the pool plan is not in the list', async () => {
+    const unknownPlan = committedProd();
+    unknownPlan.node_pools![1]!.sku_details = {
+      ...unknownPlan.node_pools![1]!.sku_details!,
+      plan: {
+        ...unknownPlan.node_pools![1]!.sku_details!.plan!,
+        sku_item_price_id: 9999,
+        sku_type: 'hourly'
+      }
+    };
+    const harness = await createHarness({
+      kubernetes: { getCluster: vi.fn().mockResolvedValue(unknownPlan) }
+    });
+
+    const error = (await failureOf(
+      harness.run([
+        'node-pool',
+        'update',
+        '103',
+        '412',
+        '--billing-type',
+        'committed',
+        '--committed-plan-id',
+        '2699',
+        '--force'
+      ])
+    )) as AppError;
+
+    expect(error.code).toBe('USAGE');
+    expect(error.message).toContain('not in the Kubernetes plan list');
+    expect(harness.kubernetes.updateCommittedPlan).not.toHaveBeenCalled();
+  });
+
+  it('asks one Continue? when a GPU committed pool has both questions', async () => {
+    const harness = await createHarness({ interactive: true });
+    harness.confirm.mockResolvedValue(true);
+
+    await harness.run(
+      [
+        'node-pool',
+        'create',
+        '103',
+        '--name',
+        'gpu',
+        '--plan-id',
+        '2301',
+        '--billing-type',
+        'committed',
+        '--committed-plan-id',
+        '2299'
+      ],
+      { json: false }
+    );
+
+    const question = harness.confirm.mock.calls[0]?.[0] as string;
+    expect(question).toContain('cannot run GPU pods');
+    expect(question.match(/Continue\?/g)).toHaveLength(1);
+    expect(question.trim().endsWith('Continue?')).toBe(true);
+  });
+
   it('converts a pool with the frozen trio and asks first', async () => {
     const harness = await createHarness();
     const error = (await failureOf(
@@ -545,7 +654,7 @@ describe('tir kubernetes reserved IPs', () => {
 
     expect(error.code).toBe('TIR_KUBERNETES_IP_IN_USE');
     expect(error.doneIds).toEqual([901]);
-    expect(error.details.join(' ')).toContain('Already detached: 901');
+    expect(error.details.join(' ')).toContain('Already detached: 203.0.113.21');
     expect(detachLbIp).toHaveBeenCalledTimes(2);
   });
 
@@ -578,6 +687,21 @@ describe('tir kubernetes metrics and errors', () => {
     expect(harness.kubernetes.getMonitoring).toHaveBeenCalledWith(103, '1mn');
     expect(result.action).toBe('metric-list');
     expect(result.items[0]?.cpu_utilization).toBe(12.5);
+  });
+
+  it('reports null cluster health for a single node', async () => {
+    const harness = await createHarness();
+
+    const result = (await harness.run([
+      'metric',
+      'list',
+      '103',
+      '--node-name',
+      'cluster-103-np-412-abc12'
+    ])) as { health: unknown; node?: unknown };
+
+    expect(result.health).toBeNull();
+    expect(result.node).toBeDefined();
   });
 
   it('maps a node 404 whose message is a bare status', async () => {

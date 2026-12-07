@@ -226,6 +226,18 @@ describe('tir kubernetes create', () => {
     });
   });
 
+  it('warns when the worker taint is NoExecute', async () => {
+    const harness = await createHarness();
+
+    const result = (await harness.run([
+      ...BASE,
+      '--node-pool-taint',
+      'dedicated=system:NoExecute'
+    ])) as { warnings?: string[] };
+
+    expect(result.warnings?.[0]).toContain('NoExecute');
+  });
+
   it('refuses an inactive VPC and a VPC with no subnet before any POST', async () => {
     const inactive = await createHarness({
       kubernetes: {}

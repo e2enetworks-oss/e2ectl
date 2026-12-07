@@ -41,7 +41,7 @@ Put GPU worker pools in `create` when you can: the platform installs the GPU ope
 GPU pool exists at create time. A GPU pool added later bills but cannot run GPU pods until the
 operator is present; the command asks before adding one to a cluster without it.
 
-Plan and image ids are per location. `plan list --json` carries the committed plan ids and prices.
+Plan ids are per location. `plan list --json` carries the committed plan ids and prices.
 
 ## Connect With kubectl
 
@@ -52,17 +52,31 @@ kubectl get nodes
 
 `kubeconfig update` fetches the cluster kubeconfig and merges it into your kubeconfig file. It:
 
-- writes `--kubeconfig <path>`, else the first `$KUBECONFIG` entry, else `~/.kube/config`;
+- writes `--kubeconfig <path>`, else the first `$KUBECONFIG` entry, else `~/.kube/config`; only
+  that first entry is read and written, and the other entries are left alone;
+- follows a symlink and writes the real file (a dangling link keeps pointing at the new file);
 - names the context and cluster `tir-<cluster-name>-<id>` and the user `tir-<cluster-name>-<id>-admin`
   (`--context <name>` overrides the base name);
 - keeps your other contexts and their comments, updates a matching entry when it is the same
   cluster, and asks before replacing an entry from a different cluster (`--force` replaces it);
 - switches `current-context` to the new context unless you pass `--no-set-current-context`;
-- writes the file in one step under a `<file>.lock` lock file, keeps the previous file as
-  `<file>.bak`, and uses mode 0600 for a new file.
+- takes `<file>.lock` before reading and holds it through the merge and the write, so a concurrent
+  `kubectl` or `e2ectl` cannot lose an entry; on a crash, remove the stale lock and retry;
+- keeps the previous file as `<file>.bak`, which holds the previous credentials and is mode 0600;
+- writes a new file with mode 0600 and keeps an existing file's mode. If an existing file is
+  readable by group or others, the command warns and leaves the mode as it found it.
 
 The kubeconfig is a full admin credential and cannot be revoked. If it leaks, delete the cluster.
 For CI, print it with `kubeconfig get > file`; that command writes nothing to disk itself.
+
+## Permissions
+
+The Kubernetes commands need the project role's Kubernetes permissions. Reads (`version list`,
+`plan list`, `list`, `get`, `kubeconfig`, `node-pool list/get`, `reserved-ip list`, `metric list`)
+need the **read** permission. `create` and `delete` need their own permissions, but note that
+`node-pool create`, `resize`, `update` and `delete` and `reserved-ip attach`/`detach` all use the
+Kubernetes **update** permission, not the delete permission. A missing permission fails with
+`TIR_FORBIDDEN`.
 
 ## Node Pools
 
@@ -128,7 +142,8 @@ e2ectl tir kubernetes reserved-ip detach 103 --reserved-ip-id 901 --reserved-ip-
 - Detach asks first, takes several ids, and stops at the first failure. Ids removed before the
   failure are reported as `done_ids`; they stay reserved in the project.
 - An IP still used by a Service cannot be detached. Delete the Service first.
-- Reserved IPs attach to the cluster, not to the IP.
+- A reserved IP joins the cluster's LoadBalancer pool; it is not bound to an individual Service
+  until a Service asks for it.
 
 ## Monitoring
 
@@ -139,8 +154,9 @@ e2ectl tir kubernetes metric list 103 --interval 30d
 ```
 
 `metric list` shows cluster health and one row per node; `--node-name` shows one node and its
-series. Intervals are `5m` (default), `15m`, `1h`, `6h`, `1d`, `7d` and `30d`. Metrics that were
-not reported print `-`, not zero. GPU figures appear on GPU nodes.
+series, and its `health` is `null` in `--json` because cluster health is not part of that reply.
+Intervals are `5m` (default), `15m`, `1h`, `6h`, `1d`, `7d` and `30d`. Metrics that were not
+reported print `-`, not zero. GPU figures appear on GPU nodes.
 
 ## Delete A Cluster
 
@@ -163,22 +179,32 @@ the project. `--wait` waits until the cluster is gone.
 
 Errors carry a `code` that scripts can branch on.
 
-| Code                                          | What it means                                                       | What to do                                                 |
-| --------------------------------------------- | ------------------------------------------------------------------- | ---------------------------------------------------------- |
-| `TIR_KUBERNETES_VPC_NOT_READY`                | The `--vpc-id` is missing, not found, not Active, or has no subnet. | Create an Active VPC with `tir vpc create ... --wait`.     |
-| `TIR_KUBERNETES_NAME_TAKEN`                   | The cluster name is already used in the project.                    | Pick another `--name`.                                     |
-| `TIR_KUBERNETES_VERSION_UNAVAILABLE`          | The version is not offered.                                         | Run `version list`.                                        |
-| `TIR_KUBERNETES_POOL_NAME_TAKEN`              | The pool name exists on the cluster.                                | Pick another `--name`.                                     |
-| `TIR_NOT_FOUND`                               | The cluster, pool, node or IP was not found.                        | List them again.                                           |
-| `TIR_KUBERNETES_LAST_POOL`                    | The last worker pool cannot be deleted.                             | Delete the cluster instead.                                |
-| `TIR_KUBERNETES_NOT_SETTLED`                  | The cluster is not in a state that allows the change.               | Wait for `worker_joined` or `ready`.                       |
-| `TIR_KUBERNETES_POOL_BUSY`                    | The pool cannot change in its current state.                        | Check it with `node-pool get`.                             |
-| `TIR_KUBERNETES_IP_UNUSABLE`                  | The IP is a VPC IP, in use, or already attached elsewhere.          | Pick an available public reserved IP.                      |
-| `TIR_KUBERNETES_IP_IN_USE`                    | A Service is still using the IP.                                    | Delete the Service, then detach.                           |
-| `TIR_KUBERNETES_PRECHECK_FAILED`              | Credit or capacity could not be checked.                            | Retry in a few minutes.                                    |
-| `TIR_INSUFFICIENT_CREDIT` / `TIR_NO_CAPACITY` | No credit, or no free capacity.                                     | Add credit or pick another plan.                           |
-| `TIR_WAIT_TIMEOUT`                            | `--wait` ran out; the resource still exists and is billed.          | `get` it, then `delete` it if you do not need it.          |
-| `CONFIRMATION_REQUIRED`                       | A question was needed but there is no terminal.                     | Re-run with `--force` after checking the charge or change. |
+| Code                                          | What it means                                                                         | What to do                                                                  |
+| --------------------------------------------- | ------------------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
+| `TIR_KUBERNETES_VPC_NOT_READY`                | The VPC was not found or is not Active.                                               | Create an Active VPC with `tir vpc create ... --wait`.                      |
+| `USAGE`                                       | A flag is missing or invalid, including a missing `--vpc-id` or a VPC with no subnet. | Read the message; it names the flag to fix.                                 |
+| `TIR_KUBERNETES_NAME_TAKEN`                   | The cluster name is already used in the project.                                      | Pick another `--name`.                                                      |
+| `TIR_KUBERNETES_VERSION_UNAVAILABLE`          | The version is not offered.                                                           | Run `version list`.                                                         |
+| `TIR_KUBERNETES_POOL_NAME_TAKEN`              | The pool name exists on the cluster.                                                  | Pick another `--name`.                                                      |
+| `TIR_NOT_FOUND`                               | The cluster, pool, node or IP was not found.                                          | List them again.                                                            |
+| `TIR_KUBERNETES_LAST_POOL`                    | The last worker pool cannot be deleted.                                               | Delete the cluster instead.                                                 |
+| `TIR_KUBERNETES_NOT_SETTLED`                  | The cluster is not in a state that allows the change.                                 | Wait for `worker_joined` or `ready`.                                        |
+| `TIR_KUBERNETES_POOL_BUSY`                    | The pool cannot change in its current state.                                          | Check it with `node-pool get`.                                              |
+| `TIR_KUBERNETES_IP_UNUSABLE`                  | The IP is a VPC IP, in use, or already attached elsewhere.                            | Pick an available public reserved IP.                                       |
+| `TIR_KUBERNETES_IP_IN_USE`                    | A Service is still using the IP.                                                      | Delete the Service, then detach.                                            |
+| `TIR_KUBERNETES_PRECHECK_FAILED`              | Credit or capacity could not be checked.                                              | Retry in a few minutes.                                                     |
+| `TIR_INSUFFICIENT_CREDIT` / `TIR_NO_CAPACITY` | No credit, or no free capacity.                                                       | Add credit or pick another plan.                                            |
+| `TIR_WAIT_TIMEOUT`                            | `--wait` ran out; the resource still exists and is billed.                            | `get` it, then `delete` it if you do not need it.                           |
+| `TIR_KUBERNETES_FAILED`                       | The cluster or a node pool failed; it still exists and is billed.                     | Delete it, or add a replacement pool, then delete the failed one.           |
+| `TIR_KUBERNETES_UNAVAILABLE`                  | Kubernetes is not offered in this location.                                           | Try the other TIR location with `--location`.                               |
+| `TIR_KUBERNETES_ADDON_UNSUPPORTED`            | An add-on has no version for the chosen Kubernetes version.                           | Pick another version with `version list`.                                   |
+| `TIR_KUBERNETES_AUTOSCALE_UNAVAILABLE`        | CPU or memory autoscaling is not offered here or for this plan.                       | Use a fixed size with `--nodes`.                                            |
+| `TIR_KUBERNETES_LB_POOL_FAILED`               | The LoadBalancer IP pool could not be updated; nothing was attached.                  | Retry.                                                                      |
+| `TIR_KUBERNETES_KUBECONFIG_INVALID`           | The existing kubeconfig is not usable, or the target is a directory.                  | Fix or move the file, then retry; nothing was written.                      |
+| `TIR_KUBERNETES_KUBECONFIG_LOCKED`            | Another `kubectl` or `e2ectl` holds the kubeconfig lock.                              | Retry when it finishes; remove a stale `<file>.lock` if nothing is running. |
+| `TIR_KUBERNETES_KUBECONFIG_WRITE_FAILED`      | The kubeconfig could not be written.                                                  | Check the path and permissions; nothing was written.                        |
+| `TIR_FORBIDDEN`                               | The project role lacks the Kubernetes permission the command needs.                   | Add the read or update permission; see Permissions.                         |
+| `CONFIRMATION_REQUIRED`                       | A question was needed but there is no terminal.                                       | Re-run with `--force` after checking the charge or change.                  |
 
 `--wait-timeout <duration>` changes the wait budget (`30s`, `10m`, `1h30m`); each `--wait` command
 shows its default in help.

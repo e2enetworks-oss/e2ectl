@@ -100,7 +100,7 @@ const CONTROL_POOL = {
   autoscaling: null,
   committed_info: null,
   id: 411,
-  labels: {},
+  labels: [],
   name: 'control-plane',
   ready_replicas: 3,
   replicas: 3,
@@ -129,7 +129,7 @@ const WORKER_POOL = {
   autoscaling: { max_replicas: 3, min_replicas: 3 },
   committed_info: null,
   id: 412,
-  labels: { team: 'ml' },
+  labels: [{ key: 'team', value: 'ml' }],
   name: 'workers',
   ready_replicas: 3,
   replicas: 3,
@@ -993,6 +993,303 @@ describe('tir kubernetes against a fake TIR API', () => {
       expect(result.exitCode).toBe(1);
       expect(result.stderr).toContain('TIR_FORBIDDEN');
       expect(result.stderr).toContain('project list');
+    } finally {
+      await stop(fixture);
+    }
+  });
+
+  it('prints backend labels and resends them unchanged on a taint-only update', async () => {
+    const fixture = await start({
+      'PUT /gpu/tenant_clusters/103/node-pools/412/config/': () =>
+        ok(WORKER_POOL)
+    });
+    try {
+      const list = await fixture.run([
+        '--json',
+        'tir',
+        'kubernetes',
+        'node-pool',
+        'list',
+        '103'
+      ]);
+      expect(list.exitCode).toBe(0);
+      const body = JSON.parse(list.stdout) as {
+        items: { labels: { key: string; value: string }[] }[];
+      };
+      expect(body.items[1]?.labels).toEqual([
+        { key: 'node.e2enetworks.com/team', value: 'ml' }
+      ]);
+
+      const update = await fixture.run([
+        '--json',
+        'tir',
+        'kubernetes',
+        'node-pool',
+        'update',
+        '103',
+        '412',
+        '--taint',
+        'a=b:NoSchedule'
+      ]);
+      expect(update.exitCode).toBe(0);
+      const put = fixture.server.requests.find(
+        (request) => request.method === 'PUT'
+      );
+      expect(JSON.parse(put?.body ?? '{}')).toEqual({
+        labels: [{ key: 'team', value: 'ml' }],
+        taints: [{ effect: 'NoSchedule', key: 'a', value: 'b' }]
+      });
+    } finally {
+      await stop(fixture);
+    }
+  });
+
+  it('names the real project and location in a 404', async () => {
+    const fixture = await start({
+      'GET /gpu/tenant_clusters/999/': () =>
+        failed(404, 'Tenant cluster not found.')
+    });
+    try {
+      const result = await fixture.run([
+        '--json',
+        'tir',
+        'kubernetes',
+        'get',
+        '999'
+      ]);
+      expect(result.exitCode).toBe(1);
+      expect(result.stderr).toContain(
+        'Kubernetes cluster 999 was not found in project 4242 (Delhi).'
+      );
+    } finally {
+      await stop(fixture);
+    }
+  });
+
+  it('passes a hard-isolation 412 through as an API failure', async () => {
+    const fixture = await start({
+      'POST /gpu/tenant_clusters/103/node-pools/': () =>
+        failed(
+          412,
+          'Node pools can only be managed on soft isolation clusters.'
+        )
+    });
+    try {
+      const result = await fixture.run([
+        '--json',
+        'tir',
+        'kubernetes',
+        'node-pool',
+        'create',
+        '103',
+        '--name',
+        'system',
+        '--plan-id',
+        '1565'
+      ]);
+      expect(result.exitCode).toBe(1);
+      expect(result.stderr).toContain('API_REQUEST_FAILED');
+      expect(result.stderr).toContain('soft isolation');
+    } finally {
+      await stop(fixture);
+    }
+  });
+
+  it('times out a cluster wait and a pool wait', async () => {
+    const cluster = await start({
+      'GET /gpu/tenant_clusters/103/': () =>
+        ok(clusterWith({ status: 'cluster_provisioning' })),
+      'POST /gpu/tenant_clusters/': () =>
+        ok(clusterWith({ status: 'queued' }), 201)
+    });
+    try {
+      const result = await cluster.run([
+        '--json',
+        'tir',
+        'kubernetes',
+        'create',
+        '--name',
+        'prod',
+        '--version-id',
+        '7',
+        '--vpc-id',
+        '55',
+        '--control-plane-plan-id',
+        '1565',
+        '--node-pool-plan-id',
+        '1565',
+        '--wait',
+        '--wait-timeout',
+        '1s'
+      ]);
+      expect(result.exitCode).toBe(1);
+      expect(result.stderr).toContain('TIR_WAIT_TIMEOUT');
+      expect(result.stderr).toContain('Kubernetes cluster 103');
+    } finally {
+      await stop(cluster);
+    }
+
+    const newPool = { ...WORKER_POOL, id: 413, status: 'queued' };
+    let reads = 0;
+    const pool = await start({
+      'GET /gpu/tenant_clusters/103/': () => {
+        reads += 1;
+        return reads === 1
+          ? ok(CLUSTER)
+          : ok(
+              clusterWith({
+                node_pools: [CONTROL_POOL, WORKER_POOL, newPool]
+              })
+            );
+      },
+      'POST /gpu/tenant_clusters/103/node-pools/': () => ok(newPool, 201)
+    });
+    try {
+      const result = await pool.run([
+        '--json',
+        'tir',
+        'kubernetes',
+        'node-pool',
+        'create',
+        '103',
+        '--name',
+        'system',
+        '--plan-id',
+        '1565',
+        '--wait',
+        '--wait-timeout',
+        '1s'
+      ]);
+      expect(result.exitCode).toBe(1);
+      expect(result.stderr).toContain('TIR_WAIT_TIMEOUT');
+      expect(result.stderr).toContain('Node pool 413');
+    } finally {
+      await stop(pool);
+    }
+  });
+
+  it('deletes a node pool and waits until it is gone', async () => {
+    let deleted = false;
+    const fixture = await start({
+      'DELETE /gpu/tenant_clusters/103/node-pools/412/': () => {
+        deleted = true;
+        return ok({});
+      },
+      'GET /gpu/tenant_clusters/103/': () =>
+        ok(deleted ? clusterWith({ node_pools: [CONTROL_POOL] }) : CLUSTER)
+    });
+    try {
+      const result = await fixture.run([
+        '--json',
+        'tir',
+        'kubernetes',
+        'node-pool',
+        'delete',
+        '103',
+        '412',
+        '--force',
+        '--wait'
+      ]);
+      expect(result.exitCode).toBe(0);
+      expect(JSON.parse(result.stdout)).toMatchObject({
+        action: 'node-pool-delete',
+        node_pool_id: 412,
+        waited: true
+      });
+      expect(result.stderr).toContain('Node pool 412: deleted');
+    } finally {
+      await stop(fixture);
+    }
+  });
+
+  it('sends a committed renewal change as a PUT', async () => {
+    const committedPool = {
+      ...WORKER_POOL,
+      committed_info: {
+        end_date: '2027-01-01T00:00:00Z',
+        next_sku_item_price: { plan: { sku_item_price_id: 2699 } },
+        updation_policy: 'auto_renew'
+      },
+      sku_details: {
+        plan: {
+          committed_days: 30,
+          currency: 'INR',
+          sku_item_price_id: 2699,
+          sku_type: 'committed',
+          unit_price: 3000
+        },
+        specs: WORKER_POOL.sku_details.specs
+      }
+    };
+    const fixture = await start({
+      'GET /gpu/tenant_clusters/103/': () =>
+        ok(clusterWith({ node_pools: [CONTROL_POOL, committedPool] })),
+      'PUT /gpu/tenant_clusters/103/node-pools/412/committed-plan/': () =>
+        ok({})
+    });
+    try {
+      const result = await fixture.run([
+        '--json',
+        'tir',
+        'kubernetes',
+        'node-pool',
+        'update',
+        '103',
+        '412',
+        '--post-commit-behavior',
+        'hourly'
+      ]);
+      expect(result.exitCode).toBe(0);
+      const put = fixture.server.requests.find(
+        (request) => request.method === 'PUT'
+      );
+      expect(JSON.parse(put?.body ?? '{}')).toEqual({
+        next_sku_item_price_id: 1565,
+        updation_policy: 'convert_to_hourly_billing'
+      });
+    } finally {
+      await stop(fixture);
+    }
+  });
+
+  it('keeps every context when several updates run at once', async () => {
+    const fixture = await start({});
+    try {
+      const target = path.join(fixture.home.path, 'kube', 'config');
+      const contexts = ['alpha', 'beta', 'gamma', 'delta'];
+
+      await Promise.all(
+        contexts.map(async (context) => {
+          for (let attempt = 0; attempt < 60; attempt += 1) {
+            const result = await fixture.run([
+              '--json',
+              'tir',
+              'kubernetes',
+              'kubeconfig',
+              'update',
+              '103',
+              '--kubeconfig',
+              target,
+              '--context',
+              context
+            ]);
+            if (result.exitCode === 0) {
+              return;
+            }
+            if (!result.stderr.includes('KUBECONFIG_LOCKED')) {
+              throw new Error(result.stderr);
+            }
+            await new Promise((resolve) => setTimeout(resolve, 20));
+          }
+          throw new Error(`could not update ${context}`);
+        })
+      );
+
+      const text = await readFile(target, 'utf8');
+      for (const context of contexts) {
+        expect(text).toContain(`name: ${context}\n`);
+        expect(text).toContain(`name: ${context}-admin`);
+      }
     } finally {
       await stop(fixture);
     }

@@ -16,14 +16,10 @@ import type { TirPostCommitBehavior } from '../notebook/index.js';
 import {
   toTirPlanItem,
   type TirPlanApiGroups,
-  type TirPlanApiItem,
   type TirPlanClient,
   type TirPlanItem
 } from '../plan/index.js';
-import type {
-  TirKubernetesForceOptions,
-  TirKubernetesStoragePrice
-} from './types.js';
+import type { TirKubernetesStoragePrice } from './types.js';
 
 export const KUBERNETES_PLAN_LIST = 'kubernetes plan list';
 export const KUBERNETES_VERSION_LIST = 'kubernetes version list';
@@ -83,13 +79,8 @@ export function flattenKubernetesPlans(
 function firstStoragePrice(
   groups: TirPlanApiGroups
 ): TirKubernetesStoragePrice | null {
-  const storage = groups.STORAGE;
-  const rows = Array.isArray(storage)
-    ? storage
-    : Object.values(groups).find((value): value is TirPlanApiItem[] =>
-        Array.isArray(value)
-      );
-  const price = rows?.[0]?.plans?.[0];
+  const rows = groups.STORAGE;
+  const price = Array.isArray(rows) ? rows[0]?.plans?.[0] : undefined;
   if (price === undefined) {
     return null;
   }
@@ -254,28 +245,6 @@ export function normalizePoolBilling(
     ),
     given,
     postCommitBehavior
-  };
-}
-
-// The API's end-of-term value, plus the id to continue on, for one pool.
-export function committedPoolFields(
-  choice: CommittedChoice
-): Record<string, unknown> {
-  const next =
-    choice.postCommitBehavior === 'auto-renew'
-      ? choice.committedPlanId
-      : choice.hourlyPlanId;
-  if (next === null) {
-    throw usage(
-      `Plan ${choice.committedPlanId} has no hourly plan to continue on.`,
-      'Use --post-commit-behavior auto-renew.'
-    );
-  }
-
-  return {
-    committed_instance_policy:
-      TIR_COMMITTED_POLICIES[choice.postCommitBehavior],
-    next_sku_item_price_id: next
   };
 }
 
@@ -489,6 +458,14 @@ function assertKey(key: string, source: string): void {
       'Keys start and end with a letter or digit and use letters, digits, - _ and . (up to 63).'
     );
   }
+}
+
+// A NoExecute taint evicts pods that do not tolerate it, which is worth a
+// warning even when the command is forced.
+export function noExecuteWarning(taints: ApiTaint[]): string | undefined {
+  return taints.some((taint) => taint.effect === 'NoExecute')
+    ? 'A NoExecute taint evicts pods that do not tolerate it.'
+    : undefined;
 }
 
 // --- resize ----------------------------------------------------------------
@@ -881,6 +858,23 @@ function idText(id: number | undefined): string {
   return id === undefined ? '<id>' : String(id);
 }
 
+// Pools and LoadBalancer addresses are changed through the update permission,
+// not the delete permission, so name the one the command needs.
+const UPDATE_COMMANDS = new Set([
+  'node-pool-create',
+  'node-pool-resize',
+  'node-pool-update',
+  'node-pool-delete',
+  'reserved-ip-attach',
+  'reserved-ip-detach'
+]);
+
+function permissionHint(command: string): string {
+  return UPDATE_COMMANDS.has(command)
+    ? 'This command needs the Kubernetes update permission in the project.'
+    : 'This command needs the Kubernetes read permission in the project.';
+}
+
 // Rewrites the domain texts this product knows; everything else passes through
 // with "Tenant cluster" made public. Control flow never depends on the text.
 export function explainKubernetesError(
@@ -907,6 +901,14 @@ export function explainKubernetesError(
     });
   }
 
+  if (status === 403) {
+    return rebuildError(error, {
+      code: error.code,
+      details: [...error.details, permissionHint(context.command)],
+      suggestion: error.suggestion
+    });
+  }
+
   const renamed = error.message.replace(
     /tenant cluster/gi,
     'Kubernetes cluster'
@@ -919,6 +921,3 @@ export function explainKubernetesError(
         suggestion: error.suggestion
       });
 }
-
-// Re-exported so command files can mention the force flag type.
-export type KubernetesForceOptions = TirKubernetesForceOptions;

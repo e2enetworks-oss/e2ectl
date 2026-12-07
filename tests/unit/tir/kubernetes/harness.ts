@@ -37,7 +37,7 @@ export const PROD: TirKubernetesApiCluster = {
       committed_info: null,
       created_at: '2026-12-01T10:12:00Z',
       id: 411,
-      labels: {},
+      labels: [],
       name: 'control-plane',
       ready_replicas: 3,
       replicas: 3,
@@ -67,7 +67,7 @@ export const PROD: TirKubernetesApiCluster = {
       committed_info: null,
       created_at: '2026-12-01T10:12:00Z',
       id: 412,
-      labels: { team: 'ml' },
+      labels: [{ key: 'team', value: 'ml' }],
       name: 'workers',
       ready_replicas: 3,
       replicas: 3,
@@ -383,6 +383,7 @@ export interface HarnessOptions {
   kubernetes?: Partial<Record<keyof TirKubernetesClient, unknown>>;
   location?: string;
   plans?: TirPlanApiGroups;
+  storage?: TirPlanApiGroups;
 }
 
 export interface Harness {
@@ -418,7 +419,9 @@ export async function createHarness(
     plans: {
       listPlans: vi.fn((query: { kind?: string }) =>
         Promise.resolve(
-          query.kind === 'storage' ? STORAGE : (options.plans ?? PLANS)
+          query.kind === 'storage'
+            ? (options.storage ?? STORAGE)
+            : (options.plans ?? PLANS)
         )
       )
     },
