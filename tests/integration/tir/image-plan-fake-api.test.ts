@@ -153,6 +153,49 @@ describe('tir image and plan lists against a fake TIR API', () => {
     }
   });
 
+  it('turns an RBAC 403 into the role message and TIR_FORBIDDEN', async () => {
+    const server = await startTestHttpServer({
+      'GET /gpu/gpu_service/image/': () => ({
+        body: {
+          code: 403,
+          data: {},
+          errors:
+            "You don't have permission to access this service. Please verify your policy or project.",
+          message: 'Forbidden'
+        },
+        status: 403
+      })
+    });
+    const tempHome = await createTempHome();
+
+    try {
+      await seedConfiguredProfile(tempHome);
+
+      const result = await runBuiltCli(['--json', 'tir', 'image', 'list'], {
+        env: {
+          HOME: tempHome.path,
+          [TIR_BASE_URL_ENV_VAR]: `${server.baseUrl}/gpu`
+        }
+      });
+
+      expect(result.exitCode).toBe(1);
+      expect(result.stdout).toBe('');
+      expect(JSON.parse(result.stderr)).toMatchObject({
+        error: {
+          code: 'TIR_FORBIDDEN',
+          exit_code: 1,
+          message:
+            'Your TIR role or policy does not allow this in project 91011 (Delhi).',
+          next_step:
+            'Ask a project Owner or Admin to grant access, or check the project and location with e2ectl tir project list.'
+        }
+      });
+    } finally {
+      await server.close();
+      await tempHome.cleanup();
+    }
+  });
+
   it('says to run tir configure when no TIR project is chosen', async () => {
     const tempHome = await createTempHome();
 
