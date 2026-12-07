@@ -1,3 +1,5 @@
+import { isIPv4 } from 'node:net';
+
 import { confirmUnlessForced } from '../../core/confirm.js';
 import { AppError, CliError, EXIT_CODES } from '../../core/errors.js';
 import {
@@ -367,7 +369,8 @@ function parseNetwork(
     () => fail('network_type must be any or manual.')
   );
   const cidrIp = rule.cidr_ip ?? undefined;
-  if (cidrIp !== undefined && typeof cidrIp !== 'string') {
+  // The API makes it a /32, so only an IPv4 address is meaningful.
+  if (cidrIp !== undefined && (typeof cidrIp !== 'string' || !isIPv4(cidrIp))) {
     throw fail('cidr_ip must be an IP address such as 203.0.113.7.');
   }
   if (networkType === 'manual' && cidrIp === undefined) {

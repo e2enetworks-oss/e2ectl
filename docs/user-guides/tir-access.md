@@ -82,7 +82,7 @@ Rule fields:
 | `protocol_type` | `SSH`, `CustomTCP`, `CustomUDP` or `AllTraffic` (not `AllTraffic` in)                  |
 | `ports`         | a list of 22, 80, 443 or 1024-65535; at least one port for `CustomTCP` and `CustomUDP` |
 | `network_type`  | `any` (default) or `manual`                                                            |
-| `cidr_ip`       | one IP address, required with `manual`                                                 |
+| `cidr_ip`       | one IPv4 address, required with `manual`                                               |
 | `cidr_subnet`   | 32, or left out                                                                        |
 | `description`   | text                                                                                   |
 

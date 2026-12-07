@@ -312,6 +312,24 @@ describe('security group rules file', () => {
       'Rule 1: cidr_ip is required when network_type is manual.'
     ],
     [
+      {
+        cidr_ip: '2001:db8::1',
+        network_type: 'manual',
+        protocol_type: 'SSH',
+        rule_type: 'inbound'
+      },
+      'Rule 1: cidr_ip must be an IP address such as 203.0.113.7.'
+    ],
+    [
+      {
+        cidr_ip: '300.1.1.1',
+        network_type: 'manual',
+        protocol_type: 'SSH',
+        rule_type: 'inbound'
+      },
+      'Rule 1: cidr_ip must be an IP address such as 203.0.113.7.'
+    ],
+    [
       { port: 22, protocol_type: 'SSH', rule_type: 'inbound' },
       'Rule 1: unknown field "port". Use cidr_ip, cidr_subnet, description, network_type, ports, protocol_type, rule_type.'
     ]
