@@ -27,6 +27,27 @@ export interface TirNotebookApiSku {
   specs?: TirNotebookApiSpecs | null;
 }
 
+// Where a launch is, on every VM; legacy VMs carry stage null.
+export interface TirNotebookApiProgress {
+  can_relaunch?: boolean | null;
+  eta_seconds?: number | null;
+  failure_kind?: string | null;
+  is_delayed?: boolean | null;
+  message?: string | null;
+  percent?: number | null;
+  reason?: string | null;
+  stage?: string | null;
+}
+
+// A VM's TIR VPC attachment; null on the hidden project default.
+export interface TirNotebookApiVpc {
+  ip_address?: string | null;
+  status?: string | null;
+  subnet_cidr?: string | null;
+  vpc_id?: number | null;
+  vpc_name?: string | null;
+}
+
 export interface TirNotebookApiAddress {
   id: number;
   ip_address: string;
@@ -69,10 +90,13 @@ export interface TirNotebookApiItem {
   is_spot_instance?: boolean | null;
   is_ssh_enabled?: boolean | null;
   kind?: string | null;
+  // legacy or temporal; only a temporal VM can be relaunched.
+  launch_flow?: string | null;
   location?: string | null;
   name: string;
   // GB of local NVMe at /mnt/local, erased by a stop.
   node_local_storage?: number | null;
+  progress?: TirNotebookApiProgress | null;
   // "" when there is none.
   public_ip?: string | null;
   rescue_mode?: boolean | null;
@@ -81,8 +105,18 @@ export interface TirNotebookApiItem {
   sku_details?: TirNotebookApiSku | null;
   ssh_keys?: { label: string; pk: number; ssh_key: string }[] | null;
   status: string;
+  // The TIR VPC attachment, null on the hidden project default.
+  tir_vpc?: TirNotebookApiVpc | null;
   updated_at?: string | null;
+  // The IP on any TIR VPC, the hidden default included.
+  vpc_private_ip?: string | null;
   vpc_ips?: TirNotebookApiAddress[] | null;
+}
+
+// A batch create answers {created, failed} instead of one notebook.
+export interface TirNotebookBatchCreateApiItem {
+  created: TirNotebookApiItem[];
+  failed: { error: string; name: string }[];
 }
 
 export interface TirNotebookCreateRequest {
@@ -105,12 +139,15 @@ export interface TirNotebookCreateRequest {
   pfs_path?: string;
   pfs_read_only?: boolean;
   public_key?: string[];
+  quantity?: number;
   registry_namespace_id?: number;
   reserve_ip_id?: number;
   security_group_id?: number;
   sfs_id?: number;
   sfs_path?: string;
   sku_item_price_id: number;
+  subnet_id?: number;
+  vpc_id?: number;
 }
 
 // The plan or committed-plan change of PUT /notebooks/<id>/.
@@ -133,6 +170,7 @@ export type TirNotebookAction =
   | 'attach_reserve_ip'
   | 'detach_floating_ip'
   | 'detach_reserve_ip'
+  | 'relaunch'
   | 'rename'
   | 'restart'
   | 'start'
@@ -199,11 +237,15 @@ export interface TirNotebookItem {
     version_id: number | null;
   };
   internet_blocked: boolean;
+  launch_flow: string | null;
   local_storage_gb: number;
   location: string | null;
   name: string;
   plan: TirNotebookPlan;
+  private_ip: string | null;
+  progress: TirNotebookProgress | null;
   public_ip: string | null;
+  recovery_mode: boolean;
   reserved_ips: TirNotebookApiAddress[];
   ssh: {
     command: string | null;
@@ -215,7 +257,24 @@ export interface TirNotebookItem {
   startup_scripts: { id: number; name: string }[];
   status: string;
   updated_at: string | null;
+  vpc: TirNotebookVpc | null;
   vpc_ips: TirNotebookApiAddress[];
+}
+
+// A VM's TIR VPC as every command prints it.
+export interface TirNotebookVpc {
+  id: number;
+  name: string | null;
+  status: string;
+}
+
+// The launch progress of a VM, stage lower-snake.
+export interface TirNotebookProgress {
+  can_relaunch: boolean;
+  message: string | null;
+  percent: number | null;
+  reason: string | null;
+  stage: string | null;
 }
 
 export type TirPostCommitBehavior = 'auto-renew' | 'delete' | 'hourly';

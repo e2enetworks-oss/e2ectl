@@ -445,7 +445,10 @@ export class TirInstanceService {
     const client = this.runtime.createTirNotebookClient(credentials);
     let created: TirNotebookApiItem;
     try {
-      created = await client.createNotebook(prepared.body);
+      // An instance create never sends quantity, so the reply is one notebook.
+      created = (await client.createNotebook(
+        prepared.body
+      )) as TirNotebookApiItem;
     } catch (error: unknown) {
       throw explainCreateError(error, prepared.body.name);
     }

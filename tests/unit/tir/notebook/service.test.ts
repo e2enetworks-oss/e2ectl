@@ -45,6 +45,7 @@ describe('toTirNotebookItem', () => {
         version_id: 12
       },
       internet_blocked: false,
+      launch_flow: null,
       local_storage_gb: 0,
       location: 'Delhi',
       name: 'train-1',
@@ -58,7 +59,10 @@ describe('toTirNotebookItem', () => {
         spot: false,
         vcpu: 8
       },
+      private_ip: null,
+      progress: null,
       public_ip: '203.0.113.10',
+      recovery_mode: false,
       reserved_ips: [],
       ssh: {
         command: 'ssh root@203.0.113.10',
@@ -70,8 +74,51 @@ describe('toTirNotebookItem', () => {
       startup_scripts: [{ id: 9, name: 'setup-env' }],
       status: 'ready',
       updated_at: '2026-12-04T09:37:01Z',
+      vpc: null,
       vpc_ips: []
     });
+  });
+
+  it('reads the same notebook object for a VM without diverging', () => {
+    const item = toTirNotebookItem({
+      ...NOTEBOOK,
+      kind: 'vm',
+      launch_flow: 'temporal',
+      progress: {
+        can_relaunch: true,
+        message: 'Starting your VM',
+        percent: 50,
+        reason: null,
+        stage: 'Saving Image'
+      },
+      rescue_mode: true,
+      tir_vpc: {
+        ip_address: '172.16.0.9',
+        status: 'Attached',
+        vpc_id: 12,
+        vpc_name: 'backend'
+      },
+      vpc_private_ip: '172.16.0.9'
+    });
+
+    expect(item).toMatchObject({
+      id: 4821,
+      name: 'train-1',
+      private_ip: '172.16.0.9',
+      progress: {
+        can_relaunch: true,
+        message: 'Starting your VM',
+        percent: 50,
+        reason: null,
+        stage: 'saving_image'
+      },
+      recovery_mode: true,
+      status: 'ready',
+      vpc: { id: 12, name: 'backend', status: 'attached' }
+    });
+    // The shared fields are the same object for both products.
+    expect(item.plan.plan_id).toBe(1565);
+    expect(item.ssh.command).toBe('ssh root@203.0.113.10');
   });
 
   it('never carries owner fields, including the nested ones', () => {

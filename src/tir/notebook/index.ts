@@ -27,6 +27,7 @@ export type {
   TirNotebookApiMountedPfs,
   TirNotebookApiMountedSfs,
   TirNotebookApiSecurityGroup,
+  TirNotebookBatchCreateApiItem,
   TirNotebookCreateRequest,
   TirNotebookImageRequest,
   TirNotebookItem,

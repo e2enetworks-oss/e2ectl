@@ -8,12 +8,16 @@ import {
 import type { TirNotebookClient } from './client.js';
 import type {
   TirNotebookApiItem,
+  TirNotebookApiProgress,
   TirNotebookApiSku,
   TirNotebookApiSpecs,
+  TirNotebookApiVpc,
   TirNotebookCommitted,
   TirNotebookItem,
   TirNotebookKind,
   TirNotebookPlan,
+  TirNotebookProgress,
+  TirNotebookVpc,
   TirPostCommitBehavior
 } from './types.js';
 
@@ -28,6 +32,10 @@ export interface TirComputeRef {
 export interface ReadComputeOptions {
   // stop still works on an instance with an abuse flag.
   allowBlocked?: boolean;
+  // VPC attach/detach is not blocked by the admin action lock.
+  allowLocked?: boolean;
+  // Start, stop, delete, SSH keys and security groups work in recovery mode.
+  allowRecoveryMode?: boolean;
   // A write: refused on a locked or blocked notebook before any call.
   write?: boolean;
 }
@@ -67,7 +75,7 @@ export async function readCompute(
 
   assertKind(notebook, ref);
   if (options.write === true) {
-    assertWritable(notebook, ref, options.allowBlocked === true);
+    assertWritable(notebook, ref, options);
   }
   return notebook;
 }
@@ -111,10 +119,10 @@ function assertKind(notebook: TirNotebookApiItem, ref: TirComputeRef): void {
 function assertWritable(
   notebook: TirNotebookApiItem,
   ref: TirComputeRef,
-  allowBlocked: boolean
+  options: ReadComputeOptions
 ): void {
   const words = KIND_WORDS[ref.kind];
-  if (notebook.is_actions_disabled === true) {
+  if (notebook.is_actions_disabled === true && options.allowLocked !== true) {
     throw new CliError(
       `Actions on ${words.noun} ${ref.id} are locked by E2E Networks.`,
       {
@@ -124,7 +132,7 @@ function assertWritable(
       }
     );
   }
-  if (notebook.is_internet_blocked === true && !allowBlocked) {
+  if (notebook.is_internet_blocked === true && options.allowBlocked !== true) {
     throw new CliError(
       `${words.title} ${ref.id} is blocked by an abuse flag.`,
       {
@@ -134,7 +142,11 @@ function assertWritable(
       }
     );
   }
-  if (ref.kind === 'vm' && notebook.rescue_mode === true) {
+  if (
+    ref.kind === 'vm' &&
+    notebook.rescue_mode === true &&
+    options.allowRecoveryMode !== true
+  ) {
     throw new CliError(`VM ${ref.id} is in recovery mode.`, {
       code: 'TIR_VM_RECOVERY_MODE',
       exitCode: EXIT_CODES.general,
@@ -209,11 +221,15 @@ export function toTirNotebookItem(raw: TirNotebookApiItem): TirNotebookItem {
     id: raw.id,
     image: toImage(raw),
     internet_blocked: raw.is_internet_blocked === true,
+    launch_flow: emptyToNull(raw.launch_flow),
     local_storage_gb: raw.node_local_storage ?? 0,
     location: raw.location ?? null,
     name: raw.name,
     plan: toPlan(raw.sku_details, raw.is_spot_instance === true),
+    private_ip: emptyToNull(raw.vpc_private_ip),
+    progress: toProgress(raw.progress),
     public_ip: publicIp,
+    recovery_mode: raw.rescue_mode === true,
     reserved_ips: reservedIps.map(toAddress),
     ssh: toSsh(raw, status, publicIp),
     ssh_keys: (raw.ssh_keys ?? []).map((key) => ({
@@ -226,7 +242,44 @@ export function toTirNotebookItem(raw: TirNotebookApiItem): TirNotebookItem {
     })),
     status,
     updated_at: raw.updated_at ?? null,
+    vpc: toVpc(raw.tir_vpc),
     vpc_ips: vpcIps.map(toAddress)
+  };
+}
+
+function toProgress(
+  raw: TirNotebookApiProgress | null | undefined
+): TirNotebookProgress | null {
+  if (raw === null || raw === undefined) {
+    return null;
+  }
+  return {
+    can_relaunch: raw.can_relaunch === true,
+    message: raw.message ?? null,
+    percent: raw.percent ?? null,
+    reason: raw.reason ?? null,
+    stage:
+      raw.stage === null || raw.stage === undefined
+        ? null
+        : toTirStatus(raw.stage)
+  };
+}
+
+function toVpc(
+  raw: TirNotebookApiVpc | null | undefined
+): TirNotebookVpc | null {
+  if (
+    raw === null ||
+    raw === undefined ||
+    raw.vpc_id === null ||
+    raw.vpc_id === undefined
+  ) {
+    return null;
+  }
+  return {
+    id: raw.vpc_id,
+    name: raw.vpc_name ?? null,
+    status: toTirStatus(raw.status ?? '')
   };
 }
 
