@@ -217,6 +217,54 @@ describe('tir vm ssh-key and security groups', () => {
     });
   });
 
+  it('leaves groups that were already attached out of done ids on a failure', async () => {
+    let reads = 0;
+    const harness = await createHarness({
+      notebooks: {
+        listSecurityGroups: vi.fn(() => {
+          reads += 1;
+          return Promise.resolve(
+            reads === 1
+              ? [{ id: 9, name: 'ssh' }]
+              : [
+                  { id: 9, name: 'ssh' },
+                  { id: 1, name: 'web' }
+                ]
+          );
+        }),
+        attachSecurityGroups: vi.fn(() =>
+          Promise.reject(
+            new AppError('Bad Request', {
+              apiErrors: 'Security group addition failed',
+              code: 'API_REQUEST_FAILED',
+              exitCode: 1,
+              httpStatus: 400
+            })
+          )
+        )
+      }
+    });
+
+    const error = await failureOf(
+      harness.run([
+        'security-group',
+        'attach',
+        '4102',
+        '--security-group-id',
+        '9',
+        '--security-group-id',
+        '1',
+        '--security-group-id',
+        '2'
+      ])
+    );
+
+    expect(error).toMatchObject({
+      code: 'API_REQUEST_FAILED',
+      doneIds: [1]
+    });
+  });
+
   it('lists security groups on a rescue or locked VM', async () => {
     const rescue = await createHarness({
       notebooks: { getNotebook: readsOf({ rescue_mode: true }) }

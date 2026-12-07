@@ -50,7 +50,7 @@ export async function sshKeyAttach(
   }
 
   await addSshKeys(task, ids, {
-    noun: 'vm',
+    noun: 'VM',
     explain: (error) => explainWriteError(error, id)
   });
   return {
@@ -140,7 +140,7 @@ export async function securityGroupAttach(
       // The call is not atomic, so say what landed.
       throw withDoneIds(
         explainWriteError(error, id),
-        await landedSecurityGroups(task.client, id, ids)
+        await landedSecurityGroups(task.client, id, toAttach)
       );
     }
     done.push(...chunk);
