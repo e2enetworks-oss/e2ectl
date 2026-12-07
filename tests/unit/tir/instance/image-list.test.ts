@@ -17,7 +17,9 @@ const IMAGES: TirImageApiItem[] = [
     versions: [
       {
         app: { display_name: 'Jupyter Labs', name: 'jupyter_labs' },
+        cpu_image_url: '',
         description: 'PyTorch 2.8',
+        gpu_image_url: 'registry.example.com/pytorch:2.8-gpu',
         image_version_id: 65,
         is_internal: false,
         version: 'v2.8'
@@ -63,6 +65,7 @@ async function runTirImageList(
     'e2ectl',
     ...extraArgs,
     'tir',
+    'instance',
     'image',
     'list'
   ]);
@@ -70,24 +73,29 @@ async function runTirImageList(
   return stdout.buffer;
 }
 
-describe('tir image list', () => {
-  it('lists one row per version and points at tir plan list', async () => {
+describe('tir instance image list', () => {
+  it('lists one row per version and points at tir instance plan list', async () => {
     const output = await runTirImageList(IMAGES);
 
     expect(output).toContain('PyTorch');
     expect(output).toContain('65');
-    expect(output).toContain('tir plan list --image-version-id <version-id>');
+    expect(output).toMatch(/CPU.*GPU/);
+    expect(output).toContain(
+      'tir instance plan list --image-version-id <version-id>'
+    );
   });
 
   it('never shows internal images or versions', async () => {
     const output = await runTirImageList(IMAGES, ['--json']);
 
     expect(JSON.parse(output)).toEqual({
-      action: 'list',
+      action: 'image-list',
       items: [
         {
           app: 'jupyter_labs',
+          cpu: false,
           description: 'PyTorch 2.8',
+          gpu: true,
           image_id: 2,
           image_name: 'PyTorch',
           version: 'v2.8',

@@ -1,40 +1,4 @@
-import type { TirContextOptions } from '../../app/context-options.js';
-import {
-  resolveStoredTirCredentials,
-  type CredentialResolutionStore,
-  type ResolvedTirCredentials
-} from '../../config/index.js';
-import type { TirImageClient } from './client.js';
-import type {
-  TirImageApiItem,
-  TirImageItem,
-  TirImageListCommandResult
-} from './types.js';
-
-export interface TirImageServiceDependencies {
-  createTirImageClient(credentials: ResolvedTirCredentials): TirImageClient;
-  store: CredentialResolutionStore;
-}
-
-export class TirImageService {
-  constructor(private readonly dependencies: TirImageServiceDependencies) {}
-
-  async list(options: TirContextOptions): Promise<TirImageListCommandResult> {
-    const credentials = await resolveStoredTirCredentials(
-      this.dependencies.store,
-      options,
-      'project'
-    );
-    const client = this.dependencies.createTirImageClient(credentials);
-
-    return {
-      action: 'list',
-      items: (await client.listImages({ notAppName: 'vm' })).flatMap(
-        toTirImageItems
-      )
-    };
-  }
-}
+import type { TirImageApiItem, TirImageItem } from './types.js';
 
 // One row per version. Internal images and versions are never shown.
 export function toTirImageItems(image: TirImageApiItem): TirImageItem[] {
@@ -46,10 +10,16 @@ export function toTirImageItems(image: TirImageApiItem): TirImageItem[] {
     .filter((version) => version.is_internal !== true)
     .map((version) => ({
       app: version.app?.name ?? '',
+      cpu: hasText(version.cpu_image_url),
       description: version.description ?? '',
+      gpu: hasText(version.gpu_image_url),
       image_id: image.image_id,
       image_name: image.name,
       version: version.version,
       version_id: version.image_version_id
     }));
+}
+
+function hasText(value: string | null | undefined): boolean {
+  return value !== undefined && value !== null && value.trim() !== '';
 }

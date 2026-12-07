@@ -1,32 +1,30 @@
 import { buildTable } from '../../core/table.js';
-
-import { stableStringify, type JsonValue } from '../../core/json.js';
 import { formatTirCommand } from '../api.js';
-import type { TirImageCommandResult } from './types.js';
+import type { TirImageItem } from './types.js';
 
-export function renderTirImageResult(
-  result: TirImageCommandResult,
-  json: boolean
+// The human table of a product's image list. planListCommand is the
+// product's plan list, such as "instance plan list".
+export function renderTirImageTable(
+  items: TirImageItem[],
+  planListCommand: string
 ): string {
-  if (json) {
-    return `${stableStringify(result as unknown as JsonValue)}\n`;
-  }
-
-  if (result.items.length === 0) {
+  if (items.length === 0) {
     return 'No TIR images found.\n';
   }
 
   const table = buildTable({
-    head: ['Version ID', 'Image', 'Version', 'App']
+    head: ['Version ID', 'Image', 'Version', 'CPU', 'GPU', 'Description']
   });
-  for (const item of result.items) {
+  for (const item of items) {
     table.push([
       String(item.version_id),
       item.image_name,
       item.version,
-      item.app
+      item.cpu ? 'yes' : 'no',
+      item.gpu ? 'yes' : 'no',
+      item.description
     ]);
   }
 
-  return `${table.toString()}\nNext: ${formatTirCommand('plan list --image-version-id <version-id>')}\n`;
+  return `${table.toString()}\nNext: ${formatTirCommand(`${planListCommand} --image-version-id <version-id>`)}\n`;
 }

@@ -1,5 +1,3 @@
-import type { TirContextOptions } from '../../app/context-options.js';
-
 export interface TirPlanApiPrice {
   committed_days?: number;
   currency?: string;
@@ -58,15 +56,3 @@ export interface TirPlanItem {
   variant: string | null;
   vcpu: number | null;
 }
-
-export interface TirPlanContextOptions extends TirContextOptions {
-  imageVersionId?: string;
-}
-
-export interface TirPlanListCommandResult {
-  action: 'list';
-  image_version_id: number | null;
-  items: TirPlanItem[];
-}
-
-export type TirPlanCommandResult = TirPlanListCommandResult;
