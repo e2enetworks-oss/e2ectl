@@ -1,0 +1,433 @@
+import { createProgram } from '../../../../src/app/program.js';
+import type { CliRuntime } from '../../../../src/app/runtime.js';
+import { ConfigStore } from '../../../../src/config/store.js';
+import { AppError } from '../../../../src/core/errors.js';
+import {
+  resolveSshKeys,
+  TirSshKeyApiClient,
+  type TirSshKeyClient
+} from '../../../../src/tir/ssh-key/index.js';
+import { TirSshKeyService } from '../../../../src/tir/ssh-key/service.js';
+import type { TirSshKeyApiItem } from '../../../../src/tir/ssh-key/types.js';
+import {
+  createTestConfigPath,
+  createTestRuntime,
+  MemoryWriter
+} from '../../../helpers/runtime.js';
+import { createStubTransport } from '../../../helpers/stub-transport.js';
+
+const LAPTOP: TirSshKeyApiItem = {
+  label: 'laptop',
+  pk: 7,
+  ssh_key: 'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIexample me@laptop',
+  timestamp: '04-Dec-2026',
+  total_resources: 0
+};
+
+function fakeClient(overrides: Partial<TirSshKeyClient> = {}): {
+  [Method in keyof TirSshKeyClient]: TirSshKeyClient[Method] &
+    ReturnType<typeof vi.fn>;
+} {
+  return {
+    createSshKey: vi.fn(() => Promise.resolve()),
+    deleteSshKey: vi.fn(() => Promise.resolve()),
+    getSshKey: vi.fn(() => Promise.reject(new Error('not faked'))),
+    listSshKeys: vi.fn(() => Promise.resolve([LAPTOP])),
+    ...overrides
+  } as never;
+}
+
+async function run(
+  client: TirSshKeyClient,
+  args: string[],
+  runtime: Partial<CliRuntime> = {}
+): Promise<{ stderr: string; stdout: string }> {
+  // Only the key and token: SSH keys need no TIR account or project.
+  const store = new ConfigStore({
+    configPath: createTestConfigPath('tir-ssh-key-command-test')
+  });
+  await store.upsertProfile('default', { api_key: 'key', auth_token: 'token' });
+  const stdout = new MemoryWriter();
+  const stderr = new MemoryWriter();
+  await createProgram(
+    createTestRuntime({
+      createTirSshKeyClient: () => client,
+      stderr,
+      stdout,
+      store,
+      ...runtime
+    })
+  ).parseAsync(['node', 'e2ectl', ...args]);
+
+  return { stderr: stderr.buffer, stdout: stdout.buffer };
+}
+
+describe('tir ssh-key', () => {
+  it('lists keys with an ISO date and the key type, without a TIR project', async () => {
+    const { stdout } = await run(fakeClient(), [
+      '--json',
+      'tir',
+      'ssh-key',
+      'list'
+    ]);
+
+    expect(JSON.parse(stdout)).toEqual({
+      action: 'list',
+      items: [
+        {
+          created_on: '2026-12-04',
+          id: 7,
+          name: 'laptop',
+          public_key: LAPTOP.ssh_key,
+          type: 'ED25519',
+          used_by_count: 0
+        }
+      ]
+    });
+
+    const table = await run(fakeClient(), ['tir', 'ssh-key', 'list']);
+    expect(table.stdout).toContain('Used By');
+    expect(table.stdout).toContain('2026-12-04');
+  });
+
+  it('shows what uses a key and never the project owner', async () => {
+    const client = fakeClient({
+      getSshKey: vi.fn(() =>
+        Promise.resolve({
+          ...LAPTOP,
+          used_resources: [
+            {
+              created_at: '2026-12-01T10:00:00Z',
+              id: 5512,
+              project_id: 91011,
+              project_name: 'research',
+              project_owner: 'Asha Rao',
+              resource_name: 'trainer',
+              resource_type: 'instance'
+            },
+            {
+              id: 41,
+              project_id: 91011,
+              project_name: 'research',
+              project_owner: 'Asha Rao',
+              resource_name: 'slurm-a',
+              resource_type: 'training_cluster'
+            }
+          ]
+        } as never)
+      )
+    });
+
+    const json = await run(client, ['--json', 'tir', 'ssh-key', 'get', '7']);
+    expect(JSON.parse(json.stdout)).toMatchObject({
+      action: 'get',
+      item: {
+        id: 7,
+        used_by: [
+          {
+            id: 5512,
+            name: 'trainer',
+            project_id: 91011,
+            project_name: 'research',
+            type: 'instance'
+          },
+          { id: 41, type: 'training-cluster' }
+        ],
+        used_by_count: 2
+      }
+    });
+    expect(json.stdout).not.toContain('Asha');
+
+    const human = await run(client, ['tir', 'ssh-key', 'get', '7']);
+    expect(human.stdout).toContain('instance 5512 (trainer)');
+    expect(human.stdout).not.toContain('Asha');
+  });
+
+  it('says a missing key was not found', async () => {
+    const client = fakeClient({
+      getSshKey: vi.fn(() =>
+        Promise.reject(
+          new AppError('TIR API request failed: SSH Key not found', {
+            code: 'API_REQUEST_FAILED',
+            httpStatus: 404
+          })
+        )
+      )
+    });
+
+    await expect(
+      run(client, ['tir', 'ssh-key', 'get', '9'])
+    ).rejects.toMatchObject({
+      code: 'TIR_NOT_FOUND',
+      exitCode: 1,
+      message: 'SSH key 9 was not found.'
+    });
+  });
+
+  it('refuses an id that is not a positive number before any call', async () => {
+    const client = fakeClient();
+
+    for (const id of ['0', '-1', '1.5', 'abc']) {
+      await expect(
+        run(client, ['tir', 'ssh-key', 'get', id])
+      ).rejects.toMatchObject({ exitCode: 2 });
+    }
+    expect(client.getSshKey).not.toHaveBeenCalled();
+  });
+});
+
+describe('TirSshKeyService.create', () => {
+  async function create(
+    client: TirSshKeyClient,
+    fileText: string,
+    name = 'laptop-2'
+  ) {
+    const store = new ConfigStore({
+      configPath: createTestConfigPath('tir-ssh-key-service-test')
+    });
+    await store.upsertProfile('default', {
+      api_key: 'key',
+      auth_token: 'token'
+    });
+    return await new TirSshKeyService({
+      confirm: vi.fn(),
+      createTirSshKeyClient: () => client,
+      isInteractive: false,
+      readText: () => Promise.resolve(fileText),
+      store
+    }).create({ name, publicKeyFile: 'key.pub' });
+  }
+
+  it('returns the saved key when the same key has another comment, with no POST', async () => {
+    const client = fakeClient();
+
+    const result = await create(
+      client,
+      'ssh-ed25519   AAAAC3NzaC1lZDI1NTE5AAAAIexample other-comment\n'
+    );
+
+    expect(result).toMatchObject({
+      action: 'create',
+      created: false,
+      items: [{ id: 7, name: 'laptop' }],
+      waited: false
+    });
+    expect(client.createSshKey).not.toHaveBeenCalled();
+  });
+
+  it('adds a new key on one line, then finds its id in the list', async () => {
+    const added: TirSshKeyApiItem = {
+      label: 'laptop-2',
+      pk: 8,
+      ssh_key: 'ssh-rsa AAAAB3NzaC1yc2Eexample me@work',
+      timestamp: '05-Dec-2026'
+    };
+    const client = fakeClient({
+      listSshKeys: vi
+        .fn()
+        .mockResolvedValueOnce([LAPTOP])
+        .mockResolvedValueOnce([added, LAPTOP])
+    });
+
+    const result = await create(
+      client,
+      'ssh-rsa\tAAAAB3NzaC1yc2Eexample\nme@work\n'
+    );
+
+    expect(client.createSshKey).toHaveBeenCalledWith({
+      label: 'laptop-2',
+      ssh_key: 'ssh-rsa AAAAB3NzaC1yc2Eexample me@work'
+    });
+    expect(result).toEqual({
+      action: 'create',
+      created: true,
+      items: [
+        {
+          created_on: '2026-12-05',
+          id: 8,
+          name: 'laptop-2',
+          public_key: added.ssh_key,
+          type: 'RSA',
+          used_by_count: 0
+        }
+      ],
+      waited: false
+    });
+  });
+
+  it('refuses a file with two keys or no key, before any call', async () => {
+    const client = fakeClient();
+
+    await expect(
+      create(client, 'ssh-ed25519 AAAA a\nssh-rsa BBBB b\n')
+    ).rejects.toMatchObject({ code: 'USAGE', exitCode: 2 });
+    await expect(create(client, '  \n')).rejects.toMatchObject({
+      code: 'USAGE',
+      exitCode: 2
+    });
+    await expect(
+      create(client, 'ssh-ed25519 AAAA', 'x'.repeat(51))
+    ).rejects.toMatchObject({ code: 'USAGE', exitCode: 2 });
+    expect(client.listSshKeys).not.toHaveBeenCalled();
+  });
+
+  it('refuses a name that is taken, before or after the POST', async () => {
+    const client = fakeClient();
+    await expect(
+      create(client, 'ssh-rsa NEWKEY me', 'laptop')
+    ).rejects.toMatchObject({ code: 'TIR_SSH_KEY_NAME_TAKEN', exitCode: 1 });
+    expect(client.createSshKey).not.toHaveBeenCalled();
+
+    const raced = fakeClient({
+      createSshKey: vi.fn(() =>
+        Promise.reject(
+          new AppError('TIR API request failed: label: Label already exists.', {
+            apiErrors: { label: ['Label already exists.'] },
+            code: 'API_REQUEST_FAILED',
+            httpStatus: 412
+          })
+        )
+      )
+    });
+    await expect(create(raced, 'ssh-rsa NEWKEY me')).rejects.toMatchObject({
+      code: 'TIR_SSH_KEY_NAME_TAKEN'
+    });
+  });
+
+  it('names a key the API cannot read', async () => {
+    const client = fakeClient({
+      createSshKey: vi.fn(() =>
+        Promise.reject(
+          new AppError('TIR API request failed', {
+            apiErrors: { ssh_key: ['Unknown key type'] },
+            code: 'API_REQUEST_FAILED',
+            httpStatus: 412
+          })
+        )
+      )
+    });
+
+    await expect(create(client, 'ssh-foo BAD me')).rejects.toMatchObject({
+      code: 'TIR_SSH_KEY_INVALID',
+      message: 'That is not a valid SSH public key: Unknown key type'
+    });
+  });
+});
+
+describe('tir ssh-key delete', () => {
+  it('asks first: without a terminal it needs --force and deletes nothing', async () => {
+    const client = fakeClient();
+
+    await expect(
+      run(client, ['--json', 'tir', 'ssh-key', 'delete', '7'])
+    ).rejects.toMatchObject({ code: 'CONFIRMATION_REQUIRED', exitCode: 2 });
+    expect(client.deleteSshKey).not.toHaveBeenCalled();
+  });
+
+  it('reports a declined prompt as cancelled, with no call', async () => {
+    const client = fakeClient();
+    const { stdout } = await run(client, ['tir', 'ssh-key', 'delete', '7'], {
+      confirm: vi.fn(() => Promise.resolve(false)),
+      isInteractive: true
+    });
+
+    expect(stdout).toBe('Deletion cancelled.\n');
+    expect(client.deleteSshKey).not.toHaveBeenCalled();
+  });
+
+  it('deletes with --force', async () => {
+    const client = fakeClient();
+    const { stdout } = await run(client, [
+      '--json',
+      'tir',
+      'ssh-key',
+      'delete',
+      '7',
+      '--force'
+    ]);
+
+    expect(client.deleteSshKey).toHaveBeenCalledWith(7);
+    expect(JSON.parse(stdout)).toEqual({
+      action: 'delete',
+      cancelled: false,
+      ssh_key_id: 7,
+      waited: false
+    });
+  });
+
+  it('refuses a key in use before asking', async () => {
+    const client = fakeClient({
+      listSshKeys: vi.fn(() =>
+        Promise.resolve([{ ...LAPTOP, total_resources: 2 }])
+      )
+    });
+
+    await expect(
+      run(client, ['tir', 'ssh-key', 'delete', '7', '--force'])
+    ).rejects.toMatchObject({
+      code: 'TIR_SSH_KEY_IN_USE',
+      message: 'SSH key 7 is still used by 2 resources.'
+    });
+    expect(client.deleteSshKey).not.toHaveBeenCalled();
+  });
+
+  it('says an unknown key was not found', async () => {
+    await expect(
+      run(fakeClient(), ['tir', 'ssh-key', 'delete', '99', '--force'])
+    ).rejects.toMatchObject({ code: 'TIR_NOT_FOUND' });
+  });
+});
+
+describe('resolveSshKeys', () => {
+  it('gives the saved text for each id and refuses an id that is not yours', async () => {
+    const client = fakeClient();
+
+    expect(await resolveSshKeys(client, [7])).toEqual([
+      { id: 7, text: LAPTOP.ssh_key }
+    ]);
+    await expect(resolveSshKeys(client, [7, 8])).rejects.toMatchObject({
+      code: 'TIR_NOT_FOUND',
+      message: 'SSH key 8 was not found.'
+    });
+  });
+});
+
+describe('TirSshKeyApiClient', () => {
+  it('never sends the project context and always asks get for every resource', async () => {
+    const { calls, transport } = createStubTransport();
+    const client = new TirSshKeyApiClient(transport);
+    await client.listSshKeys();
+    await client.getSshKey(7);
+    await client.createSshKey({ label: 'a', ssh_key: 'ssh-rsa AAAA' });
+    await client.deleteSshKey(7);
+
+    expect(calls).toEqual([
+      {
+        method: 'GET',
+        options: { includeProjectContext: false },
+        path: '/ssh_keys/'
+      },
+      {
+        method: 'GET',
+        options: {
+          includeProjectContext: false,
+          query: { resource_type: 'all' }
+        },
+        path: '/ssh_keys/7/'
+      },
+      {
+        method: 'POST',
+        options: {
+          body: { label: 'a', ssh_key: 'ssh-rsa AAAA' },
+          includeProjectContext: false
+        },
+        path: '/ssh_keys/'
+      },
+      {
+        method: 'DELETE',
+        options: { includeProjectContext: false },
+        path: '/ssh_keys/7/'
+      }
+    ]);
+  });
+});

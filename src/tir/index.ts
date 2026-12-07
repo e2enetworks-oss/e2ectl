@@ -8,6 +8,7 @@ import {
 } from './project/index.js';
 import { buildTirImageCommand } from './image/index.js';
 import { buildTirPlanCommand } from './plan/index.js';
+import { buildTirSshKeyCommand } from './ssh-key/index.js';
 
 export function buildTirCommand(runtime: CliRuntime): Command {
   const command = new Command('tir').description(
@@ -21,6 +22,7 @@ export function buildTirCommand(runtime: CliRuntime): Command {
   command.addCommand(buildTirConfigureCommand(runtime));
   command.addCommand(buildTirImageCommand(runtime));
   command.addCommand(buildTirPlanCommand(runtime));
+  command.addCommand(buildTirSshKeyCommand(runtime));
 
   command.action(() => {
     command.outputHelp();

@@ -57,6 +57,10 @@ import {
 import { TirImageApiClient, type TirImageClient } from '../tir/image/index.js';
 import { TirPlanApiClient, type TirPlanClient } from '../tir/plan/index.js';
 import { EosApiClient, type EosClient } from '../myaccount/eos/index.js';
+import {
+  TirSshKeyApiClient,
+  type TirSshKeyClient
+} from '../tir/ssh-key/index.js';
 
 export interface OutputWriter {
   write(chunk: string): void;
@@ -87,6 +91,7 @@ export interface CliRuntime {
   createTirImageClient(credentials: ResolvedTirCredentials): TirImageClient;
   createTirPlanClient(credentials: ResolvedTirCredentials): TirPlanClient;
   createEosClient(credentials: ResolvedCredentials): EosClient;
+  createTirSshKeyClient(credentials: ResolvedTirCredentials): TirSshKeyClient;
   credentialValidator: CredentialValidator;
   isInteractive: boolean;
   prompt(message: string): Promise<string>;
@@ -169,6 +174,10 @@ export function createRuntime(): CliRuntime {
       ),
     createEosClient: (credentials) =>
       new EosApiClient(createMyAccountTransport(credentials, apiClientOptions)),
+    createTirSshKeyClient: (credentials) =>
+      new TirSshKeyApiClient(
+        createTirTransport(credentials, tirApiClientOptions)
+      ),
     credentialValidator: new ApiCredentialValidator((credentials) =>
       createMyAccountTransport(credentials, apiClientOptions)
     ),
