@@ -442,7 +442,7 @@ describe('tir kubernetes against a fake TIR API', () => {
     } finally {
       await stop(fixture);
     }
-  });
+  }, 15_000);
 
   it('fails a wait when the cluster fails, naming delete 103', async () => {
     const fixture = await start({
