@@ -688,6 +688,9 @@ export function writeKubeconfigAtomically(
       } catch {
         // The temp file may not have been created.
       }
+      if (error instanceof CliError) {
+        throw error;
+      }
       throw writeFailed(filePath, error);
     }
   } finally {
