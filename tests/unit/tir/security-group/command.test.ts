@@ -1,7 +1,7 @@
 import { createProgram } from '../../../../src/app/program.js';
 import type { CliRuntime } from '../../../../src/app/runtime.js';
 import { ConfigStore } from '../../../../src/config/store.js';
-import { AppError } from '../../../../src/core/errors.js';
+import { AppError, EXIT_CODES } from '../../../../src/core/errors.js';
 import {
   findSshGroup,
   TirSecurityGroupApiClient,
@@ -597,7 +597,28 @@ describe('tir security-group update', () => {
         name: 'web2',
         rulesFile: 'rules.json'
       })
-    ).rejects.toBe(refused);
+    ).rejects.toMatchObject({ doneIds: [41], exitCode: EXIT_CODES.general });
+    expect(client.replaceRules).toHaveBeenCalledTimes(1);
+  });
+
+  it('names the saved rules when the re-read after them fails', async () => {
+    const client = fakeClient({
+      getSecurityGroup: vi
+        .fn()
+        .mockResolvedValueOnce(WEB_GROUP)
+        .mockRejectedValueOnce(
+          new AppError('TIR API request failed', {
+            code: 'API_REQUEST_FAILED',
+            exitCode: EXIT_CODES.network
+          })
+        )
+    });
+
+    await expect(
+      (await service(client, JSON.stringify(RULES))).update('41', {
+        rulesFile: 'rules.json'
+      })
+    ).rejects.toMatchObject({ doneIds: [41], exitCode: EXIT_CODES.general });
     expect(client.replaceRules).toHaveBeenCalledTimes(1);
   });
 

@@ -255,6 +255,26 @@ describe('TirSshKeyService.create', () => {
     });
   });
 
+  it('reports a key that was added when the re-list fails as uncertain', async () => {
+    const client = fakeClient({
+      listSshKeys: vi
+        .fn()
+        .mockResolvedValueOnce([LAPTOP])
+        .mockRejectedValueOnce(
+          new AppError('TIR API request failed', {
+            code: 'API_REQUEST_FAILED',
+            exitCode: 5
+          })
+        )
+    });
+
+    await expect(create(client, 'ssh-rsa NEWKEY me')).rejects.toMatchObject({
+      code: 'TIR_WRITE_UNCERTAIN',
+      exitCode: 1
+    });
+    expect(client.createSshKey).toHaveBeenCalledTimes(1);
+  });
+
   it('refuses a file with two keys or no key, before any call', async () => {
     const client = fakeClient();
 

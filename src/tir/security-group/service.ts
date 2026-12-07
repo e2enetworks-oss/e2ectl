@@ -11,7 +11,7 @@ import {
   type CredentialResolutionStore,
   type ResolvedTirCredentials
 } from '../../config/index.js';
-import { formatTirCommand } from '../api.js';
+import { afterWrite, formatTirCommand } from '../api.js';
 import type { TirSecurityGroupClient } from './client.js';
 import type {
   TirSecurityGroupApiItem,
@@ -152,18 +152,26 @@ export class TirSecurityGroupService {
     }
 
     // Rules first: they are the likelier refusal, and a refused rules write
-    // must not leave a silent rename behind.
-    if (rules !== undefined) {
+    // must not leave a silent rename behind. Once either write goes through,
+    // everything after it must name the id and never exit 5.
+    const rulesChange = rules !== undefined;
+    if (rulesChange) {
       await client.replaceRules(id, rules);
-    }
-    if (Object.keys(change).length > 0) {
+    } else {
       await client.updateSecurityGroup(id, change);
     }
+
+    const item = await afterWrite(id, async () => {
+      if (rulesChange && Object.keys(change).length > 0) {
+        await client.updateSecurityGroup(id, change);
+      }
+      return await readGroup(client, id);
+    });
 
     return {
       action: 'update',
       changed: true,
-      item: await readGroup(client, id),
+      item,
       security_group_id: id,
       waited: false,
       ...(rules === undefined ? {} : { warnings: [RULES_SAVED_WARNING] })

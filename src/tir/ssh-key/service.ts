@@ -152,16 +152,18 @@ export class TirSshKeyService {
       throw error;
     }
 
-    // The reply has no id: find the new key in the list.
-    const created = (await client.listSshKeys()).find(
-      (key) => keyMaterial(key.ssh_key) === material
-    );
+    // The reply has no id, so find the new key in the list. The POST went
+    // through: a failed read here must not exit 5 or claim nothing happened.
+    let listed: TirSshKeyApiItem[];
+    try {
+      listed = await client.listSshKeys();
+    } catch (error: unknown) {
+      throw uncertainCreateError(name, error);
+    }
+
+    const created = listed.find((key) => keyMaterial(key.ssh_key) === material);
     if (created === undefined) {
-      throw new CliError(`SSH key "${name}" was added but is not listed yet.`, {
-        code: 'TIR_WRITE_UNCERTAIN',
-        exitCode: EXIT_CODES.general,
-        suggestion: `Run \`${formatTirCommand('ssh-key list')}\` to find its id.`
-      });
+      throw uncertainCreateError(name);
     }
 
     return createdResult(created, true);
@@ -316,6 +318,17 @@ function toIsoDate(timestamp: string): string {
 // the API stores the key with each run of spaces as one space.
 function keyMaterial(publicKey: string): string {
   return publicKey.trim().split(/\s+/).slice(0, 2).join(' ');
+}
+
+// The POST reply carries no id, so this is the only safe outcome when the
+// key may have been added but cannot be read back.
+function uncertainCreateError(name: string, cause?: unknown): CliError {
+  return new CliError(`SSH key "${name}" was added but is not listed yet.`, {
+    ...(cause === undefined ? {} : { cause }),
+    code: 'TIR_WRITE_UNCERTAIN',
+    exitCode: EXIT_CODES.general,
+    suggestion: `Run \`${formatTirCommand('ssh-key list')}\` to find its id.`
+  });
 }
 
 function normalizeName(value: string): string {

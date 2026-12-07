@@ -329,6 +329,54 @@ describe('TIR access products against a fake TIR API', () => {
     }
   });
 
+  it('names the security group whose rules were saved when the re-read fails', async () => {
+    const group = {
+      attached_services: {},
+      created_at: '2026-12-04T10:00:00Z',
+      description: '',
+      id: 41,
+      is_ssh_security_group: false,
+      name: 'web',
+      rules: []
+    };
+    let reads = 0;
+    const fixture = await startFixture({
+      'GET /gpu/security_groups/41/': () => {
+        reads += 1;
+        return reads === 1
+          ? ok(group)
+          : refused(503, {}, 'Service Unavailable');
+      },
+      'PUT /gpu/security_groups/41/rules/': () => ok({})
+    });
+    const rules = [
+      { ports: [8080], protocol_type: 'CustomTCP', rule_type: 'inbound' },
+      { protocol_type: 'AllTraffic', rule_type: 'outbound' }
+    ];
+
+    try {
+      const result = await runBuiltCli(
+        [
+          '--json',
+          'tir',
+          'security-group',
+          'update',
+          '41',
+          '--rules-file',
+          '-'
+        ],
+        { env: fixture.env, stdin: JSON.stringify(rules) }
+      );
+
+      expect(result.exitCode).toBe(1);
+      expect(JSON.parse(result.stderr)).toMatchObject({
+        error: { done_ids: [41], exit_code: 1 }
+      });
+    } finally {
+      await stopFixture(fixture);
+    }
+  });
+
   it('creates a startup script from a file and explains a delete while it is in use', async () => {
     const script = {
       id: 9,
