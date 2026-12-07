@@ -549,6 +549,47 @@ describe('tir reserved-ip reserve', () => {
     expect(JSON.parse(output)).not.toHaveProperty('instance_id');
   });
 
+  it.each(['Public IP not found', 'Invalid request, instance does not exist'])(
+    'says the instance has no public IP on a 404 "%s"',
+    async (text) => {
+      const client = fakeClient({
+        reserveNotebookIp: () => Promise.reject(apiError(404, text))
+      });
+
+      await expect(
+        run(
+          client,
+          ['tir', 'reserved-ip', 'reserve', '--instance-id', '5513', '--force'],
+          { createTirNotebookClient: () => notebookClient() as never }
+        )
+      ).rejects.toMatchObject({
+        code: 'TIR_RESERVED_IP_NO_PUBLIC_IP',
+        message: 'Instance 5513 has no public IP to keep.'
+      });
+    }
+  );
+
+  it('capitalises the VM noun on a 404', async () => {
+    const client = fakeClient({
+      reserveNotebookIp: () =>
+        Promise.reject(apiError(404, 'Public IP not found'))
+    });
+    const notebooks = {
+      getNotebook: vi.fn(() => Promise.resolve({ ...NOTEBOOK, kind: 'vm' }))
+    };
+
+    await expect(
+      run(
+        client,
+        ['tir', 'reserved-ip', 'reserve', '--vm-id', '5513', '--force'],
+        { createTirNotebookClient: () => notebooks as never }
+      )
+    ).rejects.toMatchObject({
+      code: 'TIR_RESERVED_IP_NO_PUBLIC_IP',
+      message: 'VM 5513 has no public IP to keep.'
+    });
+  });
+
   it('needs exactly one resource flag', async () => {
     const client = fakeClient();
 

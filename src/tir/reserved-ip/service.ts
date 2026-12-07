@@ -369,19 +369,12 @@ function explainNotebookReserveRefusal(
   if (!(error instanceof AppError)) {
     return error;
   }
-  const apiText = typeof error.apiErrors === 'string' ? error.apiErrors : '';
-  if (error.httpStatus === 404 && /public ip/i.test(apiText)) {
-    return rebuild(error, {
-      code: 'TIR_RESERVED_IP_NO_PUBLIC_IP',
-      message: `${noun} ${id} has no public IP to keep.`,
-      suggestion: `Check \`${formatTirCommand(`${noun === 'VM' ? 'vm' : 'instance'} get ${id}`)}\`.`
-    });
-  }
+  const label = noun === 'VM' ? 'VM' : 'Instance';
   if (error.httpStatus === 404) {
     return rebuild(error, {
-      code: 'TIR_NOT_FOUND',
-      message: `${noun} ${id} was not found.`,
-      suggestion: `Run \`${formatTirCommand(`${noun === 'VM' ? 'vm' : 'instance'} list`)}\`.`
+      code: 'TIR_RESERVED_IP_NO_PUBLIC_IP',
+      message: `${label} ${id} has no public IP to keep.`,
+      suggestion: `Check \`${formatTirCommand(`${noun === 'VM' ? 'vm' : 'instance'} get ${id}`)}\`.`
     });
   }
   return explainCreateRefusal(error, location);
