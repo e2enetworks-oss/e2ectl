@@ -870,6 +870,12 @@ const UPDATE_COMMANDS = new Set([
 ]);
 
 function permissionHint(command: string): string {
+  if (command === 'create') {
+    return 'This command needs the Kubernetes create permission in the project.';
+  }
+  if (command === 'delete') {
+    return 'This command needs the Kubernetes delete permission in the project.';
+  }
   return UPDATE_COMMANDS.has(command)
     ? 'This command needs the Kubernetes update permission in the project.'
     : 'This command needs the Kubernetes read permission in the project.';
