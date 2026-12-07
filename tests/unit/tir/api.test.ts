@@ -203,6 +203,36 @@ describe('TIR error mapping', () => {
     }
   );
 
+  function htmlOk(): FetchLike {
+    return () =>
+      Promise.resolve({
+        json: () => Promise.reject(new SyntaxError('Unexpected token <')),
+        ok: true,
+        status: 200,
+        statusText: 'OK',
+        text: () => Promise.resolve('<html><body>Proxy page</body></html>')
+      });
+  }
+
+  it.each(['POST', 'PUT', 'DELETE'] as const)(
+    'calls a 200 HTML reply to a %s a write that may have gone through',
+    async (method) => {
+      const error = await tirFailure(htmlOk(), method);
+
+      expect(error).toMatchObject({
+        code: 'TIR_WRITE_UNCERTAIN',
+        exitCode: 1
+      });
+      expect(error.suggestion).toContain('may have gone through');
+    }
+  );
+
+  it('keeps a 200 HTML reply to a GET retryable', async () => {
+    const error = await tirFailure(htmlOk());
+
+    expect(error).toMatchObject({ code: 'INVALID_API_RESPONSE', exitCode: 5 });
+  });
+
   it('calls a write that timed out uncertain', async () => {
     const fetchFn: FetchLike = () =>
       Promise.reject(

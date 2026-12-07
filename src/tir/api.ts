@@ -159,14 +159,17 @@ function mapTirForbidden(
 }
 
 function isUncertainWrite(error: AppError): boolean {
+  // An unreadable reply carries no status, even when it was a 2xx.
+  if (error.code === 'INVALID_API_RESPONSE') {
+    return true;
+  }
+
   const status = error.httpStatus;
   if (status === undefined) {
     return error.code === 'API_TIMEOUT' || error.code === 'API_NETWORK_ERROR';
   }
 
-  return (
-    status >= 500 || status === 408 || error.code === 'INVALID_API_RESPONSE'
-  );
+  return status >= 500 || status === 408;
 }
 
 function rebuildError(
