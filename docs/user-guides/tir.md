@@ -147,5 +147,7 @@ one entry per platform set up.
 
 ## Related Guides
 
+- [TIR storage](./tir-storage.md): datasets, SFS and PFS
+- [TIR registry](./tir-registry.md): private container images
 - [Config](./config.md)
 - [Automation cookbook](./automation.md)

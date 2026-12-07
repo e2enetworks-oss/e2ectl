@@ -4,7 +4,7 @@
 
 `e2ectl` is the command-line interface for [E2E Networks](https://www.e2enetworks.com/): MyAccount and the TIR AI platform, from the terminal.
 
-MyAccount commands (`e2ectl myaccount ...`) manage compute nodes, databases, load balancers, networking, block and object storage, and access. TIR commands (`e2ectl tir ...`) work in your TIR accounts and projects. Both use reusable profiles, a saved default context per platform, and deterministic `--json` output for automation.
+MyAccount commands (`e2ectl myaccount ...`) manage compute nodes, databases, load balancers, networking, block and object storage, and access. TIR commands (`e2ectl tir ...`) work in your TIR accounts and projects: storage (datasets, SFS, PFS) and container registries. Both use reusable profiles, a saved default context per platform, and deterministic `--json` output for automation.
 
 ## Upgrading From 0.6
 
@@ -155,6 +155,8 @@ Command guides:
 - [SSH key](./docs/user-guides/ssh-key.md)
 - [Support ticket](./docs/user-guides/support-ticket.md)
 - [TIR](./docs/user-guides/tir.md)
+- [TIR storage](./docs/user-guides/tir-storage.md)
+- [TIR registry](./docs/user-guides/tir-registry.md)
 
 ## Contributors And Maintainers
 
