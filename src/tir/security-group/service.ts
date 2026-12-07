@@ -151,11 +151,13 @@ export class TirSecurityGroupService {
       };
     }
 
-    if (Object.keys(change).length > 0) {
-      await client.updateSecurityGroup(id, change);
-    }
+    // Rules first: they are the likelier refusal, and a refused rules write
+    // must not leave a silent rename behind.
     if (rules !== undefined) {
       await client.replaceRules(id, rules);
+    }
+    if (Object.keys(change).length > 0) {
+      await client.updateSecurityGroup(id, change);
     }
 
     return {

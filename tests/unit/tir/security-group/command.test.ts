@@ -513,6 +513,42 @@ describe('tir security-group update', () => {
     });
   });
 
+  it('writes the rules before the name, so a refused rules write renames nothing', async () => {
+    const refused = new AppError('TIR API request failed: cidr_ip invalid', {
+      code: 'API_REQUEST_FAILED',
+      httpStatus: 400
+    });
+    const client = fakeClient({
+      replaceRules: vi.fn(() => Promise.reject(refused))
+    });
+
+    await expect(
+      (await service(client, JSON.stringify(RULES))).update('41', {
+        name: 'web2',
+        rulesFile: 'rules.json'
+      })
+    ).rejects.toBe(refused);
+    expect(client.updateSecurityGroup).not.toHaveBeenCalled();
+  });
+
+  it('surfaces a refused rename after the rules were saved', async () => {
+    const refused = new AppError('TIR API request failed', {
+      code: 'API_REQUEST_FAILED',
+      httpStatus: 500
+    });
+    const client = fakeClient({
+      updateSecurityGroup: vi.fn(() => Promise.reject(refused))
+    });
+
+    await expect(
+      (await service(client, JSON.stringify(RULES))).update('41', {
+        name: 'web2',
+        rulesFile: 'rules.json'
+      })
+    ).rejects.toBe(refused);
+    expect(client.replaceRules).toHaveBeenCalledTimes(1);
+  });
+
   it('refuses to change the default SSH group', async () => {
     await expect(
       (await service(fakeClient())).update('40', { name: 'mine' })
