@@ -142,6 +142,14 @@ describe('runCli', () => {
       'Error: Unknown command "image".\n\nNext step: tir image is now "e2ectl tir instance image list". Run e2ectl tir --help to see the commands.\n'
     ],
     [
+      ['tir', 'constructor'],
+      'Error: Unknown command "constructor".\n\nNext step: Run e2ectl tir --help to see the commands.\n'
+    ],
+    [
+      ['tir', '__proto__'],
+      'Error: Unknown command "__proto__".\n\nNext step: Run e2ectl tir --help to see the commands.\n'
+    ],
+    [
       ['--json', 'tir', 'plan', 'list'],
       'Error: Unknown command "plan".\n\nNext step: tir plan is now "e2ectl tir instance plan list". Run e2ectl tir --help to see the commands.\n'
     ]
