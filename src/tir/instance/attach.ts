@@ -672,6 +672,17 @@ export async function alertAttach(
 ): Promise<TirInstanceAlertAttachResult> {
   const ids = requireIds(options.alertId, 'Alert ID', '--alert-id');
   const { id } = context.ref;
+  // A container takes only its own alerts; the API would accept a VM alert.
+  const alerts = context.runtime.createTirAlertClient(context.credentials);
+  for (const alertId of ids) {
+    const alert = await alerts.getAlert(alertId);
+    if (alert.resource_type_key !== 'notebook') {
+      throw usageError(
+        `Alert ${alertId} watches ${alertResourceLabel(alert.resource_type_key)}; pick an instance alert from \`${formatTirCommand('alert list --resource-type instance')}\`.`,
+        `Run \`${formatTirCommand('alert list --resource-type instance')}\` and pass an instance alert id.`
+      );
+    }
+  }
   if (!isRunning(context.raw)) {
     throw instanceError(
       'TIR_NOT_RUNNING',
@@ -751,6 +762,17 @@ export async function alertDetach(
 
 function isRunning(raw: TirNotebookApiItem): boolean {
   return toTirStatus(raw.status) === 'ready';
+}
+
+function alertResourceLabel(resourceTypeKey: string): string {
+  switch (resourceTypeKey) {
+    case 'vm':
+      return 'VMs';
+    case 'distributed_job_v2':
+      return 'training clusters';
+    default:
+      return `${resourceTypeKey.replace(/_/g, ' ')}s`;
+  }
 }
 
 function assertSshKeyStatus(raw: TirNotebookApiItem): void {

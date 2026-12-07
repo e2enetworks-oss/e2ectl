@@ -498,6 +498,47 @@ describe('tir instance startup scripts and alerts', () => {
     expect(harness.notebooks.attachAlert).not.toHaveBeenCalled();
   });
 
+  it('refuses a VM alert before the running check', async () => {
+    const harness = await createHarness({
+      notebooks: {
+        getNotebook: vi.fn(() =>
+          Promise.resolve({ ...NOTEBOOK, status: 'stopped' })
+        )
+      }
+    });
+    harness.alerts.getAlert.mockResolvedValue({
+      id: 14,
+      metric_type_key: 'cpu',
+      name: 'vm-hot',
+      operator_key: 'gt',
+      resource_type_key: 'vm',
+      severity_key: 'critical',
+      threshold_value: 90
+    });
+
+    await expect(
+      harness.run(['alert', 'attach', '4821', '--alert-id', '14'])
+    ).rejects.toMatchObject({
+      code: 'USAGE',
+      message:
+        'Alert 14 watches VMs; pick an instance alert from `e2ectl tir alert list --resource-type instance`.'
+    });
+    expect(harness.notebooks.attachAlert).not.toHaveBeenCalled();
+  });
+
+  it('attaches a container alert', async () => {
+    const harness = await createHarness();
+
+    expect(
+      await harness.run(['alert', 'attach', '4821', '--alert-id', '14'])
+    ).toMatchObject({
+      action: 'alert-attach',
+      done_ids: [14],
+      alert_ids: [14]
+    });
+    expect(harness.notebooks.attachAlert).toHaveBeenCalledWith(4821, 14);
+  });
+
   it('maps an alert id to its attachment id before detaching', async () => {
     const harness = await createHarness({
       notebooks: {

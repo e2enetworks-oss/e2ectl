@@ -186,7 +186,10 @@ export function readsOf(
 }
 
 export interface Harness {
-  alerts: { listAlerts: ReturnType<typeof vi.fn> };
+  alerts: {
+    getAlert: ReturnType<typeof vi.fn>;
+    listAlerts: ReturnType<typeof vi.fn>;
+  };
   confirm: ReturnType<typeof vi.fn>;
   datasets: { listDatasets: ReturnType<typeof vi.fn> };
   images: { listImages: ReturnType<typeof vi.fn> };
@@ -229,7 +232,20 @@ export async function createHarness(
     }
   });
   const harness = {
-    alerts: { listAlerts: vi.fn(() => Promise.resolve([])) },
+    alerts: {
+      getAlert: vi.fn(() =>
+        Promise.resolve({
+          id: 14,
+          metric_type_key: 'cpu',
+          name: 'cpu-hot',
+          operator_key: 'gt',
+          resource_type_key: 'notebook',
+          severity_key: 'critical',
+          threshold_value: 90
+        })
+      ),
+      listAlerts: vi.fn(() => Promise.resolve([]))
+    },
     confirm: vi.fn(() => Promise.resolve(true)),
     datasets: { listDatasets: vi.fn(() => Promise.resolve([])) },
     images: { listImages: vi.fn(() => Promise.resolve(IMAGES)) },
