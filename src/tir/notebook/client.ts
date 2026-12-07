@@ -28,14 +28,20 @@
 import type { ApiEnvelope, ApiTransport } from '../../http/index.js';
 import type {
   TirNotebookAction,
+  TirNotebookApiAlertAttachment,
   TirNotebookApiEvent,
   TirNotebookApiItem,
   TirNotebookApiMetrics,
+  TirNotebookApiMountedDataset,
+  TirNotebookApiMountedPfs,
+  TirNotebookApiMountedSfs,
+  TirNotebookApiSecurityGroup,
   TirNotebookCreateRequest,
   TirNotebookImageRequest,
   TirNotebookKind,
   TirNotebookLogQuery,
   TirNotebookPlanRequest,
+  TirNotebookSshKeyChange,
   TirSavedImageApiItem,
   TirSavedImageCreateRequest
 } from './types.js';
@@ -73,6 +79,33 @@ export interface TirNotebookClient {
   ): Promise<void>;
   updateImage(id: number, body: TirNotebookImageRequest): Promise<void>;
   updatePlan(id: number, body: TirNotebookPlanRequest): Promise<void>;
+
+  // ---- Attach/detach child routes ----
+  // One block at the end so parallel VM work can add its own routes
+  // without touching the methods above.
+  attachAlert(id: number, alertId: number): Promise<void>;
+  attachDatasets(id: number, datasetIds: number[]): Promise<void>;
+  attachSecurityGroups(id: number, groupIds: number[]): Promise<void>;
+  attachStartupScripts(id: number, scriptIds: number[]): Promise<void>;
+  detachAlert(id: number, attachmentId: number): Promise<void>;
+  detachDatasets(id: number, datasetIds: number[]): Promise<void>;
+  detachSecurityGroup(id: number, groupId: number): Promise<void>;
+  detachStartupScripts(id: number, scriptIds: number[]): Promise<void>;
+  listAttachedAlerts(id: number): Promise<TirNotebookApiAlertAttachment[]>;
+  listMountedDatasets(id: number): Promise<TirNotebookApiMountedDataset[]>;
+  listMountedPfs(id: number): Promise<TirNotebookApiMountedPfs[]>;
+  listMountedSfs(id: number): Promise<TirNotebookApiMountedSfs[]>;
+  listSecurityGroups(id: number): Promise<TirNotebookApiSecurityGroup[]>;
+  mountPfs(
+    id: number,
+    pfsId: number,
+    path: string,
+    readOnly: boolean
+  ): Promise<void>;
+  mountSfs(id: number, sfsId: number, path: string): Promise<void>;
+  unmountPfs(id: number, pfsId: number): Promise<void>;
+  unmountSfs(id: number, sfsId: number): Promise<void>;
+  updateSshKeys(id: number, body: TirNotebookSshKeyChange): Promise<void>;
 }
 
 export class TirNotebookApiClient implements TirNotebookClient {
@@ -214,6 +247,159 @@ export class TirNotebookApiClient implements TirNotebookClient {
       body,
       method: 'PUT',
       path: notebookPath(id)
+    });
+  }
+
+  // ---- Attach/detach child routes ----
+  async attachAlert(id: number, alertId: number): Promise<void> {
+    await this.transport.post(`${notebookPath(id)}alerts/`, {
+      body: { alert_id: alertId }
+    });
+  }
+
+  async attachDatasets(id: number, datasetIds: number[]): Promise<void> {
+    await this.transport.request({
+      body: { dataset_id_dict: { dataset_ids_to_mount: datasetIds } },
+      method: 'PUT',
+      path: `${notebookPath(id)}mounted-datasets/`
+    });
+  }
+
+  async attachSecurityGroups(id: number, groupIds: number[]): Promise<void> {
+    await this.transport.post(`${notebookPath(id)}security-groups/`, {
+      body: { security_groups_ids: groupIds }
+    });
+  }
+
+  async attachStartupScripts(id: number, scriptIds: number[]): Promise<void> {
+    await this.transport.request({
+      body: { init_scripts_to_add: scriptIds },
+      method: 'PUT',
+      path: `${notebookPath(id)}init-script/`
+    });
+  }
+
+  async detachAlert(id: number, attachmentId: number): Promise<void> {
+    await this.transport.delete(`${notebookPath(id)}alerts/${attachmentId}/`);
+  }
+
+  async detachDatasets(id: number, datasetIds: number[]): Promise<void> {
+    await this.transport.request({
+      body: { dataset_id_dict: { dataset_ids_to_unmount: datasetIds } },
+      method: 'PUT',
+      path: `${notebookPath(id)}mounted-datasets/`
+    });
+  }
+
+  async detachSecurityGroup(id: number, groupId: number): Promise<void> {
+    await this.transport.delete(
+      `${notebookPath(id)}security-groups/${groupId}/`
+    );
+  }
+
+  async detachStartupScripts(id: number, scriptIds: number[]): Promise<void> {
+    await this.transport.request({
+      body: { init_scripts_to_remove: scriptIds },
+      method: 'PUT',
+      path: `${notebookPath(id)}init-script/`
+    });
+  }
+
+  async listAttachedAlerts(
+    id: number
+  ): Promise<TirNotebookApiAlertAttachment[]> {
+    const response = await this.transport.get<
+      ApiEnvelope<TirNotebookApiAlertAttachment[]>
+    >(`${notebookPath(id)}alerts/`);
+    return response.data;
+  }
+
+  async listMountedDatasets(
+    id: number
+  ): Promise<TirNotebookApiMountedDataset[]> {
+    const response = await this.transport.get<
+      ApiEnvelope<TirNotebookApiMountedDataset[]>
+    >(`${notebookPath(id)}mounted-datasets/`, {
+      query: { search_filter: 'mounted' }
+    });
+    return response.data;
+  }
+
+  async listMountedPfs(id: number): Promise<TirNotebookApiMountedPfs[]> {
+    const response = await this.transport.get<
+      ApiEnvelope<TirNotebookApiMountedPfs[]>
+    >(`${notebookPath(id)}mounted-pfs/`, {
+      query: { search_filter: 'mounted' }
+    });
+    return response.data;
+  }
+
+  async listMountedSfs(id: number): Promise<TirNotebookApiMountedSfs[]> {
+    const response = await this.transport.get<
+      ApiEnvelope<TirNotebookApiMountedSfs[]>
+    >(`${notebookPath(id)}mounted-sfs/`, {
+      query: { search_filter: 'mounted' }
+    });
+    return response.data;
+  }
+
+  async listSecurityGroups(id: number): Promise<TirNotebookApiSecurityGroup[]> {
+    const response = await this.transport.get<
+      ApiEnvelope<TirNotebookApiSecurityGroup[]>
+    >(`${notebookPath(id)}security-groups/`);
+    return response.data;
+  }
+
+  async mountPfs(
+    id: number,
+    pfsId: number,
+    path: string,
+    readOnly: boolean
+  ): Promise<void> {
+    await this.transport.request({
+      body: {
+        action: 'mount',
+        pfs_ids: [pfsId],
+        pfs_path: path,
+        read_only: readOnly
+      },
+      method: 'PUT',
+      path: `${notebookPath(id)}mounted-pfs/`
+    });
+  }
+
+  async mountSfs(id: number, sfsId: number, path: string): Promise<void> {
+    await this.transport.request({
+      body: { action: 'mount', sfs_ids: [sfsId], sfs_path: path },
+      method: 'PUT',
+      path: `${notebookPath(id)}mounted-sfs/`
+    });
+  }
+
+  async unmountPfs(id: number, pfsId: number): Promise<void> {
+    await this.transport.request({
+      body: { action: 'unmount', pfs_ids: [pfsId] },
+      method: 'PUT',
+      path: `${notebookPath(id)}mounted-pfs/`
+    });
+  }
+
+  async unmountSfs(id: number, sfsId: number): Promise<void> {
+    await this.transport.request({
+      body: { action: 'unmount', sfs_ids: [sfsId] },
+      method: 'PUT',
+      path: `${notebookPath(id)}mounted-sfs/`
+    });
+  }
+
+  async updateSshKeys(
+    id: number,
+    body: TirNotebookSshKeyChange
+  ): Promise<void> {
+    await this.transport.request({
+      body,
+      method: 'PUT',
+      path: `${notebookPath(id)}ssh-keys/`
     });
   }
 }

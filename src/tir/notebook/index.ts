@@ -13,14 +13,20 @@ export {
 } from './service.js';
 export type {
   TirNotebookAction,
+  TirNotebookApiAlertAttachment,
   TirNotebookApiEvent,
   TirNotebookApiItem,
   TirNotebookApiMetrics,
+  TirNotebookApiMountedDataset,
+  TirNotebookApiMountedPfs,
+  TirNotebookApiMountedSfs,
+  TirNotebookApiSecurityGroup,
   TirNotebookCreateRequest,
   TirNotebookImageRequest,
   TirNotebookItem,
   TirNotebookKind,
   TirNotebookPlanRequest,
+  TirNotebookSshKeyChange,
   TirPostCommitBehavior,
   TirSavedImageApiItem
 } from './types.js';

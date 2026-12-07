@@ -129,7 +129,14 @@ export interface TirNotebookImageRequest {
 }
 
 export type TirNotebookAction =
-  'add_ons_update' | 'rename' | 'restart' | 'start' | 'stop';
+  | 'add_ons_update'
+  | 'attach_reserve_ip'
+  | 'detach_floating_ip'
+  | 'detach_reserve_ip'
+  | 'rename'
+  | 'restart'
+  | 'start'
+  | 'stop';
 
 export interface TirNotebookLogQuery {
   lines?: number | undefined;
@@ -228,4 +235,48 @@ export interface TirNotebookPlan {
   series: string | null;
   spot: boolean;
   vcpu: number | null;
+}
+
+// Attach/detach sides of an instance or VM. Each is a child route of
+// /notebooks/<id>/.
+export interface TirNotebookApiSecurityGroup {
+  id: number;
+  is_ssh_port_enabled?: boolean | null;
+  is_ssh_security_group?: boolean | null;
+  name: string;
+}
+
+export interface TirNotebookApiMountedDataset {
+  id: number;
+  is_mounted?: boolean | null;
+  name: string;
+}
+
+export interface TirNotebookApiMountedSfs {
+  id: number;
+  is_mounted?: boolean | null;
+  name: string;
+  sfs_path?: string | null;
+}
+
+export interface TirNotebookApiMountedPfs {
+  id: number;
+  is_mounted?: boolean | null;
+  name: string;
+  pfs_path?: string | null;
+  read_only?: boolean | null;
+  status?: string | null;
+}
+
+// The attachment row wraps the alert; the list carries both the alert and
+// the attachment id, and detach takes the attachment id.
+export interface TirNotebookApiAlertAttachment {
+  alert?: { id: number; name?: string | null } | null;
+  alert_name?: string | null;
+  id: number;
+}
+
+export interface TirNotebookSshKeyChange {
+  ssh_keys_to_add?: string[];
+  ssh_keys_to_remove?: string[] | 'all';
 }

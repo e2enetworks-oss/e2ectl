@@ -148,3 +148,68 @@ describe('TirNotebookApiClient', () => {
     ]);
   });
 });
+
+it('calls each attach/detach child route', async () => {
+  const { calls, transport } = createStubTransport({});
+  const client = new TirNotebookApiClient(transport);
+  await client.updateSshKeys(4821, {
+    ssh_keys_to_add: ['ssh-ed25519 AAAA laptop']
+  });
+  await client.listSecurityGroups(4821);
+  await client.attachSecurityGroups(4821, [11442]);
+  await client.detachSecurityGroup(4821, 11442);
+  await client.listMountedDatasets(4821);
+  await client.attachDatasets(4821, [88]);
+  await client.detachDatasets(4821, [88]);
+  await client.listMountedSfs(4821);
+  await client.mountSfs(4821, 62, '/mnt/data');
+  await client.unmountSfs(4821, 62);
+  await client.listMountedPfs(4821);
+  await client.mountPfs(4821, 5, '/mnt/pfs', true);
+  await client.unmountPfs(4821, 5);
+  await client.attachStartupScripts(4821, [9]);
+  await client.detachStartupScripts(4821, [9]);
+  await client.listAttachedAlerts(4821);
+  await client.attachAlert(4821, 14);
+  await client.detachAlert(4821, 900);
+
+  expect(
+    calls.map((call) => [
+      call.method,
+      call.path ?? (call.options as { path?: string } | undefined)?.path
+    ])
+  ).toEqual([
+    ['REQUEST', '/notebooks/4821/ssh-keys/'],
+    ['GET', '/notebooks/4821/security-groups/'],
+    ['POST', '/notebooks/4821/security-groups/'],
+    ['DELETE', '/notebooks/4821/security-groups/11442/'],
+    ['GET', '/notebooks/4821/mounted-datasets/'],
+    ['REQUEST', '/notebooks/4821/mounted-datasets/'],
+    ['REQUEST', '/notebooks/4821/mounted-datasets/'],
+    ['GET', '/notebooks/4821/mounted-sfs/'],
+    ['REQUEST', '/notebooks/4821/mounted-sfs/'],
+    ['REQUEST', '/notebooks/4821/mounted-sfs/'],
+    ['GET', '/notebooks/4821/mounted-pfs/'],
+    ['REQUEST', '/notebooks/4821/mounted-pfs/'],
+    ['REQUEST', '/notebooks/4821/mounted-pfs/'],
+    ['REQUEST', '/notebooks/4821/init-script/'],
+    ['REQUEST', '/notebooks/4821/init-script/'],
+    ['GET', '/notebooks/4821/alerts/'],
+    ['POST', '/notebooks/4821/alerts/'],
+    ['DELETE', '/notebooks/4821/alerts/900/']
+  ]);
+  expect(calls[4]?.options).toEqual({ query: { search_filter: 'mounted' } });
+  expect(calls[5]?.options).toMatchObject({
+    body: { dataset_id_dict: { dataset_ids_to_mount: [88] } },
+    method: 'PUT'
+  });
+  expect(calls[11]?.options).toMatchObject({
+    body: {
+      action: 'mount',
+      pfs_ids: [5],
+      pfs_path: '/mnt/pfs',
+      read_only: true
+    },
+    method: 'PUT'
+  });
+});

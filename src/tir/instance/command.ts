@@ -312,6 +312,9 @@ export function buildTirInstanceCommand(runtime: CliRuntime): Command {
     command.addCommand(child);
   }
   command.addCommand(buildSavedImageCommand(service, write));
+  for (const child of buildAttachCommands(service, write)) {
+    command.addCommand(child);
+  }
 
   command.action(() => {
     command.outputHelp();
@@ -608,4 +611,494 @@ function writeNotes(
       `Instance ${result.instance_id} ${state}; nothing changed.\n`
     );
   }
+}
+
+function buildAttachCommands(
+  service: TirInstanceService,
+  write: Write
+): Command[] {
+  const forceHelp = 'Skip the confirmation prompt.';
+  const sshKey = new Command('ssh-key').description(
+    "An instance's TIR SSH keys."
+  );
+  addTirContextOptions(
+    sshKey
+      .command('attach <instanceId>')
+      .description(
+        'Add your TIR SSH keys. Works while the instance is running or stopped.'
+      )
+      .requiredOption(
+        '--ssh-key-id <id>',
+        'SSH key id. Repeat for more.',
+        collect
+      )
+  ).action(
+    async (
+      instanceId: string,
+      options: Parameters<TirInstanceService['sshKeyAttach']>[1],
+      commandInstance: Command
+    ) => {
+      write(await service.sshKeyAttach(instanceId, options), commandInstance);
+    }
+  );
+  addTirContextOptions(
+    sshKey
+      .command('detach <instanceId>')
+      .description(
+        'Remove SSH keys, or every key with --all. Always asks first.'
+      )
+      .option('--ssh-key-id <id>', 'SSH key id. Repeat for more.', collect)
+      .option('--all', 'Remove every SSH key on the instance.')
+      .option('--force', forceHelp)
+  ).action(
+    async (
+      instanceId: string,
+      options: Parameters<TirInstanceService['sshKeyDetach']>[1],
+      commandInstance: Command
+    ) => {
+      write(await service.sshKeyDetach(instanceId, options), commandInstance);
+    }
+  );
+  sshKey.action(() => {
+    sshKey.outputHelp();
+  });
+
+  const securityGroup = new Command('security-group').description(
+    "An instance's security groups; their inbound rules are its open ports."
+  );
+  addTirContextOptions(
+    securityGroup
+      .command('list <instanceId>')
+      .description('List the security groups attached to an instance.')
+  ).action(
+    async (
+      instanceId: string,
+      options: Parameters<TirInstanceService['securityGroupList']>[1],
+      commandInstance: Command
+    ) => {
+      write(
+        await service.securityGroupList(instanceId, options),
+        commandInstance
+      );
+    }
+  );
+  addTirContextOptions(
+    securityGroup
+      .command('attach <instanceId>')
+      .description(
+        'Attach up to five security groups in one call. After a failure, reports which landed.'
+      )
+      .requiredOption(
+        '--security-group-id <id>',
+        'Security group id. Repeat for up to five.',
+        collect
+      )
+  ).action(
+    async (
+      instanceId: string,
+      options: Parameters<TirInstanceService['securityGroupAttach']>[1],
+      commandInstance: Command
+    ) => {
+      write(
+        await service.securityGroupAttach(instanceId, options),
+        commandInstance
+      );
+    }
+  );
+  addTirContextOptions(
+    securityGroup
+      .command('detach <instanceId>')
+      .description('Detach security groups, one call each. Always asks first.')
+      .requiredOption(
+        '--security-group-id <id>',
+        'Security group id. Repeat for more.',
+        collect
+      )
+      .option('--force', forceHelp)
+  ).action(
+    async (
+      instanceId: string,
+      options: Parameters<TirInstanceService['securityGroupDetach']>[1],
+      commandInstance: Command
+    ) => {
+      write(
+        await service.securityGroupDetach(instanceId, options),
+        commandInstance
+      );
+    }
+  );
+  securityGroup.action(() => {
+    securityGroup.outputHelp();
+  });
+
+  const reservedIp = new Command('reserved-ip').description(
+    "An instance's reserved public IPs."
+  );
+  addTirContextOptions(
+    reservedIp
+      .command('attach <instanceId>')
+      .description(
+        'Attach an available reserved public IP from this project and location.'
+      )
+      .requiredOption(
+        '--reserved-ip-id <id>',
+        'Reserved IP from `e2ectl tir reserved-ip list`.',
+        collect
+      )
+  ).action(
+    async (
+      instanceId: string,
+      options: Parameters<TirInstanceService['reservedIpAttach']>[1],
+      commandInstance: Command
+    ) => {
+      write(
+        await service.reservedIpAttach(instanceId, options),
+        commandInstance
+      );
+    }
+  );
+  addTirContextOptions(
+    reservedIp
+      .command('detach <instanceId>')
+      .description(
+        'Detach a reserved public IP; it stays reserved and billed. Always asks first.'
+      )
+      .requiredOption(
+        '--reserved-ip-id <id>',
+        'Attached reserved IP id.',
+        collect
+      )
+      .option('--force', forceHelp)
+  ).action(
+    async (
+      instanceId: string,
+      options: Parameters<TirInstanceService['reservedIpDetach']>[1],
+      commandInstance: Command
+    ) => {
+      write(
+        await service.reservedIpDetach(instanceId, options),
+        commandInstance
+      );
+    }
+  );
+  reservedIp.action(() => {
+    reservedIp.outputHelp();
+  });
+
+  const publicIp = new Command('public-ip').description(
+    "An instance's floating public IP."
+  );
+  addTirContextOptions(
+    publicIp
+      .command('detach <instanceId>')
+      .description(
+        'Give back the floating public IP. The address is lost and cannot be attached again; only a reserved IP can be attached afterwards. Always asks first.'
+      )
+      .option('--force', forceHelp)
+  ).action(
+    async (
+      instanceId: string,
+      options: Parameters<TirInstanceService['publicIpDetach']>[1],
+      commandInstance: Command
+    ) => {
+      write(await service.publicIpDetach(instanceId, options), commandInstance);
+    }
+  );
+  publicIp.action(() => {
+    publicIp.outputHelp();
+  });
+
+  const dataset = new Command('dataset').description(
+    "An instance's mounted datasets, at /datasets/<name>."
+  );
+  addTirContextOptions(
+    dataset
+      .command('list <instanceId>')
+      .description('List the datasets mounted on an instance.')
+  ).action(
+    async (
+      instanceId: string,
+      options: Parameters<TirInstanceService['datasetList']>[1],
+      commandInstance: Command
+    ) => {
+      write(await service.datasetList(instanceId, options), commandInstance);
+    }
+  );
+  addTirContextOptions(
+    dataset
+      .command('attach <instanceId>')
+      .description(
+        'Mount datasets at /datasets/<name>. On a running instance this restarts it; the command asks first.'
+      )
+      .requiredOption(
+        '--dataset-id <id>',
+        'Dataset id. Repeat for more.',
+        collect
+      )
+      .option('--force', forceHelp)
+  ).action(
+    async (
+      instanceId: string,
+      options: Parameters<TirInstanceService['datasetAttach']>[1],
+      commandInstance: Command
+    ) => {
+      write(await service.datasetAttach(instanceId, options), commandInstance);
+    }
+  );
+  addTirContextOptions(
+    dataset
+      .command('detach <instanceId>')
+      .description(
+        'Unmount datasets. On a running instance this restarts it. Always asks first.'
+      )
+      .requiredOption(
+        '--dataset-id <id>',
+        'Dataset id. Repeat for more.',
+        collect
+      )
+      .option('--force', forceHelp)
+  ).action(
+    async (
+      instanceId: string,
+      options: Parameters<TirInstanceService['datasetDetach']>[1],
+      commandInstance: Command
+    ) => {
+      write(await service.datasetDetach(instanceId, options), commandInstance);
+    }
+  );
+  dataset.action(() => {
+    dataset.outputHelp();
+  });
+
+  const sfs = new Command('sfs').description(
+    "An instance's shared file systems."
+  );
+  addTirContextOptions(
+    sfs
+      .command('list <instanceId>')
+      .description('List the SFS mounted on an instance.')
+  ).action(
+    async (
+      instanceId: string,
+      options: Parameters<TirInstanceService['sfsList']>[1],
+      commandInstance: Command
+    ) => {
+      write(await service.sfsList(instanceId, options), commandInstance);
+    }
+  );
+  addTirContextOptions(
+    sfs
+      .command('attach <instanceId>')
+      .description(
+        'Mount SFS, one call each. On a running instance this restarts it; the command asks first.'
+      )
+      .requiredOption(
+        '--sfs-id <id[:path]>',
+        'SFS id and optional path (default /mnt/sfs). Repeat for more.',
+        collect
+      )
+      .option('--force', forceHelp)
+  ).action(
+    async (
+      instanceId: string,
+      options: Parameters<TirInstanceService['sfsAttach']>[1],
+      commandInstance: Command
+    ) => {
+      write(await service.sfsAttach(instanceId, options), commandInstance);
+    }
+  );
+  addTirContextOptions(
+    sfs
+      .command('detach <instanceId>')
+      .description(
+        'Unmount SFS. On a running instance this restarts it. Always asks first.'
+      )
+      .requiredOption('--sfs-id <id>', 'SFS id. Repeat for more.', collect)
+      .option('--force', forceHelp)
+  ).action(
+    async (
+      instanceId: string,
+      options: Parameters<TirInstanceService['sfsDetach']>[1],
+      commandInstance: Command
+    ) => {
+      write(await service.sfsDetach(instanceId, options), commandInstance);
+    }
+  );
+  sfs.action(() => {
+    sfs.outputHelp();
+  });
+
+  const pfs = new Command('pfs').description(
+    "An instance's parallel file systems (Delhi only)."
+  );
+  addTirContextOptions(
+    pfs
+      .command('list <instanceId>')
+      .description('List the PFS mounted on an instance.')
+  ).action(
+    async (
+      instanceId: string,
+      options: Parameters<TirInstanceService['pfsList']>[1],
+      commandInstance: Command
+    ) => {
+      write(await service.pfsList(instanceId, options), commandInstance);
+    }
+  );
+  addTirContextOptions(
+    pfs
+      .command('attach <instanceId>')
+      .description(
+        'Mount PFS, one call each. On a running instance this restarts it; the command asks first.'
+      )
+      .requiredOption(
+        '--pfs-id <id[:path]>',
+        'PFS id and optional path (default /mnt/pfs). Repeat for more.',
+        collect
+      )
+      .option('--pfs-read-only', 'Mount the PFS read-only.')
+      .option('--force', forceHelp)
+  ).action(
+    async (
+      instanceId: string,
+      options: Parameters<TirInstanceService['pfsAttach']>[1],
+      commandInstance: Command
+    ) => {
+      write(await service.pfsAttach(instanceId, options), commandInstance);
+    }
+  );
+  addTirContextOptions(
+    pfs
+      .command('detach <instanceId>')
+      .description(
+        'Unmount PFS. On a running instance this restarts it. Always asks first.'
+      )
+      .requiredOption('--pfs-id <id>', 'PFS id. Repeat for more.', collect)
+      .option('--force', forceHelp)
+  ).action(
+    async (
+      instanceId: string,
+      options: Parameters<TirInstanceService['pfsDetach']>[1],
+      commandInstance: Command
+    ) => {
+      write(await service.pfsDetach(instanceId, options), commandInstance);
+    }
+  );
+  pfs.action(() => {
+    pfs.outputHelp();
+  });
+
+  const startupScript = new Command('startup-script').description(
+    "An instance's startup scripts, which run at every start."
+  );
+  addTirContextOptions(
+    startupScript
+      .command('attach <instanceId>')
+      .description(
+        'Attach startup scripts. One attached to a running instance runs after its next restart.'
+      )
+      .requiredOption(
+        '--startup-script-id <id>',
+        'Startup script id. Repeat for more.',
+        collect
+      )
+  ).action(
+    async (
+      instanceId: string,
+      options: Parameters<TirInstanceService['startupScriptAttach']>[1],
+      commandInstance: Command
+    ) => {
+      write(
+        await service.startupScriptAttach(instanceId, options),
+        commandInstance
+      );
+    }
+  );
+  addTirContextOptions(
+    startupScript
+      .command('detach <instanceId>')
+      .description('Detach startup scripts. Always asks first.')
+      .requiredOption(
+        '--startup-script-id <id>',
+        'Startup script id. Repeat for more.',
+        collect
+      )
+      .option('--force', forceHelp)
+  ).action(
+    async (
+      instanceId: string,
+      options: Parameters<TirInstanceService['startupScriptDetach']>[1],
+      commandInstance: Command
+    ) => {
+      write(
+        await service.startupScriptDetach(instanceId, options),
+        commandInstance
+      );
+    }
+  );
+  startupScript.action(() => {
+    startupScript.outputHelp();
+  });
+
+  const alert = new Command('alert').description(
+    "An instance's attached alert rules."
+  );
+  addTirContextOptions(
+    alert
+      .command('list <instanceId>')
+      .description('List the alerts attached to an instance.')
+  ).action(
+    async (
+      instanceId: string,
+      options: Parameters<TirInstanceService['alertList']>[1],
+      commandInstance: Command
+    ) => {
+      write(await service.alertList(instanceId, options), commandInstance);
+    }
+  );
+  addTirContextOptions(
+    alert
+      .command('attach <instanceId>')
+      .description('Attach an alert rule; the instance must be running.')
+      .requiredOption('--alert-id <id>', 'Alert id. Repeat for more.', collect)
+  ).action(
+    async (
+      instanceId: string,
+      options: Parameters<TirInstanceService['alertAttach']>[1],
+      commandInstance: Command
+    ) => {
+      write(await service.alertAttach(instanceId, options), commandInstance);
+    }
+  );
+  addTirContextOptions(
+    alert
+      .command('detach <instanceId>')
+      .description(
+        'Detach alert rules. The CLI finds each attachment id. Always asks first.'
+      )
+      .requiredOption('--alert-id <id>', 'Alert id. Repeat for more.', collect)
+      .option('--force', forceHelp)
+  ).action(
+    async (
+      instanceId: string,
+      options: Parameters<TirInstanceService['alertDetach']>[1],
+      commandInstance: Command
+    ) => {
+      write(await service.alertDetach(instanceId, options), commandInstance);
+    }
+  );
+  alert.action(() => {
+    alert.outputHelp();
+  });
+
+  return [
+    alert,
+    dataset,
+    pfs,
+    publicIp,
+    reservedIp,
+    securityGroup,
+    sfs,
+    sshKey,
+    startupScript
+  ];
 }
