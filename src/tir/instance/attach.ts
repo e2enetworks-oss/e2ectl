@@ -266,18 +266,11 @@ export async function reservedIpAttach(
   context: AttachContext,
   options: TirInstanceReservedIpIdsOptions
 ): Promise<TirInstanceReservedIpAttachResult> {
-  const ids = requireIds(
-    options.reservedIpId,
+  const id = normalizePositiveId(
+    options.reservedIpId ?? '',
     'Reserved IP ID',
     '--reserved-ip-id'
   );
-  const [id] = ids;
-  if (id === undefined || ids.length > 1) {
-    throw usageError(
-      'Attach one reserved IP at a time.',
-      'Pass a single --reserved-ip-id.'
-    );
-  }
   await assertUsableReservedIp(
     context.runtime.createTirReservedIpClient(context.credentials),
     id
@@ -298,18 +291,11 @@ export async function reservedIpDetach(
   options: TirInstanceReservedIpIdsOptions
 ): Promise<TirInstanceReservedIpAttachResult> {
   const { id: instanceId } = context.ref;
-  const ids = requireIds(
-    options.reservedIpId,
+  const reservedIpId = normalizePositiveId(
+    options.reservedIpId ?? '',
     'Reserved IP ID',
     '--reserved-ip-id'
   );
-  const [reservedIpId] = ids;
-  if (reservedIpId === undefined || ids.length > 1) {
-    throw usageError(
-      'Detach one reserved IP at a time.',
-      'Pass a single --reserved-ip-id.'
-    );
-  }
   const attached = (context.raw.reserve_ip ?? []).some(
     (address) => address.id === reservedIpId
   );

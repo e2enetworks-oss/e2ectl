@@ -742,8 +742,7 @@ function buildAttachCommands(
       )
       .requiredOption(
         '--reserved-ip-id <id>',
-        'Reserved IP from `e2ectl tir reserved-ip list`.',
-        collect
+        'Reserved IP from `e2ectl tir reserved-ip list`.'
       )
   ).action(
     async (
@@ -763,11 +762,7 @@ function buildAttachCommands(
       .description(
         'Detach a reserved public IP; it stays reserved and billed. Always asks first.'
       )
-      .requiredOption(
-        '--reserved-ip-id <id>',
-        'Attached reserved IP id.',
-        collect
-      )
+      .requiredOption('--reserved-ip-id <id>', 'Attached reserved IP id.')
       .option('--force', forceHelp)
   ).action(
     async (
