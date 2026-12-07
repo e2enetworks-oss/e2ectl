@@ -331,6 +331,40 @@ describe('TirSshKeyService.create', () => {
     });
   });
 
+  it('returns the key another create saved meanwhile, with created false', async () => {
+    const raced: TirSshKeyApiItem = {
+      label: 'laptop-2',
+      pk: 9,
+      ssh_key: 'ssh-rsa NEWKEY other@host',
+      timestamp: '05-Dec-2026'
+    };
+    const client = fakeClient({
+      createSshKey: vi.fn(() =>
+        Promise.reject(
+          new AppError('TIR API request failed', {
+            apiErrors: { ssh_key: ['SSHKey already exists.'] },
+            code: 'API_REQUEST_FAILED',
+            httpStatus: 412
+          })
+        )
+      ),
+      listSshKeys: vi
+        .fn()
+        .mockResolvedValueOnce([LAPTOP])
+        .mockResolvedValueOnce([raced, LAPTOP])
+    });
+
+    const result = await create(client, 'ssh-rsa NEWKEY me');
+
+    expect(result).toMatchObject({
+      action: 'create',
+      created: false,
+      items: [{ id: 9, name: 'laptop-2' }],
+      waited: false
+    });
+    expect(client.listSshKeys).toHaveBeenCalledTimes(2);
+  });
+
   it('names a key the API cannot read', async () => {
     const client = fakeClient({
       createSshKey: vi.fn(() =>
