@@ -31,17 +31,23 @@ describe('parseMountFlag', () => {
     expect(parseMountFlag(value, sfs)).toEqual(expected);
   });
 
-  it.each(['9:', '9:/', '9:/a/', '9:/a//b', '9:relative', '9:/a b', '9:/a:b'])(
-    'refuses the path in %s',
-    (value) => {
-      expect(() => parseMountFlag(value, sfs)).toThrow(
-        expect.objectContaining({
-          code: 'INVALID_MOUNT_PATH',
-          exitCode: EXIT_CODES.usage
-        })
-      );
-    }
-  );
+  it.each([
+    '9:',
+    '9:/',
+    '9:/a/',
+    '9:/a//b',
+    '9://x',
+    '9:relative',
+    '9:/a b',
+    '9:/a:b'
+  ])('refuses the path in %s', (value) => {
+    expect(() => parseMountFlag(value, sfs)).toThrow(
+      expect.objectContaining({
+        code: 'INVALID_MOUNT_PATH',
+        exitCode: EXIT_CODES.usage
+      })
+    );
+  });
 
   it.each(['x:/a', '0:/a', '-1:/a', ':/a'])('refuses the id in %s', (value) => {
     expect(() => parseMountFlag(value, sfs)).toThrow(

@@ -18,7 +18,7 @@ export interface ParseMountOptions {
 }
 
 // Absolute, no empty segment, no trailing slash, letters, digits, _ and -.
-const MOUNT_PATH_PATTERN = /^\/(?!.*\/\/)[\w/-]+(?<!\/)$/;
+const MOUNT_PATH_PATTERN = /^(?!.*\/\/)\/[\w/-]+(?<!\/)$/;
 
 export function parseMountFlag(
   value: string,
