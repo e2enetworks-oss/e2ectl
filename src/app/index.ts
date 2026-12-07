@@ -260,7 +260,10 @@ function findMovedTirSubcommand(
     group.name() === 'tir' &&
     group.parent !== null &&
     group.parent.parent === null;
-  return isTirGroup ? MOVED_TIR_SUBCOMMANDS[word] : undefined;
+  // Own keys only: "constructor" or "__proto__" must not match.
+  return isTirGroup && Object.hasOwn(MOVED_TIR_SUBCOMMANDS, word)
+    ? MOVED_TIR_SUBCOMMANDS[word]
+    : undefined;
 }
 
 // Builds "e2ectl <platform> <product> <subcommand> ..." from the typed words,
