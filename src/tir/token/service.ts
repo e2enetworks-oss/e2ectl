@@ -1,0 +1,212 @@
+import {
+  resolveStoredTirCredentials,
+  type CredentialResolutionStore,
+  type ResolvedTirCredentials
+} from '../../config/index.js';
+import { confirmUnlessForced } from '../../core/confirm.js';
+import { AppError, EXIT_CODES, isAppError } from '../../core/errors.js';
+import { maskSecret } from '../../core/mask.js';
+import {
+  normalizePositiveId,
+  normalizeRequiredString
+} from '../../core/normalize.js';
+import { formatTirCommand, rebuildError } from '../api.js';
+import type { TirTokenClient } from './client.js';
+import type {
+  TirTokenApiItem,
+  TirTokenContextOptions,
+  TirTokenCreateCommandResult,
+  TirTokenCreateOptions,
+  TirTokenDeleteCommandResult,
+  TirTokenDeleteOptions,
+  TirTokenItem,
+  TirTokenListCommandResult
+} from './types.js';
+
+export const TIR_TOKEN_IN_USE_WARNING =
+  'This is the token e2ectl is using now. Later commands fail until you configure another.';
+
+export interface TirTokenServiceDependencies {
+  confirm(message: string): Promise<boolean>;
+  createTirTokenClient(credentials: ResolvedTirCredentials): TirTokenClient;
+  isInteractive: boolean;
+  store: CredentialResolutionStore;
+}
+
+export class TirTokenService {
+  constructor(private readonly dependencies: TirTokenServiceDependencies) {}
+
+  async list(
+    options: TirTokenContextOptions
+  ): Promise<TirTokenListCommandResult> {
+    const { client } = await this.connect(options);
+    const rows = await client.listTokens();
+
+    return { action: 'list', items: rows.map(toTirTokenItem) };
+  }
+
+  async create(
+    options: TirTokenCreateOptions
+  ): Promise<TirTokenCreateCommandResult> {
+    const name = normalizeRequiredString(options.name, 'Token name', '--name');
+    const { client } = await this.connect(options);
+
+    let row: TirTokenApiItem;
+    try {
+      row = await client.createToken(name);
+    } catch (error: unknown) {
+      throw mapCreateError(error);
+    }
+
+    return {
+      action: 'create',
+      items: [
+        {
+          ...toTirTokenItem(row),
+          api_key: row.api_key,
+          auth_token: row.auth_token
+        }
+      ],
+      waited: false
+    };
+  }
+
+  async delete(
+    tokenIdText: string,
+    options: TirTokenDeleteOptions
+  ): Promise<TirTokenDeleteCommandResult> {
+    const tokenId = normalizePositiveId(tokenIdText, 'Token ID', '<tokenId>');
+    const { client, credentials } = await this.connect(options);
+    const token = (await client.listTokens()).find((row) => row.id === tokenId);
+    if (token === undefined) {
+      throw notFoundError(tokenId);
+    }
+
+    // Not a refusal: the caller may mean to revoke the token in use.
+    const warnings =
+      token.api_key === credentials.api_key ? [TIR_TOKEN_IN_USE_WARNING] : [];
+    const confirmed = await confirmUnlessForced(
+      this.dependencies,
+      options.force,
+      [
+        `Revoke token ${tokenId} (${token.token_name})? Anything using it stops working.`,
+        ...warnings
+      ].join(' ')
+    );
+    if (!confirmed) {
+      return {
+        action: 'delete',
+        cancelled: true,
+        token_id: tokenId,
+        waited: false
+      };
+    }
+
+    try {
+      await client.deleteToken(tokenId);
+    } catch (error: unknown) {
+      throw mapDeleteError(error, tokenId);
+    }
+
+    return {
+      action: 'delete',
+      cancelled: false,
+      token_id: tokenId,
+      waited: false,
+      ...(warnings.length === 0 ? {} : { warnings })
+    };
+  }
+
+  private async connect(options: TirTokenContextOptions): Promise<{
+    client: TirTokenClient;
+    credentials: ResolvedTirCredentials;
+  }> {
+    const credentials = await resolveStoredTirCredentials(
+      this.dependencies.store,
+      options,
+      'project'
+    );
+    return {
+      client: this.dependencies.createTirTokenClient(credentials),
+      credentials
+    };
+  }
+}
+
+function toTirTokenItem(row: TirTokenApiItem): TirTokenItem {
+  return {
+    api_key: maskSecret(row.api_key),
+    expires_on: row.expiry ?? null,
+    id: row.id,
+    name: row.token_name
+  };
+}
+
+function mapCreateError(error: unknown): unknown {
+  if (!isAppError(error)) {
+    return error;
+  }
+
+  const apiText = JSON.stringify(error.apiErrors ?? null);
+  if (
+    error.httpStatus === 412 &&
+    /token with same name already exist/i.test(apiText)
+  ) {
+    return rebuildError(error, {
+      code: 'TIR_TOKEN_NAME_TAKEN',
+      suggestion:
+        'Token names are unique across E2E, revoked tokens included. Pick another name.'
+    });
+  }
+
+  // The API removed the new key again, but check before retrying.
+  if (
+    error.httpStatus === 400 &&
+    /error in account creation in kubernetes/i.test(apiText)
+  ) {
+    return rebuildError(error, {
+      code: 'TIR_WRITE_UNCERTAIN',
+      suggestion: `Check \`${formatTirCommand('token list')}\`, then try again later.`
+    });
+  }
+
+  return error;
+}
+
+// The token was in the list, so a refusal other than a missing token,
+// a 403 or a server error means MyAccount would not revoke it.
+function mapDeleteError(error: unknown, tokenId: number): unknown {
+  if (!isAppError(error) || error.httpStatus === undefined) {
+    return error;
+  }
+
+  if (error.httpStatus === 404) {
+    return notFoundError(tokenId);
+  }
+
+  if (
+    error.httpStatus >= 400 &&
+    error.httpStatus < 500 &&
+    error.httpStatus !== 403
+  ) {
+    return rebuildError(error, {
+      code: 'TIR_TOKEN_STALE',
+      message:
+        'This token may already be revoked elsewhere. It stays in this list.',
+      suggestion: 'Check the API tokens in MyAccount.'
+    });
+  }
+
+  return error;
+}
+
+function notFoundError(tokenId: number): AppError {
+  return new AppError(
+    `Token ${tokenId} was not found among your tokens in this project.`,
+    {
+      code: 'TIR_NOT_FOUND',
+      exitCode: EXIT_CODES.general,
+      suggestion: `Pick an id from \`${formatTirCommand('token list')}\`.`
+    }
+  );
+}

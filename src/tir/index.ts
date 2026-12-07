@@ -8,6 +8,8 @@ import {
 } from './project/index.js';
 import { buildTirImageCommand } from './image/index.js';
 import { buildTirPlanCommand } from './plan/index.js';
+import { buildTirAlertCommand } from './alert/index.js';
+import { buildTirTokenCommand } from './token/index.js';
 
 export function buildTirCommand(runtime: CliRuntime): Command {
   const command = new Command('tir').description(
@@ -21,6 +23,8 @@ export function buildTirCommand(runtime: CliRuntime): Command {
   command.addCommand(buildTirConfigureCommand(runtime));
   command.addCommand(buildTirImageCommand(runtime));
   command.addCommand(buildTirPlanCommand(runtime));
+  command.addCommand(buildTirAlertCommand(runtime));
+  command.addCommand(buildTirTokenCommand(runtime));
 
   command.action(() => {
     command.outputHelp();

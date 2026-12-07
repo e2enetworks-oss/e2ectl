@@ -57,6 +57,8 @@ import {
 import { TirImageApiClient, type TirImageClient } from '../tir/image/index.js';
 import { TirPlanApiClient, type TirPlanClient } from '../tir/plan/index.js';
 import { EosApiClient, type EosClient } from '../myaccount/eos/index.js';
+import { TirAlertApiClient, type TirAlertClient } from '../tir/alert/index.js';
+import { TirTokenApiClient, type TirTokenClient } from '../tir/token/index.js';
 
 export interface OutputWriter {
   write(chunk: string): void;
@@ -87,6 +89,8 @@ export interface CliRuntime {
   createTirImageClient(credentials: ResolvedTirCredentials): TirImageClient;
   createTirPlanClient(credentials: ResolvedTirCredentials): TirPlanClient;
   createEosClient(credentials: ResolvedCredentials): EosClient;
+  createTirAlertClient(credentials: ResolvedTirCredentials): TirAlertClient;
+  createTirTokenClient(credentials: ResolvedTirCredentials): TirTokenClient;
   credentialValidator: CredentialValidator;
   isInteractive: boolean;
   prompt(message: string): Promise<string>;
@@ -169,6 +173,14 @@ export function createRuntime(): CliRuntime {
       ),
     createEosClient: (credentials) =>
       new EosApiClient(createMyAccountTransport(credentials, apiClientOptions)),
+    createTirAlertClient: (credentials) =>
+      new TirAlertApiClient(
+        createTirTransport(credentials, tirApiClientOptions)
+      ),
+    createTirTokenClient: (credentials) =>
+      new TirTokenApiClient(
+        createTirTransport(credentials, tirApiClientOptions)
+      ),
     credentialValidator: new ApiCredentialValidator((credentials) =>
       createMyAccountTransport(credentials, apiClientOptions)
     ),

@@ -41,6 +41,8 @@ export function createTestRuntime(
     createTirImageClient: unexpectedClient('TirImage'),
     createTirPlanClient: unexpectedClient('TirPlan'),
     createEosClient: unexpectedClient('Eos'),
+    createTirAlertClient: unexpectedClient('TirAlert'),
+    createTirTokenClient: unexpectedClient('TirToken'),
     credentialValidator: { validate: vi.fn() },
     isInteractive: false,
     prompt: vi.fn(() => Promise.resolve('')),
