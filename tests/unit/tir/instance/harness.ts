@@ -2,6 +2,7 @@
 import { createProgram } from '../../../../src/app/program.js';
 import type { CliRuntime } from '../../../../src/app/runtime.js';
 import { ConfigStore } from '../../../../src/config/store.js';
+import type { TirAlertClient } from '../../../../src/tir/alert/index.js';
 import type { TirDatasetClient } from '../../../../src/tir/dataset/index.js';
 import type { TirImageApiItem } from '../../../../src/tir/image/index.js';
 import type {
@@ -13,6 +14,7 @@ import type { TirPlanApiGroups } from '../../../../src/tir/plan/index.js';
 import type { TirRegistryClient } from '../../../../src/tir/registry/index.js';
 import type { TirReservedIpClient } from '../../../../src/tir/reserved-ip/index.js';
 import type { TirSecurityGroupClient } from '../../../../src/tir/security-group/index.js';
+import type { TirSfsClient } from '../../../../src/tir/sfs/index.js';
 import type { TirSshKeyClient } from '../../../../src/tir/ssh-key/index.js';
 import {
   createTestConfigPath,
@@ -121,6 +123,26 @@ export function fakeNotebookClient(
   overrides: Partial<Record<keyof TirNotebookClient, unknown>> = {}
 ): FakeNotebookClient {
   const defaults: Record<keyof TirNotebookClient, unknown> = {
+    attachAlert: vi.fn(() => Promise.resolve()),
+    attachDatasets: vi.fn(() => Promise.resolve()),
+    attachSecurityGroups: vi.fn(() => Promise.resolve()),
+    attachStartupScripts: vi.fn(() => Promise.resolve()),
+    detachAlert: vi.fn(() => Promise.resolve()),
+    detachDatasets: vi.fn(() => Promise.resolve()),
+    detachSecurityGroup: vi.fn(() => Promise.resolve()),
+    detachStartupScripts: vi.fn(() => Promise.resolve()),
+    listAttachedAlerts: vi.fn(() => Promise.resolve([])),
+    listMountedDatasets: vi.fn(() => Promise.resolve([])),
+    listMountedPfs: vi.fn(() => Promise.resolve([])),
+    listMountedSfs: vi.fn(() => Promise.resolve([])),
+    listSecurityGroups: vi.fn(() =>
+      Promise.resolve([{ id: 11442, name: 'default-ssh' }])
+    ),
+    mountPfs: vi.fn(() => Promise.resolve()),
+    mountSfs: vi.fn(() => Promise.resolve()),
+    unmountPfs: vi.fn(() => Promise.resolve()),
+    unmountSfs: vi.fn(() => Promise.resolve()),
+    updateSshKeys: vi.fn(() => Promise.resolve()),
     createNotebook: vi.fn(() =>
       Promise.resolve({ ...NOTEBOOK, status: 'waiting' })
     ),
@@ -164,6 +186,7 @@ export function readsOf(
 }
 
 export interface Harness {
+  alerts: { listAlerts: ReturnType<typeof vi.fn> };
   confirm: ReturnType<typeof vi.fn>;
   datasets: { listDatasets: ReturnType<typeof vi.fn> };
   images: { listImages: ReturnType<typeof vi.fn> };
@@ -177,6 +200,7 @@ export interface Harness {
     getSecurityGroup: ReturnType<typeof vi.fn>;
     listSecurityGroups: ReturnType<typeof vi.fn>;
   };
+  sfs: { listSfs: ReturnType<typeof vi.fn> };
   sshKeys: { listSshKeys: ReturnType<typeof vi.fn> };
   stderr: MemoryWriter;
   stdout: MemoryWriter;
@@ -205,6 +229,7 @@ export async function createHarness(
     }
   });
   const harness = {
+    alerts: { listAlerts: vi.fn(() => Promise.resolve([])) },
     confirm: vi.fn(() => Promise.resolve(true)),
     datasets: { listDatasets: vi.fn(() => Promise.resolve([])) },
     images: { listImages: vi.fn(() => Promise.resolve(IMAGES)) },
@@ -277,6 +302,9 @@ export async function createHarness(
         ])
       )
     },
+    sfs: {
+      listSfs: vi.fn(() => Promise.resolve([{ id: 62, name: 'shared' }]))
+    },
     sshKeys: {
       listSshKeys: vi.fn(() =>
         Promise.resolve([
@@ -296,6 +324,7 @@ export async function createHarness(
   const runtime: CliRuntime & { pollIntervalMs: number } = {
     ...createTestRuntime({
       confirm: harness.confirm,
+      createTirAlertClient: () => harness.alerts as unknown as TirAlertClient,
       createTirDatasetClient: () =>
         harness.datasets as unknown as TirDatasetClient,
       createTirImageClient: () => harness.images,
@@ -308,6 +337,7 @@ export async function createHarness(
         harness.reservedIps as unknown as TirReservedIpClient,
       createTirSecurityGroupClient: () =>
         harness.securityGroups as unknown as TirSecurityGroupClient,
+      createTirSfsClient: () => harness.sfs as unknown as TirSfsClient,
       createTirSshKeyClient: () =>
         harness.sshKeys as unknown as TirSshKeyClient,
       isInteractive: options.interactive ?? false,

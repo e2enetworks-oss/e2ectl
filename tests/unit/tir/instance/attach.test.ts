@@ -1,0 +1,526 @@
+import { AppError } from '../../../../src/core/errors.js';
+import { createHarness, failureOf, NOTEBOOK } from './harness.js';
+
+const FREE_IP = {
+  available_reserved_ip: 1,
+  reserved_ip_limit: 5,
+  reserved_ips: [
+    {
+      created_at: '2026-12-01T10:00:00Z',
+      id: 77,
+      ip_address: '203.0.113.77',
+      location: 'Delhi',
+      service_id: null,
+      service_name: '',
+      service_type: '',
+      status: 'Available'
+    }
+  ]
+};
+
+describe('tir instance ssh-key attach and detach', () => {
+  it('sends the key text and checks that it landed', async () => {
+    const harness = await createHarness();
+
+    expect(
+      await harness.run(['ssh-key', 'attach', '4821', '--ssh-key-id', '77'])
+    ).toMatchObject({
+      action: 'ssh-key-attach',
+      done_ids: [77],
+      instance_id: 4821,
+      ssh_key_ids: [77]
+    });
+    expect(harness.notebooks.updateSshKeys).toHaveBeenCalledWith(4821, {
+      ssh_keys_to_add: ['ssh-ed25519 AAAA laptop']
+    });
+    expect(harness.notebooks.getNotebook).toHaveBeenCalledTimes(2);
+  });
+
+  it('fails when the key did not land', async () => {
+    const harness = await createHarness({
+      notebooks: {
+        getNotebook: vi.fn(() => Promise.resolve({ ...NOTEBOOK, ssh_keys: [] }))
+      }
+    });
+
+    await expect(
+      harness.run(['ssh-key', 'attach', '4821', '--ssh-key-id', '77'])
+    ).rejects.toMatchObject({ code: 'TIR_INSTANCE_SSH_KEY_NOT_ATTACHED' });
+  });
+
+  it('detaches the given keys, asking first', async () => {
+    const harness = await createHarness();
+
+    await expect(
+      harness.run(['ssh-key', 'detach', '4821', '--ssh-key-id', '77'])
+    ).rejects.toMatchObject({ code: 'CONFIRMATION_REQUIRED' });
+    expect(harness.notebooks.updateSshKeys).not.toHaveBeenCalled();
+
+    expect(
+      await harness.run([
+        'ssh-key',
+        'detach',
+        '4821',
+        '--ssh-key-id',
+        '77',
+        '--force'
+      ])
+    ).toMatchObject({ action: 'ssh-key-detach', done_ids: [77] });
+    expect(harness.notebooks.updateSshKeys).toHaveBeenCalledWith(4821, {
+      ssh_keys_to_remove: ['ssh-ed25519 AAAA laptop']
+    });
+  });
+
+  it('removes every key with --all', async () => {
+    const harness = await createHarness();
+
+    await harness.run(['ssh-key', 'detach', '4821', '--all', '--force']);
+
+    expect(harness.notebooks.updateSshKeys).toHaveBeenCalledWith(4821, {
+      ssh_keys_to_remove: 'all'
+    });
+  });
+});
+
+describe('tir instance security groups', () => {
+  it('attaches up to five ids in one call', async () => {
+    const harness = await createHarness();
+
+    expect(
+      await harness.run([
+        'security-group',
+        'attach',
+        '4821',
+        '--security-group-id',
+        '11442',
+        '--security-group-id',
+        '11443'
+      ])
+    ).toMatchObject({
+      action: 'security-group-attach',
+      done_ids: [11442, 11443],
+      security_group_ids: [11442, 11443]
+    });
+    expect(harness.notebooks.attachSecurityGroups).toHaveBeenCalledWith(
+      4821,
+      [11442, 11443]
+    );
+  });
+
+  it('refuses more than five before any call', async () => {
+    const harness = await createHarness();
+
+    await expect(
+      harness.run([
+        'security-group',
+        'attach',
+        '4821',
+        '--security-group-id',
+        '1',
+        '--security-group-id',
+        '2',
+        '--security-group-id',
+        '3',
+        '--security-group-id',
+        '4',
+        '--security-group-id',
+        '5',
+        '--security-group-id',
+        '6'
+      ])
+    ).rejects.toMatchObject({ code: 'USAGE' });
+    expect(harness.notebooks.attachSecurityGroups).not.toHaveBeenCalled();
+  });
+
+  it('re-reads the list after a partial add and reports what landed', async () => {
+    const harness = await createHarness({
+      notebooks: {
+        attachSecurityGroups: vi.fn(() =>
+          Promise.reject(
+            new AppError('TIR API request failed: addition failed', {
+              code: 'API_REQUEST_FAILED',
+              httpStatus: 400
+            })
+          )
+        ),
+        listSecurityGroups: vi.fn(() =>
+          Promise.resolve([
+            { id: 1, name: 'one' },
+            { id: 2, name: 'two' }
+          ])
+        )
+      }
+    });
+
+    const error = await failureOf(
+      harness.run([
+        'security-group',
+        'attach',
+        '4821',
+        '--security-group-id',
+        '1',
+        '--security-group-id',
+        '2',
+        '--security-group-id',
+        '3'
+      ])
+    );
+
+    expect(error).toMatchObject({ doneIds: [1, 2] });
+  });
+
+  it('detaches one call per group and reports done ids', async () => {
+    const harness = await createHarness();
+
+    await harness.run([
+      'security-group',
+      'detach',
+      '4821',
+      '--security-group-id',
+      '11442',
+      '--security-group-id',
+      '11443',
+      '--force'
+    ]);
+
+    expect(harness.notebooks.detachSecurityGroup).toHaveBeenNthCalledWith(
+      1,
+      4821,
+      11442
+    );
+    expect(harness.notebooks.detachSecurityGroup).toHaveBeenNthCalledWith(
+      2,
+      4821,
+      11443
+    );
+  });
+});
+
+describe('tir instance reserved and floating IPs', () => {
+  it('checks the IP is available, then attaches it', async () => {
+    const harness = await createHarness();
+    harness.reservedIps.listReservedIps.mockResolvedValue(FREE_IP);
+
+    expect(
+      await harness.run([
+        'reserved-ip',
+        'attach',
+        '4821',
+        '--reserved-ip-id',
+        '77'
+      ])
+    ).toMatchObject({
+      action: 'reserved-ip-attach',
+      done_ids: [77],
+      reserved_ip_ids: [77]
+    });
+    expect(harness.notebooks.runAction).toHaveBeenCalledWith(
+      4821,
+      'attach_reserve_ip',
+      { reserved_ip_id: 77 }
+    );
+  });
+
+  it('refuses to detach an IP the instance does not have', async () => {
+    const harness = await createHarness();
+
+    await expect(
+      harness.run([
+        'reserved-ip',
+        'detach',
+        '4821',
+        '--reserved-ip-id',
+        '77',
+        '--force'
+      ])
+    ).rejects.toMatchObject({ code: 'TIR_RESERVED_IP_NOT_ATTACHED' });
+    expect(harness.notebooks.runAction).not.toHaveBeenCalled();
+  });
+
+  it('detaches an attached IP with ip_type reserved', async () => {
+    const harness = await createHarness({
+      notebooks: {
+        getNotebook: vi.fn(() =>
+          Promise.resolve({
+            ...NOTEBOOK,
+            reserve_ip: [{ id: 77, ip_address: '203.0.113.77' }]
+          })
+        )
+      }
+    });
+
+    await harness.run([
+      'reserved-ip',
+      'detach',
+      '4821',
+      '--reserved-ip-id',
+      '77',
+      '--force'
+    ]);
+
+    expect(harness.notebooks.runAction).toHaveBeenCalledWith(
+      4821,
+      'detach_reserve_ip',
+      { ip_type: 'reserved', reserved_ip_id: 77 }
+    );
+  });
+
+  it('gives back the floating IP only after the question', async () => {
+    const harness = await createHarness();
+
+    await expect(
+      harness.run(['public-ip', 'detach', '4821'])
+    ).rejects.toMatchObject({ code: 'CONFIRMATION_REQUIRED' });
+
+    expect(
+      await harness.run(['public-ip', 'detach', '4821', '--force'])
+    ).toMatchObject({ action: 'public-ip-detach', cancelled: false });
+    expect(harness.notebooks.runAction).toHaveBeenCalledWith(
+      4821,
+      'detach_floating_ip',
+      { ip_type: 'floating' }
+    );
+  });
+});
+
+describe('tir instance dataset attach and detach', () => {
+  it('asks on a running instance and warns that it restarts', async () => {
+    const harness = await createHarness();
+    harness.datasets.listDatasets.mockResolvedValue([
+      { id: 88, name: 'imagenet', status: 'Ready', storage_type: 'eos_s3' }
+    ]);
+
+    await expect(
+      harness.run(['dataset', 'attach', '4821', '--dataset-id', '88'])
+    ).rejects.toMatchObject({ code: 'CONFIRMATION_REQUIRED' });
+    expect(harness.notebooks.attachDatasets).not.toHaveBeenCalled();
+
+    expect(
+      await harness.run([
+        'dataset',
+        'attach',
+        '4821',
+        '--dataset-id',
+        '88',
+        '--force'
+      ])
+    ).toMatchObject({
+      action: 'dataset-attach',
+      done_ids: [88],
+      warnings: ['This restarts the instance.']
+    });
+    expect(harness.notebooks.attachDatasets).toHaveBeenCalledWith(4821, [88]);
+  });
+
+  it('does not ask on a stopped instance', async () => {
+    const harness = await createHarness({
+      notebooks: {
+        getNotebook: vi.fn(() =>
+          Promise.resolve({ ...NOTEBOOK, status: 'stopped' })
+        )
+      }
+    });
+    harness.datasets.listDatasets.mockResolvedValue([
+      { id: 88, name: 'imagenet', status: 'Ready', storage_type: 'eos_s3' }
+    ]);
+
+    expect(
+      await harness.run(['dataset', 'attach', '4821', '--dataset-id', '88'])
+    ).toMatchObject({ action: 'dataset-attach', done_ids: [88] });
+  });
+
+  it('refuses a Block dataset before any call', async () => {
+    const harness = await createHarness();
+    harness.datasets.listDatasets.mockResolvedValue([
+      {
+        id: 88,
+        name: 'scratch',
+        pvc: { volume_mode: 'block' },
+        status: 'Ready',
+        storage_type: 'pvc'
+      }
+    ]);
+
+    await expect(
+      harness.run([
+        'dataset',
+        'attach',
+        '4821',
+        '--dataset-id',
+        '88',
+        '--force'
+      ])
+    ).rejects.toMatchObject({ code: 'USAGE' });
+    expect(harness.notebooks.attachDatasets).not.toHaveBeenCalled();
+  });
+
+  it('asks before every detach, even on a stopped instance', async () => {
+    const harness = await createHarness({
+      notebooks: {
+        getNotebook: vi.fn(() =>
+          Promise.resolve({ ...NOTEBOOK, status: 'stopped' })
+        )
+      }
+    });
+
+    await expect(
+      harness.run(['dataset', 'detach', '4821', '--dataset-id', '88'])
+    ).rejects.toMatchObject({ code: 'CONFIRMATION_REQUIRED' });
+    expect(harness.notebooks.detachDatasets).not.toHaveBeenCalled();
+  });
+});
+
+describe('tir instance SFS and PFS attach and detach', () => {
+  it('mounts SFS at its path, warning that a running instance restarts', async () => {
+    const harness = await createHarness();
+
+    await expect(
+      harness.run(['sfs', 'attach', '4821', '--sfs-id', '62:/mnt/data'])
+    ).rejects.toMatchObject({ code: 'CONFIRMATION_REQUIRED' });
+
+    expect(
+      await harness.run([
+        'sfs',
+        'attach',
+        '4821',
+        '--sfs-id',
+        '62:/mnt/data',
+        '--force'
+      ])
+    ).toMatchObject({
+      action: 'sfs-attach',
+      done_ids: [62],
+      mount_path: '/mnt/data',
+      warnings: ['This restarts the instance.']
+    });
+    expect(harness.notebooks.mountSfs).toHaveBeenCalledWith(
+      4821,
+      62,
+      '/mnt/data'
+    );
+  });
+
+  it('uses /mnt/sfs when no path is given', async () => {
+    const harness = await createHarness();
+
+    await harness.run(['sfs', 'attach', '4821', '--sfs-id', '62', '--force']);
+
+    expect(harness.notebooks.mountSfs).toHaveBeenCalledWith(
+      4821,
+      62,
+      '/mnt/sfs'
+    );
+  });
+
+  it('refuses a path already used by another mount', async () => {
+    const harness = await createHarness({
+      notebooks: {
+        listMountedPfs: vi.fn(() =>
+          Promise.resolve([{ id: 5, name: 'scratch', pfs_path: '/mnt/data' }])
+        )
+      }
+    });
+
+    await expect(
+      harness.run([
+        'sfs',
+        'attach',
+        '4821',
+        '--sfs-id',
+        '62:/mnt/data',
+        '--force'
+      ])
+    ).rejects.toMatchObject({ code: 'USAGE' });
+    expect(harness.notebooks.mountSfs).not.toHaveBeenCalled();
+  });
+
+  it('refuses PFS outside Delhi', async () => {
+    const harness = await createHarness({ location: 'Chennai' });
+
+    await expect(
+      harness.run(['pfs', 'attach', '4821', '--pfs-id', '5:/mnt/pfs'])
+    ).rejects.toMatchObject({ code: 'USAGE' });
+  });
+
+  it('mounts PFS read-only when asked', async () => {
+    const harness = await createHarness();
+
+    await harness.run([
+      'pfs',
+      'attach',
+      '4821',
+      '--pfs-id',
+      '5:/data',
+      '--pfs-read-only',
+      '--force'
+    ]);
+
+    expect(harness.notebooks.mountPfs).toHaveBeenCalledWith(
+      4821,
+      5,
+      '/data',
+      true
+    );
+  });
+});
+
+describe('tir instance startup scripts and alerts', () => {
+  it('attaches startup scripts without asking', async () => {
+    const harness = await createHarness();
+
+    expect(
+      await harness.run([
+        'startup-script',
+        'attach',
+        '4821',
+        '--startup-script-id',
+        '9'
+      ])
+    ).toMatchObject({ action: 'startup-script-attach', done_ids: [9] });
+    expect(harness.notebooks.attachStartupScripts).toHaveBeenCalledWith(
+      4821,
+      [9]
+    );
+  });
+
+  it('needs a running instance for an alert', async () => {
+    const harness = await createHarness({
+      notebooks: {
+        getNotebook: vi.fn(() =>
+          Promise.resolve({ ...NOTEBOOK, status: 'stopped' })
+        )
+      }
+    });
+
+    await expect(
+      harness.run(['alert', 'attach', '4821', '--alert-id', '14'])
+    ).rejects.toMatchObject({ code: 'TIR_NOT_RUNNING' });
+    expect(harness.notebooks.attachAlert).not.toHaveBeenCalled();
+  });
+
+  it('maps an alert id to its attachment id before detaching', async () => {
+    const harness = await createHarness({
+      notebooks: {
+        listAttachedAlerts: vi.fn(() =>
+          Promise.resolve([{ alert: { id: 14, name: 'gpu-hot' }, id: 900 }])
+        )
+      }
+    });
+
+    expect(
+      await harness.run([
+        'alert',
+        'detach',
+        '4821',
+        '--alert-id',
+        '14',
+        '--force'
+      ])
+    ).toMatchObject({
+      action: 'alert-detach',
+      alert_ids: [14],
+      done_ids: [14]
+    });
+    expect(harness.notebooks.detachAlert).toHaveBeenCalledWith(4821, 900);
+  });
+});

@@ -38,6 +38,31 @@ import {
   readDiskLimit,
   usageError
 } from './checks.js';
+import {
+  alertAttach,
+  alertDetach,
+  alertList,
+  datasetAttach,
+  datasetDetach,
+  datasetList,
+  pfsAttach,
+  pfsDetach,
+  pfsList,
+  publicIpDetach,
+  reservedIpAttach,
+  reservedIpDetach,
+  securityGroupAttach,
+  securityGroupDetach,
+  securityGroupList,
+  sfsAttach,
+  sfsDetach,
+  sfsList,
+  sshKeyAttach,
+  sshKeyDetach,
+  startupScriptAttach,
+  startupScriptDetach,
+  type AttachContext
+} from './attach.js';
 import { prepareCreate } from './create.js';
 import { toMetricItems, toLogLines } from './observe.js';
 import {
@@ -54,9 +79,15 @@ import type {
   InstanceGoal,
   InstanceTask,
   TirInstanceRuntime,
+  TirInstanceAlertAttachResult,
+  TirInstanceAlertIdsOptions,
+  TirInstanceAlertListResult,
   TirInstanceContextOptions,
   TirInstanceCreateCommandResult,
   TirInstanceCreateOptions,
+  TirInstanceDatasetAttachResult,
+  TirInstanceDatasetIdsOptions,
+  TirInstanceDatasetListResult,
   TirInstanceDeleteCommandResult,
   TirInstanceDeleteOptions,
   TirInstanceEventListCommandResult,
@@ -67,11 +98,28 @@ import type {
   TirInstanceLogOptions,
   TirInstanceMetricListCommandResult,
   TirInstanceMetricOptions,
+  TirInstancePfsAttachResult,
+  TirInstancePfsIdsOptions,
+  TirInstancePfsListResult,
   TirInstancePlanListCommandResult,
   TirInstancePlanListOptions,
+  TirInstancePublicIpDetachOptions,
+  TirInstancePublicIpDetachResult,
+  TirInstanceReservedIpAttachResult,
+  TirInstanceReservedIpIdsOptions,
   TirInstanceResizeOptions,
+  TirInstanceSecurityGroupAttachResult,
+  TirInstanceSecurityGroupIdsOptions,
+  TirInstanceSecurityGroupListResult,
+  TirInstanceSfsAttachResult,
+  TirInstanceSfsIdsOptions,
+  TirInstanceSfsListResult,
+  TirInstanceSshKeyAttachResult,
+  TirInstanceSshKeyOptions,
   TirInstanceStateCommandResult,
   TirInstanceStateOptions,
+  TirInstanceStartupScriptAttachResult,
+  TirInstanceStartupScriptIdsOptions,
   TirInstanceUpdateOptions,
   TirInstanceUpgradeOptions,
   TirInstanceWaitOptions,
@@ -161,6 +209,211 @@ export class TirInstanceService {
   ): Promise<TirInstanceGetCommandResult> {
     const { raw } = await this.read(instanceId, options);
     return { action: 'get', item: toTirNotebookItem(raw) };
+  }
+
+  async sshKeyAttach(
+    instanceId: string,
+    options: TirInstanceSshKeyOptions
+  ): Promise<TirInstanceSshKeyAttachResult> {
+    return await sshKeyAttach(
+      await this.writeContext(instanceId, options),
+      options
+    );
+  }
+
+  async sshKeyDetach(
+    instanceId: string,
+    options: TirInstanceSshKeyOptions
+  ): Promise<TirInstanceSshKeyAttachResult> {
+    return await sshKeyDetach(
+      await this.writeContext(instanceId, options),
+      options
+    );
+  }
+
+  async securityGroupList(
+    instanceId: string,
+    options: TirInstanceContextOptions
+  ): Promise<TirInstanceSecurityGroupListResult> {
+    return await securityGroupList(await this.read(instanceId, options));
+  }
+
+  async securityGroupAttach(
+    instanceId: string,
+    options: TirInstanceSecurityGroupIdsOptions
+  ): Promise<TirInstanceSecurityGroupAttachResult> {
+    return await securityGroupAttach(
+      await this.writeContext(instanceId, options),
+      options
+    );
+  }
+
+  async securityGroupDetach(
+    instanceId: string,
+    options: TirInstanceSecurityGroupIdsOptions
+  ): Promise<TirInstanceSecurityGroupAttachResult> {
+    return await securityGroupDetach(
+      await this.writeContext(instanceId, options),
+      options
+    );
+  }
+
+  async reservedIpAttach(
+    instanceId: string,
+    options: TirInstanceReservedIpIdsOptions
+  ): Promise<TirInstanceReservedIpAttachResult> {
+    return await reservedIpAttach(
+      await this.writeContext(instanceId, options),
+      options
+    );
+  }
+
+  async reservedIpDetach(
+    instanceId: string,
+    options: TirInstanceReservedIpIdsOptions
+  ): Promise<TirInstanceReservedIpAttachResult> {
+    return await reservedIpDetach(
+      await this.writeContext(instanceId, options),
+      options
+    );
+  }
+
+  async publicIpDetach(
+    instanceId: string,
+    options: TirInstancePublicIpDetachOptions
+  ): Promise<TirInstancePublicIpDetachResult> {
+    return await publicIpDetach(
+      await this.writeContext(instanceId, options),
+      options
+    );
+  }
+
+  async datasetList(
+    instanceId: string,
+    options: TirInstanceContextOptions
+  ): Promise<TirInstanceDatasetListResult> {
+    return await datasetList(await this.read(instanceId, options));
+  }
+
+  async datasetAttach(
+    instanceId: string,
+    options: TirInstanceDatasetIdsOptions
+  ): Promise<TirInstanceDatasetAttachResult> {
+    return await datasetAttach(
+      await this.writeContext(instanceId, options),
+      options
+    );
+  }
+
+  async datasetDetach(
+    instanceId: string,
+    options: TirInstanceDatasetIdsOptions
+  ): Promise<TirInstanceDatasetAttachResult> {
+    return await datasetDetach(
+      await this.writeContext(instanceId, options),
+      options
+    );
+  }
+
+  async sfsList(
+    instanceId: string,
+    options: TirInstanceContextOptions
+  ): Promise<TirInstanceSfsListResult> {
+    return await sfsList(await this.read(instanceId, options));
+  }
+
+  async sfsAttach(
+    instanceId: string,
+    options: TirInstanceSfsIdsOptions
+  ): Promise<TirInstanceSfsAttachResult> {
+    return await sfsAttach(
+      await this.writeContext(instanceId, options),
+      options
+    );
+  }
+
+  async sfsDetach(
+    instanceId: string,
+    options: TirInstanceSfsIdsOptions
+  ): Promise<TirInstanceSfsAttachResult> {
+    return await sfsDetach(
+      await this.writeContext(instanceId, options),
+      options
+    );
+  }
+
+  async pfsList(
+    instanceId: string,
+    options: TirInstanceContextOptions
+  ): Promise<TirInstancePfsListResult> {
+    return await pfsList(await this.read(instanceId, options));
+  }
+
+  async pfsAttach(
+    instanceId: string,
+    options: TirInstancePfsIdsOptions
+  ): Promise<TirInstancePfsAttachResult> {
+    return await pfsAttach(
+      await this.writeContext(instanceId, options),
+      options
+    );
+  }
+
+  async pfsDetach(
+    instanceId: string,
+    options: TirInstancePfsIdsOptions
+  ): Promise<TirInstancePfsAttachResult> {
+    return await pfsDetach(
+      await this.writeContext(instanceId, options),
+      options
+    );
+  }
+
+  async startupScriptAttach(
+    instanceId: string,
+    options: TirInstanceStartupScriptIdsOptions
+  ): Promise<TirInstanceStartupScriptAttachResult> {
+    return await startupScriptAttach(
+      await this.writeContext(instanceId, options),
+      options
+    );
+  }
+
+  async startupScriptDetach(
+    instanceId: string,
+    options: TirInstanceStartupScriptIdsOptions
+  ): Promise<TirInstanceStartupScriptAttachResult> {
+    return await startupScriptDetach(
+      await this.writeContext(instanceId, options),
+      options
+    );
+  }
+
+  async alertList(
+    instanceId: string,
+    options: TirInstanceContextOptions
+  ): Promise<TirInstanceAlertListResult> {
+    return await alertList(await this.read(instanceId, options));
+  }
+
+  async alertAttach(
+    instanceId: string,
+    options: TirInstanceAlertIdsOptions
+  ): Promise<TirInstanceAlertAttachResult> {
+    return await alertAttach(
+      await this.writeContext(instanceId, options),
+      options
+    );
+  }
+
+  async alertDetach(
+    instanceId: string,
+    options: TirInstanceAlertIdsOptions
+  ): Promise<TirInstanceAlertAttachResult> {
+    return await alertDetach(
+      await this.writeContext(instanceId, options),
+      options
+    );
   }
 
   async create(
@@ -747,6 +1000,19 @@ export class TirInstanceService {
       instance_id: context.ref.id,
       item: await this.settle(context, goal, timeoutMs),
       waited: timeoutMs !== undefined
+    };
+  }
+
+  // The pre-read for a write, plus what the attach functions need.
+  private async writeContext(
+    instanceId: string,
+    options: TirInstanceContextOptions
+  ): Promise<AttachContext> {
+    const context = await this.read(instanceId, options, { write: true });
+    return {
+      ...context,
+      confirm: (force, question) => this.confirm(force, question),
+      runtime: this.runtime
     };
   }
 

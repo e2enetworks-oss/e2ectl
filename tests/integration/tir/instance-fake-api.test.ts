@@ -803,4 +803,223 @@ describe('tir instance against a fake TIR API', () => {
       await stop(fixture);
     }
   });
+
+  it('attaches an SSH key by its text and verifies it landed', async () => {
+    const fixture = await start({
+      'GET /gpu/notebooks/4821/': () =>
+        ok({
+          ...NOTEBOOK,
+          ssh_keys: [
+            {
+              label: 'laptop',
+              pk: 77,
+              ssh_key: 'ssh-ed25519 AAAA laptop'
+            }
+          ]
+        }),
+      'GET /gpu/ssh_keys/': () =>
+        ok([
+          {
+            label: 'laptop',
+            pk: 77,
+            ssh_key: 'ssh-ed25519 AAAA laptop',
+            timestamp: '2026-12-01T10:00:00Z'
+          }
+        ]),
+      'GET /gpu/notebooks/4821/security-groups/': () =>
+        ok([{ id: 11442, name: 'default-ssh' }]),
+      'PUT /gpu/notebooks/4821/ssh-keys/': () => ok({})
+    });
+    try {
+      const result = await fixture.run([
+        '--json',
+        'tir',
+        'instance',
+        'ssh-key',
+        'attach',
+        '4821',
+        '--ssh-key-id',
+        '77'
+      ]);
+
+      expect(result.exitCode).toBe(0);
+      expect(JSON.parse(result.stdout)).toMatchObject({
+        action: 'ssh-key-attach',
+        done_ids: [77],
+        ssh_key_ids: [77]
+      });
+      const write = fixture.server.requests.find(
+        (request) => request.method === 'PUT'
+      );
+      expect(JSON.parse(write?.body ?? '{}')).toEqual({
+        ssh_keys_to_add: ['ssh-ed25519 AAAA laptop']
+      });
+    } finally {
+      await stop(fixture);
+    }
+  });
+
+  it('attaches security groups in one POST', async () => {
+    const fixture = await start({
+      'POST /gpu/notebooks/4821/security-groups/': () => ok({})
+    });
+    try {
+      const result = await fixture.run([
+        '--json',
+        'tir',
+        'instance',
+        'security-group',
+        'attach',
+        '4821',
+        '--security-group-id',
+        '11442',
+        '--security-group-id',
+        '11443'
+      ]);
+
+      expect(result.exitCode).toBe(0);
+      const write = fixture.server.requests.find(
+        (request) => request.method === 'POST'
+      );
+      expect(JSON.parse(write?.body ?? '{}')).toEqual({
+        security_groups_ids: [11442, 11443]
+      });
+    } finally {
+      await stop(fixture);
+    }
+  });
+
+  it('mounts datasets with dataset_id_dict', async () => {
+    const fixture = await start({
+      'GET /gpu/datasets/': () =>
+        ok([
+          {
+            id: 88,
+            name: 'imagenet',
+            status: 'Ready',
+            storage_type: 'eos_s3'
+          }
+        ]),
+      'PUT /gpu/notebooks/4821/mounted-datasets/': () => ok({})
+    });
+    try {
+      const result = await fixture.run([
+        '--json',
+        'tir',
+        'instance',
+        'dataset',
+        'attach',
+        '4821',
+        '--dataset-id',
+        '88',
+        '--force'
+      ]);
+
+      expect(result.exitCode).toBe(0);
+      const write = fixture.server.requests.find(
+        (request) => request.method === 'PUT'
+      );
+      expect(JSON.parse(write?.body ?? '{}')).toEqual({
+        dataset_id_dict: { dataset_ids_to_mount: [88] }
+      });
+      expect(JSON.parse(result.stdout)).toMatchObject({
+        action: 'dataset-attach',
+        warnings: ['This restarts the instance.']
+      });
+    } finally {
+      await stop(fixture);
+    }
+  });
+
+  it('mounts SFS with its path, and asks before a detach', async () => {
+    const fixture = await start({
+      'GET /gpu/notebooks/4821/mounted-pfs/': () => ok([]),
+      'GET /gpu/notebooks/4821/mounted-sfs/': () => ok([]),
+      'PUT /gpu/notebooks/4821/mounted-sfs/': () => ok({})
+    });
+    try {
+      const attach = await fixture.run([
+        '--json',
+        'tir',
+        'instance',
+        'sfs',
+        'attach',
+        '4821',
+        '--sfs-id',
+        '62:/mnt/data',
+        '--force'
+      ]);
+
+      expect(attach.exitCode).toBe(0);
+      const write = fixture.server.requests.find(
+        (request) => request.method === 'PUT'
+      );
+      expect(JSON.parse(write?.body ?? '{}')).toEqual({
+        action: 'mount',
+        sfs_ids: [62],
+        sfs_path: '/mnt/data'
+      });
+
+      const detach = await fixture.run([
+        '--json',
+        'tir',
+        'instance',
+        'sfs',
+        'detach',
+        '4821',
+        '--sfs-id',
+        '62'
+      ]);
+      expect(detach.exitCode).toBe(2);
+      expect(JSON.parse(detach.stderr)).toMatchObject({
+        error: { code: 'CONFIRMATION_REQUIRED' }
+      });
+    } finally {
+      await stop(fixture);
+    }
+  });
+
+  it('attaches a reserved IP through the action route', async () => {
+    const fixture = await start({
+      'GET /gpu/reserved_ips/': () =>
+        ok({
+          available_reserved_ip: 1,
+          reserved_ip_limit: 5,
+          reserved_ips: [
+            {
+              created_at: '2026-12-01T10:00:00Z',
+              id: 77,
+              ip_address: '203.0.113.77',
+              location: 'Delhi',
+              service_id: null,
+              service_name: '',
+              service_type: '',
+              status: 'Available'
+            }
+          ]
+        }),
+      'PUT /gpu/notebooks/4821/actions/': () => ok({})
+    });
+    try {
+      const result = await fixture.run([
+        '--json',
+        'tir',
+        'instance',
+        'reserved-ip',
+        'attach',
+        '4821',
+        '--reserved-ip-id',
+        '77'
+      ]);
+
+      expect(result.exitCode).toBe(0);
+      const write = fixture.server.requests.find(
+        (request) => request.method === 'PUT'
+      );
+      expect(write?.query).toMatchObject({ action: 'attach_reserve_ip' });
+      expect(JSON.parse(write?.body ?? '{}')).toEqual({ reserved_ip_id: 77 });
+    } finally {
+      await stop(fixture);
+    }
+  });
 });

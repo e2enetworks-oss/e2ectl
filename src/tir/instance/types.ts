@@ -18,6 +18,7 @@ export type TirInstanceContextOptions = TirContextOptions;
 export type TirInstanceRuntime = Pick<
   CliRuntime,
   | 'confirm'
+  | 'createTirAlertClient'
   | 'createTirDatasetClient'
   | 'createTirImageClient'
   | 'createTirNotebookClient'
@@ -26,6 +27,7 @@ export type TirInstanceRuntime = Pick<
   | 'createTirRegistryClient'
   | 'createTirReservedIpClient'
   | 'createTirSecurityGroupClient'
+  | 'createTirSfsClient'
   | 'createTirSshKeyClient'
   | 'isInteractive'
   | 'stderr'
@@ -157,6 +159,187 @@ export interface TirSavedImageRestoreOptions
   extends TirContextOptions, TirInstanceForceOptions, TirInstanceWaitOptions {}
 
 export type TirSavedImageDeleteOptions = TirInstanceStateOptions;
+
+export interface TirInstanceSshKeyOptions
+  extends TirContextOptions, TirInstanceForceOptions {
+  all?: boolean;
+  sshKeyId?: string[];
+}
+
+export interface TirInstanceSecurityGroupIdsOptions
+  extends TirContextOptions, TirInstanceForceOptions {
+  securityGroupId?: string[];
+}
+
+export interface TirInstanceReservedIpIdsOptions
+  extends TirContextOptions, TirInstanceForceOptions {
+  reservedIpId?: string[];
+}
+
+export type TirInstancePublicIpDetachOptions = TirInstanceForceOptions &
+  TirContextOptions;
+
+export interface TirInstanceDatasetIdsOptions
+  extends TirContextOptions, TirInstanceForceOptions {
+  datasetId?: string[];
+}
+
+export interface TirInstanceSfsIdsOptions
+  extends TirContextOptions, TirInstanceForceOptions {
+  sfsId?: string[];
+}
+
+export interface TirInstancePfsIdsOptions
+  extends TirContextOptions, TirInstanceForceOptions {
+  pfsId?: string[];
+  pfsReadOnly?: boolean;
+}
+
+export interface TirInstanceStartupScriptIdsOptions
+  extends TirContextOptions, TirInstanceForceOptions {
+  startupScriptId?: string[];
+}
+
+export interface TirInstanceAlertIdsOptions
+  extends TirContextOptions, TirInstanceForceOptions {
+  alertId?: string[];
+}
+
+// One attach/detach command's ids under the side's own key, plus the ids
+// that already went through when a later call failed.
+interface TirInstanceAttachBase {
+  cancelled?: boolean;
+  done_ids: number[];
+  instance_id: number;
+  warnings?: string[];
+}
+
+export interface TirInstanceSshKeyAttachResult extends TirInstanceAttachBase {
+  action: 'ssh-key-attach' | 'ssh-key-detach';
+  ssh_key_ids: number[];
+}
+
+export interface TirInstanceSecurityGroupAttachResult extends TirInstanceAttachBase {
+  action: 'security-group-attach' | 'security-group-detach';
+  security_group_ids: number[];
+}
+
+export interface TirInstanceReservedIpAttachResult extends TirInstanceAttachBase {
+  action: 'reserved-ip-attach' | 'reserved-ip-detach';
+  reserved_ip_ids: number[];
+}
+
+export interface TirInstanceDatasetAttachResult extends TirInstanceAttachBase {
+  action: 'dataset-attach' | 'dataset-detach';
+  dataset_ids: number[];
+}
+
+export interface TirInstanceSfsAttachResult extends TirInstanceAttachBase {
+  action: 'sfs-attach' | 'sfs-detach';
+  mount_path?: string;
+  sfs_ids: number[];
+}
+
+export interface TirInstancePfsAttachResult extends TirInstanceAttachBase {
+  action: 'pfs-attach' | 'pfs-detach';
+  mount_path?: string;
+  pfs_ids: number[];
+  read_only?: boolean;
+}
+
+export interface TirInstanceStartupScriptAttachResult extends TirInstanceAttachBase {
+  action: 'startup-script-attach' | 'startup-script-detach';
+  startup_script_ids: number[];
+}
+
+export interface TirInstanceAlertAttachResult extends TirInstanceAttachBase {
+  action: 'alert-attach' | 'alert-detach';
+  alert_ids: number[];
+}
+
+export interface TirInstancePublicIpDetachResult {
+  action: 'public-ip-detach';
+  cancelled: boolean;
+  instance_id: number;
+}
+
+export interface TirInstanceSecurityGroupItem {
+  id: number;
+  name: string;
+}
+
+export interface TirInstanceSecurityGroupListResult {
+  action: 'security-group-list';
+  instance_id: number;
+  items: TirInstanceSecurityGroupItem[];
+}
+
+export interface TirInstanceDatasetItem {
+  id: number;
+  mount_path: string;
+  name: string;
+}
+
+export interface TirInstanceDatasetListResult {
+  action: 'dataset-list';
+  instance_id: number;
+  items: TirInstanceDatasetItem[];
+}
+
+export interface TirInstanceSfsItem {
+  id: number;
+  mount_path: string | null;
+  name: string;
+}
+
+export interface TirInstanceSfsListResult {
+  action: 'sfs-list';
+  instance_id: number;
+  items: TirInstanceSfsItem[];
+}
+
+export interface TirInstancePfsItem {
+  id: number;
+  mount_path: string | null;
+  name: string;
+  read_only: boolean;
+}
+
+export interface TirInstancePfsListResult {
+  action: 'pfs-list';
+  instance_id: number;
+  items: TirInstancePfsItem[];
+}
+
+export interface TirInstanceAlertItem {
+  alert_id: number;
+  attachment_id: number;
+  name: string;
+}
+
+export interface TirInstanceAlertListResult {
+  action: 'alert-list';
+  instance_id: number;
+  items: TirInstanceAlertItem[];
+}
+
+export type TirInstanceAttachResult =
+  | TirInstanceAlertAttachResult
+  | TirInstanceDatasetAttachResult
+  | TirInstancePfsAttachResult
+  | TirInstancePublicIpDetachResult
+  | TirInstanceReservedIpAttachResult
+  | TirInstanceSecurityGroupAttachResult
+  | TirInstanceSfsAttachResult
+  | TirInstanceSshKeyAttachResult
+  | TirInstanceStartupScriptAttachResult;
+
+export type TirInstanceAttachListResult =
+  | TirInstanceAlertListResult
+  | TirInstanceDatasetListResult
+  | TirInstancePfsListResult
+  | TirInstanceSecurityGroupListResult
+  | TirInstanceSfsListResult;
 
 export interface TirInstanceBilling {
   billing_type: 'committed';
@@ -295,6 +478,8 @@ export interface TirSavedImageDeleteCommandResult {
 }
 
 export type TirInstanceCommandResult =
+  | TirInstanceAttachListResult
+  | TirInstanceAttachResult
   | TirInstanceCreateCommandResult
   | TirInstanceDeleteCommandResult
   | TirInstanceEventListCommandResult

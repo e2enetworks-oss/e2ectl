@@ -8,9 +8,21 @@ import {
 } from '../notebook/index.js';
 import { renderTirPlanTable } from '../plan/index.js';
 import type {
+  TirInstanceAlertAttachResult,
+  TirInstanceAlertListResult,
+  TirInstanceAttachResult,
   TirInstanceCommandResult,
+  TirInstanceDatasetAttachResult,
   TirInstanceMetric,
+  TirInstancePfsAttachResult,
+  TirInstancePublicIpDetachResult,
+  TirInstanceReservedIpAttachResult,
+  TirInstanceSecurityGroupAttachResult,
+  TirInstanceSecurityGroupListResult,
+  TirInstanceSfsAttachResult,
   TirInstanceStateCommandResult,
+  TirInstanceSshKeyAttachResult,
+  TirInstanceStartupScriptAttachResult,
   TirSavedImageItem
 } from './types.js';
 
@@ -37,20 +49,54 @@ export function renderTirInstanceResult(
       return result.cancelled
         ? 'Deletion cancelled.\n'
         : `Deleted instance ${result.instance_id}.${result.reserved_public_ip === null ? '' : ` ${result.reserved_public_ip} is kept as a reserved IP.`}\n`;
+    case 'alert-list':
+      return renderAttachedAlerts(result);
+    case 'dataset-list':
+      return renderMountList('datasets', result.items);
+    case 'pfs-list':
+      return renderMountList('PFS', result.items);
+    case 'security-group-list':
+      return renderSecurityGroups(result);
+    case 'sfs-list':
+      return renderMountList('SFS', result.items);
     default:
       return renderChildResult(result);
   }
 }
 
 // Logs, events, metrics, saved images, and the state verbs.
+function isAttachResult(
+  result: TirInstanceCommandResult
+): result is TirInstanceAttachResult {
+  return (
+    result.action === 'public-ip-detach' ||
+    result.action.endsWith('-attach') ||
+    result.action.endsWith('-detach')
+  );
+}
+
 function renderChildResult(
   result: Exclude<
     TirInstanceCommandResult,
     {
-      action: 'create' | 'delete' | 'get' | 'image-list' | 'list' | 'plan-list';
+      action:
+        | 'alert-list'
+        | 'create'
+        | 'dataset-list'
+        | 'delete'
+        | 'get'
+        | 'image-list'
+        | 'list'
+        | 'pfs-list'
+        | 'plan-list'
+        | 'security-group-list'
+        | 'sfs-list';
     }
   >
 ): string {
+  if (isAttachResult(result)) {
+    return renderAttach(result);
+  }
   switch (result.action) {
     case 'log-list':
       return result.items.map((item) => `${item.line}\n`).join('');
@@ -374,4 +420,93 @@ function renderSavedImageCreate(
     return '';
   }
   return `Saved image ${item.id} (${item.name}:${item.tag ?? 'latest'}) from instance ${instanceId}: ${tirNotebookStatusLabel(item.status)}.${item.status === 'succeeded' ? '' : ` Follow it with ${formatTirCommand(`instance saved-image list ${instanceId}`)}.`}\n`;
+}
+
+function renderSecurityGroups(
+  result: TirInstanceSecurityGroupListResult
+): string {
+  if (result.items.length === 0) {
+    return 'No security groups attached.\n';
+  }
+  const table = buildTable({ head: ['ID', 'Name'] });
+  for (const item of result.items) {
+    table.push([String(item.id), item.name]);
+  }
+  return `${table.toString()}\n`;
+}
+
+function renderMountList(
+  noun: string,
+  items: {
+    id: number;
+    mount_path: string | null;
+    name: string;
+    read_only?: boolean;
+  }[]
+): string {
+  if (items.length === 0) {
+    return `No ${noun} attached.\n`;
+  }
+  const withReadOnly = items.some((item) => item.read_only !== undefined);
+  const table = buildTable({
+    head: withReadOnly
+      ? ['ID', 'Name', 'Mount Path', 'Read Only']
+      : ['ID', 'Name', 'Mount Path']
+  });
+  for (const item of items) {
+    table.push(
+      withReadOnly
+        ? [
+            String(item.id),
+            item.name,
+            item.mount_path ?? '',
+            item.read_only === true ? 'yes' : 'no'
+          ]
+        : [String(item.id), item.name, item.mount_path ?? '']
+    );
+  }
+  return `${table.toString()}\n`;
+}
+
+function renderAttachedAlerts(result: TirInstanceAlertListResult): string {
+  if (result.items.length === 0) {
+    return 'No alerts attached.\n';
+  }
+  const table = buildTable({ head: ['Alert ID', 'Name'] });
+  for (const item of result.items) {
+    table.push([String(item.alert_id), item.name]);
+  }
+  return `${table.toString()}\n`;
+}
+
+function renderAttach(
+  result:
+    | TirInstanceAlertAttachResult
+    | TirInstanceDatasetAttachResult
+    | TirInstancePfsAttachResult
+    | TirInstancePublicIpDetachResult
+    | TirInstanceReservedIpAttachResult
+    | TirInstanceSecurityGroupAttachResult
+    | TirInstanceSfsAttachResult
+    | TirInstanceSshKeyAttachResult
+    | TirInstanceStartupScriptAttachResult
+): string {
+  if (result.cancelled === true) {
+    return 'Cancelled; nothing changed.\n';
+  }
+  if (result.action === 'public-ip-detach') {
+    return `Gave back the floating public IP of instance ${result.instance_id}.\n`;
+  }
+  const noun = attachNoun(result.action);
+  const sideIds = attachIds(result);
+  return `${result.action.endsWith('-attach') ? 'Attached' : 'Detached'} ${noun} ${sideIds.join(', ')} on instance ${result.instance_id}.\n`;
+}
+
+function attachNoun(action: TirInstanceAttachResult['action']): string {
+  return action.slice(0, action.indexOf('-')).replace(/-/g, ' ');
+}
+
+function attachIds(result: TirInstanceAttachResult): number[] {
+  const key = `${result.action.replace(/-attach$|-detach$/, '').replace(/-/g, '_')}_ids`;
+  return (result as unknown as Record<string, number[]>)[key] ?? [];
 }
