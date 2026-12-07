@@ -38,7 +38,7 @@ async function runAgainst(
 }
 
 describe('tir sfs against a fake TIR API', () => {
-  it('reports an SFS in use as in use, naming the instance', async () => {
+  it('reports an SFS in use as in use, naming the instance and cluster', async () => {
     const result = await runAgainst(
       {
         'DELETE /gpu/distributed_jobs/sfs/9/': () => ({
@@ -46,7 +46,7 @@ describe('tir sfs against a fake TIR API', () => {
             code: 404,
             data: {},
             errors:
-              'delete cannot be performed on SFS. The following services are using SFS : [ instance: (trainer-nb) ]',
+              'delete cannot be performed on SFS. The following services are using SFS : [ instance: (trainer-nb) ][ slinky clusters: (c1)]',
             message: 'Bad Request'
           },
           status: 404
@@ -60,9 +60,11 @@ describe('tir sfs against a fake TIR API', () => {
     expect(JSON.parse(result.stderr)).toMatchObject({
       error: {
         code: 'TIR_SFS_IN_USE',
-        message: 'SFS 9 is mounted on: [ instance: (trainer-nb) ].'
+        message:
+          'SFS 9 is mounted on: [ instance: (trainer-nb) ][ training clusters: (c1)].'
       }
     });
+    expect(result.stderr).not.toMatch(/slinky/i);
     expect(result.requests[0]?.query).toMatchObject({
       active_iam: '1234',
       location: 'Delhi',
