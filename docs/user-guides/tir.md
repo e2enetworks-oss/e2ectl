@@ -81,7 +81,8 @@ Each `tir instance image list --json` item looks like this:
 `version_id` is what `--image-version-id` takes; `app` is `jupyter_labs` for notebook images and
 `vm` for VM images.
 
-Running instances is covered in [TIR instances](./tir-instances.md).
+Running instances is covered in [TIR instances](./tir-instances.md), and full virtual machines
+in [TIR VMs](./tir-vm.md).
 
 Each `tir instance plan list --json` item looks like this:
 
@@ -182,6 +183,7 @@ one entry per platform set up.
 ## Related Guides
 
 - [TIR instances](./tir-instances.md)
+- [TIR VMs](./tir-vm.md)
 - [TIR storage](./tir-storage.md): datasets, SFS and PFS
 - [TIR registry](./tir-registry.md): private container images
 - [TIR access](./tir-access.md)
