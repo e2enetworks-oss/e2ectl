@@ -449,6 +449,7 @@ describe('tir instance create', () => {
     });
 
     await expect(harness.run(BASE)).rejects.toMatchObject({
+      code: 'TIR_INSTANCE_NAME_TAKEN',
       exitCode: 1,
       message: 'A container or VM named train-1 already exists in this project.'
     });

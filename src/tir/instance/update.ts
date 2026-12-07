@@ -19,7 +19,6 @@ import {
   freeDiskFor,
   instanceError,
   listInstancePlans,
-  nameTakenError,
   normalizeAddOns,
   normalizeBilling,
   normalizeImageSource,
@@ -118,7 +117,14 @@ export async function rename(
     (notebook) => notebook.id !== task.ref.id && notebook.name === name
   );
   if (taken) {
-    throw nameTakenError(name);
+    // listNotebooks is scoped to this location, while create's own name
+    // check is project-wide; a name taken in the other location is caught
+    // by the server at create time.
+    throw instanceError(
+      'TIR_INSTANCE_NAME_TAKEN',
+      `A container or VM named ${name} already exists in this location.`,
+      'Pick another --name.'
+    );
   }
   await write(task, () =>
     task.client.runAction(task.ref.id, 'rename', { name })
