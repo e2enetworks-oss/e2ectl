@@ -6,6 +6,14 @@
 
 MyAccount commands (`e2ectl myaccount ...`) manage compute nodes, databases, load balancers, networking, block and object storage, and access. TIR commands (`e2ectl tir ...`) work in your TIR accounts and projects: instances, storage (datasets, SFS, PFS) and container registries. Both use reusable profiles, a saved default context per platform, and deterministic `--json` output for automation.
 
+## Upgrading From 0.7
+
+- TIR: `tir image list` is now `tir instance image list` and `tir plan list` is now
+  `tir instance plan list`; their `--json` `action` is `image-list` and `plan-list`. Each TIR
+  compute product lists its own images and plans. Typing the old form names the new command.
+- `tir instance image list` rows gain `cpu` and `gpu`, and the table drops its `App` column.
+  The app name is still in `--json`.
+
 ## Upgrading From 0.6
 
 - Every MyAccount command now starts with `myaccount`: `e2ectl node list` is now
@@ -56,9 +64,6 @@ MyAccount commands (`e2ectl myaccount ...`) manage compute nodes, databases, loa
   `alias` as `name` and `isDefault` as `is_default`; `config import` reports `imported_aliases` as
   `imported_profiles`; `action` values follow the command paths, for example `os-list`,
   `plan-list` and `image-create` for node, and `attach`, `detach` and `reserve` for reserved IPs.
-- TIR: `tir image list` is now `tir instance image list` and `tir plan list` is now
-  `tir instance plan list`; their `--json` `action` is `image-list` and `plan-list`. Each TIR
-  compute product lists its own images and plans.
 - Errors that a retry cannot fix (not found, an unexpected API answer) exit 1 instead of 5. See
   [exit codes](./docs/user-guides/automation.md#errors-exit-codes-and-prompts).
 
