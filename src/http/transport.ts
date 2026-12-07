@@ -826,11 +826,12 @@ function hasStatusCodeFailure(payload: Record<string, unknown>): boolean {
 }
 
 function summarizeResponseBody(value: string): string | undefined {
-  // Some replies carry keys or tokens (EOS key and access lists, API token
-  // lists); never show them.
+  // Some replies carry keys, tokens or passwords (EOS key and access lists,
+  // API token lists, registry credentials); never show them, even when the
+  // body is cut off inside the value.
   const normalized = value
     .replace(
-      /("(?:api_key|auth_token|secret_key)"\s*:\s*")[^"]*"/g,
+      /("(?:api_key|auth_token|password|secret_key)"\s*:\s*")[^"]*"?/g,
       '$1[REDACTED]"'
     )
     .replace(/\s+/g, ' ')

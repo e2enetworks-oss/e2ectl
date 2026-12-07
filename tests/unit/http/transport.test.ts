@@ -846,6 +846,35 @@ describe('HttpTransport', () => {
     expect(text).not.toContain('live-token-value');
   });
 
+  it('redacts a password, even when the body is cut off inside it', async () => {
+    const transport = new HttpTransport(credentials, {
+      apiName: 'MyAccount',
+      baseUrl: MYACCOUNT_BASE_URL,
+      projectContext,
+      fetchFn: () =>
+        Promise.resolve(
+          createFetchResponse(undefined, {
+            json: () => Promise.reject(new SyntaxError('Unexpected end')),
+            text: () =>
+              Promise.resolve('{"data":{"username":"u1","password":"live-pass')
+          })
+        )
+    });
+
+    const error = await transport
+      .get('/api/registry/')
+      .catch((caught: unknown) => caught);
+
+    expect(error).toMatchObject({ code: 'INVALID_API_RESPONSE' });
+    const { details, message } = error as {
+      details: string[];
+      message: string;
+    };
+    const text = [message, ...details].join('\n');
+    expect(text).toContain('"password":"[REDACTED]"');
+    expect(text).not.toContain('live-pass');
+  });
+
   it('wraps network failures in an actionable CLI error', async () => {
     vi.useFakeTimers();
 
