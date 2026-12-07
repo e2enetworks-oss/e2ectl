@@ -67,11 +67,17 @@ export function isCliError(error: unknown): error is AppError {
 export function formatError(error: unknown): string {
   if (isAppError(error)) {
     const lines = [`Error: ${error.message}`];
+    const details = [
+      ...error.details,
+      ...(error.doneIds === undefined
+        ? []
+        : [`Done: ${error.doneIds.join(', ')}`])
+    ];
 
-    if (error.details.length > 0) {
+    if (details.length > 0) {
       lines.push('');
       lines.push('Details:');
-      lines.push(...error.details.map((detail) => `- ${detail}`));
+      lines.push(...details.map((detail) => `- ${detail}`));
     }
 
     if (error.suggestion !== undefined) {

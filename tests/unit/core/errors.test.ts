@@ -47,6 +47,20 @@ describe('formatError', () => {
     expect(message).toBe('Error: Something went wrong.\n');
   });
 
+  it('lists the ids a multi-id command already changed', () => {
+    const failure = {
+      code: 'API_REQUEST_FAILED',
+      details: ['HTTP status: 412']
+    };
+
+    expect(
+      formatError(new AppError('Failed.', { ...failure, doneIds: [7, 9] }))
+    ).toContain('- HTTP status: 412\n- Done: 7, 9\n');
+    expect(formatError(new AppError('Failed.', failure))).not.toContain(
+      'Done:'
+    );
+  });
+
   it('formats a plain Error as an unexpected error', () => {
     const message = formatError(new Error('connection refused'));
 
