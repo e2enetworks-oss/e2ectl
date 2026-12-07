@@ -52,6 +52,10 @@ the `E2E_PROFILE` profile's key and token (see [Which value wins](./config.md#wh
 
 - With `--json`, results go to stdout and errors go to stderr as JSON:
   `{"error":{"code":"...","message":"...","details":[...],"next_step":"...","exit_code":2}}`.
+- When E2E answers with only a generic phrase such as `Bad Request`, the message is the reply's
+  error text instead; field errors read `field: message; field2: message`.
+- A command that changes several ids one at a time and fails part way adds `done_ids` beside
+  `details`: the ids it had already changed.
 - `--json` and `--no-input` never ask a question, even inside a terminal. A command that would ask
   fails instead and names the flag to add, for example `--force` for a delete.
 - A command whose stdout is piped still asks on stderr when stdin and stderr are a terminal; use
@@ -76,7 +80,11 @@ Answers that retrying cannot change also exit 1, even on a read: something was n
 returned an unexpected shape (for example a node without a VM id), or a list was longer than the
 CLI pages through.
 
-For TIR, a 403 means the key cannot use that account or project, so it exits 1, not 3.
+For TIR, a 403 means the key cannot use that account or project, so it exits 1, not 3. Its `code`
+says why: `TIR_FORBIDDEN` (your role, policy or location), `TIR_FREE_LIMIT`, `TIR_BLOCKED`,
+`TIR_LOCKED` or `TIR_ACCOUNT_STATE` (email, KYC or account status), each with its own next step.
+A TIR create, update or delete whose outcome is unknown (a server error, a reply that is not JSON,
+a timeout) has the code `TIR_WRITE_UNCERTAIN`.
 
 ## Recipe: Import A Profile Without Prompts
 

@@ -81,6 +81,16 @@ normalize input -> call client -> map response -> return command result
 
 Type-only files should live under a domain `types/` folder so coverage tools can exclude them consistently.
 
+### Shared TIR helpers
+
+Every `tir` product uses these instead of its own copy:
+
+- `toTirStatus()` (`src/tir/api.ts`): every `status` in output and every `--wait` check is the API value lower-cased, spaces and dashes as `_`, never renamed. Slurm `state` values pass through.
+- TIR failures arrive already sorted: 403s carry `TIR_FORBIDDEN`, `TIR_FREE_LIMIT`, `TIR_BLOCKED`, `TIR_LOCKED` or `TIR_ACCOUNT_STATE`, and a write with an unknown outcome `TIR_WRITE_UNCERTAIN`. Decide from `httpStatus` and your own pre-read, and read the API's raw `errors` from `AppError.apiErrors`, never from the message text. A multi-id command that fails part way sets `doneIds`.
+- `waitForStatus()`, `parseWaitTimeout()` and `pollOptionsFor()` (`src/core/waiter.ts`) for `--wait` and `--wait-timeout`; `tirWaitTimeoutError()` for the timeout.
+- `normalizePositiveId()` / `normalizePositiveIds()` (`src/core/normalize.ts`) for ids; `parseMountFlag()` and `assertUniqueMountPaths()` (`src/tir/mount.ts`) for mounts.
+- `confirmUnlessForced()` with `formatUpfrontChargeQuestion()` before an upfront committed charge.
+
 ## Verification Before Review
 
 Run this local gate before asking for review:
