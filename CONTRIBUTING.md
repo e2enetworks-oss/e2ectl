@@ -98,7 +98,7 @@ Every `tir` product uses these instead of its own copy:
 - `afterWrite(id, run)` (`src/tir/api.ts`) wraps everything after a successful create or update (a `--wait`, the `item` re-read): a failure there exits 1 with `done_ids: [id]`, never 5. Never set `doneIds` by hand.
 - Instances and VMs share `src/tir/notebook` (through its `index.ts`): the one `/notebooks/` client, `readCompute()` (the guard every command runs first: not found, the other kind, `TIR_LOCKED`, `TIR_BLOCKED` with `allowBlocked` for stop, VM recovery mode), `toTirNotebookItem()` (the instance/VM object), `parseNotebookMountFlag()` (the notebook-only mount paths) and `tirNotebookStatusLabel()` for tables.
 - Plans and images are libraries, not commands: each compute command lists them with `listTirPlans()` / `renderTirPlanTable()` (`src/tir/plan`) and `toTirImageItems()` / `renderTirImageTable()` (`src/tir/image`).
-- Fake-API tests shorten every TIR instance poll with `E2ECTL_TEST_TIR_POLL_INTERVAL_MS`.
+- Fake-API tests shorten every TIR instance poll with `E2ECTL_TEST_TIR_POLL_INTERVAL_MS`; values below 1000 ms are floored to 1000.
 
 ## Verification Before Review
 
