@@ -54,8 +54,6 @@ the `E2E_PROFILE` profile's key and token (see [Which value wins](./config.md#wh
   `{"error":{"code":"...","message":"...","details":[...],"next_step":"...","exit_code":2}}`.
 - When E2E answers with only a generic phrase such as `Bad Request`, the message is the reply's
   error text instead; field errors read `field: message; field2: message`.
-- A command that changes several ids one at a time and fails part way adds `done_ids` beside
-  `details`: the ids it had already changed.
 - `--json` and `--no-input` never ask a question, even inside a terminal. A command that would ask
   fails instead and names the flag to add, for example `--force` for a delete.
 - A command whose stdout is piped still asks on stderr when stdin and stderr are a terminal; use
