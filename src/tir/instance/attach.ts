@@ -29,7 +29,7 @@ import {
 import { assertUniqueMountPaths, type TirMount } from '../mount.js';
 import { assertPfsLocation } from '../pfs/index.js';
 import { assertUsableReservedIp } from '../reserved-ip/index.js';
-import { resolveSshKeys } from '../ssh-key/index.js';
+import { resolveSshKeys, type TirSshKeyText } from '../ssh-key/index.js';
 import { instanceError, usageError } from './checks.js';
 import type {
   TirInstanceAlertAttachResult,
@@ -169,6 +169,14 @@ export async function sshKeyDetach(
   const ids = all
     ? current
     : requireIds(requested, 'SSH key ID', '--ssh-key-id');
+  // Resolve the caller's keys before the prompt, so an unknown id is
+  // reported as such without asking to detach it.
+  const keys = all
+    ? undefined
+    : await resolveSshKeys(
+        context.runtime.createTirSshKeyClient(context.credentials),
+        ids
+      );
   const question = all
     ? `Detach all SSH keys from instance ${id}? SSH access turns off unless another key is added.`
     : `Detach SSH keys ${ids.join(', ')} from instance ${id}?`;
@@ -183,7 +191,7 @@ export async function sshKeyDetach(
   }
 
   if (ids.length > 0) {
-    await removeSshKeys(context, ids, all);
+    await removeSshKeys(context, ids, all, keys);
   }
 
   return {
@@ -198,17 +206,10 @@ export async function sshKeyDetach(
 async function removeSshKeys(
   context: AttachContext,
   ids: number[],
-  all: boolean
+  all: boolean,
+  keys: TirSshKeyText[] | undefined
 ): Promise<void> {
   const { id } = context.ref;
-  // Resolve the caller's keys before the write so an unknown key is
-  // reported as such, with no PUT and no re-read.
-  const keys = all
-    ? undefined
-    : await resolveSshKeys(
-        context.runtime.createTirSshKeyClient(context.credentials),
-        ids
-      );
   // The prompt came first: take the before list from a fresh read, so a key
   // removed while it was open is not reported as dropped.
   const before = sshKeyIds(await context.client.getNotebook(id));
@@ -228,8 +229,11 @@ async function removeSshKeys(
   }
 
   // The update replaces the whole set, so a key that was there before and
-  // was not asked to go must still be there. A failed write removed nothing
-  // at the caller's request: anything gone was dropped by the rollback.
+  // was not asked to go must still be there. An asked-for id is always the
+  // caller's own key, so if it is gone the removal applied even when the
+  // write reported an error. With --all only a landed write asked for the
+  // whole set to go; on a failed write anything gone was dropped by the
+  // rollback.
   const done = written ? ids : [];
   const after = await afterWrite(ids[0]!, () =>
     context.client.getNotebook(id)
@@ -239,7 +243,7 @@ async function removeSshKeys(
   const dropped = droppedSshKeys(
     before,
     new Set(sshKeyIds(after)),
-    written ? (all ? before : ids) : []
+    all ? (written ? before : []) : ids
   );
   if (dropped.length > 0) {
     throw withDoneIds(sshKeysDroppedError(id, 'instance', dropped), done);
