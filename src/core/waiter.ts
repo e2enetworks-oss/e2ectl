@@ -156,7 +156,12 @@ export function parseWaitTimeout(value: string): number {
   const milliseconds =
     (((hours ?? 0) * 60 + (minutes ?? 0)) * 60 + (seconds ?? 0)) * 1000;
 
-  if (match === null || text === '' || milliseconds <= 0) {
+  if (
+    match === null ||
+    text === '' ||
+    milliseconds <= 0 ||
+    !Number.isFinite(milliseconds)
+  ) {
     throw new CliError(`Wait timeout "${value}" is not a duration.`, {
       code: 'INVALID_WAIT_TIMEOUT',
       exitCode: EXIT_CODES.usage,

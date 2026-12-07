@@ -69,7 +69,7 @@ export function formatError(error: unknown): string {
     const lines = [`Error: ${error.message}`];
     const details = [
       ...error.details,
-      ...(error.doneIds === undefined
+      ...(error.doneIds === undefined || error.doneIds.length === 0
         ? []
         : [`Done: ${error.doneIds.join(', ')}`])
     ];

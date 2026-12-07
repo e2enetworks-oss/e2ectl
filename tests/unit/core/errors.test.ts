@@ -59,6 +59,9 @@ describe('formatError', () => {
     expect(formatError(new AppError('Failed.', failure))).not.toContain(
       'Done:'
     );
+    expect(
+      formatError(new AppError('Failed.', { ...failure, doneIds: [] }))
+    ).not.toContain('Done:');
   });
 
   it('formats a plain Error as an unexpected error', () => {
@@ -103,6 +106,17 @@ describe('formatErrorJson', () => {
     // A top-level key beside details, never inside it.
     expect(JSON.parse(formatErrorJson(error))).toMatchObject({
       error: { details: [], done_ids: [7, 8] }
+    });
+  });
+
+  it('keeps an empty done_ids list in JSON', () => {
+    const error = new CliError('Detaching SFS 7 failed.', {
+      code: 'API_REQUEST_FAILED',
+      doneIds: []
+    });
+
+    expect(JSON.parse(formatErrorJson(error))).toMatchObject({
+      error: { done_ids: [] }
     });
   });
 

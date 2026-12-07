@@ -253,15 +253,22 @@ describe('parseWaitTimeout', () => {
     expect(parseWaitTimeout(value)).toBe(expected);
   });
 
-  it.each(['', '10', '0s', 'm', '1.5m', '30m1h', '-5m', 'ten minutes'])(
-    'refuses %j with exit 2',
-    (value) => {
-      expect(() => parseWaitTimeout(value)).toThrow(
-        expect.objectContaining({
-          code: 'INVALID_WAIT_TIMEOUT',
-          exitCode: EXIT_CODES.usage
-        })
-      );
-    }
-  );
+  it.each([
+    '',
+    '10',
+    '0s',
+    'm',
+    '1.5m',
+    '30m1h',
+    '-5m',
+    'ten minutes',
+    '9'.repeat(400) + 'h'
+  ])('refuses %j with exit 2', (value) => {
+    expect(() => parseWaitTimeout(value)).toThrow(
+      expect.objectContaining({
+        code: 'INVALID_WAIT_TIMEOUT',
+        exitCode: EXIT_CODES.usage
+      })
+    );
+  });
 });
