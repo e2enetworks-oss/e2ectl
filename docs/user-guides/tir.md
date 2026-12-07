@@ -50,18 +50,22 @@ Every `tir` command that works inside a project takes `--account-id`, `--project
 
 ### See Images And Plans
 
+Each compute product lists its own images and plans. For instances:
+
 ```bash
-e2ectl tir image list
-e2ectl tir plan list --image-version-id <version-id>
+e2ectl tir instance image list
+e2ectl tir instance plan list --image-version-id <version-id>
 ```
 
-- `tir image list` shows one row per image version. The version id is what a TIR instance
-  starts from.
-- `tir plan list` shows CPU, GPU and spot plans with their hourly price and the plan ids for
-  hourly and committed billing. Pass `--image-version-id` to see only the plans that fit that
-  image. Committed plan ids and prices are in `--json`.
+- `tir instance image list` shows one row per image version, and whether it runs on CPU and GPU
+  plans. The version id is what an instance starts from.
+- `tir instance plan list` shows CPU, GPU and spot plans with their hourly price and the plan
+  ids for hourly and committed billing. Pass `--image-version-id` to see only the plans that fit
+  that image. Committed plan ids and prices are in `--json`.
 
-Each `tir plan list --json` item looks like this:
+Running instances is covered in [TIR instances](./tir-instances.md).
+
+Each `tir instance plan list --json` item looks like this:
 
 ```json
 {
@@ -118,8 +122,8 @@ In CI, set the three `E2E_TIR_*` variables instead of running `tir configure`.
 e2ectl --json tir account list
 e2ectl --json tir project list --account-id <account-id>
 e2ectl --json tir configure --account-id <account-id> --project-id <project-id> --location Delhi
-e2ectl --json tir image list
-e2ectl --json tir plan list --image-version-id <version-id>
+e2ectl --json tir instance image list
+e2ectl --json tir instance plan list --image-version-id <version-id>
 ```
 
 `tir configure --json` returns:
@@ -151,7 +155,7 @@ one entry per platform set up.
 | `TIR is not turned on for account <id>.`                         | Pick another account, or ask its owner to turn TIR on.                                                        |
 | `TIR project <id> was not found in account <id>.`                | Pick an id from `e2ectl tir project list --account-id <id>`.                                                  |
 | `Unsupported location`                                           | Use Delhi or Chennai (any case).                                                                              |
-| `TIR does not know image version <id>.`                          | Pick a version id from `e2ectl tir image list`.                                                               |
+| `TIR does not know image version <id>.`                          | Pick a version id from `e2ectl tir instance image list`.                                                      |
 | `Your TIR role or policy does not allow this ...`                | Ask a project Owner or Admin for access, or check the project and location.                                   |
 | `Exceeded free resource limit of <n>`                            | Stop or delete a running resource, or add a payment method in the console.                                    |
 | `Action not allowed due to incomplete KYC` (or unverified email) | Finish KYC or verify your email in the console, then retry.                                                   |
@@ -159,6 +163,7 @@ one entry per platform set up.
 
 ## Related Guides
 
+- [TIR instances](./tir-instances.md)
 - [TIR storage](./tir-storage.md): datasets, SFS and PFS
 - [TIR registry](./tir-registry.md): private container images
 - [TIR access](./tir-access.md)
