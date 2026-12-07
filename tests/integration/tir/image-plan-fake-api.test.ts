@@ -248,6 +248,19 @@ describe('tir instance image and plan lists against a fake TIR API', () => {
     );
   });
 
+  it('does not echo a value typed after an old tir form', async () => {
+    const result = await runBuiltCli([
+      '--json',
+      'tir',
+      'image',
+      'list',
+      's3cret'
+    ]);
+
+    expect(result.exitCode).toBe(2);
+    expect(result.stderr).not.toContain('s3cret');
+  });
+
   it('reports an unknown tir command instead of crashing', async () => {
     const result = await runBuiltCli(['tir', 'xyz']);
 

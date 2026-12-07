@@ -139,11 +139,11 @@ describe('runCli', () => {
     ],
     [
       ['tir', 'image', 'list'],
-      'Error: Unknown command "image".\n\nNext step: tir image list is now "e2ectl tir instance image list". Run e2ectl tir --help to see the commands.\n'
+      'Error: Unknown command "image".\n\nNext step: tir image is now "e2ectl tir instance image list". Run e2ectl tir --help to see the commands.\n'
     ],
     [
       ['--json', 'tir', 'plan', 'list'],
-      'Error: Unknown command "plan".\n\nNext step: tir plan list is now "e2ectl tir instance plan list". Run e2ectl tir --help to see the commands.\n'
+      'Error: Unknown command "plan".\n\nNext step: tir plan is now "e2ectl tir instance plan list". Run e2ectl tir --help to see the commands.\n'
     ]
   ])('names an unknown command in %j', async (args, expected) => {
     const { runtime, stderr, stdout } = createRuntimeFixture();
@@ -174,6 +174,22 @@ describe('runCli', () => {
       expected
     );
     expect(error).toMatchObject({ code: 'UNKNOWN_COMMAND', exit_code: 2 });
+  });
+
+  it('does not echo a value typed after a moved tir command', async () => {
+    const { runtime, stderr } = createRuntimeFixture();
+
+    const exitCode = await runCli(
+      ['node', CLI_COMMAND_NAME, 'tir', 'image', 'list', 's3cret'],
+      runtime,
+      stderr
+    );
+
+    expect(exitCode).toBe(2);
+    expect(stderr.buffer).not.toContain('s3cret');
+    expect(stderr.buffer).toContain(
+      'tir image is now "e2ectl tir instance image list"'
+    );
   });
 
   it.each([
