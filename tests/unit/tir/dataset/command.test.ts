@@ -154,6 +154,13 @@ describe('tir dataset list and get', () => {
     });
   });
 
+  it('heads the mounted column On instance', async () => {
+    const { stdout } = await run(['tir', 'dataset', 'list']);
+
+    expect(stdout).toContain('On instance');
+    expect(stdout).not.toContain('Mounted');
+  });
+
   it('filters by --type', async () => {
     const { stdout } = await run([
       '--json',

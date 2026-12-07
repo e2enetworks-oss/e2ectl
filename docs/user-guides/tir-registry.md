@@ -18,7 +18,7 @@ docker tag trainer:1.4 <registry-host>/teamimages1/trainer:1.4
 docker push <registry-host>/teamimages1/trainer:1.4
 ```
 
-Registry names are 5 to 40 lowercase letters and digits with at least one digit; a single `-` or
+Registry names are 5 to 40 lowercase letters and digits with at least one of each; a single `-` or
 `_` may join them. Names are unique per location across all accounts, and a deleted name stays
 taken until cleanup ends.
 
@@ -34,8 +34,8 @@ e2ectl tir registry tag list <registry-id> --repository trainer
 ```
 
 `tag list` shows each tag with its digest and the full image name pinned by digest,
-`<host>/<namespace>/<repo>@sha256:...`. When an instance runs a registry image, e2ectl pins it by
-this digest, so pushing a new image under the same tag does not change what the instance runs.
+`<host>/<namespace>/<repo>@sha256:...`. That name pins the image by digest, so it does not change
+when the tag is pushed again.
 
 ### Delete Images
 
@@ -46,7 +46,12 @@ e2ectl tir registry repository delete <registry-id> --repository trainer
 
 A tag names an image; deleting the tag deletes the image, and every other tag on the same image
 goes too. The question lists them. Instances started from an image by tag (not by digest) cannot
-restart after it is deleted. Each delete asks first; pass `--force` in scripts.
+restart after it is deleted. Each delete asks first; pass `--force` in scripts. With `--force`,
+the other tags that went too are printed on stderr, and in `--json` the result carries `digest`
+and, when there were other tags, `warnings`.
+
+`repository delete` first checks that the registry lists the repository, and stops with
+`TIR_NOT_FOUND` if it does not.
 
 ### Change The Password
 

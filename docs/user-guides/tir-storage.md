@@ -111,6 +111,12 @@ reused in the same project.
 stdout stays one JSON document under `--json`. If time runs out the command exits 1 with
 `TIR_WAIT_TIMEOUT`; the storage still exists and is billed.
 
+Once a create or resize has gone through, a failure after it (the wait running out, the storage
+ending in `error`, or reads of it failing) never exits 5 and prints nothing on stdout. The command
+exits 1, and the error carries the id: `done_ids: [<id>]` under `--json`, `Done: <id>` under
+Details otherwise. Check that id with `get` before running `create` again. The same holds for the
+read that follows `dataset update` and `pfs update`.
+
 ## JSON
 
 A dataset item:
@@ -132,7 +138,8 @@ A dataset item:
 }
 ```
 
-`mounted` is `null` on `get`, where the API does not say. An SFS item has `id`, `name`,
+`mounted` (the `On instance` column) is `true` when an instance or VM mounts it; training clusters
+and endpoints do not count. It is `null` on `get`, where the API does not say. An SFS item has `id`, `name`,
 `size_gb`, `location` and `created_at`; a PFS item adds `status` and `progress` (0 to 100).
 Statuses are the API's own, lower-cased: `pending`, `ok`, `error`, `done` for datasets and
 `pending`, `initializing`, `ok`, `upgrading`, `error` for PFS.
@@ -143,18 +150,24 @@ return `{"action": "delete", "<noun>_id": ..., "cancelled": ..., "waited": false
 
 ## Errors And What To Do
 
-| Code                                                     | What to do                                                               |
-| -------------------------------------------------------- | ------------------------------------------------------------------------ |
-| `TIR_DATASET_NAME_TAKEN`                                 | Choose another `--name`. Bucket names are shared by everyone.            |
-| `TIR_SFS_NAME_TAKEN`, `TIR_PFS_NAME_TAKEN`               | Choose another `--name`.                                                 |
-| `TIR_DATASET_IN_USE`, `TIR_SFS_IN_USE`, `TIR_PFS_IN_USE` | Detach or unmount it from what the message names, then delete.           |
-| `TIR_PFS_PENDING`                                        | The PFS is still being created; wait, then delete.                       |
-| `TIR_PFS_NOT_READY`                                      | Resize when the PFS status is `ok`.                                      |
-| `TIR_PFS_RESIZE_NOT_APPLIED`                             | The PFS kept its old size. Contact support.                              |
-| `TIR_PFS_SERVICE_FAILED`                                 | Check `tir pfs list` before trying again.                                |
-| `TIR_WRITE_UNCERTAIN`                                    | The change may have gone through. Check `list` or `get` before retrying. |
-| `TIR_INSUFFICIENT_CREDIT`                                | Add credits in the console.                                              |
-| `TIR_NOT_FOUND`                                          | Check the id with `list` in the same project and location.               |
+| Code                                                     | What to do                                                                                                                 |
+| -------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| `TIR_DATASET_NAME_TAKEN`                                 | Choose another `--name`. Bucket names are shared by everyone.                                                              |
+| `TIR_SFS_NAME_TAKEN`, `TIR_PFS_NAME_TAKEN`               | Choose another `--name`.                                                                                                   |
+| `TIR_DATASET_IN_USE`, `TIR_SFS_IN_USE`, `TIR_PFS_IN_USE` | Detach or unmount it from what the message names, then delete.                                                             |
+| `TIR_PFS_PENDING`                                        | The PFS is still being created; wait, then delete.                                                                         |
+| `TIR_PFS_NOT_READY`                                      | Resize when the PFS status is `ok`.                                                                                        |
+| `TIR_PFS_RESIZE_NOT_APPLIED`                             | The PFS kept its old size. Contact support.                                                                                |
+| `TIR_PFS_SERVICE_FAILED`                                 | Check `tir pfs list` before trying again.                                                                                  |
+| `TIR_WRITE_UNCERTAIN`                                    | The change may have gone through. Check `list` or `get` before retrying.                                                   |
+| `TIR_INSUFFICIENT_CREDIT`                                | Add credits in the console.                                                                                                |
+| `TIR_NOT_FOUND`                                          | Check the id with `list` in the same project and location. A PFS id given to `tir dataset` also gives this; use `tir pfs`. |
+| `TIR_DATASET_FAILED`, `TIR_PFS_FAILED`                   | It ended in `error` and still exists. Delete it and try again, or contact support.                                         |
+| `TIR_DATASET_NO_KEY`                                     | A disk dataset has no upload key. Copy data in from an instance that mounts it.                                            |
+| `TIR_DATASET_KEY_UNREADABLE`                             | Check `tir dataset get <id>`: a pending dataset has no key yet. If it is `ok`, contact support.                            |
+| `TIR_DATASET_NOT_DISK`                                   | Only disk datasets can be resized.                                                                                         |
+| `TIR_WAIT_TIMEOUT`                                       | The storage still exists and is billed. Check it with `get`.                                                               |
+| `WAIT_CHECK_FAILED`                                      | Reading its status kept failing. It may exist and be billed; check it with `get`.                                          |
 
 ## Related Guides
 

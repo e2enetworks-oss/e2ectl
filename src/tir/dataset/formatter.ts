@@ -55,7 +55,7 @@ function renderCredential(result: TirDatasetCredentialCommandResult): string {
 
 function renderTable(items: TirDatasetItem[]): string {
   const table = buildTable({
-    head: ['ID', 'Name', 'Type', 'Status', 'Size', 'Bucket', 'Mounted']
+    head: ['ID', 'Name', 'Type', 'Status', 'Size', 'Bucket', 'On instance']
   });
   for (const item of items) {
     table.push([
