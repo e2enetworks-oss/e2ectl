@@ -1,59 +1,34 @@
-import {
-  resolveStoredTirCredentials,
-  type CredentialResolutionStore,
-  type ResolvedTirCredentials
-} from '../../config/index.js';
 import { AppError, CliError, EXIT_CODES } from '../../core/errors.js';
 import { formatTirCommand } from '../api.js';
 import type { TirPlanClient } from './client.js';
 import type {
   TirPlanApiGroups,
   TirPlanApiItem,
-  TirPlanContextOptions,
   TirPlanItem,
-  TirPlanListCommandResult
+  TirPlanQuery
 } from './types.js';
-import { normalizeOptionalNumericId } from '../../core/normalize.js';
 
-export interface TirPlanServiceDependencies {
-  createTirPlanClient(credentials: ResolvedTirCredentials): TirPlanClient;
-  store: CredentialResolutionStore;
-}
-
-export class TirPlanService {
-  constructor(private readonly dependencies: TirPlanServiceDependencies) {}
-
-  async list(
-    options: TirPlanContextOptions
-  ): Promise<TirPlanListCommandResult> {
-    const imageVersionId =
-      normalizeOptionalNumericId(
-        options.imageVersionId,
-        'Image version ID',
-        '--image-version-id'
-      ) ?? undefined;
-    const credentials = await resolveStoredTirCredentials(
-      this.dependencies.store,
-      options,
-      'project'
-    );
-    const client = this.dependencies.createTirPlanClient(credentials);
-    const groups = await listPlansOrExplain(client, imageVersionId);
-
-    return {
-      action: 'list',
-      image_version_id: imageVersionId ?? null,
-      items: flattenPlanGroups(groups)
-    };
-  }
+// The plans of one product, as rows. imageListCommand names the product's
+// image list for an image version TIR does not know, such as
+// "instance image list".
+export async function listTirPlans(
+  client: TirPlanClient,
+  query: TirPlanQuery,
+  imageListCommand: string
+): Promise<TirPlanItem[]> {
+  return flattenPlanGroups(
+    await listPlansOrExplain(client, query, imageListCommand)
+  );
 }
 
 async function listPlansOrExplain(
   client: TirPlanClient,
-  imageVersionId: number | undefined
+  query: TirPlanQuery,
+  imageListCommand: string
 ): Promise<TirPlanApiGroups> {
+  const { imageVersionId } = query;
   try {
-    return await client.listPlans({ imageVersionId, service: 'notebook' });
+    return await client.listPlans(query);
   } catch (error: unknown) {
     // TIR answers 400, naming the image version, for one it does not know.
     if (
@@ -69,7 +44,7 @@ async function listPlansOrExplain(
         code: 'TIR_IMAGE_VERSION_NOT_FOUND',
         details: error.details,
         exitCode: EXIT_CODES.usage,
-        suggestion: `Run \`${formatTirCommand('image list')}\` and pass a listed version id with --image-version-id.`
+        suggestion: `Run \`${formatTirCommand(imageListCommand)}\` and pass a listed version id with --image-version-id.`
       });
     }
 

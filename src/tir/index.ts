@@ -6,8 +6,7 @@ import {
   buildTirConfigureCommand,
   buildTirProjectCommand
 } from './project/index.js';
-import { buildTirImageCommand } from './image/index.js';
-import { buildTirPlanCommand } from './plan/index.js';
+import { buildTirInstanceCommand } from './instance/index.js';
 import { buildTirSfsCommand } from './sfs/index.js';
 import { buildTirPfsCommand } from './pfs/index.js';
 import { buildTirDatasetCommand } from './dataset/index.js';
@@ -27,8 +26,7 @@ export function buildTirCommand(runtime: CliRuntime): Command {
   command.addCommand(buildTirAccountCommand(runtime));
   command.addCommand(buildTirProjectCommand(runtime));
   command.addCommand(buildTirConfigureCommand(runtime));
-  command.addCommand(buildTirImageCommand(runtime));
-  command.addCommand(buildTirPlanCommand(runtime));
+  command.addCommand(buildTirInstanceCommand(runtime));
   command.addCommand(buildTirSfsCommand(runtime));
   command.addCommand(buildTirPfsCommand(runtime));
   command.addCommand(buildTirDatasetCommand(runtime));

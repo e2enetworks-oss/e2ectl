@@ -17,7 +17,7 @@ async function seedConfiguredProfile(tempHome: TempHome): Promise<void> {
   });
 }
 
-describe('tir image and plan lists against a fake TIR API', () => {
+describe('tir instance image and plan lists against a fake TIR API', () => {
   it('lists image versions and the plans for one of them in the saved TIR context', async () => {
     const server = await startTestHttpServer({
       'GET /gpu/gpu_service/image/': () => ({
@@ -81,16 +81,27 @@ describe('tir image and plan lists against a fake TIR API', () => {
     try {
       await seedConfiguredProfile(tempHome);
 
-      const images = await runBuiltCli(['--json', 'tir', 'image', 'list'], {
-        env
-      });
+      const images = await runBuiltCli(
+        ['--json', 'tir', 'instance', 'image', 'list'],
+        {
+          env
+        }
+      );
       expect(images.exitCode).toBe(0);
       expect(JSON.parse(images.stdout)).toMatchObject({
         items: [{ image_name: 'PyTorch', version_id: 65 }]
       });
 
       const plans = await runBuiltCli(
-        ['--json', 'tir', 'plan', 'list', '--image-version-id', '65'],
+        [
+          '--json',
+          'tir',
+          'instance',
+          'plan',
+          'list',
+          '--image-version-id',
+          '65'
+        ],
         { env }
       );
       expect(plans.exitCode).toBe(0);
@@ -139,7 +150,7 @@ describe('tir image and plan lists against a fake TIR API', () => {
       await seedConfiguredProfile(tempHome);
 
       const result = await runBuiltCli(
-        ['--json', 'tir', 'image', 'list', '--project-id', '777'],
+        ['--json', 'tir', 'instance', 'image', 'list', '--project-id', '777'],
         {
           env: {
             E2E_TIR_LOCATION: 'Chennai',
@@ -180,12 +191,15 @@ describe('tir image and plan lists against a fake TIR API', () => {
     try {
       await seedConfiguredProfile(tempHome);
 
-      const result = await runBuiltCli(['--json', 'tir', 'image', 'list'], {
-        env: {
-          HOME: tempHome.path,
-          [TIR_BASE_URL_ENV_VAR]: `${server.baseUrl}/gpu`
+      const result = await runBuiltCli(
+        ['--json', 'tir', 'instance', 'image', 'list'],
+        {
+          env: {
+            HOME: tempHome.path,
+            [TIR_BASE_URL_ENV_VAR]: `${server.baseUrl}/gpu`
+          }
         }
-      });
+      );
 
       expect(result.exitCode).toBe(1);
       expect(result.stdout).toBe('');
@@ -216,7 +230,7 @@ describe('tir image and plan lists against a fake TIR API', () => {
         }
       });
 
-      const result = await runBuiltCli(['tir', 'plan', 'list'], {
+      const result = await runBuiltCli(['tir', 'instance', 'plan', 'list'], {
         env: { HOME: tempHome.path }
       });
 

@@ -33,6 +33,8 @@ export interface TirSecurityGroupApiItem {
   id: number;
   inbound_rules_count?: number;
   is_ssh_security_group: boolean;
+  // Whether an inbound rule opens port 22.
+  is_ssh_port_enabled?: boolean;
   name: string;
   outbound_rules_count?: number;
   rules?: TirSecurityGroupApiRule[];

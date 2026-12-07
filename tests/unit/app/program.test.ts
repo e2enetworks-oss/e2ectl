@@ -124,8 +124,25 @@ const EXPECTED_COMMANDS = [
   'tir account list',
   'tir project list',
   'tir configure',
-  'tir image list',
-  'tir plan list'
+  'tir instance image list',
+  'tir instance plan list',
+  'tir instance list',
+  'tir instance get',
+  'tir instance create',
+  'tir instance update',
+  'tir instance upgrade',
+  'tir instance resize',
+  'tir instance start',
+  'tir instance stop',
+  'tir instance restart',
+  'tir instance delete',
+  'tir instance log list',
+  'tir instance event list',
+  'tir instance metric list',
+  'tir instance saved-image list',
+  'tir instance saved-image create',
+  'tir instance saved-image restore',
+  'tir instance saved-image delete'
 ];
 
 function listRunnableCommands(
@@ -156,7 +173,7 @@ describe('createProgram', () => {
   it('registers every command under its expected name', () => {
     const commands = listRunnableCommands(createProgram());
 
-    expect(EXPECTED_COMMANDS).toHaveLength(120);
+    expect(EXPECTED_COMMANDS).toHaveLength(137);
     // Contains rather than equals, so the generator check in CI can add a
     // sample product without failing this test.
     expect(commands).toEqual(expect.arrayContaining(EXPECTED_COMMANDS));
