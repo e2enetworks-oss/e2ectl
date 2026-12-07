@@ -1,0 +1,280 @@
+import { createHarness, failureOf, VM } from './harness.js';
+
+const BASE = [
+  'create',
+  '--name',
+  'web-1',
+  '--image-version-id',
+  '98',
+  '--plan-id',
+  '1565',
+  '--ssh-key-id',
+  '701'
+];
+
+describe('tir vm create', () => {
+  it('sends a pre-built VM with the key text and the project SSH group', async () => {
+    const harness = await createHarness();
+
+    const result = await harness.run(BASE);
+
+    expect(harness.notebooks.createNotebook).toHaveBeenCalledWith({
+      cluster_type: 'tir-cluster',
+      disk_size_in_gb: 30,
+      image_type: 'pre-built',
+      image_version_id: 98,
+      instance_type: 'paid_usage',
+      kind: 'vm',
+      name: 'web-1',
+      public_key: ['ssh-ed25519 AAAA laptop'],
+      security_group_id: 11442,
+      sku_item_price_id: 1565
+    });
+    expect(result).toMatchObject({
+      action: 'create',
+      cancelled: false,
+      items: [{ id: 4102, status: 'waiting' }],
+      security_group_id: 11442,
+      waited: false,
+      warnings: [
+        "Using security group 11442 (default-ssh), the project's SSH group."
+      ]
+    });
+    expect(harness.plans.listPlans).toHaveBeenCalledWith({
+      imageVersionId: 98,
+      service: 'vm'
+    });
+    expect(harness.images.listImages).toHaveBeenCalledWith({ appName: 'vm' });
+  });
+
+  it('builds the committed bodies for auto-renew, hourly and delete', async () => {
+    const auto = await createHarness();
+    await auto.run([
+      ...BASE,
+      '--billing-type',
+      'committed',
+      '--committed-plan-id',
+      '2699',
+      '--force'
+    ]);
+    expect(auto.notebooks.createNotebook).toHaveBeenCalledWith(
+      expect.objectContaining({
+        committed_instance_policy: 'auto_renew',
+        next_sku_item_price_id: 2699,
+        sku_item_price_id: 2699
+      })
+    );
+
+    const hourly = await createHarness();
+    await hourly.run([
+      ...BASE,
+      '--billing-type',
+      'committed',
+      '--committed-plan-id',
+      '2699',
+      '--post-commit-behavior',
+      'hourly',
+      '--force'
+    ]);
+    expect(hourly.notebooks.createNotebook).toHaveBeenCalledWith(
+      expect.objectContaining({
+        committed_instance_policy: 'convert_to_hourly_billing',
+        next_sku_item_price_id: 1565
+      })
+    );
+
+    const del = await createHarness();
+    await del.run([
+      ...BASE,
+      '--billing-type',
+      'committed',
+      '--committed-plan-id',
+      '2699',
+      '--post-commit-behavior',
+      'delete',
+      '--force'
+    ]);
+    const body = del.notebooks.createNotebook.mock.calls[0]?.[0] as Record<
+      string,
+      unknown
+    >;
+    expect(body).toMatchObject({
+      committed_instance_policy: 'auto_terminate'
+    });
+    expect(body).not.toHaveProperty('next_sku_item_price_id');
+  });
+
+  it('asks for a committed charge and multiplies it over a count', async () => {
+    const harness = await createHarness();
+
+    const error = await failureOf(
+      harness.run([
+        ...BASE,
+        '--billing-type',
+        'committed',
+        '--committed-plan-id',
+        '2699',
+        '--count',
+        '2'
+      ])
+    );
+
+    expect(error).toMatchObject({ code: 'CONFIRMATION_REQUIRED', exitCode: 2 });
+    expect(JSON.stringify(error)).toContain('for 2 VMs');
+    expect(harness.notebooks.createNotebook).not.toHaveBeenCalled();
+  });
+
+  it('adds quantity for a batch and refuses flags a batch cannot carry', async () => {
+    const harness = await createHarness();
+
+    await harness.run([...BASE, '--count', '3']);
+    expect(harness.notebooks.createNotebook).toHaveBeenCalledWith(
+      expect.objectContaining({ name: 'web-1', quantity: 3 })
+    );
+
+    await expect(
+      harness.run([...BASE, '--count', '2', '--reserved-ip-id', '77'])
+    ).rejects.toMatchObject({ exitCode: 2 });
+    await expect(
+      harness.run([...BASE, '--count', '2', '--dataset-id', '65'])
+    ).rejects.toMatchObject({ exitCode: 2 });
+    await expect(harness.run([...BASE, '--count', '11'])).rejects.toMatchObject(
+      {
+        exitCode: 2
+      }
+    );
+  });
+
+  it('refuses a container image, a committed plan id and a spot plan', async () => {
+    const harness = await createHarness();
+
+    await expect(
+      harness.run([
+        'create',
+        '--name',
+        'web-1',
+        '--image-version-id',
+        '12',
+        '--plan-id',
+        '1565',
+        '--ssh-key-id',
+        '701'
+      ])
+    ).rejects.toMatchObject({ code: 'USAGE', exitCode: 2 });
+
+    await expect(
+      harness.run([...BASE, '--plan-id', '2699'])
+    ).rejects.toMatchObject({ code: 'USAGE', exitCode: 2 });
+
+    await expect(
+      harness.run([...BASE, '--plan-id', '2900'])
+    ).rejects.toMatchObject({ code: 'USAGE', exitCode: 2 });
+    expect(harness.notebooks.createNotebook).not.toHaveBeenCalled();
+  });
+
+  it('takes Block datasets only at create', async () => {
+    const harness = await createHarness();
+
+    await harness.run([...BASE, '--dataset-id', '65']);
+    expect(harness.notebooks.createNotebook).toHaveBeenCalledWith(
+      expect.objectContaining({ dataset_id_list: [65] })
+    );
+
+    await expect(
+      harness.run([...BASE, '--dataset-id', '31'])
+    ).rejects.toMatchObject({ exitCode: 2 });
+    await expect(
+      harness.run([...BASE, '--dataset-id', '66'])
+    ).rejects.toMatchObject({ exitCode: 2 });
+  });
+
+  it('reads the VPC and sends its single subnet, on any plan', async () => {
+    const harness = await createHarness();
+
+    await harness.run([...BASE, '--vpc-id', '12', '--plan-id', '2201']);
+    expect(harness.vpc.getVpc).toHaveBeenCalledWith(12);
+    expect(harness.notebooks.createNotebook).toHaveBeenCalledWith(
+      expect.objectContaining({ subnet_id: 121, vpc_id: 12 })
+    );
+  });
+
+  it('refuses an inactive or a full VPC before create', async () => {
+    const inactive = await createHarness();
+    inactive.vpc.getVpc.mockResolvedValue({
+      available_ips: 10,
+      cidr: '172.16.0.0/24',
+      id: 12,
+      name: 'backend',
+      status: 'Creating',
+      subnets: [{ id: 121 }]
+    });
+    await expect(
+      inactive.run([...BASE, '--vpc-id', '12'])
+    ).rejects.toMatchObject({ exitCode: 2 });
+
+    const full = await createHarness();
+    full.vpc.getVpc.mockResolvedValue({
+      available_ips: 0,
+      id: 12,
+      name: 'backend',
+      status: 'Active',
+      subnets: [{ id: 121 }]
+    });
+    await expect(full.run([...BASE, '--vpc-id', '12'])).rejects.toMatchObject({
+      exitCode: 2
+    });
+  });
+
+  it('requires a key and refuses an unknown one', async () => {
+    const harness = await createHarness();
+
+    await expect(
+      harness.run([
+        'create',
+        '--name',
+        'web-1',
+        '--image-version-id',
+        '98',
+        '--plan-id',
+        '1565'
+      ])
+    ).rejects.toMatchObject({ exitCode: 2 });
+    await expect(
+      harness.run([...BASE, '--ssh-key-id', '999'])
+    ).rejects.toMatchObject({ code: 'TIR_NOT_FOUND', exitCode: 1 });
+  });
+
+  it('warns about a group that does not open port 22', async () => {
+    const harness = await createHarness();
+
+    const result = await harness.run([...BASE, '--security-group-id', '900']);
+
+    expect(result).toMatchObject({
+      warnings: [
+        'Security group 900 does not open port 22, so SSH will not connect until it does.'
+      ]
+    });
+  });
+
+  it('reports a partial batch with the ids that launched', async () => {
+    const harness = await createHarness({
+      notebooks: {
+        createNotebook: vi.fn(() =>
+          Promise.resolve({
+            created: [{ ...VM, id: 4102 }],
+            failed: [{ error: 'no capacity', name: 'web-2' }]
+          })
+        )
+      }
+    });
+
+    const error = await failureOf(harness.run([...BASE, '--count', '2']));
+
+    expect(error).toMatchObject({
+      code: 'TIR_VM_PARTIAL_CREATE',
+      doneIds: [4102],
+      exitCode: 1
+    });
+    expect(JSON.stringify(error)).toContain('web-2: no capacity');
+  });
+});
