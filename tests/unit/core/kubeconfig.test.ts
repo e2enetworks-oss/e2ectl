@@ -256,6 +256,20 @@ describe('picking and writing the kubeconfig file', () => {
     }
   });
 
+  it('keeps the previous file as <file>.bak', async () => {
+    const dir = await tempDirectory();
+    try {
+      const target = path.join(dir, 'config');
+      await writeFile(target, 'old\n', { mode: 0o600 });
+      writeKubeconfigAtomically(target, 'new\n');
+
+      expect(await readFile(`${target}.bak`, 'utf8')).toBe('old\n');
+      expect(await readFile(target, 'utf8')).toBe('new\n');
+    } finally {
+      await rm(dir, { force: true, recursive: true });
+    }
+  });
+
   it('refuses a held lock and names the lock file', async () => {
     const dir = await tempDirectory();
     try {

@@ -58,7 +58,8 @@ kubectl get nodes
 - keeps your other contexts and their comments, updates a matching entry when it is the same
   cluster, and asks before replacing an entry from a different cluster (`--force` replaces it);
 - switches `current-context` to the new context unless you pass `--no-set-current-context`;
-- writes the file in one step under a `<file>.lock` lock file, mode 0600 for a new file.
+- writes the file in one step under a `<file>.lock` lock file, keeps the previous file as
+  `<file>.bak`, and uses mode 0600 for a new file.
 
 The kubeconfig is a full admin credential and cannot be revoked. If it leaks, delete the cluster.
 For CI, print it with `kubeconfig get > file`; that command writes nothing to disk itself.

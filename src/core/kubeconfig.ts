@@ -6,6 +6,7 @@
 import {
   chmodSync,
   closeSync,
+  copyFileSync,
   existsSync,
   mkdirSync,
   openSync,
@@ -553,6 +554,13 @@ export function writeKubeconfigAtomically(
       `.${path.basename(filePath)}.${process.pid}.${Date.now()}.tmp`
     );
     try {
+      if (!newFile) {
+        // Keep the previous file beside the new one, so a surprising merge
+        // can be undone without a version-control checkout.
+        const backupPath = `${filePath}.bak`;
+        copyFileSync(filePath, backupPath);
+        chmodSync(backupPath, mode);
+      }
       writeFileSync(tempPath, text, { encoding: 'utf8', mode });
       chmodSync(tempPath, newFile ? NEW_FILE_MODE : mode);
       renameSync(tempPath, filePath);
