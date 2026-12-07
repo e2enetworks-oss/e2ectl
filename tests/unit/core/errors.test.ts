@@ -80,6 +80,24 @@ describe('formatErrorJson', () => {
     });
   });
 
+  it('adds done_ids for a multi-id command that failed part way', () => {
+    const error = new CliError('Detaching SFS 9 failed.', {
+      code: 'API_REQUEST_FAILED',
+      doneIds: [7, 8]
+    });
+
+    // A top-level key beside details, never inside it.
+    expect(JSON.parse(formatErrorJson(error))).toMatchObject({
+      error: { details: [], done_ids: [7, 8] }
+    });
+  });
+
+  it('leaves done_ids out when the command made no partial change', () => {
+    const error = new CliError('Bad id.', { code: 'USAGE' });
+
+    expect(formatErrorJson(error)).not.toContain('done_ids');
+  });
+
   it('wraps an unexpected error the same way', () => {
     expect(JSON.parse(formatErrorJson(new Error('boom')))).toEqual({
       error: {

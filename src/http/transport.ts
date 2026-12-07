@@ -1,3 +1,5 @@
+import { STATUS_CODES } from 'node:http';
+
 import { AppError, EXIT_CODES, type ExitCode } from '../core/errors.js';
 import { isNonEmptyString, isRecord } from '../core/guards.js';
 import { maskSecret } from '../core/mask.js';
@@ -19,7 +21,20 @@ const DEFAULT_TIMEOUT_MS = 30_000;
 const GET_RETRY_BACKOFF_MS = 250;
 const RETRYABLE_GET_STATUS_CODES = new Set([500, 502, 503, 504]);
 
-type HttpMethod = NonNullable<ApiRequestOptions['method']>;
+export type HttpMethod = NonNullable<ApiRequestOptions['method']>;
+
+// Bare HTTP reason phrases ("Bad Request", "Forbidden", ...), plus the one
+// the TIR API uses for 401. A message that is only one of these says
+// nothing; the reply's errors field says what went wrong.
+const REASON_PHRASES = new Set(
+  [...Object.values(STATUS_CODES), 'Unauthorized Request'].flatMap((phrase) =>
+    phrase === undefined ? [] : [phrase.toLowerCase()]
+  )
+);
+
+// Keys of a reply envelope. A failed reply with none of them is a bare
+// field-error body such as {"name": ["This field is required."]}.
+const ENVELOPE_KEYS = ['code', 'data', 'detail', 'errors', 'message'];
 
 export interface TransportProjectContext {
   // When set, requests also carry the credentials' account_id under this
@@ -40,6 +55,9 @@ export interface HttpTransportOptions extends ApiClientOptions {
   // key and token. When set, a 403 means the key cannot use that account or
   // project (exit 1), not that the key or token was refused (exit 3).
   forbiddenSuggestion?: string;
+  // Called once with every failure before it reaches the caller, so a
+  // platform can give its own codes and next steps (TIR splits its 403s).
+  mapError?: (error: AppError, method: HttpMethod) => AppError;
   // When set, every request sends the credentials' project_id and location
   // unless the call passes includeProjectContext: false.
   projectContext?: TransportProjectContext;
@@ -69,6 +87,8 @@ export class HttpTransport implements ApiTransport {
   private readonly credentials: ApiClientCredentials;
   private readonly fetchFn: FetchLike;
   private readonly forbiddenSuggestion: string | undefined;
+  private readonly mapError:
+    ((error: AppError, method: HttpMethod) => AppError) | undefined;
   private readonly projectContext: TransportProjectContext | undefined;
   private readonly timeoutMs: number;
 
@@ -81,6 +101,7 @@ export class HttpTransport implements ApiTransport {
     this.baseUrl = normalizeBaseUrl(options.baseUrl);
     this.fetchFn = options.fetchFn ?? fetch;
     this.forbiddenSuggestion = options.forbiddenSuggestion;
+    this.mapError = options.mapError;
     this.projectContext = options.projectContext;
     this.timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
   }
@@ -141,11 +162,11 @@ export class HttpTransport implements ApiTransport {
           continue;
         }
 
-        if (error instanceof RetryableRequestError) {
-          throw error.original;
-        }
-
-        throw error;
+        const failure =
+          error instanceof RetryableRequestError ? error.original : error;
+        throw failure instanceof AppError && this.mapError !== undefined
+          ? this.mapError(failure, method)
+          : failure;
       }
     }
 
@@ -503,7 +524,10 @@ function buildFallbackApiError(
       : [`Response preview: ${preview}`])
   ].map(hide);
 
+  const apiErrors = extractApiErrors(payload);
+
   return new AppError(`${input.apiName} API request failed: ${message}`, {
+    ...(apiErrors === undefined ? {} : { apiErrors }),
     code: 'API_REQUEST_FAILED',
     details,
     exitCode: chooseFailureExitCode(input, message),
@@ -570,22 +594,88 @@ function retrySuggestion(method: HttpMethod, getSuggestion: string): string {
     : 'The change may have gone through. Check with the matching list or get command before running it again.';
 }
 
-// The API's message, unless it only repeats the HTTP status text and a
-// string in errors says what actually went wrong.
+// The API's message, unless it is missing or only a reason phrase such as
+// "Bad Request" (TIR answers a missing resource with a 404 that says "Bad
+// Request"); then the errors field, flattened, says what went wrong.
 function chooseFallbackApiMessage(
   payload: unknown,
   statusText: string
 ): string | undefined {
   const message = extractFallbackApiMessage(payload);
-  const isOnlyStatusText =
+  const isOnlyReasonPhrase =
     message !== undefined &&
-    message.toLowerCase() === statusText.trim().toLowerCase();
+    (REASON_PHRASES.has(message.toLowerCase()) ||
+      message.toLowerCase() === statusText.trim().toLowerCase());
 
-  return isOnlyStatusText &&
-    isRecord(payload) &&
-    isNonEmptyString(payload.errors)
-    ? payload.errors.trim()
-    : message;
+  if (message !== undefined && !isOnlyReasonPhrase) {
+    return message;
+  }
+
+  return flattenApiErrors(extractApiErrors(payload)) ?? message;
+}
+
+// The reply's errors field, or the whole body when it is a bare field-error
+// body with no envelope.
+function extractApiErrors(payload: unknown): unknown {
+  if (!isRecord(payload)) {
+    return undefined;
+  }
+
+  if ('errors' in payload) {
+    return payload.errors;
+  }
+
+  const isBareFieldErrors =
+    Object.keys(payload).length > 0 &&
+    !ENVELOPE_KEYS.some((key) => key in payload) &&
+    !('status_code' in payload);
+  return isBareFieldErrors ? payload : undefined;
+}
+
+// One line from an errors value: a string as it is, {field: [msg]} as
+// "field: msg; field2: msg", and a list of rows (security group rules) as
+// "Rule 2: port: msg". Returns undefined when there is no text.
+function flattenApiErrors(value: unknown): string | undefined {
+  const texts = collectErrorTexts(value, '', 'Item');
+  return texts.length === 0 ? undefined : texts.join('; ');
+}
+
+function collectErrorTexts(
+  value: unknown,
+  prefix: string,
+  rowName: string
+): string[] {
+  if (isNonEmptyString(value)) {
+    return [`${prefix}${value.trim()}`];
+  }
+
+  if (Array.isArray(value)) {
+    return value.flatMap((item: unknown, index) =>
+      isRecord(item)
+        ? collectErrorTexts(item, `${prefix}${rowName} ${index + 1}: `, 'Item')
+        : collectErrorTexts(item, prefix, rowName)
+    );
+  }
+
+  if (!isRecord(value)) {
+    return [];
+  }
+
+  return Object.entries(value).flatMap(([field, inner]) =>
+    Array.isArray(inner) && inner.some(isRecord)
+      ? collectErrorTexts(inner, prefix, toRowName(field))
+      : collectErrorTexts(
+          inner,
+          field === 'non_field_errors' ? prefix : `${prefix}${field}: `,
+          'Item'
+        )
+  );
+}
+
+// "rules" -> "Rule".
+function toRowName(field: string): string {
+  const singular = field.endsWith('s') ? field.slice(0, -1) : field;
+  return `${singular.charAt(0).toUpperCase()}${singular.slice(1)}`;
 }
 
 function hideSecrets(text: string, secrets: string[]): string {

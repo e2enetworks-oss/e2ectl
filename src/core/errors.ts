@@ -10,9 +10,15 @@ export const EXIT_CODES = {
 export type ExitCode = (typeof EXIT_CODES)[keyof typeof EXIT_CODES];
 
 export interface AppErrorOptions {
+  // The raw `errors` value of a failed API reply, so services can read it
+  // without parsing the message or details.
+  apiErrors?: unknown;
   cause?: unknown;
   code: string;
   details?: string[];
+  // Ids a multi-id command already changed before it failed; --json prints
+  // them as done_ids.
+  doneIds?: number[];
   exitCode?: ExitCode;
   // The HTTP status of a failed API call, so callers can tell replies apart
   // without reading the message.
@@ -23,15 +29,19 @@ export interface AppErrorOptions {
 export class AppError extends Error {
   override readonly name: string = 'AppError';
   override readonly cause: unknown;
+  readonly apiErrors: unknown;
   readonly code: string;
   readonly details: string[];
+  readonly doneIds: number[] | undefined;
   readonly exitCode: ExitCode;
   readonly httpStatus: number | undefined;
   readonly suggestion: string | undefined;
 
   constructor(message: string, options: AppErrorOptions) {
     super(message);
+    this.apiErrors = options.apiErrors;
     this.code = options.code;
+    this.doneIds = options.doneIds;
     this.exitCode = options.exitCode ?? EXIT_CODES.general;
     this.httpStatus = options.httpStatus;
     this.details = options.details ?? [];
@@ -86,6 +96,7 @@ export function formatErrorJson(error: unknown): string {
     ? {
         code: error.code,
         details: error.details,
+        ...(error.doneIds === undefined ? {} : { done_ids: error.doneIds }),
         exit_code: error.exitCode,
         message: error.message,
         next_step: error.suggestion ?? null
