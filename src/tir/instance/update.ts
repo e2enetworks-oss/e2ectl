@@ -12,6 +12,7 @@ import {
   assertNotSavingImage,
   chargeQuestion,
   committedPlanRequest,
+  describeTirStatus,
   explainWriteError,
   findCommittedPrice,
   findHourlyPlan,
@@ -218,7 +219,7 @@ export async function convertToCommitted(
   // The API does a plain convert only when the instance is not stopped,
   // stopping or failed; otherwise the plan update also starts it.
   const startsAfter = ['stopped', 'terminating', 'error'].includes(status);
-  const question = `${startsAfter ? `Instance ${id} is ${status}; converting it also starts it. ` : ''}${chargeQuestion(plan, choice)}`;
+  const question = `${startsAfter ? `Instance ${id} ${describeTirStatus(status)}; converting it also starts it. ` : ''}${chargeQuestion(plan, choice)}`;
   if (!(await task.confirm(force, question))) {
     return cancelled(task, 'update', 'billing');
   }

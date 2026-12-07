@@ -275,9 +275,13 @@ describe('tir instance saved-image', () => {
     expect(harness.notebooks.restoreSavedImage).not.toHaveBeenCalled();
   });
 
-  it.each(['Pushing', 'Failed'])(
+  it.each([
+    ['Pushing', 'Saved image 55 is still being saved'],
+    ['Failed', 'Saved image 55 has failed'],
+    ['Not_found', 'Saved image 55 is missing']
+  ])(
     'restores only a saved image that has succeeded (%s)',
-    async (status) => {
+    async (status, problem) => {
       const harness = await createHarness();
       harness.notebooks.listSavedImages.mockResolvedValue([
         { ...SAVED, status }
@@ -288,7 +292,7 @@ describe('tir instance saved-image', () => {
       ).rejects.toMatchObject({
         code: 'TIR_INSTANCE_SAVED_IMAGE_NOT_READY',
         exitCode: 1,
-        message: `Saved image 55 is ${status.toLowerCase()}; restore it once it has succeeded.`
+        message: `${problem}; restore it once it has succeeded.`
       });
       expect(harness.notebooks.restoreSavedImage).not.toHaveBeenCalled();
       expect(harness.confirm).not.toHaveBeenCalled();
