@@ -625,6 +625,27 @@ describe('tir security-group update', () => {
     expect(client.replaceRules).toHaveBeenCalledTimes(1);
   });
 
+  it('names the saved rename when the re-read after it fails', async () => {
+    const client = fakeClient({
+      getSecurityGroup: vi
+        .fn()
+        .mockResolvedValueOnce(WEB_GROUP)
+        .mockRejectedValueOnce(
+          new AppError('TIR API request failed', {
+            code: 'API_REQUEST_FAILED',
+            exitCode: EXIT_CODES.network
+          })
+        )
+    });
+
+    await expect(
+      (await service(client)).update('41', { name: 'web2' })
+    ).rejects.toMatchObject({ doneIds: [41], exitCode: EXIT_CODES.general });
+    expect(client.updateSecurityGroup).toHaveBeenCalledWith(41, {
+      name: 'web2'
+    });
+  });
+
   it('refuses to change the default SSH group', async () => {
     await expect(
       (await service(fakeClient())).update('40', { name: 'mine' })
