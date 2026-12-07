@@ -4,6 +4,7 @@ import {
   afterWrite,
   createTirTransport,
   formatUpfrontChargeQuestion,
+  mapTirError,
   tirApiText,
   tirWaitTimeoutError,
   toTirStatus
@@ -346,6 +347,61 @@ describe('TIR error mapping', () => {
     expect(error).toMatchObject({ code: 'API_REQUEST_FAILED', exitCode: 5 });
   });
 
+  it('names no location in the role message when the credentials have none', () => {
+    const error = mapTirError(
+      new AppError('Forbidden', {
+        apiErrors: "You don't have permission to access this service.",
+        code: 'API_REQUEST_FAILED',
+        httpStatus: 403
+      }),
+      'GET',
+      true,
+      { api_key: 'api-key', auth_token: 'auth-token', project_id: '91011' }
+    );
+
+    expect(error).toMatchObject({
+      code: 'TIR_FORBIDDEN',
+      message:
+        'Your TIR role or policy does not allow this in project 91011 (no location).'
+    });
+  });
+
+  it('reads the rule from the message when errors is not a string', () => {
+    const error = mapTirError(
+      new AppError(
+        'TIR API request failed: Exceeded free resource limit of 2',
+        {
+          apiErrors: { detail: ['Exceeded free resource limit of 2'] },
+          code: 'API_REQUEST_FAILED',
+          httpStatus: 403
+        }
+      ),
+      'GET',
+      true,
+      credentials
+    );
+
+    expect(error).toMatchObject({
+      code: 'TIR_FREE_LIMIT',
+      message: 'TIR API request failed: Exceeded free resource limit of 2'
+    });
+  });
+
+  it('leaves a failure with an unknown code and no status alone', () => {
+    const original = new AppError('something else', {
+      code: 'SOMETHING_ELSE'
+    });
+
+    expect(mapTirError(original, 'POST', true, credentials)).toBe(original);
+  });
+
+  it('returns no API text when there is none', () => {
+    expect(tirApiText(new AppError('x', { code: 'X' }))).toBe('');
+    expect(tirApiText(new AppError('x', { apiErrors: null, code: 'X' }))).toBe(
+      ''
+    );
+  });
+
   it('prints done_ids beside details for a partial multi-id change', () => {
     const error = new AppError('TIR API request failed: SFS is busy', {
       code: 'API_REQUEST_FAILED',
@@ -390,6 +446,12 @@ describe('formatUpfrontChargeQuestion', () => {
     ).toBe(
       'This charges 3422 INR for 30 days now and is not refunded. Continue?'
     );
+  });
+
+  it('leaves no doubled space when a charge has no currency', () => {
+    expect(
+      formatUpfrontChargeQuestion({ currency: null, days: 7, price: 100 })
+    ).toBe('This charges 100 for 7 days now and is not refunded. Continue?');
   });
 });
 
@@ -496,5 +558,19 @@ describe('afterWrite', () => {
       message: 'boom'
     });
     expect((error as AppError).cause).toMatchObject({ cause: plain });
+  });
+
+  it('wraps a thrown value that is not an Error', async () => {
+    const thrown = { reason: 'boom' } as unknown as Error;
+    const error = await afterWrite(14, () => {
+      throw thrown;
+    }).catch((caught: unknown) => caught);
+
+    expect(error).toMatchObject({
+      code: 'UNEXPECTED_ERROR',
+      doneIds: [14],
+      exitCode: 1,
+      message: 'an unknown failure occurred'
+    });
   });
 });
