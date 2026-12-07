@@ -1231,6 +1231,26 @@ describe('HttpTransport', () => {
       }
     );
 
+    it('keeps a MyAccount 403 with a dict errors an auth failure (exit 3)', async () => {
+      const error = await failure(
+        failingTransport(
+          {
+            code: 403,
+            data: {},
+            errors: { detail: ['Forbidden.'] },
+            message: 'Forbidden'
+          },
+          403,
+          'Forbidden'
+        )
+      );
+
+      expect(error.exitCode).toBe(3);
+      expect(error.suggestion).toBe(
+        'Verify the saved token and API key, then run the command again.'
+      );
+    });
+
     it('numbers the rows of a list of row errors', async () => {
       const error = await failure(
         failingTransport(
