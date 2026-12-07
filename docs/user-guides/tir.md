@@ -121,20 +121,20 @@ e2ectl --json tir plan list --image-version-id <version-id>
 
 ## Errors And What To Do
 
-| Message                                                          | What to do                                                                      |
-| ---------------------------------------------------------------- | ------------------------------------------------------------------------------- |
-| `No TIR account chosen.`                                         | Run `e2ectl tir account list`, then pass `--account-id` or run `tir configure`. |
-| `No TIR project and location chosen.`                            | Run `e2ectl tir project list`, then `e2ectl tir configure`.                     |
-| `No TIR <values> given.`                                         | Add every flag the message names, or run the command in a terminal.             |
-| `TIR account <id> is not one your key can use.`                  | Pick an id from `e2ectl tir account list`.                                      |
-| `TIR is not turned on for account <id>.`                         | Pick another account, or ask its owner to turn TIR on.                          |
-| `TIR project <id> was not found in account <id>.`                | Pick an id from `e2ectl tir project list --account-id <id>`.                    |
-| `Unsupported location`                                           | Use Delhi or Chennai (any case).                                                |
-| `TIR does not know image version <id>.`                          | Pick a version id from `e2ectl tir image list`.                                 |
-| `Your TIR role or policy does not allow this ...`                | Ask a project Owner or Admin for access, or check the project and location.     |
-| `Exceeded free resource limit of <n>`                            | Stop or delete a running resource, or add a payment method in the console.      |
-| `Action not allowed due to incomplete KYC` (or unverified email) | Finish KYC or verify your email in the console, then retry.                     |
-| Any other `TIR API request failed: ...` on a 403                 | The key cannot use that account or project. Check them with the commands above. |
+| Message                                                          | What to do                                                                                                    |
+| ---------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| `No TIR account chosen.`                                         | Run `e2ectl tir account list`, then pass `--account-id` or run `tir configure`.                               |
+| `No TIR project and location chosen.`                            | Run `e2ectl tir project list`, then `e2ectl tir configure`.                                                   |
+| `No TIR <values> given.`                                         | Add every flag the message names, or run the command in a terminal.                                           |
+| `TIR account <id> is not one your key can use.`                  | Pick an id from `e2ectl tir account list`.                                                                    |
+| `TIR is not turned on for account <id>.`                         | Pick another account, or ask its owner to turn TIR on.                                                        |
+| `TIR project <id> was not found in account <id>.`                | Pick an id from `e2ectl tir project list --account-id <id>`.                                                  |
+| `Unsupported location`                                           | Use Delhi or Chennai (any case).                                                                              |
+| `TIR does not know image version <id>.`                          | Pick a version id from `e2ectl tir image list`.                                                               |
+| `Your TIR role or policy does not allow this ...`                | Ask a project Owner or Admin for access, or check the project and location.                                   |
+| `Exceeded free resource limit of <n>`                            | Stop or delete a running resource, or add a payment method in the console.                                    |
+| `Action not allowed due to incomplete KYC` (or unverified email) | Finish KYC or verify your email in the console, then retry.                                                   |
+| Any other 403 (`TIR API request failed: ...`)                    | Follow the next step the error prints; suspended, locked or flagged accounts are told to contact E2E support. |
 
 ## Related Guides
 
