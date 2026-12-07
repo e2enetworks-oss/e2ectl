@@ -271,6 +271,43 @@ describe('TirSshKeyService.create', () => {
     expect(client.listSshKeys).not.toHaveBeenCalled();
   });
 
+  it.each([
+    [
+      'an OpenSSH private key',
+      '-----BEGIN OPENSSH PRIVATE KEY-----\nb3BlbnNzaC1rZXktdjEAAAAABG5vbmUAAAAEbm9uZQ\n-----END OPENSSH PRIVATE KEY-----\n'
+    ],
+    [
+      'a PEM RSA private key',
+      '-----BEGIN RSA PRIVATE KEY-----\nMIIEowIBAAKCAQEAexampleexample\n-----END RSA PRIVATE KEY-----\n'
+    ],
+    [
+      'a PuTTY private key',
+      'PuTTY-User-Key-File-3: ssh-ed25519\nEncryption: none\nPrivate-Lines: 1\nAAAAIexampleputty\n'
+    ]
+  ])('refuses %s before any call and never echoes it', async (_, text) => {
+    const client = fakeClient();
+
+    const error: unknown = await create(client, text).catch(
+      (caught: unknown) => caught
+    );
+
+    expect(error).toMatchObject({
+      code: 'USAGE',
+      exitCode: 2,
+      message: 'That is a private key, not a public key.'
+    });
+    const shown = JSON.stringify(error) + String(error);
+    for (const body of [
+      'b3BlbnNzaC1rZXktdjEA',
+      'MIIEowIBAAKC',
+      'AAAAIexampleputty'
+    ]) {
+      expect(shown).not.toContain(body);
+    }
+    expect(client.listSshKeys).not.toHaveBeenCalled();
+    expect(client.createSshKey).not.toHaveBeenCalled();
+  });
+
   it('refuses a name that is taken, before or after the POST', async () => {
     const client = fakeClient();
     await expect(

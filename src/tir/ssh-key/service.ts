@@ -333,8 +333,22 @@ function normalizeName(value: string): string {
   return name;
 }
 
-// One public key on one line, as the API stores it.
+// One public key on one line, as the API stores it. A private key is
+// refused before anything is sent, and its text is never echoed.
 function normalizePublicKey(content: string): string {
+  const start = content.trimStart();
+  if (
+    /PRIVATE KEY/.test(content) ||
+    start.startsWith('-----BEGIN') ||
+    start.startsWith('PuTTY-User-Key-File')
+  ) {
+    throw new CliError('That is a private key, not a public key.', {
+      code: 'USAGE',
+      exitCode: EXIT_CODES.usage,
+      suggestion: 'Pass the .pub file, for example ~/.ssh/id_ed25519.pub.'
+    });
+  }
+
   const publicKey = content.trim().split(/\s+/).join(' ');
   if (publicKey === '') {
     throw new CliError('The public key file is empty.', {
