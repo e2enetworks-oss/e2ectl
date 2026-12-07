@@ -289,6 +289,11 @@ e2ectl --json tir instance create --name train-1 --image-version-id 12 --plan-id
 }
 ```
 
+An instance item is the same shared notebook object as a VM item, so it also carries the
+VM-only keys `launch_flow`, `private_ip`, `progress`, `recovery_mode` and `vpc`; for an
+instance they are usually `null` or `false`. One normalizer keeps instance and VM scripts
+uniform, so ignore these keys on an instance.
+
 State commands (`start`, `stop`, `restart`, `update`, `upgrade`, `resize`) return
 `{action, instance_id, changed, waited, item}`; `changed: false` means nothing needed doing.
 Commands that can ask carry `cancelled`. Notes such as `"This restarts the instance."` are in
