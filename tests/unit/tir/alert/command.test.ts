@@ -417,6 +417,87 @@ describe('tir alert', () => {
     expect(stderr).toContain('Nothing changed');
   });
 
+  it.each([
+    [
+      'xid_error',
+      {
+        metric_type_key: 'xid_error',
+        operator_key: '!=',
+        resource_type_key: 'distributed_job_v2',
+        threshold_value: 0
+      },
+      []
+    ],
+    [
+      'gpu_power',
+      {
+        metric_type_key: 'gpu_power',
+        metric_type_unit: 'W',
+        threshold_value: 300
+      },
+      ['--threshold', '50']
+    ]
+  ])(
+    'refuses a new metric from %s without a full condition',
+    async (_from, stored, extra) => {
+      const client = fakeClient({
+        getAlert: () => Promise.resolve({ ...ALERT_ROW, ...stored })
+      });
+      await expect(
+        run(client, [
+          'tir',
+          'alert',
+          'update',
+          '14',
+          '--metric',
+          'cpu',
+          ...extra
+        ])
+      ).rejects.toMatchObject({
+        code: 'USAGE',
+        exitCode: 2,
+        message: 'Metric cpu needs --operator and --threshold.'
+      });
+      expect(client.updateAlert).not.toHaveBeenCalled();
+    }
+  );
+
+  it('sends the metric with its condition', async () => {
+    const updateAlert = vi.fn(() =>
+      Promise.resolve({ ...ALERT_ROW, metric_type_key: 'cpu' })
+    );
+    await run(
+      fakeClient({
+        getAlert: () =>
+          Promise.resolve({
+            ...ALERT_ROW,
+            metric_type_key: 'gpu_power',
+            operator_key: '>=',
+            threshold_value: 300
+          }),
+        updateAlert
+      }),
+      [
+        'tir',
+        'alert',
+        'update',
+        '14',
+        '--metric',
+        'cpu',
+        '--operator',
+        '>',
+        '--threshold',
+        '80'
+      ]
+    );
+
+    expect(updateAlert).toHaveBeenCalledWith(14, {
+      metric_type: 'cpu',
+      operator: '>',
+      threshold_value: 80
+    });
+  });
+
   it('refuses an update with no flags', async () => {
     await expect(
       run(fakeClient(), ['tir', 'alert', 'update', '14'])

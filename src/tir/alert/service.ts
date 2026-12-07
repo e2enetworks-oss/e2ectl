@@ -172,14 +172,8 @@ export class TirAlertService {
       operator: options.operator,
       threshold: options.threshold
     });
-    if (
-      !FIXED_CONDITION_METRICS.has(metric) &&
-      (condition.operator === undefined || condition.threshold === undefined)
-    ) {
-      throw usageError(
-        `Metric ${metric} needs --operator and --threshold.`,
-        'Add --operator and --threshold, for example --operator ">" --threshold 80.'
-      );
+    if (condition.operator === undefined || condition.threshold === undefined) {
+      assertConditionGiven(metric);
     }
 
     const body = {
@@ -482,6 +476,14 @@ function buildAlertUpdate(
     !(current.resource_type in METRICS_BY_RESOURCE_TYPE)
       ? (options.metric ?? current.metric)
       : normalizeMetric(options.metric, current.resource_type);
+  // The API keeps the stored condition when only the metric changes, and
+  // that condition can be wrong for the new metric.
+  if (
+    metric !== current.metric &&
+    (options.operator === undefined || options.threshold === undefined)
+  ) {
+    assertConditionGiven(metric);
+  }
   const condition = normalizeCondition(metric, {
     operator: options.operator,
     threshold: options.threshold
@@ -554,6 +556,17 @@ function normalizeCondition(
       ? {}
       : { threshold: normalizeThreshold(input.threshold, metric) })
   };
+}
+
+function assertConditionGiven(metric: string): void {
+  if (FIXED_CONDITION_METRICS.has(metric)) {
+    return;
+  }
+
+  throw usageError(
+    `Metric ${metric} needs --operator and --threshold.`,
+    'Add --operator and --threshold, for example --operator ">" --threshold 80.'
+  );
 }
 
 function normalizeThreshold(value: string, metric: string): number {

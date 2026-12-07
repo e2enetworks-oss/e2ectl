@@ -136,7 +136,10 @@ export function buildTirAlertCommand(runtime: CliRuntime): Command {
         'Change an alert rule. Only the flags given change; --group-id replaces the groups.'
       )
       .option('--name <name>', 'New rule name.')
-      .option('--metric <metric>', 'New metric, for the same kind of resource.')
+      .option(
+        '--metric <metric>',
+        'New metric, for the same kind of resource. Changing the metric needs --operator and --threshold.'
+      )
       .addOption(
         new Option('--operator <operator>', 'New comparison.').choices(
           TIR_ALERT_OPERATORS

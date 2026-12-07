@@ -53,7 +53,8 @@ e2ectl tir alert delete <alert-id>
 
 `update` changes only the flags given; `--group-id` replaces the rule's groups. When every value
 given is already the current one, nothing is sent and `changed` is `false`. A rule keeps its
-resource type. `delete` asks first (`--force` skips the question) and detaches the rule from every
+resource type. Changing `--metric` needs `--operator` and `--threshold` too, unless the new metric
+has a fixed condition. `delete` asks first (`--force` skips the question) and detaches the rule from every
 resource it watches.
 
 `e2ectl tir alert group update <group-id>` takes `--name`, `--description`, `--member-email`
