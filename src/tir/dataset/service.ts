@@ -275,7 +275,13 @@ export class TirDatasetService {
       progress: (line) => {
         this.dependencies.progress(line);
       },
-      read: async () => toDatasetItem(await readDataset(client, id))
+      read: async () => {
+        try {
+          return toDatasetItem(await readDataset(client, id));
+        } catch (error: unknown) {
+          throw retryableSyncFailure(error);
+        }
+      }
     });
 
     if (result === undefined) {
@@ -306,6 +312,21 @@ export class TirDatasetService {
       location: credentials.location
     };
   }
+}
+
+// A detail read answers 412 when its status sync fails for a moment. In a
+// wait that counts as a failed read worth trying again (exit 5), so one
+// hiccup does not end it.
+function retryableSyncFailure(error: unknown): unknown {
+  return error instanceof AppError &&
+    error.httpStatus === 412 &&
+    /Unable to fetch dataset details/i.test(tirApiText(error))
+    ? rebuildError(error, {
+        code: error.code,
+        exitCode: EXIT_CODES.network,
+        suggestion: error.suggestion
+      })
+    : error;
 }
 
 // The stored name of a dataset, which training cluster mounts must repeat.

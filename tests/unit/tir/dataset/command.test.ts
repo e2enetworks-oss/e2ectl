@@ -467,6 +467,28 @@ describe('tir dataset create --wait', () => {
     expect(mocks.getDataset).toHaveBeenCalledTimes(4);
   });
 
+  it('tries again when a read fails its status sync once', async () => {
+    const mocks = datasetMocks();
+    mocks.getDataset
+      .mockRejectedValueOnce(
+        new AppError(
+          'TIR API request failed: Unable to fetch dataset details',
+          {
+            apiErrors: 'Unable to fetch dataset details',
+            code: 'API_REQUEST_FAILED',
+            httpStatus: 412
+          }
+        )
+      )
+      .mockResolvedValueOnce(EOS);
+    const { progress, service } = await createService(mocks);
+
+    await expect(createEos(service)).resolves.toMatchObject({ waited: true });
+    expect(
+      progress.filter((line) => line.includes('check failed'))
+    ).toHaveLength(1);
+  });
+
   it('puts the id on a timeout', async () => {
     const mocks = datasetMocks();
     mocks.getDataset.mockResolvedValue({ ...EOS, status: 'Pending' });
