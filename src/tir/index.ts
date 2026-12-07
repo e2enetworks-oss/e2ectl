@@ -14,6 +14,7 @@ import { buildTirRegistryCommand } from './registry/index.js';
 import { buildTirSshKeyCommand } from './ssh-key/index.js';
 import { buildTirSecurityGroupCommand } from './security-group/index.js';
 import { buildTirReservedIpCommand } from './reserved-ip/index.js';
+import { buildTirVpcCommand } from './vpc/index.js';
 import { buildTirStartupScriptCommand } from './startup-script/index.js';
 import { buildTirTrainingClusterCommand } from './training-cluster/index.js';
 import { buildTirAlertCommand } from './alert/index.js';
@@ -37,6 +38,7 @@ export function buildTirCommand(runtime: CliRuntime): Command {
   command.addCommand(buildTirSshKeyCommand(runtime));
   command.addCommand(buildTirSecurityGroupCommand(runtime));
   command.addCommand(buildTirReservedIpCommand(runtime));
+  command.addCommand(buildTirVpcCommand(runtime));
   command.addCommand(buildTirStartupScriptCommand(runtime));
   command.addCommand(buildTirTrainingClusterCommand(runtime));
   command.addCommand(buildTirAlertCommand(runtime));
