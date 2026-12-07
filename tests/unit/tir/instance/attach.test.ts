@@ -132,9 +132,24 @@ describe('tir instance ssh-key attach and detach', () => {
         '77',
         '--force'
       ])
-    ).toMatchObject({ action: 'ssh-key-detach', done_ids: [77] });
+    ).toMatchObject({
+      action: 'ssh-key-detach',
+      cancelled: false,
+      done_ids: [77]
+    });
     expect(harness.notebooks.updateSshKeys).toHaveBeenCalledWith(4821, {
       ssh_keys_to_remove: ['ssh-ed25519 AAAA laptop']
+    });
+  });
+
+  it('asks for --ssh-key-id or --all when neither is given', async () => {
+    const harness = await createHarness();
+
+    await expect(
+      harness.run(['ssh-key', 'detach', '4821', '--force'])
+    ).rejects.toMatchObject({
+      code: 'USAGE',
+      message: 'Pass --ssh-key-id or --all.'
     });
   });
 

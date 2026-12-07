@@ -130,9 +130,15 @@ export async function sshKeyDetach(
   const { id } = context.ref;
   const all = options.all === true;
   const requested = options.sshKeyId ?? [];
-  if (all === requested.length > 0) {
+  if (all && requested.length > 0) {
     throw usageError(
       'Pass --ssh-key-id or --all, not both.',
+      'Pick the keys to remove, or pass --all to remove every key.'
+    );
+  }
+  if (!all && requested.length === 0) {
+    throw usageError(
+      'Pass --ssh-key-id or --all.',
       'Pick the keys to remove, or pass --all to remove every key.'
     );
   }
@@ -170,6 +176,7 @@ export async function sshKeyDetach(
 
   return {
     action: 'ssh-key-detach',
+    cancelled: false,
     done_ids: ids,
     instance_id: id,
     ssh_key_ids: ids
