@@ -116,6 +116,12 @@ export interface TirSecurityGroupItem {
   outbound_rule_count: number;
 }
 
+// The project's SSH group as a compute create reads it: the same row, plus
+// whether its rules open port 22.
+export interface TirSshGroup extends TirSecurityGroupItem {
+  is_ssh_port_enabled: boolean;
+}
+
 export interface TirSecurityGroupDetailItem extends TirSecurityGroupItem {
   rules: TirSecurityGroupRule[];
 }

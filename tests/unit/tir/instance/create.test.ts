@@ -348,6 +348,32 @@ describe('tir instance create', () => {
     });
   });
 
+  it('warns when the default SSH group does not open port 22', async () => {
+    const harness = await createHarness();
+    harness.securityGroups.listSecurityGroups.mockResolvedValue([
+      {
+        created_at: '2026-12-01T10:00:00Z',
+        description: null,
+        id: 11442,
+        is_ssh_port_enabled: false,
+        is_ssh_security_group: true,
+        name: 'default-ssh'
+      }
+    ]);
+
+    const result = await harness.run([...BASE, '--ssh-key-id', '77']);
+
+    expect(result).toMatchObject({
+      security_group_id: 11442,
+      warnings: [
+        "Using security group 11442 (default-ssh), the project's SSH group. It does not open port 22, so SSH will not connect until it does."
+      ]
+    });
+    expect(harness.notebooks.createNotebook).toHaveBeenCalledWith(
+      expect.objectContaining({ security_group_id: 11442 })
+    );
+  });
+
   it('checks the reserved IP, datasets and mounts before the create', async () => {
     const harness = await createHarness();
     harness.datasets.listDatasets.mockResolvedValue([
