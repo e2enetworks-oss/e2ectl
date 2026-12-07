@@ -1,4 +1,4 @@
-import { AppError } from '../../../../src/core/errors.js';
+import { AppError, EXIT_CODES } from '../../../../src/core/errors.js';
 import { createHarness, failureOf, NOTEBOOK } from './harness.js';
 
 const FREE_IP = {
@@ -46,6 +46,73 @@ describe('tir instance ssh-key attach and detach', () => {
     await expect(
       harness.run(['ssh-key', 'attach', '4821', '--ssh-key-id', '77'])
     ).rejects.toMatchObject({ code: 'TIR_INSTANCE_SSH_KEY_NOT_ATTACHED' });
+  });
+
+  it('exits 1 with the key ids when the check read fails', async () => {
+    const harness = await createHarness({
+      notebooks: {
+        getNotebook: vi
+          .fn()
+          .mockResolvedValueOnce(NOTEBOOK)
+          .mockRejectedValueOnce(
+            new AppError('TIR API request failed: unavailable', {
+              code: 'API_REQUEST_FAILED',
+              exitCode: EXIT_CODES.network,
+              httpStatus: 503
+            })
+          )
+      }
+    });
+
+    const error = await failureOf(
+      harness.run(['ssh-key', 'attach', '4821', '--ssh-key-id', '77'])
+    );
+
+    expect(error).toMatchObject({
+      doneIds: [77],
+      exitCode: EXIT_CODES.general
+    });
+  });
+
+  it('names the keys that landed when some did not', async () => {
+    const harness = await createHarness({
+      notebooks: {
+        getNotebook: vi
+          .fn()
+          .mockResolvedValueOnce(NOTEBOOK)
+          .mockResolvedValueOnce({
+            ...NOTEBOOK,
+            ssh_keys: [
+              {
+                label: 'laptop',
+                pk: 77,
+                ssh_key: 'ssh-ed25519 AAAA laptop'
+              }
+            ]
+          })
+      }
+    });
+    harness.sshKeys.listSshKeys.mockResolvedValue([
+      { label: 'laptop', pk: 77, ssh_key: 'ssh-ed25519 AAAA laptop' },
+      { label: 'desk', pk: 78, ssh_key: 'ssh-ed25519 AAAA desk' }
+    ]);
+
+    const error = await failureOf(
+      harness.run([
+        'ssh-key',
+        'attach',
+        '4821',
+        '--ssh-key-id',
+        '77',
+        '--ssh-key-id',
+        '78'
+      ])
+    );
+
+    expect(error).toMatchObject({
+      code: 'TIR_INSTANCE_SSH_KEY_NOT_ATTACHED',
+      doneIds: [77]
+    });
   });
 
   it('detaches the given keys, asking first', async () => {
