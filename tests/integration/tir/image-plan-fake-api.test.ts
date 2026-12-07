@@ -219,6 +219,43 @@ describe('tir instance image and plan lists against a fake TIR API', () => {
     }
   });
 
+  it('names the new command paths for the old tir forms on the built CLI', async () => {
+    const image = await runBuiltCli(['--json', 'tir', 'image', 'list']);
+    expect(image.exitCode).toBe(2);
+    expect(image.stdout).toBe('');
+    const imageError = JSON.parse(image.stderr) as {
+      error: { code: string; exit_code: number; next_step: string };
+    };
+    expect(imageError.error).toMatchObject({
+      code: 'UNKNOWN_COMMAND',
+      exit_code: 2
+    });
+    expect(imageError.error.next_step).toContain(
+      'e2ectl tir instance image list'
+    );
+
+    const plan = await runBuiltCli(['--json', 'tir', 'plan', 'list']);
+    expect(plan.exitCode).toBe(2);
+    const planError = JSON.parse(plan.stderr) as {
+      error: { code: string; exit_code: number; next_step: string };
+    };
+    expect(planError.error).toMatchObject({
+      code: 'UNKNOWN_COMMAND',
+      exit_code: 2
+    });
+    expect(planError.error.next_step).toContain(
+      'e2ectl tir instance plan list'
+    );
+  });
+
+  it('reports an unknown tir command instead of crashing', async () => {
+    const result = await runBuiltCli(['tir', 'xyz']);
+
+    expect(result.exitCode).toBe(2);
+    expect(result.stderr).toContain('Unknown command "xyz".');
+    expect(result.stderr).not.toContain('UNEXPECTED_ERROR');
+  });
+
   it('says to run tir configure when no TIR project is chosen', async () => {
     const tempHome = await createTempHome();
 
