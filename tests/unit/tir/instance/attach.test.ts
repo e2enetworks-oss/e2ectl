@@ -415,6 +415,28 @@ describe('tir instance reserved and floating IPs', () => {
       { ip_type: 'floating' }
     );
   });
+
+  it('points a missing floating IP at the instance itself', async () => {
+    const harness = await createHarness({
+      notebooks: {
+        runAction: vi.fn(() =>
+          Promise.reject(
+            new AppError('TIR API request failed: Public IP not found', {
+              code: 'API_REQUEST_FAILED',
+              httpStatus: 404
+            })
+          )
+        )
+      }
+    });
+
+    await expect(
+      harness.run(['public-ip', 'detach', '4821', '--force'])
+    ).rejects.toMatchObject({
+      code: 'TIR_INSTANCE_NO_PUBLIC_IP',
+      suggestion: 'Check `e2ectl tir instance get 4821`.'
+    });
+  });
 });
 
 describe('tir instance dataset attach and detach', () => {

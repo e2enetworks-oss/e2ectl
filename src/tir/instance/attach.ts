@@ -373,7 +373,7 @@ export async function publicIpDetach(
       ip_type: 'floating'
     });
   } catch (error: unknown) {
-    throw explainPublicIpDetach(error);
+    throw explainPublicIpDetach(error, id);
   }
   return { action: 'public-ip-detach', cancelled: false, instance_id: id };
 }
@@ -1073,12 +1073,12 @@ function explainReservedIpDetach(error: unknown): unknown {
   return error;
 }
 
-function explainPublicIpDetach(error: unknown): unknown {
+function explainPublicIpDetach(error: unknown, id: number): unknown {
   if (error instanceof AppError && error.httpStatus === 404) {
     return rebuildError(error, {
       code: 'TIR_INSTANCE_NO_PUBLIC_IP',
       message: 'This instance has no floating public IP to give back.',
-      suggestion: 'Check `e2ectl tir instance get <id>`.'
+      suggestion: `Check \`${formatTirCommand(`instance get ${id}`)}\`.`
     });
   }
   if (
