@@ -139,6 +139,20 @@ export class TirReservedIpService {
     );
     const { client, location } = await this.createClient(options);
 
+    const confirmed = await confirmUnlessForced(
+      this.dependencies,
+      options.force,
+      CHARGE_QUESTION
+    );
+    if (!confirmed) {
+      return {
+        action: 'reserve',
+        cancelled: true,
+        item: null,
+        training_cluster_id: clusterId
+      };
+    }
+
     let reserved: TirReservedIpApiItem;
     try {
       reserved = await client.reserveTrainingClusterIp(clusterId);
@@ -148,6 +162,7 @@ export class TirReservedIpService {
 
     return {
       action: 'reserve',
+      cancelled: false,
       item: toTirReservedIpItem(reserved),
       training_cluster_id: clusterId
     };
@@ -234,7 +249,7 @@ function explainCreateRefusal(error: unknown, location: string): unknown {
     });
   }
   if (
-    error.httpStatus === 412 &&
+    (error.httpStatus === 400 || error.httpStatus === 412) &&
     /insufficient credit|credit balance/i.test(apiText)
   ) {
     return rebuild(error, {
@@ -257,11 +272,26 @@ function explainReserveRefusal(
   clusterId: number,
   location: string
 ): unknown {
-  if (!(error instanceof AppError) || error.httpStatus !== 404) {
-    return explainCreateRefusal(error, location);
+  if (!(error instanceof AppError)) {
+    return error;
   }
 
   const apiText = typeof error.apiErrors === 'string' ? error.apiErrors : '';
+  // The backend reserved the IP, then failed to attach it. The IP stays
+  // billed, so name that before the generic create refusals.
+  if (/ip reserved successfully.*ip attach failed/i.test(apiText)) {
+    return rebuild(error, {
+      code: 'TIR_WRITE_UNCERTAIN',
+      message:
+        'The IP was reserved and is billed monthly, but was not attached.',
+      suggestion: `Check \`${formatTirCommand('reserved-ip list')}\`; attach or delete it.`
+    });
+  }
+
+  if (error.httpStatus !== 404) {
+    return explainCreateRefusal(error, location);
+  }
+
   return /public ip/i.test(apiText)
     ? rebuild(error, {
         code: 'TIR_RESERVED_IP_NO_PUBLIC_IP',

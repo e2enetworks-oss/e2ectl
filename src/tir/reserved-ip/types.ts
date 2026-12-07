@@ -74,12 +74,15 @@ export interface TirReservedIpDeleteCommandResult {
 }
 
 export interface TirReservedIpReserveOptions extends TirReservedIpContextOptions {
+  force?: boolean;
   trainingClusterId?: string;
 }
 
 export interface TirReservedIpReserveCommandResult {
   action: 'reserve';
-  item: TirReservedIpItem;
+  // True when the charge question was declined; then item is null.
+  cancelled: boolean;
+  item: TirReservedIpItem | null;
   training_cluster_id: number;
 }
 

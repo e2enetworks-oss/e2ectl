@@ -340,6 +340,42 @@ describe('TirReservedIpApiClient', () => {
 });
 
 describe('tir reserved-ip reserve', () => {
+  it('asks about the monthly charge and reserves nothing when declined', async () => {
+    const client = fakeClient();
+    const confirm = vi.fn(() => Promise.resolve(false));
+    const output = await run(
+      client,
+      ['tir', 'reserved-ip', 'reserve', '--training-cluster-id', '501'],
+      { confirm, isInteractive: true }
+    );
+
+    expect(confirm).toHaveBeenCalledWith(
+      'Reserving an IP charges one month now and is billed monthly until it is released; the charge is not refunded. Continue?'
+    );
+    expect(output).toBe('Reservation cancelled.\n');
+    expect(client.reserveTrainingClusterIp).not.toHaveBeenCalled();
+  });
+
+  it('needs --force under --json and reserves nothing', async () => {
+    const client = fakeClient();
+
+    await expect(
+      run(
+        client,
+        [
+          '--json',
+          'tir',
+          'reserved-ip',
+          'reserve',
+          '--training-cluster-id',
+          '501'
+        ],
+        { isInteractive: true }
+      )
+    ).rejects.toMatchObject({ code: 'CONFIRMATION_REQUIRED', exitCode: 2 });
+    expect(client.reserveTrainingClusterIp).not.toHaveBeenCalled();
+  });
+
   it('keeps a training cluster address and prints the reserved IP item', async () => {
     const client = fakeClient();
     const output = await run(client, [
@@ -348,12 +384,14 @@ describe('tir reserved-ip reserve', () => {
       'reserved-ip',
       'reserve',
       '--training-cluster-id',
-      '501'
+      '501',
+      '--force'
     ]);
 
     expect(client.reserveTrainingClusterIp).toHaveBeenCalledWith(501);
     expect(JSON.parse(output)).toEqual({
       action: 'reserve',
+      cancelled: false,
       item: {
         attached_to: { id: 501, name: 'llm-train-a', type: 'training-cluster' },
         created_at: '2026-12-02T10:00:00Z',
@@ -395,6 +433,12 @@ describe('tir reserved-ip reserve', () => {
       'You have reached the maximum limit for reserving IPs.',
       'TIR_RESERVED_IP_LIMIT',
       'You have reached the reserved IP limit in Delhi.'
+    ],
+    [
+      400,
+      'Insufficient Credits! Please buy additional 500 credits.',
+      'TIR_INSUFFICIENT_CREDIT',
+      'TIR API request failed: Insufficient Credits! Please buy additional 500 credits.'
     ]
   ])('explains a %i "%s"', async (status, text, code, message) => {
     const client = fakeClient({
@@ -406,8 +450,34 @@ describe('tir reserved-ip reserve', () => {
         'reserved-ip',
         'reserve',
         '--training-cluster-id',
-        '501'
+        '501',
+        '--force'
       ])
     ).rejects.toMatchObject({ code, exitCode: 1, message });
+  });
+
+  it('says a reserved-but-unattached IP is billed and how to find it', async () => {
+    const client = fakeClient({
+      reserveTrainingClusterIp: () =>
+        Promise.reject(
+          apiError(400, 'IP Reserved successfully | IP Attach failed')
+        )
+    });
+    const error = await run(client, [
+      'tir',
+      'reserved-ip',
+      'reserve',
+      '--training-cluster-id',
+      '501',
+      '--force'
+    ]).catch((e: unknown) => e);
+
+    expect(error).toMatchObject({
+      code: 'TIR_WRITE_UNCERTAIN',
+      exitCode: 1,
+      message:
+        'The IP was reserved and is billed monthly, but was not attached.',
+      suggestion: expect.stringContaining('reserved-ip list')
+    });
   });
 });

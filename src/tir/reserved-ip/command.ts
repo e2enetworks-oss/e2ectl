@@ -91,12 +91,13 @@ export function buildTirReservedIpCommand(runtime: CliRuntime): Command {
     command
       .command('reserve')
       .description(
-        'Keep the public IP a resource has now as a reserved IP. Counts toward your reserved-IP limit and is billed monthly.'
+        'Keep the public IP a resource has now as a reserved IP. Charges one month now and is billed monthly while reserved. Asks first.'
       )
       .option(
         '--training-cluster-id <id>',
         "Keep the training cluster's login address."
       )
+      .option('--force', 'Skip the confirmation prompt.')
   ).action(
     async (options: TirReservedIpReserveOptions, commandInstance: Command) => {
       write(await service.reserve(options), commandInstance);
