@@ -200,9 +200,11 @@ export async function convertToCommitted(
     billing.committedPlanId ?? 0,
     billing.postCommitBehavior
   );
-  // A stopped instance is started on the committed plan.
-  const stopped = toTirStatus(task.raw.status) === 'stopped';
-  const question = `${stopped ? `Instance ${id} is stopped; converting it also starts it. ` : ''}${chargeQuestion(plan, choice)}`;
+  // The API does a plain convert only when the instance is not stopped,
+  // stopping or failed; otherwise the plan update also starts it.
+  const status = toTirStatus(task.raw.status);
+  const startsAfter = ['stopped', 'terminating', 'error'].includes(status);
+  const question = `${startsAfter ? `Instance ${id} is ${status}; converting it also starts it. ` : ''}${chargeQuestion(plan, choice)}`;
   if (!(await task.confirm(force, question))) {
     return cancelled(task, 'update', 'billing');
   }
@@ -210,7 +212,7 @@ export async function convertToCommitted(
   await write(task, () =>
     task.client.updatePlan(id, committedPlanRequest(choice))
   );
-  const waits = stopped && task.timeoutMs !== undefined;
+  const waits = startsAfter && task.timeoutMs !== undefined;
   return {
     ...updateResult(
       task,
