@@ -177,6 +177,43 @@ describe('tir kubernetes kubeconfig update', () => {
     }
   });
 
+  it('reports the previous context and nothing added when the update is cancelled', async () => {
+    const dir = await tempDirectory();
+    try {
+      const target = path.join(dir, 'config');
+      const first = await createHarness();
+      await first.run(['kubeconfig', 'update', '103', '--kubeconfig', target]);
+      const before = await readFile(target, 'utf8');
+      await writeFile(
+        target,
+        before.replace('https://203.0.113.10:6443', 'https://198.51.100.9:6443')
+      );
+      const foreign = await readFile(target, 'utf8');
+
+      const harness = await createHarness({ interactive: true });
+      harness.confirm.mockResolvedValue(false);
+
+      const result = await harness.service.kubeconfigUpdate('103', {
+        kubeconfig: target
+      });
+
+      expect(result).toMatchObject({
+        action: 'kubeconfig-update',
+        cancelled: true,
+        current_context: 'tir-prod-103',
+        entries: {
+          cluster: 'unchanged',
+          context: 'unchanged',
+          user: 'unchanged'
+        },
+        previous_context: 'tir-prod-103'
+      });
+      expect(await readFile(target, 'utf8')).toBe(foreign);
+    } finally {
+      await rm(dir, { force: true, recursive: true });
+    }
+  });
+
   it('replaces a foreign entry with --force', async () => {
     const dir = await tempDirectory();
     try {

@@ -421,11 +421,11 @@ export class TirKubernetesService {
               cancelled: true,
               cluster_id: id,
               context: source.currentContext,
-              current_context: plan.currentContext,
+              current_context: plan.previousContext,
               entries: {
-                cluster: plan.clusters,
-                context: plan.contexts,
-                user: plan.users
+                cluster: 'unchanged',
+                context: 'unchanged',
+                user: 'unchanged'
               },
               path: target,
               previous_context: plan.previousContext
@@ -1825,6 +1825,16 @@ function requireSkuId(plan: HourlyPlanChoice): number {
   return plan.item.sku_id;
 }
 
+function isPricedPool(pool: {
+  choice: CommittedChoice;
+  nodes: number;
+}): pool is {
+  choice: CommittedChoice & { days: number; price: number };
+  nodes: number;
+} {
+  return pool.choice.price !== null && pool.choice.days !== null;
+}
+
 function chargeBody(
   pools: { choice: CommittedChoice | undefined; nodes: number }[]
 ): string | undefined {
@@ -1836,41 +1846,45 @@ function chargeBody(
     return undefined;
   }
 
-  const first = charged[0]!.choice;
-  if (
-    first.price === null ||
-    first.days === null ||
-    charged.some((pool) => pool.choice.price === null)
-  ) {
+  if (charged.some((pool) => !isPricedPool(pool))) {
     return `This charges the committed plan${charged.length > 1 ? 's' : ''} now and is not refunded.`;
   }
+  const priced = charged.filter(isPricedPool);
+  const first = priced[0]!.choice;
 
   // Pools on different terms or currencies cannot share one summed line.
-  const sameTerms = charged.every(
+  const sameTerms = priced.every(
     (pool) =>
       pool.choice.currency === first.currency && pool.choice.days === first.days
   );
   if (!sameTerms) {
-    return charged
-      .map((pool) => upfrontChargeLine(pool.choice, pool.nodes))
+    return priced
+      .map((pool) =>
+        formatUpfrontChargeQuestion(
+          {
+            currency: pool.choice.currency,
+            days: pool.choice.days,
+            nodes: pool.nodes,
+            price: pool.choice.price * pool.nodes
+          },
+          { question: false }
+        )
+      )
       .join(' ');
   }
 
-  const total = charged.reduce(
-    (sum, pool) => sum + (pool.choice.price ?? 0) * pool.nodes,
+  const total = priced.reduce(
+    (sum, pool) => sum + pool.choice.price * pool.nodes,
     0
   );
-  return formatUpfrontChargeQuestion({
-    currency: first.currency,
-    days: first.days,
-    price: total
-  }).replace(/ Continue\?$/, '');
-}
-
-function upfrontChargeLine(choice: CommittedChoice, nodes: number): string {
-  const rounded = Math.round((choice.price ?? 0) * nodes * 100) / 100;
-  const amount = `${rounded} ${choice.currency ?? ''}`.trim();
-  return `This charges ${amount} for ${choice.days ?? '-'} days now for ${nodes} node${nodes === 1 ? '' : 's'} and is not refunded.`;
+  return formatUpfrontChargeQuestion(
+    {
+      currency: first.currency,
+      days: first.days,
+      price: total
+    },
+    { question: false }
+  );
 }
 
 function chargeQuestion(
