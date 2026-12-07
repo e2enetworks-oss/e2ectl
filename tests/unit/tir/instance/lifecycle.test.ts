@@ -82,6 +82,21 @@ describe('tir instance list and get', () => {
 });
 
 describe('tir instance start, stop and restart', () => {
+  it.each(['start', 'stop', 'restart'])(
+    'refuses %s while the instance is saving an image, with no write',
+    async (verb) => {
+      const harness = await createHarness({
+        notebooks: { getNotebook: readsOf({ status: 'Saving Image' }) }
+      });
+
+      await expect(harness.run([verb, '4821'])).rejects.toMatchObject({
+        code: 'TIR_INSTANCE_SAVING_IMAGE',
+        exitCode: 1
+      });
+      expect(harness.notebooks.runAction).not.toHaveBeenCalled();
+    }
+  );
+
   it.each(['ready', 'waiting'])(
     'leaves a %s instance alone on start',
     async (status) => {

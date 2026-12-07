@@ -111,6 +111,7 @@ export async function rename(
   if (name === task.raw.name) {
     return updateResult(task, 'name', false, toTirNotebookItem(task.raw));
   }
+  assertNotSavingImage(task.raw, task.ref.id);
   // A rename does not check the name, so check it here, across instances
   // and VMs as create does.
   const taken = (await task.client.listNotebooks()).some(
@@ -140,6 +141,7 @@ export async function changeAddOns(
   if (current.join(',') === addOns.join(',')) {
     return updateResult(task, 'add_ons', false, toTirNotebookItem(task.raw));
   }
+  assertNotSavingImage(task.raw, task.ref.id);
   // add_ons is always sent: [] clears the set.
   await write(task, () =>
     task.client.runAction(task.ref.id, 'add_ons_update', { add_ons: addOns })

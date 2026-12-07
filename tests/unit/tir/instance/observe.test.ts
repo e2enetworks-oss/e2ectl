@@ -320,6 +320,20 @@ describe('tir instance saved-image', () => {
     }
   );
 
+  it('refuses to restore while the instance is saving an image, with no write', async () => {
+    const harness = await createHarness({
+      notebooks: { getNotebook: readsOf({ status: 'Saving Image' }) }
+    });
+
+    await expect(
+      harness.run(['saved-image', 'restore', '4821', '55', '--force'])
+    ).rejects.toMatchObject({
+      code: 'TIR_INSTANCE_SAVING_IMAGE',
+      exitCode: 1
+    });
+    expect(harness.notebooks.restoreSavedImage).not.toHaveBeenCalled();
+  });
+
   it('asks before a restore restarts a running instance', async () => {
     const harness = await createHarness();
     harness.notebooks.listSavedImages.mockResolvedValue([SAVED]);
