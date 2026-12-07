@@ -254,16 +254,22 @@ describe('tir instance security groups', () => {
   it('detaches one call per group and reports done ids', async () => {
     const harness = await createHarness();
 
-    await harness.run([
-      'security-group',
-      'detach',
-      '4821',
-      '--security-group-id',
-      '11442',
-      '--security-group-id',
-      '11443',
-      '--force'
-    ]);
+    expect(
+      await harness.run([
+        'security-group',
+        'detach',
+        '4821',
+        '--security-group-id',
+        '11442',
+        '--security-group-id',
+        '11443',
+        '--force'
+      ])
+    ).toMatchObject({
+      action: 'security-group-detach',
+      cancelled: false,
+      done_ids: [11442, 11443]
+    });
 
     expect(harness.notebooks.detachSecurityGroup).toHaveBeenNthCalledWith(
       1,
@@ -275,6 +281,52 @@ describe('tir instance security groups', () => {
       4821,
       11443
     );
+  });
+
+  it('prints the side noun when a group detach succeeds', async () => {
+    const harness = await createHarness();
+
+    expect(
+      await harness.run(
+        [
+          'security-group',
+          'detach',
+          '4821',
+          '--security-group-id',
+          '11442',
+          '--force'
+        ],
+        { json: false }
+      )
+    ).toBe('Detached security group 11442 from instance 4821.\n');
+  });
+
+  it('explains the last security group refusal', async () => {
+    const harness = await createHarness({
+      notebooks: {
+        detachSecurityGroup: vi.fn(() =>
+          Promise.reject(
+            new AppError(
+              'TIR API request failed: At least one security group must remain attached while SSH is enabled.',
+              { code: 'API_REQUEST_FAILED', httpStatus: 400 }
+            )
+          )
+        )
+      }
+    });
+
+    await expect(
+      harness.run([
+        'security-group',
+        'detach',
+        '4821',
+        '--security-group-id',
+        '11442',
+        '--force'
+      ])
+    ).rejects.toMatchObject({
+      suggestion: 'Attach another security group first, or remove the SSH keys.'
+    });
   });
 });
 
