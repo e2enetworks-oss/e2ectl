@@ -252,11 +252,17 @@ function buildSshKeyCreateRequest(
 
 function normalizeLoadedPublicKey(content: string): string {
   const normalized = content.trim();
+  // A UTF-16 file read as text carries a byte-order mark and a NUL between
+  // every character. Strip both before looking for private-key markers so an
+  // encoded private key is rejected like a UTF-8 one.
+  const checkedContent = normalized
+    .replace(/^\uFEFF/, '')
+    .replaceAll('\u0000', '');
   // Never echo the content: it may be a private key.
   if (
-    normalized.includes('PRIVATE KEY') ||
-    normalized.startsWith('-----BEGIN') ||
-    normalized.includes('PuTTY-User-Key-File')
+    checkedContent.includes('PRIVATE KEY') ||
+    checkedContent.startsWith('-----BEGIN') ||
+    checkedContent.includes('PuTTY-User-Key-File')
   ) {
     throw new CliError(
       'This is not an OpenSSH public key; it looks like a private key or a PEM block. Only the public key can be saved.',

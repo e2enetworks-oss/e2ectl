@@ -75,6 +75,26 @@ function createServiceFixture(options?: {
   };
 }
 
+// The CLI reads key files and stdin as UTF-8, so a UTF-16 file arrives as
+// replacement characters, NUL interspersed characters, and its byte-order mark.
+function utf16KeyAsRead(content: string, endianness: 'le' | 'be'): string {
+  const bytes: number[] = endianness === 'le' ? [0xff, 0xfe] : [0xfe, 0xff];
+
+  for (let index = 0; index < content.length; index += 1) {
+    const code = content.charCodeAt(index);
+    const high = (code >> 8) & 0xff;
+    const low = code & 0xff;
+
+    if (endianness === 'le') {
+      bytes.push(low, high);
+    } else {
+      bytes.push(high, low);
+    }
+  }
+
+  return new TextDecoder('utf-8').decode(Uint8Array.from(bytes));
+}
+
 describe('SshKeyService', () => {
   it('reads SSH public keys from files and normalizes the created result', async () => {
     const { createSshKey, readPublicKeyFile, receivedCredentials, service } =
@@ -211,10 +231,18 @@ describe('SshKeyService', () => {
     });
   });
 
+  const openSshPrivateKey =
+    '-----BEGIN OPENSSH PRIVATE KEY-----\nb3BlbnNzaC1rZXktdjEAAAAABG5vbmUSECRETBODY\n-----END OPENSSH PRIVATE KEY-----\n';
+
   const refusedKeys: Array<[string, string]> = [
+    ['an OpenSSH private key', openSshPrivateKey],
     [
-      'an OpenSSH private key',
-      '-----BEGIN OPENSSH PRIVATE KEY-----\nb3BlbnNzaC1rZXktdjEAAAAABG5vbmUSECRETBODY\n-----END OPENSSH PRIVATE KEY-----\n'
+      'an OpenSSH private key encoded as UTF-16LE with a BOM',
+      utf16KeyAsRead(openSshPrivateKey, 'le')
+    ],
+    [
+      'an OpenSSH private key encoded as UTF-16BE with a BOM',
+      utf16KeyAsRead(openSshPrivateKey, 'be')
     ],
     [
       'a PEM private key',
