@@ -350,10 +350,15 @@ function normalizeName(value: string): string {
 // PEM block) is refused before anything is read or sent, and its text is
 // never echoed. An RFC 4716 public key starts with four dashes, not five.
 function normalizePublicKey(content: string): string {
+  // A UTF-16 file read as UTF-8 has a NUL after every character; strip the
+  // leading BOM and the NULs before looking for a private key.
+  const checkedContent = content
+    .replace(/^\uFEFF/, '')
+    .replaceAll('\u0000', '');
   if (
-    content.includes('PRIVATE KEY') ||
-    content.includes('PuTTY-User-Key-File') ||
-    content.trimStart().startsWith('-----BEGIN')
+    checkedContent.includes('PRIVATE KEY') ||
+    checkedContent.includes('PuTTY-User-Key-File') ||
+    checkedContent.trimStart().startsWith('-----BEGIN')
   ) {
     throw new CliError(
       'The key text is a private key or a PEM block, not an SSH public key.',

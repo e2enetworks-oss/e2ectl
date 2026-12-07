@@ -293,6 +293,15 @@ describe('TirSshKeyService.create', () => {
 
   const REFUSED =
     'The key text is a private key or a PEM block, not an SSH public key.';
+  const PRIVATE_KEY =
+    '-----BEGIN OPENSSH PRIVATE KEY-----\nSECRETBODYexample\n-----END OPENSSH PRIVATE KEY-----\n';
+  const utf16 = (text: string, order: 'le' | 'be'): string =>
+    `\uFEFF${text
+      .split('')
+      .map((character) =>
+        order === 'le' ? `${character}\u0000` : `\u0000${character}`
+      )
+      .join('')}`;
 
   it.each([
     [
@@ -329,6 +338,16 @@ describe('TirSshKeyService.create', () => {
       'a certificate',
       '-----BEGIN CERTIFICATE-----\nMIIBszCCAVmgAwIBAgexample\n-----END CERTIFICATE-----\n',
       'MIIBszCCAVmgAwIB'
+    ],
+    [
+      'a UTF-16LE private key read as UTF-8',
+      utf16(PRIVATE_KEY, 'le'),
+      'SECRETBODY'
+    ],
+    [
+      'a UTF-16BE private key read as UTF-8',
+      utf16(PRIVATE_KEY, 'be'),
+      'SECRETBODY'
     ]
   ])(
     'refuses %s before reading credentials or calling, and never echoes it',

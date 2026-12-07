@@ -11,6 +11,21 @@ import { runBuiltCli } from '../../helpers/process.js';
 import { createTempHome, type TempHome } from '../../helpers/temp-home.js';
 
 const KEY = 'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIexampletest me@laptop';
+const PRIVATE_KEY =
+  '-----BEGIN OPENSSH PRIVATE KEY-----\nSECRETBODYexample\n-----END OPENSSH PRIVATE KEY-----\n';
+
+function utf16Bytes(text: string, order: 'le' | 'be'): Buffer {
+  const littleEndian = Buffer.from(text, 'utf16le');
+  if (order === 'le') {
+    return Buffer.concat([Buffer.from([0xff, 0xfe]), littleEndian]);
+  }
+
+  const bigEndian = Buffer.alloc(littleEndian.length);
+  for (let index = 0; index < littleEndian.length; index += 2) {
+    bigEndian.writeUInt16BE(littleEndian.readUInt16LE(index), index);
+  }
+  return Buffer.concat([Buffer.from([0xfe, 0xff]), bigEndian]);
+}
 
 function ok(data: unknown, code = 200) {
   return {
@@ -193,6 +208,52 @@ describe('TIR access products against a fake TIR API', () => {
       await stopFixture(fixture);
     }
   });
+
+  it.each(['le', 'be'] as const)(
+    'refuses a UTF-16%s private key from a file and from stdin, with no request',
+    async (order) => {
+      const fixture = await startFixture({}, undefined);
+      const file = path.join(fixture.tempHome.path, 'private.key');
+      await writeFile(file, utf16Bytes(PRIVATE_KEY, order));
+
+      try {
+        const results = [];
+        for (const source of ['file', 'stdin']) {
+          results.push(
+            await runBuiltCli(
+              [
+                '--json',
+                'tir',
+                'ssh-key',
+                'create',
+                '--name',
+                'laptop',
+                '--public-key-file',
+                source === 'file' ? file : '-'
+              ],
+              {
+                env: fixture.env,
+                ...(source === 'stdin'
+                  ? { stdin: utf16Bytes(PRIVATE_KEY, order) }
+                  : {})
+              }
+            )
+          );
+        }
+
+        for (const result of results) {
+          expect(result.exitCode).toBe(2);
+          expect(JSON.parse(result.stderr)).toMatchObject({
+            error: { code: 'USAGE' }
+          });
+          expect(result.stdout + result.stderr).not.toContain('SECRETBODY');
+        }
+        expect(fixture.server.requests).toHaveLength(0);
+      } finally {
+        await stopFixture(fixture);
+      }
+    }
+  );
 
   it('creates a security group from a rules file on stdin', async () => {
     const fixture = await startFixture({
