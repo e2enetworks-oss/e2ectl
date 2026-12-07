@@ -18,6 +18,13 @@ import {
   type OutputWriter
 } from './runtime.js';
 
+// TIR list commands that moved under `tir instance` in 0.8, so typing the
+// old form names the new one. Only the suggestion changes; there is no alias.
+const MOVED_TIR_SUBCOMMANDS: Record<string, string[] | undefined> = {
+  image: ['instance', 'image'],
+  plan: ['instance', 'plan']
+};
+
 async function main(): Promise<void> {
   // A reader that stops early (| head, | grep -q) closes the pipe; that is
   // a normal end, not a crash.
@@ -244,13 +251,6 @@ function unknownCommandError(
     suggestion
   });
 }
-
-// TIR list commands that moved under `tir instance` in 0.8, so typing the
-// old form names the new one. Only the suggestion changes; there is no alias.
-const MOVED_TIR_SUBCOMMANDS: Record<string, string[] | undefined> = {
-  image: ['instance', 'image'],
-  plan: ['instance', 'plan']
-};
 
 function findMovedTirSubcommand(
   group: Command,
