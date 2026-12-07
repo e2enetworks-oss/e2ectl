@@ -498,6 +498,53 @@ describe('tir alert', () => {
     });
   });
 
+  it('sends a condition equal to the stored one when the metric changes', async () => {
+    const stored = {
+      ...ALERT_ROW,
+      metric_type_key: 'gpu_power',
+      metric_type_unit: 'W',
+      operator_key: '>',
+      threshold_value: 300
+    };
+    const update = ['tir', 'alert', 'update', '14', '--metric', 'cpu'];
+    const refused = fakeClient({ getAlert: () => Promise.resolve(stored) });
+    await expect(
+      run(refused, [...update, '--operator', '>', '--threshold', '300'])
+    ).rejects.toMatchObject({ code: 'USAGE', exitCode: 2 });
+    expect(refused.updateAlert).not.toHaveBeenCalled();
+
+    const updateAlert = vi.fn(() =>
+      Promise.resolve({ ...ALERT_ROW, metric_type_key: 'cpu' })
+    );
+    await run(
+      fakeClient({ getAlert: () => Promise.resolve(stored), updateAlert }),
+      [...update, '--operator', '>', '--threshold', '80']
+    );
+
+    expect(updateAlert).toHaveBeenCalledWith(14, {
+      metric_type: 'cpu',
+      operator: '>',
+      threshold_value: 80
+    });
+  });
+
+  it('changes to a fixed-condition metric without a condition', async () => {
+    const training = {
+      ...ALERT_ROW,
+      metric_type_key: 'cpu',
+      resource_type_key: 'distributed_job_v2'
+    };
+    const updateAlert = vi.fn(() =>
+      Promise.resolve({ ...training, metric_type_key: 'xid_error' })
+    );
+    await run(
+      fakeClient({ getAlert: () => Promise.resolve(training), updateAlert }),
+      ['tir', 'alert', 'update', '14', '--metric', 'xid_error']
+    );
+
+    expect(updateAlert).toHaveBeenCalledWith(14, { metric_type: 'xid_error' });
+  });
+
   it('refuses an update with no flags', async () => {
     await expect(
       run(fakeClient(), ['tir', 'alert', 'update', '14'])

@@ -138,7 +138,7 @@ export function buildTirAlertCommand(runtime: CliRuntime): Command {
       .option('--name <name>', 'New rule name.')
       .option(
         '--metric <metric>',
-        'New metric, for the same kind of resource. Changing the metric needs --operator and --threshold.'
+        'New metric, for the same kind of resource. Changing to a metric other than xid_error or slurm_nodes_down needs --operator and --threshold.'
       )
       .addOption(
         new Option('--operator <operator>', 'New comparison.').choices(

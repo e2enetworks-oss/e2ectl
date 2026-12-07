@@ -501,12 +501,15 @@ function buildAlertUpdate(
     severity: ifGiven(options.severity, toApiSeverity),
     threshold_value: condition.threshold
   };
+  // A new metric always carries its condition, so the API never keeps a
+  // stored value that changed after the read.
+  const keepCondition = wanted.metric_type !== undefined;
   const now: Record<string, unknown> = {
     evaluate_for: current.duration,
     name: current.name,
-    operator: current.operator,
+    operator: keepCondition ? undefined : current.operator,
     severity: toApiSeverity(current.severity),
-    threshold_value: current.threshold
+    threshold_value: keepCondition ? undefined : current.threshold
   };
 
   return Object.fromEntries(
