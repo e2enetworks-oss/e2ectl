@@ -243,20 +243,24 @@ export function toTirStatus(value: string): string {
 
 // The question every TIR command asks before an upfront, non-refundable
 // committed charge.
-export function formatUpfrontChargeQuestion(charge: {
-  currency: string | null;
-  days: number;
-  // The total covers this many nodes; say so, since prices are per node.
-  nodes?: number;
-  price: number;
-}): string {
+export function formatUpfrontChargeQuestion(
+  charge: {
+    currency: string | null;
+    days: number;
+    // The total covers this many nodes; say so, since prices are per node.
+    nodes?: number;
+    price: number;
+  },
+  options: { question?: boolean } = {}
+): string {
   const rounded = Math.round(charge.price * 100) / 100;
   const amount = `${rounded} ${charge.currency ?? ''}`.trim();
   const nodes =
     charge.nodes === undefined
       ? ''
       : ` for ${charge.nodes} node${charge.nodes === 1 ? '' : 's'}`;
-  return `This charges ${amount} for ${charge.days} days now${nodes} and is not refunded. Continue?`;
+  const body = `This charges ${amount} for ${charge.days} days now${nodes} and is not refunded.`;
+  return options.question === false ? body : `${body} Continue?`;
 }
 
 export interface TirWaitTimeoutInput {

@@ -2,7 +2,10 @@
 import { createProgram } from '../../../../src/app/program.js';
 import type { CliRuntime } from '../../../../src/app/runtime.js';
 import { ConfigStore } from '../../../../src/config/store.js';
-import type { TirKubernetesClient } from '../../../../src/tir/kubernetes/index.js';
+import {
+  TirKubernetesService,
+  type TirKubernetesClient
+} from '../../../../src/tir/kubernetes/index.js';
 import type {
   TirKubernetesApiCluster,
   TirKubernetesApiAutoscaling,
@@ -392,6 +395,7 @@ export interface Harness {
   plans: { listPlans: ReturnType<typeof vi.fn> };
   reservedIps: { listReservedIps: ReturnType<typeof vi.fn> };
   run(args: string[], options?: { json?: boolean }): Promise<unknown>;
+  service: TirKubernetesService;
   stderr: MemoryWriter;
   stdout: MemoryWriter;
   vpc: { getVpc: ReturnType<typeof vi.fn> };
@@ -480,6 +484,7 @@ export async function createHarness(
 
   return {
     ...harness,
+    service: new TirKubernetesService(runtime),
     run: async (args, runOptions = {}) => {
       harness.stdout.buffer = '';
       await createProgram(runtime).parseAsync([

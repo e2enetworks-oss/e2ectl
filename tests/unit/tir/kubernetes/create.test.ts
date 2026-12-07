@@ -1,5 +1,5 @@
 import { AppError } from '../../../../src/core/errors.js';
-import { VPC, createHarness, failureOf } from './harness.js';
+import { PLANS, VPC, createHarness, failureOf } from './harness.js';
 
 const BASE = [
   'create',
@@ -89,6 +89,48 @@ describe('tir kubernetes create', () => {
       next_sku_item_price_id: 1565,
       sku_item_price_id: 2699
     });
+  });
+
+  it('asks one Continue? across mixed committed terms without a missing term', async () => {
+    const plans = structuredClone(PLANS);
+    const cpu = plans.CPU;
+    if (!Array.isArray(cpu)) {
+      throw new Error('the CPU plans fixture must be a list');
+    }
+    cpu[0]!.plans!.push({
+      committed_days: 60,
+      currency: 'INR',
+      sku_item_price_id: 2700,
+      sku_type: 'committed',
+      unit_price: 6000
+    });
+    const harness = await createHarness({ interactive: true, plans });
+    harness.confirm.mockResolvedValue(true);
+
+    await harness.run(
+      [
+        ...BASE,
+        '--control-plane-billing-type',
+        'committed',
+        '--control-plane-committed-plan-id',
+        '2699',
+        '--node-pool-billing-type',
+        'committed',
+        '--node-pool-committed-plan-id',
+        '2700'
+      ],
+      { json: false }
+    );
+
+    const question = harness.confirm.mock.calls[0]?.[0] as string;
+    expect(question).toContain(
+      'This charges 9000 INR for 30 days now for 3 nodes and is not refunded.'
+    );
+    expect(question).toContain(
+      'This charges 18000 INR for 60 days now for 3 nodes and is not refunded.'
+    );
+    expect(question).not.toContain('for - days');
+    expect(question.match(/Continue\?/g)).toHaveLength(1);
   });
 
   it('sends auto-renew as the committed plan itself', async () => {
