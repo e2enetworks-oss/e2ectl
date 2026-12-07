@@ -662,6 +662,33 @@ describe('tir dataset update, delete and credential get', () => {
   });
 });
 
+describe('tir dataset on a PFS row', () => {
+  it.each([
+    [['get', '33']],
+    [['delete', '33', '--force']],
+    [['update', '33', '--size', '200']],
+    [['credential', 'get', '33']]
+  ])('refuses %j and sends no write', async (args) => {
+    const mocks = datasetMocks();
+    mocks.getDataset.mockResolvedValue({
+      id: 33,
+      name: 'fast',
+      storage_type: 'pfs'
+    });
+
+    await expect(run(['tir', 'dataset', ...args], mocks)).rejects.toMatchObject(
+      {
+        code: 'TIR_NOT_FOUND',
+        exitCode: 1,
+        message: 'Dataset 33 is a PFS.',
+        suggestion: 'Use `e2ectl tir pfs get 33`.'
+      }
+    );
+    expect(mocks.deleteDataset).not.toHaveBeenCalled();
+    expect(mocks.resizeDataset).not.toHaveBeenCalled();
+  });
+});
+
 describe('TirDatasetApiClient', () => {
   it('checks a bucket name in the query and resizes with a pvc body', async () => {
     const { calls, transport } = createStubTransport({ is_available: true });

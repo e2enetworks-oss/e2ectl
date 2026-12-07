@@ -336,15 +336,27 @@ export async function getTirDatasetName(
   return (await readDataset(client, id)).name;
 }
 
+// PFS rows share the dataset routes but belong to tir pfs.
 async function readDataset(
   client: TirDatasetClient,
   id: number
 ): Promise<TirDatasetApiItem> {
+  let dataset: TirDatasetApiItem;
   try {
-    return await client.getDataset(id);
+    dataset = await client.getDataset(id);
   } catch (error: unknown) {
     throw rewriteDatasetError(error, { id });
   }
+
+  if (dataset.storage_type === 'pfs') {
+    throw new CliError(`Dataset ${id} is a PFS.`, {
+      code: 'TIR_NOT_FOUND',
+      exitCode: EXIT_CODES.general,
+      suggestion: `Use \`${formatTirCommand(`pfs get ${id}`)}\`.`
+    });
+  }
+
+  return dataset;
 }
 
 function assertDatasetId(value: string): number {
