@@ -37,6 +37,7 @@ The guides are split into two paths:
 - [TIR](./tir.md)
 - [TIR instances](./tir-instances.md)
 - [TIR VMs](./tir-vm.md)
+- [TIR Kubernetes](./tir-kubernetes.md)
 - [TIR storage](./tir-storage.md)
 - [TIR registry](./tir-registry.md)
 - [TIR access](./tir-access.md)
