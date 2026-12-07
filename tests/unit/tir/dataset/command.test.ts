@@ -632,6 +632,21 @@ describe('tir dataset update, delete and credential get', () => {
     );
   });
 
+  it('fails for good, exit 1, when E2E returns no upload key', async () => {
+    const mocks = datasetMocks();
+    mocks.getDataset.mockResolvedValueOnce({ ...EOS, access_key: null });
+
+    await expect(
+      run(['tir', 'dataset', 'credential', 'get', '31'], mocks)
+    ).rejects.toMatchObject({
+      code: 'TIR_DATASET_KEY_UNREADABLE',
+      exitCode: 1,
+      suggestion: expect.stringContaining(
+        'a dataset that is still pending has no key yet'
+      ) as unknown
+    });
+  });
+
   it('has no upload key for a disk', async () => {
     const mocks = datasetMocks();
     mocks.getDataset.mockResolvedValueOnce(DISK);

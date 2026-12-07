@@ -243,9 +243,8 @@ export class TirDatasetService {
         `E2E did not return the upload key for dataset ${id}.`,
         {
           code: 'TIR_DATASET_KEY_UNREADABLE',
-          exitCode: EXIT_CODES.network,
-          suggestion:
-            'Try again in a minute; if it keeps failing, contact support.'
+          exitCode: EXIT_CODES.general,
+          suggestion: `Check \`${formatTirCommand(`dataset get ${id}`)}\`; a dataset that is still pending has no key yet. If its status is ok, contact support.`
         }
       );
     }

@@ -240,6 +240,22 @@ describe('tir registry', () => {
     });
   });
 
+  it('fails for good when the registry has no host', async () => {
+    const mocks = registryMocks();
+    mocks.getRegistry.mockResolvedValueOnce({
+      ...REGISTRY,
+      registry_endpoint: ''
+    });
+
+    await expect(
+      run(['tir', 'registry', 'credential', 'get', '12'], mocks)
+    ).rejects.toMatchObject({
+      code: 'API_REQUEST_FAILED',
+      exitCode: 1,
+      message: 'E2E did not return the host for registry 12.'
+    });
+  });
+
   it('reads every repository page until total_count', async () => {
     const mocks = registryMocks();
     const page = (count: number, offset: number) =>

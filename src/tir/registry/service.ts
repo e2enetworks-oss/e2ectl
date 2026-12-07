@@ -149,6 +149,16 @@ export class TirRegistryService {
     const id = assertRegistryId(registryId);
     const context = await this.createContext(options);
     const registry = toRegistryItem(await readRegistry(context, id));
+    // The host is a required field, so a missing one is a bad reply, not a
+    // hiccup worth retrying.
+    if (registry.host === null) {
+      throw new CliError(`E2E did not return the host for registry ${id}.`, {
+        code: 'API_REQUEST_FAILED',
+        exitCode: EXIT_CODES.general,
+        suggestion: 'Contact support.'
+      });
+    }
+
     let secret;
     try {
       secret = await context.client.getSecret(id);
@@ -158,7 +168,7 @@ export class TirRegistryService {
 
     const username = secret.username ?? registry.username ?? '';
     const password = secret.password ?? '';
-    if (password === '' || username === '' || registry.host === null) {
+    if (password === '' || username === '') {
       throw new CliError(
         `E2E did not return the password for registry ${id}.`,
         {
