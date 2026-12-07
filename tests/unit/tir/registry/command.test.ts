@@ -69,7 +69,8 @@ function registryMocks() {
 async function run(
   args: string[],
   mocks = registryMocks(),
-  confirm?: (question: string) => Promise<boolean>
+  confirm?: (question: string) => Promise<boolean>,
+  stderr = new MemoryWriter()
 ): Promise<string> {
   const store = new ConfigStore({
     configPath: createTestConfigPath('tir-registry-command-test')
@@ -85,6 +86,7 @@ async function run(
       confirm: confirm ?? (() => Promise.resolve(false)),
       createTirRegistryClient: () => mocks,
       isInteractive: confirm !== undefined,
+      stderr,
       stdout,
       store
     })
@@ -371,6 +373,30 @@ describe('tir registry', () => {
       '1.4'
     );
     expect(output).toBe('Deleted trainer:1.4 and its image.\n');
+  });
+
+  it('prints the sibling-tag warning on stderr in human mode', async () => {
+    const stderr = new MemoryWriter();
+    const output = await run(
+      [
+        'tir',
+        'registry',
+        'tag',
+        'delete',
+        '12',
+        '--repository',
+        'trainer',
+        '--tag',
+        '1.4',
+        '--force'
+      ],
+      registryMocks(),
+      undefined,
+      stderr
+    );
+
+    expect(output).toBe('Deleted trainer:1.4 and its image.\n');
+    expect(stderr.buffer).toBe('Its other tags go too: latest.\n');
   });
 
   it('records the digest and the sibling tags in the tag-delete result', async () => {

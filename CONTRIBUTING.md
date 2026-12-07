@@ -91,7 +91,7 @@ Every `tir` product uses these instead of its own copy:
 - `afterWrite(id, run)` (`src/tir/api.ts`) wraps everything after a create's POST or an update's PUT has succeeded: the `--wait` and the re-read that fills `item`. Every failure from `run` is rethrown as an `AppError` (anything else becomes `UNEXPECTED_ERROR`, with the original as `cause`) whose `doneIds` hold the written id, added to any ids it already had (`done_ids` in `--json`, `Done: <id>` in human output), with exit 5 turned into 1 and the code and message kept. The command prints no success envelope then, so stdout stays empty. Never set `doneIds` by hand for this.
 - `normalizePositiveId()` / `normalizePositiveIds()` (`src/core/normalize.ts`) for ids; `parseMountFlag()` and `assertUniqueMountPaths()` (`src/tir/mount.ts`) for mounts.
 - `confirmUnlessForced()` with `formatUpfrontChargeQuestion()` before an upfront committed charge.
-- `tirApiText()` gives the API's `errors` as one string to match domain texts; `rebuildError()` gives a failure a new code, message or next step and keeps its exit code. `normalizeMinimumInteger()` (`src/core/normalize.ts`) for sizes.
+- `tirApiText()` gives the API's `errors` as one string to match domain texts; `rebuildError()` gives a failure a new code, message or next step and keeps its exit code unless told otherwise. `normalizeMinimumInteger()` (`src/core/normalize.ts`) for sizes.
 - Storage and registry helpers for compute products, through each product's `index.ts`: `assertPfsLocation()` (`src/tir/pfs`) for every `--pfs-id`; `getTirSfsName()`, `getTirPfsName()`, `getTirDatasetName()` for training mounts; `buildImageRef()` (`src/tir/registry`) for `--registry-image <repo>:<tag>`, pinned by digest.
 
 ## Verification Before Review
