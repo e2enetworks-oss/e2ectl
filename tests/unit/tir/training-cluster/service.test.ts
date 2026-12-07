@@ -162,6 +162,36 @@ describe('training cluster waits', () => {
     );
   });
 
+  it('tolerates two failed status reads and still finishes the wait', async () => {
+    const { AppError } = await import('../../../../src/core/errors.js');
+    const mocks = clientMocks();
+    mocks.getCluster
+      .mockRejectedValueOnce(
+        new AppError('TIR API request timed out.', {
+          code: 'API_TIMEOUT',
+          exitCode: 5
+        })
+      )
+      .mockRejectedValueOnce(
+        new AppError('TIR API request timed out.', {
+          code: 'API_TIMEOUT',
+          exitCode: 5
+        })
+      )
+      .mockResolvedValueOnce(cluster('Running', 2));
+    const { progress, service } = await createService(mocks);
+
+    const result = await service.create(CREATE_OPTIONS);
+
+    expect(result).toMatchObject({
+      items: [{ status: 'running' }],
+      waited: true
+    });
+    expect(
+      progress.filter((line) => line.includes('check failed'))
+    ).toHaveLength(2);
+  });
+
   it('a retryable read failure after a change exits 1 with done_ids', async () => {
     const { AppError } = await import('../../../../src/core/errors.js');
     const mocks = clientMocks();

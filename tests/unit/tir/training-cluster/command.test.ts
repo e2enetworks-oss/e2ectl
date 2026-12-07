@@ -480,7 +480,7 @@ describe('tir training-cluster create', () => {
     await expect(runCli(committed, mocks)).rejects.toMatchObject({
       code: 'CONFIRMATION_REQUIRED',
       details: [
-        'This charges 2000000 INR for 30 days now and is not refunded. Continue?'
+        'This charges 2000000 INR for 30 days now for 2 nodes and is not refunded. Continue?'
       ],
       exitCode: 2,
       message:
@@ -527,12 +527,31 @@ describe('tir training-cluster create', () => {
     const mocks = clientMocks();
     mocks.createCluster.mockRejectedValueOnce(
       apiError(400, {
-        chart_version: ["Add it to that location's chart list in admin"]
+        chart_version: ['That image cannot be used at this location']
       })
     );
     const error = await runCli(CREATE, mocks).catch((e: unknown) => e);
     expect(error).toMatchObject({ code: 'TIR_TRAINING_CLUSTER_UNAVAILABLE' });
     expect((error as Error).message).not.toContain('admin');
+  });
+
+  it('gives the free-credit 403 a training-specific next step', async () => {
+    const mocks = clientMocks();
+    mocks.listPlans.mockRejectedValueOnce(
+      new AppError('TIR API request failed: Forbidden', {
+        apiErrors: 'Exceeded free resource limit of 2',
+        code: 'TIR_FREE_LIMIT',
+        httpStatus: 403
+      })
+    );
+    const error = await runCli(CREATE, mocks).catch((e: unknown) => e);
+
+    expect(error).toMatchObject({
+      code: 'TIR_FREE_LIMIT',
+      message:
+        'Your account is on free credits and has reached its limit of 2 running instances and endpoints.',
+      suggestion: expect.stringMatching(/instances or endpoints/)
+    });
   });
 });
 
@@ -831,6 +850,40 @@ describe('tir training-cluster terminate, resize, restart, update', () => {
     expect(output).toMatchObject({ change: 'billing', changed: true });
   });
 
+  it('takes the IndiaAI rule from the cluster, not upgrade-plans', async () => {
+    const mocks = clientMocks();
+    mocks.getCluster.mockResolvedValue({
+      ...CLUSTER,
+      sku_details: {
+        ...CLUSTER.sku_details,
+        specs: { ...CLUSTER.sku_details!.specs!, variant: 'indiaai' }
+      }
+    });
+    mocks.getUpgradePlans.mockResolvedValue({ ...SKU, variant: 'e2e' });
+
+    await expect(
+      runCli(
+        [
+          ...TC,
+          'update',
+          '501',
+          '--billing-type',
+          'committed',
+          '--committed-plan-id',
+          '9002',
+          '--post-commit-behavior',
+          'auto-renew',
+          '--force'
+        ],
+        mocks
+      )
+    ).rejects.toMatchObject({
+      exitCode: 2,
+      message: expect.stringContaining('cannot renew automatically')
+    });
+    expect(mocks.runAction).not.toHaveBeenCalled();
+  });
+
   it.each([
     [['--committed-plan-id', '9002'], 'returns to hourly billing only'],
     [['--billing-type', 'hourly'], 'returns to hourly billing only'],
@@ -904,22 +957,35 @@ describe('tir training-cluster terminate, resize, restart, update', () => {
     });
   });
 
-  it('rewrites the retired-version reply without the internal text', async () => {
+  it.each([
+    [
+      "Chart 'v1.0' is no longer supported at Delhi",
+      'TIR_TRAINING_CLUSTER_RETIRED_VERSION'
+    ],
+    [
+      "Chart 'v1.0' cannot render against operator CRD generation 'v1beta1' now installed at Delhi, so this cluster cannot be modified.",
+      'TIR_TRAINING_CLUSTER_RETIRED_VERSION'
+    ],
+    [
+      "No active Slurm configuration exists for location 'Delhi'. Create a SlurmLocationConfig row (region, operator version, default chart) in admin.",
+      'TIR_TRAINING_CLUSTER_UNAVAILABLE'
+    ]
+  ])('hides the internal Slurm guard text in "%s"', async (text, code) => {
     const mocks = clientMocks();
-    mocks.runAction.mockRejectedValueOnce(
-      apiError(
-        412,
-        "Chart 'slinky-1.0' is no longer supported at Delhi, see admin"
-      )
-    );
+    mocks.runAction.mockRejectedValueOnce(apiError(412, text));
     const error = await runCli(
       [...TC, 'restart', '501', '--force'],
       mocks
     ).catch((e: unknown) => e);
-    expect(error).toMatchObject({
-      code: 'TIR_TRAINING_CLUSTER_RETIRED_VERSION'
-    });
-    expect((error as Error).message).not.toContain('Chart');
+
+    expect(error).toMatchObject({ code });
+    const failure = error as AppError;
+    const shown = [
+      failure.message,
+      ...failure.details,
+      failure.suggestion ?? ''
+    ].join('\n');
+    expect(shown).not.toMatch(/Chart|operator|SlurmLocationConfig|admin/);
   });
 });
 
@@ -1015,7 +1081,7 @@ describe('tir training-cluster nodes and jobs', () => {
     expect(items[1]).toEqual({
       gpu: { available: 0, total: 8 },
       name: 'e2e_node_1002',
-      slurm_name: 'slinky-1',
+      slurm_name: 'worker-1',
       state: 'MIXED',
       status: 'ready',
       xid_errors: [
@@ -1207,10 +1273,21 @@ describe('tir training-cluster storage', () => {
     });
   });
 
+  it('exits 1 for an id that is not in the project, like create', async () => {
+    const mocks = clientMocks();
+    await expect(
+      runCli([...TC, 'sfs', 'attach', '501', '--sfs-id', '80:/new'], mocks)
+    ).rejects.toMatchObject({
+      code: 'TIR_NOT_FOUND',
+      exitCode: 1,
+      message: expect.stringContaining('not in this project')
+    });
+    expect(mocks.runAction).not.toHaveBeenCalled();
+  });
+
   it.each([
     [['--sfs-id', '77:/new'], 'already mounted'],
     [['--sfs-id', '79:/shared'], 'already used'],
-    [['--sfs-id', '80:/new'], 'not in this project'],
     [['--sfs-id', '79:/a', '--sfs-id', '78:/a'], 'used more than once'],
     [['--sfs-id', '79'], 'Give a mount path']
   ])('attach %j is refused locally', async (extra, message) => {

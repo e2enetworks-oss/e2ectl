@@ -63,7 +63,17 @@ const RULES: Rule[] = [
         suggestion: 'Terminate it and create a new one.'
       }),
     internal: true,
-    pattern: /is no longer supported/i
+    pattern: /is no longer supported|cannot render against operator/i
+  },
+  {
+    build: (error, context) =>
+      rebuildError(error, {
+        code: 'TIR_TRAINING_CLUSTER_UNAVAILABLE',
+        message: `Training clusters cannot be changed in ${context.location} right now.`,
+        suggestion: 'Try later or contact support.'
+      }),
+    internal: true,
+    pattern: /No active Slurm configuration|in admin\b/i
   },
   {
     build: (error) =>
@@ -211,6 +221,20 @@ export function rewriteTrainingError(
       code: error.code,
       message: `TIR refused this request: your role in project ${context.projectId} cannot do this with training clusters, or ${context.location} is not enabled for this account.`,
       suggestion: 'Ask a project admin.'
+    });
+  }
+
+  if (error.code === 'TIR_FREE_LIMIT') {
+    // Training clusters do not count toward the free-credit limit; say what
+    // does, so the next step is the right resource.
+    const limit = /limit of (\d+)/i.exec(
+      `${tirApiText(error)} ${error.message}`
+    )?.[1];
+    return rebuildError(error, {
+      code: error.code,
+      message: `Your account is on free credits and has reached its limit of ${limit === undefined ? '' : `${limit} `}running instances and endpoints.`,
+      suggestion:
+        'Stop one of the running instances or endpoints, or verify a payment method.'
     });
   }
 

@@ -367,21 +367,23 @@ function addSshKeyCommands(
     'Add or remove SSH keys on a running training cluster.'
   );
   for (const side of ['attach', 'detach'] as const) {
-    addTirContextOptions(
-      sshKey
-        .command(`${side} <clusterId>`)
-        .description(
-          side === 'attach'
-            ? 'Add your SSH keys. Keys other members added stay.'
-            : 'Remove SSH keys. At least one must stay.'
-        )
-        .requiredOption(
-          '--ssh-key-id <id>',
-          'SSH key id. Repeat for more.',
-          collect
-        )
-        .option('--force', FORCE_HELP)
-    ).action(
+    const sideCommand = sshKey
+      .command(`${side} <clusterId>`)
+      .description(
+        side === 'attach'
+          ? 'Add your SSH keys. Keys other members added stay.'
+          : 'Remove SSH keys. At least one must stay.'
+      )
+      .requiredOption(
+        '--ssh-key-id <id>',
+        'SSH key id. Repeat for more.',
+        collect
+      );
+    // Attach does not ask, so it takes no --force.
+    if (side === 'detach') {
+      sideCommand.option('--force', FORCE_HELP);
+    }
+    addTirContextOptions(sideCommand).action(
       run(
         (
           clusterId: string,

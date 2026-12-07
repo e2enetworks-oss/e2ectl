@@ -1241,8 +1241,16 @@ export class TirTrainingClusterService {
       waited: false
     };
 
-    // The cluster's own machine type and prices, as the console reads them.
-    const sku = await this.call(context, (c) => c.getUpgradePlans(id));
+    // The upgrade plans carry the prices for the cluster's machine type, but
+    // the IndiaAI rule and the hourly counterpart come from the cluster's
+    // own SKU, as the console reads them.
+    const upgrade = await this.call(context, (c) => c.getUpgradePlans(id));
+    const specs = cluster.sku_details?.specs;
+    const sku = {
+      ...upgrade,
+      sku_id: specs?.sku_id ?? null,
+      variant: specs?.variant ?? null
+    };
     const price = (sku.plans ?? []).find(
       (plan) =>
         plan.sku_type === 'committed' &&
@@ -1939,9 +1947,15 @@ function mountBody(
   const { label } = STORAGE[type];
   const row = rows.find((candidate) => candidate.id === mount.id);
   if (row === undefined) {
-    throw usageError(
+    // The id was checked against the API, not the command line: this is a
+    // not-found (exit 1), as when create resolves the same id.
+    throw new CliError(
       `${label} ${mount.id} is not in this project and location.`,
-      `Run \`e2ectl tir ${type} list\`.`
+      {
+        code: 'TIR_NOT_FOUND',
+        exitCode: EXIT_CODES.general,
+        suggestion: `Run \`e2ectl tir ${type} list\`.`
+      }
     );
   }
   if (row.is_mounted === true) {
@@ -2032,6 +2046,7 @@ function chargeQuestion(
   return formatUpfrontChargeQuestion({
     currency: price.currency ?? null,
     days: price.committed_days ?? 0,
+    nodes,
     price: (price.unit_price ?? 0) * nodes
   });
 }

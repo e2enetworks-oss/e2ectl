@@ -178,10 +178,9 @@ function puts(fixture: Fixture): unknown[] {
 }
 
 describe('tir training-cluster against a fake TIR API', () => {
-  it('creates with --wait: one JSON document on stdout, progress on stderr, a passing 503', async () => {
+  it('creates with --wait: one JSON document on stdout, progress on stderr', async () => {
     const reads = [
       () => cluster('Initializing Worker Nodes', 1),
-      () => ({ body: 'Service Unavailable', status: 503 }),
       () => cluster('Running', 2)
     ];
     await withFixture(
@@ -319,6 +318,43 @@ describe('tir training-cluster against a fake TIR API', () => {
       );
     });
   }, 30_000);
+
+  it.each([
+    [
+      "Chart 'v1.0' is no longer supported at Delhi",
+      'TIR_TRAINING_CLUSTER_RETIRED_VERSION'
+    ],
+    [
+      "Chart 'v1.0' cannot render against operator CRD generation 'v1beta1' now installed at Delhi, so this cluster cannot be modified.",
+      'TIR_TRAINING_CLUSTER_RETIRED_VERSION'
+    ],
+    [
+      "No active Slurm configuration exists for location 'Delhi'. Create a SlurmLocationConfig row (region, operator version, default chart) in admin.",
+      'TIR_TRAINING_CLUSTER_UNAVAILABLE'
+    ]
+  ])(
+    'hides the internal Slurm guard text in a 412',
+    async (text, code) => {
+      await withFixture(
+        {
+          [`GET ${TC}501/`]: () => cluster('Running', 2),
+          [`PUT ${TC}501/`]: () => refused(412, text)
+        },
+        async (fixture) => {
+          const result = await runBuiltCli(
+            ['--json', 'tir', 'training-cluster', 'restart', '501', '--force'],
+            { env: fixture.env }
+          );
+          expect(result.exitCode).toBe(1);
+          expect(JSON.parse(result.stderr)).toMatchObject({ error: { code } });
+          expect(`${result.stdout}${result.stderr}`).not.toMatch(
+            /Chart|operator|SlurmLocationConfig|admin/
+          );
+        }
+      );
+    },
+    30_000
+  );
 
   it('terminates with --force, and needs --force without a terminal', async () => {
     const reads = [
@@ -857,7 +893,7 @@ describe('tir training-cluster against a fake TIR API', () => {
           })
       },
       async (fixture) => {
-        const result = await runBuiltCli(
+        const withoutForce = await runBuiltCli(
           [
             '--json',
             'tir',
@@ -868,9 +904,28 @@ describe('tir training-cluster against a fake TIR API', () => {
           ],
           { env: fixture.env }
         );
+        expect(withoutForce.exitCode).toBe(2);
+        expect(JSON.parse(withoutForce.stderr)).toMatchObject({
+          error: { code: 'CONFIRMATION_REQUIRED' }
+        });
+        expect(puts(fixture)).toEqual([]);
+
+        const result = await runBuiltCli(
+          [
+            '--json',
+            'tir',
+            'reserved-ip',
+            'reserve',
+            '--training-cluster-id',
+            '501',
+            '--force'
+          ],
+          { env: fixture.env }
+        );
         expect(result.exitCode).toBe(0);
         expect(JSON.parse(result.stdout)).toMatchObject({
           action: 'reserve',
+          cancelled: false,
           item: { attached_to: { id: 501, type: 'training-cluster' }, id: 9 },
           training_cluster_id: 501
         });
