@@ -139,7 +139,7 @@ async function start(
     run: (args) =>
       runBuiltCli(args, {
         env: {
-          E2ECTL_TEST_TIR_POLL_INTERVAL_MS: '5',
+          E2ECTL_TEST_TIR_POLL_INTERVAL_MS: '1000',
           HOME: home.path,
           [TIR_BASE_URL_ENV_VAR]: `${server.baseUrl}/gpu`
         }
