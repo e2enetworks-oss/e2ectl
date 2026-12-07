@@ -251,6 +251,37 @@ describe('tir startup-script update', () => {
     });
   });
 
+  it('says a part-way failure may have reached some instances', async () => {
+    const reject = (message: string) =>
+      fakeClient({
+        updateStartupScript: vi.fn(() =>
+          Promise.reject(
+            new AppError(`TIR API request failed: ${message}`, {
+              code: 'API_REQUEST_FAILED',
+              httpStatus: 412
+            })
+          )
+        )
+      });
+
+    await expect(
+      (await service(reject('Failed to update init-script configmap'))).update(
+        '9',
+        { script: 'echo new' }
+      )
+    ).rejects.toMatchObject({
+      code: 'TIR_WRITE_UNCERTAIN',
+      exitCode: 1,
+      suggestion:
+        'Some instances or VMs may already have the new text; run the update again.'
+    });
+    await expect(
+      (await service(reject('Something else went wrong'))).update('9', {
+        script: 'echo new'
+      })
+    ).rejects.toMatchObject({ code: 'API_REQUEST_FAILED', exitCode: 1 });
+  });
+
   it('needs something to change', async () => {
     await expect(
       (await service(fakeClient())).update('9', {})

@@ -151,7 +151,12 @@ export class TirStartupScriptService {
       };
     }
 
-    const updated = await context.client.updateStartupScript(id, change);
+    let updated: TirStartupScriptApiItem;
+    try {
+      updated = await context.client.updateStartupScript(id, change);
+    } catch (error: unknown) {
+      throw explainUpdateFailure(error);
+    }
     return {
       action: 'update',
       changed: true,
@@ -260,6 +265,28 @@ function findIn(
 
 function toItem(script: TirStartupScriptApiItem): TirStartupScriptItem {
   return { id: script.id, name: script.name, script: script.init_script };
+}
+
+// New text goes to each attached instance or VM in turn; a failure part way
+// leaves some with the new text while the saved script keeps the old one.
+function explainUpdateFailure(error: unknown): unknown {
+  if (
+    error instanceof AppError &&
+    error.httpStatus === 412 &&
+    /Failed to update init-script configmap/i.test(error.message)
+  ) {
+    return new CliError(error.message, {
+      apiErrors: error.apiErrors,
+      cause: error,
+      code: 'TIR_WRITE_UNCERTAIN',
+      details: error.details,
+      exitCode: EXIT_CODES.general,
+      httpStatus: 412,
+      suggestion:
+        'Some instances or VMs may already have the new text; run the update again.'
+    });
+  }
+  return error;
 }
 
 function explainDeleteRefusal(
