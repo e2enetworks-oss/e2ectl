@@ -19,6 +19,8 @@ interface GlobalOptions {
 export function buildTirReservedIpCommand(runtime: CliRuntime): Command {
   const service = new TirReservedIpService({
     confirm: (message) => runtime.confirm(message),
+    createTirNotebookClient: (credentials) =>
+      runtime.createTirNotebookClient(credentials),
     createTirReservedIpClient: (credentials) =>
       runtime.createTirReservedIpClient(credentials),
     // Read when a command runs: --json and --no-input turn prompts off.
@@ -93,6 +95,8 @@ export function buildTirReservedIpCommand(runtime: CliRuntime): Command {
       .description(
         'Keep the public IP a resource has now as a reserved IP. Charges one month now and is billed monthly while reserved. Asks first.'
       )
+      .option('--instance-id <id>', 'Keep the public IP an instance has now.')
+      .option('--vm-id <id>', 'Keep the public IP a VM has now.')
       .option(
         '--training-cluster-id <id>',
         "Keep the training cluster's login address."

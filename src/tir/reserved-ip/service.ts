@@ -7,6 +7,11 @@ import {
   type ResolvedTirCredentials
 } from '../../config/index.js';
 import { formatTirCommand, toTirStatus } from '../api.js';
+import {
+  readCompute,
+  type TirComputeRef,
+  type TirNotebookClient
+} from '../notebook/index.js';
 import type { TirReservedIpClient } from './client.js';
 import type {
   TirReservedIpApiItem,
@@ -36,6 +41,9 @@ const CHARGE_QUESTION =
 
 export interface TirReservedIpServiceDependencies {
   confirm(message: string): Promise<boolean>;
+  createTirNotebookClient(
+    credentials: ResolvedTirCredentials
+  ): TirNotebookClient;
   createTirReservedIpClient(
     credentials: ResolvedTirCredentials
   ): TirReservedIpClient;
@@ -120,57 +128,103 @@ export class TirReservedIpService {
     return deleteResult(id, false);
   }
 
-  // Keeps the address a resource has now as a reserved IP. Training
-  // clusters only for now; the cluster is not read first.
+  // Keeps the address a resource has now as a reserved IP. Exactly one of
+  // --instance-id, --vm-id and --training-cluster-id; instance and VM are
+  // read first through the notebook guard, the cluster is not.
   async reserve(
     options: TirReservedIpReserveOptions
   ): Promise<TirReservedIpReserveCommandResult> {
-    if (options.trainingClusterId === undefined) {
-      throw new CliError('Pass --training-cluster-id <id>.', {
-        code: 'USAGE',
-        exitCode: EXIT_CODES.usage,
-        suggestion: 'Name the resource whose public IP to keep.'
-      });
+    const targets = [
+      {
+        flag: '--instance-id',
+        kind: 'container' as const,
+        name: 'instance',
+        value: options.instanceId
+      },
+      { flag: '--vm-id', kind: 'vm' as const, name: 'VM', value: options.vmId },
+      {
+        flag: '--training-cluster-id',
+        kind: undefined,
+        name: 'training cluster',
+        value: options.trainingClusterId
+      }
+    ].filter((target) => target.value !== undefined);
+    if (targets.length !== 1) {
+      throw new CliError(
+        'Pass exactly one of --instance-id, --vm-id and --training-cluster-id.',
+        {
+          code: 'USAGE',
+          exitCode: EXIT_CODES.usage,
+          suggestion: 'Name the one resource whose public IP to keep.'
+        }
+      );
     }
-    const clusterId = normalizePositiveId(
-      options.trainingClusterId,
-      'Training cluster ID',
-      '--training-cluster-id'
+    const target = targets[0]!;
+    const id = normalizePositiveId(
+      target.value!,
+      `${target.name === 'VM' ? 'VM' : `${target.name[0]!.toUpperCase()}${target.name.slice(1)}`} ID`,
+      target.flag
     );
-    const { client, location } = await this.createClient(options);
+    const { client, credentials, location } = await this.createClient(options);
+    if (target.kind !== undefined) {
+      const ref: TirComputeRef = {
+        id,
+        kind: target.kind,
+        location: credentials.location ?? '',
+        projectId: credentials.project_id ?? ''
+      };
+      await readCompute(
+        this.dependencies.createTirNotebookClient(credentials),
+        ref,
+        { write: true }
+      );
+    }
 
     const confirmed = await confirmUnlessForced(
       this.dependencies,
       options.force,
       CHARGE_QUESTION
     );
+    const resultTarget =
+      target.name === 'instance'
+        ? { instance_id: id }
+        : target.name === 'VM'
+          ? { vm_id: id }
+          : { training_cluster_id: id };
     if (!confirmed) {
       return {
         action: 'reserve',
         cancelled: true,
         item: null,
-        training_cluster_id: clusterId
+        ...resultTarget
       };
     }
 
     let reserved: TirReservedIpApiItem;
     try {
-      reserved = await client.reserveTrainingClusterIp(clusterId);
+      reserved =
+        target.kind === undefined
+          ? await client.reserveTrainingClusterIp(id)
+          : await client.reserveNotebookIp(id);
     } catch (error: unknown) {
-      throw explainReserveRefusal(error, clusterId, location);
+      throw target.kind === undefined
+        ? explainReserveRefusal(error, id, location)
+        : explainNotebookReserveRefusal(error, id, target.name, location);
     }
 
     return {
       action: 'reserve',
       cancelled: false,
       item: toTirReservedIpItem(reserved),
-      training_cluster_id: clusterId
+      ...resultTarget
     };
   }
 
-  private async createClient(
-    options: TirReservedIpContextOptions
-  ): Promise<{ client: TirReservedIpClient; location: string }> {
+  private async createClient(options: TirReservedIpContextOptions): Promise<{
+    client: TirReservedIpClient;
+    credentials: ResolvedTirCredentials;
+    location: string;
+  }> {
     const credentials = await resolveStoredTirCredentials(
       this.dependencies.store,
       options,
@@ -179,6 +233,7 @@ export class TirReservedIpService {
 
     return {
       client: this.dependencies.createTirReservedIpClient(credentials),
+      credentials,
       location: credentials.location ?? ''
     };
   }
@@ -303,6 +358,33 @@ function explainReserveRefusal(
         message: `Training cluster ${clusterId} was not found.`,
         suggestion: `Run \`${formatTirCommand('training-cluster list')}\`.`
       });
+}
+
+function explainNotebookReserveRefusal(
+  error: unknown,
+  id: number,
+  noun: string,
+  location: string
+): unknown {
+  if (!(error instanceof AppError)) {
+    return error;
+  }
+  const apiText = typeof error.apiErrors === 'string' ? error.apiErrors : '';
+  if (error.httpStatus === 404 && /public ip/i.test(apiText)) {
+    return rebuild(error, {
+      code: 'TIR_RESERVED_IP_NO_PUBLIC_IP',
+      message: `${noun} ${id} has no public IP to keep.`,
+      suggestion: `Check \`${formatTirCommand(`${noun === 'VM' ? 'vm' : 'instance'} get ${id}`)}\`.`
+    });
+  }
+  if (error.httpStatus === 404) {
+    return rebuild(error, {
+      code: 'TIR_NOT_FOUND',
+      message: `${noun} ${id} was not found.`,
+      suggestion: `Run \`${formatTirCommand(`${noun === 'VM' ? 'vm' : 'instance'} list`)}\`.`
+    });
+  }
+  return explainCreateRefusal(error, location);
 }
 
 function explainDeleteRefusal(error: unknown, ip: TirReservedIpItem): unknown {

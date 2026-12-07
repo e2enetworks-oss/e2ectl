@@ -75,16 +75,22 @@ export interface TirReservedIpDeleteCommandResult {
 
 export interface TirReservedIpReserveOptions extends TirReservedIpContextOptions {
   force?: boolean;
+  instanceId?: string;
   trainingClusterId?: string;
+  vmId?: string;
 }
 
-export interface TirReservedIpReserveCommandResult {
+// The bare key names the flags: exactly one of instance_id, vm_id and
+// training_cluster_id is present.
+type TirReservedIpReserveTarget =
+  { instance_id: number } | { training_cluster_id: number } | { vm_id: number };
+
+export type TirReservedIpReserveCommandResult = TirReservedIpReserveTarget & {
   action: 'reserve';
   // True when the charge question was declined; then item is null.
   cancelled: boolean;
   item: TirReservedIpItem | null;
-  training_cluster_id: number;
-}
+};
 
 export type TirReservedIpCommandResult =
   | TirReservedIpCreateCommandResult

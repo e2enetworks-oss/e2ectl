@@ -15,6 +15,7 @@ export interface TirReservedIpClient {
   createReservedIp(): Promise<TirReservedIpApiItem>;
   deleteReservedIp(id: number): Promise<void>;
   listReservedIps(): Promise<TirReservedIpApiList>;
+  reserveNotebookIp(notebookId: number): Promise<TirReservedIpApiItem>;
   reserveTrainingClusterIp(clusterId: number): Promise<TirReservedIpApiItem>;
 }
 
@@ -38,6 +39,18 @@ export class TirReservedIpApiClient implements TirReservedIpClient {
       await this.transport.get<ApiEnvelope<TirReservedIpApiList>>(
         RESERVED_IPS_PATH
       );
+
+    return response.data;
+  }
+
+  async reserveNotebookIp(notebookId: number): Promise<TirReservedIpApiItem> {
+    const response = await this.transport.request<
+      ApiEnvelope<TirReservedIpApiItem>
+    >({
+      body: {},
+      method: 'PUT',
+      path: `/notebooks/${notebookId}/reserve-ip/`
+    });
 
     return response.data;
   }
