@@ -74,10 +74,23 @@ describe('toTirNotebookItem', () => {
     });
   });
 
-  it('never carries owner fields', () => {
-    const text = JSON.stringify(toTirNotebookItem(NOTEBOOK));
+  it('never carries owner fields, including the nested ones', () => {
+    const withOwners = {
+      ...NOTEBOOK,
+      reserve_ip: [
+        {
+          id: 5,
+          ip_address: '198.51.100.7',
+          reserved_by: { email: 'owner@example.com' }
+        }
+      ]
+    } as unknown as typeof NOTEBOOK;
+    const text = JSON.stringify(toTirNotebookItem(withOwners));
     expect(text).not.toContain('created_by');
     expect(text).not.toContain('someone@example.com');
+    expect(text).not.toContain('reserved_by');
+    expect(text).not.toContain('owner@example.com');
+    expect(text).not.toContain('ssh-ed25519 AAAA laptop');
   });
 
   it.each([
