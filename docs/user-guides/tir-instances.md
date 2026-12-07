@@ -176,6 +176,10 @@ e2ectl tir instance alert detach 4821 --alert-id 14
 ```
 
 - Attach and detach take repeatable `--<side>-id` flags; `list` shows what is mounted or attached.
+- `ssh-key attach` and `ssh-key detach` re-read the instance's keys after the change. If a key
+  that was there before and was not asked to be removed is gone, the command exits 1 with
+  `TIR_INSTANCE_SSH_KEY_DROPPED`, names the missing key ids, and asks you to re-attach them. Key
+  text is never printed.
 - Every detach asks first; `--force` skips the question. Without a terminal, or with `--json`, the
   command exits 2 and asks for `--force`.
 - A mount change (dataset, SFS or PFS) on a running instance restarts it, so attach and detach ask
@@ -324,7 +328,8 @@ Under `--json`, a failure's `code` is part of the machine contract. The instance
 `TIR_NOT_FOUND`, `TIR_IS_VM`, `TIR_IS_INSTANCE`, `TIR_LOCKED`, `TIR_BLOCKED`, `TIR_FREE_LIMIT`,
 `TIR_FORBIDDEN`, `TIR_ACCOUNT_STATE`, `TIR_NOT_RUNNING`,
 `TIR_INSTANCE_COMMITTED`, `TIR_INSTANCE_SAVING_IMAGE`, `TIR_INSTANCE_STOPPING`,
-`TIR_INSTANCE_NAME_TAKEN`, `TIR_INSTANCE_SSH_IMAGE`, `TIR_INSTANCE_NOT_STOPPED`,
+`TIR_INSTANCE_NAME_TAKEN`, `TIR_INSTANCE_SSH_IMAGE`, `TIR_INSTANCE_SSH_KEY_DROPPED`,
+`TIR_INSTANCE_NOT_STOPPED`,
 `TIR_INSTANCE_SPOT_PREEMPTED`, `TIR_INSTANCE_NOT_CONVERTIBLE`, `TIR_INSTANCE_PLAN_NOT_OFFERED`,
 `TIR_INSTANCE_FAILED`, `TIR_INSTANCE_SAVED_IMAGE_NOT_READY`, `TIR_INSTANCE_SAVED_IMAGE_FAILED`,
 `TIR_IMAGE_VERSION_NOT_FOUND`, `TIR_NO_CAPACITY`, `TIR_INSUFFICIENT_CREDIT`, `TIR_WAIT_TIMEOUT`,

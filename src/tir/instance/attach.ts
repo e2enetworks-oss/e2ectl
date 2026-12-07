@@ -86,25 +86,42 @@ export async function sshKeyAttach(
     );
   }
 
+  const before = sshKeyIds(context.raw);
   const keys = await resolveSshKeys(
     context.runtime.createTirSshKeyClient(context.credentials),
     ids
   );
-  await context.client.updateSshKeys(context.ref.id, {
-    ssh_keys_to_add: keys.map((key) => key.text)
-  });
+  let writeFailure: unknown;
+  let written = false;
+  try {
+    await context.client.updateSshKeys(context.ref.id, {
+      ssh_keys_to_add: keys.map((key) => key.text)
+    });
+    written = true;
+  } catch (error: unknown) {
+    writeFailure = error;
+  }
 
-  // The API ignores keys it cannot match, so check that each landed. A
-  // failed re-read is still after the write: exit 1 and say what was sent.
+  // The API ignores keys it cannot match, so check that each landed. The
+  // update also replaces the whole set, so a key that was there before and
+  // was not removed must still be there. A failed re-read is still after
+  // the write: exit 1 and say what was sent.
   const after = await afterWrite(ids[0]!, () =>
     context.client.getNotebook(context.ref.id)
   ).catch((error: unknown) => {
-    throw withDoneIds(error, ids);
+    throw withDoneIds(error, written ? ids : []);
   });
-  const landed = new Set((after.ssh_keys ?? []).map((key) => key.pk));
+  const landed = new Set(sshKeyIds(after));
+  const done = ids.filter((id) => landed.has(id));
+  const dropped = droppedSshKeys(before, landed, []);
+  if (dropped.length > 0) {
+    throw withDoneIds(sshKeysDroppedError(context.ref.id, dropped), done);
+  }
+  if (writeFailure !== undefined) {
+    throw withDoneIds(writeFailure, done);
+  }
   const missing = ids.filter((id) => !landed.has(id));
   if (missing.length > 0) {
-    const done = ids.filter((id) => landed.has(id));
     throw withDoneIds(
       instanceError(
         'TIR_INSTANCE_SSH_KEY_NOT_ATTACHED',
@@ -161,6 +178,28 @@ export async function sshKeyDetach(
   }
 
   if (ids.length > 0) {
+    await removeSshKeys(context, ids, all);
+  }
+
+  return {
+    action: 'ssh-key-detach',
+    cancelled: false,
+    done_ids: ids,
+    instance_id: id,
+    ssh_key_ids: ids
+  };
+}
+
+async function removeSshKeys(
+  context: AttachContext,
+  ids: number[],
+  all: boolean
+): Promise<void> {
+  const { id } = context.ref;
+  const before = sshKeyIds(context.raw);
+  let writeFailure: unknown;
+  let written = false;
+  try {
     if (all) {
       await context.client.updateSshKeys(id, { ssh_keys_to_remove: 'all' });
     } else {
@@ -172,15 +211,31 @@ export async function sshKeyDetach(
         ssh_keys_to_remove: keys.map((key) => key.text)
       });
     }
+    written = true;
+  } catch (error: unknown) {
+    writeFailure = error;
   }
 
-  return {
-    action: 'ssh-key-detach',
-    cancelled: false,
-    done_ids: ids,
-    instance_id: id,
-    ssh_key_ids: ids
-  };
+  // The update replaces the whole set, so a key that was there before and
+  // was not asked to go must still be there. Re-read inside afterWrite so
+  // a failed read still reports the change as done.
+  const done = written ? ids : [];
+  const after = await afterWrite(ids[0]!, () =>
+    context.client.getNotebook(id)
+  ).catch((error: unknown) => {
+    throw withDoneIds(error, done);
+  });
+  const dropped = droppedSshKeys(
+    before,
+    new Set(sshKeyIds(after)),
+    all ? before : ids
+  );
+  if (dropped.length > 0) {
+    throw withDoneIds(sshKeysDroppedError(id, dropped), done);
+  }
+  if (writeFailure !== undefined) {
+    throw withDoneIds(writeFailure, done);
+  }
 }
 
 export async function securityGroupList(
@@ -781,6 +836,31 @@ export async function alertDetach(
 
 function isRunning(raw: TirNotebookApiItem): boolean {
   return toTirStatus(raw.status) === 'ready';
+}
+
+function sshKeyIds(raw: TirNotebookApiItem): number[] {
+  return (raw.ssh_keys ?? []).map((key) => key.pk);
+}
+
+// Keys that were on the instance before the change, were not asked to be
+// removed, and are gone now. Ids only; key text is never kept or printed.
+function droppedSshKeys(
+  before: number[],
+  after: Set<number>,
+  removed: number[]
+): number[] {
+  const asked = new Set(removed);
+  return before.filter((id) => !asked.has(id) && !after.has(id));
+}
+
+function sshKeysDroppedError(instanceId: number, dropped: number[]): AppError {
+  const one = dropped.length === 1;
+  const attach = dropped.map((id) => `--ssh-key-id ${id}`).join(' ');
+  return instanceError(
+    'TIR_INSTANCE_SSH_KEY_DROPPED',
+    `SSH key${one ? '' : 's'} ${dropped.join(', ')} ${one ? 'was' : 'were'} on instance ${instanceId} before the change and ${one ? 'is' : 'are'} gone now.`,
+    `Re-attach ${one ? 'it' : 'them'} with \`${formatTirCommand(`instance ssh-key attach ${instanceId} ${attach}`)}\`.`
+  );
 }
 
 function alertResourceLabel(resourceTypeKey: string): string {
