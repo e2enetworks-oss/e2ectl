@@ -151,6 +151,45 @@ e2ectl tir instance create --name train-2 --registry-id 301 --registry-image tor
 - Saved images are billed as registry storage and outlive the instance; `saved-image delete`
   removes one from the registry too, but only after it has finished saving.
 
+### Attach Keys, Storage, IPs, Scripts And Alerts
+
+```bash
+e2ectl tir instance ssh-key attach 4821 --ssh-key-id 77
+e2ectl tir instance ssh-key detach 4821 --ssh-key-id 77          # or --all
+e2ectl tir instance security-group list 4821
+e2ectl tir instance security-group attach 4821 --security-group-id 11442
+e2ectl tir instance security-group detach 4821 --security-group-id 11442
+e2ectl tir instance reserved-ip attach 4821 --reserved-ip-id 77
+e2ectl tir instance reserved-ip detach 4821 --reserved-ip-id 77
+e2ectl tir instance public-ip detach 4821                        # the address is lost
+e2ectl tir instance dataset list 4821
+e2ectl tir instance dataset attach 4821 --dataset-id 88           # /datasets/<name>
+e2ectl tir instance dataset detach 4821 --dataset-id 88
+e2ectl tir instance sfs attach 4821 --sfs-id 62:/mnt/data
+e2ectl tir instance sfs detach 4821 --sfs-id 62
+e2ectl tir instance pfs attach 4821 --pfs-id 5:/mnt/pfs --pfs-read-only   # Delhi only
+e2ectl tir instance pfs detach 4821 --pfs-id 5
+e2ectl tir instance startup-script attach 4821 --startup-script-id 9
+e2ectl tir instance startup-script detach 4821 --startup-script-id 9
+e2ectl tir instance alert attach 4821 --alert-id 14               # needs a running instance
+e2ectl tir instance alert detach 4821 --alert-id 14
+```
+
+- Attach and detach take repeatable `--<side>-id` flags; `list` shows what is mounted or attached.
+- Every detach asks first; `--force` skips the question. Without a terminal, or with `--json`, the
+  command exits 2 and asks for `--force`.
+- A mount change (dataset, SFS or PFS) on a running instance restarts it, so attach and detach ask
+  and return `warnings: ["This restarts the instance."]`; a stopped instance does not ask on
+  attach. Mount paths are absolute, default to `/mnt/sfs` and `/mnt/pfs`, and cannot repeat a path
+  already used on the instance.
+- `reserved-ip attach` needs an available IP from this project and location; `reserved-ip detach`
+  needs an IP the instance already has. To keep the floating IP the instance has now, run
+  `e2ectl tir reserved-ip reserve --instance-id 4821`.
+- `security-group attach` takes at most five ids in one call. If the call fails partway, the error
+  lists `done_ids` (and `Done:` in human output) so you know what landed.
+- A startup script attached to a running instance runs after its next restart. Alerts need a running
+  instance, and `alert detach` finds the attachment id from `alert list` for you.
+
 ### Logs, Events And Metrics
 
 ```bash

@@ -7,8 +7,10 @@
 members, or a Slack channel through a Slack incoming webhook.
 
 A rule watches one metric, such as GPU temperature, and tells its groups when the condition holds
-for the given duration. A rule watches nothing until it is attached to a running resource.
-Attach a rule from the resource's Alerts tab in the console.
+for the given duration. A rule watches nothing until it is attached to a running resource. Attach
+it from the resource, for example
+`e2ectl tir instance alert attach 5512 --alert-id 14`; detach it with
+`e2ectl tir instance alert detach 5512 --alert-id 14`.
 
 ## Before You Start
 
