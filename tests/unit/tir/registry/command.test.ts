@@ -57,8 +57,8 @@ function registryMocks() {
     listArtifacts: vi.fn(() => Promise.resolve(ARTIFACTS)),
     listImageApps: vi.fn(() =>
       Promise.resolve([
-        { id: 3, name: 'jupyter_labs' },
-        { id: 5, name: 'base_os' }
+        { id: 3, is_ssh_required: false, name: 'jupyter_labs' },
+        { id: 5, is_ssh_required: true, name: 'base_os' }
       ])
     ),
     listRegistries: vi.fn(() => Promise.resolve([REGISTRY])),
@@ -586,16 +586,19 @@ describe('buildImageRef', () => {
     await expect(
       buildImageRef(mocks, 12, 'trainer:1.4', false)
     ).resolves.toEqual({
-      app_id: 5,
-      e2e_registry_image_url: `registry.example.test/teamimages1/trainer@${DIGEST}`,
-      registry_namespace_id: 12
+      ref: {
+        app_id: 5,
+        e2e_registry_image_url: `registry.example.test/teamimages1/trainer@${DIGEST}`,
+        registry_namespace_id: 12
+      },
+      sshRequired: true
     });
   });
 
   it('picks the JupyterLab app with jupyterlab', async () => {
     await expect(
       buildImageRef(registryMocks(), 12, 'trainer:latest', true)
-    ).resolves.toMatchObject({ app_id: 3 });
+    ).resolves.toMatchObject({ ref: { app_id: 3 }, sshRequired: false });
   });
 
   it('stops on an unknown tag, and on a value with no tag', async () => {

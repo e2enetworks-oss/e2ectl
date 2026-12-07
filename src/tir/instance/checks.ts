@@ -219,22 +219,27 @@ export async function resolveImage(
       };
     }
     case 'custom': {
-      const ref = await buildImageRef(
+      const built = await buildImageRef(
         clients.registry,
         source.registryId,
         source.repoTag,
         source.jupyterlab
       );
       return {
-        request: { image_type: 'custom', ...ref },
-        sshRequired: undefined
+        request: { image_type: 'custom', ...built.ref },
+        sshRequired: built.sshRequired
       };
     }
-    case 'public':
+    case 'public': {
+      // A public image runs the base OS app, so read whether that needs SSH.
+      const app = (await clients.registry.listImageApps()).find(
+        (row) => row.name === 'base_os'
+      );
       return {
         request: { e2e_registry_image_url: source.url, image_type: 'public' },
-        sshRequired: undefined
+        sshRequired: app?.is_ssh_required ?? undefined
       };
+    }
   }
 }
 

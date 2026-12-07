@@ -40,6 +40,8 @@ export interface TirRegistryApiArtifact {
 
 export interface TirImageApp {
   id: number;
+  // Whether an instance from this app needs SSH keys.
+  is_ssh_required?: boolean | null;
   name: string;
 }
 
@@ -74,6 +76,12 @@ export interface TirRegistryImageRef {
   // "<host>/<namespace>/<repo>@<digest>".
   e2e_registry_image_url: string;
   registry_namespace_id: number;
+}
+
+// The pinned image ref, and whether its app needs SSH keys.
+export interface BuiltRegistryImageRef {
+  ref: TirRegistryImageRef;
+  sshRequired: boolean;
 }
 
 export type TirRegistryContextOptions = TirContextOptions;

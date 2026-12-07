@@ -12,6 +12,7 @@ import {
 import { formatTirCommand, rebuildError, tirApiText } from '../api.js';
 import type { TirRegistryClient } from './client.js';
 import type {
+  BuiltRegistryImageRef,
   TirRegistryApiArtifact,
   TirRegistryApiItem,
   TirRegistryApiRepository,
@@ -22,7 +23,6 @@ import type {
   TirRegistryDeleteCommandResult,
   TirRegistryDeleteImageCommandResult,
   TirRegistryForceOptions,
-  TirRegistryImageRef,
   TirRegistryItem,
   TirRegistryRepositoryDeleteOptions,
   TirRegistryRepositoryItem,
@@ -346,7 +346,7 @@ export async function buildImageRef(
   registryId: number,
   repoTag: string,
   jupyterlab: boolean
-): Promise<TirRegistryImageRef> {
+): Promise<BuiltRegistryImageRef> {
   const separator = repoTag.lastIndexOf(':');
   const repoText = separator === -1 ? '' : repoTag.slice(0, separator).trim();
   const tag = separator === -1 ? '' : repoTag.slice(separator + 1).trim();
@@ -377,9 +377,12 @@ export async function buildImageRef(
   }
 
   return {
-    app_id: app.id,
-    e2e_registry_image_url: image,
-    registry_namespace_id: registryId
+    ref: {
+      app_id: app.id,
+      e2e_registry_image_url: image,
+      registry_namespace_id: registryId
+    },
+    sshRequired: app.is_ssh_required === true
   };
 }
 
