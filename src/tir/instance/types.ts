@@ -173,7 +173,7 @@ export interface TirInstanceSecurityGroupIdsOptions
 
 export interface TirInstanceReservedIpIdsOptions
   extends TirContextOptions, TirInstanceForceOptions {
-  reservedIpId?: string[];
+  reservedIpId?: string;
 }
 
 export type TirInstancePublicIpDetachOptions = TirInstanceForceOptions &
