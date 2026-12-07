@@ -643,10 +643,21 @@ describe('tir alert group', () => {
     }
   });
 
-  it('updates an email group with only what changed', async () => {
+  it('updates an email group with only what changed and re-reads it', async () => {
+    // The PUT reply holds the old members; only a GET shows the new ones.
     const updateGroup = vi.fn(() => Promise.resolve(EMAIL_GROUP));
+    const getGroup = vi
+      .fn()
+      .mockResolvedValueOnce(EMAIL_GROUP)
+      .mockResolvedValueOnce({
+        ...EMAIL_GROUP,
+        members: [
+          { id: 41, team_member: {} },
+          { id: 42, team_member: {} }
+        ]
+      });
     const client = fakeClient({
-      getGroup: () => Promise.resolve(EMAIL_GROUP),
+      getGroup,
       listProjectMembers: () => Promise.resolve(MEMBERS),
       updateGroup
     });
@@ -666,11 +677,36 @@ describe('tir alert group', () => {
     ]);
 
     expect(updateGroup).toHaveBeenCalledWith(3, { member_ids: [41, 42] });
+    expect(getGroup).toHaveBeenCalledTimes(2);
     expect(JSON.parse(stdout)).toMatchObject({
       action: 'group-update',
       alert_group_id: 3,
-      changed: true
+      changed: true,
+      item: { member_ids: [41, 42] }
     });
+  });
+
+  it('makes no group call when nothing differs and says so on stderr', async () => {
+    const client = fakeClient({ getGroup: () => Promise.resolve(EMAIL_GROUP) });
+    const { stderr, stdout } = await run(client, [
+      '--json',
+      'tir',
+      'alert',
+      'group',
+      'update',
+      '3',
+      '--name',
+      'oncall'
+    ]);
+
+    expect(client.updateGroup).not.toHaveBeenCalled();
+    expect(JSON.parse(stdout)).toMatchObject({
+      action: 'group-update',
+      alert_group_id: 3,
+      changed: false,
+      item: { id: 3, member_ids: [41], name: 'oncall' }
+    });
+    expect(stderr).toContain('Nothing changed');
   });
 
   it('refuses flags that do not fit the group type', async () => {

@@ -395,15 +395,14 @@ export class TirAlertService {
       };
     }
 
-    const row = await mapGroupErrors(
-      client.updateGroup(groupId, body),
-      groupId
-    );
+    await mapGroupErrors(client.updateGroup(groupId, body), groupId);
     return {
       action: 'group-update',
       alert_group_id: groupId,
       changed: true,
-      item: toTirAlertGroupItem(row),
+      item: toTirAlertGroupItem(
+        await mapGroupErrors(client.getGroup(groupId), groupId)
+      ),
       waited: false
     };
   }

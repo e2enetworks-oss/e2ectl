@@ -177,6 +177,77 @@ describe('tir alert and token against a fake TIR API', () => {
     });
   });
 
+  it('re-reads a group after update, since the PUT reply holds the old members', async () => {
+    const oldGroup = {
+      alerts: [],
+      config: {},
+      contact_point_type: 'email',
+      description: null,
+      id: 3,
+      member_ids: [41],
+      name: 'oncall'
+    };
+    let groupGets = 0;
+    const env = await start({
+      'GET /gpu/alerts/monitoring-groups/3/': () => {
+        groupGets += 1;
+        return ok(
+          groupGets === 1 ? oldGroup : { ...oldGroup, member_ids: [41, 42] }
+        );
+      },
+      'GET /gpu/projects/91011/members/': () =>
+        ok([
+          {
+            id: 41,
+            team_member: {
+              iam_user: { added_user: { email: 'acme@example.com' } }
+            }
+          },
+          {
+            id: 42,
+            team_member: {
+              iam_user: { added_user: { email: 'ops@example.com' } }
+            }
+          }
+        ]),
+      'PUT /gpu/alerts/monitoring-groups/3/': () => ok(oldGroup)
+    });
+
+    const result = await runBuiltCli(
+      [
+        '--json',
+        'tir',
+        'alert',
+        'group',
+        'update',
+        '3',
+        '--member-email',
+        'acme@example.com',
+        '--member-email',
+        'ops@example.com'
+      ],
+      { env }
+    );
+
+    expect(result.exitCode).toBe(0);
+    expect(JSON.parse(result.stdout)).toEqual({
+      action: 'group-update',
+      alert_group_id: 3,
+      changed: true,
+      item: {
+        alert_ids: [],
+        description: null,
+        id: 3,
+        member_ids: [41, 42],
+        name: 'oncall',
+        type: 'email',
+        url_host: null
+      },
+      waited: false
+    });
+    expect(groupGets).toBe(2);
+  });
+
   it('maps a taken alert name from the API field errors', async () => {
     const env = await start({
       'POST /gpu/alerts/': () => ({

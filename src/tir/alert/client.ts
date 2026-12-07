@@ -6,6 +6,8 @@
 //   sending it in the body is not needed.
 // - Email groups take project member row ids, read from the project's
 //   member list.
+// - The group PUT reply holds the members as they were before the call;
+//   re-read with GET.
 import type { ApiEnvelope, ApiTransport } from '../../http/index.js';
 import type {
   TirAlertApiItem,
