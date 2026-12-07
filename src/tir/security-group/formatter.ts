@@ -88,13 +88,18 @@ function formatDetail(item: TirSecurityGroupDetailItem): string {
     ]
   });
   for (const rule of item.rules) {
+    // A vpc rule (made in the console) is limited to one address: say so,
+    // rather than read as open to anywhere.
+    const cidr = `${rule.cidr_ip ?? ''}/${rule.cidr_subnet ?? 32}`;
     table.push([
       rule.rule_type,
       rule.protocol_type,
       rule.ports.length === 0 ? 'all' : rule.ports.join(', '),
-      rule.network_type === 'manual'
-        ? `${rule.cidr_ip ?? ''}/${rule.cidr_subnet ?? 32}`
-        : 'any',
+      rule.network_type === 'any'
+        ? 'any'
+        : rule.network_type === 'manual'
+          ? cidr
+          : `${rule.network_type} ${cidr}`,
       rule.description ?? ''
     ]);
   }

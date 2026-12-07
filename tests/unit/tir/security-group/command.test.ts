@@ -224,6 +224,37 @@ describe('tir security-group list and get', () => {
     expect(human.stdout).toContain('CustomTCP');
   });
 
+  it('prints where each rule applies: any, one address, or a vpc address', async () => {
+    const group = {
+      ...WEB_GROUP,
+      rules: [
+        WEB_GROUP.rules![0],
+        {
+          ...WEB_GROUP.rules![0],
+          cidr_ip: '203.0.113.7',
+          id: 3,
+          network_type: 'manual'
+        },
+        {
+          ...WEB_GROUP.rules![0],
+          cidr_ip: '10.20.0.5',
+          id: 4,
+          network_type: 'vpc'
+        }
+      ]
+    } as TirSecurityGroupApiItem;
+    const { stdout } = await run(
+      fakeClient({ getSecurityGroup: vi.fn(() => Promise.resolve(group)) }),
+      ['tir', 'security-group', 'get', '41']
+    );
+
+    const rows = stdout.split('\n').filter((line) => line.includes('443'));
+    expect(rows).toHaveLength(3);
+    expect(rows[0]).toMatch(/│ any\s+│/);
+    expect(rows[1]).toMatch(/│ 203\.0\.113\.7\/32\s+│/);
+    expect(rows[2]).toContain('vpc 10.20.0.5/32');
+  });
+
   it('says a missing group was not found', async () => {
     await expect(
       run(fakeClient(), ['tir', 'security-group', 'get', '9'])
