@@ -518,7 +518,16 @@ export class TirInstanceService {
     const sid = normalizeSavedImageId(savedImageId);
     const timeoutMs = readWaitTimeout(options);
     const context = await this.read(instanceId, options, { write: true });
-    await findSavedImage(context, sid);
+    assertNotSavingImage(context.raw, context.ref.id);
+    const image = await findSavedImage(context, sid);
+    const status = toTirStatus(image.status);
+    if (status !== 'succeeded') {
+      throw instanceError(
+        'TIR_INSTANCE_SAVED_IMAGE_NOT_READY',
+        `Saved image ${sid} is ${status}; restore it once it has succeeded.`,
+        `Check \`${formatTirCommand(`instance saved-image list ${context.ref.id}`)}\`.`
+      );
+    }
     const running = toTirStatus(context.raw.status) === 'ready';
     const base = {
       action: 'saved-image-restore' as const,
@@ -571,6 +580,14 @@ export class TirInstanceService {
     const sid = normalizeSavedImageId(savedImageId);
     const context = await this.read(instanceId, options, { write: true });
     const image = await findSavedImage(context, sid);
+    const status = toTirStatus(image.status);
+    if (status === 'building' || status === 'pushing') {
+      throw instanceError(
+        'TIR_INSTANCE_SAVED_IMAGE_NOT_READY',
+        `Saved image ${sid} is still being saved; delete it when it has finished.`,
+        `Check \`${formatTirCommand(`instance saved-image list ${context.ref.id}`)}\`.`
+      );
+    }
     const result = {
       action: 'saved-image-delete' as const,
       instance_id: context.ref.id,

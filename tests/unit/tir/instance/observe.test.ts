@@ -279,6 +279,47 @@ describe('tir instance saved-image', () => {
     expect(harness.notebooks.restoreSavedImage).not.toHaveBeenCalled();
   });
 
+  it.each(['Pushing', 'Failed'])(
+    'restores only a saved image that has succeeded (%s)',
+    async (status) => {
+      const harness = await createHarness();
+      harness.notebooks.listSavedImages.mockResolvedValue([
+        { ...SAVED, status }
+      ]);
+
+      await expect(
+        harness.run(['saved-image', 'restore', '4821', '55', '--force'])
+      ).rejects.toMatchObject({
+        code: 'TIR_INSTANCE_SAVED_IMAGE_NOT_READY',
+        exitCode: 1,
+        message: `Saved image 55 is ${status.toLowerCase()}; restore it once it has succeeded.`
+      });
+      expect(harness.notebooks.restoreSavedImage).not.toHaveBeenCalled();
+      expect(harness.confirm).not.toHaveBeenCalled();
+    }
+  );
+
+  it.each(['Building', 'Pushing'])(
+    'refuses to delete a saved image that is still being saved (%s)',
+    async (status) => {
+      const harness = await createHarness();
+      harness.notebooks.listSavedImages.mockResolvedValue([
+        { ...SAVED, status }
+      ]);
+
+      await expect(
+        harness.run(['saved-image', 'delete', '4821', '55', '--force'])
+      ).rejects.toMatchObject({
+        code: 'TIR_INSTANCE_SAVED_IMAGE_NOT_READY',
+        exitCode: 1,
+        message:
+          'Saved image 55 is still being saved; delete it when it has finished.'
+      });
+      expect(harness.notebooks.deleteSavedImage).not.toHaveBeenCalled();
+      expect(harness.confirm).not.toHaveBeenCalled();
+    }
+  );
+
   it('asks before a restore restarts a running instance', async () => {
     const harness = await createHarness();
     harness.notebooks.listSavedImages.mockResolvedValue([SAVED]);
