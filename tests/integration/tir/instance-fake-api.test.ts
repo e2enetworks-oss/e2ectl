@@ -484,6 +484,54 @@ describe('tir instance against a fake TIR API', () => {
     }
   });
 
+  it('refuses to restore or delete a saved image that is not ready, with no write', async () => {
+    const saved = {
+      e2e_registry_id: 301,
+      e2e_registry_name: 'team-ns',
+      id: 55,
+      image_name: 'torch-env',
+      image_tag: 'v1'
+    };
+    const fixture = await start({
+      'GET /gpu/notebooks/4821/save_image/': () =>
+        ok([{ ...saved, status: 'Pushing' }])
+    });
+    try {
+      const restore = await fixture.run([
+        '--json',
+        'tir',
+        'instance',
+        'saved-image',
+        'restore',
+        '4821',
+        '55',
+        '--force'
+      ]);
+      expect(restore.exitCode).toBe(1);
+      expect(JSON.parse(restore.stderr)).toMatchObject({
+        error: { code: 'TIR_INSTANCE_SAVED_IMAGE_NOT_READY' }
+      });
+
+      const remove = await fixture.run([
+        '--json',
+        'tir',
+        'instance',
+        'saved-image',
+        'delete',
+        '4821',
+        '55',
+        '--force'
+      ]);
+      expect(remove.exitCode).toBe(1);
+      expect(JSON.parse(remove.stderr)).toMatchObject({
+        error: { code: 'TIR_INSTANCE_SAVED_IMAGE_NOT_READY' }
+      });
+      expect(writes(fixture.server)).toEqual([]);
+    } finally {
+      await stop(fixture);
+    }
+  });
+
   it('sends the log and metric queries', async () => {
     const fixture = await start({
       'GET /gpu/notebooks/4821/logs/': () => ok([{ logs: ['hello'] }]),
