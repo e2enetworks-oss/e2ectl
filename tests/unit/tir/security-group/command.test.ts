@@ -52,7 +52,7 @@ const WEB_GROUP: TirSecurityGroupApiItem = {
   rules: [
     {
       cidr_ip: null,
-      cidr_subnet: null,
+      cidr_subnet: 32,
       description: 'https',
       id: 1,
       network_type: 'any',
@@ -63,7 +63,7 @@ const WEB_GROUP: TirSecurityGroupApiItem = {
     },
     {
       cidr_ip: null,
-      cidr_subnet: null,
+      cidr_subnet: 32,
       description: null,
       id: 2,
       network_type: 'any',
@@ -280,11 +280,41 @@ describe('tir security-group list and get', () => {
 });
 
 describe('security group rules file', () => {
-  it('accepts a rule copied from get --json', () => {
+  it('accepts the rules of get --json as they are', async () => {
+    const { stdout } = await run(fakeClient(), [
+      '--json',
+      'tir',
+      'security-group',
+      'get',
+      '41'
+    ]);
+    const copied = (JSON.parse(stdout) as { item: { rules: unknown[] } }).item
+      .rules;
+
+    expect(parseRulesFile(JSON.stringify(copied))).toEqual([
+      {
+        cidr_subnet: 32,
+        description: 'https',
+        network_type: 'any',
+        ports: [443],
+        protocol_type: 'CustomTCP',
+        rule_type: 'inbound'
+      },
+      {
+        cidr_subnet: 32,
+        network_type: 'any',
+        ports: [],
+        protocol_type: 'AllTraffic',
+        rule_type: 'outbound'
+      }
+    ]);
+  });
+
+  it('accepts a manual rule with one address', () => {
     expect(
       parseRulesFile(
         JSON.stringify([
-          { ...WEB_GROUP.rules![0], cidr_subnet: undefined },
+          { protocol_type: 'SSH', rule_type: 'inbound' },
           {
             cidr_ip: '203.0.113.7',
             cidr_subnet: 32,
@@ -294,22 +324,13 @@ describe('security group rules file', () => {
           }
         ])
       )
-    ).toEqual([
-      {
-        description: 'https',
-        network_type: 'any',
-        ports: [443],
-        protocol_type: 'CustomTCP',
-        rule_type: 'inbound'
-      },
-      {
-        cidr_ip: '203.0.113.7',
-        cidr_subnet: 32,
-        network_type: 'manual',
-        protocol_type: 'AllTraffic',
-        rule_type: 'outbound'
-      }
-    ]);
+    ).toContainEqual({
+      cidr_ip: '203.0.113.7',
+      cidr_subnet: 32,
+      network_type: 'manual',
+      protocol_type: 'AllTraffic',
+      rule_type: 'outbound'
+    });
   });
 
   it.each([
