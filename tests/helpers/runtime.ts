@@ -42,6 +42,7 @@ export function createTestRuntime(
     createTirPlanClient: unexpectedClient('TirPlan'),
     createEosClient: unexpectedClient('Eos'),
     createTirSfsClient: unexpectedClient('TirSfs'),
+    createTirPfsClient: unexpectedClient('TirPfs'),
     credentialValidator: { validate: vi.fn() },
     isInteractive: false,
     prompt: vi.fn(() => Promise.resolve('')),
