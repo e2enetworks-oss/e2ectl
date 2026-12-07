@@ -36,6 +36,7 @@ import type {
   TirNotebookApiMountedPfs,
   TirNotebookApiMountedSfs,
   TirNotebookApiSecurityGroup,
+  TirNotebookBatchCreateApiItem,
   TirNotebookCreateRequest,
   TirNotebookImageRequest,
   TirNotebookKind,
@@ -50,7 +51,9 @@ const NOTEBOOKS_PATH = '/notebooks/';
 const DATASETS_PATH = '/datasets/';
 
 export interface TirNotebookClient {
-  createNotebook(body: TirNotebookCreateRequest): Promise<TirNotebookApiItem>;
+  createNotebook(
+    body: TirNotebookCreateRequest
+  ): Promise<TirNotebookApiItem | TirNotebookBatchCreateApiItem>;
   createSavedImage(
     id: number,
     body: TirSavedImageCreateRequest
@@ -68,7 +71,10 @@ export interface TirNotebookClient {
   ): Promise<TirNotebookApiMetrics>;
   getNotebook(id: number): Promise<TirNotebookApiItem>;
   // Without kind, instances and VMs together.
-  listNotebooks(kind?: TirNotebookKind): Promise<TirNotebookApiItem[]>;
+  listNotebooks(
+    kind?: TirNotebookKind,
+    status?: string
+  ): Promise<TirNotebookApiItem[]>;
   listSavedImages(id: number): Promise<TirSavedImageApiItem[]>;
   resizeDisk(id: number, sizeGb: number): Promise<void>;
   restoreSavedImage(id: number, savedImageId: number): Promise<void>;
@@ -113,11 +119,11 @@ export class TirNotebookApiClient implements TirNotebookClient {
 
   async createNotebook(
     body: TirNotebookCreateRequest
-  ): Promise<TirNotebookApiItem> {
-    const response = await this.transport.post<ApiEnvelope<TirNotebookApiItem>>(
-      NOTEBOOKS_PATH,
-      { body }
-    );
+  ): Promise<TirNotebookApiItem | TirNotebookBatchCreateApiItem> {
+    // quantity > 1 answers {created, failed} instead of one notebook.
+    const response = await this.transport.post<
+      ApiEnvelope<TirNotebookApiItem | TirNotebookBatchCreateApiItem>
+    >(NOTEBOOKS_PATH, { body });
     return response.data;
   }
 
@@ -187,13 +193,20 @@ export class TirNotebookApiClient implements TirNotebookClient {
     return response.data;
   }
 
-  async listNotebooks(kind?: TirNotebookKind): Promise<TirNotebookApiItem[]> {
+  async listNotebooks(
+    kind?: TirNotebookKind,
+    status?: string
+  ): Promise<TirNotebookApiItem[]> {
     // No page_no or per_page: the whole list comes back as one array.
     const response = await this.transport.get<
       ApiEnvelope<TirNotebookApiItem[]>
     >(NOTEBOOKS_PATH, {
-      query:
-        kind === undefined ? {} : { is_advanced_search: 'true', kind: kind }
+      query: {
+        ...(kind === undefined
+          ? {}
+          : { is_advanced_search: 'true', kind: kind }),
+        ...(status === undefined ? {} : { status })
+      }
     });
     return response.data;
   }
