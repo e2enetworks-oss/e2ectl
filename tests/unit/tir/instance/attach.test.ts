@@ -3,7 +3,13 @@ import {
   EXIT_CODES,
   formatError
 } from '../../../../src/core/errors.js';
-import { createHarness, failureOf, NOTEBOOK } from './harness.js';
+import {
+  createHarness,
+  failureOf,
+  NOTEBOOK,
+  type Harness,
+  type HarnessOptions
+} from './harness.js';
 
 const FREE_IP = {
   available_reserved_ip: 1,
@@ -49,7 +55,7 @@ describe('tir instance ssh-key attach and detach', () => {
 
     await expect(
       harness.run(['ssh-key', 'attach', '4821', '--ssh-key-id', '77'])
-    ).rejects.toMatchObject({ code: 'TIR_INSTANCE_SSH_KEY_NOT_ATTACHED' });
+    ).rejects.toMatchObject({ code: 'TIR_SSH_KEY_NOT_APPLIED' });
   });
 
   it('exits 1 with the key ids when the check read fails', async () => {
@@ -114,7 +120,7 @@ describe('tir instance ssh-key attach and detach', () => {
     );
 
     expect(error).toMatchObject({
-      code: 'TIR_INSTANCE_SSH_KEY_NOT_ATTACHED',
+      code: 'TIR_SSH_KEY_NOT_APPLIED',
       doneIds: [77]
     });
   });
@@ -195,8 +201,7 @@ describe('tir instance ssh-key attach and detach', () => {
     });
     harness.sshKeys.listSshKeys.mockResolvedValue([
       { label: 'laptop', pk: 77, ssh_key: 'ssh-ed25519 AAAA laptop' },
-      { label: 'new', pk: 78, ssh_key: 'ssh-ed25519 AAAA new' },
-      { label: 'teammate', pk: 702, ssh_key: 'ssh-ed25519 AAAA teammate' }
+      { label: 'new', pk: 78, ssh_key: 'ssh-ed25519 AAAA new' }
     ]);
 
     const error = await failureOf(
@@ -204,12 +209,14 @@ describe('tir instance ssh-key attach and detach', () => {
     );
 
     expect(error).toMatchObject({
-      code: 'TIR_INSTANCE_SSH_KEY_DROPPED',
+      code: 'TIR_SSH_KEY_DROPPED',
       doneIds: [78],
       exitCode: EXIT_CODES.general
     });
     const text = formatError(error);
     expect(text).toContain('702');
+    expect(text).toContain('Ask the owner of SSH key 702');
+    expect(text).not.toContain('ssh-key attach');
     expect(text).not.toContain('ssh-ed25519');
     expect(text).not.toContain('AAAA');
   });
@@ -227,6 +234,7 @@ describe('tir instance ssh-key attach and detach', () => {
         getNotebook: vi
           .fn()
           .mockResolvedValueOnce(before)
+          .mockResolvedValueOnce(before)
           .mockResolvedValueOnce({ ...before, ssh_keys: [] })
       }
     });
@@ -243,11 +251,13 @@ describe('tir instance ssh-key attach and detach', () => {
     );
 
     expect(error).toMatchObject({
-      code: 'TIR_INSTANCE_SSH_KEY_DROPPED',
+      code: 'TIR_SSH_KEY_DROPPED',
       doneIds: [77],
       exitCode: EXIT_CODES.general
     });
     expect(formatError(error)).toContain('702');
+    expect(formatError(error)).toContain('Ask the owner of SSH key 702');
+    expect(formatError(error)).not.toContain('ssh-key attach');
     expect(formatError(error)).not.toContain('ssh-ed25519');
   });
 
@@ -264,7 +274,11 @@ describe('tir instance ssh-key attach and detach', () => {
         getNotebook: vi
           .fn()
           .mockResolvedValueOnce(before)
-          .mockResolvedValueOnce({ ...before, ssh_keys: [] }),
+          .mockResolvedValueOnce(before)
+          .mockResolvedValueOnce({
+            ...before,
+            ssh_keys: before.ssh_keys.filter((key) => key.pk !== 702)
+          }),
         updateSshKeys: vi.fn(() =>
           Promise.reject(
             new AppError('TIR API request failed: SSH is required', {
@@ -288,11 +302,75 @@ describe('tir instance ssh-key attach and detach', () => {
     );
 
     expect(error).toMatchObject({
-      code: 'TIR_INSTANCE_SSH_KEY_DROPPED',
+      code: 'TIR_SSH_KEY_DROPPED',
       doneIds: [],
       exitCode: EXIT_CODES.general
     });
     expect(formatError(error)).toContain('702');
+    expect(formatError(error)).toContain('Ask the owner of SSH key 702');
+  });
+
+  it('names a teammate key a refused --all detach dropped', async () => {
+    const before = {
+      ...NOTEBOOK,
+      ssh_keys: [
+        { label: 'laptop', pk: 77, ssh_key: 'ssh-ed25519 AAAA laptop' },
+        { label: 'teammate', pk: 702, ssh_key: 'ssh-ed25519 AAAA teammate' }
+      ]
+    };
+    const harness = await createHarness({
+      notebooks: {
+        getNotebook: vi
+          .fn()
+          .mockResolvedValueOnce(before)
+          .mockResolvedValueOnce(before)
+          .mockResolvedValueOnce({
+            ...before,
+            ssh_keys: before.ssh_keys.filter((key) => key.pk !== 702)
+          }),
+        updateSshKeys: vi.fn(() =>
+          Promise.reject(
+            new AppError('TIR API request failed: SSH is required', {
+              code: 'API_REQUEST_FAILED',
+              httpStatus: 400
+            })
+          )
+        )
+      }
+    });
+
+    const error = await failureOf(
+      harness.run(['ssh-key', 'detach', '4821', '--all', '--force'])
+    );
+
+    expect(error).toMatchObject({
+      code: 'TIR_SSH_KEY_DROPPED',
+      doneIds: [],
+      exitCode: EXIT_CODES.general
+    });
+    const text = formatError(error);
+    expect(text).toContain('702');
+    expect(text).toContain('Ask the owner of SSH key 702');
+    expect(text).not.toContain('ssh-ed25519');
+  });
+
+  it('reports an unknown key before the write and does not re-read', async () => {
+    const harness = await createHarness();
+
+    const error = await failureOf(
+      harness.run([
+        'ssh-key',
+        'detach',
+        '4821',
+        '--ssh-key-id',
+        '702',
+        '--force'
+      ])
+    );
+
+    expect(error).toMatchObject({ code: 'TIR_NOT_FOUND' });
+    expect(harness.notebooks.updateSshKeys).not.toHaveBeenCalled();
+    expect(harness.notebooks.getNotebook).toHaveBeenCalledTimes(1);
   });
 });
 
@@ -682,7 +760,7 @@ describe('tir instance SFS and PFS attach and detach', () => {
     ).toMatchObject({
       action: 'sfs-attach',
       done_ids: [62],
-      mount_path: '/mnt/data',
+      mounts: [{ id: 62, path: '/mnt/data' }],
       warnings: ['This restarts the instance.']
     });
     expect(harness.notebooks.mountSfs).toHaveBeenCalledWith(
@@ -767,7 +845,11 @@ describe('tir instance SFS and PFS attach and detach', () => {
         '5:/data',
         '--force'
       ])
-    ).toMatchObject({ action: 'pfs-attach', read_only: false });
+    ).toMatchObject({
+      action: 'pfs-attach',
+      mounts: [{ id: 5, path: '/data' }],
+      read_only: false
+    });
   });
 
   it('lists every mount when more than one is attached', async () => {
@@ -894,4 +976,117 @@ describe('tir instance startup scripts and alerts', () => {
     });
     expect(harness.notebooks.detachAlert).toHaveBeenCalledWith(4821, 900);
   });
+});
+
+describe('tir instance promptable attach and detach commands', () => {
+  const PROMPTABLE: {
+    command: string;
+    args: string[];
+    notebooks?: HarnessOptions['notebooks'];
+    setup?: (harness: Harness) => void;
+  }[] = [
+    {
+      command: 'ssh-key detach',
+      args: ['ssh-key', 'detach', '4821', '--ssh-key-id', '77', '--force']
+    },
+    {
+      command: 'security-group detach',
+      args: [
+        'security-group',
+        'detach',
+        '4821',
+        '--security-group-id',
+        '11442',
+        '--force'
+      ]
+    },
+    {
+      command: 'reserved-ip detach',
+      args: [
+        'reserved-ip',
+        'detach',
+        '4821',
+        '--reserved-ip-id',
+        '77',
+        '--force'
+      ],
+      notebooks: {
+        getNotebook: vi.fn(() =>
+          Promise.resolve({
+            ...NOTEBOOK,
+            reserve_ip: [{ id: 77, ip_address: '203.0.113.77' }]
+          })
+        )
+      }
+    },
+    {
+      command: 'public-ip detach',
+      args: ['public-ip', 'detach', '4821', '--force']
+    },
+    {
+      command: 'dataset attach',
+      args: ['dataset', 'attach', '4821', '--dataset-id', '88', '--force'],
+      setup: (harness) => {
+        harness.datasets.listDatasets.mockResolvedValue([
+          { id: 88, name: 'imagenet', status: 'Ready', storage_type: 'eos_s3' }
+        ]);
+      }
+    },
+    {
+      command: 'dataset detach',
+      args: ['dataset', 'detach', '4821', '--dataset-id', '88', '--force']
+    },
+    {
+      command: 'sfs attach',
+      args: ['sfs', 'attach', '4821', '--sfs-id', '62:/mnt/data', '--force']
+    },
+    {
+      command: 'sfs detach',
+      args: ['sfs', 'detach', '4821', '--sfs-id', '62', '--force']
+    },
+    {
+      command: 'pfs attach',
+      args: ['pfs', 'attach', '4821', '--pfs-id', '5:/mnt/pfs', '--force']
+    },
+    {
+      command: 'pfs detach',
+      args: ['pfs', 'detach', '4821', '--pfs-id', '5', '--force']
+    },
+    {
+      command: 'startup-script detach',
+      args: [
+        'startup-script',
+        'detach',
+        '4821',
+        '--startup-script-id',
+        '9',
+        '--force'
+      ]
+    },
+    {
+      command: 'alert detach',
+      args: ['alert', 'detach', '4821', '--alert-id', '14', '--force'],
+      notebooks: {
+        listAttachedAlerts: vi.fn(() =>
+          Promise.resolve([{ alert: { id: 14, name: 'gpu-hot' }, id: 900 }])
+        )
+      }
+    }
+  ];
+
+  it.each(PROMPTABLE)(
+    'returns cancelled:false for $command',
+    async (testCase) => {
+      const harness = await createHarness(
+        testCase.notebooks === undefined
+          ? {}
+          : { notebooks: testCase.notebooks }
+      );
+      testCase.setup?.(harness);
+
+      expect(await harness.run(testCase.args)).toMatchObject({
+        cancelled: false
+      });
+    }
+  );
 });

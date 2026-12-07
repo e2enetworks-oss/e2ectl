@@ -11,6 +11,12 @@ export {
   type ReadComputeOptions,
   type TirComputeRef
 } from './service.js';
+export {
+  droppedSshKeys,
+  sshKeyIds,
+  sshKeysDroppedError,
+  sshKeysNotAppliedError
+} from './ssh-keys.js';
 export type {
   TirNotebookAction,
   TirNotebookApiAlertAttachment,

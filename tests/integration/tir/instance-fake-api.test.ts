@@ -951,6 +951,10 @@ describe('tir instance against a fake TIR API', () => {
       ]);
 
       expect(attach.exitCode).toBe(0);
+      expect(JSON.parse(attach.stdout)).toMatchObject({
+        action: 'sfs-attach',
+        mounts: [{ id: 62, path: '/mnt/data' }]
+      });
       const write = fixture.server.requests.find(
         (request) => request.method === 'PUT'
       );
