@@ -3,8 +3,17 @@
 // reads the instance first, then calls one of these with the pre-read.
 import type { ResolvedTirCredentials } from '../../config/index.js';
 import { AppError } from '../../core/errors.js';
-import { normalizePositiveIds } from '../../core/normalize.js';
-import { formatTirCommand, rebuildError, toTirStatus } from '../api.js';
+import {
+  normalizePositiveId,
+  normalizePositiveIds
+} from '../../core/normalize.js';
+import {
+  afterWrite,
+  formatTirCommand,
+  rebuildError,
+  tirApiText,
+  toTirStatus
+} from '../api.js';
 import type {
   TirComputeRef,
   TirNotebookApiItem,
@@ -85,15 +94,24 @@ export async function sshKeyAttach(
     ssh_keys_to_add: keys.map((key) => key.text)
   });
 
-  // The API ignores keys it cannot match, so check that each landed.
-  const after = await context.client.getNotebook(context.ref.id);
+  // The API ignores keys it cannot match, so check that each landed. A
+  // failed re-read is still after the write: exit 1 and say what was sent.
+  const after = await afterWrite(ids[0]!, () =>
+    context.client.getNotebook(context.ref.id)
+  ).catch((error: unknown) => {
+    throw withDoneIds(error, ids);
+  });
   const landed = new Set((after.ssh_keys ?? []).map((key) => key.pk));
   const missing = ids.filter((id) => !landed.has(id));
   if (missing.length > 0) {
-    throw instanceError(
-      'TIR_INSTANCE_SSH_KEY_NOT_ATTACHED',
-      `SSH key${missing.length === 1 ? '' : 's'} ${missing.join(', ')} did not land on instance ${context.ref.id}.`,
-      `Check \`${formatTirCommand(`instance get ${context.ref.id}`)}\` and the keys in \`${formatTirCommand('ssh-key list')}\`.`
+    const done = ids.filter((id) => landed.has(id));
+    throw withDoneIds(
+      instanceError(
+        'TIR_INSTANCE_SSH_KEY_NOT_ATTACHED',
+        `SSH key${missing.length === 1 ? '' : 's'} ${missing.join(', ')} did not land on instance ${context.ref.id}.`,
+        `Check \`${formatTirCommand(`instance get ${context.ref.id}`)}\` and the keys in \`${formatTirCommand('ssh-key list')}\`.`
+      ),
+      done
     );
   }
 
