@@ -7,6 +7,7 @@ import {
   buildTirProjectCommand
 } from './project/index.js';
 import { buildTirInstanceCommand } from './instance/index.js';
+import { buildTirVmCommand } from './vm/index.js';
 import { buildTirSfsCommand } from './sfs/index.js';
 import { buildTirPfsCommand } from './pfs/index.js';
 import { buildTirDatasetCommand } from './dataset/index.js';
@@ -31,6 +32,7 @@ export function buildTirCommand(runtime: CliRuntime): Command {
   command.addCommand(buildTirProjectCommand(runtime));
   command.addCommand(buildTirConfigureCommand(runtime));
   command.addCommand(buildTirInstanceCommand(runtime));
+  command.addCommand(buildTirVmCommand(runtime));
   command.addCommand(buildTirSfsCommand(runtime));
   command.addCommand(buildTirPfsCommand(runtime));
   command.addCommand(buildTirDatasetCommand(runtime));
