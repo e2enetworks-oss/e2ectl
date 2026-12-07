@@ -30,7 +30,10 @@ export type TirInstanceRuntime = Pick<
   | 'isInteractive'
   | 'stderr'
   | 'store'
->;
+> & {
+  // Test-only: how often a --wait polls, in milliseconds.
+  pollIntervalMs?: number;
+};
 
 // running: create, start, upgrade, a stopped convert. restarted: restart,
 // and an image change or restore on a running instance. stopped: stop.

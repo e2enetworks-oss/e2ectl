@@ -1,10 +1,6 @@
 import { AppError } from '../../../../src/core/errors.js';
 import { createHarness, failureOf, NOTEBOOK, readsOf } from './harness.js';
 
-beforeEach(() => {
-  vi.stubEnv('E2ECTL_TEST_TIR_POLL_INTERVAL_MS', '1');
-});
-
 const COMMITTED_SKU = {
   ...NOTEBOOK.sku_details,
   plan: { sku_item_price_id: 2699, sku_type: 'committed' }

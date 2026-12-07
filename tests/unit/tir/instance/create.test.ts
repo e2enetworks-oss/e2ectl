@@ -11,10 +11,6 @@ const BASE = [
   '1565'
 ];
 
-beforeEach(() => {
-  vi.stubEnv('E2ECTL_TEST_TIR_POLL_INTERVAL_MS', '1');
-});
-
 describe('tir instance create', () => {
   it('sends a pre-built create with the key text and the project SSH group', async () => {
     const harness = await createHarness();

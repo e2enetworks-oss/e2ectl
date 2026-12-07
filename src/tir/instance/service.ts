@@ -86,6 +86,7 @@ import type {
 
 export const INSTANCE_DEFAULT_WAIT_TIMEOUT = '20m';
 const INSTANCE_POLL_INTERVAL_MS = 10_000;
+const MIN_TEST_POLL_INTERVAL_MS = 1_000;
 // Test hook: the fake-API tests poll faster than a real instance needs.
 const POLL_INTERVAL_ENV_VAR = 'E2ECTL_TEST_TIR_POLL_INTERVAL_MS';
 const DEFAULT_LOG_LINES = 1000;
@@ -631,7 +632,7 @@ export class TirInstanceService {
     goal: InstanceGoal,
     timeoutMs: number
   ): Promise<TirNotebookItem> {
-    const intervalMs = pollIntervalMs();
+    const intervalMs = this.pollIntervalMs();
     if (goal === 'restarted') {
       // ponytail: a fixed pause before the first read, because the status
       // can still say ready for a moment after a restart is accepted.
@@ -688,7 +689,7 @@ export class TirInstanceService {
       isDone: (item) => item.status === 'succeeded',
       isFailed: (item) => ['failed', 'not_found'].includes(item.status),
       label: `Saved image ${sid}`,
-      poll: { intervalMs: pollIntervalMs(), timeoutMs },
+      poll: { intervalMs: this.pollIntervalMs(), timeoutMs },
       progress: (line) => {
         this.runtime.stderr.write(line);
       },
@@ -799,6 +800,12 @@ export class TirInstanceService {
     );
   }
 
+  // How often a --wait polls. Unit tests inject this; the built CLI can
+  // only take the test env var.
+  private pollIntervalMs(): number {
+    return this.runtime.pollIntervalMs ?? readTestPollIntervalMs();
+  }
+
   private async confirm(
     force: boolean | undefined,
     question: string
@@ -866,10 +873,14 @@ function readWaitTimeout(options: TirInstanceWaitOptions): number | undefined {
     : undefined;
 }
 
-function pollIntervalMs(): number {
+// ponytail: a test-only env var, because the built CLI used by the
+// integration tests cannot take a dependency. Unit tests inject
+// runtime.pollIntervalMs instead. Floored so a tiny value cannot turn a
+// --wait into back-to-back reads; the backend reads the cluster on each poll.
+function readTestPollIntervalMs(): number {
   const value = Number(process.env[POLL_INTERVAL_ENV_VAR]);
   return Number.isInteger(value) && value > 0
-    ? value
+    ? Math.max(value, MIN_TEST_POLL_INTERVAL_MS)
     : INSTANCE_POLL_INTERVAL_MS;
 }
 
