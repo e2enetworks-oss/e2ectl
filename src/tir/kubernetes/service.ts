@@ -739,7 +739,14 @@ export class TirKubernetesService {
         status: toTirStatus(ip.status ?? '')
       })),
       pool_synced: reply.pool_synced === true,
-      sync_error: reply.sync_error ?? null
+      sync_error: reply.sync_error ?? null,
+      ...(reply.pool_synced === true
+        ? {}
+        : {
+            warnings: [
+              `The LoadBalancer IP pool is not synced${reply.sync_error ? `: ${reply.sync_error}` : ''}.`
+            ]
+          })
     };
   }
 

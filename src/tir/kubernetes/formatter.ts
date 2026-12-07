@@ -483,18 +483,14 @@ function renderPoolUpdate(
 function renderLbIps(
   result: Extract<TirKubernetesCommandResult, { action: 'reserved-ip-list' }>
 ): string {
-  const warning =
-    result.pool_synced === false
-      ? `The LoadBalancer IP pool is not synced${result.sync_error === null ? '' : `: ${result.sync_error}`}.\n`
-      : '';
   if (result.items.length === 0) {
-    return `${warning}No reserved IPs in the LoadBalancer pool. Attach one with \`${formatTirCommand(`kubernetes reserved-ip attach ${result.cluster_id} --reserved-ip-id <id>`)}\`.\n`;
+    return `No reserved IPs in the LoadBalancer pool. Attach one with \`${formatTirCommand(`kubernetes reserved-ip attach ${result.cluster_id} --reserved-ip-id <id>`)}\`.\n`;
   }
   const table = buildTable({ head: ['ID', 'IP', 'Status'] });
   for (const ip of result.items) {
     table.push([String(ip.id), ip.ip_address, ip.status]);
   }
-  return `${warning}${table.toString()}\n`;
+  return `${table.toString()}\n`;
 }
 
 function renderIpChanges(

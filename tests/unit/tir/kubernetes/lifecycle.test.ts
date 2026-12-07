@@ -474,6 +474,25 @@ describe('tir kubernetes node pools', () => {
 });
 
 describe('tir kubernetes reserved IPs', () => {
+  it('carries the unsynced pool warning in JSON', async () => {
+    const harness = await createHarness({
+      kubernetes: {
+        listLbIps: vi.fn().mockResolvedValue({
+          lb_ips: [],
+          pool_name: 'cluster-103',
+          pool_synced: false,
+          sync_error: 'timeout'
+        })
+      }
+    });
+
+    const result = (await harness.run(['reserved-ip', 'list', '103'])) as {
+      warnings?: string[];
+    };
+
+    expect(result.warnings?.[0]).toContain('not synced: timeout');
+  });
+
   it('attaches two reserved IPs and reports done ids', async () => {
     const harness = await createHarness();
 
