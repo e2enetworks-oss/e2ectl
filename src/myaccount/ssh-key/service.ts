@@ -256,10 +256,10 @@ function normalizeLoadedPublicKey(content: string): string {
   if (
     normalized.includes('PRIVATE KEY') ||
     normalized.startsWith('-----BEGIN') ||
-    normalized.startsWith('PuTTY-User-Key-File')
+    normalized.includes('PuTTY-User-Key-File')
   ) {
     throw new CliError(
-      'The key file holds a private key. Only the public key can be saved.',
+      'This is not an OpenSSH public key; it looks like a private key or a PEM block. Only the public key can be saved.',
       {
         code: 'PRIVATE_KEY_REJECTED',
         exitCode: EXIT_CODES.usage,

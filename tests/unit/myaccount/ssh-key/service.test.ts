@@ -29,6 +29,7 @@ function createServiceFixture(options?: {
   listSshKeys: ReturnType<typeof vi.fn>;
   readPublicKeyFile: ReturnType<typeof vi.fn>;
   readPublicKeyFromStdin: ReturnType<typeof vi.fn>;
+  readStore: ReturnType<typeof vi.fn>;
   receivedCredentials: () => ResolvedCredentials | undefined;
   service: SshKeyService;
 } {
@@ -37,6 +38,7 @@ function createServiceFixture(options?: {
   const listSshKeys = vi.fn(() => Promise.resolve([]));
   const readPublicKeyFile = vi.fn();
   const readPublicKeyFromStdin = vi.fn();
+  const readStore = vi.fn(() => Promise.resolve(createConfig()));
   const confirm = vi.fn(() => Promise.resolve(options?.confirmResult ?? true));
   let credentials: ResolvedCredentials | undefined;
 
@@ -56,7 +58,7 @@ function createServiceFixture(options?: {
     readPublicKeyFromStdin,
     store: {
       configPath: '/tmp/e2ectl-config.json',
-      read: () => Promise.resolve(createConfig())
+      read: readStore
     }
   });
 
@@ -67,6 +69,7 @@ function createServiceFixture(options?: {
     listSshKeys,
     readPublicKeyFile,
     readPublicKeyFromStdin,
+    readStore,
     receivedCredentials: () => credentials,
     service
   };
@@ -208,7 +211,7 @@ describe('SshKeyService', () => {
     });
   });
 
-  it.each([
+  const refusedKeys: Array<[string, string]> = [
     [
       'an OpenSSH private key',
       '-----BEGIN OPENSSH PRIVATE KEY-----\nb3BlbnNzaC1rZXktdjEAAAAABG5vbmUSECRETBODY\n-----END OPENSSH PRIVATE KEY-----\n'
@@ -216,32 +219,88 @@ describe('SshKeyService', () => {
     [
       'a PEM private key',
       '-----BEGIN RSA PRIVATE KEY-----\nMIIEowIBAAKCAQEAsECRETBODY\n-----END RSA PRIVATE KEY-----\n'
+    ],
+    [
+      'an encrypted PKCS#8 private key',
+      '-----BEGIN ENCRYPTED PRIVATE KEY-----\nMIIFHDBOBgkqhkiG9w0BBQ0SECRETBODY\n-----END ENCRYPTED PRIVATE KEY-----\n'
+    ],
+    [
+      'a PuTTY private key',
+      'PuTTY-User-Key-File-2: ssh-rsa\nEncryption: none\nPrivate-Lines: 1\nSECRETBODY\n'
+    ],
+    [
+      'a PuTTY private key after a public key',
+      'ssh-ed25519 AAAAC3Nz demo\nPuTTY-User-Key-File-3: ssh-ed25519\nEncryption: none\nPrivate-Lines: 1\nSECRETBODY\n'
+    ],
+    [
+      'a PEM public key',
+      '-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEASECRETBODY\n-----END PUBLIC KEY-----\n'
     ]
-  ])(
-    'refuses %s before any API call and never echoes it',
-    async (_label, privateKey) => {
-      const { createSshKey, listSshKeys, readPublicKeyFile, service } =
-        createServiceFixture();
+  ];
 
-      readPublicKeyFile.mockResolvedValue(privateKey);
+  it.each(
+    refusedKeys.flatMap(([label, content]) => [
+      [label, 'a file', '/tmp/id_ed25519', content],
+      [label, 'stdin', '-', content]
+    ])
+  )(
+    'refuses %s from %s before reading credentials and never echoes it',
+    async (_label, _source, publicKeyFile, content) => {
+      const {
+        createSshKey,
+        listSshKeys,
+        readPublicKeyFile,
+        readPublicKeyFromStdin,
+        readStore,
+        service
+      } = createServiceFixture();
+
+      readPublicKeyFile.mockResolvedValue(content);
+      readPublicKeyFromStdin.mockResolvedValue(content);
 
       const error: unknown = await service
-        .createSshKey({ name: 'demo', publicKeyFile: '/tmp/id_ed25519' })
+        .createSshKey({ name: 'demo', publicKeyFile })
         .catch((caught: unknown) => caught);
 
       expect(error).toMatchObject({
         code: 'PRIVATE_KEY_REJECTED',
         exitCode: 2,
         message:
-          'The key file holds a private key. Only the public key can be saved.',
+          'This is not an OpenSSH public key; it looks like a private key or a PEM block. Only the public key can be saved.',
         suggestion: 'Pass the .pub file, for example ~/.ssh/id_ed25519.pub.'
       });
       expect(formatError(error)).not.toContain('SECRETBODY');
       expect(formatErrorJson(error)).not.toContain('SECRETBODY');
+      expect(readStore).not.toHaveBeenCalled();
       expect(createSshKey).not.toHaveBeenCalled();
       expect(listSshKeys).not.toHaveBeenCalled();
     }
   );
+
+  it('still accepts an RFC 4716 public key', async () => {
+    const { createSshKey, readPublicKeyFile, service } = createServiceFixture();
+    const rfc4716Key =
+      '---- BEGIN SSH2 PUBLIC KEY ----\nComment: "demo@laptop"\nAAAAC3NzaC1lZDI1NTE5AAAA\n---- END SSH2 PUBLIC KEY ----';
+
+    readPublicKeyFile.mockResolvedValue(`${rfc4716Key}\n`);
+    createSshKey.mockResolvedValue({
+      label: 'demo',
+      pk: 15400,
+      project_id: '98765',
+      ssh_key: 'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAA demo@laptop',
+      timestamp: '19-Feb-2025'
+    });
+
+    await service.createSshKey({
+      name: 'demo',
+      publicKeyFile: '/tmp/demo.pub'
+    });
+
+    expect(createSshKey).toHaveBeenCalledWith({
+      label: 'demo',
+      ssh_key: rfc4716Key
+    });
+  });
 
   it('rejects blank public-key-file values before trying to read anything', async () => {
     const { readPublicKeyFile, readPublicKeyFromStdin, service } =
