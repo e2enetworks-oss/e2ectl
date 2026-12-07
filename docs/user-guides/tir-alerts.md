@@ -8,6 +8,7 @@ members, or a Slack channel through a Slack incoming webhook.
 
 A rule watches one metric, such as GPU temperature, and tells its groups when the condition holds
 for the given duration. A rule watches nothing until it is attached to a running resource.
+Attach a rule from the resource's Alerts tab in the console.
 
 ## Before You Start
 
