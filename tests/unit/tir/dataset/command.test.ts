@@ -249,7 +249,7 @@ describe('tir dataset create', () => {
     expect(mocks.createDataset).toHaveBeenCalled();
   });
 
-  it('always sends encryption_enable false for a plain disk', async () => {
+  it('always sends encryption_enable: false for a plain disk, true with the type for sse-kms', async () => {
     const mocks = datasetMocks();
     await run(
       [...CREATE, '--name', 'scratch', '--type', 'disk', '--size', '100'],
@@ -260,6 +260,32 @@ describe('tir dataset create', () => {
     expect(mocks.createDataset).toHaveBeenCalledWith({
       encryption_enable: false,
       name: 'scratch',
+      pvc: {
+        disk_size: 100,
+        pvc_type: 'custom_pvc',
+        volume_mode: 'Filesystem'
+      },
+      storage_type: 'pvc'
+    });
+
+    await run(
+      [
+        ...CREATE,
+        '--name',
+        'secure',
+        '--type',
+        'disk',
+        '--size',
+        '100',
+        '--encryption',
+        'sse-kms'
+      ],
+      mocks
+    );
+    expect(mocks.createDataset).toHaveBeenLastCalledWith({
+      encryption_enable: true,
+      encryption_type: 'sse-kms',
+      name: 'secure',
       pvc: {
         disk_size: 100,
         pvc_type: 'custom_pvc',

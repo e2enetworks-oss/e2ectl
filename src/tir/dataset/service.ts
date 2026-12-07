@@ -430,6 +430,7 @@ function buildDiskBody(
     // The API encrypts disks unless told not to, and fails where it cannot,
     // so this is always sent.
     encryption_enable: options.encryption === 'sse-kms',
+    ...(options.encryption === 'sse-kms' ? { encryption_type: 'sse-kms' } : {}),
     name,
     pvc: {
       disk_size: normalizeMinimumInteger(
