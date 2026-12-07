@@ -91,6 +91,8 @@ Every `tir` product uses these instead of its own copy:
 - `afterWrite(id, run)` (`src/tir/api.ts`) wraps everything after a create's POST or an update's PUT has succeeded: the `--wait` and the re-read that fills `item`. Every failure from `run` is rethrown as an `AppError` (anything else becomes `UNEXPECTED_ERROR`, with the original as `cause`) whose `doneIds` hold the written id, added to any ids it already had (`done_ids` in `--json`, `Done: <id>` in human output), with exit 5 turned into 1 and the code and message kept. The command prints no success envelope then, so stdout stays empty. Never set `doneIds` by hand for this.
 - `normalizePositiveId()` / `normalizePositiveIds()` (`src/core/normalize.ts`) for ids; `parseMountFlag()` and `assertUniqueMountPaths()` (`src/tir/mount.ts`) for mounts.
 - `confirmUnlessForced()` with `formatUpfrontChargeQuestion()` before an upfront committed charge.
+- For compute creates: `resolveSshKeys()` (`src/tir/ssh-key`) turns key ids into the caller's saved key text, `findSshGroup()` (`src/tir/security-group`) finds the project's default SSH group, and `assertUsableReservedIp()` (`src/tir/reserved-ip`) checks a `--reserved-ip-id` is free here. Import them through each product's `index.ts`.
+- `readTextInput()` (`src/core/text-input.ts`) reads a file flag, or stdin when the value is `-`.
 
 ## Verification Before Review
 

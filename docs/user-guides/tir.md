@@ -84,6 +84,18 @@ GPU plans have `"gpu": { "count": 1, "memory": "80GB", "type": "H100" }`. `avail
 `false` when that plan has no free capacity right now; `available_nodes` is how many nodes are
 free, or `null` when the API does not say.
 
+### Set Up Access
+
+SSH keys, security groups, reserved IPs and startup scripts have their own guide:
+[TIR access](./tir-access.md).
+
+```bash
+e2ectl tir ssh-key create --name laptop --public-key-file ~/.ssh/id_ed25519.pub
+e2ectl tir security-group list
+e2ectl tir reserved-ip create
+e2ectl tir startup-script create --name setup-env --file setup.sh
+```
+
 ## Which Value Wins
 
 The same order as everywhere else in `e2ectl`: the flag, then the environment variable, then the
@@ -147,5 +159,6 @@ one entry per platform set up.
 
 ## Related Guides
 
+- [TIR access](./tir-access.md)
 - [Config](./config.md)
 - [Automation cookbook](./automation.md)

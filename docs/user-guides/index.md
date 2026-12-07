@@ -35,5 +35,6 @@ The guides are split into two paths:
 - [SSH key](./ssh-key.md)
 - [Support ticket](./support-ticket.md)
 - [TIR](./tir.md)
+- [TIR access](./tir-access.md)
 
 Command-guide filenames match the CLI command families so you can jump from `e2ectl <command> --help` directly into the matching page.

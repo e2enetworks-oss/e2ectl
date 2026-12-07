@@ -155,6 +155,7 @@ Command guides:
 - [SSH key](./docs/user-guides/ssh-key.md)
 - [Support ticket](./docs/user-guides/support-ticket.md)
 - [TIR](./docs/user-guides/tir.md)
+- [TIR access: SSH keys, security groups, reserved IPs, startup scripts](./docs/user-guides/tir-access.md)
 
 ## Contributors And Maintainers
 
