@@ -214,7 +214,7 @@ describe('tir instance saved-image', () => {
         '--wait'
       ])
     ).rejects.toMatchObject({
-      code: 'TIR_SAVED_IMAGE_FAILED',
+      code: 'TIR_INSTANCE_SAVED_IMAGE_FAILED',
       doneIds: [55],
       exitCode: 1
     });
