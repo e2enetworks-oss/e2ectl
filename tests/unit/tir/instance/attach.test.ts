@@ -372,6 +372,105 @@ describe('tir instance ssh-key attach and detach', () => {
     expect(harness.notebooks.updateSshKeys).not.toHaveBeenCalled();
     expect(harness.notebooks.getNotebook).toHaveBeenCalledTimes(1);
   });
+
+  it('reports an unknown key without asking to confirm', async () => {
+    const harness = await createHarness({ interactive: true });
+
+    const error = await failureOf(
+      harness.run(['ssh-key', 'detach', '4821', '--ssh-key-id', '702'])
+    );
+
+    expect(error).toMatchObject({ code: 'TIR_NOT_FOUND' });
+    expect(harness.confirm).not.toHaveBeenCalled();
+    expect(harness.notebooks.updateSshKeys).not.toHaveBeenCalled();
+    expect(harness.notebooks.getNotebook).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not report an asked-for key as dropped when a failed write applied', async () => {
+    const before = {
+      ...NOTEBOOK,
+      ssh_keys: [
+        { label: 'laptop', pk: 77, ssh_key: 'ssh-ed25519 AAAA laptop' },
+        { label: 'teammate', pk: 702, ssh_key: 'ssh-ed25519 AAAA teammate' }
+      ]
+    };
+    const harness = await createHarness({
+      notebooks: {
+        getNotebook: vi
+          .fn()
+          .mockResolvedValueOnce(before)
+          .mockResolvedValueOnce(before)
+          .mockResolvedValueOnce({
+            ...before,
+            ssh_keys: before.ssh_keys.filter((key) => key.pk !== 77)
+          }),
+        updateSshKeys: vi.fn(() =>
+          Promise.reject(
+            new AppError('TIR API request failed: gateway timeout', {
+              code: 'API_REQUEST_FAILED',
+              httpStatus: 504
+            })
+          )
+        )
+      }
+    });
+
+    const error = await failureOf(
+      harness.run([
+        'ssh-key',
+        'detach',
+        '4821',
+        '--ssh-key-id',
+        '77',
+        '--force'
+      ])
+    );
+
+    expect(error).toMatchObject({
+      code: 'API_REQUEST_FAILED',
+      doneIds: [],
+      exitCode: EXIT_CODES.general
+    });
+    expect(formatError(error)).not.toContain('TIR_SSH_KEY_DROPPED');
+  });
+
+  it('reads the before list again after the prompt', async () => {
+    const before = {
+      ...NOTEBOOK,
+      ssh_keys: [
+        { label: 'laptop', pk: 77, ssh_key: 'ssh-ed25519 AAAA laptop' },
+        { label: 'teammate', pk: 702, ssh_key: 'ssh-ed25519 AAAA teammate' }
+      ]
+    };
+    const shipped = {
+      ...before,
+      ssh_keys: before.ssh_keys.filter((key) => key.pk !== 702)
+    };
+    const harness = await createHarness({
+      notebooks: {
+        getNotebook: vi
+          .fn()
+          .mockResolvedValueOnce(before)
+          .mockResolvedValueOnce(shipped)
+          .mockResolvedValueOnce({ ...before, ssh_keys: [] })
+      }
+    });
+
+    const result = await harness.run([
+      'ssh-key',
+      'detach',
+      '4821',
+      '--ssh-key-id',
+      '77',
+      '--force'
+    ]);
+
+    expect(result).toMatchObject({
+      action: 'ssh-key-detach',
+      cancelled: false,
+      done_ids: [77]
+    });
+  });
 });
 
 describe('tir instance security groups', () => {
