@@ -529,6 +529,44 @@ describe('tir instance SFS and PFS attach and detach', () => {
       true
     );
   });
+
+  it('prints read_only on a writable PFS attach too', async () => {
+    const harness = await createHarness();
+
+    expect(
+      await harness.run([
+        'pfs',
+        'attach',
+        '4821',
+        '--pfs-id',
+        '5:/data',
+        '--force'
+      ])
+    ).toMatchObject({ action: 'pfs-attach', read_only: false });
+  });
+
+  it('lists every mount when more than one is attached', async () => {
+    const harness = await createHarness();
+
+    expect(
+      await harness.run([
+        'sfs',
+        'attach',
+        '4821',
+        '--sfs-id',
+        '62:/a',
+        '--sfs-id',
+        '63:/b',
+        '--force'
+      ])
+    ).toMatchObject({
+      action: 'sfs-attach',
+      mounts: [
+        { id: 62, path: '/a' },
+        { id: 63, path: '/b' }
+      ]
+    });
+  });
 });
 
 describe('tir instance startup scripts and alerts', () => {

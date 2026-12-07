@@ -236,12 +236,14 @@ export interface TirInstanceDatasetAttachResult extends TirInstanceAttachBase {
 export interface TirInstanceSfsAttachResult extends TirInstanceAttachBase {
   action: 'sfs-attach' | 'sfs-detach';
   mount_path?: string;
+  mounts?: { id: number; path: string }[];
   sfs_ids: number[];
 }
 
 export interface TirInstancePfsAttachResult extends TirInstanceAttachBase {
   action: 'pfs-attach' | 'pfs-detach';
   mount_path?: string;
+  mounts?: { id: number; path: string }[];
   pfs_ids: number[];
   read_only?: boolean;
 }
