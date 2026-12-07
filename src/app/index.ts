@@ -218,6 +218,7 @@ function unknownCommandError(
   const closest = findClosestCommandName(group, word);
   const moved =
     group.parent === null ? findMovedProduct(group, word, closest) : undefined;
+  const movedSubcommand = findMovedTirSubcommand(group, word);
 
   let suggestion = `Run ${groupPath} --help to see the commands.`;
   if (moved !== undefined) {
@@ -226,6 +227,13 @@ function unknownCommandError(
       ...laterWords
     ]);
     suggestion = `Commands now start with the platform name. Did you mean "${commandPath}"?`;
+  } else if (movedSubcommand !== undefined) {
+    const commandPath = followSubcommands(group, [
+      ...movedSubcommand,
+      ...laterWords
+    ]);
+    const typedPath = [group.name(), word, ...laterWords].join(' ');
+    suggestion = `${typedPath} is now "${commandPath}". Run ${groupPath} --help to see the commands.`;
   } else if (closest !== undefined) {
     suggestion = `Did you mean "${groupPath} ${closest}"? Run ${groupPath} --help to see the commands.`;
   }
@@ -235,6 +243,24 @@ function unknownCommandError(
     exitCode: EXIT_CODES.usage,
     suggestion
   });
+}
+
+// TIR list commands that moved under `tir instance` in 0.8, so typing the
+// old form names the new one. Only the suggestion changes; there is no alias.
+const MOVED_TIR_SUBCOMMANDS: Record<string, string[] | undefined> = {
+  image: ['instance', 'image'],
+  plan: ['instance', 'plan']
+};
+
+function findMovedTirSubcommand(
+  group: Command,
+  word: string
+): string[] | undefined {
+  const isTirGroup =
+    group.name() === 'tir' &&
+    group.parent !== null &&
+    group.parent.parent === null;
+  return isTirGroup ? MOVED_TIR_SUBCOMMANDS[word] : undefined;
 }
 
 // Builds "e2ectl <platform> <product> <subcommand> ..." from the typed words,

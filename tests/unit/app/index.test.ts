@@ -136,6 +136,14 @@ describe('runCli', () => {
     [
       ['xyz', '--profile', 'prod'],
       'Error: Unknown command "xyz".\n\nNext step: Run e2ectl --help to see the commands.\n'
+    ],
+    [
+      ['tir', 'image', 'list'],
+      'Error: Unknown command "image".\n\nNext step: tir image list is now "e2ectl tir instance image list". Run e2ectl tir --help to see the commands.\n'
+    ],
+    [
+      ['--json', 'tir', 'plan', 'list'],
+      'Error: Unknown command "plan".\n\nNext step: tir plan list is now "e2ectl tir instance plan list". Run e2ectl tir --help to see the commands.\n'
     ]
   ])('names an unknown command in %j', async (args, expected) => {
     const { runtime, stderr, stdout } = createRuntimeFixture();
