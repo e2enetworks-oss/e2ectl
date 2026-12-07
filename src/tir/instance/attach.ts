@@ -8,7 +8,6 @@ import {
   normalizePositiveIds
 } from '../../core/normalize.js';
 import {
-  afterWrite,
   formatTirCommand,
   rebuildError,
   tirApiText,
@@ -20,16 +19,14 @@ import type {
   TirNotebookClient
 } from '../notebook/index.js';
 import {
-  droppedSshKeys,
+  addSshKeys,
+  landedSecurityGroups,
   parseNotebookMountFlag,
-  sshKeyIds,
-  sshKeysDroppedError,
-  sshKeysNotAppliedError
+  removeSshKeys
 } from '../notebook/index.js';
 import { assertUniqueMountPaths, type TirMount } from '../mount.js';
 import { assertPfsLocation } from '../pfs/index.js';
 import { assertUsableReservedIp } from '../reserved-ip/index.js';
-import { resolveSshKeys, type TirSshKeyText } from '../ssh-key/index.js';
 import { instanceError, usageError } from './checks.js';
 import type {
   TirInstanceAlertAttachResult,
@@ -92,50 +89,7 @@ export async function sshKeyAttach(
     );
   }
 
-  const before = sshKeyIds(context.raw);
-  const keys = await resolveSshKeys(
-    context.runtime.createTirSshKeyClient(context.credentials),
-    ids
-  );
-  let writeFailure: unknown;
-  let written = false;
-  try {
-    await context.client.updateSshKeys(context.ref.id, {
-      ssh_keys_to_add: keys.map((key) => key.text)
-    });
-    written = true;
-  } catch (error: unknown) {
-    writeFailure = error;
-  }
-
-  // The API ignores keys it cannot match, so check that each landed. The
-  // update also replaces the whole set, so a key that was there before and
-  // was not removed must still be there. A failed re-read is still after
-  // the write: exit 1 and say what was sent.
-  const after = await afterWrite(ids[0]!, () =>
-    context.client.getNotebook(context.ref.id)
-  ).catch((error: unknown) => {
-    throw withDoneIds(error, written ? ids : []);
-  });
-  const landed = new Set(sshKeyIds(after));
-  const done = ids.filter((id) => landed.has(id));
-  const dropped = droppedSshKeys(before, landed, []);
-  if (dropped.length > 0) {
-    throw withDoneIds(
-      sshKeysDroppedError(context.ref.id, 'instance', dropped),
-      done
-    );
-  }
-  if (writeFailure !== undefined) {
-    throw withDoneIds(writeFailure, done);
-  }
-  const missing = ids.filter((id) => !landed.has(id));
-  if (missing.length > 0) {
-    throw withDoneIds(
-      sshKeysNotAppliedError(context.ref.id, 'instance', missing),
-      done
-    );
-  }
+  await addSshKeys(context, ids, { noun: 'instance' });
 
   return {
     action: 'ssh-key-attach',
@@ -169,18 +123,15 @@ export async function sshKeyDetach(
   const ids = all
     ? current
     : requireIds(requested, 'SSH key ID', '--ssh-key-id');
-  // Resolve the caller's keys before the prompt, so an unknown id is
+  // Resolving the caller's keys and asking come first, so an unknown id is
   // reported as such without asking to detach it.
-  const keys = all
-    ? undefined
-    : await resolveSshKeys(
-        context.runtime.createTirSshKeyClient(context.credentials),
-        ids
-      );
-  const question = all
-    ? `Detach all SSH keys from instance ${id}? SSH access turns off unless another key is added.`
-    : `Detach SSH keys ${ids.join(', ')} from instance ${id}?`;
-  if (!(await context.confirm(options.force, question))) {
+  const removal = await removeSshKeys(context, ids, {
+    all,
+    detachNote: '',
+    force: options.force,
+    noun: 'instance'
+  });
+  if (removal.cancelled) {
     return {
       action: 'ssh-key-detach',
       cancelled: true,
@@ -190,10 +141,6 @@ export async function sshKeyDetach(
     };
   }
 
-  if (ids.length > 0) {
-    await removeSshKeys(context, ids, all, keys);
-  }
-
   return {
     action: 'ssh-key-detach',
     cancelled: false,
@@ -201,56 +148,6 @@ export async function sshKeyDetach(
     instance_id: id,
     ssh_key_ids: ids
   };
-}
-
-async function removeSshKeys(
-  context: AttachContext,
-  ids: number[],
-  all: boolean,
-  keys: TirSshKeyText[] | undefined
-): Promise<void> {
-  const { id } = context.ref;
-  // The prompt came first: take the before list from a fresh read, so a key
-  // removed while it was open is not reported as dropped.
-  const before = sshKeyIds(await context.client.getNotebook(id));
-  let writeFailure: unknown;
-  let written = false;
-  try {
-    if (all) {
-      await context.client.updateSshKeys(id, { ssh_keys_to_remove: 'all' });
-    } else {
-      await context.client.updateSshKeys(id, {
-        ssh_keys_to_remove: (keys ?? []).map((key) => key.text)
-      });
-    }
-    written = true;
-  } catch (error: unknown) {
-    writeFailure = error;
-  }
-
-  // The update replaces the whole set, so a key that was there before and
-  // was not asked to go must still be there. An asked-for id is always the
-  // caller's own key, so if it is gone the removal applied even when the
-  // write reported an error. With --all only a landed write asked for the
-  // whole set to go; on a failed write anything gone was dropped by the
-  // rollback.
-  const done = written ? ids : [];
-  const after = await afterWrite(ids[0]!, () =>
-    context.client.getNotebook(id)
-  ).catch((error: unknown) => {
-    throw withDoneIds(error, done);
-  });
-  const dropped = droppedSshKeys(
-    before,
-    new Set(sshKeyIds(after)),
-    all ? (written ? before : []) : ids
-  );
-  if (dropped.length > 0) {
-    throw withDoneIds(sshKeysDroppedError(id, 'instance', dropped), done);
-  }
-  if (writeFailure !== undefined) {
-    throw withDoneIds(writeFailure, done);
-  }
 }
 
 export async function securityGroupList(
@@ -287,7 +184,10 @@ export async function securityGroupAttach(
     await context.client.attachSecurityGroups(context.ref.id, ids);
   } catch (error: unknown) {
     // The API does not roll back a partial add, so say what landed.
-    throw withDoneIds(error, await landedSecurityGroups(context, ids));
+    throw withDoneIds(
+      error,
+      await landedSecurityGroups(context.client, context.ref.id, ids)
+    );
   }
   return {
     action: 'security-group-attach',
@@ -1083,19 +983,6 @@ async function mountPfsMounts(
     read_only: readOnly,
     ...(running ? { warnings: [RESTART_WARNING] } : {})
   };
-}
-
-async function landedSecurityGroups(
-  context: AttachContext,
-  ids: number[]
-): Promise<number[]> {
-  try {
-    const groups = await context.client.listSecurityGroups(context.ref.id);
-    const landed = new Set(groups.map((group) => group.id));
-    return ids.filter((id) => landed.has(id));
-  } catch {
-    return [];
-  }
 }
 
 function withDoneIds(error: unknown, doneIds: number[]): unknown {

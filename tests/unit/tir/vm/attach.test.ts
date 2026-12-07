@@ -63,6 +63,27 @@ describe('tir vm ssh-key and security groups', () => {
     expect(result).toMatchObject({ done_ids: [701] });
   });
 
+  it('refuses a detach while the VM is waiting, before asking', async () => {
+    const harness = await createHarness({
+      notebooks: { getNotebook: readsOf({ status: 'waiting' }) }
+    });
+
+    const error = await failureOf(
+      harness.run([
+        'ssh-key',
+        'detach',
+        '4102',
+        '--ssh-key-id',
+        '701',
+        '--force'
+      ])
+    );
+
+    expect(error).toMatchObject({ code: 'TIR_VM_BUSY', exitCode: 1 });
+    expect(harness.confirm).not.toHaveBeenCalled();
+    expect(harness.notebooks.updateSshKeys).not.toHaveBeenCalled();
+  });
+
   it('lists groups and attaches in chunks of five', async () => {
     const harness = await createHarness();
 
@@ -131,13 +152,42 @@ describe('tir vm ssh-key and security groups', () => {
     expect(error).toMatchObject({ code: 'API_REQUEST_FAILED', doneIds: [11] });
   });
 
-  it('treats an already-attached group as done with no error', async () => {
+  it('skips a group already attached without posting', async () => {
+    const harness = await createHarness();
+
+    const result = await harness.run([
+      'security-group',
+      'attach',
+      '4102',
+      '--security-group-id',
+      '11442'
+    ]);
+    expect(harness.notebooks.attachSecurityGroups).not.toHaveBeenCalled();
+    expect(result).toMatchObject({
+      action: 'security-group-attach',
+      done_ids: []
+    });
+  });
+
+  it('reports the groups that landed when a chunk fails', async () => {
+    let reads = 0;
     const harness = await createHarness({
       notebooks: {
+        listSecurityGroups: vi.fn(() => {
+          reads += 1;
+          return Promise.resolve(
+            reads === 1
+              ? []
+              : [
+                  { id: 1, name: 'web' },
+                  { id: 2, name: 'db' }
+                ]
+          );
+        }),
         attachSecurityGroups: vi.fn(() =>
           Promise.reject(
             new AppError('Bad Request', {
-              apiErrors: 'Security group already exists on this VM.',
+              apiErrors: 'Security group addition failed',
               code: 'API_REQUEST_FAILED',
               exitCode: 1,
               httpStatus: 400
@@ -147,15 +197,24 @@ describe('tir vm ssh-key and security groups', () => {
       }
     });
 
-    expect(
-      await harness.run([
+    const error = await failureOf(
+      harness.run([
         'security-group',
         'attach',
         '4102',
         '--security-group-id',
-        '11442'
+        '1',
+        '--security-group-id',
+        '2',
+        '--security-group-id',
+        '3'
       ])
-    ).toMatchObject({ action: 'security-group-attach', done_ids: [] });
+    );
+
+    expect(error).toMatchObject({
+      code: 'API_REQUEST_FAILED',
+      doneIds: [1, 2]
+    });
   });
 
   it('lists security groups on a rescue or locked VM', async () => {

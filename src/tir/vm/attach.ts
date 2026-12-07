@@ -3,24 +3,16 @@
 // the service because it waits for the restart.
 import { AppError } from '../../core/errors.js';
 import { normalizePositiveIds } from '../../core/normalize.js';
-import {
-  afterWrite,
-  formatTirCommand,
-  rebuildError,
-  tirApiText,
-  toTirStatus
-} from '../api.js';
+import { formatTirCommand, rebuildError, toTirStatus } from '../api.js';
 import type { TirDatasetApiItem } from '../dataset/index.js';
 import {
-  droppedSshKeys,
+  addSshKeys,
+  landedSecurityGroups,
   parseNotebookMountFlag,
-  sshKeyIds,
-  sshKeysDroppedError,
-  sshKeysNotAppliedError
+  removeSshKeys
 } from '../notebook/index.js';
 import { assertPfsLocation } from '../pfs/index.js';
 import { assertUsableReservedIp } from '../reserved-ip/index.js';
-import { resolveSshKeys, type TirSshKeyText } from '../ssh-key/index.js';
 import { explainWriteError, usageError, vmError } from './checks.js';
 import type {
   TirVmAlertOptions,
@@ -57,44 +49,10 @@ export async function sshKeyAttach(
     );
   }
 
-  const before = sshKeyIds(task.raw);
-  const keys = await resolveSshKeys(
-    task.runtime.createTirSshKeyClient(task.credentials),
-    ids
-  );
-  let writeFailure: unknown;
-  let written = false;
-  try {
-    await task.client.updateSshKeys(id, {
-      ssh_keys_to_add: keys.map((key) => key.text)
-    });
-    written = true;
-  } catch (error: unknown) {
-    writeFailure = error;
-  }
-
-  // The API ignores keys it cannot match, so check that each landed. The
-  // update also replaces the whole set, so a key that was there before and
-  // was not removed must still be there. A failed re-read is still after
-  // the write: exit 1 and say what was sent.
-  const after = await afterWrite(ids[0]!, () =>
-    task.client.getNotebook(id)
-  ).catch((error: unknown) => {
-    throw withDoneIds(error, written ? ids : []);
+  await addSshKeys(task, ids, {
+    noun: 'vm',
+    explain: (error) => explainWriteError(error, id)
   });
-  const landed = new Set(sshKeyIds(after));
-  const done = ids.filter((keyId) => landed.has(keyId));
-  const dropped = droppedSshKeys(before, landed, []);
-  if (dropped.length > 0) {
-    throw withDoneIds(sshKeysDroppedError(id, 'vm', dropped), done);
-  }
-  if (writeFailure !== undefined) {
-    throw withDoneIds(explainWriteError(writeFailure, id), done);
-  }
-  const missing = ids.filter((keyId) => !landed.has(keyId));
-  if (missing.length > 0) {
-    throw withDoneIds(sshKeysNotAppliedError(id, 'vm', missing), done);
-  }
   return {
     action: 'ssh-key-attach',
     cancelled: false,
@@ -110,17 +68,17 @@ export async function sshKeyDetach(
 ): Promise<TirVmSshKeyChangeCommandResult> {
   const id = task.ref.id;
   const ids = normalizeIds(options.sshKeyId, 'SSH key ID', '--ssh-key-id');
-  // Resolve the caller's keys before the prompt, so an unknown id is
+  assertSshKeyStatus(task);
+  // Resolving the caller's keys and asking come first, so an unknown id is
   // reported as such without asking to detach it.
-  const keys = await resolveSshKeys(
-    task.runtime.createTirSshKeyClient(task.credentials),
-    ids
-  );
-  const confirmed = await task.confirm(
-    options.force,
-    `Detach SSH keys ${ids.join(', ')} from VM ${id}? They lose SSH access.`
-  );
-  if (!confirmed) {
+  const removal = await removeSshKeys(task, ids, {
+    all: false,
+    detachNote: ' They lose SSH access.',
+    force: options.force,
+    noun: 'VM',
+    explain: (error) => explainWriteError(error, id)
+  });
+  if (removal.cancelled) {
     return {
       action: 'ssh-key-detach',
       cancelled: true,
@@ -130,7 +88,6 @@ export async function sshKeyDetach(
     };
   }
 
-  await removeSshKeys(task, ids, keys);
   return {
     action: 'ssh-key-detach',
     cancelled: false,
@@ -138,45 +95,6 @@ export async function sshKeyDetach(
     ssh_key_ids: ids,
     vm_id: id
   };
-}
-
-async function removeSshKeys(
-  task: TirVmTask,
-  ids: number[],
-  keys: TirSshKeyText[]
-): Promise<void> {
-  const { id } = task.ref;
-  // The prompt came first: take the before list from a fresh read, so a key
-  // removed while it was open is not reported as dropped.
-  const before = sshKeyIds(await task.client.getNotebook(id));
-  let writeFailure: unknown;
-  let written = false;
-  try {
-    await task.client.updateSshKeys(id, {
-      ssh_keys_to_remove: keys.map((key) => key.text)
-    });
-    written = true;
-  } catch (error: unknown) {
-    writeFailure = error;
-  }
-
-  // The update replaces the whole set, so a key that was there before and
-  // was not asked to go must still be there. An asked-for id is always the
-  // caller's own key, so if it is gone the removal applied even when the
-  // write reported an error.
-  const done = written ? ids : [];
-  const after = await afterWrite(ids[0]!, () =>
-    task.client.getNotebook(id)
-  ).catch((error: unknown) => {
-    throw withDoneIds(error, done);
-  });
-  const dropped = droppedSshKeys(before, new Set(sshKeyIds(after)), ids);
-  if (dropped.length > 0) {
-    throw withDoneIds(sshKeysDroppedError(id, 'vm', dropped), done);
-  }
-  if (writeFailure !== undefined) {
-    throw withDoneIds(explainWriteError(writeFailure, id), done);
-  }
 }
 
 export async function securityGroupList(
@@ -204,22 +122,26 @@ export async function securityGroupAttach(
     'Security group ID',
     '--security-group-id'
   );
+  // Groups already on the VM need no call; they are left out of done_ids.
+  const attached = new Set(
+    (await task.client.listSecurityGroups(id)).map((group) => group.id)
+  );
+  const toAttach = ids.filter((groupId) => !attached.has(groupId));
   const done: number[] = [];
   for (
     let index = 0;
-    index < ids.length;
+    index < toAttach.length;
     index += MAX_SECURITY_GROUPS_PER_CALL
   ) {
-    const chunk = ids.slice(index, index + MAX_SECURITY_GROUPS_PER_CALL);
+    const chunk = toAttach.slice(index, index + MAX_SECURITY_GROUPS_PER_CALL);
     try {
       await task.client.attachSecurityGroups(id, chunk);
     } catch (error: unknown) {
-      // Already-attached groups are a no-op, not a failure; leave them out
-      // of done_ids. The API does not say which id in the chunk it meant.
-      if (isAlreadyAttached(error)) {
-        continue;
-      }
-      throw withDoneIds(explainWriteError(error, id), done);
+      // The call is not atomic, so say what landed.
+      throw withDoneIds(
+        explainWriteError(error, id),
+        await landedSecurityGroups(task.client, id, ids)
+      );
     }
     done.push(...chunk);
   }
@@ -784,14 +706,6 @@ function mountSideResult(
         pfs_ids: [mountId],
         ...(action.endsWith('-attach') ? { read_only: false } : {})
       };
-}
-
-function isAlreadyAttached(error: unknown): boolean {
-  return (
-    error instanceof AppError &&
-    (error.httpStatus === 400 || error.httpStatus === 409) &&
-    /already (exists|attached)/i.test(`${tirApiText(error)} ${error.message}`)
-  );
 }
 
 function assertSshKeyStatus(task: TirVmTask): void {
