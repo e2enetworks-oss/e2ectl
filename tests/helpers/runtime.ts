@@ -54,6 +54,7 @@ export function createTestRuntime(
     createTirTrainingClusterClient: unexpectedClient('TirTrainingCluster'),
     createTirAlertClient: unexpectedClient('TirAlert'),
     createTirTokenClient: unexpectedClient('TirToken'),
+    createTirKubernetesClient: unexpectedClient('TirKubernetes'),
     credentialValidator: { validate: vi.fn() },
     isInteractive: false,
     prompt: vi.fn(() => Promise.resolve('')),

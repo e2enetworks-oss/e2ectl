@@ -94,6 +94,10 @@ import {
 } from '../tir/training-cluster/index.js';
 import { TirAlertApiClient, type TirAlertClient } from '../tir/alert/index.js';
 import { TirTokenApiClient, type TirTokenClient } from '../tir/token/index.js';
+import {
+  TirKubernetesApiClient,
+  type TirKubernetesClient
+} from '../tir/kubernetes/index.js';
 
 export interface OutputWriter {
   write(chunk: string): void;
@@ -149,6 +153,9 @@ export interface CliRuntime {
   ): TirTrainingClusterClient;
   createTirAlertClient(credentials: ResolvedTirCredentials): TirAlertClient;
   createTirTokenClient(credentials: ResolvedTirCredentials): TirTokenClient;
+  createTirKubernetesClient(
+    credentials: ResolvedTirCredentials
+  ): TirKubernetesClient;
   credentialValidator: CredentialValidator;
   isInteractive: boolean;
   prompt(message: string): Promise<string>;
@@ -275,6 +282,10 @@ export function createRuntime(): CliRuntime {
       ),
     createTirTokenClient: (credentials) =>
       new TirTokenApiClient(
+        createTirTransport(credentials, tirApiClientOptions)
+      ),
+    createTirKubernetesClient: (credentials) =>
+      new TirKubernetesApiClient(
         createTirTransport(credentials, tirApiClientOptions)
       ),
     credentialValidator: new ApiCredentialValidator((credentials) =>

@@ -13,6 +13,7 @@ export interface TirPlanApiItem {
   gpu?: string | null;
   gpu_card_type?: string | null;
   gpu_memory?: string | null;
+  is_free?: boolean | null;
   is_inventory_available?: boolean;
   memory?: string | null;
   name: string;
