@@ -92,7 +92,8 @@ sends anything and names the rule number of a mistake. A rule copied from `get -
 is.
 
 `update --rules-file` replaces every rule. Attached resources pick up new rules in the background,
-so `update` says so on stderr (and in `warnings` with `--json`).
+so `update` says so on stderr (and in `warnings` with `--json`). `--rules-file` always writes and
+reports `changed: true`; the CLI does not compare rules.
 
 `delete` lists everything the group is attached to before it asks.
 
@@ -145,6 +146,9 @@ Every command follows the same shapes:
 
 `changed` is `false` when nothing differs; then nothing is written. `<noun>_id` is
 `ssh_key_id`, `security_group_id`, `reserved_ip_id` or `startup_script_id`.
+
+A security group's `attached` entries are `{"type","id","name"}`, where `type` is `instance`,
+`vm`, `job` (an older training job), `inference` or `training-cluster`.
 
 ## Errors And What To Do
 
