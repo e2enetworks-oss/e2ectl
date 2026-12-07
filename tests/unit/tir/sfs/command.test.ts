@@ -251,6 +251,32 @@ describe('tir sfs', () => {
     });
   });
 
+  it('stops on a missing project before asking to delete', async () => {
+    const store = new ConfigStore({
+      configPath: createTestConfigPath('tir-sfs-no-project-test')
+    });
+    await store.upsertProfile('default', {
+      api_key: 'key',
+      auth_token: 'token',
+      tir: { account_id: '1', location: 'Delhi' }
+    });
+    const confirm = vi.fn(() => Promise.resolve(true));
+    const mocks = sfsMocks();
+
+    await expect(
+      createProgram(
+        createTestRuntime({
+          confirm,
+          createTirSfsClient: () => mocks,
+          isInteractive: true,
+          store
+        })
+      ).parseAsync(['node', 'e2ectl', 'tir', 'sfs', 'delete', '9'])
+    ).rejects.toMatchObject({ exitCode: 4 });
+    expect(confirm).not.toHaveBeenCalled();
+    expect(mocks.deleteSfs).not.toHaveBeenCalled();
+  });
+
   it.each(['0', 'x', '-1'])('refuses the SFS id %s', async (id) => {
     await expect(run(['tir', 'sfs', 'get', id])).rejects.toMatchObject({
       exitCode: 2

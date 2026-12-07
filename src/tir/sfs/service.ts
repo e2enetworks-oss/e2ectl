@@ -122,6 +122,7 @@ export class TirSfsService {
     options: TirSfsDeleteOptions
   ): Promise<TirSfsDeleteCommandResult> {
     const id = assertSfsId(sfsId);
+    const client = await this.createClient(options);
     const confirmed = await confirmUnlessForced(
       this.dependencies,
       options.force,
@@ -131,7 +132,6 @@ export class TirSfsService {
       return { action: 'delete', cancelled: true, sfs_id: id, waited: false };
     }
 
-    const client = await this.createClient(options);
     try {
       await client.deleteSfs(id);
     } catch (error: unknown) {
