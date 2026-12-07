@@ -257,12 +257,13 @@ export async function securityGroupDetach(
     try {
       await context.client.detachSecurityGroup(id, groupId);
     } catch (error: unknown) {
-      throw withDoneIds(error, done);
+      throw explainSecurityGroupDetach(withDoneIds(error, done));
     }
     done.push(groupId);
   }
   return {
     action: 'security-group-detach',
+    cancelled: false,
     done_ids: done,
     instance_id: id,
     security_group_ids: ids
@@ -1040,6 +1041,22 @@ function withDoneIds(error: unknown, doneIds: number[]): unknown {
     doneIds,
     suggestion: error.suggestion
   });
+}
+
+function explainSecurityGroupDetach(error: unknown): unknown {
+  if (
+    error instanceof AppError &&
+    error.httpStatus === 400 &&
+    /must remain attached|at least one security group must be attached/i.test(
+      `${error.message} ${tirApiText(error)}`
+    )
+  ) {
+    return rebuildError(error, {
+      code: error.code,
+      suggestion: 'Attach another security group first, or remove the SSH keys.'
+    });
+  }
+  return error;
 }
 
 function explainReservedIpDetach(error: unknown): unknown {

@@ -499,11 +499,25 @@ function renderAttach(
   }
   const noun = attachNoun(result.action);
   const sideIds = attachIds(result);
-  return `${result.action.endsWith('-attach') ? 'Attached' : 'Detached'} ${noun} ${sideIds.join(', ')} on instance ${result.instance_id}.\n`;
+  const verb = result.action.endsWith('-attach') ? 'Attached' : 'Detached';
+  const direction = verb === 'Attached' ? 'to' : 'from';
+  return `${verb} ${noun} ${sideIds.join(', ')} ${direction} instance ${result.instance_id}.\n`;
 }
 
+const ATTACH_NOUNS: Record<string, string> = {
+  alert: 'alert',
+  dataset: 'dataset',
+  pfs: 'PFS',
+  'reserved-ip': 'reserved IP',
+  'security-group': 'security group',
+  sfs: 'SFS',
+  'ssh-key': 'SSH key',
+  'startup-script': 'startup script'
+};
+
 function attachNoun(action: TirInstanceAttachResult['action']): string {
-  return action.slice(0, action.indexOf('-')).replace(/-/g, ' ');
+  const side = action.replace(/-attach$|-detach$/, '');
+  return ATTACH_NOUNS[side] ?? side.replace(/-/g, ' ');
 }
 
 function attachIds(result: TirInstanceAttachResult): number[] {
