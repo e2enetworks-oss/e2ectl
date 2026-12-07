@@ -609,6 +609,7 @@ export interface TirKubernetesReservedIpListCommandResult {
   items: TirKubernetesReservedIpItem[];
   pool_synced: boolean;
   sync_error: string | null;
+  warnings?: string[];
 }
 
 export interface TirKubernetesReservedIpAttachCommandResult {
