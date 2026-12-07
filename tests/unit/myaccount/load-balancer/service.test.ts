@@ -1663,6 +1663,48 @@ describe('LoadBalancerService', () => {
       expect(webGroup?.servers?.[1]?.backend_ip).toBe('10.0.0.5');
     });
 
+    it('adds the first server to an ALB backend group the API returned without servers', async () => {
+      const { service, getLoadBalancer, updateLoadBalancer } =
+        createServiceFixture();
+      getLoadBalancer.mockResolvedValue(
+        createAlbDetails({
+          context: [
+            {
+              backends: [
+                {
+                  name: 'web',
+                  domain_name: 'example.com',
+                  backend_mode: 'http',
+                  balance: 'roundrobin',
+                  backend_ssl: false,
+                  http_check: false,
+                  check_url: '/'
+                }
+              ],
+              tcp_backend: [],
+              lb_port: '80',
+              node_list_type: 'S',
+              plan_name: 'LB-2'
+            }
+          ]
+        })
+      );
+
+      await service.addBackendServer('10', {
+        backendGroupName: 'web',
+        backendGroupServer: 'server-1:10.0.0.5:8080'
+      });
+
+      const updatedBody = updateLoadBalancer.mock
+        .calls[0]![1] as LoadBalancerCreateRequest;
+      expect(updatedBody.backends?.[0]?.servers).toEqual([
+        expect.objectContaining({
+          backend_name: 'server-1',
+          backend_ip: '10.0.0.5'
+        })
+      ]);
+    });
+
     it('adds a server to an existing NLB backend group', async () => {
       const { service, getLoadBalancer, updateLoadBalancer } =
         createServiceFixture();
