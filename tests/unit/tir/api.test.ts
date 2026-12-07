@@ -179,6 +179,22 @@ describe('TIR error mapping', () => {
     });
   });
 
+  it('names no project for a call sent without one, even when one is configured', async () => {
+    const transport = createTirTransport(credentials, {
+      baseUrl: 'https://tir.example.test/gpu',
+      fetchFn: forbidden(
+        "You don't have permission to access this service. Please verify your policy or project."
+      )
+    });
+
+    await expect(
+      transport.get('/teams/', { includeProjectContext: false })
+    ).rejects.toMatchObject({
+      code: 'TIR_FORBIDDEN',
+      message: 'Your TIR role or policy does not allow this.'
+    });
+  });
+
   it.each(['POST', 'PUT', 'DELETE'] as const)(
     'calls an HTML 500 on a %s a write that may have gone through',
     async (method) => {

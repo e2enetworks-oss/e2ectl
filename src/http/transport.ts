@@ -53,11 +53,19 @@ export interface HttpTransportOptions extends ApiClientOptions {
   forbiddenSuggestion?: string;
   // Called once with every failure before it reaches the caller, so a
   // platform can give its own codes and next steps (TIR splits its 403s).
-  mapError?: (error: AppError, method: HttpMethod) => AppError;
+  mapError?: TransportErrorMapper;
   // When set, every request sends the credentials' project_id and location
   // unless the call passes includeProjectContext: false.
   projectContext?: TransportProjectContext;
 }
+
+// sentProjectContext: whether the failed request carried the project and
+// location, so a message names the project only when the call used it.
+export type TransportErrorMapper = (
+  error: AppError,
+  method: HttpMethod,
+  sentProjectContext: boolean
+) => AppError;
 
 export interface ApiTransport {
   delete<TResponse = ApiEnvelope<unknown>>(
@@ -83,8 +91,7 @@ export class HttpTransport implements ApiTransport {
   private readonly credentials: ApiClientCredentials;
   private readonly fetchFn: FetchLike;
   private readonly forbiddenSuggestion: string | undefined;
-  private readonly mapError:
-    ((error: AppError, method: HttpMethod) => AppError) | undefined;
+  private readonly mapError: TransportErrorMapper | undefined;
   private readonly projectContext: TransportProjectContext | undefined;
   private readonly timeoutMs: number;
 
@@ -161,7 +168,11 @@ export class HttpTransport implements ApiTransport {
         const failure =
           error instanceof RetryableRequestError ? error.original : error;
         throw failure instanceof AppError && this.mapError !== undefined
-          ? this.mapError(failure, method)
+          ? this.mapError(
+              failure,
+              method,
+              this.sendsProjectContext(options.includeProjectContext)
+            )
           : failure;
       }
     }
@@ -318,7 +329,7 @@ export class HttpTransport implements ApiTransport {
 
     if (
       this.projectContext !== undefined &&
-      (options.includeProjectContext ?? true)
+      this.sendsProjectContext(options.includeProjectContext)
     ) {
       this.addProjectContext(url, options.path, this.projectContext);
     }
@@ -330,6 +341,12 @@ export class HttpTransport implements ApiTransport {
     }
 
     return url.toString();
+  }
+
+  private sendsProjectContext(
+    includeProjectContext: boolean | undefined
+  ): boolean {
+    return this.projectContext !== undefined && (includeProjectContext ?? true);
   }
 
   private addProjectContext(

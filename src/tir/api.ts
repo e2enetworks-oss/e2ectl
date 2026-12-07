@@ -33,7 +33,8 @@ export function createTirTransport(
     apiName: 'TIR',
     baseUrl: options.baseUrl ?? TIR_API_BASE_URL,
     forbiddenSuggestion: TIR_FORBIDDEN_SUGGESTION,
-    mapError: (error, method) => mapTirError(error, method, credentials),
+    mapError: (error, method, sentProjectContext) =>
+      mapTirError(error, method, sentProjectContext, credentials),
     projectContext: TIR_PROJECT_CONTEXT
   });
 }
@@ -41,7 +42,10 @@ export function createTirTransport(
 interface TirForbiddenRule {
   code: string;
   // Replaces the API text; omitted keeps it.
-  message?: (credentials: ApiClientCredentials) => string;
+  message?: (
+    credentials: ApiClientCredentials,
+    sentProjectContext: boolean
+  ) => string;
   pattern: RegExp;
   // Omitted means no next step: nothing the user can do will change it.
   suggestion?: string;
@@ -54,8 +58,9 @@ const TIR_ROLE_SUGGESTION = `Ask a project Owner or Admin to grant access, or ch
 const TIR_FORBIDDEN_RULES: TirForbiddenRule[] = [
   {
     code: 'TIR_FORBIDDEN',
-    message: (credentials) =>
-      credentials.project_id === undefined
+    // Names the project only when the call was sent with it.
+    message: (credentials, sentProjectContext) =>
+      !sentProjectContext || credentials.project_id === undefined
         ? 'Your TIR role or policy does not allow this.'
         : `Your TIR role or policy does not allow this in project ${credentials.project_id} (${credentials.location ?? 'no location'}).`,
     pattern: /don.t have permission to access this service/i,
@@ -113,10 +118,11 @@ const WRITE_UNCERTAIN_SUGGESTION =
 export function mapTirError(
   error: AppError,
   method: HttpMethod,
+  sentProjectContext: boolean,
   credentials: ApiClientCredentials
 ): AppError {
   if (error.httpStatus === 403) {
-    return mapTirForbidden(error, credentials);
+    return mapTirForbidden(error, sentProjectContext, credentials);
   }
 
   if (method !== 'GET' && isUncertainWrite(error)) {
@@ -131,6 +137,7 @@ export function mapTirError(
 
 function mapTirForbidden(
   error: AppError,
+  sentProjectContext: boolean,
   credentials: ApiClientCredentials
 ): AppError {
   // Account-state replies carry a short label as the message and the real
@@ -152,7 +159,7 @@ function mapTirForbidden(
   return rebuildError(error, {
     code: rule.code,
     message:
-      rule.message?.(credentials) ??
+      rule.message?.(credentials, sentProjectContext) ??
       (apiText === '' ? error.message : `TIR API request failed: ${apiText}`),
     suggestion: rule.suggestion
   });

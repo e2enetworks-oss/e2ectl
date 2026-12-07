@@ -1335,7 +1335,7 @@ describe('HttpTransport', () => {
     it('is called once with the final failure and the method', async () => {
       vi.useFakeTimers();
       const mapError = vi.fn(
-        (error: AppError, _method: string) =>
+        (error: AppError, _method: string, _sent: boolean) =>
           new AppError('mapped', { cause: error, code: 'MAPPED' })
       );
       const fetchFn = vi.fn<FetchLike>(() =>
@@ -1362,7 +1362,43 @@ describe('HttpTransport', () => {
       expect(fetchFn).toHaveBeenCalledTimes(2);
       expect(mapError).toHaveBeenCalledTimes(1);
       expect(mapError.mock.calls[0]?.[1]).toBe('GET');
+      expect(mapError.mock.calls[0]?.[2]).toBe(false);
     });
+
+    it.each([
+      [undefined, true],
+      [false, false]
+    ])(
+      'tells it whether project context was sent (includeProjectContext: %s)',
+      async (includeProjectContext, sent) => {
+        const mapError = vi.fn(
+          (error: AppError, _method: string, _sent: boolean) => error
+        );
+        const transport = new HttpTransport(credentials, {
+          apiName: 'TIR',
+          baseUrl: MYACCOUNT_BASE_URL,
+          fetchFn: () =>
+            Promise.resolve(
+              createFetchResponse(
+                { message: 'No' },
+                { ok: false, status: 400, statusText: 'Bad Request' }
+              )
+            ),
+          mapError,
+          projectContext
+        });
+
+        await transport
+          .post('/things/', {
+            ...(includeProjectContext === undefined
+              ? {}
+              : { includeProjectContext })
+          })
+          .catch(() => undefined);
+
+        expect(mapError.mock.calls[0]?.[2]).toBe(sent);
+      }
+    );
 
     it('is not called for a success', async () => {
       const mapError = vi.fn((error: AppError) => error);
