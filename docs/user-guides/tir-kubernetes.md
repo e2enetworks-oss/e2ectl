@@ -203,7 +203,7 @@ Errors carry a `code` that scripts can branch on.
 | `TIR_KUBERNETES_KUBECONFIG_INVALID`           | The existing kubeconfig is not usable, or the target is a directory.                  | Fix or move the file, then retry; nothing was written.                      |
 | `TIR_KUBERNETES_KUBECONFIG_LOCKED`            | Another `kubectl` or `e2ectl` holds the kubeconfig lock.                              | Retry when it finishes; remove a stale `<file>.lock` if nothing is running. |
 | `TIR_KUBERNETES_KUBECONFIG_WRITE_FAILED`      | The kubeconfig could not be written.                                                  | Check the path and permissions; nothing was written.                        |
-| `TIR_FORBIDDEN`                               | The project role lacks the Kubernetes permission the command needs.                   | Add the read or update permission; see Permissions.                         |
+| `TIR_FORBIDDEN`                               | The project role lacks the Kubernetes permission the command needs.                   | Add the permission the hint names; see Permissions.                         |
 | `CONFIRMATION_REQUIRED`                       | A question was needed but there is no terminal.                                       | Re-run with `--force` after checking the charge or change.                  |
 
 `--wait-timeout <duration>` changes the wait budget (`30s`, `10m`, `1h30m`); each `--wait` command
