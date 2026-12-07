@@ -1193,6 +1193,61 @@ describe('renderLoadBalancerResult', () => {
         expect.objectContaining({ balance: null, name: 'tcp', port: null })
       ]);
     });
+
+    it('prints null for get JSON fields an empty API group, server or VPC leaves out', () => {
+      const item = {
+        id: 22,
+        appliance_name: 'bare-alb',
+        status: 'RUNNING',
+        context: [
+          {
+            vpc_list: [{}],
+            backends: [{}],
+            tcp_backend: [{ servers: [{}] }]
+          }
+        ]
+      } as unknown as LoadBalancerDetails;
+      const parsed = JSON.parse(
+        renderLoadBalancerResult({ action: 'get', item }, true)
+      ) as {
+        item: { backend_groups: unknown[]; vpcs: unknown[] };
+      };
+
+      expect(parsed.item.vpcs).toEqual([
+        {
+          ip: null,
+          ipv4_cidr: null,
+          network_id: null,
+          subnet_id: null,
+          subnet_name: null,
+          vpc_name: null
+        }
+      ]);
+      expect(parsed.item.backend_groups).toEqual([
+        {
+          balance: null,
+          check_url: null,
+          domain_name: null,
+          http_check: null,
+          name: null,
+          port: null,
+          protocol: 'HTTP',
+          servers: []
+        },
+        {
+          balance: null,
+          check_url: null,
+          domain_name: null,
+          http_check: null,
+          name: null,
+          port: null,
+          protocol: 'TCP',
+          servers: [
+            { backend_ip: null, backend_name: null, backend_port: null }
+          ]
+        }
+      ]);
+    });
   });
 
   describe('update', () => {
