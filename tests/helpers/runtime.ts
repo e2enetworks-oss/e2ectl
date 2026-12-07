@@ -44,6 +44,7 @@ export function createTestRuntime(
     createTirSfsClient: unexpectedClient('TirSfs'),
     createTirPfsClient: unexpectedClient('TirPfs'),
     createTirDatasetClient: unexpectedClient('TirDataset'),
+    createTirRegistryClient: unexpectedClient('TirRegistry'),
     credentialValidator: { validate: vi.fn() },
     isInteractive: false,
     prompt: vi.fn(() => Promise.resolve('')),

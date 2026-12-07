@@ -63,6 +63,10 @@ import {
   TirDatasetApiClient,
   type TirDatasetClient
 } from '../tir/dataset/index.js';
+import {
+  TirRegistryApiClient,
+  type TirRegistryClient
+} from '../tir/registry/index.js';
 
 export interface OutputWriter {
   write(chunk: string): void;
@@ -96,6 +100,9 @@ export interface CliRuntime {
   createTirSfsClient(credentials: ResolvedTirCredentials): TirSfsClient;
   createTirPfsClient(credentials: ResolvedTirCredentials): TirPfsClient;
   createTirDatasetClient(credentials: ResolvedTirCredentials): TirDatasetClient;
+  createTirRegistryClient(
+    credentials: ResolvedTirCredentials
+  ): TirRegistryClient;
   credentialValidator: CredentialValidator;
   isInteractive: boolean;
   prompt(message: string): Promise<string>;
@@ -184,6 +191,10 @@ export function createRuntime(): CliRuntime {
       new TirPfsApiClient(createTirTransport(credentials, tirApiClientOptions)),
     createTirDatasetClient: (credentials) =>
       new TirDatasetApiClient(
+        createTirTransport(credentials, tirApiClientOptions)
+      ),
+    createTirRegistryClient: (credentials) =>
+      new TirRegistryApiClient(
         createTirTransport(credentials, tirApiClientOptions)
       ),
     credentialValidator: new ApiCredentialValidator((credentials) =>

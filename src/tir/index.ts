@@ -11,6 +11,7 @@ import { buildTirPlanCommand } from './plan/index.js';
 import { buildTirSfsCommand } from './sfs/index.js';
 import { buildTirPfsCommand } from './pfs/index.js';
 import { buildTirDatasetCommand } from './dataset/index.js';
+import { buildTirRegistryCommand } from './registry/index.js';
 
 export function buildTirCommand(runtime: CliRuntime): Command {
   const command = new Command('tir').description(
@@ -27,6 +28,7 @@ export function buildTirCommand(runtime: CliRuntime): Command {
   command.addCommand(buildTirSfsCommand(runtime));
   command.addCommand(buildTirPfsCommand(runtime));
   command.addCommand(buildTirDatasetCommand(runtime));
+  command.addCommand(buildTirRegistryCommand(runtime));
 
   command.action(() => {
     command.outputHelp();
