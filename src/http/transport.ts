@@ -826,9 +826,13 @@ function hasStatusCodeFailure(payload: Record<string, unknown>): boolean {
 }
 
 function summarizeResponseBody(value: string): string | undefined {
-  // Some replies (EOS key and access lists) carry secret keys; never show them.
+  // Some replies carry keys or tokens (EOS key and access lists, API token
+  // lists); never show them.
   const normalized = value
-    .replace(/("secret_key"\s*:\s*")[^"]*"/g, '$1[REDACTED]"')
+    .replace(
+      /("(?:api_key|auth_token|secret_key)"\s*:\s*")[^"]*"/g,
+      '$1[REDACTED]"'
+    )
     .replace(/\s+/g, ' ')
     .trim();
   if (normalized.length === 0) {

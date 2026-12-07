@@ -814,6 +814,38 @@ describe('HttpTransport', () => {
     );
   });
 
+  it('hides API keys and tokens in the preview of an unreadable 200 reply', async () => {
+    const transport = new HttpTransport(credentials, {
+      apiName: 'MyAccount',
+      baseUrl: MYACCOUNT_BASE_URL,
+      projectContext,
+      fetchFn: () =>
+        Promise.resolve(
+          createFetchResponse(undefined, {
+            json: () => Promise.reject(new SyntaxError('Unexpected end')),
+            text: () =>
+              Promise.resolve(
+                '{"data":[{"api_key":"live-key-value","auth_token":"live-token-value"'
+              )
+          })
+        )
+    });
+
+    const error = await transport
+      .get('/api/tokens/')
+      .catch((caught: unknown) => caught);
+
+    expect(error).toMatchObject({ code: 'INVALID_API_RESPONSE' });
+    const { details, message } = error as {
+      details: string[];
+      message: string;
+    };
+    const text = [message, ...details].join('\n');
+    expect(text).toContain('"api_key":"[REDACTED]"');
+    expect(text).not.toContain('live-key-value');
+    expect(text).not.toContain('live-token-value');
+  });
+
   it('wraps network failures in an actionable CLI error', async () => {
     vi.useFakeTimers();
 
