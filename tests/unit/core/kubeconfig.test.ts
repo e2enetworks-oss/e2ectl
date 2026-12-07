@@ -445,6 +445,9 @@ describe('file safety', () => {
         writeKubeconfigAtomically(target, 'new\n');
       }) as CliError;
       expect(error.code).toBe('TIR_KUBERNETES_KUBECONFIG_WRITE_FAILED');
+      expect(error.message).toContain(
+        `Refusing to replace the symlink ${target}.bak; remove it and retry.`
+      );
       expect(await readFile(victim, 'utf8')).toBe('victim\n');
       expect(await readFile(target, 'utf8')).toBe('old\n');
     } finally {
