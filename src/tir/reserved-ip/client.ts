@@ -4,6 +4,8 @@
 //   sent.
 // - Create takes an empty body; a stray service_id would be stored.
 // - There is no get by id: <id>/ answers DELETE only.
+// - A training cluster keeps its address through the cluster's own action
+//   route; the reply is the new reserved IP, already attached.
 import type { ApiEnvelope, ApiTransport } from '../../http/index.js';
 import type { TirReservedIpApiItem, TirReservedIpApiList } from './types.js';
 
@@ -13,6 +15,7 @@ export interface TirReservedIpClient {
   createReservedIp(): Promise<TirReservedIpApiItem>;
   deleteReservedIp(id: number): Promise<void>;
   listReservedIps(): Promise<TirReservedIpApiList>;
+  reserveTrainingClusterIp(clusterId: number): Promise<TirReservedIpApiItem>;
 }
 
 export class TirReservedIpApiClient implements TirReservedIpClient {
@@ -35,6 +38,20 @@ export class TirReservedIpApiClient implements TirReservedIpClient {
       await this.transport.get<ApiEnvelope<TirReservedIpApiList>>(
         RESERVED_IPS_PATH
       );
+
+    return response.data;
+  }
+
+  async reserveTrainingClusterIp(
+    clusterId: number
+  ): Promise<TirReservedIpApiItem> {
+    const response = await this.transport.request<
+      ApiEnvelope<TirReservedIpApiItem>
+    >({
+      body: { action: 'reserve_ip' },
+      method: 'PUT',
+      path: `/distributed_jobs_v2/cluster/${clusterId}/`
+    });
 
     return response.data;
   }

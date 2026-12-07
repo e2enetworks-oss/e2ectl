@@ -58,6 +58,14 @@ function fakeClient(overrides: Partial<TirReservedIpClient> = {}): FakeClient {
     createReservedIp: vi.fn(() => Promise.resolve(FREE)),
     deleteReservedIp: vi.fn(() => Promise.resolve()),
     listReservedIps: vi.fn(() => Promise.resolve(LIST)),
+    reserveTrainingClusterIp: vi.fn(() =>
+      Promise.resolve({
+        ...HELD,
+        service_id: 501,
+        service_name: 'llm-train-a',
+        service_type: 'distributed_jobs_v2'
+      })
+    ),
     ...overrides
   } as never;
 }
@@ -328,5 +336,78 @@ describe('TirReservedIpApiClient', () => {
       { method: 'GET', options: undefined, path: '/reserved_ips/' },
       { method: 'DELETE', options: undefined, path: '/reserved_ips/77/' }
     ]);
+  });
+});
+
+describe('tir reserved-ip reserve', () => {
+  it('keeps a training cluster address and prints the reserved IP item', async () => {
+    const client = fakeClient();
+    const output = await run(client, [
+      '--json',
+      'tir',
+      'reserved-ip',
+      'reserve',
+      '--training-cluster-id',
+      '501'
+    ]);
+
+    expect(client.reserveTrainingClusterIp).toHaveBeenCalledWith(501);
+    expect(JSON.parse(output)).toEqual({
+      action: 'reserve',
+      item: {
+        attached_to: { id: 501, name: 'llm-train-a', type: 'training-cluster' },
+        created_at: '2026-12-02T10:00:00Z',
+        id: 78,
+        ip_address: '203.0.113.11',
+        location: 'Delhi',
+        status: 'unavailable'
+      },
+      training_cluster_id: 501
+    });
+  });
+
+  it.each([[[]], [['--training-cluster-id', '0']]])(
+    'refuses %j before any call',
+    async (extra) => {
+      const client = fakeClient();
+      await expect(
+        run(client, ['tir', 'reserved-ip', 'reserve', ...extra])
+      ).rejects.toMatchObject({ exitCode: 2 });
+      expect(client.reserveTrainingClusterIp).not.toHaveBeenCalled();
+    }
+  );
+
+  it.each([
+    [
+      404,
+      'Public IP not found',
+      'TIR_RESERVED_IP_NO_PUBLIC_IP',
+      'Training cluster 501 has no public IP to keep.'
+    ],
+    [
+      404,
+      'Invalid request, Cluster does not exist',
+      'TIR_NOT_FOUND',
+      'Training cluster 501 was not found.'
+    ],
+    [
+      400,
+      'You have reached the maximum limit for reserving IPs.',
+      'TIR_RESERVED_IP_LIMIT',
+      'You have reached the reserved IP limit in Delhi.'
+    ]
+  ])('explains a %i "%s"', async (status, text, code, message) => {
+    const client = fakeClient({
+      reserveTrainingClusterIp: () => Promise.reject(apiError(status, text))
+    });
+    await expect(
+      run(client, [
+        'tir',
+        'reserved-ip',
+        'reserve',
+        '--training-cluster-id',
+        '501'
+      ])
+    ).rejects.toMatchObject({ code, exitCode: 1, message });
   });
 });

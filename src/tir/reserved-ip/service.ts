@@ -16,7 +16,9 @@ import type {
   TirReservedIpDeleteCommandResult,
   TirReservedIpDeleteOptions,
   TirReservedIpItem,
-  TirReservedIpListCommandResult
+  TirReservedIpListCommandResult,
+  TirReservedIpReserveCommandResult,
+  TirReservedIpReserveOptions
 } from './types.js';
 
 // What holds an IP, by the API's service type. The API does not say whether
@@ -118,6 +120,39 @@ export class TirReservedIpService {
     return deleteResult(id, false);
   }
 
+  // Keeps the address a resource has now as a reserved IP. Training
+  // clusters only for now; the cluster is not read first.
+  async reserve(
+    options: TirReservedIpReserveOptions
+  ): Promise<TirReservedIpReserveCommandResult> {
+    if (options.trainingClusterId === undefined) {
+      throw new CliError('Pass --training-cluster-id <id>.', {
+        code: 'USAGE',
+        exitCode: EXIT_CODES.usage,
+        suggestion: 'Name the resource whose public IP to keep.'
+      });
+    }
+    const clusterId = normalizePositiveId(
+      options.trainingClusterId,
+      'Training cluster ID',
+      '--training-cluster-id'
+    );
+    const { client, location } = await this.createClient(options);
+
+    let reserved: TirReservedIpApiItem;
+    try {
+      reserved = await client.reserveTrainingClusterIp(clusterId);
+    } catch (error: unknown) {
+      throw explainReserveRefusal(error, clusterId, location);
+    }
+
+    return {
+      action: 'reserve',
+      item: toTirReservedIpItem(reserved),
+      training_cluster_id: clusterId
+    };
+  }
+
   private async createClient(
     options: TirReservedIpContextOptions
   ): Promise<{ client: TirReservedIpClient; location: string }> {
@@ -215,6 +250,29 @@ function explainCreateRefusal(error: unknown, location: string): unknown {
     });
   }
   return error;
+}
+
+function explainReserveRefusal(
+  error: unknown,
+  clusterId: number,
+  location: string
+): unknown {
+  if (!(error instanceof AppError) || error.httpStatus !== 404) {
+    return explainCreateRefusal(error, location);
+  }
+
+  const apiText = typeof error.apiErrors === 'string' ? error.apiErrors : '';
+  return /public ip/i.test(apiText)
+    ? rebuild(error, {
+        code: 'TIR_RESERVED_IP_NO_PUBLIC_IP',
+        message: `Training cluster ${clusterId} has no public IP to keep.`,
+        suggestion: `Check \`${formatTirCommand(`training-cluster get ${clusterId}`)}\`; the login address appears once the cluster is running.`
+      })
+    : rebuild(error, {
+        code: 'TIR_NOT_FOUND',
+        message: `Training cluster ${clusterId} was not found.`,
+        suggestion: `Run \`${formatTirCommand('training-cluster list')}\`.`
+      });
 }
 
 function explainDeleteRefusal(error: unknown, ip: TirReservedIpItem): unknown {

@@ -29,6 +29,8 @@ export function renderTirReservedIpResult(
       return result.cancelled
         ? 'Deletion cancelled.\n'
         : `Released reserved IP ${result.reserved_ip_id}.\n`;
+    case 'reserve':
+      return `Reserved IP ${result.item.id}: ${result.item.ip_address} is now reserved and stays with training cluster ${result.training_cluster_id}. It is billed monthly until you delete it.\n`;
   }
 }
 
