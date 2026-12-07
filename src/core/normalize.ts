@@ -93,3 +93,23 @@ export function normalizeRequiredString(
     suggestion: `Pass a non-empty value with ${flag}.`
   });
 }
+
+// A whole number at or above min, such as a size in GB.
+export function normalizeMinimumInteger(
+  value: string,
+  label: string,
+  flag: string,
+  min: number
+): number {
+  const normalized = value.trim();
+  const parsed = /^\d+$/.test(normalized) ? Number(normalized) : Number.NaN;
+  if (parsed >= min && parsed <= Number.MAX_SAFE_INTEGER) {
+    return parsed;
+  }
+
+  throw new CliError(`${label} must be a whole number of at least ${min}.`, {
+    code: 'USAGE',
+    exitCode: EXIT_CODES.usage,
+    suggestion: `Pass ${flag} ${min} or more.`
+  });
+}
