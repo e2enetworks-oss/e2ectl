@@ -408,7 +408,11 @@ describe('tir instance dataset attach and detach', () => {
 
     expect(
       await harness.run(['dataset', 'attach', '4821', '--dataset-id', '88'])
-    ).toMatchObject({ action: 'dataset-attach', done_ids: [88] });
+    ).toMatchObject({
+      action: 'dataset-attach',
+      cancelled: false,
+      done_ids: [88]
+    });
   });
 
   it('refuses a Block dataset before any call', async () => {

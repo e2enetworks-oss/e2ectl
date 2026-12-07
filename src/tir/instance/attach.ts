@@ -338,6 +338,7 @@ export async function reservedIpDetach(
   }
   return {
     action: 'reserved-ip-detach',
+    cancelled: false,
     done_ids: [reservedIpId],
     instance_id: instanceId,
     reserved_ip_ids: [reservedIpId]
@@ -421,6 +422,7 @@ export async function datasetAttach(
   }
   return {
     action: 'dataset-attach',
+    cancelled: false,
     done_ids: ids,
     instance_id: context.ref.id,
     dataset_ids: ids,
@@ -457,6 +459,7 @@ export async function datasetDetach(
   }
   return {
     action: 'dataset-detach',
+    cancelled: false,
     done_ids: ids,
     instance_id: id,
     dataset_ids: ids,
@@ -521,6 +524,7 @@ export async function sfsDetach(
   }
   return {
     action: 'sfs-detach',
+    cancelled: false,
     done_ids: done,
     instance_id: id,
     sfs_ids: ids,
@@ -595,6 +599,7 @@ export async function pfsDetach(
   }
   return {
     action: 'pfs-detach',
+    cancelled: false,
     done_ids: done,
     instance_id: id,
     pfs_ids: ids,
@@ -656,6 +661,7 @@ export async function startupScriptDetach(
   }
   return {
     action: 'startup-script-detach',
+    cancelled: false,
     done_ids: ids,
     instance_id: id,
     startup_script_ids: ids
@@ -763,6 +769,7 @@ export async function alertDetach(
   }
   return {
     action: 'alert-detach',
+    cancelled: false,
     done_ids: done,
     alert_ids: ids,
     instance_id: id
