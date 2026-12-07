@@ -5,7 +5,10 @@ import {
 import { confirmUnlessForced } from '../../core/confirm.js';
 import { AppError, EXIT_CODES } from '../../core/errors.js';
 import {
+  acquireKubeconfigLock,
+  contextBase,
   entryBase,
+  kubeconfigModeWarning,
   mergeKubeconfig,
   pickKubeconfigPath,
   readExistingKubeconfig,
@@ -44,6 +47,7 @@ import {
   kubernetesError,
   listKubernetesPlans,
   nextPlanIdForConvert,
+  noExecuteWarning,
   normalizeClusterName,
   normalizeNodeCount,
   normalizePoolBilling,
@@ -119,6 +123,9 @@ const VPC_PREREQUISITE = `Create one: \`${formatTirCommand('vpc create --name <n
 const GPU_WARNING = 'GPU nodes will bill but cannot run GPU pods.';
 
 export class TirKubernetesService {
+  private location: string | null | undefined;
+  private projectId: string | undefined;
+
   constructor(private readonly runtime: TirKubernetesRuntime) {}
 
   async listVersions(
@@ -213,6 +220,7 @@ export class TirKubernetesService {
     );
     const labels = parseLabels(options.nodePoolLabel);
     const taints = parseTaints(options.nodePoolTaint);
+    const warnings = warningsOf(noExecuteWarning(taints));
 
     const credentials = await this.credentials(options);
     const client = this.runtime.createTirKubernetesClient(credentials);
@@ -258,7 +266,8 @@ export class TirKubernetesService {
         cancelled: true,
         items: [],
         waited: false,
-        ...billingExtras(controlPlan, controlBilling, poolPlan, poolBilling)
+        ...billingExtras(controlPlan, controlBilling, poolPlan, poolBilling),
+        ...warnings
       };
     }
 
@@ -301,7 +310,8 @@ export class TirKubernetesService {
       cancelled: false,
       items: [cluster],
       waited: timeoutMs !== undefined,
-      ...billingExtras(controlPlan, controlBilling, poolPlan, poolBilling)
+      ...billingExtras(controlPlan, controlBilling, poolPlan, poolBilling),
+      ...warnings
     };
   }
 
@@ -383,61 +393,74 @@ export class TirKubernetesService {
       options.context
     );
 
-    const target = resolveRealPath(
-      pickKubeconfigPath(options.kubeconfig, process.env)
-    );
-    const existing = readExistingKubeconfig(target);
-    const setCurrent = options.setCurrentContext !== false;
-    let plan = mergeKubeconfig(existing, source, {
-      replace: new Set<string>(),
-      setCurrent
-    });
+    // Lock the path kubectl locks, before reading, and hold it through the
+    // conflict prompts and the rename; write the real file behind a symlink.
+    const configured = pickKubeconfigPath(options.kubeconfig, process.env);
+    const target = resolveRealPath(configured);
+    const lock = acquireKubeconfigLock(configured);
+    try {
+      const existing = readExistingKubeconfig(target);
+      const setCurrent = options.setCurrentContext !== false;
+      let plan = mergeKubeconfig(existing, source, {
+        filePath: target,
+        replace: new Set<string>(),
+        setCurrent
+      });
 
-    if (plan.conflicts.length > 0) {
-      const replace = new Set<string>();
-      for (const conflict of plan.conflicts) {
-        const approved = await this.confirmConflict(
-          options.force,
-          conflict,
-          target
-        );
-        if (!approved) {
-          return {
-            action: 'kubeconfig-update',
-            cancelled: true,
-            cluster_id: id,
-            context: source.currentContext,
-            current_context: plan.previousContext ?? source.currentContext,
-            entries: {
-              cluster: plan.clusters,
-              context: plan.contexts,
-              user: plan.users
-            },
-            path: target,
-            previous_context: plan.previousContext
-          };
+      if (plan.conflicts.length > 0) {
+        const replace = new Set<string>();
+        for (const conflict of plan.conflicts) {
+          const approved = await this.confirmConflict(
+            options.force,
+            conflict,
+            target
+          );
+          if (!approved) {
+            return {
+              action: 'kubeconfig-update',
+              cancelled: true,
+              cluster_id: id,
+              context: source.currentContext,
+              current_context: plan.currentContext,
+              entries: {
+                cluster: plan.clusters,
+                context: plan.contexts,
+                user: plan.users
+              },
+              path: target,
+              previous_context: plan.previousContext
+            };
+          }
+          replace.add(`${conflictKind(conflict)}:${conflict.name}`);
         }
-        replace.add(`${conflictKind(conflict)}:${conflict.name}`);
+        plan = mergeKubeconfig(existing, source, {
+          filePath: target,
+          replace,
+          setCurrent
+        });
       }
-      plan = mergeKubeconfig(existing, source, { replace, setCurrent });
+
+      const modeWarning = kubeconfigModeWarning(target);
+      writeKubeconfigAtomically(target, plan.text, { lock: false });
+
+      return {
+        action: 'kubeconfig-update',
+        cancelled: false,
+        cluster_id: id,
+        context: source.currentContext,
+        current_context: plan.currentContext,
+        entries: {
+          cluster: plan.clusters,
+          context: plan.contexts,
+          user: plan.users
+        },
+        path: target,
+        previous_context: plan.previousContext,
+        ...warningsOf(modeWarning)
+      };
+    } finally {
+      lock.release();
     }
-
-    writeKubeconfigAtomically(target, plan.text);
-
-    return {
-      action: 'kubeconfig-update',
-      cancelled: false,
-      cluster_id: id,
-      context: source.currentContext,
-      current_context: plan.currentContext,
-      entries: {
-        cluster: plan.clusters,
-        context: plan.contexts,
-        user: plan.users
-      },
-      path: target,
-      previous_context: plan.previousContext
-    };
   }
 
   async nodePoolList(
@@ -494,6 +517,7 @@ export class TirKubernetesService {
     const nodes = normalizeNodeCount(options.nodes, 1, '--nodes', '--nodes');
     const labels = parseLabels(options.label);
     const taints = parseTaints(options.taint);
+    const noExecute = noExecuteWarning(taints);
     const billing = normalizePoolBilling(options, '');
 
     const credentials = await this.credentials(options);
@@ -514,10 +538,14 @@ export class TirKubernetesService {
 
     const gpuWithoutOperator =
       (hourly.item.gpu?.count ?? 0) > 0 && !hasGpuOperator(cluster);
-    const lines = poolCreateQuestions(committed, nodes, gpuWithoutOperator);
+    const warnings = warningsOf(
+      gpuWithoutOperator ? GPU_WARNING : undefined,
+      noExecute
+    );
+    const question = poolCreateQuestions(committed, nodes, gpuWithoutOperator);
     if (
-      lines.length > 0 &&
-      !(await this.confirm(options.force, lines.join(' ')))
+      question !== undefined &&
+      !(await this.confirm(options.force, question))
     ) {
       return {
         action: 'node-pool-create',
@@ -525,7 +553,8 @@ export class TirKubernetesService {
         cluster_id: id,
         items: [],
         waited: false,
-        ...billingExtra(hourly, billing)
+        ...billingExtra(hourly, billing),
+        ...warnings
       };
     }
 
@@ -568,7 +597,7 @@ export class TirKubernetesService {
       cluster_id: id,
       items: [pool],
       waited: timeoutMs !== undefined,
-      ...(gpuWithoutOperator ? { warnings: [GPU_WARNING] } : {}),
+      ...warnings,
       ...billingExtra(hourly, billing)
     };
   }
@@ -851,10 +880,9 @@ export class TirKubernetesService {
           reservedIpId
         });
         const notAttempted = ids.slice(index + 1);
+        const detached = addresses.map((ip) => ip.ip_address).join(', ');
         const details = [
-          ...(done.length === 0
-            ? []
-            : [`Already detached: ${done.join(', ')}`]),
+          ...(done.length === 0 ? [] : [`Already detached: ${detached}`]),
           ...(notAttempted.length === 0
             ? []
             : [`Not attempted: ${notAttempted.join(', ')}`])
@@ -901,7 +929,7 @@ export class TirKubernetesService {
       return {
         action: 'metric-list',
         cluster_id: id,
-        health: {},
+        health: null,
         interval: options.interval,
         items: [],
         ...(reply.node === undefined || reply.node === null
@@ -979,44 +1007,9 @@ export class TirKubernetesService {
           waited: false
         };
       }
-      // A shrink is a write that may have gone through even if the wait fails.
-      try {
-        await client.updateAutoscaling(clusterId, poolId, {
-          max_replicas: nodes,
-          min_replicas: nodes,
-          triggers: []
-        });
-      } catch (error: unknown) {
-        throw this.explain(error, {
-          clusterId,
-          command: 'node-pool-resize',
-          nodePoolId: poolId
-        });
-      }
-      return await afterWrite(poolId, async () => {
-        const raw =
-          timeoutMs === undefined
-            ? await this.readCluster(client, clusterId)
-            : await this.waitForPoolFixed(
-                client,
-                clusterId,
-                poolId,
-                nodes,
-                timeoutMs
-              );
-        return {
-          action: 'node-pool-resize',
-          cancelled: false,
-          changed: true,
-          cluster_id: clusterId,
-          item: toTirKubernetesNodePool(findPool(raw, clusterId, poolId)),
-          mode: 'fixed',
-          node_pool_id: poolId,
-          waited: timeoutMs !== undefined
-        };
-      });
     }
 
+    // A shrink is a write that may have gone through even if the wait fails.
     try {
       await client.updateAutoscaling(clusterId, poolId, {
         max_replicas: nodes,
@@ -1140,6 +1133,8 @@ export class TirKubernetesService {
         : options.clearTaints === true
           ? []
           : apiTaints(pool);
+    const warnings =
+      options.taint === undefined ? {} : warningsOf(noExecuteWarning(taints));
 
     if (
       JSON.stringify(labels) === JSON.stringify(apiLabels(pool)) &&
@@ -1153,7 +1148,8 @@ export class TirKubernetesService {
         cluster_id: clusterId,
         item: pool,
         node_pool_id: poolId,
-        waited: false
+        waited: false,
+        ...warnings
       };
     }
 
@@ -1177,7 +1173,8 @@ export class TirKubernetesService {
         cluster_id: clusterId,
         item: toTirKubernetesNodePool(findPool(cluster, clusterId, poolId)),
         node_pool_id: poolId,
-        waited: false
+        waited: false,
+        ...warnings
       };
     });
   }
@@ -1275,11 +1272,7 @@ export class TirKubernetesService {
       this.runtime.createTirPlanClient(credentials)
     );
     const hourlyPlanId = pool.plan?.plan_id ?? null;
-    const source = findPlanForPool(
-      plans.items,
-      hourlyPlanId,
-      pool.plan?.series
-    );
+    const source = findPlanForPool(plans.items, hourlyPlanId);
     const choice = findCommittedPrice(
       source,
       committedPlanId,
@@ -1354,11 +1347,7 @@ export class TirKubernetesService {
     const plans = await listKubernetesPlans(
       this.runtime.createTirPlanClient(credentials)
     );
-    const source = findPlanForPool(
-      plans.items,
-      pool.plan?.plan_id,
-      pool.plan?.series
-    );
+    const source = findPlanForPool(plans.items, pool.plan?.plan_id);
     const next = renewalNextPlan(chosen.behavior, pool, source);
 
     try {
@@ -1616,11 +1605,15 @@ export class TirKubernetesService {
   private async credentials(
     options: TirKubernetesContextOptions
   ): Promise<ResolvedTirCredentials> {
-    return await resolveStoredTirCredentials(
+    const credentials = await resolveStoredTirCredentials(
       this.runtime.store,
       options,
       'project'
     );
+    // Error texts name the project and location the command actually used.
+    this.projectId = credentials.project_id;
+    this.location = credentials.location ?? null;
+    return credentials;
   }
 
   private async readCluster(
@@ -1687,7 +1680,16 @@ export class TirKubernetesService {
     } catch (error: unknown) {
       throw this.explain(error, { clusterId: id, command: 'kubeconfig' });
     }
-    const base = contextOverride ?? entryBase(cluster.name, id);
+    const base =
+      contextOverride === undefined
+        ? entryBase(cluster.name, id)
+        : contextBase(contextOverride);
+    if (base === '') {
+      throw usage(
+        '--context needs a name with letters or digits.',
+        'Pass --context my-cluster.'
+      );
+    }
     return readKubeconfigSource(reply.kubeconfig, base);
   }
 
@@ -1720,7 +1722,11 @@ export class TirKubernetesService {
     error: unknown,
     context: Parameters<typeof explainKubernetesError>[1]
   ): unknown {
-    return explainKubernetesError(error, context);
+    return explainKubernetesError(error, {
+      ...(this.location === undefined ? {} : { location: this.location }),
+      ...(this.projectId === undefined ? {} : { projectId: this.projectId }),
+      ...context
+    });
   }
 
   private intervalMs(): number {
@@ -1819,7 +1825,7 @@ function requireSkuId(plan: HourlyPlanChoice): number {
   return plan.item.sku_id;
 }
 
-function chargeQuestion(
+function chargeBody(
   pools: { choice: CommittedChoice | undefined; nodes: number }[]
 ): string | undefined {
   const charged = pools.filter(
@@ -1836,8 +1842,20 @@ function chargeQuestion(
     first.days === null ||
     charged.some((pool) => pool.choice.price === null)
   ) {
-    return `This charges the committed plan${charged.length > 1 ? 's' : ''} now and is not refunded. Continue?`;
+    return `This charges the committed plan${charged.length > 1 ? 's' : ''} now and is not refunded.`;
   }
+
+  // Pools on different terms or currencies cannot share one summed line.
+  const sameTerms = charged.every(
+    (pool) =>
+      pool.choice.currency === first.currency && pool.choice.days === first.days
+  );
+  if (!sameTerms) {
+    return charged
+      .map((pool) => upfrontChargeLine(pool.choice, pool.nodes))
+      .join(' ');
+  }
+
   const total = charged.reduce(
     (sum, pool) => sum + (pool.choice.price ?? 0) * pool.nodes,
     0
@@ -1846,7 +1864,25 @@ function chargeQuestion(
     currency: first.currency,
     days: first.days,
     price: total
-  });
+  }).replace(/ Continue\?$/, '');
+}
+
+function upfrontChargeLine(choice: CommittedChoice, nodes: number): string {
+  const rounded = Math.round((choice.price ?? 0) * nodes * 100) / 100;
+  const amount = `${rounded} ${choice.currency ?? ''}`.trim();
+  return `This charges ${amount} for ${choice.days ?? '-'} days now for ${nodes} node${nodes === 1 ? '' : 's'} and is not refunded.`;
+}
+
+function chargeQuestion(
+  pools: { choice: CommittedChoice | undefined; nodes: number }[]
+): string | undefined {
+  const body = chargeBody(pools);
+  return body === undefined ? undefined : `${body} Continue?`;
+}
+
+function warningsOf(...lines: (string | undefined)[]): { warnings?: string[] } {
+  const warnings = lines.filter((line): line is string => line !== undefined);
+  return warnings.length === 0 ? {} : { warnings };
 }
 
 function billingExtras(
@@ -1959,18 +1995,12 @@ function poolCreateQuestions(
   committed: CommittedChoice | undefined,
   nodes: number,
   gpuWithoutOperator: boolean
-): string[] {
-  const lines: string[] = [];
-  if (committed !== undefined) {
-    const question = chargeQuestion([{ choice: committed, nodes }]);
-    if (question !== undefined) {
-      lines.push(question);
-    }
-  }
-  if (gpuWithoutOperator) {
-    lines.push(GPU_WARNING);
-  }
-  return lines;
+): string | undefined {
+  const parts = [
+    chargeBody(committed === undefined ? [] : [{ choice: committed, nodes }]),
+    gpuWithoutOperator ? GPU_WARNING : undefined
+  ].filter((part): part is string => part !== undefined);
+  return parts.length === 0 ? undefined : `${parts.join(' ')} Continue?`;
 }
 
 interface PoolCreateBodyInput {
@@ -2175,8 +2205,7 @@ function assertResizable(pool: TirKubernetesNodePool): void {
 
 function findPlanForPool(
   plans: TirPlanItem[],
-  planId: number | null | undefined,
-  series: string | null | undefined
+  planId: number | null | undefined
 ): TirPlanItem {
   const byPlan = plans.find(
     (candidate) =>
@@ -2185,13 +2214,6 @@ function findPlanForPool(
   );
   if (byPlan !== undefined) {
     return byPlan;
-  }
-  const bySeries = plans.find(
-    (candidate) =>
-      candidate.series.toLowerCase() === (series ?? '').toLowerCase()
-  );
-  if (bySeries !== undefined) {
-    return bySeries;
   }
   throw usage(
     `Plan ${planId ?? '<id>'} is not in the Kubernetes plan list.`,

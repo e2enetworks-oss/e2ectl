@@ -73,12 +73,17 @@ export interface TirKubernetesApiTaint {
   value?: string | null;
 }
 
+export interface TirKubernetesApiLabel {
+  key: string;
+  value: string;
+}
+
 export interface TirKubernetesApiNodePool {
   autoscaling?: TirKubernetesApiAutoscalingSummary | null;
   committed_info?: TirKubernetesApiCommittedInfo | null;
   created_at?: string | null;
   id: number;
-  labels?: Record<string, string> | null;
+  labels?: TirKubernetesApiLabel[] | null;
   name: string;
   ready_replicas?: number | null;
   replicas?: number | null;
@@ -516,7 +521,7 @@ export interface TirKubernetesKubeconfigUpdateCommandResult {
   cancelled: boolean;
   cluster_id: number;
   context: string;
-  current_context: string;
+  current_context: string | null;
   entries: {
     cluster: 'added' | 'unchanged' | 'updated';
     context: 'added' | 'unchanged' | 'updated';
@@ -524,6 +529,7 @@ export interface TirKubernetesKubeconfigUpdateCommandResult {
   };
   path: string;
   previous_context: string | null;
+  warnings?: string[];
 }
 
 export interface TirKubernetesNodePoolListCommandResult {
@@ -587,6 +593,7 @@ export interface TirKubernetesNodePoolUpdateCommandResult {
   item: TirKubernetesNodePool;
   node_pool_id: number;
   waited: false;
+  warnings?: string[];
 }
 
 export interface TirKubernetesNodePoolDeleteCommandResult {
@@ -632,7 +639,7 @@ export interface TirKubernetesReservedIpDetachCommandResult {
 export interface TirKubernetesMetricListCommandResult {
   action: 'metric-list';
   cluster_id: number;
-  health: TirKubernetesApiClusterHealth;
+  health: TirKubernetesApiClusterHealth | null;
   interval: string;
   items: TirKubernetesMetricNode[];
   node?: TirKubernetesApiMonitorNode;

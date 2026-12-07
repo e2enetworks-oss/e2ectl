@@ -212,11 +212,11 @@ export function toTirKubernetesNode(
 }
 
 function toLabels(
-  labels: Record<string, string> | null | undefined
+  labels: { key: string; value: string }[] | null | undefined
 ): TirKubernetesLabel[] {
-  return Object.entries(labels ?? {}).map(([key, value]) => ({
-    key: prefixedKey(key),
-    value
+  return (labels ?? []).map((label) => ({
+    key: prefixedKey(label.key),
+    value: label.value
   }));
 }
 
@@ -303,11 +303,4 @@ export function toClusterHealth(
 // The one null rule for optional API fields.
 function n<T>(value: T | null | undefined): T | null {
   return value ?? null;
-}
-
-// Exported for the plan test that checks the null-plan path keeps nulls.
-export function specsOf(
-  raw: TirKubernetesApiSkuDetails | null | undefined
-): TirKubernetesApiSkuSpecs | undefined {
-  return raw?.specs ?? undefined;
 }

@@ -6,11 +6,14 @@
 import {
   chmodSync,
   closeSync,
+  constants as fsConstants,
   copyFileSync,
   existsSync,
+  lstatSync,
   mkdirSync,
   openSync,
   readFileSync,
+  readlinkSync,
   realpathSync,
   renameSync,
   statSync,
@@ -67,7 +70,7 @@ export interface KubeconfigMergePlan {
   clusters: KubeconfigEntryStatus;
   conflicts: KubeconfigConflict[];
   contexts: KubeconfigEntryStatus;
-  currentContext: string;
+  currentContext: string | null;
   previousContext: string | null;
   text: string;
   users: KubeconfigEntryStatus;
@@ -102,6 +105,15 @@ export function entryBase(name: string, clusterId: number): string {
     .replace(/^-+|-+$/g, '');
 
   return `tir-${slug === '' ? 'cluster' : slug}-${clusterId}`;
+}
+
+// A user-supplied --context base, held to the same safe characters. An empty
+// result means the name has no usable letters or digits.
+export function contextBase(name: string): string {
+  return name
+    .toLowerCase()
+    .replace(/[^a-z0-9-]+/g, '-')
+    .replace(/^-+|-+$/g, '');
 }
 
 // Reads the kubeconfig the platform returns and renames its single entry set.
@@ -223,13 +235,14 @@ export function renderKubeconfig(source: KubeconfigSource): string {
 // The first KUBECONFIG entry, else ~/.kube/config.
 export function pickKubeconfigPath(
   flagPath: string | undefined,
-  env: NodeJS.ProcessEnv = process.env
+  env: NodeJS.ProcessEnv = process.env,
+  delimiter: string = path.delimiter
 ): string {
   if (flagPath !== undefined && flagPath.trim() !== '') {
     return expandHome(flagPath.trim(), env);
   }
 
-  const fromEnv = env.KUBECONFIG?.split(path.delimiter).find(
+  const fromEnv = env.KUBECONFIG?.split(delimiter).find(
     (entry) => entry.trim() !== ''
   );
   return fromEnv === undefined
@@ -252,13 +265,29 @@ function expandHome(filePath: string, env: NodeJS.ProcessEnv): string {
 }
 
 // The real file behind a symlink, so an atomic rename replaces the target
-// rather than the link. A file that does not exist yet is used as it is.
+// rather than the link. A dangling link is followed one step instead of being
+// replaced by a regular file.
 export function resolveRealPath(filePath: string): string {
   try {
     return realpathSync(filePath);
   } catch {
-    return filePath;
+    return danglingTarget(filePath);
   }
+}
+
+function danglingTarget(filePath: string): string {
+  let current = filePath;
+  for (let depth = 0; depth < 32; depth += 1) {
+    try {
+      if (!lstatSync(current).isSymbolicLink()) {
+        return current;
+      }
+      current = path.resolve(path.dirname(current), readlinkSync(current));
+    } catch {
+      return current;
+    }
+  }
+  return current;
 }
 
 // null when the file is missing; the text otherwise.
@@ -266,14 +295,22 @@ export function readExistingKubeconfig(filePath: string): string | null {
   try {
     return readFileSync(filePath, 'utf8');
   } catch (error: unknown) {
-    if (
-      typeof error === 'object' &&
-      error !== null &&
-      (error as NodeJS.ErrnoException).code === 'ENOENT'
-    ) {
+    const code =
+      typeof error === 'object' && error !== null
+        ? (error as NodeJS.ErrnoException).code
+        : undefined;
+    if (code === 'ENOENT') {
       return null;
     }
-    throw error;
+    if (code === 'EISDIR') {
+      throw invalidKubeconfig(
+        `${filePath} is a directory, not a kubeconfig file.`
+      );
+    }
+    if (code === 'EACCES' || code === 'EPERM') {
+      throw invalidKubeconfig(`${filePath} cannot be read: permission denied.`);
+    }
+    throw writeFailed(filePath, error);
   }
 }
 
@@ -281,24 +318,57 @@ function emptyDocument(): Document {
   return new Document({ apiVersion: 'v1', kind: 'Config' });
 }
 
-function parseExisting(text: string): Document {
+function parseExisting(text: string, filePath: string | undefined): Document {
+  let doc: Document;
   try {
-    const doc = parseDocument(text);
-    if (doc.errors.length > 0) {
-      throw new Error(doc.errors[0]?.message);
-    }
-    return doc;
+    doc = parseDocument(text);
   } catch {
     throw invalidKubeconfig(
-      'The existing kubeconfig file is not valid YAML, so nothing was written.'
+      `The existing kubeconfig file${namedPath(filePath)} is not valid YAML, so nothing was written.`
     );
   }
+  if (doc.errors.length > 0) {
+    throw invalidKubeconfig(
+      `The existing kubeconfig file${namedPath(filePath)} is not valid YAML, so nothing was written.`
+    );
+  }
+  ensureRootMap(doc, filePath);
+  return doc;
+}
+
+function namedPath(filePath: string | undefined): string {
+  return filePath === undefined ? '' : ` ${filePath}`;
+}
+
+// A comment-only or empty file becomes a fresh config and keeps its comments.
+// Any other top level (a list, a scalar, a document marker on its own) is not
+// a kubeconfig and is refused before anything is written.
+function ensureRootMap(doc: Document, filePath: string | undefined): void {
+  const contents = doc.contents;
+  // `---` alone parses as a null scalar; it is an empty document, not data.
+  if (
+    contents === null ||
+    contents === undefined ||
+    (isScalar(contents) && contents.value === null)
+  ) {
+    doc.contents = doc.createNode({ apiVersion: 'v1', kind: 'Config' });
+    return;
+  }
+  if (isMap(contents)) {
+    return;
+  }
+  const what = isSeq(contents) ? 'a list' : 'a scalar';
+  throw invalidKubeconfig(
+    `The existing kubeconfig file${namedPath(filePath)} has ${what} at its top level, so nothing was written.`
+  );
 }
 
 function sequenceFor(doc: Document, kind: SequenceKind) {
   const map = doc.contents;
   if (!isMap(map)) {
-    return undefined;
+    throw invalidKubeconfig(
+      'The existing kubeconfig file is not a mapping, so nothing was written.'
+    );
   }
   const pair = map.items.find(
     (item) => isScalar(item.key) && item.key.value === kind
@@ -311,7 +381,9 @@ function sequenceFor(doc: Document, kind: SequenceKind) {
   // explicitly so comments and order survive later edits.
   const sequence = doc.createNode([]);
   if (!isSeq(sequence)) {
-    return undefined;
+    throw invalidKubeconfig(
+      'The existing kubeconfig file could not be updated, so nothing was written.'
+    );
   }
   doc.set(kind, sequence);
   return sequence;
@@ -323,9 +395,6 @@ function findEntryIndex(
   name: string
 ): number {
   const sequence = sequenceFor(doc, kind);
-  if (sequence === undefined) {
-    return -1;
-  }
   return sequence.items.findIndex(
     (item) => isMap(item) && item.get('name') === name
   );
@@ -350,6 +419,8 @@ function sameJson(left: unknown, right: unknown): boolean {
 }
 
 interface MergeOptions {
+  // Names the existing file in a refusal; the path the user asked to update.
+  filePath?: string;
   // Names of entries the caller agreed to replace, as "<kind>:<name>".
   replace: Set<string>;
   setCurrent: boolean;
@@ -363,11 +434,17 @@ export function mergeKubeconfig(
   source: KubeconfigSource,
   options: MergeOptions
 ): KubeconfigMergePlan {
-  const blank = existingText === null || existingText.trim() === '';
-  const doc = blank ? emptyDocument() : parseExisting(existingText);
-  const existingRoot = blank ? {} : (asRecord(doc.toJS() as unknown) ?? {});
+  const doc =
+    existingText === null
+      ? emptyDocument()
+      : parseExisting(existingText, options.filePath);
+  const existingRoot = asRecord(doc.toJS() as unknown) ?? {};
 
-  const previousContext = asString(existingRoot['current-context']) ?? null;
+  // kubectl writes `current-context: ""` for an empty config; that is no
+  // previous context.
+  const current = asString(existingRoot['current-context']);
+  const previousContext =
+    current === undefined || current === '' ? null : current;
   const sameServer = isSameServer(existingRoot, source);
   const status: Record<SequenceKind, KubeconfigEntryStatus> = {
     clusters: 'unchanged',
@@ -409,9 +486,9 @@ export function mergeKubeconfig(
     contexts: status.contexts,
     currentContext: options.setCurrent
       ? source.currentContext
-      : (previousContext ?? source.currentContext),
+      : previousContext,
     previousContext,
-    text: doc.toString({ lineWidth: 0 }),
+    text: doc.toString({ indentSeq: false, lineWidth: 0 }),
     users: status.users
   };
 }
@@ -483,7 +560,7 @@ function addEntry(
   value: Record<string, unknown>
 ): void {
   const sequence = sequenceFor(doc, kind);
-  sequence?.items.push(doc.createNode(value));
+  sequence.items.push(doc.createNode(value));
 }
 
 function replaceEntry(
@@ -494,8 +571,10 @@ function replaceEntry(
 ): void {
   const index = findEntryIndex(doc, kind, name);
   const sequence = sequenceFor(doc, kind);
-  if (sequence === undefined || index === -1) {
-    return;
+  if (index === -1) {
+    throw invalidKubeconfig(
+      `The existing kubeconfig file has no ${kind} entry named ${name}, so nothing was written.`
+    );
   }
   sequence.items[index] = doc.createNode(value);
 }
@@ -514,18 +593,37 @@ function fileMode(filePath: string): FileMode {
   }
 }
 
-// Writes the merged kubeconfig under <file>.lock, then renames it into place.
-// A lock left by a crashed process is named so the user can remove it.
-export function writeKubeconfigAtomically(
-  filePath: string,
-  text: string
-): void {
-  const directory = path.dirname(filePath);
-  if (!existsSync(directory)) {
-    mkdirSync(directory, { recursive: true, mode: KUBE_DIRECTORY_MODE });
-    chmodSync(directory, KUBE_DIRECTORY_MODE);
+// Warn when an existing file is readable by group or others. The mode is kept
+// for compatibility, but the command just added an admin credential.
+export function kubeconfigModeWarning(filePath: string): string | undefined {
+  try {
+    const mode = statSync(filePath).mode & 0o777;
+    if ((mode & 0o077) !== 0) {
+      return `${filePath} is readable by group or others (mode ${mode.toString(8).padStart(3, '0')}); its permissions were kept.`;
+    }
+  } catch {
+    // A missing file gets 0600.
   }
+  return undefined;
+}
 
+interface KubeconfigLock {
+  release(): void;
+}
+
+function ensureDirectory(directory: string): void {
+  if (existsSync(directory)) {
+    return;
+  }
+  mkdirSync(directory, { recursive: true, mode: KUBE_DIRECTORY_MODE });
+  chmodSync(directory, KUBE_DIRECTORY_MODE);
+}
+
+// Takes <file>.lock with exclusive create, before the caller reads the file,
+// and holds it until the rename. kubectl and client-go lock the path as it is
+// configured, so a symlink target is not the lock path.
+export function acquireKubeconfigLock(filePath: string): KubeconfigLock {
+  ensureDirectory(path.dirname(filePath));
   const lockPath = `${filePath}.lock`;
   let lockHandle: number;
   try {
@@ -547,21 +645,41 @@ export function writeKubeconfigAtomically(
     throw writeFailed(filePath, error);
   }
 
+  return {
+    release(): void {
+      closeSync(lockHandle);
+      try {
+        unlinkSync(lockPath);
+      } catch {
+        // Already gone.
+      }
+    }
+  };
+}
+
+// Writes the merged kubeconfig under <file>.lock, then renames it into place.
+// A caller that already holds the lock passes { lock: false }.
+export function writeKubeconfigAtomically(
+  filePath: string,
+  text: string,
+  options: { lock?: boolean } = {}
+): void {
+  const directory = path.dirname(filePath);
+  ensureDirectory(directory);
+  const lock =
+    options.lock === false ? undefined : acquireKubeconfigLock(filePath);
+
   try {
     const { mode, newFile } = fileMode(filePath);
     const tempPath = path.join(
       directory,
-      `.${path.basename(filePath)}.${process.pid}.${Date.now()}.tmp`
+      `.${path.basename(filePath)}.${process.pid}.${Date.now()}.${Math.random().toString(36).slice(2)}.tmp`
     );
     try {
       if (!newFile) {
-        // Keep the previous file beside the new one, so a surprising merge
-        // can be undone without a version-control checkout.
-        const backupPath = `${filePath}.bak`;
-        copyFileSync(filePath, backupPath);
-        chmodSync(backupPath, mode);
+        writeBackup(filePath);
       }
-      writeFileSync(tempPath, text, { encoding: 'utf8', mode });
+      writeFileSync(tempPath, text, { encoding: 'utf8', flag: 'wx', mode });
       chmodSync(tempPath, newFile ? NEW_FILE_MODE : mode);
       renameSync(tempPath, filePath);
     } catch (error: unknown) {
@@ -573,13 +691,39 @@ export function writeKubeconfigAtomically(
       throw writeFailed(filePath, error);
     }
   } finally {
-    closeSync(lockHandle);
-    try {
-      unlinkSync(lockPath);
-    } catch {
-      // Already gone.
+    lock?.release();
+  }
+}
+
+// Keep the previous file beside the new one so a surprising merge can be
+// undone. The backup is 0600 and never follows a planted symlink.
+function writeBackup(filePath: string): void {
+  const backupPath = `${filePath}.bak`;
+  try {
+    if (lstatSync(backupPath).isSymbolicLink()) {
+      throw new CliError(
+        `Refusing to replace the symlink ${backupPath}; remove it and retry.`,
+        {
+          code: KUBECONFIG_WRITE_FAILED_CODE,
+          exitCode: EXIT_CODES.general
+        }
+      );
+    }
+    unlinkSync(backupPath);
+  } catch (error: unknown) {
+    if (error instanceof CliError) {
+      throw error;
+    }
+    if (
+      typeof error !== 'object' ||
+      error === null ||
+      (error as NodeJS.ErrnoException).code !== 'ENOENT'
+    ) {
+      throw error;
     }
   }
+  copyFileSync(filePath, backupPath, fsConstants.COPYFILE_EXCL);
+  chmodSync(backupPath, NEW_FILE_MODE);
 }
 
 function writeFailed(filePath: string, error: unknown): CliError {

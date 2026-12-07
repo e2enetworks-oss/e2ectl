@@ -4,7 +4,6 @@ import { formatTirCommand } from '../api.js';
 import type {
   TirKubernetesCluster,
   TirKubernetesCommandResult,
-  TirKubernetesMetricNode,
   TirKubernetesNodePool,
   TirKubernetesNodePoolSize,
   TirKubernetesPlan
@@ -91,7 +90,7 @@ function renderWorkloadResult(result: WorkloadResult): string {
     case 'node-pool-delete':
       return result.cancelled
         ? 'Deletion cancelled.\n'
-        : `Deleted node pool ${result.node_pool_id} from cluster ${result.cluster_id}.\n`;
+        : `Deleting node pool ${result.node_pool_id} from cluster ${result.cluster_id}.\n`;
     case 'reserved-ip-list':
       return renderLbIps(result);
     case 'reserved-ip-attach':
@@ -542,6 +541,9 @@ function renderClusterMetrics(
   result: Extract<TirKubernetesCommandResult, { action: 'metric-list' }>
 ): string {
   const health = result.health;
+  if (health === null) {
+    return 'Cluster health is not available.\n';
+  }
   const summary = keyValues([
     [
       'Nodes',
@@ -608,9 +610,4 @@ function keyValues(pairs: [string, string][]): string {
     table.push([field, value]);
   }
   return table.toString();
-}
-
-// Kept so a formatter test can reuse the same null rule.
-export function metricValueLabel(item: TirKubernetesMetricNode): string {
-  return formatNumber(item.cpu_utilization);
 }
