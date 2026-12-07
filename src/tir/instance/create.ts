@@ -310,10 +310,13 @@ async function chooseSecurityGroup(
       `Pass --security-group-id <id>; run \`${formatTirCommand('security-group list')}\`.`
     );
   }
+  const using = `Using security group ${group.id} (${group.name}), the project's SSH group.`;
   return {
     defaulted: true,
     id: group.id,
-    warning: `Using security group ${group.id} (${group.name}), the project's SSH group.`
+    warning: group.is_ssh_port_enabled
+      ? using
+      : `${using} It does not open port 22, so SSH will not connect until it does.`
   };
 }
 

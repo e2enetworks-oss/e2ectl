@@ -7,5 +7,6 @@ export { findSshGroup } from './service.js';
 export type {
   TirSecurityGroupCommandResult,
   TirSecurityGroupDetailItem,
-  TirSecurityGroupItem
+  TirSecurityGroupItem,
+  TirSshGroup
 } from './types.js';

@@ -28,7 +28,8 @@ import type {
   TirSecurityGroupRuleInput,
   TirSecurityGroupUpdateCommandResult,
   TirSecurityGroupUpdateOptions,
-  TirSecurityGroupUpdateRequest
+  TirSecurityGroupUpdateRequest,
+  TirSshGroup
 } from './types.js';
 
 const NAME_PATTERN = /^[A-Za-z0-9_-]{1,255}$/;
@@ -266,11 +267,16 @@ async function nameAndDescriptionChange(
 // effort on the platform side.
 export async function findSshGroup(
   client: TirSecurityGroupClient
-): Promise<TirSecurityGroupItem | undefined> {
+): Promise<TirSshGroup | undefined> {
   const group = (await client.listSecurityGroups()).find(
     (candidate) => candidate.is_ssh_security_group
   );
-  return group === undefined ? undefined : toTirSecurityGroupItem(group);
+  return group === undefined
+    ? undefined
+    : {
+        ...toTirSecurityGroupItem(group),
+        is_ssh_port_enabled: group.is_ssh_port_enabled !== false
+      };
 }
 
 // Checks a rules file the way the API does, so a mistake is named by rule

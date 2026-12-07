@@ -267,7 +267,8 @@ describe('tir security-group list and get', () => {
   it('finds the project SSH group for compute creates', async () => {
     expect(await findSshGroup(fakeClient())).toMatchObject({
       default: true,
-      id: 40
+      id: 40,
+      is_ssh_port_enabled: true
     });
     expect(
       await findSshGroup(
@@ -276,6 +277,15 @@ describe('tir security-group list and get', () => {
         })
       )
     ).toBeUndefined();
+    expect(
+      await findSshGroup(
+        fakeClient({
+          listSecurityGroups: vi.fn(() =>
+            Promise.resolve([{ ...SSH_GROUP, is_ssh_port_enabled: false }])
+          )
+        })
+      )
+    ).toMatchObject({ id: 40, is_ssh_port_enabled: false });
   });
 });
 
