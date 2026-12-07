@@ -69,6 +69,10 @@ import {
   TirReservedIpApiClient,
   type TirReservedIpClient
 } from '../tir/reserved-ip/index.js';
+import {
+  TirStartupScriptApiClient,
+  type TirStartupScriptClient
+} from '../tir/startup-script/index.js';
 
 export interface OutputWriter {
   write(chunk: string): void;
@@ -106,6 +110,9 @@ export interface CliRuntime {
   createTirReservedIpClient(
     credentials: ResolvedTirCredentials
   ): TirReservedIpClient;
+  createTirStartupScriptClient(
+    credentials: ResolvedTirCredentials
+  ): TirStartupScriptClient;
   credentialValidator: CredentialValidator;
   isInteractive: boolean;
   prompt(message: string): Promise<string>;
@@ -198,6 +205,10 @@ export function createRuntime(): CliRuntime {
       ),
     createTirReservedIpClient: (credentials) =>
       new TirReservedIpApiClient(
+        createTirTransport(credentials, tirApiClientOptions)
+      ),
+    createTirStartupScriptClient: (credentials) =>
+      new TirStartupScriptApiClient(
         createTirTransport(credentials, tirApiClientOptions)
       ),
     credentialValidator: new ApiCredentialValidator((credentials) =>

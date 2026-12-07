@@ -11,6 +11,7 @@ import { buildTirPlanCommand } from './plan/index.js';
 import { buildTirSshKeyCommand } from './ssh-key/index.js';
 import { buildTirSecurityGroupCommand } from './security-group/index.js';
 import { buildTirReservedIpCommand } from './reserved-ip/index.js';
+import { buildTirStartupScriptCommand } from './startup-script/index.js';
 
 export function buildTirCommand(runtime: CliRuntime): Command {
   const command = new Command('tir').description(
@@ -27,6 +28,7 @@ export function buildTirCommand(runtime: CliRuntime): Command {
   command.addCommand(buildTirSshKeyCommand(runtime));
   command.addCommand(buildTirSecurityGroupCommand(runtime));
   command.addCommand(buildTirReservedIpCommand(runtime));
+  command.addCommand(buildTirStartupScriptCommand(runtime));
 
   command.action(() => {
     command.outputHelp();
