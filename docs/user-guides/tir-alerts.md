@@ -58,9 +58,10 @@ has a fixed condition. `delete` asks first (`--force` skips the question) and de
 resource it watches.
 
 `e2ectl tir alert group update <group-id>` takes `--name`, `--description`, `--member-email`
-(email groups; replaces the members) and `--url` (Slack groups). Groups that send to a webhook
-can no longer be changed; create an email or Slack group instead. Groups cannot be deleted from
-the CLI.
+(email groups; replaces the members) and `--url` (Slack groups). The CLI cannot change a group
+that sends to a webhook: change it in the console, or create an email or Slack group and move the
+alerts with `e2ectl tir alert update <alert-id> --group-id <group-id>`. Groups cannot be deleted
+from the CLI.
 
 ## Examples
 

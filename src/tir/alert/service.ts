@@ -640,9 +640,13 @@ function assertGroupFlagsFit(
   options: TirAlertGroupUpdateOptions
 ): void {
   if (group.type === 'webhook') {
-    throw usageError(
-      `Group ${group.id} sends to a webhook, which can no longer be changed.`,
-      `Create an email or Slack group with ${formatTirCommand('alert group create')}.`
+    throw new CliError(
+      `Group ${group.id} sends to a webhook, which the CLI cannot change.`,
+      {
+        code: 'TIR_ALERT_GROUP_INVALID',
+        exitCode: EXIT_CODES.general,
+        suggestion: `Change it in the console, or create an email or Slack group and move the alerts with \`${formatTirCommand('alert update')} --group-id\`.`
+      }
     );
   }
   if (group.type === 'email' && options.url !== undefined) {

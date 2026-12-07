@@ -804,5 +804,18 @@ describe('tir alert group', () => {
       ])
     ).rejects.toMatchObject({ code: 'USAGE', exitCode: 2 });
     expect(client.updateGroup).not.toHaveBeenCalled();
+
+    const webhook = fakeClient({
+      getGroup: () =>
+        Promise.resolve({ ...EMAIL_GROUP, contact_point_type: 'webhook' })
+    });
+    await expect(
+      run(webhook, ['tir', 'alert', 'group', 'update', '3', '--name', 'hook'])
+    ).rejects.toMatchObject({
+      code: 'TIR_ALERT_GROUP_INVALID',
+      exitCode: 1,
+      message: 'Group 3 sends to a webhook, which the CLI cannot change.'
+    });
+    expect(webhook.updateGroup).not.toHaveBeenCalled();
   });
 });
