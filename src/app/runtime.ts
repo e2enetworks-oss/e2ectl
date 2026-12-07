@@ -59,6 +59,10 @@ import { TirPlanApiClient, type TirPlanClient } from '../tir/plan/index.js';
 import { EosApiClient, type EosClient } from '../myaccount/eos/index.js';
 import { TirSfsApiClient, type TirSfsClient } from '../tir/sfs/index.js';
 import { TirPfsApiClient, type TirPfsClient } from '../tir/pfs/index.js';
+import {
+  TirDatasetApiClient,
+  type TirDatasetClient
+} from '../tir/dataset/index.js';
 
 export interface OutputWriter {
   write(chunk: string): void;
@@ -91,6 +95,7 @@ export interface CliRuntime {
   createEosClient(credentials: ResolvedCredentials): EosClient;
   createTirSfsClient(credentials: ResolvedTirCredentials): TirSfsClient;
   createTirPfsClient(credentials: ResolvedTirCredentials): TirPfsClient;
+  createTirDatasetClient(credentials: ResolvedTirCredentials): TirDatasetClient;
   credentialValidator: CredentialValidator;
   isInteractive: boolean;
   prompt(message: string): Promise<string>;
@@ -177,6 +182,10 @@ export function createRuntime(): CliRuntime {
       new TirSfsApiClient(createTirTransport(credentials, tirApiClientOptions)),
     createTirPfsClient: (credentials) =>
       new TirPfsApiClient(createTirTransport(credentials, tirApiClientOptions)),
+    createTirDatasetClient: (credentials) =>
+      new TirDatasetApiClient(
+        createTirTransport(credentials, tirApiClientOptions)
+      ),
     credentialValidator: new ApiCredentialValidator((credentials) =>
       createMyAccountTransport(credentials, apiClientOptions)
     ),
