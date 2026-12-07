@@ -117,6 +117,9 @@ e2ectl tir reserved-ip delete <reservedIpId>
 - There is no `get`. Pick one IP from the list with `jq`:
   `e2ectl --json tir reserved-ip list | jq '.items[] | select(.id == 77)'`.
 - `delete` refuses an attached IP and says which command detaches it.
+- `reserve --training-cluster-id <id>` keeps the address a training cluster has now as a reserved
+  IP, so it survives when the cluster is deleted. It counts toward your limit and is billed
+  monthly. `--json` returns `{"action": "reserve", "training_cluster_id": <id>, "item": {...}}`.
 
 ## Run A Script At Every Start
 
