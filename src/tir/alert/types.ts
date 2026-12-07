@@ -1,3 +1,5 @@
+import type { TirContextOptions } from '../../app/context-options.js';
+
 // What the API returns. Alert rows carry display labels in the plain
 // fields and the stored values in the *_key ones; only the *_key ones are
 // read.
@@ -93,12 +95,7 @@ export interface TirAlertGroupItem {
   url_host: string | null;
 }
 
-export interface TirAlertContextOptions {
-  accountId?: string;
-  location?: string;
-  profile?: string;
-  projectId?: string;
-}
+export type TirAlertContextOptions = TirContextOptions;
 
 export interface TirAlertListOptions extends TirAlertContextOptions {
   resourceType?: string;
