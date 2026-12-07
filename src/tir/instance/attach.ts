@@ -19,7 +19,13 @@ import type {
   TirNotebookApiItem,
   TirNotebookClient
 } from '../notebook/index.js';
-import { parseNotebookMountFlag } from '../notebook/index.js';
+import {
+  droppedSshKeys,
+  parseNotebookMountFlag,
+  sshKeyIds,
+  sshKeysDroppedError,
+  sshKeysNotAppliedError
+} from '../notebook/index.js';
 import { assertUniqueMountPaths, type TirMount } from '../mount.js';
 import { assertPfsLocation } from '../pfs/index.js';
 import { assertUsableReservedIp } from '../reserved-ip/index.js';
@@ -115,7 +121,10 @@ export async function sshKeyAttach(
   const done = ids.filter((id) => landed.has(id));
   const dropped = droppedSshKeys(before, landed, []);
   if (dropped.length > 0) {
-    throw withDoneIds(sshKeysDroppedError(context.ref.id, dropped), done);
+    throw withDoneIds(
+      sshKeysDroppedError(context.ref.id, 'instance', dropped),
+      done
+    );
   }
   if (writeFailure !== undefined) {
     throw withDoneIds(writeFailure, done);
@@ -123,11 +132,7 @@ export async function sshKeyAttach(
   const missing = ids.filter((id) => !landed.has(id));
   if (missing.length > 0) {
     throw withDoneIds(
-      instanceError(
-        'TIR_INSTANCE_SSH_KEY_NOT_ATTACHED',
-        `SSH key${missing.length === 1 ? '' : 's'} ${missing.join(', ')} did not land on instance ${context.ref.id}.`,
-        `Check \`${formatTirCommand(`instance get ${context.ref.id}`)}\` and the keys in \`${formatTirCommand('ssh-key list')}\`.`
-      ),
+      sshKeysNotAppliedError(context.ref.id, 'instance', missing),
       done
     );
   }
@@ -196,19 +201,25 @@ async function removeSshKeys(
   all: boolean
 ): Promise<void> {
   const { id } = context.ref;
-  const before = sshKeyIds(context.raw);
+  // Resolve the caller's keys before the write so an unknown key is
+  // reported as such, with no PUT and no re-read.
+  const keys = all
+    ? undefined
+    : await resolveSshKeys(
+        context.runtime.createTirSshKeyClient(context.credentials),
+        ids
+      );
+  // The prompt came first: take the before list from a fresh read, so a key
+  // removed while it was open is not reported as dropped.
+  const before = sshKeyIds(await context.client.getNotebook(id));
   let writeFailure: unknown;
   let written = false;
   try {
     if (all) {
       await context.client.updateSshKeys(id, { ssh_keys_to_remove: 'all' });
     } else {
-      const keys = await resolveSshKeys(
-        context.runtime.createTirSshKeyClient(context.credentials),
-        ids
-      );
       await context.client.updateSshKeys(id, {
-        ssh_keys_to_remove: keys.map((key) => key.text)
+        ssh_keys_to_remove: (keys ?? []).map((key) => key.text)
       });
     }
     written = true;
@@ -217,8 +228,8 @@ async function removeSshKeys(
   }
 
   // The update replaces the whole set, so a key that was there before and
-  // was not asked to go must still be there. Re-read inside afterWrite so
-  // a failed read still reports the change as done.
+  // was not asked to go must still be there. A failed write removed nothing
+  // at the caller's request: anything gone was dropped by the rollback.
   const done = written ? ids : [];
   const after = await afterWrite(ids[0]!, () =>
     context.client.getNotebook(id)
@@ -228,10 +239,10 @@ async function removeSshKeys(
   const dropped = droppedSshKeys(
     before,
     new Set(sshKeyIds(after)),
-    all ? before : ids
+    written ? (all ? before : ids) : []
   );
   if (dropped.length > 0) {
-    throw withDoneIds(sshKeysDroppedError(id, dropped), done);
+    throw withDoneIds(sshKeysDroppedError(id, 'instance', dropped), done);
   }
   if (writeFailure !== undefined) {
     throw withDoneIds(writeFailure, done);
@@ -838,31 +849,6 @@ function isRunning(raw: TirNotebookApiItem): boolean {
   return toTirStatus(raw.status) === 'ready';
 }
 
-function sshKeyIds(raw: TirNotebookApiItem): number[] {
-  return (raw.ssh_keys ?? []).map((key) => key.pk);
-}
-
-// Keys that were on the instance before the change, were not asked to be
-// removed, and are gone now. Ids only; key text is never kept or printed.
-function droppedSshKeys(
-  before: number[],
-  after: Set<number>,
-  removed: number[]
-): number[] {
-  const asked = new Set(removed);
-  return before.filter((id) => !asked.has(id) && !after.has(id));
-}
-
-function sshKeysDroppedError(instanceId: number, dropped: number[]): AppError {
-  const one = dropped.length === 1;
-  const attach = dropped.map((id) => `--ssh-key-id ${id}`).join(' ');
-  return instanceError(
-    'TIR_INSTANCE_SSH_KEY_DROPPED',
-    `SSH key${one ? '' : 's'} ${dropped.join(', ')} ${one ? 'was' : 'were'} on instance ${instanceId} before the change and ${one ? 'is' : 'are'} gone now.`,
-    `Re-attach ${one ? 'it' : 'them'} with \`${formatTirCommand(`instance ssh-key attach ${instanceId} ${attach}`)}\`.`
-  );
-}
-
 function alertResourceLabel(resourceTypeKey: string): string {
   switch (resourceTypeKey) {
     case 'vm':
@@ -926,14 +912,10 @@ function readMounts(
   return mounts;
 }
 
-// One mount prints its path; several print id and path pairs.
-function mountField(
-  mounts: TirMount[]
-): { mount_path: string } | { mounts: { id: number; path: string }[] } {
-  const [first] = mounts;
-  if (mounts.length === 1 && first !== undefined) {
-    return { mount_path: first.path };
-  }
+// One shape for one mount or many: always a list.
+function mountsField(mounts: TirMount[]): {
+  mounts: { id: number; path: string }[];
+} {
   return {
     mounts: mounts.map((mount) => ({ id: mount.id, path: mount.path }))
   };
@@ -1048,7 +1030,7 @@ async function mountSfsMounts(
     done_ids: done,
     instance_id: id,
     sfs_ids: ids,
-    ...mountField(mounts),
+    ...mountsField(mounts),
     ...(running ? { warnings: [RESTART_WARNING] } : {})
   };
 }
@@ -1093,7 +1075,7 @@ async function mountPfsMounts(
     done_ids: done,
     instance_id: id,
     pfs_ids: ids,
-    ...mountField(mounts),
+    ...mountsField(mounts),
     read_only: readOnly,
     ...(running ? { warnings: [RESTART_WARNING] } : {})
   };
