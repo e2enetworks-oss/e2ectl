@@ -1,4 +1,8 @@
-import { AppError, EXIT_CODES } from '../../../../src/core/errors.js';
+import {
+  AppError,
+  EXIT_CODES,
+  formatError
+} from '../../../../src/core/errors.js';
 import { createHarness, failureOf, NOTEBOOK } from './harness.js';
 
 const FREE_IP = {
@@ -161,6 +165,134 @@ describe('tir instance ssh-key attach and detach', () => {
     expect(harness.notebooks.updateSshKeys).toHaveBeenCalledWith(4821, {
       ssh_keys_to_remove: 'all'
     });
+  });
+
+  it('fails and names a teammate key an attach dropped', async () => {
+    const before = {
+      ...NOTEBOOK,
+      ssh_keys: [
+        { label: 'laptop', pk: 77, ssh_key: 'ssh-ed25519 AAAA laptop' },
+        { label: 'teammate', pk: 702, ssh_key: 'ssh-ed25519 AAAA teammate' }
+      ]
+    };
+    const after = {
+      ...before,
+      ssh_keys: [
+        ...before.ssh_keys,
+        { label: 'new', pk: 78, ssh_key: 'ssh-ed25519 AAAA new' }
+      ]
+    };
+    const harness = await createHarness({
+      notebooks: {
+        getNotebook: vi
+          .fn()
+          .mockResolvedValueOnce(before)
+          .mockResolvedValueOnce({
+            ...after,
+            ssh_keys: after.ssh_keys.filter((key) => key.pk !== 702)
+          })
+      }
+    });
+    harness.sshKeys.listSshKeys.mockResolvedValue([
+      { label: 'laptop', pk: 77, ssh_key: 'ssh-ed25519 AAAA laptop' },
+      { label: 'new', pk: 78, ssh_key: 'ssh-ed25519 AAAA new' },
+      { label: 'teammate', pk: 702, ssh_key: 'ssh-ed25519 AAAA teammate' }
+    ]);
+
+    const error = await failureOf(
+      harness.run(['ssh-key', 'attach', '4821', '--ssh-key-id', '78'])
+    );
+
+    expect(error).toMatchObject({
+      code: 'TIR_INSTANCE_SSH_KEY_DROPPED',
+      doneIds: [78],
+      exitCode: EXIT_CODES.general
+    });
+    const text = formatError(error);
+    expect(text).toContain('702');
+    expect(text).not.toContain('ssh-ed25519');
+    expect(text).not.toContain('AAAA');
+  });
+
+  it('fails and names a teammate key a detach dropped', async () => {
+    const before = {
+      ...NOTEBOOK,
+      ssh_keys: [
+        { label: 'laptop', pk: 77, ssh_key: 'ssh-ed25519 AAAA laptop' },
+        { label: 'teammate', pk: 702, ssh_key: 'ssh-ed25519 AAAA teammate' }
+      ]
+    };
+    const harness = await createHarness({
+      notebooks: {
+        getNotebook: vi
+          .fn()
+          .mockResolvedValueOnce(before)
+          .mockResolvedValueOnce({ ...before, ssh_keys: [] })
+      }
+    });
+
+    const error = await failureOf(
+      harness.run([
+        'ssh-key',
+        'detach',
+        '4821',
+        '--ssh-key-id',
+        '77',
+        '--force'
+      ])
+    );
+
+    expect(error).toMatchObject({
+      code: 'TIR_INSTANCE_SSH_KEY_DROPPED',
+      doneIds: [77],
+      exitCode: EXIT_CODES.general
+    });
+    expect(formatError(error)).toContain('702');
+    expect(formatError(error)).not.toContain('ssh-ed25519');
+  });
+
+  it('fails when a refused detach drops a teammate key in the rollback', async () => {
+    const before = {
+      ...NOTEBOOK,
+      ssh_keys: [
+        { label: 'laptop', pk: 77, ssh_key: 'ssh-ed25519 AAAA laptop' },
+        { label: 'teammate', pk: 702, ssh_key: 'ssh-ed25519 AAAA teammate' }
+      ]
+    };
+    const harness = await createHarness({
+      notebooks: {
+        getNotebook: vi
+          .fn()
+          .mockResolvedValueOnce(before)
+          .mockResolvedValueOnce({ ...before, ssh_keys: [] }),
+        updateSshKeys: vi.fn(() =>
+          Promise.reject(
+            new AppError('TIR API request failed: SSH is required', {
+              code: 'API_REQUEST_FAILED',
+              httpStatus: 400
+            })
+          )
+        )
+      }
+    });
+
+    const error = await failureOf(
+      harness.run([
+        'ssh-key',
+        'detach',
+        '4821',
+        '--ssh-key-id',
+        '77',
+        '--force'
+      ])
+    );
+
+    expect(error).toMatchObject({
+      code: 'TIR_INSTANCE_SSH_KEY_DROPPED',
+      doneIds: [],
+      exitCode: EXIT_CODES.general
+    });
+    expect(formatError(error)).toContain('702');
   });
 });
 
