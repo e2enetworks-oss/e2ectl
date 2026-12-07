@@ -45,7 +45,9 @@ function renderCredential(result: TirDatasetCredentialCommandResult): string {
     `Access key: ${access_key}`,
     `Secret key: ${secret_key}`,
     '',
-    `Next: mc alias set ${alias} ${endpoint} ${access_key} ${secret_key}`,
+    // No keys on the command line, where shell history keeps them: mc
+    // prompts for both.
+    `Next: mc alias set ${alias} ${endpoint}`,
     `      mc cp -r ./data ${alias}/${bucket}`,
     ''
   ].join('\n');

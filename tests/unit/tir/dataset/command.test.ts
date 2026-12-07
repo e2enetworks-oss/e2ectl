@@ -653,8 +653,12 @@ describe('tir dataset update, delete and credential get', () => {
     });
 
     const human = await run(['tir', 'dataset', 'credential', 'get', '31']);
-    expect(human.stdout).toContain(
-      `Next: mc alias set dataset-31 https://objectstore.example.test AKTEST31 ${SECRET}`
+    expect(human.stdout).toContain(`Secret key: ${SECRET}`);
+    const next = human.stdout
+      .split('\n')
+      .find((line) => line.startsWith('Next:'));
+    expect(next).toBe(
+      'Next: mc alias set dataset-31 https://objectstore.example.test'
     );
   });
 

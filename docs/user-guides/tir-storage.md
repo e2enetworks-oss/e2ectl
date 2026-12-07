@@ -47,9 +47,11 @@ are 3 to 50 lowercase letters, digits and dashes, starting and ending with a let
 prints the `mc` commands to upload:
 
 ```bash
-mc alias set dataset-<dataset-id> <endpoint> <access-key> <secret-key>
+mc alias set dataset-<dataset-id> <endpoint>
 mc cp -r ./data dataset-<dataset-id>/<bucket>
 ```
+
+`mc alias set` asks for the access key and secret key, so they stay out of your shell history.
 
 `dataset list` and `dataset get` never show keys, in a table or in `--json`. Do not paste
 `credential get` output into issues or chats.
