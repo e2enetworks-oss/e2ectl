@@ -1,0 +1,269 @@
+import { AppError } from '../../../../src/core/errors.js';
+import {
+  parseNotebookMountFlag,
+  readCompute,
+  tirNotebookStatusLabel,
+  toTirNotebookItem,
+  type TirComputeRef,
+  type TirNotebookClient
+} from '../../../../src/tir/notebook/index.js';
+import { NOTEBOOK } from './fixtures.js';
+
+const REF: TirComputeRef = {
+  id: 4821,
+  kind: 'container',
+  location: 'Delhi',
+  projectId: '91011'
+};
+
+function clientReturning(
+  getNotebook: TirNotebookClient['getNotebook']
+): TirNotebookClient {
+  return { getNotebook } as unknown as TirNotebookClient;
+}
+
+describe('toTirNotebookItem', () => {
+  it('builds the instance object from the API detail', () => {
+    expect(toTirNotebookItem(NOTEBOOK)).toEqual({
+      actions_locked: false,
+      add_ons: [
+        { name: 'tensorboard', url: 'https://notebooks.example.com/tb/4821' }
+      ],
+      app_url: 'https://notebooks.example.com/4821/lab',
+      committed: null,
+      created_at: '2026-12-04T09:35:18Z',
+      disk_free_gb: 200,
+      disk_size_gb: 200,
+      id: 4821,
+      image: {
+        app: 'jupyter_labs',
+        name: 'PyTorch',
+        registry_id: null,
+        type: 'pre-built',
+        url: null,
+        version: '2.8',
+        version_id: 12
+      },
+      internet_blocked: false,
+      local_storage_gb: 0,
+      location: 'Delhi',
+      name: 'train-1',
+      plan: {
+        billing_type: 'hourly',
+        gpu: { count: 1, memory_gb: 32, type: 'V100' },
+        memory_gb: 120,
+        name: 'GDC.V100-8.120GB',
+        plan_id: 1565,
+        series: 'GPU',
+        spot: false,
+        vcpu: 8
+      },
+      public_ip: '203.0.113.10',
+      reserved_ips: [],
+      ssh: {
+        command: 'ssh root@203.0.113.10',
+        enabled: true,
+        host: '203.0.113.10',
+        user: 'root'
+      },
+      ssh_keys: [{ id: 77, label: 'laptop' }],
+      startup_scripts: [{ id: 9, name: 'setup-env' }],
+      status: 'ready',
+      updated_at: '2026-12-04T09:37:01Z',
+      vpc_ips: []
+    });
+  });
+
+  it('never carries owner fields', () => {
+    const text = JSON.stringify(toTirNotebookItem(NOTEBOOK));
+    expect(text).not.toContain('created_by');
+    expect(text).not.toContain('someone@example.com');
+  });
+
+  it.each([
+    ['ready', 'ready'],
+    ['waiting', 'waiting'],
+    ['terminating', 'terminating'],
+    ['Pending', 'pending'],
+    ['Done', 'done'],
+    ['Saving Image', 'saving_image'],
+    ['Backing Up', 'backing_up'],
+    ['Restoring', 'restoring'],
+    ['Some New-State', 'some_new_state']
+  ])('keeps status %s as %s', (status, expected) => {
+    expect(toTirNotebookItem({ ...NOTEBOOK, status }).status).toBe(expected);
+  });
+
+  it('picks the SSH host from the public, then reserved, then VPC IP', () => {
+    const reserved = [{ id: 5, ip_address: '198.51.100.7' }];
+    const vpc = [{ id: 6, ip_address: '198.51.100.8' }];
+
+    expect(
+      toTirNotebookItem({ ...NOTEBOOK, public_ip: '', reserve_ip: reserved })
+        .ssh.command
+    ).toBe('ssh root@198.51.100.7');
+    expect(
+      toTirNotebookItem({ ...NOTEBOOK, public_ip: '', vpc_ips: vpc }).ssh
+        .command
+    ).toBe('ssh root@198.51.100.8');
+    expect(toTirNotebookItem({ ...NOTEBOOK, public_ip: '' }).ssh).toMatchObject(
+      { command: null, host: null }
+    );
+  });
+
+  it('shows no SSH command or app URL while stopped or without keys', () => {
+    const stopped = toTirNotebookItem({ ...NOTEBOOK, status: 'stopped' });
+    expect(stopped.ssh.command).toBeNull();
+    expect(stopped.app_url).toBeNull();
+    expect(
+      toTirNotebookItem({ ...NOTEBOOK, is_ssh_enabled: false }).ssh.command
+    ).toBeNull();
+  });
+
+  it('maps committed_info, the registry id and the flags', () => {
+    const item = toTirNotebookItem({
+      ...NOTEBOOK,
+      committed_info: {
+        end_date: '2027-01-03T09:35:18Z',
+        next_sku_item_price: { plan: { sku_item_price_id: 2699 } },
+        updation_policy: 'auto_terminate'
+      },
+      e2e_registry_id: '301',
+      is_actions_disabled: true,
+      is_internet_blocked: true,
+      node_local_storage: 900,
+      sku_details: {
+        ...NOTEBOOK.sku_details,
+        plan: { sku_item_price_id: 2699, sku_type: 'committed' }
+      }
+    });
+
+    expect(item.committed).toEqual({
+      ends_at: '2027-01-03T09:35:18Z',
+      next_plan_id: 2699,
+      post_commit_behavior: 'delete'
+    });
+    expect(item.image.registry_id).toBe(301);
+    expect(item).toMatchObject({
+      actions_locked: true,
+      internet_blocked: true,
+      local_storage_gb: 900
+    });
+  });
+});
+
+describe('readCompute', () => {
+  it('turns a 404 into TIR_NOT_FOUND naming the project and location', async () => {
+    const client = clientReturning(() =>
+      Promise.reject(
+        new AppError('Bad Request', {
+          code: 'API_REQUEST_FAILED',
+          httpStatus: 404
+        })
+      )
+    );
+
+    await expect(readCompute(client, REF)).rejects.toMatchObject({
+      code: 'TIR_NOT_FOUND',
+      exitCode: 1,
+      message: 'Instance 4821 was not found in project 91011 (Delhi).'
+    });
+  });
+
+  it('refuses a VM id on an instance command, and the reverse', async () => {
+    const vm = clientReturning(() =>
+      Promise.resolve({ ...NOTEBOOK, kind: 'vm' })
+    );
+    await expect(readCompute(vm, REF)).rejects.toMatchObject({
+      code: 'TIR_IS_VM',
+      suggestion: 'Run `e2ectl tir vm get 4821`.'
+    });
+
+    const container = clientReturning(() => Promise.resolve(NOTEBOOK));
+    await expect(
+      readCompute(container, { ...REF, kind: 'vm' })
+    ).rejects.toMatchObject({ code: 'TIR_IS_INSTANCE' });
+  });
+
+  it('refuses a write on a locked notebook before the abuse flag', async () => {
+    const client = clientReturning(() =>
+      Promise.resolve({
+        ...NOTEBOOK,
+        is_actions_disabled: true,
+        is_internet_blocked: true
+      })
+    );
+
+    await expect(readCompute(client, REF)).resolves.toMatchObject({ id: 4821 });
+    await expect(
+      readCompute(client, REF, { allowBlocked: true, write: true })
+    ).rejects.toMatchObject({
+      code: 'TIR_LOCKED',
+      message: 'Actions on instance 4821 are locked by E2E Networks.'
+    });
+  });
+
+  it('refuses a write with an abuse flag unless the command is exempt', async () => {
+    const client = clientReturning(() =>
+      Promise.resolve({ ...NOTEBOOK, is_internet_blocked: true })
+    );
+
+    await expect(
+      readCompute(client, REF, { write: true })
+    ).rejects.toMatchObject({ code: 'TIR_BLOCKED' });
+    await expect(
+      readCompute(client, REF, { allowBlocked: true, write: true })
+    ).resolves.toMatchObject({ id: 4821 });
+  });
+
+  it('refuses VM writes in recovery mode', async () => {
+    const client = clientReturning(() =>
+      Promise.resolve({ ...NOTEBOOK, kind: 'vm', rescue_mode: true })
+    );
+
+    await expect(
+      readCompute(client, { ...REF, kind: 'vm' }, { write: true })
+    ).rejects.toMatchObject({ code: 'TIR_VM_RECOVERY_MODE' });
+  });
+});
+
+describe('parseNotebookMountFlag', () => {
+  it.each([
+    '/mnt/local',
+    '/home/jovyan',
+    '/datasets',
+    '/datasets/x',
+    '/a//b',
+    '/a/'
+  ])('refuses %s', (path) => {
+    expect(() =>
+      parseNotebookMountFlag(`62:${path}`, {
+        defaultPath: '/mnt/sfs',
+        noun: 'SFS'
+      })
+    ).toThrow(`Mount path "${path}" is not allowed.`);
+  });
+
+  it('uses the default path and keeps a given one', () => {
+    expect(
+      parseNotebookMountFlag('62', { defaultPath: '/mnt/sfs', noun: 'SFS' })
+    ).toEqual({ id: 62, path: '/mnt/sfs' });
+    expect(
+      parseNotebookMountFlag('5:/data', {
+        defaultPath: '/mnt/pfs',
+        noun: 'PFS'
+      })
+    ).toEqual({ id: 5, path: '/data' });
+  });
+});
+
+describe('tirNotebookStatusLabel', () => {
+  it.each([
+    ['ready', 'Running'],
+    ['terminating', 'Stopping'],
+    ['saving_image', 'Saving Image'],
+    ['stopped', 'Stopped']
+  ])('shows %s as %s', (status, label) => {
+    expect(tirNotebookStatusLabel(status)).toBe(label);
+  });
+});

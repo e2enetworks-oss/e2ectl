@@ -83,6 +83,10 @@ import {
   TirStartupScriptApiClient,
   type TirStartupScriptClient
 } from '../tir/startup-script/index.js';
+import {
+  TirNotebookApiClient,
+  type TirNotebookClient
+} from '../tir/notebook/index.js';
 
 export interface OutputWriter {
   write(chunk: string): void;
@@ -129,6 +133,9 @@ export interface CliRuntime {
   createTirStartupScriptClient(
     credentials: ResolvedTirCredentials
   ): TirStartupScriptClient;
+  createTirNotebookClient(
+    credentials: ResolvedTirCredentials
+  ): TirNotebookClient;
   credentialValidator: CredentialValidator;
   isInteractive: boolean;
   prompt(message: string): Promise<string>;
@@ -237,6 +244,10 @@ export function createRuntime(): CliRuntime {
       ),
     createTirStartupScriptClient: (credentials) =>
       new TirStartupScriptApiClient(
+        createTirTransport(credentials, tirApiClientOptions)
+      ),
+    createTirNotebookClient: (credentials) =>
+      new TirNotebookApiClient(
         createTirTransport(credentials, tirApiClientOptions)
       ),
     credentialValidator: new ApiCredentialValidator((credentials) =>

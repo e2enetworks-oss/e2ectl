@@ -1,0 +1,231 @@
+// Instances and VMs are one API resource, a notebook, told apart by kind.
+export type TirNotebookKind = 'container' | 'vm';
+
+export interface TirNotebookApiPrice {
+  committed_days?: number | null;
+  currency?: string | null;
+  sku_item_price_id: number;
+  // hourly or committed.
+  sku_type?: string | null;
+  unit_price?: number | null;
+}
+
+// Plan specs here are whole numbers (GB for memory), unlike the plan list.
+export interface TirNotebookApiSpecs {
+  cpu?: number | null;
+  gpu?: number | null;
+  gpu_card_type?: string | null;
+  gpu_memory?: number | null;
+  memory?: number | null;
+  name?: string | null;
+  series?: string | null;
+  sku_id?: number | null;
+}
+
+export interface TirNotebookApiSku {
+  plan?: TirNotebookApiPrice | null;
+  specs?: TirNotebookApiSpecs | null;
+}
+
+export interface TirNotebookApiAddress {
+  id: number;
+  ip_address: string;
+}
+
+// One notebook as get and list return it. created_by is never read.
+// committed_info is on get only.
+export interface TirNotebookApiItem {
+  // {name: url}.
+  add_ons?: Record<string, string> | null;
+  app?: {
+    id?: number;
+    is_ssh_required?: boolean;
+    name?: string;
+  } | null;
+  app_url?: string | null;
+  committed_info?: {
+    end_date?: string | null;
+    next_sku_item_price?: TirNotebookApiSku | null;
+    // auto_renew, convert_to_hourly_billing or auto_terminate.
+    updation_policy?: string | null;
+  } | null;
+  created_at?: string | null;
+  disk_size_in_gb?: number | null;
+  // A string here, a number everywhere else.
+  e2e_registry_id?: number | string | null;
+  e2e_registry_image_url?: string | null;
+  free_disk_size_in_gb?: number | null;
+  id: number;
+  image_details?: {
+    name?: string | null;
+    version?: string | null;
+    version_id?: number | null;
+  } | null;
+  // pre-built, custom or public.
+  image_type?: string | null;
+  init_scripts?: { id: number; name: string }[] | null;
+  is_actions_disabled?: boolean | null;
+  is_internet_blocked?: boolean | null;
+  is_spot_instance?: boolean | null;
+  is_ssh_enabled?: boolean | null;
+  kind?: string | null;
+  location?: string | null;
+  name: string;
+  // GB of local NVMe at /mnt/local, erased by a stop.
+  node_local_storage?: number | null;
+  // "" when there is none.
+  public_ip?: string | null;
+  rescue_mode?: boolean | null;
+  // null, not [], when empty.
+  reserve_ip?: TirNotebookApiAddress[] | null;
+  sku_details?: TirNotebookApiSku | null;
+  ssh_keys?: { label: string; pk: number; ssh_key: string }[] | null;
+  status: string;
+  updated_at?: string | null;
+  vpc_ips?: TirNotebookApiAddress[] | null;
+}
+
+export interface TirNotebookCreateRequest {
+  add_ons?: string[];
+  app_id?: number;
+  cluster_type: 'tir-cluster';
+  committed_instance_policy?: string;
+  dataset_id_list?: number[];
+  disk_size_in_gb: number;
+  e2e_registry_image_url?: string;
+  image_type: 'custom' | 'pre-built' | 'public';
+  image_version_id?: number;
+  init_script_id_list?: number[];
+  instance_type: 'paid_usage';
+  is_pvc_encrypted?: boolean;
+  kind: TirNotebookKind;
+  name: string;
+  next_sku_item_price_id?: number;
+  pfs_id?: number;
+  pfs_path?: string;
+  pfs_read_only?: boolean;
+  public_key?: string[];
+  registry_namespace_id?: number;
+  reserve_ip_id?: number;
+  security_group_id?: number;
+  sfs_id?: number;
+  sfs_path?: string;
+  sku_item_price_id: number;
+}
+
+// The plan or committed-plan change of PUT /notebooks/<id>/.
+export interface TirNotebookPlanRequest {
+  committed_instance_policy?: string;
+  next_sku_item_price_id?: number;
+  sku_item_price_id: number;
+}
+
+export interface TirNotebookImageRequest {
+  app_id?: number;
+  e2e_registry_image_url?: string;
+  image_type: 'custom' | 'pre-built' | 'public';
+  image_version_id?: number;
+  registry_namespace_id?: number;
+}
+
+export type TirNotebookAction =
+  'add_ons_update' | 'rename' | 'restart' | 'start' | 'stop';
+
+export interface TirNotebookLogQuery {
+  lines?: number | undefined;
+  seconds?: number | undefined;
+}
+
+export interface TirNotebookApiEvent {
+  age?: string | null;
+  message?: string | null;
+  reason?: string | null;
+  type?: string | null;
+}
+
+// Each value is a Prometheus number as a string, or "" when there is none.
+export type TirNotebookApiMetricGroup = Record<string, string | number | null>;
+
+export type TirNotebookApiMetrics = Record<
+  string,
+  TirNotebookApiMetricGroup | null
+>;
+
+// A saved image as the list returns it. created_by is never read.
+export interface TirSavedImageApiItem {
+  created_at?: string | null;
+  e2e_registry_id?: number | null;
+  e2e_registry_name?: string | null;
+  id: number;
+  image_name: string;
+  image_tag?: string | null;
+  // MB, once the image is pushed.
+  size?: number | null;
+  // Building, Pushing, Succeeded or Failed.
+  status: string;
+}
+
+export interface TirSavedImageCreateRequest {
+  image_name: string;
+  // Always sent: the API fails without it.
+  image_tag: string;
+  registry_namespace_id: number;
+}
+
+// The instance and VM object every command prints.
+export interface TirNotebookItem {
+  actions_locked: boolean;
+  add_ons: { name: string; url: string }[];
+  app_url: string | null;
+  committed: TirNotebookCommitted | null;
+  created_at: string | null;
+  disk_free_gb: number | null;
+  disk_size_gb: number | null;
+  id: number;
+  image: {
+    app: string | null;
+    name: string | null;
+    registry_id: number | null;
+    type: string | null;
+    url: string | null;
+    version: string | null;
+    version_id: number | null;
+  };
+  internet_blocked: boolean;
+  local_storage_gb: number;
+  location: string | null;
+  name: string;
+  plan: TirNotebookPlan;
+  public_ip: string | null;
+  reserved_ips: TirNotebookApiAddress[];
+  ssh: {
+    command: string | null;
+    enabled: boolean;
+    host: string | null;
+    user: string;
+  };
+  ssh_keys: { id: number; label: string }[];
+  startup_scripts: { id: number; name: string }[];
+  status: string;
+  updated_at: string | null;
+  vpc_ips: TirNotebookApiAddress[];
+}
+
+export type TirPostCommitBehavior = 'auto-renew' | 'delete' | 'hourly';
+
+export interface TirNotebookCommitted {
+  ends_at: string | null;
+  next_plan_id: number | null;
+  post_commit_behavior: TirPostCommitBehavior | null;
+}
+
+export interface TirNotebookPlan {
+  billing_type: string | null;
+  gpu: { count: number; memory_gb: number | null; type: string | null } | null;
+  memory_gb: number | null;
+  name: string | null;
+  plan_id: number | null;
+  series: string | null;
+  spot: boolean;
+  vcpu: number | null;
+}
