@@ -442,9 +442,9 @@ function normalizeGetNetworkJson(
       ctx === undefined ? null : getContextSslCertificateId(ctx),
     redirect_to_https: ctx?.ssl_context?.['redirect_to_https'] === true,
     vpcs: (ctx?.vpc_list ?? []).map((vpc) => ({
-      vpc_name: vpc.vpc_name,
-      network_id: vpc.network_id,
-      ipv4_cidr: vpc.ipv4_cidr,
+      vpc_name: vpc.vpc_name ?? null,
+      network_id: vpc.network_id ?? null,
+      ipv4_cidr: vpc.ipv4_cidr ?? null,
       ip: vpc.ip ?? null,
       subnet_id: vpc.subnet_id ?? null,
       subnet_name: vpc.subnet_name ?? null
@@ -453,27 +453,29 @@ function normalizeGetNetworkJson(
 }
 
 // HTTP(S) and TCP groups in one list with the same keys; protocol tells
-// them apart and fields that do not apply to a kind are null.
+// them apart and fields that do not apply to a kind are null. Every field
+// read from the API falls back to null too, so a key never goes missing
+// when an older load balancer's reply leaves it out.
 function normalizeBackendGroupsJson(
   backends: LoadBalancerBackend[],
   tcpBackends: LoadBalancerTcpBackend[]
 ): JsonValue[] {
   return [
     ...backends.map((group) => ({
-      name: group.name,
+      name: group.name ?? null,
       protocol: group.backend_ssl ? 'HTTPS' : 'HTTP',
-      balance: group.balance,
+      balance: group.balance ?? null,
       port: null,
-      http_check: group.http_check,
-      check_url: group.check_url,
-      domain_name: group.domain_name,
+      http_check: group.http_check ?? null,
+      check_url: group.check_url ?? null,
+      domain_name: group.domain_name ?? null,
       servers: normalizeServersJson(group.servers)
     })),
     ...tcpBackends.map((group) => ({
-      name: group.backend_name,
+      name: group.backend_name ?? null,
       protocol: 'TCP',
-      balance: group.balance,
-      port: group.port,
+      balance: group.balance ?? null,
+      port: group.port ?? null,
       http_check: null,
       check_url: null,
       domain_name: null,
@@ -484,9 +486,9 @@ function normalizeBackendGroupsJson(
 
 function normalizeServersJson(servers: LoadBalancerServer[]): JsonValue[] {
   return servers.map((server) => ({
-    backend_name: server.backend_name,
-    backend_ip: server.backend_ip,
-    backend_port: server.backend_port
+    backend_name: server.backend_name ?? null,
+    backend_ip: server.backend_ip ?? null,
+    backend_port: server.backend_port ?? null
   }));
 }
 

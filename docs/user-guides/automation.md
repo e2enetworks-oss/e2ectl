@@ -218,7 +218,7 @@ e2ectl myaccount lb delete "$LB_ID" --force
 
 The `--json` flag on `lb list` returns an object with `action` and `items`. Each item contains `id`, `appliance_name`, `status`, `lb_mode`, `lb_type`, `public_ip`, `public_ip_reserved`, and `private_ip`.
 
-The `--json` flag on `lb get` returns an object with `action` and `item`. The item has the `lb list` fields plus `lb_port`, `plan_name`, `billing_type`, `price`, `created_at`, `reserved_ip`, `ssl_certificate_id`, `redirect_to_https`, `vpcs` and `backend_groups`. Fields with no value are `null`. It never includes the raw API object or secrets such as the encryption passphrase.
+The `--json` flag on `lb get` returns an object with `action` and `item`. The item has the `lb list` fields plus `lb_port`, `plan_name`, `billing_type`, `price`, `created_at`, `reserved_ip`, `ssl_certificate_id`, `redirect_to_https`, `vpcs` and `backend_groups`. Fields with no value are `null`. `lb_port` and `price` are strings, as the API sends them. It never includes the raw API object or secrets such as the encryption passphrase.
 
 ```json
 {
