@@ -124,7 +124,8 @@ e2ectl tir training-cluster delete 501 --force
 - Storage is kept either way. A failed cluster keeps its name until you delete it.
 
 To keep the cluster's login address before you delete it:
-`e2ectl tir reserved-ip reserve --training-cluster-id 501`.
+`e2ectl tir reserved-ip reserve --training-cluster-id 501`. This asks first because it charges one
+month now; add `--force` in scripts. In `--json`, a declined prompt returns `cancelled: true`.
 
 ## JSON
 
@@ -182,29 +183,33 @@ Every command takes `--json`. `get` returns `item`; `list`, `plan list`, `image 
 
 ## Errors And What To Do
 
-| Code                                         | Meaning and next step                                                                 |
-| -------------------------------------------- | ------------------------------------------------------------------------------------- |
-| `TIR_NOT_RUNNING`                            | The cluster is not Running (or is committed, private or has no workers). Check `get`. |
-| `TIR_NOT_FOUND`                              | No such cluster, node or mount here. Run `list`, `node list` or the storage `list`.   |
-| `TIR_WAIT_TIMEOUT`                           | `--wait` ran out. The cluster still exists; check `get`, or delete it.                |
-| `TIR_NO_CAPACITY`                            | Not enough free nodes. Ask for fewer, another plan, or try later.                     |
-| `TIR_INSUFFICIENT_CREDIT`                    | Add credits in the TIR console, then retry.                                           |
-| `TIR_WRITE_UNCERTAIN`                        | The change may be partly applied. Check `get` and `node list` before you retry.       |
-| `TIR_TRAINING_CLUSTER_NAME_TAKEN`            | The name is used in this project. Delete that cluster or choose another name.         |
-| `TIR_TRAINING_CLUSTER_CREATE_FAILED`         | Nodes could not be reserved. Delete the failed record, or use another name.           |
-| `TIR_TRAINING_CLUSTER_FAILED`                | The cluster failed to start. Nothing is billed; delete it and try again.              |
-| `TIR_TRAINING_CLUSTER_PLAN_UNAVAILABLE`      | The plan is not offered here. Run `plan list`.                                        |
-| `TIR_TRAINING_CLUSTER_IMAGE_UNAVAILABLE`     | The image version is not offered. Run `image list`.                                   |
-| `TIR_TRAINING_CLUSTER_STORAGE_UNUSABLE`      | The storage must be ready and in this project and location.                           |
-| `TIR_TRAINING_CLUSTER_LOGIN_HOME_VOLUME`     | The volume holds login home directories. Turn off Login User Management first.        |
-| `TIR_TRAINING_CLUSTER_NODE_NOT_REBOOTABLE`   | The node has no GPU errors, or is already rebooting.                                  |
-| `TIR_TRAINING_CLUSTER_SCHEDULER_UNAVAILABLE` | Slurm did not answer. Check the cluster is Running, then retry.                       |
-| `TIR_TRAINING_CLUSTER_RETIRED_VERSION`       | The cluster's Slurm version no longer accepts changes. Terminate it and create anew.  |
-| `TIR_TRAINING_CLUSTER_BUSY`                  | Another network change is in progress. Retry in a minute.                             |
-| `TIR_TRAINING_CLUSTER_UNAVAILABLE`           | Training clusters cannot be created here right now. Try later or contact support.     |
-| `TIR_FORBIDDEN`                              | Your role cannot do this, or the location is not enabled. Ask a project admin.        |
-| `CONFIRMATION_REQUIRED`                      | The command asks first. Add `--force` in scripts and with `--json`.                   |
-| `USAGE`                                      | A flag is missing or wrong; the message names it. Nothing was sent.                   |
+| Code                                         | Meaning and next step                                                                                       |
+| -------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| `TIR_NOT_RUNNING`                            | The cluster is not Running (or is committed, private or has no workers). Check `get`.                       |
+| `TIR_NOT_FOUND`                              | No such cluster, node or mount here. Run `list`, `node list` or the storage `list`.                         |
+| `TIR_WAIT_TIMEOUT`                           | `--wait` ran out. The cluster still exists; check `get`, or delete it.                                      |
+| `TIR_NO_CAPACITY`                            | Not enough free nodes. Ask for fewer, another plan, or try later.                                           |
+| `TIR_INSUFFICIENT_CREDIT`                    | Add credits in the TIR console, then retry.                                                                 |
+| `TIR_WRITE_UNCERTAIN`                        | The change may be partly applied. Check `get` and `node list` before you retry.                             |
+| `TIR_TRAINING_CLUSTER_NAME_TAKEN`            | The name is used in this project. Delete that cluster or choose another name.                               |
+| `TIR_TRAINING_CLUSTER_CREATE_FAILED`         | Nodes could not be reserved. Delete the failed record, or use another name.                                 |
+| `TIR_TRAINING_CLUSTER_FAILED`                | The cluster failed to start. Nothing is billed; delete it and try again.                                    |
+| `TIR_TRAINING_CLUSTER_PLAN_UNAVAILABLE`      | The plan is not offered here. Run `plan list`.                                                              |
+| `TIR_TRAINING_CLUSTER_IMAGE_UNAVAILABLE`     | The image version is not offered. Run `image list`.                                                         |
+| `TIR_TRAINING_CLUSTER_STORAGE_UNUSABLE`      | The storage must be ready and in this project and location.                                                 |
+| `TIR_TRAINING_CLUSTER_LOGIN_HOME_VOLUME`     | The volume holds login home directories. Turn off Login User Management first.                              |
+| `TIR_TRAINING_CLUSTER_NODE_NOT_REBOOTABLE`   | The node has no GPU errors, or is already rebooting.                                                        |
+| `TIR_TRAINING_CLUSTER_SCHEDULER_UNAVAILABLE` | Slurm did not answer. Check the cluster is Running, then retry.                                             |
+| `TIR_TRAINING_CLUSTER_RETIRED_VERSION`       | The cluster's Slurm version no longer accepts changes. Terminate it and create anew.                        |
+| `TIR_TRAINING_CLUSTER_BUSY`                  | Another network change is in progress. Retry in a minute.                                                   |
+| `TIR_TRAINING_CLUSTER_UNAVAILABLE`           | Training clusters cannot be created or changed here right now. Try later or contact support.                |
+| `TIR_FREE_LIMIT`                             | Free-credit accounts have a limit of running instances and endpoints. Stop one, or verify a payment method. |
+| `TIR_FORBIDDEN`                              | Your role cannot do this, or the location is not enabled. Ask a project admin.                              |
+| `CONFIRMATION_REQUIRED`                      | The command asks first. Add `--force` in scripts and with `--json`.                                         |
+| `USAGE`                                      | A flag is missing or wrong; the message names it. Nothing was sent.                                         |
+| `MOUNT_PATH_REQUIRED`                        | A storage flag has no path. Pass `<id>:/path`.                                                              |
+| `INVALID_MOUNT_PATH`                         | The path is not absolute or has an empty segment. Use `/mnt/data`.                                          |
+| `DUPLICATE_MOUNT_PATH`                       | Two mounts use the same path. Give each its own.                                                            |
 
 ## Related Guides
 
