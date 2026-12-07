@@ -80,7 +80,8 @@ describe('toTirNotebookItem', () => {
   });
 
   it('reads the same notebook object for a VM without diverging', () => {
-    const item = toTirNotebookItem({
+    const instance = toTirNotebookItem(NOTEBOOK);
+    const vm = toTirNotebookItem({
       ...NOTEBOOK,
       kind: 'vm',
       launch_flow: 'temporal',
@@ -101,7 +102,7 @@ describe('toTirNotebookItem', () => {
       vpc_private_ip: '172.16.0.9'
     });
 
-    expect(item).toMatchObject({
+    expect(vm).toMatchObject({
       id: 4821,
       name: 'train-1',
       private_ip: '172.16.0.9',
@@ -116,9 +117,21 @@ describe('toTirNotebookItem', () => {
       status: 'ready',
       vpc: { id: 12, name: 'backend', status: 'attached' }
     });
-    // The shared fields are the same object for both products.
-    expect(item.plan.plan_id).toBe(1565);
-    expect(item.ssh.command).toBe('ssh root@203.0.113.10');
+
+    // One normalizer: outside the VM-only keys the two objects are equal,
+    // so a divergence in any shared field fails this test.
+    const vmOnlyKeys = [
+      'launch_flow',
+      'private_ip',
+      'progress',
+      'recovery_mode',
+      'vpc'
+    ];
+    const withoutVmKeys = (item: typeof instance): Record<string, unknown> =>
+      Object.fromEntries(
+        Object.entries(item).filter(([key]) => !vmOnlyKeys.includes(key))
+      );
+    expect(withoutVmKeys(vm)).toEqual(withoutVmKeys(instance));
   });
 
   it('never carries owner fields, including the nested ones', () => {

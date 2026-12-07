@@ -1,4 +1,5 @@
-import { createHarness, failureOf, VM } from './harness.js';
+import { AppError } from '../../../../src/core/errors.js';
+import { VM, createHarness, failureOf, readsOf } from './harness.js';
 
 const BASE = [
   'create',
@@ -276,5 +277,97 @@ describe('tir vm create', () => {
       exitCode: 1
     });
     expect(JSON.stringify(error)).toContain('web-2: no capacity');
+  });
+
+  it('maps a 400 all-failed batch to the partial-create error', async () => {
+    const harness = await createHarness({
+      notebooks: {
+        createNotebook: vi.fn(() =>
+          Promise.reject(
+            new AppError('Bad Request', {
+              apiErrors: {
+                failed: [
+                  { error: 'no capacity', name: 'web-1' },
+                  { error: 'no capacity', name: 'web-2' }
+                ]
+              },
+              code: 'API_REQUEST_FAILED',
+              httpStatus: 400
+            })
+          )
+        )
+      }
+    });
+
+    const error = await failureOf(harness.run([...BASE, '--count', '2']));
+
+    expect(error).toMatchObject({
+      code: 'TIR_VM_PARTIAL_CREATE',
+      doneIds: [],
+      exitCode: 1,
+      message: 'No VMs were launched.'
+    });
+    expect(JSON.stringify(error)).toContain('web-1: no capacity');
+  });
+
+  it('waits for every VM in a batch and reports every id when one fails', async () => {
+    const created = [5001, 5002, 5003].map((id) => ({ ...VM, id }));
+    const failed = {
+      ...VM,
+      id: 5001,
+      progress: {
+        ...VM.progress,
+        can_relaunch: true,
+        message: null,
+        reason: 'No capacity',
+        stage: 'failed'
+      },
+      status: 'error'
+    };
+    const harness = await createHarness({
+      notebooks: {
+        createNotebook: vi.fn(() => Promise.resolve({ created, failed: [] })),
+        getNotebook: vi.fn((id: number) =>
+          Promise.resolve(id === 5001 ? failed : { ...VM, id, status: 'ready' })
+        )
+      }
+    });
+
+    const error = await failureOf(
+      harness.run([...BASE, '--count', '3', '--wait'])
+    );
+
+    expect(error).toMatchObject({
+      code: 'TIR_VM_FAILED',
+      doneIds: [5001, 5002, 5003],
+      exitCode: 1
+    });
+    expect(harness.notebooks.getNotebook).toHaveBeenCalledWith(5001);
+    expect(harness.notebooks.getNotebook).toHaveBeenCalledWith(5002);
+    expect(harness.notebooks.getNotebook).toHaveBeenCalledWith(5003);
+  });
+
+  it('prints the launch stage and percent while it waits', async () => {
+    const harness = await createHarness({
+      notebooks: {
+        getNotebook: readsOf(
+          {
+            progress: {
+              ...VM.progress,
+              percent: 40,
+              stage: 'provisioning_disk'
+            },
+            status: 'waiting'
+          },
+          { status: 'ready' }
+        )
+      }
+    });
+
+    await harness.run([...BASE, '--wait', '--wait-timeout', '5s']);
+
+    expect(harness.stderr.buffer).toContain(
+      'VM 4102: waiting (provisioning_disk 40%)'
+    );
   });
 });
