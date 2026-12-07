@@ -1521,6 +1521,77 @@ describe('renderLoadBalancerResult', () => {
     });
   });
 
+  describe('HTTP backend group the API sent without servers', () => {
+    const group = {
+      name: 'scale-grp',
+      domain_name: '',
+      backend_mode: 'http' as const,
+      balance: 'roundrobin' as const,
+      backend_ssl: false,
+      http_check: false,
+      check_url: '/'
+    };
+    const getResult: LoadBalancerCommandResult = {
+      action: 'get',
+      item: {
+        id: 52,
+        appliance_name: 'scale-alb',
+        status: 'RUNNING',
+        lb_mode: 'HTTP',
+        lb_type: 'external',
+        public_ip: '1.2.3.4',
+        private_ip: null,
+        context: [
+          {
+            lb_port: '80',
+            plan_name: 'LB-2',
+            backends: [group],
+            tcp_backend: []
+          }
+        ]
+      }
+    };
+    const listResult: LoadBalancerCommandResult = {
+      action: 'backend-group-list',
+      lb_id: '52',
+      lb_mode: 'HTTP',
+      backends: [group],
+      tcp_backends: []
+    };
+
+    it('prints servers as [] in get JSON', () => {
+      const parsed = JSON.parse(renderLoadBalancerResult(getResult, true)) as {
+        item: { backend_groups: unknown[] };
+      };
+
+      expect(parsed.item.backend_groups).toEqual([
+        expect.objectContaining({ name: 'scale-grp', servers: [] })
+      ]);
+    });
+
+    it('renders "--" for the servers in the get view', () => {
+      expect(renderLoadBalancerResult(getResult, false)).toMatch(
+        /scale-grp.*--/
+      );
+    });
+
+    it('prints servers as [] in backend group list JSON', () => {
+      const parsed = JSON.parse(renderLoadBalancerResult(listResult, true)) as {
+        items: unknown[];
+      };
+
+      expect(parsed.items).toEqual([
+        expect.objectContaining({ name: 'scale-grp', servers: [] })
+      ]);
+    });
+
+    it('renders "--" for the servers in backend group list', () => {
+      expect(renderLoadBalancerResult(listResult, false)).toMatch(
+        /scale-grp.*--/
+      );
+    });
+  });
+
   describe('create with committed billing', () => {
     it('renders committed plan name in billing row', () => {
       const result: LoadBalancerCommandResult = {

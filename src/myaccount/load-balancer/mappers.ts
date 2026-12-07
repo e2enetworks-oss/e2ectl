@@ -430,7 +430,7 @@ export function buildBackendServerAddMutation(
       ? {
           backends: mutation.backends.map((group) =>
             group.name === backendGroup
-              ? { ...group, servers: [...group.servers, server] }
+              ? { ...group, servers: [...(group.servers ?? []), server] }
               : group
           )
         }
