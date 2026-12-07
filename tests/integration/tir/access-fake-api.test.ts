@@ -159,6 +159,41 @@ describe('TIR access products against a fake TIR API', () => {
     }
   });
 
+  it('refuses a private key piped to ssh-key create, with no request', async () => {
+    const fixture = await startFixture({}, undefined);
+
+    try {
+      const result = await runBuiltCli(
+        [
+          '--json',
+          'tir',
+          'ssh-key',
+          'create',
+          '--name',
+          'laptop',
+          '--public-key-file',
+          '-'
+        ],
+        {
+          env: fixture.env,
+          stdin:
+            '-----BEGIN OPENSSH PRIVATE KEY-----\nb3BlbnNzaC1rZXktdjEAAAAABG5vbmUAAAAEbm9uZQ\n-----END OPENSSH PRIVATE KEY-----\n'
+        }
+      );
+
+      expect(result.exitCode).toBe(2);
+      expect(JSON.parse(result.stderr)).toMatchObject({
+        error: { code: 'USAGE' }
+      });
+      expect(result.stdout + result.stderr).not.toContain(
+        'b3BlbnNzaC1rZXktdjEA'
+      );
+      expect(fixture.server.requests).toHaveLength(0);
+    } finally {
+      await stopFixture(fixture);
+    }
+  });
+
   it('creates a security group from a rules file on stdin', async () => {
     const fixture = await startFixture({
       'POST /gpu/security_groups/': () =>

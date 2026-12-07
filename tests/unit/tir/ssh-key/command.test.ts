@@ -271,41 +271,94 @@ describe('TirSshKeyService.create', () => {
     expect(client.listSshKeys).not.toHaveBeenCalled();
   });
 
+  const REFUSED =
+    'The key text is a private key or a PEM block, not an SSH public key.';
+
   it.each([
     [
       'an OpenSSH private key',
-      '-----BEGIN OPENSSH PRIVATE KEY-----\nb3BlbnNzaC1rZXktdjEAAAAABG5vbmUAAAAEbm9uZQ\n-----END OPENSSH PRIVATE KEY-----\n'
+      '-----BEGIN OPENSSH PRIVATE KEY-----\nb3BlbnNzaC1rZXktdjEAAAAABG5vbmUAAAAEbm9uZQ\n-----END OPENSSH PRIVATE KEY-----\n',
+      'b3BlbnNzaC1rZXktdjEA'
     ],
     [
       'a PEM RSA private key',
-      '-----BEGIN RSA PRIVATE KEY-----\nMIIEowIBAAKCAQEAexampleexample\n-----END RSA PRIVATE KEY-----\n'
+      '-----BEGIN RSA PRIVATE KEY-----\nMIIEowIBAAKCAQEAexampleexample\n-----END RSA PRIVATE KEY-----\n',
+      'MIIEowIBAAKC'
+    ],
+    [
+      'an encrypted PKCS#8 private key',
+      '-----BEGIN ENCRYPTED PRIVATE KEY-----\nMIIFHDBOBgkqhkiG9w0BBQ0wexample\n-----END ENCRYPTED PRIVATE KEY-----\n',
+      'MIIFHDBOBgkqhkiG9w0B'
     ],
     [
       'a PuTTY private key',
-      'PuTTY-User-Key-File-3: ssh-ed25519\nEncryption: none\nPrivate-Lines: 1\nAAAAIexampleputty\n'
-    ]
-  ])('refuses %s before any call and never echoes it', async (_, text) => {
-    const client = fakeClient();
-
-    const error: unknown = await create(client, text).catch(
-      (caught: unknown) => caught
-    );
-
-    expect(error).toMatchObject({
-      code: 'USAGE',
-      exitCode: 2,
-      message: 'That is a private key, not a public key.'
-    });
-    const shown = JSON.stringify(error) + String(error);
-    for (const body of [
-      'b3BlbnNzaC1rZXktdjEA',
-      'MIIEowIBAAKC',
+      'PuTTY-User-Key-File-3: ssh-ed25519\nEncryption: none\nPrivate-Lines: 1\nAAAAIexampleputty\n',
       'AAAAIexampleputty'
-    ]) {
-      expect(shown).not.toContain(body);
+    ],
+    [
+      'a PuTTY private key after a public key',
+      'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIexample me@laptop\nPuTTY-User-Key-File-3: ssh-ed25519\nPrivate-Lines: 1\nAAAAIexampleputty\n',
+      'AAAAIexampleputty'
+    ],
+    [
+      'a PEM public key',
+      '-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAexamplepem\n-----END PUBLIC KEY-----\n',
+      'MCowBQYDK2VwAyEA'
+    ],
+    [
+      'a certificate',
+      '-----BEGIN CERTIFICATE-----\nMIIBszCCAVmgAwIBAgexample\n-----END CERTIFICATE-----\n',
+      'MIIBszCCAVmgAwIB'
+    ]
+  ])(
+    'refuses %s before reading credentials or calling, and never echoes it',
+    async (_, text, body) => {
+      const client = fakeClient();
+      const store = { configPath: '/unused', read: vi.fn() };
+      const readText = vi.fn(() => Promise.resolve(text));
+
+      const error: unknown = await new TirSshKeyService({
+        confirm: vi.fn(),
+        createTirSshKeyClient: () => client,
+        isInteractive: false,
+        readText,
+        store
+      })
+        .create({ name: 'laptop-2', publicKeyFile: '-' })
+        .catch((caught: unknown) => caught);
+
+      expect(error).toMatchObject({
+        code: 'USAGE',
+        exitCode: 2,
+        message: REFUSED
+      });
+      expect(readText).toHaveBeenCalledWith('-', '--public-key-file');
+      expect(JSON.stringify(error) + String(error)).not.toContain(body);
+      expect(store.read).not.toHaveBeenCalled();
+      expect(client.listSshKeys).not.toHaveBeenCalled();
+      expect(client.createSshKey).not.toHaveBeenCalled();
     }
-    expect(client.listSshKeys).not.toHaveBeenCalled();
-    expect(client.createSshKey).not.toHaveBeenCalled();
+  );
+
+  it('still accepts an RFC 4716 public key', async () => {
+    const text =
+      '---- BEGIN SSH2 PUBLIC KEY ---- Comment: "me@laptop" AAAAC3NzaC1lZDI1NTE5AAAAIrfc ---- END SSH2 PUBLIC KEY ----';
+    const client = fakeClient({
+      listSshKeys: vi
+        .fn()
+        .mockResolvedValueOnce([])
+        .mockResolvedValueOnce([
+          { label: 'laptop-2', pk: 8, ssh_key: text, timestamp: '05-Dec-2026' }
+        ])
+    });
+
+    const result = await create(client, text.replaceAll(' ---- ', ' ----\n'));
+
+    expect(client.createSshKey).toHaveBeenCalledWith({
+      label: 'laptop-2',
+      ssh_key: text
+    });
+    expect(result).toMatchObject({ created: true, items: [{ id: 8 }] });
   });
 
   it('refuses a name that is taken, before or after the POST', async () => {

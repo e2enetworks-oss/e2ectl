@@ -333,20 +333,24 @@ function normalizeName(value: string): string {
   return name;
 }
 
-// One public key on one line, as the API stores it. A private key is
-// refused before anything is sent, and its text is never echoed.
+// One public key on one line, as the API stores it. A private key (or any
+// PEM block) is refused before anything is read or sent, and its text is
+// never echoed. An RFC 4716 public key starts with four dashes, not five.
 function normalizePublicKey(content: string): string {
-  const start = content.trimStart();
   if (
-    /PRIVATE KEY/.test(content) ||
-    start.startsWith('-----BEGIN') ||
-    start.startsWith('PuTTY-User-Key-File')
+    content.includes('PRIVATE KEY') ||
+    content.includes('PuTTY-User-Key-File') ||
+    content.trimStart().startsWith('-----BEGIN')
   ) {
-    throw new CliError('That is a private key, not a public key.', {
-      code: 'USAGE',
-      exitCode: EXIT_CODES.usage,
-      suggestion: 'Pass the .pub file, for example ~/.ssh/id_ed25519.pub.'
-    });
+    throw new CliError(
+      'The key text is a private key or a PEM block, not an SSH public key.',
+      {
+        code: 'USAGE',
+        exitCode: EXIT_CODES.usage,
+        suggestion:
+          'Pass the .pub file, for example ~/.ssh/id_ed25519.pub, or pipe its text in with --public-key-file -.'
+      }
+    );
   }
 
   const publicKey = content.trim().split(/\s+/).join(' ');
