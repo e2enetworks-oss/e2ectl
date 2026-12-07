@@ -95,6 +95,8 @@ the console; `update --rules-file` replaces every rule, so change such a group i
 so `update` says so on stderr (and in `warnings` with `--json`). `--rules-file` always writes and
 reports `changed: true`; the CLI does not compare rules.
 
+If `update` fails after a write went through, it exits 1 and the error carries the id in `done_ids` (top-level in `--json`, a `Done:` line otherwise); the group is already changed, so check it with `get`.
+
 `delete` lists everything the group is attached to before it asks.
 
 ## Keep A Stable Public IP
