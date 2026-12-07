@@ -27,7 +27,6 @@ export type TirInstanceRuntime = Pick<
   | 'createTirRegistryClient'
   | 'createTirReservedIpClient'
   | 'createTirSecurityGroupClient'
-  | 'createTirSfsClient'
   | 'createTirSshKeyClient'
   | 'isInteractive'
   | 'stderr'
