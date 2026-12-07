@@ -469,7 +469,7 @@ function normalizeBackendGroupsJson(
       http_check: group.http_check ?? null,
       check_url: group.check_url ?? null,
       domain_name: group.domain_name ?? null,
-      servers: normalizeServersJson(group.servers)
+      servers: normalizeServersJson(group.servers ?? [])
     })),
     ...tcpBackends.map((group) => ({
       name: group.backend_name ?? null,
@@ -641,7 +641,7 @@ function renderBackendGroupListHuman(
         g.balance,
         g.backend_ssl ? 'HTTPS' : 'HTTP',
         g.http_check ? 'enabled' : 'disabled',
-        formatServerList(g.servers)
+        formatServerList(g.servers ?? [])
       ]);
     }
   }
@@ -767,7 +767,7 @@ function renderGetBackendSection(
       bg.name,
       bg.backend_mode ?? 'http',
       bg.balance,
-      formatServerList(bg.servers)
+      formatServerList(bg.servers ?? [])
     ]);
   }
   for (const bg of tcpBackends) {
