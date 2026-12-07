@@ -253,6 +253,38 @@ describe('tir instance update', () => {
     expect(harness.stderr.buffer).toContain('Instance 4821: ready');
   });
 
+  it('refuses to convert a spot or expired instance', async () => {
+    const convert = [
+      'update',
+      '4821',
+      '--billing-type',
+      'committed',
+      '--committed-plan-id',
+      '2699',
+      '--force'
+    ];
+
+    const spot = await createHarness({
+      notebooks: {
+        getNotebook: readsOf({ is_spot_instance: true, status: 'stopped' })
+      }
+    });
+    await expect(spot.run(convert)).rejects.toMatchObject({
+      code: 'TIR_INSTANCE_NOT_CONVERTIBLE',
+      exitCode: 1
+    });
+    expect(spot.notebooks.updatePlan).not.toHaveBeenCalled();
+
+    const expired = await createHarness({
+      notebooks: { getNotebook: readsOf({ status: 'expired' }) }
+    });
+    await expect(expired.run(convert)).rejects.toMatchObject({
+      code: 'TIR_INSTANCE_NOT_CONVERTIBLE',
+      exitCode: 1
+    });
+    expect(expired.notebooks.updatePlan).not.toHaveBeenCalled();
+  });
+
   it("refuses converting a committed instance or to another plan's term", async () => {
     const harness = await createHarness({
       notebooks: { getNotebook: readsOf(COMMITTED) }

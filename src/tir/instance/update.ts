@@ -194,6 +194,21 @@ export async function convertToCommitted(
 ): Promise<TirInstanceStateCommandResult> {
   const { id } = task.ref;
   assertHourlyPlan(task.raw, id);
+  const status = toTirStatus(task.raw.status);
+  if (task.raw.is_spot_instance === true) {
+    throw instanceError(
+      'TIR_INSTANCE_NOT_CONVERTIBLE',
+      'Spot instances cannot be converted to committed billing.',
+      `Move it to a CPU or GPU plan first with \`${formatTirCommand(`instance upgrade ${id} --plan-id <planId>`)}\`.`
+    );
+  }
+  if (status === 'expired') {
+    throw instanceError(
+      'TIR_INSTANCE_NOT_CONVERTIBLE',
+      `Instance ${id} is expired and cannot be converted.`,
+      'Create a new instance instead.'
+    );
+  }
   const plan = await currentPlan(task);
   const choice = findCommittedPrice(
     plan,
@@ -202,7 +217,6 @@ export async function convertToCommitted(
   );
   // The API does a plain convert only when the instance is not stopped,
   // stopping or failed; otherwise the plan update also starts it.
-  const status = toTirStatus(task.raw.status);
   const startsAfter = ['stopped', 'terminating', 'error'].includes(status);
   const question = `${startsAfter ? `Instance ${id} is ${status}; converting it also starts it. ` : ''}${chargeQuestion(plan, choice)}`;
   if (!(await task.confirm(force, question))) {

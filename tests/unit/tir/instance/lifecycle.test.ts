@@ -97,6 +97,30 @@ describe('tir instance start, stop and restart', () => {
     }
   );
 
+  it('refuses to start a stopping instance', async () => {
+    const harness = await createHarness({
+      notebooks: { getNotebook: readsOf({ status: 'terminating' }) }
+    });
+
+    await expect(harness.run(['start', '4821'])).rejects.toMatchObject({
+      code: 'TIR_INSTANCE_STOPPING',
+      exitCode: 1
+    });
+    expect(harness.notebooks.runAction).not.toHaveBeenCalled();
+  });
+
+  it('refuses to restart a queuing instance', async () => {
+    const harness = await createHarness({
+      notebooks: { getNotebook: readsOf({ status: 'queuing' }) }
+    });
+
+    await expect(harness.run(['restart', '4821'])).rejects.toMatchObject({
+      code: 'TIR_NOT_RUNNING',
+      exitCode: 1
+    });
+    expect(harness.notebooks.runAction).not.toHaveBeenCalled();
+  });
+
   it.each(['ready', 'waiting'])(
     'leaves a %s instance alone on start',
     async (status) => {

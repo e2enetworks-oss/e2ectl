@@ -292,8 +292,16 @@ export class TirInstanceService {
     const timeoutMs = readWaitTimeout(options);
     const context = await this.read(instanceId, options, { write: true });
     const isAlready = (status: string) => RUNNING_STATUSES.includes(status);
-    if (isAlready(toTirStatus(context.raw.status))) {
+    const status = toTirStatus(context.raw.status);
+    if (isAlready(status)) {
       return unchanged('start', context.raw);
+    }
+    if (status === 'terminating') {
+      throw instanceError(
+        'TIR_INSTANCE_STOPPING',
+        `Instance ${context.ref.id} is stopping.`,
+        `Run \`${formatTirCommand(`instance stop ${context.ref.id} --wait`)}\`, then start it.`
+      );
     }
     assertNotSavingImage(context.raw, context.ref.id);
     assertHourly(context.raw, context.ref.id);
@@ -344,6 +352,13 @@ export class TirInstanceService {
         'TIR_NOT_RUNNING',
         `Instance ${context.ref.id} is not running.`,
         `Start it with \`${formatTirCommand(`instance start ${context.ref.id}`)}\`.`
+      );
+    }
+    if (toTirStatus(context.raw.status) === 'queuing') {
+      throw instanceError(
+        'TIR_NOT_RUNNING',
+        `Instance ${context.ref.id} is queuing for capacity.`,
+        'Restart it once it is running.'
       );
     }
     assertNotSavingImage(context.raw, context.ref.id);
