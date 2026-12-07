@@ -1195,6 +1195,42 @@ describe('HttpTransport', () => {
       expect(error.apiErrors).toEqual(body);
     });
 
+    it.each([
+      [
+        'an echoed resource',
+        {
+          id: 42,
+          note: 'Already owned.',
+          owner: { email: 'someone@example.com', phone: '+919999900000' }
+        },
+        409,
+        'Conflict'
+      ],
+      [
+        'a gateway error',
+        {
+          error: 'Internal Server Error',
+          path: '/api/v1/things',
+          timestamp: '2026-12-07T10:00:00Z'
+        },
+        500,
+        'Internal Server Error'
+      ]
+    ])(
+      'keeps "Unexpected API error" for %s with no envelope',
+      async (_name, body, status, statusText) => {
+        const error = await failure(failingTransport(body, status, statusText));
+
+        expect(error.message).toBe(
+          'MyAccount API request failed: Unexpected API error'
+        );
+        expect(error.apiErrors).toBeUndefined();
+        expect(JSON.stringify(error)).not.toMatch(
+          /someone@example\.com|\+919999900000/
+        );
+      }
+    );
+
     it('numbers the rows of a list of row errors', async () => {
       const error = await failure(
         failingTransport(

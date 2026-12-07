@@ -32,10 +32,6 @@ const REASON_PHRASES = new Set(
   )
 );
 
-// Keys of a reply envelope. A failed reply with none of them is a bare
-// field-error body such as {"name": ["This field is required."]}.
-const ENVELOPE_KEYS = ['code', 'data', 'detail', 'errors', 'message'];
-
 export interface TransportProjectContext {
   // When set, requests also carry the credentials' account_id under this
   // query name (TIR calls it active_iam).
@@ -625,11 +621,25 @@ function extractApiErrors(payload: unknown): unknown {
     return payload.errors;
   }
 
-  const isBareFieldErrors =
-    Object.keys(payload).length > 0 &&
-    !ENVELOPE_KEYS.some((key) => key in payload) &&
-    !('status_code' in payload);
-  return isBareFieldErrors ? payload : undefined;
+  return isFieldErrorBody(payload) ? payload : undefined;
+}
+
+// A bare field-error body such as {"name": ["This field is required."]}:
+// every value a non-empty list of strings, or a nested body of the same.
+// Any other body (an echoed resource, a gateway error) is not read, so its
+// fields never reach the message.
+function isFieldErrorBody(value: unknown): boolean {
+  return (
+    isRecord(value) &&
+    Object.keys(value).length > 0 &&
+    Object.values(value).every(
+      (inner) =>
+        (Array.isArray(inner) &&
+          inner.length > 0 &&
+          inner.every((item) => typeof item === 'string')) ||
+        isFieldErrorBody(inner)
+    )
+  );
 }
 
 // One line from an errors value: a string as it is, {field: [msg]} as
