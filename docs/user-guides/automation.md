@@ -31,7 +31,7 @@ export E2E_API_KEY=<key> E2E_AUTH_TOKEN=<token>
 export E2E_MYACCOUNT_PROJECT_ID=<project-id> E2E_MYACCOUNT_LOCATION=Chennai  # MyAccount
 export E2E_TIR_ACCOUNT_ID=<account-id> E2E_TIR_PROJECT_ID=<project-id> E2E_TIR_LOCATION=Delhi  # TIR
 e2ectl --json myaccount node list
-e2ectl --json tir image list
+e2ectl --json tir instance image list
 ```
 
 ## Recipe: Pick A Saved Profile Per Job
@@ -73,6 +73,9 @@ Only reads exit 5. A create, update or delete that times out or hits a server er
 gone through, so it exits 1 and the next step says to check with the matching `list` or `get` command
 before running it again. The same goes for `myaccount node create --wait` when the wait fails: the
 node exists and is billed, and its id is in the error's `details` as `Node ID: <id>`.
+For TIR, once a create or update has gone through, a `--wait` or re-read that fails exits 1 and
+the error JSON carries `done_ids: [<id>]` (human output: a `Done: <id>` line). stdout stays empty.
+Do not run the change again; check that id with the matching `get`.
 
 Answers that retrying cannot change also exit 1, even on a read: something was not found, the API
 returned an unexpected shape (for example a node without a VM id), or a list was longer than the

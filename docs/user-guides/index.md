@@ -35,6 +35,7 @@ The guides are split into two paths:
 - [SSH key](./ssh-key.md)
 - [Support ticket](./support-ticket.md)
 - [TIR](./tir.md)
+- [TIR instances](./tir-instances.md)
 - [TIR storage](./tir-storage.md)
 - [TIR registry](./tir-registry.md)
 - [TIR access](./tir-access.md)
