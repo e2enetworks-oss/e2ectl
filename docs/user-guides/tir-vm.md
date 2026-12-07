@@ -49,15 +49,19 @@ e2ectl tir vm create --name web-1 --image-version-id 98 --plan-id 1565 \
 - `--startup-script-id` runs a startup script at every start. Repeat it for more.
 - `--reserved-ip-id` uses an available reserved IP from the same location.
 - `--count 2` launches up to 10 VMs named `<name>-1`, `<name>-2`, and so on. A batch cannot
-  take `--reserved-ip-id` or `--dataset-id`.
+  take `--reserved-ip-id` or `--dataset-id`. A batch is not atomic: when some VMs launch and
+  others fail, the command exits 1 with `TIR_VM_PARTIAL_CREATE`, the error's `done_ids` lists
+  every VM that was created, and `details` names each failure. When none launch, the same code
+  and exit apply with `done_ids:[]`.
 - A committed plan asks before charging: the question names the amount and the term. Pass
   `--force` in scripts.
 - `--wait` returns when the VM is running (status `ready`). It checks every 10 seconds for up
-  to 20 minutes; change that with `--wait-timeout 30m`. Progress goes to stderr, so stdout
-  holds only the result.
+  to 20 minutes; change that with `--wait-timeout 30m`. Progress goes to stderr, one line per
+  change, and shows the launch stage and percent when the platform reports them (for example
+  `VM 4102: waiting (provisioning_disk 40%)`), so stdout holds only the result.
 
-If `--wait` runs out, the VM still exists and is billed. A VM waiting for capacity can take
-hours to start. Check it with `e2ectl tir vm get <id>`.
+If a create `--wait` runs out, the VM still exists and is billed, and it can take hours to
+start if it is waiting for capacity. Check it with `e2ectl tir vm get <id>`.
 
 ## Connect
 
@@ -112,10 +116,14 @@ e2ectl tir vm security-group attach <id> --security-group-id <id>
 e2ectl tir vm security-group detach <id> --security-group-id <id>
 ```
 
-- SSH keys can change only while the VM is running or stopped, and the VM needs at least one
-  security group first.
+- SSH keys can change while the VM is running, stopped or terminating, and the VM needs at
+  least one security group first.
 - Keep at least one security group while SSH is enabled.
-- Attach takes up to five security groups per call. Detach asks first.
+- Attach takes up to five security groups per call. Detach asks first. Attaching a group that
+  is already on the VM is not an error; it is left out of `done_ids`.
+- After an SSH-key change, the VM's keys are read again. If a key that was there before and
+  was not asked to be removed is gone, the command exits 1 with `TIR_SSH_KEY_DROPPED` and
+  names the key ids. Key text is never printed.
 
 ## Private Networks With VPC
 
@@ -139,6 +147,8 @@ e2ectl tir vm vpc detach <id> --vpc-id 12 --wait
 - A VM can join a VPC at boot with `--vpc-id` on any plan. Attaching a VPC to a running VM
   restarts it and asks first. Detaching returns the VM to the project's private network and
   always asks.
+- If a VPC attach or detach `--wait` runs out, the VM is still changing its VPC. Check
+  `e2ectl tir vm get <id>` for the VPC status.
 
 ## Public IPs
 
@@ -170,12 +180,15 @@ e2ectl tir vm alert detach <id> --alert-id 14 --force
 ```
 
 - A Block disk dataset attaches as a raw disk without a restart. Find it inside the VM by its
-  serial, `tirds-<id>`. Detaching asks, without the restart line.
+  serial, `tirds-<id>`. Attaching and detaching a Block dataset never prints the restart
+  warning.
 - An object storage (EOS) dataset mounts at a fixed path. Attaching or detaching one on a
   running VM restarts the VM and asks first.
 - SFS and PFS mount paths are absolute. The default is `/mnt/sfs` and `/mnt/pfs`; pass
   `<id>:<path>` to choose another. Mounting or unmounting on a running VM asks and restarts
   it. PFS is offered in Delhi only.
+- An SFS or PFS attach returns a `mounts` list of `{"id","path"}`; a detach returns no mount
+  path, because the path is not needed to unmount.
 - Alerts attach only to a running VM. Detaching asks.
 
 ## Delete
@@ -186,7 +199,9 @@ e2ectl tir vm delete <id> --wait
 
 Delete removes the VM and its disk. It asks first, and the disk cannot be recovered. Billing
 closes when the delete starts. `--wait` returns when the VM is gone. To keep the public
-address, add `--reserve-public-ip`.
+address, add `--reserve-public-ip`. If the VM is already being deleted, the command notes that
+on stderr and exits 0. If `--wait` runs out, the VM is still being deleted; billing stopped
+when the delete began. Check `e2ectl tir vm get <id>`.
 
 ## JSON For Scripts
 
@@ -198,28 +213,44 @@ With `--json`, each command prints exactly one JSON document on stdout:
   restart, relaunch, upgrade, update and resize
 - `{"action":"delete","vm_id":4102,"cancelled":false,"waited":true,"reserved_public_ip":null}`
 - `{"action":"vpc-attach","vm_id":4102,"vpc_ids":[12],"done_ids":[12],"private_ip":null,
-"status":"attached"}` for attachments
+"status":"attached"}` for VPC attachments
+- `{"action":"sfs-attach","vm_id":4102,"sfs_ids":[9],"done_ids":[9],"cancelled":false,
+"mounts":[{"id":9,"path":"/mnt/sfs"}]}` for SFS and PFS; a detach has no `mounts`
+- `{"action":"dataset-attach","vm_id":4102,"dataset_ids":[65],"done_ids":[65],
+"cancelled":false}` for datasets and alerts, with `warnings` when a restart is implied
+
+A VM item is the shared notebook item. The keys that matter to scripts are `id`, `name`,
+`status`, `ssh.command`, `public_ip`, `private_ip`, `vpc`, `progress`, `plan`, `image`,
+`committed`, `reserved_ips`, `vpc_ips`, `ssh_keys`, `startup_scripts`, `actions_locked`,
+`internet_blocked`, `recovery_mode`, `launch_flow` and `local_storage_gb`. `ssh.command` is
+`null` until the VM is running and has an address; `progress` carries `stage`, `message`,
+`percent`, `reason` and `can_relaunch`; `vpc` is `null` on the hidden project default.
 
 `status` values are the platform's words in lower case with underscores, such as `ready`,
-`waiting`, `queuing`, `stopping` and `error`. Deleting is shown as `progress.stage` `deleting`.
-`cancelled` is `false` in JSON because JSON never prompts; a command that needs confirmation
-exits 2 and asks for `--force`.
+`waiting`, `queuing`, `terminating` and `error`. Deleting is shown as `progress.stage`
+`deleting`, never by changing `status`. A batch that launches nothing exits 1 with
+`TIR_VM_PARTIAL_CREATE` and `done_ids:[]`; a batch that launches some exits 1 with the ids
+that were created in `done_ids`. `cancelled` is `false` in JSON because JSON never prompts; a
+command that needs confirmation exits 2 and asks for `--force`.
 
 ## Errors And What To Do
 
-| Message                                                 | What to do                                               |
-| ------------------------------------------------------- | -------------------------------------------------------- |
-| `A VM needs an SSH key`                                 | Add a key, then pass `--ssh-key-id <id>`.                |
-| `Plan <id> is not an hourly VM plan`                    | Pick a plan id from `vm plan list`.                      |
-| `Image version <id> is not a VM image`                  | Pick a version from `vm image list`.                     |
-| `VM <id> must be stopped to change its plan`            | Run `vm stop <id> --wait`, then upgrade.                 |
-| `VM <id> is stopped` on restart                         | Start it first.                                          |
-| `A VM on a committed plan cannot be stopped or started` | Wait for the term to end, or set the end-of-term action. |
-| `Actions on VM <id> are locked by E2E Networks`         | Contact E2E support.                                     |
-| `VM <id> is in recovery mode`                           | Contact support to turn it off.                          |
-| `This command needs confirmation`                       | Add `--force`.                                           |
-| `VM <id> still exists and is billed` from `--wait`      | Check `vm get <id>`; delete it if you do not need it.    |
-| `Your TIR role or policy does not allow this`           | Ask a project Owner or Admin for access.                 |
+| Message                                                     | What to do                                               |
+| ----------------------------------------------------------- | -------------------------------------------------------- |
+| `A VM needs an SSH key`                                     | Add a key, then pass `--ssh-key-id <id>`.                |
+| `Plan <id> is not an hourly VM plan`                        | Pick a plan id from `vm plan list`.                      |
+| `Image version <id> is not a VM image`                      | Pick a version from `vm image list`.                     |
+| `VM <id> must be stopped to change its plan`                | Run `vm stop <id> --wait`, then upgrade.                 |
+| `VM <id> is stopped` on restart                             | Start it first.                                          |
+| `A VM on a committed plan cannot be stopped or started`     | Wait for the term to end, or set the end-of-term action. |
+| `Actions on VM <id> are locked by E2E Networks`             | Contact E2E support.                                     |
+| `VM <id> is in recovery mode`                               | Contact support to turn it off.                          |
+| `This command needs confirmation`                           | Add `--force`.                                           |
+| `VM <id> still exists and is billed` from a create `--wait` | Check `vm get <id>`; delete it if you do not need it.    |
+| `VM <id> is still being deleted` from `--wait`              | Billing stopped at the delete; check `vm get <id>`.      |
+| `TIR_VM_PARTIAL_CREATE`                                     | Check `done_ids`; `vm list` shows what launched.         |
+| `TIR_SSH_KEY_DROPPED`                                       | Re-attach the named key ids to restore access.           |
+| `Your TIR role or policy does not allow this`               | Ask a project Owner or Admin for access.                 |
 
 ## Related Guides
 
