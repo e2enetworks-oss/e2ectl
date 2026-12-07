@@ -145,10 +145,14 @@ export interface TirRegistryTagListCommandResult {
 export interface TirRegistryDeleteImageCommandResult {
   action: 'repository-delete' | 'tag-delete';
   cancelled: boolean;
+  // tag-delete only: the image the tag pointed to.
+  digest?: string;
   registry_id: number;
   repository: string;
   tag?: string;
   waited: false;
+  // tag-delete only, when other tags went with the image.
+  warnings?: string[];
 }
 
 export type TirRegistryCommandResult =

@@ -34,8 +34,8 @@ import type {
 } from './types.js';
 
 // The API's rule (letters or digits, single . _ - between them) and the
-// console's stricter one (5-40 characters, a digit, no dots), so every name
-// created here is one the console accepts too.
+// console's stricter one (5-40 characters, a letter and a digit, no dots),
+// so every name created here is one the console accepts too.
 const REGISTRY_NAME_PATTERN = /^[a-z0-9](?:[_-]?[a-z0-9])+$/;
 const REGISTRY_NAME_MIN_LENGTH = 5;
 const REGISTRY_NAME_MAX_LENGTH = 40;
@@ -211,10 +211,25 @@ export class TirRegistryService {
     const context = await this.createContext(options);
     const registry = await readRegistry(context, id);
     const repository = toRepositoryName(registry, options.repository);
+    // E2E reports a delete of a missing repository as done, so check first.
+    const rows = await readAllRepositories(context, id);
+    if (
+      !rows.some((row) => toRepositoryName(registry, row.name) === repository)
+    ) {
+      throw new CliError(
+        `Repository ${repository} was not found in registry ${id}.`,
+        {
+          code: 'TIR_NOT_FOUND',
+          exitCode: EXIT_CODES.general,
+          suggestion: `Run \`${formatTirCommand(`registry repository list ${id}`)}\`.`
+        }
+      );
+    }
+
     const confirmed = await confirmUnlessForced(
       this.dependencies,
       options.force,
-      `Delete repository ${repository} and every image and tag in it? Instances started from its images by tag cannot restart after this. This cannot be undone.`
+      `Delete repository ${repository} and every image and tag in it? This cannot be undone.`
     );
     const result = {
       action: 'repository-delete' as const,
@@ -283,6 +298,7 @@ export class TirRegistryService {
     );
     const result = {
       action: 'tag-delete' as const,
+      digest,
       registry_id: id,
       repository,
       tag,
@@ -298,7 +314,13 @@ export class TirRegistryService {
       throw rewriteRegistryError(error, { id, location: context.location });
     }
 
-    return { ...result, cancelled: false };
+    return {
+      ...result,
+      cancelled: false,
+      ...(siblings.length === 0
+        ? {}
+        : { warnings: [`Its other tags go too: ${siblings.join(', ')}.`] })
+    };
   }
 
   private async createContext(
@@ -479,12 +501,13 @@ function assertRegistryName(value: string): string {
     name.length < REGISTRY_NAME_MIN_LENGTH ||
     name.length > REGISTRY_NAME_MAX_LENGTH ||
     !/\d/.test(name) ||
+    !/[a-z]/.test(name) ||
     !REGISTRY_NAME_PATTERN.test(name)
   ) {
     throw new CliError(`Registry name "${name}" is not allowed.`, {
       code: 'USAGE',
       exitCode: EXIT_CODES.usage,
-      suggestion: `Use ${REGISTRY_NAME_MIN_LENGTH}-${REGISTRY_NAME_MAX_LENGTH} lowercase letters and digits, with at least one digit; single - or _ may join them.`
+      suggestion: `Use ${REGISTRY_NAME_MIN_LENGTH}-${REGISTRY_NAME_MAX_LENGTH} lowercase letters and digits, at least one of each; single - or _ may join them.`
     });
   }
 

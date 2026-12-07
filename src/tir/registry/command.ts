@@ -33,12 +33,13 @@ export function buildTirRegistryCommand(runtime: CliRuntime): Command {
     store: runtime.store
   });
   const write: Write = (result, commandInstance) => {
-    runtime.stdout.write(
-      renderTirRegistryResult(
-        result,
-        commandInstance.optsWithGlobals<GlobalOptions>().json ?? false
-      )
-    );
+    const json = commandInstance.optsWithGlobals<GlobalOptions>().json ?? false;
+    if (result.action === 'tag-delete' && !json) {
+      for (const warning of result.warnings ?? []) {
+        runtime.stderr.write(`${warning}\n`);
+      }
+    }
+    runtime.stdout.write(renderTirRegistryResult(result, json));
   };
   const command = new Command('registry').description(
     'Manage TIR container registries, for private images. Public images need no registry.'

@@ -120,7 +120,8 @@ describe('tir registry', () => {
     'abc1',
     'images',
     'Team1',
-    'a__1b'
+    'a__1b',
+    '12345'
   ])('refuses the registry name %s before calling E2E', async (name) => {
     const mocks = registryMocks();
 
@@ -370,6 +371,96 @@ describe('tir registry', () => {
       '1.4'
     );
     expect(output).toBe('Deleted trainer:1.4 and its image.\n');
+  });
+
+  it('records the digest and the sibling tags in the tag-delete result', async () => {
+    const args = [
+      '--json',
+      'tir',
+      'registry',
+      'tag',
+      'delete',
+      '12',
+      '--repository',
+      'trainer',
+      '--force',
+      '--tag'
+    ];
+
+    expect(JSON.parse(await run([...args, '1.4']))).toEqual({
+      action: 'tag-delete',
+      cancelled: false,
+      digest: DIGEST,
+      registry_id: 12,
+      repository: 'trainer',
+      tag: '1.4',
+      waited: false,
+      warnings: ['Its other tags go too: latest.']
+    });
+
+    const single = registryMocks();
+    single.listArtifacts.mockResolvedValueOnce([
+      { digest: DIGEST, tags: [{ name: '1.4' }] }
+    ]);
+    const alone = JSON.parse(await run([...args, '1.4'], single)) as object;
+    expect(alone).toMatchObject({ digest: DIGEST });
+    expect(alone).not.toHaveProperty('warnings');
+  });
+
+  it('refuses an unknown repository before asking and sends no delete', async () => {
+    const mocks = registryMocks();
+    mocks.listRepositories.mockResolvedValueOnce({
+      repositories: [{ name: 'teamimages1/trainer' }],
+      totalCount: 1
+    });
+    const confirm = vi.fn(() => Promise.resolve(true));
+
+    await expect(
+      run(
+        [
+          'tir',
+          'registry',
+          'repository',
+          'delete',
+          '12',
+          '--repository',
+          'trainr'
+        ],
+        mocks,
+        confirm
+      )
+    ).rejects.toMatchObject({
+      code: 'TIR_NOT_FOUND',
+      exitCode: 1,
+      message: 'Repository trainr was not found in registry 12.'
+    });
+    expect(confirm).not.toHaveBeenCalled();
+    expect(mocks.deleteRepository).not.toHaveBeenCalled();
+  });
+
+  it('deletes a repository that exists, by its short or full name', async () => {
+    const mocks = registryMocks();
+    mocks.listRepositories.mockResolvedValue({
+      repositories: [{ name: 'teamimages1/trainer' }],
+      totalCount: 1
+    });
+
+    expect(
+      await run(
+        [
+          'tir',
+          'registry',
+          'repository',
+          'delete',
+          '12',
+          '--repository',
+          'teamimages1/trainer',
+          '--force'
+        ],
+        mocks
+      )
+    ).toBe('Deleted repository trainer.\n');
+    expect(mocks.deleteRepository).toHaveBeenCalledWith(12, 'trainer');
   });
 
   it('refuses an unknown tag before asking', async () => {
