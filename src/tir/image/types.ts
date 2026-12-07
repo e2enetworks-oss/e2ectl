@@ -8,8 +8,14 @@ export interface TirImageApiVersion {
 
 export interface TirImageApiItem {
   image_id: number;
+  is_internal?: boolean;
   name: string;
   versions?: TirImageApiVersion[];
+}
+
+export interface TirImageQuery {
+  appName?: string | undefined;
+  notAppName?: string | undefined;
 }
 
 // One row per image version: the version id is what instance create takes.

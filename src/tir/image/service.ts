@@ -29,13 +29,19 @@ export class TirImageService {
 
     return {
       action: 'list',
-      items: (await client.listImages()).flatMap(toTirImageItems)
+      items: (await client.listImages({ notAppName: 'vm' })).flatMap(
+        toTirImageItems
+      )
     };
   }
 }
 
-// Internal versions are never shown.
-function toTirImageItems(image: TirImageApiItem): TirImageItem[] {
+// One row per version. Internal images and versions are never shown.
+export function toTirImageItems(image: TirImageApiItem): TirImageItem[] {
+  if (image.is_internal === true) {
+    return [];
+  }
+
   return (image.versions ?? [])
     .filter((version) => version.is_internal !== true)
     .map((version) => ({

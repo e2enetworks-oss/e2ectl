@@ -101,6 +101,15 @@ describe('tir image and plan lists against a fake TIR API', () => {
         ]
       });
 
+      const imageRequest = server.requests.find(
+        (request) => request.pathname === '/gpu/gpu_service/image/'
+      );
+      expect(imageRequest?.query).toMatchObject({
+        is_advanced_search: 'true',
+        not_app_name: 'vm'
+      });
+      expect(imageRequest?.query).not.toHaveProperty('category');
+
       const planRequest = server.requests.find(
         (request) => request.pathname === '/gpu/gpu_service/sku/'
       );

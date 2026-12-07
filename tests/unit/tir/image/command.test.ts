@@ -25,7 +25,13 @@ const IMAGES: TirImageApiItem[] = [
       { image_version_id: 66, is_internal: true, version: 'internal-build' }
     ]
   },
-  { image_id: 3, name: 'Empty' }
+  { image_id: 3, name: 'Empty' },
+  {
+    image_id: 4,
+    is_internal: true,
+    name: 'Staging',
+    versions: [{ image_version_id: 70, is_internal: false, version: 'v1' }]
+  }
 ];
 
 async function runTirImageList(
@@ -41,7 +47,13 @@ async function runTirImageList(
     tir: { account_id: '1', location: 'Delhi', project_id: '2' }
   });
   const stdout = new MemoryWriter();
-  const client: TirImageClient = { listImages: () => Promise.resolve(images) };
+  const client: TirImageClient = {
+    listImages: (query) => {
+      // Container images only; VM images belong to the VM commands.
+      expect(query).toEqual({ notAppName: 'vm' });
+      return Promise.resolve(images);
+    }
+  };
   const program = createProgram(
     createTestRuntime({ createTirImageClient: () => client, stdout, store })
   );
@@ -67,7 +79,7 @@ describe('tir image list', () => {
     expect(output).toContain('tir plan list --image-version-id <version-id>');
   });
 
-  it('never shows internal versions', async () => {
+  it('never shows internal images or versions', async () => {
     const output = await runTirImageList(IMAGES, ['--json']);
 
     expect(JSON.parse(output)).toEqual({

@@ -1,9 +1,10 @@
 import { createProgram } from '../../../../src/app/program.js';
 import { ConfigStore } from '../../../../src/config/store.js';
 import { AppError, CliError } from '../../../../src/core/errors.js';
-import type {
-  TirPlanApiGroups,
-  TirPlanClient
+import {
+  toTirPlanItem,
+  type TirPlanApiGroups,
+  type TirPlanClient
 } from '../../../../src/tir/plan/index.js';
 import {
   createTestConfigPath,
@@ -14,6 +15,7 @@ import {
 const GROUPS: TirPlanApiGroups = {
   CPU: [
     {
+      available_inventory_count: 6,
       cpu: '4',
       gpu: null,
       gpu_card_type: null,
@@ -35,7 +37,9 @@ const GROUPS: TirPlanApiGroups = {
           unit_price: 3422
         }
       ],
-      series: 'CPU'
+      series: 'CPU',
+      sku_id: 120,
+      variant: 'e2e'
     }
   ],
   GPU: [
@@ -101,6 +105,7 @@ describe('tir plan list', () => {
       items: [
         {
           available: true,
+          available_nodes: 6,
           committed: [{ days: 30, plan_id: 11, price: 3422 }],
           currency: 'INR',
           gpu: null,
@@ -108,10 +113,13 @@ describe('tir plan list', () => {
           memory: '8GB',
           name: 'C3.8GB',
           series: 'CPU',
+          sku_id: 120,
+          variant: 'e2e',
           vcpu: 4
         },
         {
           available: false,
+          available_nodes: null,
           committed: [],
           currency: null,
           gpu: { count: 2, memory: '160GB', type: 'H100' },
@@ -119,6 +127,8 @@ describe('tir plan list', () => {
           memory: '375GB',
           name: 'GDC.2xH100',
           series: 'GPU',
+          sku_id: null,
+          variant: null,
           vcpu: 26
         }
       ]
@@ -137,7 +147,10 @@ describe('tir plan list', () => {
     const listPlans = vi.fn(() => Promise.resolve({}));
 
     expect(await runTirPlanList(listPlans)).toBe('No TIR plans found.\n');
-    expect(listPlans).toHaveBeenCalledWith(undefined);
+    expect(listPlans).toHaveBeenCalledWith({
+      imageVersionId: undefined,
+      service: 'notebook'
+    });
   });
 
   it('sends a numeric image version and refuses one that is not', async () => {
@@ -163,7 +176,10 @@ describe('tir plan list', () => {
       '--image-version-id',
       '65'
     ]);
-    expect(listPlans).toHaveBeenCalledWith(65);
+    expect(listPlans).toHaveBeenCalledWith({
+      imageVersionId: 65,
+      service: 'notebook'
+    });
 
     await expect(
       createProgram(
@@ -225,4 +241,38 @@ describe('tir plan list', () => {
       ).rejects.toBe(failure);
     }
   );
+});
+
+describe('toTirPlanItem', () => {
+  it('maps a plan row from a flat list, as training plans arrive', () => {
+    expect(
+      toTirPlanItem({
+        available_inventory_count: 3,
+        cpu: '100',
+        gpu: '8',
+        gpu_card_type: 'H200',
+        gpu_memory: '1128GB',
+        is_inventory_available: true,
+        memory: '1800GB',
+        name: 'GDC3.8xH200',
+        plans: [
+          {
+            currency: 'INR',
+            sku_item_price_id: 901,
+            sku_type: 'hourly',
+            unit_price: 2400
+          }
+        ],
+        series: 'GPU',
+        sku_id: 77,
+        variant: 'indiaai'
+      })
+    ).toMatchObject({
+      available_nodes: 3,
+      hourly: { plan_id: 901, price: 2400 },
+      series: 'GPU',
+      sku_id: 77,
+      variant: 'indiaai'
+    });
+  });
 });

@@ -1,9 +1,11 @@
 export { buildTirImageCommand } from './command.js';
 export { TirImageApiClient, type TirImageClient } from './client.js';
+export { toTirImageItems } from './service.js';
 export type {
   TirImageApiItem,
   TirImageApiVersion,
   TirImageCommandResult,
   TirImageItem,
-  TirImageListCommandResult
+  TirImageListCommandResult,
+  TirImageQuery
 } from './types.js';

@@ -31,31 +31,54 @@ describe('TIR API clients', () => {
     ]);
   });
 
-  it('lists container images with their versions', async () => {
+  it('lists images by app name, with no category', async () => {
     const { calls, transport } = createStubTransport();
-    await new TirImageApiClient(transport).listImages();
+    const client = new TirImageApiClient(transport);
+    await client.listImages({ notAppName: 'vm' });
+    await client.listImages({ appName: 'vm' });
 
-    expect(calls[0]).toMatchObject({
-      options: {
+    expect(calls.map((call) => call.options)).toEqual([
+      {
         query: {
-          category: 'notebook',
+          app_name: undefined,
           is_advanced_search: 'true',
           not_app_name: 'vm'
         }
       },
-      path: '/gpu_service/image/'
-    });
+      {
+        query: {
+          app_name: 'vm',
+          is_advanced_search: 'true',
+          not_app_name: undefined
+        }
+      }
+    ]);
+    expect(calls[0]?.path).toBe('/gpu_service/image/');
   });
 
-  it('lists plans, for one image version when given', async () => {
+  it('lists plans for a product, kind and image version', async () => {
     const { calls, transport } = createStubTransport({});
     const client = new TirPlanApiClient(transport);
-    await client.listPlans();
-    await client.listPlans(42);
+    await client.listPlans({ service: 'notebook' });
+    await client.listPlans({ imageVersionId: 42, service: 'vm' });
+    await client.listPlans({ kind: 'storage', service: 'kubernetes' });
 
     expect(calls.map((call) => call.options)).toEqual([
-      { query: { image_version_id: undefined, service: 'notebook' } },
-      { query: { image_version_id: '42', service: 'notebook' } }
+      {
+        query: {
+          image_version_id: undefined,
+          kind: undefined,
+          service: 'notebook'
+        }
+      },
+      { query: { image_version_id: '42', kind: undefined, service: 'vm' } },
+      {
+        query: {
+          image_version_id: undefined,
+          kind: 'storage',
+          service: 'kubernetes'
+        }
+      }
     ]);
   });
 });

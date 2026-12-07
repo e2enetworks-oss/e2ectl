@@ -53,7 +53,7 @@ async function listPlansOrExplain(
   imageVersionId: number | undefined
 ): Promise<TirPlanApiGroups> {
   try {
-    return await client.listPlans(imageVersionId);
+    return await client.listPlans({ imageVersionId, service: 'notebook' });
   } catch (error: unknown) {
     // TIR answers 400, naming the image version, for one it does not know.
     if (
@@ -77,18 +77,22 @@ async function listPlansOrExplain(
   }
 }
 
-function flattenPlanGroups(groups: TirPlanApiGroups): TirPlanItem[] {
+// The reply groups plans by series, beside a few yes/no flags.
+export function flattenPlanGroups(groups: TirPlanApiGroups): TirPlanItem[] {
   return Object.entries(groups).flatMap(([series, plans]) =>
     Array.isArray(plans) ? plans.map((plan) => toTirPlanItem(plan, series)) : []
   );
 }
 
-function toTirPlanItem(plan: TirPlanApiItem, series: string): TirPlanItem {
+// One plan row for every TIR product. series is the group the plan came in,
+// for a reply that does not repeat it on each plan.
+export function toTirPlanItem(plan: TirPlanApiItem, series = ''): TirPlanItem {
   const prices = plan.plans ?? [];
   const hourly = prices.find((price) => price.sku_type === 'hourly');
 
   return {
     available: plan.is_inventory_available === true,
+    available_nodes: plan.available_inventory_count ?? null,
     committed: prices
       .filter((price) => price.sku_type === 'committed')
       .map((price) => ({
@@ -108,6 +112,8 @@ function toTirPlanItem(plan: TirPlanApiItem, series: string): TirPlanItem {
     memory: plan.memory ?? null,
     name: plan.name,
     series: plan.series ?? series,
+    sku_id: plan.sku_id ?? null,
+    variant: plan.variant ?? null,
     vcpu: parseCount(plan.cpu)
   };
 }
