@@ -141,13 +141,14 @@ e2ectl tir instance create --name train-2 --registry-id 301 --registry-image tor
 
 - `saved-image create` saves a running instance into a registry of the project; the instance
   stays up. The tag defaults to `latest`.
-- `restore` works only on the instance the image was saved from, and restarts it. To use the
-  image anywhere else, `create` or `update` with `--registry-id` and `--registry-image`.
+- `restore` works only on the instance the image was saved from, and only once the image has
+  succeeded; it restarts a running instance. To use the image anywhere else, `create` or `update`
+  with `--registry-id` and `--registry-image`.
 - `instance image list` is the catalogue you launch from; `saved-image` is what you save from an
   instance (in MyAccount, `node image create` does the same for a node).
 - An image keeps system packages, not the workspace.
 - Saved images are billed as registry storage and outlive the instance; `saved-image delete`
-  removes one from the registry too.
+  removes one from the registry too, but only after it has finished saving.
 
 ### Logs, Events And Metrics
 
@@ -267,11 +268,26 @@ and the error carries `done_ids: [<instance id>]`, so a script knows not to run 
 | `This spot instance was reclaimed ...`                   | `instance upgrade <id> --plan-id <a CPU or GPU plan>`.                     |
 | `Instance <id> is not running.` / `... must be running.` | `instance start <id> --wait` first.                                        |
 | `Instance <id> is saving an image ...`                   | Wait for `saved-image list <id>` to show it done.                          |
+| `Instance <id> is stopping.`                             | `instance stop <id> --wait`, then start it.                                |
+| `Instance <id> is queuing for capacity.`                 | Restart it once it is running.                                             |
+| `Spot instances cannot be converted ...`                 | Move it to a CPU or GPU plan with `instance upgrade` first.                |
+| `Instance <id> is expired and cannot be converted.`      | Create a new instance instead.                                             |
 | `Saved image <sid> was not saved from instance <id>.`    | Use `create` or `update` with `--registry-id` and `--registry-image`.      |
+| `Saved image <sid> is <status>; restore it ...`          | Wait for `saved-image list <id>` to show it succeeded.                     |
+| `Saved image <sid> is still being saved ...`             | Delete it once `saved-image list <id>` shows it finished.                  |
 | `TIR_NO_CAPACITY`                                        | Try later, or pick a plan with `available: true`.                          |
 | `TIR_INSUFFICIENT_CREDIT`                                | Add credit in MyAccount, then retry.                                       |
 | `Instance <id> still exists and is billed.`              | `--wait` ran out; see "Create An Instance".                                |
 | `This command needs confirmation ...`                    | Add `--force` in scripts.                                                  |
+
+Under `--json`, a failure's `code` is part of the machine contract. The instance commands use
+`TIR_NOT_FOUND`, `TIR_IS_VM`, `TIR_IS_INSTANCE`, `TIR_LOCKED`, `TIR_BLOCKED`, `TIR_NOT_RUNNING`,
+`TIR_INSTANCE_COMMITTED`, `TIR_INSTANCE_SAVING_IMAGE`, `TIR_INSTANCE_STOPPING`,
+`TIR_INSTANCE_NAME_TAKEN`, `TIR_INSTANCE_SSH_IMAGE`, `TIR_INSTANCE_NOT_STOPPED`,
+`TIR_INSTANCE_SPOT_PREEMPTED`, `TIR_INSTANCE_NOT_CONVERTIBLE`, `TIR_INSTANCE_PLAN_NOT_OFFERED`,
+`TIR_INSTANCE_FAILED`, `TIR_INSTANCE_SAVED_IMAGE_NOT_READY`, `TIR_INSTANCE_SAVED_IMAGE_FAILED`,
+`TIR_IMAGE_VERSION_NOT_FOUND`, `TIR_NO_CAPACITY`, `TIR_INSUFFICIENT_CREDIT`, `TIR_WAIT_TIMEOUT`,
+`TIR_WRITE_UNCERTAIN`, `CONFIRMATION_REQUIRED`, `USAGE` and `UNKNOWN_COMMAND`.
 
 ## Related Guides
 

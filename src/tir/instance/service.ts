@@ -713,7 +713,7 @@ export class TirInstanceService {
     }
     if (result.failed) {
       throw instanceError(
-        'TIR_SAVED_IMAGE_FAILED',
+        'TIR_INSTANCE_SAVED_IMAGE_FAILED',
         `Saving image ${sid} from instance ${id} ${result.value.status === 'failed' ? 'failed' : 'stopped: the image is gone'}.`,
         `${listHint} Try again with a running instance.`
       );

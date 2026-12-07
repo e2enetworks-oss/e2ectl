@@ -450,7 +450,7 @@ async function currentPlan(task: InstanceTask): Promise<TirPlanItem> {
   const plan = plans.find((candidate) => candidate.hourly?.plan_id === priceId);
   if (plan === undefined) {
     throw instanceError(
-      'TIR_PLAN_NOT_OFFERED',
+      'TIR_INSTANCE_PLAN_NOT_OFFERED',
       `The plan of instance ${task.ref.id} is not offered any more.`,
       `Move it to a listed plan with \`${formatTirCommand(`instance upgrade ${task.ref.id} --plan-id <planId>`)}\` first.`
     );
@@ -469,7 +469,7 @@ async function hourlyPlanOf(
   const hourly = findPlanOfPrice(plans, committedId)?.hourly?.plan_id;
   if (hourly === undefined) {
     throw instanceError(
-      'TIR_PLAN_NOT_OFFERED',
+      'TIR_INSTANCE_PLAN_NOT_OFFERED',
       `The hourly plan of instance ${task.ref.id} is not offered any more.`,
       'Pick auto-renew or delete instead.'
     );
