@@ -155,6 +155,8 @@ Command guides:
 - [SSH key](./docs/user-guides/ssh-key.md)
 - [Support ticket](./docs/user-guides/support-ticket.md)
 - [TIR](./docs/user-guides/tir.md)
+- [TIR alerts](./docs/user-guides/tir-alerts.md)
+- [TIR API tokens](./docs/user-guides/tir-token.md)
 
 ## Contributors And Maintainers
 

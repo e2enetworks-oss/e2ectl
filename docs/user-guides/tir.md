@@ -147,5 +147,7 @@ one entry per platform set up.
 
 ## Related Guides
 
+- [TIR alerts](./tir-alerts.md)
+- [TIR API tokens](./tir-token.md)
 - [Config](./config.md)
 - [Automation cookbook](./automation.md)
