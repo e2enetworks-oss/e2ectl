@@ -247,4 +247,24 @@ describe('tir token', () => {
         'This token may already be revoked elsewhere. It stays in this list.'
     });
   });
+
+  it.each([
+    ['TIR_WRITE_UNCERTAIN', 408],
+    ['API_REQUEST_FAILED', 429],
+    ['API_REQUEST_FAILED', 401]
+  ])('keeps a %s %i as it is', async (code, httpStatus) => {
+    const failed = new AppError('TIR API request failed', {
+      code,
+      httpStatus
+    });
+    const result = run(
+      fakeClient({ deleteToken: () => Promise.reject(failed) }),
+      ['tir', 'token', 'delete', '4', '--force']
+    );
+
+    await expect(result).rejects.toBe(failed);
+    await expect(result).rejects.not.toMatchObject({
+      message: expect.stringContaining('revoked elsewhere') as unknown
+    });
+  });
 });

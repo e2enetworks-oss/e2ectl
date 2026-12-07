@@ -174,9 +174,16 @@ function mapCreateError(error: unknown): unknown {
 }
 
 // The token was in the list, so a refusal other than a missing token,
-// a 403 or a server error means MyAccount would not revoke it.
+// a 403, a server error, an auth failure, a timeout or a rate limit means
+// MyAccount would not revoke it.
 function mapDeleteError(error: unknown, tokenId: number): unknown {
-  if (!isAppError(error) || error.httpStatus === undefined) {
+  if (
+    !isAppError(error) ||
+    error.httpStatus === undefined ||
+    error.code === 'TIR_WRITE_UNCERTAIN' ||
+    error.httpStatus === 401 ||
+    error.httpStatus === 429
+  ) {
     return error;
   }
 
