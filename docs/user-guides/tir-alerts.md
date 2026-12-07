@@ -88,7 +88,7 @@ Each alert item looks like this:
   "resource_type": "instance",
   "severity": "warning",
   "threshold": 85,
-  "unit": "°C"
+  "unit": "C"
 }
 ```
 
@@ -98,14 +98,16 @@ Each group item has `id`, `name`, `type` (`email`, `slack`, or `webhook` for old
 
 ## Errors And What To Do
 
-| Message                                                       | Code                      | What to do                                                  |
-| ------------------------------------------------------------- | ------------------------- | ----------------------------------------------------------- |
-| `... with the same name already exists in the project.`       | `TIR_ALERT_NAME_TAKEN`    | Pick another name.                                          |
-| `One or more monitoring groups are invalid for this project.` | `TIR_ALERT_GROUP_INVALID` | Pick group ids from `e2ectl tir alert group list`.          |
-| `<email> is not a member of project <id>.`                    | `TIR_ALERT_GROUP_INVALID` | Give a project member's email, or ask an Owner to add them. |
-| `Your role cannot read this project's member list.`           | `TIR_FORBIDDEN`           | Ask a project Owner or Admin to create the group.           |
-| `Alert <id> was not found in this project and location.`      | `TIR_NOT_FOUND`           | Pick an id from `e2ectl tir alert list`.                    |
-| `Metric "<m>" is not offered for <type> alerts.`              | `USAGE`                   | Use a metric from the table above.                          |
+| Message                                                       | Code                      | What to do                                                               |
+| ------------------------------------------------------------- | ------------------------- | ------------------------------------------------------------------------ |
+| `... with the same name already exists in the project.`       | `TIR_ALERT_NAME_TAKEN`    | Pick another name.                                                       |
+| `One or more monitoring groups are invalid for this project.` | `TIR_ALERT_GROUP_INVALID` | Pick group ids from `e2ectl tir alert group list`.                       |
+| `<email> is not a member of project <id>.`                    | `TIR_ALERT_GROUP_INVALID` | Give a project member's email, or ask an Owner to add them.              |
+| `Your role cannot read this project's member list.`           | `TIR_FORBIDDEN`           | Ask a project Owner or Admin to create the group.                        |
+| `Alert <id> was not found in this project and location.`      | `TIR_NOT_FOUND`           | Pick an id from `e2ectl tir alert list`.                                 |
+| `Metric "<m>" is not offered for <type> alerts.`              | `USAGE`                   | Use a metric from the table above.                                       |
+| `Metric <m> needs --operator and --threshold.`                | `USAGE`                   | Add `--operator` and `--threshold` for that metric.                      |
+| `Group <id> sends to a webhook, which the CLI cannot change.` | `TIR_ALERT_GROUP_INVALID` | Change it in the console, or move the alerts to an email or Slack group. |
 
 ## Related Guides
 
