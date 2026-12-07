@@ -54,7 +54,7 @@ describe('e2ectl configure against fake APIs', () => {
         tir: { account_id: '11', location: 'Delhi', project_id: '33' }
       });
 
-      const images = await runBuiltCli(['tir', 'image', 'list'], {
+      const images = await runBuiltCli(['tir', 'instance', 'image', 'list'], {
         env: {
           HOME: tempHome.path,
           [TIR_BASE_URL_ENV_VAR]: env[TIR_BASE_URL_ENV_VAR]
