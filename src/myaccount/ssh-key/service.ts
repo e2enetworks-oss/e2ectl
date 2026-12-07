@@ -252,6 +252,22 @@ function buildSshKeyCreateRequest(
 
 function normalizeLoadedPublicKey(content: string): string {
   const normalized = content.trim();
+  // Never echo the content: it may be a private key.
+  if (
+    normalized.includes('PRIVATE KEY') ||
+    normalized.startsWith('-----BEGIN') ||
+    normalized.startsWith('PuTTY-User-Key-File')
+  ) {
+    throw new CliError(
+      'The key file holds a private key. Only the public key can be saved.',
+      {
+        code: 'PRIVATE_KEY_REJECTED',
+        exitCode: EXIT_CODES.usage,
+        suggestion: 'Pass the .pub file, for example ~/.ssh/id_ed25519.pub.'
+      }
+    );
+  }
+
   if (normalized.length > 0) {
     return normalized;
   }

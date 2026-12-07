@@ -2,6 +2,7 @@ import type {
   ConfigFile,
   ResolvedCredentials
 } from '../../../../src/config/index.js';
+import { formatError, formatErrorJson } from '../../../../src/core/errors.js';
 import { SshKeyService } from '../../../../src/myaccount/ssh-key/service.js';
 import type { SshKeyClient } from '../../../../src/myaccount/ssh-key/index.js';
 
@@ -206,6 +207,41 @@ describe('SshKeyService', () => {
       message: 'Public key content cannot be empty.'
     });
   });
+
+  it.each([
+    [
+      'an OpenSSH private key',
+      '-----BEGIN OPENSSH PRIVATE KEY-----\nb3BlbnNzaC1rZXktdjEAAAAABG5vbmUSECRETBODY\n-----END OPENSSH PRIVATE KEY-----\n'
+    ],
+    [
+      'a PEM private key',
+      '-----BEGIN RSA PRIVATE KEY-----\nMIIEowIBAAKCAQEAsECRETBODY\n-----END RSA PRIVATE KEY-----\n'
+    ]
+  ])(
+    'refuses %s before any API call and never echoes it',
+    async (_label, privateKey) => {
+      const { createSshKey, listSshKeys, readPublicKeyFile, service } =
+        createServiceFixture();
+
+      readPublicKeyFile.mockResolvedValue(privateKey);
+
+      const error: unknown = await service
+        .createSshKey({ name: 'demo', publicKeyFile: '/tmp/id_ed25519' })
+        .catch((caught: unknown) => caught);
+
+      expect(error).toMatchObject({
+        code: 'PRIVATE_KEY_REJECTED',
+        exitCode: 2,
+        message:
+          'The key file holds a private key. Only the public key can be saved.',
+        suggestion: 'Pass the .pub file, for example ~/.ssh/id_ed25519.pub.'
+      });
+      expect(formatError(error)).not.toContain('SECRETBODY');
+      expect(formatErrorJson(error)).not.toContain('SECRETBODY');
+      expect(createSshKey).not.toHaveBeenCalled();
+      expect(listSshKeys).not.toHaveBeenCalled();
+    }
+  );
 
   it('rejects blank public-key-file values before trying to read anything', async () => {
     const { readPublicKeyFile, readPublicKeyFromStdin, service } =

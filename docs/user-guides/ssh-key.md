@@ -6,7 +6,7 @@
 
 ## Before You Start
 
-- Use a public key file, not a private key file.
+- The file must be the public (`.pub`) key; a private key is refused before anything is sent.
 - Decide whether file input or stdin is the safer path for your environment.
 
 ## Common Tasks
