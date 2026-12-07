@@ -65,6 +65,10 @@ import {
   TirSecurityGroupApiClient,
   type TirSecurityGroupClient
 } from '../tir/security-group/index.js';
+import {
+  TirReservedIpApiClient,
+  type TirReservedIpClient
+} from '../tir/reserved-ip/index.js';
 
 export interface OutputWriter {
   write(chunk: string): void;
@@ -99,6 +103,9 @@ export interface CliRuntime {
   createTirSecurityGroupClient(
     credentials: ResolvedTirCredentials
   ): TirSecurityGroupClient;
+  createTirReservedIpClient(
+    credentials: ResolvedTirCredentials
+  ): TirReservedIpClient;
   credentialValidator: CredentialValidator;
   isInteractive: boolean;
   prompt(message: string): Promise<string>;
@@ -187,6 +194,10 @@ export function createRuntime(): CliRuntime {
       ),
     createTirSecurityGroupClient: (credentials) =>
       new TirSecurityGroupApiClient(
+        createTirTransport(credentials, tirApiClientOptions)
+      ),
+    createTirReservedIpClient: (credentials) =>
+      new TirReservedIpApiClient(
         createTirTransport(credentials, tirApiClientOptions)
       ),
     credentialValidator: new ApiCredentialValidator((credentials) =>

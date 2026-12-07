@@ -43,6 +43,7 @@ export function createTestRuntime(
     createEosClient: unexpectedClient('Eos'),
     createTirSshKeyClient: unexpectedClient('TirSshKey'),
     createTirSecurityGroupClient: unexpectedClient('TirSecurityGroup'),
+    createTirReservedIpClient: unexpectedClient('TirReservedIp'),
     credentialValidator: { validate: vi.fn() },
     isInteractive: false,
     prompt: vi.fn(() => Promise.resolve('')),

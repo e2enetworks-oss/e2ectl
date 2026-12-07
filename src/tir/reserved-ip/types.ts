@@ -1,0 +1,73 @@
+// A public reserved IP as the API returns it. reserved_by is never read.
+export interface TirReservedIpApiItem {
+  created_at: string;
+  id: number;
+  ip_address: string;
+  location: string;
+  service_id: number | null;
+  service_name: string;
+  service_type: string;
+  // Available, Unavailable (attached) or Done (released).
+  status: string;
+}
+
+export interface TirReservedIpApiList {
+  available_reserved_ip: number;
+  reserved_ip_limit: number;
+  reserved_ips: TirReservedIpApiItem[];
+}
+
+export interface TirReservedIpContextOptions {
+  accountId?: string;
+  location?: string;
+  profile?: string;
+  projectId?: string;
+}
+
+export interface TirReservedIpDeleteOptions extends TirReservedIpContextOptions {
+  force?: boolean;
+}
+
+export interface TirReservedIpAttachment {
+  id: number;
+  name: string;
+  // compute (an instance or VM), training-cluster, kubernetes or endpoint.
+  type: string;
+}
+
+export interface TirReservedIpItem {
+  attached_to: TirReservedIpAttachment | null;
+  created_at: string;
+  id: number;
+  ip_address: string;
+  location: string;
+  // available, unavailable or done.
+  status: string;
+}
+
+export interface TirReservedIpListCommandResult {
+  action: 'list';
+  // How many more IPs can be reserved in this location.
+  available: number;
+  items: TirReservedIpItem[];
+  limit: number;
+  location: string;
+}
+
+export interface TirReservedIpCreateCommandResult {
+  action: 'create';
+  items: TirReservedIpItem[];
+  waited: false;
+}
+
+export interface TirReservedIpDeleteCommandResult {
+  action: 'delete';
+  cancelled: boolean;
+  reserved_ip_id: number;
+  waited: false;
+}
+
+export type TirReservedIpCommandResult =
+  | TirReservedIpCreateCommandResult
+  | TirReservedIpDeleteCommandResult
+  | TirReservedIpListCommandResult;
