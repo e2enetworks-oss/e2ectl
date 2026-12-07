@@ -30,6 +30,7 @@ import {
 } from '../notebook/index.js';
 import {
   assertNotSavingImage,
+  describeTirStatus,
   explainWriteError,
   instanceError,
   listInstancePlans,
@@ -543,7 +544,7 @@ export class TirInstanceService {
     if (status !== 'succeeded') {
       throw instanceError(
         'TIR_INSTANCE_SAVED_IMAGE_NOT_READY',
-        `Saved image ${sid} is ${status}; restore it once it has succeeded.`,
+        `Saved image ${sid} ${describeTirStatus(status)}; restore it once it has succeeded.`,
         `Check \`${formatTirCommand(`instance saved-image list ${context.ref.id}`)}\`.`
       );
     }
@@ -664,7 +665,7 @@ export class TirInstanceService {
     if (result.failed) {
       throw instanceError(
         'TIR_INSTANCE_FAILED',
-        `Instance ${id} is ${result.value.status}.`,
+        `Instance ${id} ${describeTirStatus(result.value.status)}.`,
         `See why with \`${formatTirCommand(`instance event list ${id}`)}\`, and check \`${formatTirCommand(`instance get ${id}`)}\`.`
       );
     }

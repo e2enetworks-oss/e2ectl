@@ -196,8 +196,8 @@ function toImageSource(
 
 export interface ResolvedImage {
   request: TirNotebookImageRequest;
-  // Whether the image's app needs SSH; undefined when TIR does not say
-  // (registry and public images).
+  // Whether the image's app needs SSH; undefined only when TIR does not
+  // report it.
   sshRequired: boolean | undefined;
 }
 
@@ -456,6 +456,25 @@ export function instanceError(
     exitCode: EXIT_CODES.general,
     suggestion
   });
+}
+
+// A status as a sentence: the raw API value is not English ("not_found"),
+// and "terminating" reads as stopping.
+export function describeTirStatus(status: string): string {
+  switch (status) {
+    case 'not_found':
+      return 'is missing';
+    case 'error':
+    case 'failed':
+      return 'has failed';
+    case 'building':
+    case 'pushing':
+      return 'is still being saved';
+    case 'terminating':
+      return 'is stopping';
+    default:
+      return `is ${status.replace(/_/g, ' ')}`;
+  }
 }
 
 export function assertNotSavingImage(

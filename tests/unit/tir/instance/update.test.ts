@@ -244,7 +244,37 @@ describe('tir instance update', () => {
       { json: false }
     );
     expect(harness.confirm).toHaveBeenCalledWith(
-      'Instance 4821 is terminating; converting it also starts it. This charges 52000 INR for 30 days now and is not refunded. Continue?'
+      'Instance 4821 is stopping; converting it also starts it. This charges 52000 INR for 30 days now and is not refunded. Continue?'
+    );
+    expect(harness.stderr.buffer).toContain('Instance 4821: ready');
+  });
+
+  it('says a failed instance starts on convert, and waits for it', async () => {
+    const harness = await createHarness({
+      interactive: true,
+      notebooks: {
+        getNotebook: readsOf(
+          { status: 'error' },
+          { status: 'waiting' },
+          { status: 'ready' }
+        )
+      }
+    });
+
+    await harness.run(
+      [
+        'update',
+        '4821',
+        '--billing-type',
+        'committed',
+        '--committed-plan-id',
+        '2699',
+        '--wait'
+      ],
+      { json: false }
+    );
+    expect(harness.confirm).toHaveBeenCalledWith(
+      'Instance 4821 has failed; converting it also starts it. This charges 52000 INR for 30 days now and is not refunded. Continue?'
     );
     expect(harness.stderr.buffer).toContain('Instance 4821: ready');
   });
