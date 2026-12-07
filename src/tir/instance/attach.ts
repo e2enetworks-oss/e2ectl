@@ -831,6 +831,19 @@ function readMounts(
   return mounts;
 }
 
+// One mount prints its path; several print id and path pairs.
+function mountField(
+  mounts: TirMount[]
+): { mount_path: string } | { mounts: { id: number; path: string }[] } {
+  const [first] = mounts;
+  if (mounts.length === 1 && first !== undefined) {
+    return { mount_path: first.path };
+  }
+  return {
+    mounts: mounts.map((mount) => ({ id: mount.id, path: mount.path }))
+  };
+}
+
 async function assertPathsFree(
   context: AttachContext,
   mounts: TirMount[]
@@ -936,12 +949,11 @@ async function mountSfsMounts(
   }
   return {
     action: 'sfs-attach',
+    cancelled: false,
     done_ids: done,
     instance_id: id,
     sfs_ids: ids,
-    ...(mounts.length === 1 && mounts[0] !== undefined
-      ? { mount_path: mounts[0].path }
-      : {}),
+    ...mountField(mounts),
     ...(running ? { warnings: [RESTART_WARNING] } : {})
   };
 }
@@ -982,13 +994,12 @@ async function mountPfsMounts(
   }
   return {
     action: 'pfs-attach',
+    cancelled: false,
     done_ids: done,
     instance_id: id,
     pfs_ids: ids,
-    ...(mounts.length === 1 && mounts[0] !== undefined
-      ? { mount_path: mounts[0].path }
-      : {}),
-    ...(readOnly ? { read_only: true } : {}),
+    ...mountField(mounts),
+    read_only: readOnly,
     ...(running ? { warnings: [RESTART_WARNING] } : {})
   };
 }
