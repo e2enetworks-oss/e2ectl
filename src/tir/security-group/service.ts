@@ -310,10 +310,18 @@ function parseRule(value: unknown, number: number): TirSecurityGroupRuleInput {
   if (ruleType === 'inbound' && protocolType === 'AllTraffic') {
     throw fail('an inbound rule cannot allow AllTraffic.');
   }
+  // SSH may leave ports out (the API sets 22); AllTraffic has none.
+  const ports = parsePorts(rule.ports, fail);
+  if (
+    (protocolType === 'CustomTCP' || protocolType === 'CustomUDP') &&
+    (ports.ports ?? []).length === 0
+  ) {
+    throw fail('ports needs at least one port: 22, 80, 443 or 1024-65535.');
+  }
 
   return {
     ...parseNetwork(rule, fail),
-    ...parsePorts(rule.ports, fail),
+    ...ports,
     ...parseDescription(rule.description, fail),
     protocol_type: protocolType,
     rule_type: ruleType

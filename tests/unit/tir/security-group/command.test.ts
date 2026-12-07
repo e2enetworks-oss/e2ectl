@@ -326,6 +326,49 @@ describe('security group rules file', () => {
     ).toThrow(expect.objectContaining({ exitCode: 2, message }) as Error);
   });
 
+  it.each(
+    ['inbound', 'outbound'].flatMap((ruleType) =>
+      ['CustomTCP', 'CustomUDP'].flatMap((protocolType) => [
+        { protocol_type: protocolType, rule_type: ruleType },
+        { ports: [], protocol_type: protocolType, rule_type: ruleType }
+      ])
+    )
+  )('refuses %j with no ports', (rule) => {
+    expect(() =>
+      parseRulesFile(
+        JSON.stringify([
+          { protocol_type: 'SSH', rule_type: 'inbound' },
+          { protocol_type: 'AllTraffic', rule_type: 'outbound' },
+          rule
+        ])
+      )
+    ).toThrow(
+      expect.objectContaining({
+        exitCode: 2,
+        message:
+          'Rule 3: ports needs at least one port: 22, 80, 443 or 1024-65535.'
+      }) as Error
+    );
+  });
+
+  it('lets an SSH rule leave its ports out', () => {
+    expect(
+      parseRulesFile(
+        JSON.stringify([
+          { protocol_type: 'SSH', rule_type: 'inbound' },
+          { protocol_type: 'AllTraffic', rule_type: 'outbound' }
+        ])
+      )
+    ).toEqual([
+      { network_type: 'any', protocol_type: 'SSH', rule_type: 'inbound' },
+      {
+        network_type: 'any',
+        protocol_type: 'AllTraffic',
+        rule_type: 'outbound'
+      }
+    ]);
+  });
+
   it('needs one inbound and one outbound rule, in a JSON array', () => {
     expect(() =>
       parseRulesFile(

@@ -18,7 +18,7 @@ interface GlobalOptions {
 }
 
 const RULES_FILE_HELP =
-  'JSON array of rules, or - to read it from stdin. Each rule: rule_type (inbound|outbound), protocol_type (SSH|CustomTCP|CustomUDP|AllTraffic, not AllTraffic inbound), ports (22, 80, 443 or 1024-65535), network_type (any|manual), cidr_ip (for manual), description. At least one inbound and one outbound rule.';
+  'JSON array of rules, or - to read it from stdin. Each rule: rule_type (inbound|outbound), protocol_type (SSH|CustomTCP|CustomUDP|AllTraffic, not AllTraffic inbound), ports (22, 80, 443 or 1024-65535; at least one for CustomTCP and CustomUDP), network_type (any|manual), cidr_ip (for manual), description. At least one inbound and one outbound rule.';
 
 export function buildTirSecurityGroupCommand(runtime: CliRuntime): Command {
   const service = new TirSecurityGroupService({
