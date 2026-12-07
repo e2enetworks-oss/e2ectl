@@ -1151,6 +1151,48 @@ describe('renderLoadBalancerResult', () => {
         }
       });
     });
+    it('keeps every get JSON key as null when the API leaves a field out', () => {
+      const item = {
+        id: 21,
+        appliance_name: 'old-alb',
+        status: 'RUNNING',
+        context: [
+          {
+            vpc_list: [{ vpc_name: 'my-vpc', network_id: 1 }],
+            backends: [
+              {
+                name: 'web',
+                balance: 'roundrobin',
+                backend_ssl: false,
+                http_check: false,
+                servers: [{ backend_name: 'web1' }]
+              }
+            ],
+            tcp_backend: [{ backend_name: 'tcp', servers: [] }]
+          }
+        ]
+      } as unknown as LoadBalancerDetails;
+      const parsed = JSON.parse(
+        renderLoadBalancerResult({ action: 'get', item }, true)
+      ) as {
+        item: { backend_groups: unknown[]; vpcs: unknown[] };
+      };
+
+      expect(parsed.item.vpcs).toEqual([
+        expect.objectContaining({ ipv4_cidr: null, vpc_name: 'my-vpc' })
+      ]);
+      expect(parsed.item.backend_groups).toEqual([
+        expect.objectContaining({
+          check_url: null,
+          domain_name: null,
+          name: 'web',
+          servers: [
+            { backend_ip: null, backend_name: 'web1', backend_port: null }
+          ]
+        }),
+        expect.objectContaining({ balance: null, name: 'tcp', port: null })
+      ]);
+    });
   });
 
   describe('update', () => {
