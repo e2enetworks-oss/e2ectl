@@ -59,8 +59,8 @@ export function nameTakenError(name: string, cause?: AppError): CliError {
     `A container or VM named ${name} already exists in this project.`,
     {
       cause,
-      code: cause === undefined ? 'USAGE' : 'API_REQUEST_FAILED',
-      exitCode: cause === undefined ? EXIT_CODES.usage : EXIT_CODES.general,
+      code: 'TIR_INSTANCE_NAME_TAKEN',
+      exitCode: EXIT_CODES.general,
       suggestion: 'Pick another --name.'
     }
   );

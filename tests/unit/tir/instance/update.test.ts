@@ -62,8 +62,9 @@ describe('tir instance update', () => {
     await expect(
       harness.run(['update', '4821', '--name', 'vm-a'])
     ).rejects.toMatchObject({
-      exitCode: 2,
-      message: 'A container or VM named vm-a already exists in this project.'
+      code: 'TIR_INSTANCE_NAME_TAKEN',
+      exitCode: 1,
+      message: 'A container or VM named vm-a already exists in this location.'
     });
     expect(
       await harness.run(['update', '4821', '--name', 'train-1'])
