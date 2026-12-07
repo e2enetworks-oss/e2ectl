@@ -524,7 +524,7 @@ function buildFallbackApiError(
       : [`Response preview: ${preview}`])
   ].map(hide);
 
-  const apiErrors = extractApiErrors(payload);
+  const apiErrors = hideSecretsIn(extractApiErrors(payload), input.secrets);
 
   return new AppError(`${input.apiName} API request failed: ${message}`, {
     ...(apiErrors === undefined ? {} : { apiErrors }),
@@ -685,6 +685,29 @@ function hideSecrets(text: string, secrets: string[]): string {
       (masked, secret) => masked.split(secret).join(maskSecret(secret)),
       text
     );
+}
+
+// hideSecrets on every string inside an errors value, so services that read
+// AppError.apiErrors never see the key or token either.
+function hideSecretsIn(value: unknown, secrets: string[]): unknown {
+  if (typeof value === 'string') {
+    return hideSecrets(value, secrets);
+  }
+
+  if (Array.isArray(value)) {
+    return value.map((item: unknown) => hideSecretsIn(item, secrets));
+  }
+
+  if (isRecord(value)) {
+    return Object.fromEntries(
+      Object.entries(value).map(([key, inner]) => [
+        key,
+        hideSecretsIn(inner, secrets)
+      ])
+    );
+  }
+
+  return value;
 }
 
 function chooseFailureSuggestion(

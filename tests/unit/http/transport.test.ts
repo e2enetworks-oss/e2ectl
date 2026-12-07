@@ -1236,6 +1236,31 @@ describe('HttpTransport', () => {
       expect(error.code).toBe('API_REQUEST_FAILED');
     });
 
+    it('hides the key and token inside the errors it hands on', async () => {
+      const error = await failure(
+        failingTransport(
+          {
+            code: 400,
+            data: {},
+            errors: {
+              token: ['auth-token is invalid'],
+              rows: [{ key: 'api-key' }]
+            },
+            message: 'Bad Request'
+          },
+          400,
+          'Bad Request'
+        )
+      );
+
+      expect(error.apiErrors).toEqual({
+        rows: [{ key: '****-key' }],
+        token: ['****oken is invalid']
+      });
+      expect(JSON.stringify(error)).not.toMatch(/auth-token|api-key/);
+      expect(error.message).not.toMatch(/auth-token|api-key/);
+    });
+
     it('keeps a reason phrase when errors has no text', async () => {
       const error = await failure(
         failingTransport(

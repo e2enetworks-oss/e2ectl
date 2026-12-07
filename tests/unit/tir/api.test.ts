@@ -147,6 +147,19 @@ describe('TIR error mapping', () => {
     expect(error.suggestion).toContain('Check the TIR account and project');
   });
 
+  it('hides the key in the API text it repeats', async () => {
+    const error = await tirFailure(
+      forbidden('Exceeded free resource limit of 1 for key api-key')
+    );
+
+    expect(error.code).toBe('TIR_FREE_LIMIT');
+    expect(error.message).toContain('****-key');
+    expect(error.message).not.toContain('api-key');
+    expect(error.apiErrors).toBe(
+      'Exceeded free resource limit of 1 for key ****-key'
+    );
+  });
+
   it('names no project in the role message when the call had none', async () => {
     const transport = createTirTransport(
       { api_key: 'api-key', auth_token: 'auth-token' },
