@@ -239,7 +239,7 @@ function unknownCommandError(
       ...movedSubcommand,
       ...laterWords
     ]);
-    const typedPath = [group.name(), word, ...laterWords].join(' ');
+    const typedPath = `${group.name()} ${word}`;
     suggestion = `${typedPath} is now "${commandPath}". Run ${groupPath} --help to see the commands.`;
   } else if (closest !== undefined) {
     suggestion = `Did you mean "${groupPath} ${closest}"? Run ${groupPath} --help to see the commands.`;
