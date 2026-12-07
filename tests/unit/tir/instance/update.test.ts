@@ -72,6 +72,26 @@ describe('tir instance update', () => {
   });
 
   it.each([
+    ['--name', 'new-name'],
+    ['--add-on', 'gradio']
+  ])(
+    'refuses %s while the instance is saving an image, with no write',
+    async (flag, value) => {
+      const harness = await createHarness({
+        notebooks: { getNotebook: readsOf({ status: 'Saving Image' }) }
+      });
+
+      await expect(
+        harness.run(['update', '4821', flag, value])
+      ).rejects.toMatchObject({
+        code: 'TIR_INSTANCE_SAVING_IMAGE',
+        exitCode: 1
+      });
+      expect(harness.notebooks.runAction).not.toHaveBeenCalled();
+    }
+  );
+
+  it.each([
     [['--add-on', 'none'], []],
     [
       ['--add-on', 'tensorboard', '--add-on', 'gradio'],

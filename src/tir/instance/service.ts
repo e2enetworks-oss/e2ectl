@@ -295,6 +295,7 @@ export class TirInstanceService {
     if (isAlready(toTirStatus(context.raw.status))) {
       return unchanged('start', context.raw);
     }
+    assertNotSavingImage(context.raw, context.ref.id);
     assertHourly(context.raw, context.ref.id);
     return await this.runStateAction(context, 'start', isAlready, timeoutMs);
   }
@@ -312,6 +313,7 @@ export class TirInstanceService {
     if (isAlready(toTirStatus(context.raw.status))) {
       return { ...unchanged('stop', context.raw), cancelled: false };
     }
+    assertNotSavingImage(context.raw, context.ref.id);
     assertHourly(context.raw, context.ref.id);
 
     // Only a stop that loses data asks: local NVMe is erased.
@@ -344,6 +346,7 @@ export class TirInstanceService {
         `Start it with \`${formatTirCommand(`instance start ${context.ref.id}`)}\`.`
       );
     }
+    assertNotSavingImage(context.raw, context.ref.id);
     return await this.runStateAction(
       context,
       'restart',
