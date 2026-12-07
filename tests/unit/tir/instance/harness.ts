@@ -222,8 +222,8 @@ export async function createHarness(
       ),
       listImageApps: vi.fn(() =>
         Promise.resolve([
-          { id: 3, name: 'jupyter_labs' },
-          { id: 4, name: 'base_os' }
+          { id: 3, is_ssh_required: false, name: 'jupyter_labs' },
+          { id: 4, is_ssh_required: true, name: 'base_os' }
         ])
       )
     },

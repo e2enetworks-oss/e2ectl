@@ -250,9 +250,7 @@ export async function changeImage(
     image: task.runtime.createTirImageClient(task.credentials),
     registry: task.runtime.createTirRegistryClient(task.credentials)
   });
-  if (source.type === 'pre-built') {
-    await assertImageFitsPlan(task, source.versionId, resolved.sshRequired);
-  }
+  await assertImageFitsPlan(task, source, resolved.sshRequired);
 
   const running = toTirStatus(task.raw.status) === 'ready';
   if (
@@ -285,23 +283,30 @@ export async function changeImage(
 
 async function assertImageFitsPlan(
   task: InstanceTask,
-  versionId: number,
+  source: ImageSource,
   sshRequired: boolean | undefined
 ): Promise<void> {
-  const plans = await listInstancePlans(
-    task.runtime.createTirPlanClient(task.credentials),
-    versionId
-  );
-  const priceId = task.raw.sku_details?.plan?.sku_item_price_id;
-  if (priceId === undefined || findPlanOfPrice(plans, priceId) === undefined) {
-    throw usageError(
-      `Image version ${versionId} does not run on this instance's plan.`,
-      `Change the plan first with \`${formatTirCommand(`instance upgrade ${task.ref.id} --plan-id <planId>`)}\`.`
+  if (source.type === 'pre-built') {
+    const plans = await listInstancePlans(
+      task.runtime.createTirPlanClient(task.credentials),
+      source.versionId
     );
+    const priceId = task.raw.sku_details?.plan?.sku_item_price_id;
+    if (
+      priceId === undefined ||
+      findPlanOfPrice(plans, priceId) === undefined
+    ) {
+      throw usageError(
+        `Image version ${source.versionId} does not run on this instance's plan.`,
+        `Change the plan first with \`${formatTirCommand(`instance upgrade ${task.ref.id} --plan-id <planId>`)}\`.`
+      );
+    }
   }
   if (sshRequired === true && task.raw.is_ssh_enabled !== true) {
     throw usageError(
-      `Image version ${versionId} needs SSH, and SSH is off on instance ${task.ref.id}.`,
+      source.type === 'pre-built'
+        ? `Image version ${source.versionId} needs SSH, and SSH is off on instance ${task.ref.id}.`
+        : `This image needs SSH, and SSH is off on instance ${task.ref.id}.`,
       'Add an SSH key to the instance first, or pick an image that runs JupyterLab.'
     );
   }

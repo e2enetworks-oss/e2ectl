@@ -112,7 +112,7 @@ describe('tir instance create', () => {
     });
   });
 
-  it('sends a public image without an app and warns about no SSH key', async () => {
+  it('sends a public image without an app rather than a pre-built id', async () => {
     const harness = await createHarness();
 
     const result = await harness.run([
@@ -122,7 +122,9 @@ describe('tir instance create', () => {
       '--plan-id',
       '1565',
       '--public-image',
-      'ubuntu:24.04'
+      'ubuntu:24.04',
+      '--ssh-key-id',
+      '77'
     ]);
 
     const body = harness.notebooks.createNotebook.mock.calls[0]?.[0] as Record<
@@ -136,9 +138,30 @@ describe('tir instance create', () => {
     expect(body).not.toHaveProperty('app_id');
     expect(result).toMatchObject({
       warnings: [
-        'Without --ssh-key-id you can reach this instance only through its app URL.'
+        "Using security group 11442 (default-ssh), the project's SSH group."
       ]
     });
+  });
+
+  it('needs a key for a public image, which runs the base OS app', async () => {
+    const harness = await createHarness();
+
+    await expect(
+      harness.run([
+        'create',
+        '--name',
+        'pub-1',
+        '--plan-id',
+        '1565',
+        '--public-image',
+        'ubuntu:24.04'
+      ])
+    ).rejects.toMatchObject({
+      exitCode: 2,
+      message: 'This image needs SSH. Pass --ssh-key-id <id>.',
+      suggestion: expect.stringContaining('tir ssh-key create') as string
+    });
+    expect(harness.notebooks.createNotebook).not.toHaveBeenCalled();
   });
 
   it.each([
