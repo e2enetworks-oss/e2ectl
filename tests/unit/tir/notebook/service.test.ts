@@ -280,3 +280,73 @@ describe('tirNotebookStatusLabel', () => {
     expect(tirNotebookStatusLabel(status)).toBe(label);
   });
 });
+
+describe('toTirNotebookItem optional fields', () => {
+  it('fills every missing field with a safe default', () => {
+    expect(toTirNotebookItem({ id: 1, name: 'bare', status: 'ready' })).toEqual(
+      {
+        actions_locked: false,
+        add_ons: [],
+        app_url: null,
+        committed: null,
+        created_at: null,
+        disk_free_gb: null,
+        disk_size_gb: null,
+        id: 1,
+        image: {
+          app: null,
+          name: null,
+          registry_id: null,
+          type: null,
+          url: null,
+          version: null,
+          version_id: null
+        },
+        internet_blocked: false,
+        local_storage_gb: 0,
+        location: null,
+        name: 'bare',
+        plan: {
+          billing_type: null,
+          gpu: null,
+          memory_gb: null,
+          name: null,
+          plan_id: null,
+          series: null,
+          spot: false,
+          vcpu: null
+        },
+        public_ip: null,
+        reserved_ips: [],
+        ssh: { command: null, enabled: false, host: null, user: 'root' },
+        ssh_keys: [],
+        startup_scripts: [],
+        status: 'ready',
+        updated_at: null,
+        vpc_ips: []
+      }
+    );
+  });
+
+  it('drops a committed block on an hourly plan', () => {
+    const item = toTirNotebookItem({
+      ...NOTEBOOK,
+      committed_info: {},
+      sku_details: {
+        ...NOTEBOOK.sku_details,
+        plan: { sku_item_price_id: 1565, sku_type: 'hourly' }
+      }
+    });
+
+    expect(item.committed).toBeNull();
+  });
+});
+
+describe('readCompute unexpected failures', () => {
+  it('rethrows a non-404 read failure unchanged', async () => {
+    const boom = new Error('network down');
+    const client = clientReturning(() => Promise.reject(boom));
+
+    await expect(readCompute(client, REF)).rejects.toBe(boom);
+  });
+});

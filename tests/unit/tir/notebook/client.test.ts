@@ -213,3 +213,24 @@ it('calls each attach/detach child route', async () => {
     method: 'PUT'
   });
 });
+
+it('handles a null events payload and both log query bounds', async () => {
+  const { calls, transport } = createStubTransport(null);
+  const client = new TirNotebookApiClient(transport);
+
+  expect(await client.getEvents(4821)).toEqual([]);
+  await client.getLogs(4821, {});
+  await client.getLogs(4821, { seconds: 30 });
+
+  expect(calls.map((call) => [call.path, call.options])).toEqual([
+    ['/notebooks/4821/events/', undefined],
+    [
+      '/notebooks/4821/logs/',
+      { query: { last_n_lines: undefined, last_n_seconds: undefined } }
+    ],
+    [
+      '/notebooks/4821/logs/',
+      { query: { last_n_lines: undefined, last_n_seconds: '30' } }
+    ]
+  ]);
+});
