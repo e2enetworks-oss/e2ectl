@@ -1,7 +1,6 @@
 import { AppError, EXIT_CODES } from '../../../src/core/errors.js';
 import {
   parseWaitTimeout,
-  pollOptionsFor,
   pollUntilFound,
   sleep,
   waitForStatus
@@ -68,7 +67,7 @@ describe('sleep', () => {
 });
 
 describe('waitForStatus', () => {
-  const poll = { attempts: 10, intervalMs: 1 };
+  const poll = { intervalMs: 1, timeoutMs: 1000 };
   const retryable = new AppError('TIR API request timed out.', {
     code: 'API_TIMEOUT',
     exitCode: EXIT_CODES.network
@@ -166,10 +165,69 @@ describe('waitForStatus', () => {
     expect(read).toHaveBeenCalledTimes(2);
   });
 
-  it('returns undefined when the attempts run out', async () => {
+  it('returns undefined when the timeout passes', async () => {
     await expect(
-      waitOn(reads(), undefined, { attempts: 3, intervalMs: 1 })
+      waitOn(reads(), undefined, { intervalMs: 1, timeoutMs: 3 })
     ).resolves.toBeUndefined();
+  });
+
+  describe('against the clock', () => {
+    beforeEach(() => {
+      vi.useFakeTimers();
+    });
+
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it('stops at the deadline when each read is slow, not after a count of reads', async () => {
+      const read = vi.fn(async () => {
+        await sleep(2000);
+        return { status: 'waiting' };
+      });
+      const done = vi.fn();
+      void waitOn(read, undefined, {
+        intervalMs: 1000,
+        timeoutMs: 10_000
+      }).then(done);
+
+      // Reads end at 2s, 5s, 8s and 11s; the deadline passed during the last.
+      await vi.advanceTimersByTimeAsync(11_000);
+      expect(done).toHaveBeenCalledWith(undefined);
+      expect(read).toHaveBeenCalledTimes(4);
+    });
+
+    it('waits the whole timeout when it is shorter than the interval', async () => {
+      const read = vi.fn(reads());
+      const done = vi.fn();
+      void waitOn(read, undefined, {
+        intervalMs: 10_000,
+        timeoutMs: 3000
+      }).then(done);
+
+      await vi.advanceTimersByTimeAsync(2999);
+      expect(done).not.toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(1);
+      expect(done).toHaveBeenCalledWith(undefined);
+      expect(read).toHaveBeenCalledTimes(2);
+    });
+
+    it('throws the last read error when the deadline passes while reads fail', async () => {
+      const failures = [1, 2, 3].map(
+        (round) =>
+          new AppError(`Read ${round} timed out.`, {
+            code: 'API_TIMEOUT',
+            exitCode: EXIT_CODES.network
+          })
+      );
+      const pending = waitOn(reads(...failures), undefined, {
+        intervalMs: 1000,
+        timeoutMs: 2000
+      }).catch((caught: unknown) => caught);
+
+      await vi.advanceTimersByTimeAsync(2000);
+      await expect(pending).resolves.toBe(failures[2]);
+    });
   });
 });
 
@@ -196,17 +254,4 @@ describe('parseWaitTimeout', () => {
       );
     }
   );
-});
-
-describe('pollOptionsFor', () => {
-  it('reads once at the start and once per interval', () => {
-    expect(pollOptionsFor(20 * 60_000, 10_000)).toEqual({
-      attempts: 121,
-      intervalMs: 10_000
-    });
-    expect(pollOptionsFor(5_000, 10_000)).toEqual({
-      attempts: 1,
-      intervalMs: 10_000
-    });
-  });
 });

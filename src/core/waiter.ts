@@ -42,7 +42,8 @@ export interface WaitForStatusOptions<TValue> {
   isFailed(value: TValue): boolean;
   // Names the resource in progress lines, for example "Instance 4821".
   label: string;
-  poll: PollOptions;
+  // Read every intervalMs until timeoutMs has passed since the start.
+  poll: { intervalMs: number; timeoutMs: number };
   progress?: (line: string) => void;
   // One read of the resource: a get by id, or a list where there is none.
   read(): Promise<TValue>;
@@ -59,47 +60,67 @@ export interface WaitForStatusResult<TValue> {
 const MAX_FAILED_READS = 3;
 
 // Reads until isDone or isFailed is true. Returns the last value with
-// failed set accordingly, or undefined when the attempts run out: the
-// caller says the resource still exists.
+// failed set accordingly, or undefined when the timeout passes: the caller
+// says the resource still exists. The timeout is a deadline, however long
+// each read takes. If it passes while reads are failing, the last read
+// error is thrown instead, since the CLI could not see the resource.
 export async function waitForStatus<TValue>(
   options: WaitForStatusOptions<TValue>
 ): Promise<WaitForStatusResult<TValue> | undefined> {
+  const { intervalMs, timeoutMs } = options.poll;
+  const deadline = Date.now() + timeoutMs;
   let lastStatus: string | undefined;
   let failedReads = 0;
+  let lastReadError: AppError | undefined;
 
-  return await pollUntilFound(async () => {
-    let value: TValue;
+  for (;;) {
+    let read: { value: TValue } | undefined;
     try {
-      value = await options.read();
+      read = { value: await options.read() };
+      failedReads = 0;
     } catch (error: unknown) {
       failedReads += 1;
       if (
-        error instanceof AppError &&
-        error.exitCode === EXIT_CODES.network &&
-        failedReads <= MAX_FAILED_READS
+        !(error instanceof AppError) ||
+        error.exitCode !== EXIT_CODES.network ||
+        failedReads > MAX_FAILED_READS
       ) {
-        options.progress?.(
-          `${options.label}: check failed (${error.message}), trying again\n`
-        );
-        return undefined;
+        throw error;
       }
 
-      throw error;
+      lastReadError = error;
+      options.progress?.(
+        `${options.label}: check failed (${error.message}), trying again\n`
+      );
     }
 
-    failedReads = 0;
-    const status = options.describe(value);
-    if (status !== lastStatus) {
-      lastStatus = status;
-      options.progress?.(`${options.label}: ${status}\n`);
+    if (read !== undefined) {
+      const status = options.describe(read.value);
+      if (status !== lastStatus) {
+        lastStatus = status;
+        options.progress?.(`${options.label}: ${status}\n`);
+      }
+
+      if (options.isFailed(read.value)) {
+        return { failed: true, value: read.value };
+      }
+
+      if (options.isDone(read.value)) {
+        return { failed: false, value: read.value };
+      }
     }
 
-    if (options.isFailed(value)) {
-      return { failed: true, value };
+    const remainingMs = deadline - Date.now();
+    if (remainingMs <= 0) {
+      if (failedReads > 0 && lastReadError !== undefined) {
+        throw lastReadError;
+      }
+
+      return undefined;
     }
 
-    return options.isDone(value) ? { failed: false, value } : undefined;
-  }, options.poll);
+    await sleep(Math.min(intervalMs, remainingMs));
+  }
 }
 
 const DURATION_PATTERN = /^(?:(\d+)h)?(?:(\d+)m)?(?:(\d+)s)?$/;
@@ -123,16 +144,4 @@ export function parseWaitTimeout(value: string): number {
   }
 
   return milliseconds;
-}
-
-// Poll options that read every intervalMs for timeoutMs: one read at the
-// start and one per interval after it.
-export function pollOptionsFor(
-  timeoutMs: number,
-  intervalMs: number
-): PollOptions {
-  return {
-    attempts: Math.floor(timeoutMs / intervalMs) + 1,
-    intervalMs
-  };
 }
