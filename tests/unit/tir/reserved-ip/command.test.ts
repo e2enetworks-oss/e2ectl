@@ -58,6 +58,14 @@ function fakeClient(overrides: Partial<TirReservedIpClient> = {}): FakeClient {
     createReservedIp: vi.fn(() => Promise.resolve(FREE)),
     deleteReservedIp: vi.fn(() => Promise.resolve()),
     listReservedIps: vi.fn(() => Promise.resolve(LIST)),
+    reserveNotebookIp: vi.fn(() =>
+      Promise.resolve({
+        ...HELD,
+        service_id: 5513,
+        service_name: 'train-1',
+        service_type: 'notebook'
+      })
+    ),
     reserveTrainingClusterIp: vi.fn(() =>
       Promise.resolve({
         ...HELD,
@@ -196,6 +204,7 @@ describe('tir reserved-ip create', () => {
     expect(
       await new TirReservedIpService({
         confirm: () => Promise.resolve(false),
+        createTirNotebookClient: () => ({}) as never,
         createTirReservedIpClient: () => client,
         isInteractive: true,
         store
@@ -481,5 +490,100 @@ describe('tir reserved-ip reserve', () => {
         /reserved-ip list.*reserved-ip delete.*console/
       )
     });
+  });
+});
+
+describe('tir reserved-ip reserve', () => {
+  const NOTEBOOK = {
+    id: 5513,
+    kind: 'container',
+    name: 'train-1',
+    status: 'ready'
+  };
+
+  function notebookClient() {
+    return { getNotebook: vi.fn(() => Promise.resolve(NOTEBOOK)) };
+  }
+
+  it('keeps an instance public IP and names instance_id', async () => {
+    const client = fakeClient();
+    const notebooks = notebookClient();
+
+    const output = await run(
+      client,
+      [
+        '--json',
+        'tir',
+        'reserved-ip',
+        'reserve',
+        '--instance-id',
+        '5513',
+        '--force'
+      ],
+      { createTirNotebookClient: () => notebooks as never }
+    );
+
+    expect(notebooks.getNotebook).toHaveBeenCalledWith(5513);
+    expect(client.reserveNotebookIp).toHaveBeenCalledWith(5513);
+    expect(JSON.parse(output)).toMatchObject({
+      action: 'reserve',
+      cancelled: false,
+      instance_id: 5513,
+      item: { id: 78, status: 'unavailable' }
+    });
+  });
+
+  it('keeps a VM public IP and names vm_id', async () => {
+    const client = fakeClient();
+    const notebooks = {
+      getNotebook: vi.fn(() => Promise.resolve({ ...NOTEBOOK, kind: 'vm' }))
+    };
+
+    const output = await run(
+      client,
+      ['--json', 'tir', 'reserved-ip', 'reserve', '--vm-id', '5513', '--force'],
+      { createTirNotebookClient: () => notebooks as never }
+    );
+
+    expect(JSON.parse(output)).toMatchObject({ vm_id: 5513 });
+    expect(JSON.parse(output)).not.toHaveProperty('instance_id');
+  });
+
+  it('needs exactly one resource flag', async () => {
+    const client = fakeClient();
+
+    await expect(
+      run(client, [
+        '--json',
+        'tir',
+        'reserved-ip',
+        'reserve',
+        '--instance-id',
+        '5513',
+        '--vm-id',
+        '5514',
+        '--force'
+      ])
+    ).rejects.toMatchObject({ code: 'USAGE' });
+    expect(client.reserveNotebookIp).not.toHaveBeenCalled();
+  });
+
+  it('asks about the monthly charge before reserving', async () => {
+    const client = fakeClient();
+    const confirm = vi.fn(() => Promise.resolve(false));
+
+    const output = await run(
+      client,
+      ['tir', 'reserved-ip', 'reserve', '--instance-id', '5513'],
+      {
+        confirm,
+        createTirNotebookClient: () => notebookClient() as never,
+        isInteractive: true
+      }
+    );
+
+    expect(confirm).toHaveBeenCalled();
+    expect(client.reserveNotebookIp).not.toHaveBeenCalled();
+    expect(output).toBe('Reservation cancelled.\n');
   });
 });
