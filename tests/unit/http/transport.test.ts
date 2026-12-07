@@ -1270,6 +1270,25 @@ describe('HttpTransport', () => {
       );
     });
 
+    it('calls the rows of any other list "Item"', async () => {
+      const error = await failure(
+        failingTransport(
+          {
+            code: 400,
+            data: {},
+            errors: { addresses: [{}, { ip: ['Invalid.'] }] },
+            message: 'Bad Request'
+          },
+          400,
+          'Bad Request'
+        )
+      );
+
+      expect(error.message).toBe(
+        'MyAccount API request failed: Item 2: ip: Invalid.'
+      );
+    });
+
     it('keeps a message that says more than a reason phrase', async () => {
       const error = await failure(
         failingTransport(

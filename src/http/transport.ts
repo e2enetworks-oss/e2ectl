@@ -699,10 +699,9 @@ function collectErrorTexts(
   );
 }
 
-// "rules" -> "Rule".
+// "rules" (security group rules) -> "Rule"; any other list -> "Item".
 function toRowName(field: string): string {
-  const singular = field.endsWith('s') ? field.slice(0, -1) : field;
-  return `${singular.charAt(0).toUpperCase()}${singular.slice(1)}`;
+  return field === 'rules' ? 'Rule' : 'Item';
 }
 
 function hideSecrets(text: string, secrets: string[]): string {
