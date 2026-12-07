@@ -872,7 +872,7 @@ async function assertDatasetsMountable(
     }
     if (
       dataset.storage_type === 'pvc' &&
-      dataset.pvc?.volume_mode === 'block'
+      dataset.pvc?.volume_mode?.toLowerCase() === 'block'
     ) {
       throw usageError(
         `${dataset.name} is a Block dataset: it can only be attached to a VM.`,
