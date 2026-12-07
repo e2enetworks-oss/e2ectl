@@ -570,13 +570,7 @@ export class TirInstanceService {
       };
     }
 
-    try {
-      await context.client.restoreSavedImage(context.ref.id, sid);
-    } catch (error: unknown) {
-      throw error instanceof AppError && error.httpStatus === 404
-        ? savedImageNotFound(context.ref.id, sid)
-        : error;
-    }
+    await context.client.restoreSavedImage(context.ref.id, sid);
     const waits = running && timeoutMs !== undefined;
     return {
       ...base,
