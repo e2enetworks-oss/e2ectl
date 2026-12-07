@@ -83,6 +83,10 @@ import {
   TirStartupScriptApiClient,
   type TirStartupScriptClient
 } from '../tir/startup-script/index.js';
+import {
+  TirTrainingClusterApiClient,
+  type TirTrainingClusterClient
+} from '../tir/training-cluster/index.js';
 
 export interface OutputWriter {
   write(chunk: string): void;
@@ -129,6 +133,9 @@ export interface CliRuntime {
   createTirStartupScriptClient(
     credentials: ResolvedTirCredentials
   ): TirStartupScriptClient;
+  createTirTrainingClusterClient(
+    credentials: ResolvedTirCredentials
+  ): TirTrainingClusterClient;
   credentialValidator: CredentialValidator;
   isInteractive: boolean;
   prompt(message: string): Promise<string>;
@@ -237,6 +244,10 @@ export function createRuntime(): CliRuntime {
       ),
     createTirStartupScriptClient: (credentials) =>
       new TirStartupScriptApiClient(
+        createTirTransport(credentials, tirApiClientOptions)
+      ),
+    createTirTrainingClusterClient: (credentials) =>
+      new TirTrainingClusterApiClient(
         createTirTransport(credentials, tirApiClientOptions)
       ),
     credentialValidator: new ApiCredentialValidator((credentials) =>

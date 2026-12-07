@@ -1,0 +1,138 @@
+import { TirReservedIpApiClient } from '../../../../src/tir/reserved-ip/index.js';
+import { TirTrainingClusterApiClient } from '../../../../src/tir/training-cluster/index.js';
+import { createStubTransport } from '../../../helpers/stub-transport.js';
+
+describe('TirTrainingClusterApiClient', () => {
+  it('calls the training routes with numbers as JSON numbers and no paging', async () => {
+    const { calls, transport } = createStubTransport({});
+    const client = new TirTrainingClusterApiClient(transport);
+
+    await client.listPlans();
+    await client.listImages();
+    await client.listClusters();
+    await client.getCluster(501);
+    await client.getUpgradePlans(501);
+    await client.getMonitoring(501);
+    await client.listJobs(501);
+    await client.listStorage(501, 'sfs', true);
+    await client.listStorage(501, 'dataset', false);
+    await client.getIndiaAiCounterpart(78);
+    await client.rebootNode(501, 'e2e_node_1002');
+    await client.deleteCluster(501);
+    await client.runAction(501, {
+      action: 'scale_cluster',
+      additional_nodes: 2
+    });
+
+    expect(calls).toEqual([
+      {
+        method: 'GET',
+        options: undefined,
+        path: '/distributed_jobs_v2/cluster/plans/'
+      },
+      {
+        method: 'GET',
+        options: { query: { job_type: 'Slurm' } },
+        path: '/distributed_jobs_v2/deployment_images/Slurm/'
+      },
+      {
+        method: 'GET',
+        options: undefined,
+        path: '/distributed_jobs_v2/cluster/'
+      },
+      {
+        method: 'GET',
+        options: undefined,
+        path: '/distributed_jobs_v2/cluster/501/'
+      },
+      {
+        method: 'GET',
+        options: undefined,
+        path: '/distributed_jobs_v2/cluster/501/upgrade-plans/'
+      },
+      {
+        method: 'GET',
+        options: { query: { sections: 'gpu_current_metrics,node_status' } },
+        path: '/distributed_jobs_v2/cluster/501/monitoring/'
+      },
+      {
+        method: 'GET',
+        options: undefined,
+        path: '/distributed_jobs_v2/cluster/501/slurm-jobs/'
+      },
+      {
+        method: 'GET',
+        options: { query: { search_filter: 'mounted' } },
+        path: '/distributed_jobs_v2/cluster/501/sfs/'
+      },
+      {
+        method: 'GET',
+        options: {},
+        path: '/distributed_jobs_v2/cluster/501/dataset/'
+      },
+      { method: 'GET', options: undefined, path: '/indiaai/e2e_sku/78/' },
+      {
+        method: 'POST',
+        options: { body: {} },
+        path: '/distributed_jobs_v2/cluster/501/nodes/e2e_node_1002/reboot/'
+      },
+      {
+        method: 'DELETE',
+        options: undefined,
+        path: '/distributed_jobs_v2/cluster/501/'
+      },
+      {
+        method: 'REQUEST',
+        options: {
+          body: { action: 'scale_cluster', additional_nodes: 2 },
+          method: 'PUT',
+          path: '/distributed_jobs_v2/cluster/501/'
+        }
+      }
+    ]);
+  });
+
+  it('reads the IndiaAI counterpart as null when there is none', async () => {
+    const empty = createStubTransport({});
+    expect(
+      await new TirTrainingClusterApiClient(
+        empty.transport
+      ).getIndiaAiCounterpart(78)
+    ).toBeNull();
+
+    const found = createStubTransport({ name: 'GPU', plans: [] });
+    expect(
+      await new TirTrainingClusterApiClient(
+        found.transport
+      ).getIndiaAiCounterpart(78)
+    ).toEqual({ name: 'GPU', plans: [] });
+  });
+
+  it('returns delete text only when data is a string', async () => {
+    const text = createStubTransport('Cluster deleted successfully');
+    expect(
+      await new TirTrainingClusterApiClient(text.transport).deleteCluster(501)
+    ).toBe('Cluster deleted successfully');
+    const other = createStubTransport({});
+    expect(
+      await new TirTrainingClusterApiClient(other.transport).deleteCluster(501)
+    ).toBe('');
+  });
+});
+
+describe('TirReservedIpApiClient reserve', () => {
+  it('keeps a training cluster address through the cluster action route', async () => {
+    const { calls, transport } = createStubTransport({ id: 9 });
+    await new TirReservedIpApiClient(transport).reserveTrainingClusterIp(501);
+    expect(calls).toEqual([
+      {
+        method: 'REQUEST',
+        options: {
+          body: { action: 'reserve_ip' },
+          method: 'PUT',
+          path: '/distributed_jobs_v2/cluster/501/'
+        }
+      }
+    ]);
+  });
+});

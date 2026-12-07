@@ -49,6 +49,7 @@ export function createTestRuntime(
     createTirSecurityGroupClient: unexpectedClient('TirSecurityGroup'),
     createTirReservedIpClient: unexpectedClient('TirReservedIp'),
     createTirStartupScriptClient: unexpectedClient('TirStartupScript'),
+    createTirTrainingClusterClient: unexpectedClient('TirTrainingCluster'),
     credentialValidator: { validate: vi.fn() },
     isInteractive: false,
     prompt: vi.fn(() => Promise.resolve('')),

@@ -1,0 +1,497 @@
+import { Command, Option } from 'commander';
+
+import { addTirContextOptions } from '../../app/context-options.js';
+import type { CliRuntime } from '../../app/runtime.js';
+import { formatTirCommand } from '../api.js';
+import { noChangeNote, renderTirTrainingClusterResult } from './formatter.js';
+import {
+  POST_COMMIT_BEHAVIORS,
+  RESTART_SCOPES,
+  TirTrainingClusterService,
+  TRAINING_CLUSTER_DEFAULT_WAIT_TIMEOUT
+} from './service.js';
+import type {
+  TirTrainingClusterCommandResult,
+  TirTrainingClusterStorageType
+} from './types.js';
+
+interface GlobalOptions {
+  json?: boolean;
+}
+
+const WAIT_TIMEOUT_HELP = 'How long --wait waits, like 30s, 10m or 1h30m.';
+const FORCE_HELP = 'Skip the confirmation prompt.';
+
+function collect(value: string, previous: string[] = []): string[] {
+  return [...previous, value];
+}
+
+export function buildTirTrainingClusterCommand(runtime: CliRuntime): Command {
+  const service = new TirTrainingClusterService({
+    confirm: (message) => runtime.confirm(message),
+    createTirDatasetClient: (credentials) =>
+      runtime.createTirDatasetClient(credentials),
+    createTirPfsClient: (credentials) =>
+      runtime.createTirPfsClient(credentials),
+    createTirSecurityGroupClient: (credentials) =>
+      runtime.createTirSecurityGroupClient(credentials),
+    createTirSfsClient: (credentials) =>
+      runtime.createTirSfsClient(credentials),
+    createTirSshKeyClient: (credentials) =>
+      runtime.createTirSshKeyClient(credentials),
+    createTirTrainingClusterClient: (credentials) =>
+      runtime.createTirTrainingClusterClient(credentials),
+    // Read when a command runs: --json and --no-input turn prompts off.
+    get isInteractive() {
+      return runtime.isInteractive;
+    },
+    progress: (line) => {
+      runtime.stderr.write(line);
+    },
+    store: runtime.store
+  });
+  const command = new Command('training-cluster').description(
+    'Manage TIR training clusters: GPU nodes with a managed Slurm scheduler. You SSH to the login node as root and submit jobs with sbatch.'
+  );
+  const write = (
+    result: TirTrainingClusterCommandResult,
+    commandInstance: Command
+  ) => {
+    const json = commandInstance.optsWithGlobals<GlobalOptions>().json ?? false;
+    const note = noChangeNote(result);
+    if (note !== undefined) {
+      runtime.stderr.write(`${note}\n`);
+    }
+    // --json carries warnings in the document; people read them here.
+    if (!json && 'warnings' in result) {
+      for (const warning of result.warnings ?? []) {
+        runtime.stderr.write(`${warning}\n`);
+      }
+    }
+    runtime.stdout.write(renderTirTrainingClusterResult(result, json));
+  };
+  const run =
+    <TArgs extends unknown[]>(
+      handler: (...args: TArgs) => Promise<TirTrainingClusterCommandResult>
+    ) =>
+    async (...args: [...TArgs, Command]) => {
+      const commandInstance = args[args.length - 1] as Command;
+      write(await handler(...(args.slice(0, -1) as TArgs)), commandInstance);
+    };
+
+  command.helpCommand(
+    'help [command]',
+    'Show help for a tir training-cluster command'
+  );
+
+  const plan = new Command('plan').description('Training cluster plans.');
+  addTirContextOptions(
+    plan
+      .command('list')
+      .description(
+        'List GPU plans for training clusters, with per-node prices and free nodes.'
+      )
+  ).action(run((options: object) => service.planList(options)));
+  command.addCommand(plan);
+
+  const image = new Command('image').description('Training cluster images.');
+  addTirContextOptions(
+    image
+      .command('list')
+      .description('List the Slurm images and versions a cluster can run.')
+  ).action(run((options: object) => service.imageList(options)));
+  command.addCommand(image);
+
+  addTirContextOptions(
+    command
+      .command('list')
+      .description('List the training clusters in this project and location.')
+  ).action(run((options: object) => service.list(options)));
+
+  addTirContextOptions(
+    command
+      .command('get <clusterId>')
+      .description('Show one training cluster and how to connect to it.')
+  ).action(
+    run((clusterId: string, options: object) => service.get(clusterId, options))
+  );
+
+  addCreateCommand(command, service, run);
+  addLifecycleCommands(command, service, run);
+  addSshKeyCommands(command, service, run);
+  addNodeAndJobCommands(command, service, run);
+  for (const type of ['sfs', 'pfs', 'dataset'] as const) {
+    addStorageCommands(command, service, run, type);
+  }
+
+  command.action(() => {
+    command.outputHelp();
+  });
+
+  return command;
+}
+
+type Run = <TArgs extends unknown[]>(
+  handler: (...args: TArgs) => Promise<TirTrainingClusterCommandResult>
+) => (...args: [...TArgs, Command]) => Promise<void>;
+
+function addCreateCommand(
+  command: Command,
+  service: TirTrainingClusterService,
+  run: Run
+): void {
+  addTirContextOptions(
+    command
+      .command('create')
+      .description(
+        'Create a training cluster. Needs an SSH key and at least one SFS, PFS or dataset mount. On a free-credit account, the cluster is deleted if your credits go negative.'
+      )
+      .requiredOption(
+        '--name <name>',
+        'Name: up to 50 lowercase letters, digits and dashes, starting with a letter. Unique in the project across locations.'
+      )
+      .option(
+        '--plan-id <id>',
+        'Hourly Plan ID from training-cluster plan list (hourly billing).'
+      )
+      .addOption(
+        new Option(
+          '--billing-type <type>',
+          'Billing (default hourly).'
+        ).choices(['hourly', 'committed'])
+      )
+      .option(
+        '--committed-plan-id <id>',
+        'Committed plan id from training-cluster plan list (committed billing).'
+      )
+      .addOption(
+        new Option(
+          '--post-commit-behavior <behavior>',
+          'At the end of a committed term (default auto-renew). delete: the cluster is deleted at the end of the term.'
+        ).choices(POST_COMMIT_BEHAVIORS)
+      )
+      .option(
+        '--nodes <n>',
+        "Number of nodes, up to the plan's Free Nodes.",
+        '1'
+      )
+      .requiredOption(
+        '--image-version-id <id>',
+        'Version ID from training-cluster image list.'
+      )
+      .requiredOption(
+        '--ssh-key-id <id>',
+        'One of your SSH keys (tir ssh-key list). Repeat for more.',
+        collect
+      )
+      .option(
+        '--security-group-id <id>',
+        "Security group with port 22 open (default: the project's SSH security group)."
+      )
+      .option(
+        '--sfs-id <id:path>',
+        'Mount an SFS at a path, like 77:/shared. Repeat for more.',
+        collect,
+        []
+      )
+      .option(
+        '--pfs-id <id:path>',
+        'Mount a PFS (Delhi only) at a path, like 88:/pfs. Repeat for more.',
+        collect,
+        []
+      )
+      .option(
+        '--dataset-id <id:path>',
+        'Mount an object-storage dataset read-only at a path, like 66:/data. Repeat for more.',
+        collect,
+        []
+      )
+      .option(
+        '--lifecycle-script-file <path>',
+        'Script to run on the nodes as they start; - reads stdin.'
+      )
+      .option('--wait', 'Wait until every worker has joined (status running).')
+      .option(
+        '--wait-timeout <duration>',
+        WAIT_TIMEOUT_HELP,
+        TRAINING_CLUSTER_DEFAULT_WAIT_TIMEOUT
+      )
+      .option(
+        '--force',
+        'Skip the confirmation prompt for a committed (prepaid) cluster.'
+      )
+      .addHelpText(
+        'after',
+        `\nExample:\n  ${formatTirCommand('training-cluster create --name llm-train-a --plan-id 9001 --nodes 2 --image-version-id 12 --ssh-key-id 301 --sfs-id 77:/shared --wait')}\n`
+      )
+  ).action(
+    run((options: Parameters<TirTrainingClusterService['create']>[0]) =>
+      service.create(options)
+    )
+  );
+}
+
+function addLifecycleCommands(
+  command: Command,
+  service: TirTrainingClusterService,
+  run: Run
+): void {
+  addTirContextOptions(
+    command
+      .command('delete <clusterId>')
+      .description(
+        'Delete a training cluster. Returns when the record is gone; mounted storage is kept.'
+      )
+      .option('--force', FORCE_HELP)
+  ).action(
+    run((clusterId: string, options: object) =>
+      service.delete(clusterId, options)
+    )
+  );
+
+  addTirContextOptions(
+    command
+      .command('terminate <clusterId>')
+      .description(
+        'Stop a training cluster for good: nodes are released and billing stops. The record stays until you delete it.'
+      )
+      .option('--force', FORCE_HELP)
+      .option('--wait', 'Wait until it is terminated.')
+      .option(
+        '--wait-timeout <duration>',
+        WAIT_TIMEOUT_HELP,
+        TRAINING_CLUSTER_DEFAULT_WAIT_TIMEOUT
+      )
+  ).action(
+    run(
+      (
+        clusterId: string,
+        options: Parameters<TirTrainingClusterService['terminate']>[1]
+      ) => service.terminate(clusterId, options)
+    )
+  );
+
+  addTirContextOptions(
+    command
+      .command('resize <clusterId>')
+      .description(
+        'Change the node count of a running hourly cluster. Going down needs the nodes to remove (from node list).'
+      )
+      .requiredOption('--nodes <n>', 'The new total number of nodes.')
+      .option(
+        '--remove-node-name <name>',
+        'A node to remove when going down, like e2e_node_1004. Repeat for each.',
+        collect,
+        []
+      )
+      .option('--force', FORCE_HELP)
+      .option('--wait', 'Wait until every worker is ready.')
+      .option(
+        '--wait-timeout <duration>',
+        WAIT_TIMEOUT_HELP,
+        TRAINING_CLUSTER_DEFAULT_WAIT_TIMEOUT
+      )
+  ).action(
+    run(
+      (
+        clusterId: string,
+        options: Parameters<TirTrainingClusterService['resize']>[1]
+      ) => service.resize(clusterId, options)
+    )
+  );
+
+  addTirContextOptions(
+    command
+      .command('restart <clusterId>')
+      .description(
+        'Restart a running cluster: all of it, its workers, or its login service.'
+      )
+      .addOption(
+        new Option('--scope <scope>', 'What to restart.')
+          .choices(RESTART_SCOPES)
+          .default('cluster')
+      )
+      .option('--force', FORCE_HELP)
+  ).action(
+    run(
+      (
+        clusterId: string,
+        options: Parameters<TirTrainingClusterService['restart']>[1]
+      ) => service.restart(clusterId, options)
+    )
+  );
+
+  addTirContextOptions(
+    command
+      .command('update <clusterId>')
+      .description(
+        'Change the image of a running cluster, or convert a running hourly cluster to committed billing. One change per call.'
+      )
+      .option(
+        '--image-version-id <id>',
+        'New image version from training-cluster image list; nodes restart in turn.'
+      )
+      .addOption(
+        new Option(
+          '--billing-type <type>',
+          'committed: convert to committed billing.'
+        ).choices(['hourly', 'committed'])
+      )
+      .option(
+        '--committed-plan-id <id>',
+        'Committed plan id from training-cluster plan list.'
+      )
+      .addOption(
+        new Option(
+          '--post-commit-behavior <behavior>',
+          'At the end of the term (default auto-renew); only with --billing-type committed.'
+        ).choices(POST_COMMIT_BEHAVIORS)
+      )
+      .option('--force', FORCE_HELP)
+  ).action(
+    run(
+      (
+        clusterId: string,
+        options: Parameters<TirTrainingClusterService['update']>[1]
+      ) => service.update(clusterId, options)
+    )
+  );
+}
+
+function addSshKeyCommands(
+  command: Command,
+  service: TirTrainingClusterService,
+  run: Run
+): void {
+  const sshKey = new Command('ssh-key').description(
+    'Add or remove SSH keys on a running training cluster.'
+  );
+  for (const side of ['attach', 'detach'] as const) {
+    addTirContextOptions(
+      sshKey
+        .command(`${side} <clusterId>`)
+        .description(
+          side === 'attach'
+            ? 'Add your SSH keys. Keys other members added stay.'
+            : 'Remove SSH keys. At least one must stay.'
+        )
+        .requiredOption(
+          '--ssh-key-id <id>',
+          'SSH key id. Repeat for more.',
+          collect
+        )
+        .option('--force', FORCE_HELP)
+    ).action(
+      run(
+        (
+          clusterId: string,
+          options: Parameters<TirTrainingClusterService['sshKeyAttach']>[1]
+        ) =>
+          side === 'attach'
+            ? service.sshKeyAttach(clusterId, options)
+            : service.sshKeyDetach(clusterId, options)
+      )
+    );
+  }
+  command.addCommand(sshKey);
+}
+
+function addNodeAndJobCommands(
+  command: Command,
+  service: TirTrainingClusterService,
+  run: Run
+): void {
+  const node = new Command('node').description('Training cluster nodes.');
+  addTirContextOptions(
+    node
+      .command('list <clusterId>')
+      .description('List the nodes, their Slurm state and GPU (XID) errors.')
+  ).action(
+    run((clusterId: string, options: object) =>
+      service.nodeList(clusterId, options)
+    )
+  );
+  addTirContextOptions(
+    node
+      .command('reboot <clusterId>')
+      .description('Reboot a node that reports GPU (XID) errors.')
+      .requiredOption(
+        '--node-name <name>',
+        'Node from node list, like e2e_node_1002.'
+      )
+      .option('--force', FORCE_HELP)
+  ).action(
+    run(
+      (
+        clusterId: string,
+        options: Parameters<TirTrainingClusterService['nodeReboot']>[1]
+      ) => service.nodeReboot(clusterId, options)
+    )
+  );
+  command.addCommand(node);
+
+  const job = new Command('job').description(
+    'Training cluster jobs. Submit and cancel jobs over SSH with sbatch and scancel.'
+  );
+  addTirContextOptions(
+    job
+      .command('list <clusterId>')
+      .description(
+        'List the Slurm queue (refreshed every 15 s). Platform GPU checks are labelled.'
+      )
+  ).action(
+    run((clusterId: string, options: object) =>
+      service.jobList(clusterId, options)
+    )
+  );
+  command.addCommand(job);
+}
+
+function addStorageCommands(
+  command: Command,
+  service: TirTrainingClusterService,
+  run: Run,
+  type: TirTrainingClusterStorageType
+): void {
+  const label = { dataset: 'datasets', pfs: 'PFS (Delhi only)', sfs: 'SFS' }[
+    type
+  ];
+  const flag = `--${type}-id`;
+  const group = new Command(type).description(
+    `${label[0]!.toUpperCase()}${label.slice(1)} mounted on a running training cluster.`
+  );
+
+  addTirContextOptions(
+    group.command('list <clusterId>').description(`List the mounted ${label}.`)
+  ).action(
+    run((clusterId: string, options: object) =>
+      service.storageList(type, clusterId, options)
+    )
+  );
+  addTirContextOptions(
+    group
+      .command('attach <clusterId>')
+      .description(`Mount ${label}${type === 'dataset' ? ' (read-only)' : ''}.`)
+      .requiredOption(
+        `${flag} <id:path>`,
+        'Id and mount path, like 77:/mnt/data. Repeat for more.',
+        collect
+      )
+  ).action(
+    run((clusterId: string, options: object) =>
+      service.storageAttach(type, clusterId, options)
+    )
+  );
+  addTirContextOptions(
+    group
+      .command('detach <clusterId>')
+      .description(`Unmount ${label}. At least one storage must stay mounted.`)
+      .requiredOption(`${flag} <id>`, 'Id. Repeat for more.', collect)
+      .option('--force', FORCE_HELP)
+  ).action(
+    run((clusterId: string, options: object) =>
+      service.storageDetach(type, clusterId, options)
+    )
+  );
+  command.addCommand(group);
+}

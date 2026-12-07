@@ -1,0 +1,381 @@
+import { createProgram } from '../../../../src/app/program.js';
+import type { CliRuntime } from '../../../../src/app/runtime.js';
+import { ConfigStore } from '../../../../src/config/store.js';
+import type { TirTrainingClusterClient } from '../../../../src/tir/training-cluster/index.js';
+import type { TirTrainingClusterApiItem } from '../../../../src/tir/training-cluster/types.js';
+import {
+  createTestConfigPath,
+  createTestRuntime,
+  MemoryWriter
+} from '../../../helpers/runtime.js';
+
+// Made-up fixtures: project 4242, cluster 501, plan SKU 77 (hourly 9001,
+// committed 9002), IndiaAI SKU 78 (committed 9102 only), image version 12,
+// SSH keys 301 (own) and 399 (someone else's), security group 41, SFS 77,
+// PFS 88, dataset 66, nodes e2e_node_1001..1004 (1002 has XID 79).
+
+const KEY_WITH_TEXT = {
+  label: 'laptop',
+  pk: 301,
+  ssh_key: 'ssh-ed25519 AAAAexamplekeytext'
+};
+
+export const CLUSTER: TirTrainingClusterApiItem & Record<string, unknown> = {
+  auto_repair: true,
+  committed_info: null,
+  created_at: '2026-12-01T10:15:00Z',
+  created_by: {
+    email: 'owner@example.com',
+    first_name: 'Asha',
+    phone: '+91-9000000000'
+  },
+  id: 501,
+  image_version: {
+    id: 12,
+    name: 'Ubuntu Slurm',
+    version: 'slurm-24.05-ubuntu22.04'
+  },
+  name: 'llm-train-a',
+  no_of_nodes: 2,
+  private_cloud_id: null,
+  reserve_ip: [],
+  sku_details: {
+    plan: {
+      committed_days: 0,
+      currency: 'INR',
+      sku_item_price_id: 9001,
+      sku_type: 'hourly',
+      unit_price: 1990.5
+    },
+    specs: {
+      cpu: '208',
+      gpu: '8',
+      gpu_card_type: 'H100',
+      gpu_memory: '640GB',
+      memory: '2000 GB',
+      name: 'GPU-8xH100',
+      series: 'GPU',
+      sku_id: 77,
+      variant: 'e2e'
+    }
+  },
+  // The API also sends the key text; it must never be printed.
+  ssh_keys: [KEY_WITH_TEXT],
+  ssh_public_ip: '203.0.113.10',
+  status: 'Running',
+  workers: { ready: 2, total: 2 }
+};
+
+export const SKU = {
+  available_inventory_count: 4,
+  cpu: '208',
+  gpu: '8',
+  gpu_card_type: 'H100',
+  gpu_memory: '640GB',
+  is_inventory_available: true,
+  memory: '2000GB',
+  name: 'GPU-8xH100',
+  optimal_rack: 'rack-internal-7',
+  plans: [
+    {
+      committed_days: 0,
+      currency: 'INR',
+      sku_item_price_id: 9001,
+      sku_type: 'hourly',
+      unit_price: 1990.5
+    },
+    {
+      committed_days: 30,
+      currency: 'INR',
+      sku_item_price_id: 9002,
+      sku_type: 'committed',
+      unit_price: 1000000
+    }
+  ],
+  series: 'GPU',
+  sku_id: 77,
+  variant: 'e2e'
+};
+
+export const INDIA_AI_SKU = {
+  ...SKU,
+  name: 'GPU-8xH100-IndiaAI',
+  plans: [
+    {
+      committed_days: 30,
+      currency: 'INR',
+      sku_item_price_id: 9102,
+      sku_type: 'committed',
+      unit_price: 800000
+    }
+  ],
+  sku_id: 78,
+  variant: 'indiaai'
+};
+
+export const CPU_SKU = {
+  ...SKU,
+  gpu_card_type: null,
+  name: 'CPU-64',
+  plans: [{ sku_item_price_id: 9500, sku_type: 'hourly', unit_price: 10 }],
+  series: 'CPU',
+  sku_id: 79
+};
+
+export const IMAGES = [
+  {
+    description: 'Slurm on Ubuntu',
+    image_id: 3,
+    is_internal: false,
+    name: 'Ubuntu Slurm',
+    versions: [
+      {
+        description: 'Slurm 24.05',
+        image_version_id: 12,
+        is_internal: false,
+        version: 'slurm-24.05-ubuntu22.04'
+      },
+      {
+        description: 'staff build',
+        image_version_id: 15,
+        is_internal: true,
+        version: 'slurm-next'
+      }
+    ]
+  },
+  {
+    image_id: 13,
+    is_internal: true,
+    name: 'Staff Image',
+    versions: [{ image_version_id: 14, version: 'x' }]
+  }
+];
+
+export const MONITORING = {
+  gpu_current_metrics: {
+    nodes: {
+      e2e_node_1002: {
+        gpus: {
+          'gpu-0': { DCGM_FI_DEV_XID_ERRORS: { error_code: 0, error_msg: '' } },
+          'gpu-3': {
+            DCGM_FI_DEV_XID_ERRORS: {
+              error_code: 79,
+              error_msg: 'GPU has fallen off the bus'
+            }
+          }
+        }
+      }
+    }
+  },
+  node_status: {
+    nodes: [1001, 1002, 1003, 1004].map((id, index) => ({
+      available_gpu: 0,
+      node_name: `e2e_node_${id}`,
+      reboot_status: null,
+      slurm_node_name: `slinky-${index}`,
+      state: 'MIXED',
+      status: 'Ready',
+      total_gpu: 8
+    }))
+  }
+};
+
+export const SFS_ROWS = [
+  {
+    id: 77,
+    is_mounted: true,
+    is_persistent_storage: false,
+    mount_path: '/shared',
+    name: 'shared-a'
+  },
+  {
+    id: 78,
+    is_mounted: true,
+    is_persistent_storage: false,
+    mount_path: '/shared-b',
+    name: 'shared-b'
+  },
+  {
+    id: 79,
+    is_mounted: false,
+    is_persistent_storage: false,
+    mount_path: null,
+    name: 'shared-c'
+  }
+];
+
+export type ClientMocks = {
+  [K in keyof TirTrainingClusterClient]: ReturnType<
+    typeof vi.fn<TirTrainingClusterClient[K]>
+  >;
+};
+
+export function clientMocks(): ClientMocks {
+  return {
+    createCluster: vi.fn(() =>
+      Promise.resolve({
+        ...CLUSTER,
+        status: 'Creating',
+        workers: { ready: 0, total: 2 }
+      })
+    ),
+    deleteCluster: vi.fn(() => Promise.resolve('Cluster deleted successfully')),
+    getCluster: vi.fn(() => Promise.resolve(CLUSTER)),
+    getIndiaAiCounterpart: vi.fn(() => Promise.resolve(null)),
+    getMonitoring: vi.fn(() => Promise.resolve(MONITORING)),
+    getUpgradePlans: vi.fn(() =>
+      Promise.resolve({ ...SKU, available_inventory_count: 2 })
+    ),
+    listClusters: vi.fn(() => Promise.resolve([CLUSTER])),
+    listImages: vi.fn(() => Promise.resolve(IMAGES)),
+    listJobs: vi.fn(() =>
+      Promise.resolve({
+        job_status_count: {
+          CANCELLED: 1,
+          COMPLETED: 0,
+          FAILED: 0,
+          PENDING: 0,
+          RUNNING: 1,
+          UNKNOWN: 0
+        },
+        jobs: [
+          {
+            gpus: 8,
+            job_id: 41,
+            job_name: 'train',
+            nodes: 'slinky-0',
+            partition: 'gpu',
+            priority: 1,
+            run_time: '00:10:00',
+            state: 'RUNNING',
+            time_limit: 'UNLIMITED',
+            user: 'root'
+          },
+          {
+            gpus: 8,
+            job_id: 42,
+            job_name: 'hc-7-1002',
+            nodes: 'slinky-1',
+            partition: 'gpu',
+            priority: 1,
+            run_time: '',
+            state: 'CANCELLED',
+            time_limit: '00:05:00',
+            user: 'root'
+          }
+        ]
+      })
+    ),
+    listPlans: vi.fn(() => Promise.resolve([SKU, INDIA_AI_SKU, CPU_SKU])),
+    listStorage: vi.fn((_id: number, type: string, mountedOnly: boolean) =>
+      Promise.resolve(
+        type === 'sfs'
+          ? SFS_ROWS.filter((row) => !mountedOnly || row.is_mounted)
+          : []
+      )
+    ),
+    rebootNode: vi.fn(() => Promise.resolve()),
+    runAction: vi.fn(() => Promise.resolve(CLUSTER as unknown))
+  };
+}
+
+export const OTHER_CLIENTS: Partial<CliRuntime> = {
+  createTirDatasetClient: () =>
+    ({
+      getDataset: (id: number) => Promise.resolve({ id, name: 'corpus' })
+    }) as never,
+  createTirPfsClient: () =>
+    ({
+      listPfs: () => Promise.resolve([{ id: 88, name: 'pfs-a', status: 'OK' }])
+    }) as never,
+  createTirSecurityGroupClient: () =>
+    ({
+      listSecurityGroups: () =>
+        Promise.resolve([
+          {
+            created_at: '2026-11-01',
+            description: null,
+            id: 40,
+            is_ssh_security_group: false,
+            name: 'web'
+          },
+          {
+            created_at: '2026-11-01',
+            description: null,
+            id: 41,
+            is_ssh_security_group: true,
+            name: 'Default-SSH-Security-Group'
+          }
+        ])
+    }) as never,
+  createTirSfsClient: () =>
+    ({
+      getSfs: (id: number) => Promise.resolve({ id, name: 'shared-a' })
+    }) as never,
+  createTirSshKeyClient: () =>
+    ({
+      listSshKeys: () =>
+        Promise.resolve([
+          {
+            label: 'laptop',
+            pk: 301,
+            ssh_key: 'ssh-ed25519 AAAAexamplekeytext',
+            timestamp: '2026-11-01'
+          },
+          {
+            label: 'ci',
+            pk: 302,
+            ssh_key: 'ssh-ed25519 AAAAexampleci',
+            timestamp: '2026-11-01'
+          }
+        ])
+    }) as never
+};
+
+export async function createStore(location = 'Delhi'): Promise<ConfigStore> {
+  const store = new ConfigStore({
+    configPath: createTestConfigPath('tir-training-cluster-test')
+  });
+  await store.upsertProfile('default', {
+    api_key: 'key',
+    auth_token: 'token',
+    tir: { account_id: '1', location, project_id: '4242' }
+  });
+  return store;
+}
+
+export interface RunOutput {
+  stderr: string;
+  stdout: string;
+}
+
+export async function runCli(
+  args: string[],
+  mocks: ClientMocks,
+  options: {
+    confirm?: boolean;
+    location?: string;
+    runtime?: Partial<CliRuntime>;
+  } = {}
+): Promise<RunOutput> {
+  const stdout = new MemoryWriter();
+  const stderr = new MemoryWriter();
+  await createProgram(
+    createTestRuntime({
+      ...OTHER_CLIENTS,
+      ...options.runtime,
+      confirm: () => Promise.resolve(options.confirm ?? false),
+      createTirTrainingClusterClient: () => mocks,
+      isInteractive: options.confirm !== undefined,
+      stderr,
+      stdout,
+      store: await createStore(options.location)
+    })
+  ).parseAsync(['node', 'e2ectl', ...args]);
+  return { stderr: stderr.buffer, stdout: stdout.buffer };
+}
+
+// Every PUT action the CLI sent.
+export function actionsSent(mocks: ClientMocks): unknown[] {
+  return mocks.runAction.mock.calls.map((call) => call[1]);
+}
