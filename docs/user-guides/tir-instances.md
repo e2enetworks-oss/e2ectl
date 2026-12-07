@@ -281,7 +281,8 @@ and the error carries `done_ids: [<instance id>]`, so a script knows not to run 
 | `This command needs confirmation ...`                    | Add `--force` in scripts.                                                  |
 
 Under `--json`, a failure's `code` is part of the machine contract. The instance commands use
-`TIR_NOT_FOUND`, `TIR_IS_VM`, `TIR_IS_INSTANCE`, `TIR_LOCKED`, `TIR_BLOCKED`, `TIR_NOT_RUNNING`,
+`TIR_NOT_FOUND`, `TIR_IS_VM`, `TIR_IS_INSTANCE`, `TIR_LOCKED`, `TIR_BLOCKED`, `TIR_FREE_LIMIT`,
+`TIR_FORBIDDEN`, `TIR_ACCOUNT_STATE`, `TIR_NOT_RUNNING`,
 `TIR_INSTANCE_COMMITTED`, `TIR_INSTANCE_SAVING_IMAGE`, `TIR_INSTANCE_STOPPING`,
 `TIR_INSTANCE_NAME_TAKEN`, `TIR_INSTANCE_SSH_IMAGE`, `TIR_INSTANCE_NOT_STOPPED`,
 `TIR_INSTANCE_SPOT_PREEMPTED`, `TIR_INSTANCE_NOT_CONVERTIBLE`, `TIR_INSTANCE_PLAN_NOT_OFFERED`,
