@@ -63,11 +63,10 @@ async function runAgainst(
 
 describe('tir dataset against a fake TIR API', () => {
   it('creates an object storage dataset and waits, with no secret on stdout', async () => {
-    const statuses = ['Pending', 'OK'];
+    // Ok on the first read: the unit tests cover the steps in between.
     const result = await runAgainst(
       {
-        'GET /gpu/datasets/31/': () =>
-          ok({ ...DATASET, status: statuses.shift() ?? 'OK' }),
+        'GET /gpu/datasets/31/': () => ok({ ...DATASET, status: 'OK' }),
         'GET /gpu/datasets/bucket-name-availability/': () =>
           ok({ is_available: true }),
         'POST /gpu/datasets/': () => ok(DATASET, 201)
@@ -92,8 +91,7 @@ describe('tir dataset against a fake TIR API', () => {
       waited: true
     });
     expect(result.stdout).not.toContain(SECRET);
-    expect(result.stderr).toContain('Dataset 31: pending');
-    expect(result.stderr).toContain('Dataset 31: ok');
+    expect(result.stderr).toBe('Dataset 31: ok\n');
     expect(result.stderr).not.toContain(SECRET);
 
     const check = result.requests.find((request) =>

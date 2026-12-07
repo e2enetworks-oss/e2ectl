@@ -12,6 +12,7 @@ import {
 } from '../../core/normalize.js';
 import { parseWaitTimeout, waitForStatus } from '../../core/waiter.js';
 import {
+  afterWrite,
   formatTirCommand,
   rebuildError,
   tirApiText,
@@ -128,7 +129,9 @@ export class TirDatasetService {
       };
     }
 
-    const ready = await this.waitUntilReady(client, created.id, timeoutMs);
+    const ready = await afterWrite(created.id, () =>
+      this.waitUntilReady(client, created.id, timeoutMs)
+    );
     return { action: 'create', items: [ready], waited: true };
   }
 
@@ -163,11 +166,14 @@ export class TirDatasetService {
       throw rewriteDatasetError(error, { id });
     }
 
+    const item = await afterWrite(id, async () =>
+      toDatasetItem(await readDataset(client, id))
+    );
     return {
       action: 'update',
       changed: true,
       dataset_id: id,
-      item: toDatasetItem(await readDataset(client, id)),
+      item,
       waited: false,
       ...(current.volume_mode === 'block'
         ? { warnings: [BLOCK_RESIZE_NOTE] }

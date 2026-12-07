@@ -240,6 +240,73 @@ describe('tir pfs', () => {
     });
   });
 
+  describe('after the write went through', () => {
+    const networkError = () =>
+      new AppError('network down', {
+        code: 'API_NETWORK_ERROR',
+        exitCode: 5
+      });
+    const createWithWait = (service: TirPfsService) =>
+      service.create({
+        name: 'scratch',
+        size: '2000',
+        wait: true,
+        waitTimeout: '1m'
+      });
+
+    it('exits 1 with the id when the wait reads keep failing', async () => {
+      const mocks = pfsMocks([]);
+      mocks.listPfs.mockRejectedValue(networkError());
+      const { service } = await createService(mocks);
+
+      await expect(createWithWait(service)).rejects.toMatchObject({
+        code: 'WAIT_CHECK_FAILED',
+        doneIds: [14],
+        exitCode: 1
+      });
+      expect(mocks.listPfs).toHaveBeenCalledTimes(4);
+    });
+
+    it('puts the id on a timeout and on a failed PFS', async () => {
+      const timedOut = pfsMocks([]);
+      timedOut.listPfs.mockResolvedValue([{ ...PFS, status: 'initializing' }]);
+      await expect(
+        (await createService(timedOut)).service.create({
+          name: 'scratch',
+          size: '2000',
+          wait: true,
+          waitTimeout: '1s'
+        })
+      ).rejects.toMatchObject({ code: 'TIR_WAIT_TIMEOUT', doneIds: [14] });
+
+      const failed = pfsMocks([[{ ...PFS, status: 'error' }]]);
+      await expect(
+        createWithWait((await createService(failed)).service)
+      ).rejects.toMatchObject({
+        code: 'TIR_PFS_FAILED',
+        doneIds: [14],
+        exitCode: 1
+      });
+    });
+
+    it('exits 1 with the id when the re-read after a resize fails', async () => {
+      // The first read decides the resize; the second follows the PUT.
+      const mocks = pfsMocks([[PFS]]);
+      mocks.listPfs.mockRejectedValueOnce(networkError());
+      const { service } = await createService(mocks);
+
+      await expect(
+        service.update('14', { size: '3000', waitTimeout: '1m' })
+      ).rejects.toMatchObject({
+        code: 'API_NETWORK_ERROR',
+        doneIds: [14],
+        exitCode: 1,
+        message: 'network down'
+      });
+      expect(mocks.updatePfs).toHaveBeenCalledWith(14, 3000);
+    });
+  });
+
   it('says a resize did not apply when the size is unchanged after ok', async () => {
     const mocks = pfsMocks([[PFS], [{ ...PFS, status: 'upgrading' }], [PFS]]);
     const { service } = await createService(mocks);

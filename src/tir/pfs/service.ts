@@ -12,6 +12,7 @@ import {
 } from '../../core/normalize.js';
 import { parseWaitTimeout, waitForStatus } from '../../core/waiter.js';
 import {
+  afterWrite,
   formatTirCommand,
   rebuildError,
   tirApiText,
@@ -99,7 +100,9 @@ export class TirPfsService {
       return { action: 'create', items: [toPfsItem(created)], waited: false };
     }
 
-    const ready = await this.waitUntilSettled(client, created.id, timeoutMs);
+    const ready = await afterWrite(created.id, () =>
+      this.waitUntilSettled(client, created.id, timeoutMs)
+    );
     return { action: 'create', items: [ready], waited: true };
   }
 
@@ -149,6 +152,40 @@ export class TirPfsService {
       throw rewritePfsError(error, 'PUT', { id });
     }
 
+    return afterWrite(id, () => this.settleUpdate(client, id, size, timeoutMs));
+  }
+
+  async delete(
+    pfsId: string,
+    options: TirPfsDeleteOptions
+  ): Promise<TirPfsDeleteCommandResult> {
+    const id = assertPfsId(pfsId);
+    const client = await this.createClient(options);
+    const confirmed = await confirmUnlessForced(
+      this.dependencies,
+      options.force,
+      `Delete PFS ${id} and every file on it? This cannot be undone.`
+    );
+    if (!confirmed) {
+      return { action: 'delete', cancelled: true, pfs_id: id, waited: false };
+    }
+
+    try {
+      await client.deletePfs(id);
+    } catch (error: unknown) {
+      throw rewritePfsError(error, 'DELETE', { id });
+    }
+
+    return { action: 'delete', cancelled: false, pfs_id: id, waited: false };
+  }
+
+  // Everything after a resize went through.
+  private async settleUpdate(
+    client: TirPfsClient,
+    id: number,
+    size: number,
+    timeoutMs: number | undefined
+  ): Promise<TirPfsUpdateCommandResult> {
     if (timeoutMs === undefined) {
       return {
         action: 'update',
@@ -175,30 +212,6 @@ export class TirPfsService {
     }
 
     return { action: 'update', changed: true, item, pfs_id: id, waited: true };
-  }
-
-  async delete(
-    pfsId: string,
-    options: TirPfsDeleteOptions
-  ): Promise<TirPfsDeleteCommandResult> {
-    const id = assertPfsId(pfsId);
-    const client = await this.createClient(options);
-    const confirmed = await confirmUnlessForced(
-      this.dependencies,
-      options.force,
-      `Delete PFS ${id} and every file on it? This cannot be undone.`
-    );
-    if (!confirmed) {
-      return { action: 'delete', cancelled: true, pfs_id: id, waited: false };
-    }
-
-    try {
-      await client.deletePfs(id);
-    } catch (error: unknown) {
-      throw rewritePfsError(error, 'DELETE', { id });
-    }
-
-    return { action: 'delete', cancelled: false, pfs_id: id, waited: false };
   }
 
   private async waitUntilSettled(

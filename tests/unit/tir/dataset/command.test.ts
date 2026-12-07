@@ -436,7 +436,47 @@ describe('tir dataset create --wait', () => {
         wait: true,
         waitTimeout: '1m'
       })
-    ).rejects.toMatchObject({ code: 'TIR_DATASET_FAILED', exitCode: 1 });
+    ).rejects.toMatchObject({
+      code: 'TIR_DATASET_FAILED',
+      doneIds: [31],
+      exitCode: 1
+    });
+  });
+
+  const createEos = (service: TirDatasetService, waitTimeout = '1m') =>
+    service.create({
+      encryption: 'none',
+      name: 'imagenet-sub',
+      type: 'eos',
+      wait: true,
+      waitTimeout
+    });
+  const networkError = () =>
+    new AppError('network down', { code: 'API_NETWORK_ERROR', exitCode: 5 });
+
+  it('exits 1 with the id when the wait reads keep failing', async () => {
+    const mocks = datasetMocks();
+    mocks.getDataset.mockRejectedValue(networkError());
+    const { service } = await createService(mocks);
+
+    await expect(createEos(service)).rejects.toMatchObject({
+      code: 'WAIT_CHECK_FAILED',
+      doneIds: [31],
+      exitCode: 1
+    });
+    expect(mocks.getDataset).toHaveBeenCalledTimes(4);
+  });
+
+  it('puts the id on a timeout', async () => {
+    const mocks = datasetMocks();
+    mocks.getDataset.mockResolvedValue({ ...EOS, status: 'Pending' });
+    const { service } = await createService(mocks);
+
+    await expect(createEos(service, '1s')).rejects.toMatchObject({
+      code: 'TIR_WAIT_TIMEOUT',
+      doneIds: [31],
+      exitCode: 1
+    });
   });
 });
 
@@ -467,6 +507,24 @@ describe('tir dataset update, delete and credential get', () => {
       warnings: [expect.stringContaining('detach the disk') as unknown]
     });
     expect(stderr).toBe('');
+  });
+
+  it('exits 1 with the id when the re-read after a resize fails', async () => {
+    const mocks = datasetMocks();
+    mocks.getDataset
+      .mockResolvedValueOnce({ ...DISK, status: 'OK' })
+      .mockRejectedValueOnce(
+        new AppError('network down', { code: 'API_NETWORK_ERROR', exitCode: 5 })
+      );
+
+    await expect(
+      run(['tir', 'dataset', 'update', '32', '--size', '200'], mocks)
+    ).rejects.toMatchObject({
+      code: 'API_NETWORK_ERROR',
+      doneIds: [32],
+      exitCode: 1
+    });
+    expect(mocks.resizeDataset).toHaveBeenCalledWith(32, 200);
   });
 
   it('refuses to resize object storage or shrink a disk', async () => {
