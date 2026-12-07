@@ -240,8 +240,18 @@ describe('TIR access products against a fake TIR API', () => {
     });
 
     try {
-      const result = await runBuiltCli(
+      const unforced = await runBuiltCli(
         ['--json', 'tir', 'reserved-ip', 'create'],
+        { env: fixture.env }
+      );
+      expect(unforced.exitCode).toBe(2);
+      expect(JSON.parse(unforced.stderr)).toMatchObject({
+        error: { code: 'CONFIRMATION_REQUIRED' }
+      });
+      expect(fixture.server.requests).toHaveLength(0);
+
+      const result = await runBuiltCli(
+        ['--json', 'tir', 'reserved-ip', 'create', '--force'],
         { env: fixture.env }
       );
 

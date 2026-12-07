@@ -12,6 +12,7 @@ import type {
   TirReservedIpApiItem,
   TirReservedIpContextOptions,
   TirReservedIpCreateCommandResult,
+  TirReservedIpCreateOptions,
   TirReservedIpDeleteCommandResult,
   TirReservedIpDeleteOptions,
   TirReservedIpItem,
@@ -26,6 +27,10 @@ const ATTACHMENT_TYPES: Record<string, string> = {
   notebook: 'compute',
   tenant_cluster: 'kubernetes'
 };
+
+// There is no price endpoint, so the question names the term, not the amount.
+const CHARGE_QUESTION =
+  'Reserving an IP charges one month now and is billed monthly until it is released; the charge is not refunded. Continue?';
 
 export interface TirReservedIpServiceDependencies {
   confirm(message: string): Promise<boolean>;
@@ -57,9 +62,17 @@ export class TirReservedIpService {
   }
 
   async create(
-    options: TirReservedIpContextOptions
+    options: TirReservedIpCreateOptions
   ): Promise<TirReservedIpCreateCommandResult> {
     const { client, location } = await this.createClient(options);
+    const confirmed = await confirmUnlessForced(
+      this.dependencies,
+      options.force,
+      CHARGE_QUESTION
+    );
+    if (!confirmed) {
+      return { action: 'create', cancelled: true, items: [], waited: false };
+    }
 
     let created: TirReservedIpApiItem;
     try {
@@ -70,6 +83,7 @@ export class TirReservedIpService {
 
     return {
       action: 'create',
+      cancelled: false,
       items: [toTirReservedIpItem(created)],
       waited: false
     };

@@ -24,6 +24,10 @@ export interface TirReservedIpContextOptions {
   projectId?: string;
 }
 
+export interface TirReservedIpCreateOptions extends TirReservedIpContextOptions {
+  force?: boolean;
+}
+
 export interface TirReservedIpDeleteOptions extends TirReservedIpContextOptions {
   force?: boolean;
 }
@@ -56,6 +60,8 @@ export interface TirReservedIpListCommandResult {
 
 export interface TirReservedIpCreateCommandResult {
   action: 'create';
+  // True when the charge question was declined; then items is empty.
+  cancelled: boolean;
   items: TirReservedIpItem[];
   waited: false;
 }

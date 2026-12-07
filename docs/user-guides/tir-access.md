@@ -19,8 +19,9 @@ You attach these to a resource from the resource's own commands, for example
 - The other three work inside the TIR project and location you chose with `tir configure` (see the
   [TIR guide](./tir.md)). Each takes `--account-id`, `--project-id` and `--location` for one
   command.
-- Every delete asks first. In a script, or with `--json`, add `--force`; without it the command
-  exits 2 with `CONFIRMATION_REQUIRED` and changes nothing.
+- Every delete asks first, and so does `reserved-ip create` (it charges a month at once). In a
+  script, or with `--json`, add `--force`; without it the command exits 2 with
+  `CONFIRMATION_REQUIRED` and changes nothing.
 
 ## Add Your SSH Key
 
@@ -99,12 +100,14 @@ so `update` says so on stderr (and in `warnings` with `--json`).
 
 ```bash
 e2ectl tir reserved-ip create
+e2ectl --json tir reserved-ip create --force    # in a script
 e2ectl tir reserved-ip list
 e2ectl tir reserved-ip delete <reservedIpId>
 ```
 
-- A reserved IP is billed monthly while you keep it; the console shows the price. Each location has
-  a limit; `list` shows how many you have left.
+- A reserved IP is billed monthly while you keep it; the console shows the price. `create` charges
+  the first month at once and that charge is not refunded, so it asks first. Each location has a
+  limit; `list` shows how many you have left.
 - `status` is `available` (free) or `unavailable` (attached), and `attached_to` says what holds
   it: `compute` (an instance or VM), `training-cluster`, `kubernetes` or `endpoint`.
 - There is no `get`. Pick one IP from the list with `jq`:
@@ -132,13 +135,13 @@ e2ectl tir startup-script delete <startupScriptId>
 
 Every command follows the same shapes:
 
-| Command  | `--json`                                                                             |
-| -------- | ------------------------------------------------------------------------------------ |
-| `list`   | `{"action":"list","items":[...]}`; reserved IPs add `limit`, `available`, `location` |
-| `get`    | `{"action":"get","item":{...}}`                                                      |
-| `create` | `{"action":"create","items":[{...}],"waited":false}`; SSH keys add `created`         |
-| `update` | `{"action":"update","<noun>_id":9,"changed":true,"waited":false,"item":{...}}`       |
-| `delete` | `{"action":"delete","<noun>_id":9,"cancelled":false,"waited":false}`                 |
+| Command  | `--json`                                                                                                   |
+| -------- | ---------------------------------------------------------------------------------------------------------- |
+| `list`   | `{"action":"list","items":[...]}`; reserved IPs add `limit`, `available`, `location`                       |
+| `get`    | `{"action":"get","item":{...}}`                                                                            |
+| `create` | `{"action":"create","items":[{...}],"waited":false}`; SSH keys add `created`, reserved IPs add `cancelled` |
+| `update` | `{"action":"update","<noun>_id":9,"changed":true,"waited":false,"item":{...}}`                             |
+| `delete` | `{"action":"delete","<noun>_id":9,"cancelled":false,"waited":false}`                                       |
 
 `changed` is `false` when nothing differs; then nothing is written. `<noun>_id` is
 `ssh_key_id`, `security_group_id`, `reserved_ip_id` or `startup_script_id`.

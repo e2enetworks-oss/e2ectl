@@ -7,6 +7,7 @@ import { TirReservedIpService } from './service.js';
 import type {
   TirReservedIpCommandResult,
   TirReservedIpContextOptions,
+  TirReservedIpCreateOptions,
   TirReservedIpDeleteOptions
 } from './types.js';
 
@@ -61,10 +62,11 @@ export function buildTirReservedIpCommand(runtime: CliRuntime): Command {
     command
       .command('create')
       .description(
-        'Reserve a new public IP. It is billed monthly while reserved; see the console for the price.'
+        'Reserve a new public IP. It charges one month now and is billed monthly while reserved; see the console for the price. Asks first.'
       )
+      .option('--force', 'Skip the confirmation prompt.')
   ).action(
-    async (options: TirReservedIpContextOptions, commandInstance: Command) => {
+    async (options: TirReservedIpCreateOptions, commandInstance: Command) => {
       write(await service.create(options), commandInstance);
     }
   );

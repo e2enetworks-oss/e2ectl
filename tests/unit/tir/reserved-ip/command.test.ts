@@ -7,6 +7,7 @@ import {
   TirReservedIpApiClient,
   type TirReservedIpClient
 } from '../../../../src/tir/reserved-ip/index.js';
+import { TirReservedIpService } from '../../../../src/tir/reserved-ip/service.js';
 import type {
   TirReservedIpApiItem,
   TirReservedIpApiList
@@ -139,19 +140,69 @@ describe('tir reserved-ip list', () => {
 });
 
 describe('tir reserved-ip create', () => {
-  it('returns the new IP in items', async () => {
-    const output = await run(fakeClient(), [
+  it('returns the new IP in items with --force', async () => {
+    const client = fakeClient();
+    const output = await run(client, [
       '--json',
       'tir',
       'reserved-ip',
-      'create'
+      'create',
+      '--force'
     ]);
 
+    expect(client.createReservedIp).toHaveBeenCalledTimes(1);
     expect(JSON.parse(output)).toMatchObject({
       action: 'create',
+      cancelled: false,
       items: [{ id: 77, ip_address: '203.0.113.10', status: 'available' }],
       waited: false
     });
+  });
+
+  it('asks about the monthly charge and reserves nothing when declined', async () => {
+    const client = fakeClient();
+    const confirm = vi.fn(() => Promise.resolve(false));
+    const output = await run(client, ['tir', 'reserved-ip', 'create'], {
+      confirm,
+      isInteractive: true
+    });
+
+    expect(confirm).toHaveBeenCalledWith(
+      'Reserving an IP charges one month now and is billed monthly until it is released; the charge is not refunded. Continue?'
+    );
+    expect(output).toBe('Reservation cancelled.\n');
+    expect(client.createReservedIp).not.toHaveBeenCalled();
+  });
+
+  it('reports a declined prompt as cancelled in the envelope', async () => {
+    const client = fakeClient();
+    const store = new ConfigStore({
+      configPath: createTestConfigPath('tir-reserved-ip-service-test')
+    });
+    await store.upsertProfile('default', {
+      api_key: 'key',
+      auth_token: 'token',
+      tir: { account_id: '1', location: 'Delhi', project_id: '2' }
+    });
+
+    expect(
+      await new TirReservedIpService({
+        confirm: () => Promise.resolve(false),
+        createTirReservedIpClient: () => client,
+        isInteractive: true,
+        store
+      }).create({})
+    ).toEqual({ action: 'create', cancelled: true, items: [], waited: false });
+    expect(client.createReservedIp).not.toHaveBeenCalled();
+  });
+
+  it('needs --force under --json and reserves nothing', async () => {
+    const client = fakeClient();
+
+    await expect(
+      run(client, ['--json', 'tir', 'reserved-ip', 'create'])
+    ).rejects.toMatchObject({ code: 'CONFIRMATION_REQUIRED', exitCode: 2 });
+    expect(client.createReservedIp).not.toHaveBeenCalled();
   });
 
   it.each([
@@ -171,7 +222,7 @@ describe('tir reserved-ip create', () => {
     await expect(
       run(
         fakeClient({ createReservedIp: vi.fn(() => Promise.reject(error)) }),
-        ['tir', 'reserved-ip', 'create']
+        ['tir', 'reserved-ip', 'create', '--force']
       )
     ).rejects.toMatchObject({ code, exitCode: 1 });
   });

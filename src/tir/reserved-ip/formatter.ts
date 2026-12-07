@@ -19,6 +19,9 @@ export function renderTirReservedIpResult(
         : `${formatTable(result.items)}\n${footer}`;
     }
     case 'create': {
+      if (result.cancelled) {
+        return 'Reservation cancelled.\n';
+      }
       const [item] = result.items;
       return `Reserved IP ${item!.id}: ${item!.ip_address}. It is billed monthly until you delete it.\n`;
     }
