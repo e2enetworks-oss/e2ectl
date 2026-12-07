@@ -143,10 +143,14 @@ describe('waitForStatus', () => {
     ).resolves.toMatchObject({ failed: false });
   });
 
-  it('stops on the fourth failed read in a row', async () => {
+  it('stops on the fourth failed read in a row with exit 1', async () => {
     await expect(
       waitOn(reads(retryable, retryable, retryable, retryable, 'ready'))
-    ).rejects.toBe(retryable);
+    ).rejects.toMatchObject({
+      cause: retryable,
+      code: 'WAIT_CHECK_FAILED',
+      exitCode: EXIT_CODES.general
+    });
   });
 
   it('stops at once on a read that is not worth retrying', async () => {
@@ -212,8 +216,8 @@ describe('waitForStatus', () => {
       expect(read).toHaveBeenCalledTimes(2);
     });
 
-    it('throws the last read error when the deadline passes while reads fail', async () => {
-      const failures = [1, 2, 3].map(
+    it('wraps the last read error as exit 1 when the deadline passes while reads fail', async () => {
+      const failures = [1, 2].map(
         (round) =>
           new AppError(`Read ${round} timed out.`, {
             code: 'API_TIMEOUT',
@@ -222,11 +226,17 @@ describe('waitForStatus', () => {
       );
       const pending = waitOn(reads(...failures), undefined, {
         intervalMs: 1000,
-        timeoutMs: 2000
+        timeoutMs: 1000
       }).catch((caught: unknown) => caught);
 
-      await vi.advanceTimersByTimeAsync(2000);
-      await expect(pending).resolves.toBe(failures[2]);
+      await vi.advanceTimersByTimeAsync(1000);
+      const caught = await pending;
+      expect(caught).toMatchObject({
+        cause: failures[1],
+        code: 'WAIT_CHECK_FAILED',
+        exitCode: EXIT_CODES.general
+      });
+      expect((caught as AppError).message).toContain('Read 2 timed out.');
     });
   });
 });

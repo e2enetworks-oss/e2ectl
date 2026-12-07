@@ -56,14 +56,32 @@ export interface WaitForStatusResult<TValue> {
 
 // A read that fails for a reason worth retrying (exit 5: a timeout, a
 // server error) is tried again on the next round; this many in a row end
-// the wait with that error.
+// the wait.
 const MAX_FAILED_READS = 3;
+
+// A wait only runs after a write that went through, so a failed read must
+// not exit 5: a script that retries on 5 would run the write again and
+// create a second, billed resource.
+function toWaitCheckError(label: string, error: AppError): AppError {
+  return new AppError(
+    `${label}: checking its status failed (${error.message}).`,
+    {
+      cause: error,
+      code: 'WAIT_CHECK_FAILED',
+      details: error.details,
+      exitCode: EXIT_CODES.general,
+      suggestion:
+        'It may still exist and be billed. Check it with the matching get command before running this again.'
+    }
+  );
+}
 
 // Reads until isDone or isFailed is true. Returns the last value with
 // failed set accordingly, or undefined when the timeout passes: the caller
 // says the resource still exists. The timeout is a deadline, however long
-// each read takes. If it passes while reads are failing, the last read
-// error is thrown instead, since the CLI could not see the resource.
+// each read takes; it is checked between reads. If reads keep failing, or
+// the deadline passes while they are, it throws exit 1 WAIT_CHECK_FAILED
+// with the read error as cause. Other read errors pass through as they are.
 export async function waitForStatus<TValue>(
   options: WaitForStatusOptions<TValue>
 ): Promise<WaitForStatusResult<TValue> | undefined> {
@@ -82,10 +100,13 @@ export async function waitForStatus<TValue>(
       failedReads += 1;
       if (
         !(error instanceof AppError) ||
-        error.exitCode !== EXIT_CODES.network ||
-        failedReads > MAX_FAILED_READS
+        error.exitCode !== EXIT_CODES.network
       ) {
         throw error;
+      }
+
+      if (failedReads > MAX_FAILED_READS) {
+        throw toWaitCheckError(options.label, error);
       }
 
       lastReadError = error;
@@ -113,7 +134,7 @@ export async function waitForStatus<TValue>(
     const remainingMs = deadline - Date.now();
     if (remainingMs <= 0) {
       if (failedReads > 0 && lastReadError !== undefined) {
-        throw lastReadError;
+        throw toWaitCheckError(options.label, lastReadError);
       }
 
       return undefined;
