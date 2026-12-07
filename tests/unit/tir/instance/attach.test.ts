@@ -402,7 +402,7 @@ describe('tir instance dataset attach and detach', () => {
       {
         id: 88,
         name: 'scratch',
-        pvc: { volume_mode: 'block' },
+        pvc: { volume_mode: 'Block' },
         status: 'Ready',
         storage_type: 'pvc'
       }
