@@ -48,6 +48,7 @@ export function createTestRuntime(
     createTirSshKeyClient: unexpectedClient('TirSshKey'),
     createTirSecurityGroupClient: unexpectedClient('TirSecurityGroup'),
     createTirReservedIpClient: unexpectedClient('TirReservedIp'),
+    createTirVpcClient: unexpectedClient('TirVpc'),
     createTirStartupScriptClient: unexpectedClient('TirStartupScript'),
     createTirNotebookClient: unexpectedClient('TirNotebook'),
     createTirTrainingClusterClient: unexpectedClient('TirTrainingCluster'),

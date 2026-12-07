@@ -79,6 +79,7 @@ import {
   TirReservedIpApiClient,
   type TirReservedIpClient
 } from '../tir/reserved-ip/index.js';
+import { TirVpcApiClient, type TirVpcClient } from '../tir/vpc/index.js';
 import {
   TirStartupScriptApiClient,
   type TirStartupScriptClient
@@ -136,6 +137,7 @@ export interface CliRuntime {
   createTirReservedIpClient(
     credentials: ResolvedTirCredentials
   ): TirReservedIpClient;
+  createTirVpcClient(credentials: ResolvedTirCredentials): TirVpcClient;
   createTirStartupScriptClient(
     credentials: ResolvedTirCredentials
   ): TirStartupScriptClient;
@@ -253,6 +255,8 @@ export function createRuntime(): CliRuntime {
       new TirReservedIpApiClient(
         createTirTransport(credentials, tirApiClientOptions)
       ),
+    createTirVpcClient: (credentials) =>
+      new TirVpcApiClient(createTirTransport(credentials, tirApiClientOptions)),
     createTirStartupScriptClient: (credentials) =>
       new TirStartupScriptApiClient(
         createTirTransport(credentials, tirApiClientOptions)
