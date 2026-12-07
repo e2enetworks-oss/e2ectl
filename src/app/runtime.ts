@@ -61,6 +61,10 @@ import {
   TirSshKeyApiClient,
   type TirSshKeyClient
 } from '../tir/ssh-key/index.js';
+import {
+  TirSecurityGroupApiClient,
+  type TirSecurityGroupClient
+} from '../tir/security-group/index.js';
 
 export interface OutputWriter {
   write(chunk: string): void;
@@ -92,6 +96,9 @@ export interface CliRuntime {
   createTirPlanClient(credentials: ResolvedTirCredentials): TirPlanClient;
   createEosClient(credentials: ResolvedCredentials): EosClient;
   createTirSshKeyClient(credentials: ResolvedTirCredentials): TirSshKeyClient;
+  createTirSecurityGroupClient(
+    credentials: ResolvedTirCredentials
+  ): TirSecurityGroupClient;
   credentialValidator: CredentialValidator;
   isInteractive: boolean;
   prompt(message: string): Promise<string>;
@@ -176,6 +183,10 @@ export function createRuntime(): CliRuntime {
       new EosApiClient(createMyAccountTransport(credentials, apiClientOptions)),
     createTirSshKeyClient: (credentials) =>
       new TirSshKeyApiClient(
+        createTirTransport(credentials, tirApiClientOptions)
+      ),
+    createTirSecurityGroupClient: (credentials) =>
+      new TirSecurityGroupApiClient(
         createTirTransport(credentials, tirApiClientOptions)
       ),
     credentialValidator: new ApiCredentialValidator((credentials) =>
