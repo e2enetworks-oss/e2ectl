@@ -88,8 +88,8 @@ Rule fields:
 | `description`   | text                                                                                   |
 
 A group needs at least one inbound and one outbound rule. The CLI checks every rule before it
-sends anything and names the rule number of a mistake. A rule copied from `get --json` works as it
-is.
+sends anything and names the rule number of a mistake. Rules with `network_type: vpc` are made in
+the console; `update --rules-file` replaces every rule, so change such a group in the console.
 
 `update --rules-file` replaces every rule. Attached resources pick up new rules in the background,
 so `update` says so on stderr (and in `warnings` with `--json`). `--rules-file` always writes and
@@ -131,6 +131,8 @@ e2ectl tir startup-script delete <startupScriptId>
   50 characters. Names are unique in a project.
 - New text reaches every instance and VM that uses the script and runs at their next start.
 - `delete` is refused while an instance or VM uses the script.
+- After `TIR_WRITE_UNCERTAIN`, run the same update again. To go back to the old text, the command
+  sees no change; edit the script, for example add a blank line, so it is sent.
 
 ## JSON Output
 

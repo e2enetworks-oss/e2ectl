@@ -200,7 +200,9 @@ describe('tir reserved-ip create', () => {
     const client = fakeClient();
 
     await expect(
-      run(client, ['--json', 'tir', 'reserved-ip', 'create'])
+      run(client, ['--json', 'tir', 'reserved-ip', 'create'], {
+        isInteractive: true
+      })
     ).rejects.toMatchObject({ code: 'CONFIRMATION_REQUIRED', exitCode: 2 });
     expect(client.createReservedIp).not.toHaveBeenCalled();
   });

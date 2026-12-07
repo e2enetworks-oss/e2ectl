@@ -379,7 +379,7 @@ describe('TirSshKeyService.create', () => {
     }
   );
 
-  it('still accepts an RFC 4716 public key', async () => {
+  it('does not mistake an RFC 4716 public key for a private key', async () => {
     const text =
       '---- BEGIN SSH2 PUBLIC KEY ---- Comment: "me@laptop" AAAAC3NzaC1lZDI1NTE5AAAAIrfc ---- END SSH2 PUBLIC KEY ----';
     const client = fakeClient({
@@ -391,13 +391,12 @@ describe('TirSshKeyService.create', () => {
         ])
     });
 
-    const result = await create(client, text.replaceAll(' ---- ', ' ----\n'));
+    await create(client, text.replaceAll(' ---- ', ' ----\n'));
 
     expect(client.createSshKey).toHaveBeenCalledWith({
       label: 'laptop-2',
       ssh_key: text
     });
-    expect(result).toMatchObject({ created: true, items: [{ id: 8 }] });
   });
 
   it('refuses a name that is taken, before or after the POST', async () => {

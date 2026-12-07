@@ -371,7 +371,9 @@ function parseNetwork(
   fail: RuleFailure
 ): Pick<TirSecurityGroupRuleInput, 'cidr_ip' | 'cidr_subnet' | 'network_type'> {
   if (rule.network_type === 'vpc') {
-    throw fail('network_type vpc is not supported here. Use any or manual.');
+    throw fail(
+      'network_type vpc rules can only be written in the console, and --rules-file replaces every rule; change this group there.'
+    );
   }
   const networkType = pickChoice(
     rule.network_type ?? 'any',
@@ -381,7 +383,7 @@ function parseNetwork(
   const cidrIp = rule.cidr_ip ?? undefined;
   // The API makes it a /32, so only an IPv4 address is meaningful.
   if (cidrIp !== undefined && (typeof cidrIp !== 'string' || !isIPv4(cidrIp))) {
-    throw fail('cidr_ip must be an IP address such as 203.0.113.7.');
+    throw fail('cidr_ip must be an IPv4 address such as 203.0.113.7.');
   }
   if (networkType === 'manual' && cidrIp === undefined) {
     throw fail('cidr_ip is required when network_type is manual.');

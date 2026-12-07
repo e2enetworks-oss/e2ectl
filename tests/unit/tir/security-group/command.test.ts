@@ -353,7 +353,7 @@ describe('security group rules file', () => {
         protocol_type: 'SSH',
         rule_type: 'inbound'
       },
-      'Rule 1: network_type vpc is not supported here. Use any or manual.'
+      'Rule 1: network_type vpc rules can only be written in the console, and --rules-file replaces every rule; change this group there.'
     ],
     [
       { protocol_type: 'AllTraffic', rule_type: 'inbound' },
@@ -370,7 +370,7 @@ describe('security group rules file', () => {
         protocol_type: 'SSH',
         rule_type: 'inbound'
       },
-      'Rule 1: cidr_ip must be an IP address such as 203.0.113.7.'
+      'Rule 1: cidr_ip must be an IPv4 address such as 203.0.113.7.'
     ],
     [
       {
@@ -379,7 +379,7 @@ describe('security group rules file', () => {
         protocol_type: 'SSH',
         rule_type: 'inbound'
       },
-      'Rule 1: cidr_ip must be an IP address such as 203.0.113.7.'
+      'Rule 1: cidr_ip must be an IPv4 address such as 203.0.113.7.'
     ],
     [
       { port: 22, protocol_type: 'SSH', rule_type: 'inbound' },
@@ -583,13 +583,16 @@ describe('tir security-group update', () => {
     expect(client.updateSecurityGroup).not.toHaveBeenCalled();
   });
 
-  it('surfaces a refused rename after the rules were saved', async () => {
-    const refused = new AppError('TIR API request failed', {
-      code: 'API_REQUEST_FAILED',
-      httpStatus: 500
-    });
+  it('names the saved rules when the rename after them fails', async () => {
     const client = fakeClient({
-      updateSecurityGroup: vi.fn(() => Promise.reject(refused))
+      updateSecurityGroup: vi.fn(() =>
+        Promise.reject(
+          new AppError('TIR API request failed', {
+            code: 'API_REQUEST_FAILED',
+            httpStatus: 500
+          })
+        )
+      )
     });
 
     await expect(
