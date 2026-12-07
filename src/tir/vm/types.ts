@@ -296,7 +296,7 @@ export interface TirVmSideChangeCommandResult {
   cancelled?: boolean;
   dataset_ids?: number[];
   done_ids: number[];
-  mount_path?: string;
+  mounts?: { id: number; path: string }[];
   pfs_ids?: number[];
   read_only?: boolean;
   sfs_ids?: number[];

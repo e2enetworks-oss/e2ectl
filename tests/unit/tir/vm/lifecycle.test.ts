@@ -32,6 +32,12 @@ describe('tir vm list and get', () => {
       'Saving Image,ready'
     );
 
+    await harness.run(['list', '--status', 'pending']);
+    expect(harness.notebooks.listNotebooks).toHaveBeenLastCalledWith(
+      'vm',
+      'Pending'
+    );
+
     const output = await harness.run(['get', '4102'], { json: false });
     expect(output).toContain('Status: Running');
     expect(output).toContain('Private IP: 192.168.0.9');
@@ -399,5 +405,224 @@ describe('tir vm plan and billing changes', () => {
       message: expect.stringContaining('We could not start your VM.') as string,
       suggestion: expect.stringContaining('vm relaunch 4102') as string
     });
+  });
+});
+
+describe('tir vm wait wording and guards', () => {
+  it('keeps the create wording for a boot that does not finish', async () => {
+    const harness = await createHarness({
+      notebooks: {
+        getNotebook: readsOf({ status: 'stopped' }, { status: 'waiting' })
+      }
+    });
+
+    const error = await failureOf(
+      harness.run(['start', '4102', '--wait', '--wait-timeout', '1s'])
+    );
+
+    expect(error).toMatchObject({
+      code: 'TIR_WAIT_TIMEOUT',
+      message: 'VM 4102 still exists and is billed.'
+    });
+    expect(JSON.stringify(error)).toContain(
+      'A VM waiting for capacity can take hours to start.'
+    );
+  });
+
+  it('uses its own wording when a delete wait times out', async () => {
+    const harness = await createHarness({
+      notebooks: { getNotebook: readsOf({}) }
+    });
+
+    const error = await failureOf(
+      harness.run([
+        'delete',
+        '4102',
+        '--force',
+        '--wait',
+        '--wait-timeout',
+        '1s'
+      ])
+    );
+
+    expect(error).toMatchObject({
+      code: 'TIR_WAIT_TIMEOUT',
+      message: 'VM 4102 is still being deleted.'
+    });
+    const text = JSON.stringify(error);
+    expect(text).toContain('Billing stopped when the delete began.');
+    expect(text).not.toContain('waiting for capacity');
+  });
+
+  it('notes on stderr when the VM is already being deleted', async () => {
+    const harness = await createHarness({
+      notebooks: {
+        deleteNotebook: vi.fn(() =>
+          Promise.reject(
+            new AppError('Bad Request', {
+              apiErrors: 'VM is already being deleted.',
+              code: 'API_REQUEST_FAILED',
+              httpStatus: 400
+            })
+          )
+        )
+      }
+    });
+
+    expect(await harness.run(['delete', '4102', '--force'])).toMatchObject({
+      action: 'delete',
+      cancelled: false
+    });
+    expect(harness.stderr.buffer).toContain(
+      'VM 4102 is already being deleted.'
+    );
+  });
+
+  it('uses its own wording when a VPC wait times out', async () => {
+    const harness = await createHarness({
+      notebooks: {
+        getNotebook: readsOf(
+          {},
+          {
+            status: 'ready',
+            tir_vpc: {
+              ip_address: '172.16.0.9',
+              status: 'Attaching',
+              vpc_id: 12
+            }
+          }
+        )
+      }
+    });
+
+    const error = await failureOf(
+      harness.run([
+        'vpc',
+        'attach',
+        '4102',
+        '--vpc-id',
+        '12',
+        '--force',
+        '--wait',
+        '--wait-timeout',
+        '1s'
+      ])
+    );
+
+    expect(error).toMatchObject({
+      code: 'TIR_WAIT_TIMEOUT',
+      message: 'VM 4102 is still attaching to its VPC.'
+    });
+    const text = JSON.stringify(error);
+    expect(text).toContain('to see the VPC status');
+    expect(text).not.toContain('waiting for capacity');
+  });
+
+  it('passes a raw 400 from the VPC attach through', async () => {
+    const harness = await createHarness();
+    harness.vpc.attachResource.mockRejectedValue(
+      new AppError('Bad Request', {
+        apiErrors: '{"detail":"invalid subnet"}',
+        code: 'API_REQUEST_FAILED',
+        httpStatus: 400
+      })
+    );
+
+    await expect(
+      harness.run(['vpc', 'attach', '4102', '--vpc-id', '12', '--force'])
+    ).rejects.toMatchObject({ code: 'API_REQUEST_FAILED', exitCode: 1 });
+  });
+
+  it('lets VPC attach ignore the lock and abuse flag but not recovery mode', async () => {
+    const allowed = await createHarness({
+      notebooks: {
+        getNotebook: readsOf({
+          is_actions_disabled: true,
+          is_internet_blocked: true
+        })
+      }
+    });
+    expect(
+      await allowed.run(['vpc', 'attach', '4102', '--vpc-id', '12', '--force'])
+    ).toMatchObject({ action: 'vpc-attach', done_ids: [12] });
+    expect(allowed.vpc.attachResource).toHaveBeenCalled();
+
+    const rescue = await createHarness({
+      notebooks: { getNotebook: readsOf({ rescue_mode: true }) }
+    });
+    await expect(
+      rescue.run(['vpc', 'attach', '4102', '--vpc-id', '12', '--force'])
+    ).rejects.toMatchObject({ code: 'TIR_VM_RECOVERY_MODE', exitCode: 1 });
+    expect(rescue.vpc.attachResource).not.toHaveBeenCalled();
+  });
+
+  it('refuses start on an abuse-flagged VM but still stops it', async () => {
+    const blocked = await createHarness({
+      notebooks: {
+        getNotebook: readsOf({
+          is_internet_blocked: true,
+          status: 'stopped'
+        })
+      }
+    });
+    await expect(blocked.run(['start', '4102'])).rejects.toMatchObject({
+      code: 'TIR_BLOCKED',
+      exitCode: 1
+    });
+    expect(blocked.notebooks.runAction).not.toHaveBeenCalled();
+
+    const stop = await createHarness({
+      notebooks: {
+        getNotebook: readsOf(
+          { is_internet_blocked: true, status: 'ready' },
+          { is_internet_blocked: true, status: 'stopped' }
+        )
+      }
+    });
+    expect(await stop.run(['stop', '4102', '--wait'])).toMatchObject({
+      action: 'stop',
+      cancelled: false,
+      changed: true
+    });
+  });
+
+  it('waits out a short stopped spell on an upgrade and fails after four reads', async () => {
+    const recovered = await createHarness({
+      notebooks: {
+        getNotebook: readsOf(
+          { status: 'stopped' },
+          { status: 'stopped' },
+          { status: 'stopped' },
+          { status: 'stopped' },
+          { status: 'ready' }
+        )
+      }
+    });
+    expect(
+      await recovered.run([
+        'upgrade',
+        '4102',
+        '--plan-id',
+        '2201',
+        '--force',
+        '--wait'
+      ])
+    ).toMatchObject({ action: 'upgrade', changed: true, waited: true });
+
+    const stuck = await createHarness({
+      notebooks: {
+        getNotebook: readsOf(
+          { status: 'stopped' },
+          { status: 'stopped' },
+          { status: 'stopped' },
+          { status: 'stopped' },
+          { status: 'stopped' }
+        )
+      }
+    });
+    const error = await failureOf(
+      stuck.run(['upgrade', '4102', '--plan-id', '2201', '--force', '--wait'])
+    );
+    expect(error).toMatchObject({ code: 'TIR_VM_FAILED', exitCode: 1 });
   });
 });

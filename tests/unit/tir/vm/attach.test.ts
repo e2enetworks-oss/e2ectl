@@ -1,5 +1,5 @@
 import { AppError } from '../../../../src/core/errors.js';
-import { createHarness, failureOf, readsOf } from './harness.js';
+import { VM, createHarness, failureOf, readsOf } from './harness.js';
 
 describe('tir vm ssh-key and security groups', () => {
   it('adds key text and verifies the key landed', async () => {
@@ -130,6 +130,162 @@ describe('tir vm ssh-key and security groups', () => {
 
     expect(error).toMatchObject({ code: 'API_REQUEST_FAILED', doneIds: [11] });
   });
+
+  it('treats an already-attached group as done with no error', async () => {
+    const harness = await createHarness({
+      notebooks: {
+        attachSecurityGroups: vi.fn(() =>
+          Promise.reject(
+            new AppError('Bad Request', {
+              apiErrors: 'Security group already exists on this VM.',
+              code: 'API_REQUEST_FAILED',
+              exitCode: 1,
+              httpStatus: 400
+            })
+          )
+        )
+      }
+    });
+
+    expect(
+      await harness.run([
+        'security-group',
+        'attach',
+        '4102',
+        '--security-group-id',
+        '11442'
+      ])
+    ).toMatchObject({ action: 'security-group-attach', done_ids: [] });
+  });
+
+  it('lists security groups on a rescue or locked VM', async () => {
+    const rescue = await createHarness({
+      notebooks: { getNotebook: readsOf({ rescue_mode: true }) }
+    });
+    expect(await rescue.run(['security-group', 'list', '4102'])).toMatchObject({
+      action: 'security-group-list',
+      items: [{ id: 11442 }]
+    });
+
+    const locked = await createHarness({
+      notebooks: { getNotebook: readsOf({ is_actions_disabled: true }) }
+    });
+    expect(await locked.run(['security-group', 'list', '4102'])).toMatchObject({
+      action: 'security-group-list',
+      items: [{ id: 11442 }]
+    });
+  });
+
+  it('fails and names a teammate key a detach dropped', async () => {
+    const before = {
+      ...VM,
+      ssh_keys: [
+        { label: 'laptop', pk: 701, ssh_key: 'ssh-ed25519 AAAA laptop' },
+        { label: 'teammate', pk: 702, ssh_key: 'ssh-ed25519 AAAA teammate' }
+      ]
+    };
+    const harness = await createHarness({
+      notebooks: {
+        getNotebook: vi
+          .fn()
+          .mockResolvedValueOnce(before)
+          .mockResolvedValueOnce(before)
+          .mockResolvedValueOnce({ ...before, ssh_keys: [] })
+      }
+    });
+
+    const error = await failureOf(
+      harness.run([
+        'ssh-key',
+        'detach',
+        '4102',
+        '--ssh-key-id',
+        '701',
+        '--force'
+      ])
+    );
+
+    expect(error).toMatchObject({
+      code: 'TIR_SSH_KEY_DROPPED',
+      doneIds: [701],
+      exitCode: 1
+    });
+    const text = JSON.stringify(error);
+    expect(text).toContain('702');
+    expect(text).toContain('Ask the owner of SSH key 702');
+    expect(text).not.toContain('ssh-ed25519');
+  });
+
+  it('fails when a refused detach drops a teammate key in the rollback', async () => {
+    const before = {
+      ...VM,
+      ssh_keys: [
+        { label: 'laptop', pk: 701, ssh_key: 'ssh-ed25519 AAAA laptop' },
+        { label: 'teammate', pk: 702, ssh_key: 'ssh-ed25519 AAAA teammate' }
+      ]
+    };
+    const harness = await createHarness({
+      notebooks: {
+        getNotebook: vi
+          .fn()
+          .mockResolvedValueOnce(before)
+          .mockResolvedValueOnce(before)
+          .mockResolvedValueOnce({
+            ...before,
+            ssh_keys: before.ssh_keys.filter((key) => key.pk !== 702)
+          }),
+        updateSshKeys: vi.fn(() =>
+          Promise.reject(
+            new AppError('TIR API request failed: SSH is required', {
+              code: 'API_REQUEST_FAILED',
+              httpStatus: 400
+            })
+          )
+        )
+      }
+    });
+
+    const error = await failureOf(
+      harness.run([
+        'ssh-key',
+        'detach',
+        '4102',
+        '--ssh-key-id',
+        '701',
+        '--force'
+      ])
+    );
+
+    expect(error).toMatchObject({
+      code: 'TIR_SSH_KEY_DROPPED',
+      doneIds: [],
+      exitCode: 1
+    });
+    expect(JSON.stringify(error)).toContain('Ask the owner of SSH key 702');
+  });
+
+  it('reports an unknown detach key before asking and does not re-read', async () => {
+    const harness = await createHarness();
+
+    const error = await failureOf(
+      harness.run(['ssh-key', 'detach', '4102', '--ssh-key-id', '702'])
+    );
+
+    expect(error).toMatchObject({ code: 'TIR_NOT_FOUND' });
+    expect(harness.confirm).not.toHaveBeenCalled();
+    expect(harness.notebooks.updateSshKeys).not.toHaveBeenCalled();
+    expect(harness.notebooks.getNotebook).toHaveBeenCalledTimes(1);
+  });
+
+  it('allows an ssh-key change while the VM is terminating', async () => {
+    const harness = await createHarness({
+      notebooks: { getNotebook: readsOf({ status: 'terminating' }) }
+    });
+
+    expect(
+      await harness.run(['ssh-key', 'attach', '4102', '--ssh-key-id', '701'])
+    ).toMatchObject({ action: 'ssh-key-attach', cancelled: false });
+  });
 });
 
 describe('tir vm IP attachments', () => {
@@ -244,9 +400,17 @@ describe('tir vm VPC', () => {
 describe('tir vm storage', () => {
   it('hot-plugs a Block dataset without asking and asks for EOS', async () => {
     const block = await createHarness();
-    await block.run(['dataset', 'attach', '4102', '--dataset-id', '65']);
+    const attached = await block.run([
+      'dataset',
+      'attach',
+      '4102',
+      '--dataset-id',
+      '65'
+    ]);
     expect(block.confirm).not.toHaveBeenCalled();
     expect(block.notebooks.attachDatasets).toHaveBeenCalledWith(4102, [65]);
+    expect(attached).not.toHaveProperty('warnings');
+    expect(attached).toMatchObject({ cancelled: false });
 
     const eos = await createHarness();
     await expect(
@@ -324,7 +488,8 @@ describe('tir vm storage', () => {
     ]);
     expect(harness.notebooks.mountSfs).toHaveBeenCalledWith(4102, 9, '/shared');
     expect(result).toMatchObject({
-      mount_path: '/shared',
+      cancelled: false,
+      mounts: [{ id: 9, path: '/shared' }],
       sfs_ids: [9],
       warnings: ['This restarts the VM.']
     });

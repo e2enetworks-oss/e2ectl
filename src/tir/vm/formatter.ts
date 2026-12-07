@@ -196,7 +196,9 @@ function renderSideChange(result: TirVmSideChangeCommandResult): string {
     return 'Cancelled; nothing changed.\n';
   }
   const mounted =
-    result.mount_path === undefined ? '' : ` at ${result.mount_path}`;
+    result.mounts === undefined || result.mounts.length === 0
+      ? ''
+      : ` at ${result.mounts.map((mount) => mount.path).join(', ')}`;
   const verb = result.action.endsWith('-attach') ? 'Attached' : 'Detached';
   return `${verb} ${noun} ${idsKey.join(', ')} ${result.action.endsWith('-attach') ? 'to' : 'from'} VM ${result.vm_id}${mounted}.\n`;
 }

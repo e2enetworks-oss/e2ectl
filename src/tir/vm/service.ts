@@ -223,17 +223,33 @@ export class TirVmService {
     const items =
       timeoutMs === undefined
         ? created.map(toTirNotebookItem)
-        : await Promise.all(
-            created.map((row) =>
-              afterWrite(row.id, () =>
-                this.waitFor(
-                  { client, ref: { ...ref, id: row.id } },
-                  'running',
-                  this.intervalMs(RUN_INTERVAL_MS),
-                  timeoutMs
+        : await afterWrite(
+            created.map((row) => row.id),
+            async () => {
+              // Wait for every VM, not only until the first failure: a failed
+              // wait must still report every id the batch created.
+              const settled = await Promise.allSettled(
+                created.map((row) =>
+                  this.waitFor(
+                    { client, ref: { ...ref, id: row.id } },
+                    'running',
+                    this.intervalMs(RUN_INTERVAL_MS),
+                    timeoutMs
+                  )
                 )
-              )
-            )
+              );
+              const failure = settled.find(
+                (result): result is PromiseRejectedResult =>
+                  result.status === 'rejected'
+              );
+              if (failure !== undefined) {
+                throw failure.reason;
+              }
+              return settled.map(
+                (result) =>
+                  (result as PromiseFulfilledResult<TirNotebookItem>).value
+              );
+            }
           );
     return {
       action: 'create',
@@ -437,6 +453,7 @@ export class TirVmService {
       await context.client.deleteNotebook(ref.id, reserve);
     } catch (error: unknown) {
       if (isAlreadyDeleting(error)) {
+        this.runtime.stderr.write(`VM ${ref.id} is already being deleted.\n`);
         if (timeoutMs !== undefined) {
           await afterWrite(ref.id, () =>
             this.waitForGone(
@@ -638,8 +655,10 @@ export class TirVmService {
     vmId: string,
     options: TirVmContextOptions
   ): Promise<TirVmSecurityGroupListCommandResult> {
-    const task = await this.task(vmId, options, undefined, {});
-    return await securityGroupList(task);
+    // A list is a read: it works on a locked, blocked or recovery-mode VM,
+    // where the backend keeps GETs open.
+    const context = await this.read(vmId, options);
+    return await securityGroupList(context);
   }
 
   async securityGroupAttach(
@@ -766,10 +785,7 @@ export class TirVmService {
     let reads = 0;
     let sawActive = false;
     const result = await waitForStatus({
-      describe: (item: TirNotebookItem) =>
-        ['queuing', 'pending'].includes(item.status)
-          ? `${item.status} (waiting for capacity)`
-          : item.status,
+      describe: (item: TirNotebookItem) => describeVmWait(item),
       isDone: (item) =>
         goal === 'stopped'
           ? item.status === 'stopped'
@@ -869,12 +885,15 @@ export class TirVmService {
       read: async () => toTirNotebookItem(await context.client.getNotebook(id))
     });
     if (result === undefined) {
-      throw tirWaitTimeoutError({
-        id,
-        note: CAPACITY_NOTE,
-        noun: 'VM',
-        product: 'vm'
-      });
+      throw new CliError(
+        `VM ${id} is still ${attached ? 'attaching to' : 'detaching from'} its VPC.`,
+        {
+          code: 'TIR_WAIT_TIMEOUT',
+          details: [`VM ID: ${id}`],
+          exitCode: EXIT_CODES.general,
+          suggestion: `Check \`${formatTirCommand(`vm get ${id}`)}\` to see the VPC status.`
+        }
+      );
     }
     return result.value;
   }
@@ -911,11 +930,11 @@ export class TirVmService {
       }
       const remaining = deadline - Date.now();
       if (remaining <= 0) {
-        throw tirWaitTimeoutError({
-          id,
-          note: CAPACITY_NOTE,
-          noun: 'VM',
-          product: 'vm'
+        throw new CliError(`VM ${id} is still being deleted.`, {
+          code: 'TIR_WAIT_TIMEOUT',
+          details: [`VM ID: ${id}`],
+          exitCode: EXIT_CODES.general,
+          suggestion: `Billing stopped when the delete began. Check \`${formatTirCommand(`vm get ${id}`)}\`.`
         });
       }
       await sleep(Math.min(intervalMs, remaining));
@@ -1346,6 +1365,25 @@ function toRef(credentials: ResolvedTirCredentials, id: number): TirComputeRef {
   };
 }
 
+// Status plus the launch stage and percent while they change, so a create
+// shows queued, provisioning and booting rather than just "waiting" and
+// "ready". The waiter prints each distinct string once.
+function describeVmWait(item: TirNotebookItem): string {
+  const stage = item.progress?.stage ?? null;
+  const percent = item.progress?.percent ?? null;
+  if (stage === null) {
+    if (percent !== null) {
+      return `${item.status} (${percent}%)`;
+    }
+    return ['queuing', 'pending'].includes(item.status)
+      ? `${item.status} (waiting for capacity)`
+      : item.status;
+  }
+  return percent === null
+    ? `${item.status} (${stage})`
+    : `${item.status} (${stage} ${percent}%)`;
+}
+
 // A plan change never writes "waiting", and a get can still read the old
 // "stopped" for a moment, so stopped fails a start-like wait only after the
 // VM was seen running or waiting, or after the third read.
@@ -1393,6 +1431,7 @@ function isBatch(
 const VM_RAW_STATUSES: Record<string, string> = {
   backing_up: 'Backing Up',
   done: 'Done',
+  pending: 'Pending',
   queuing: 'queuing',
   ready: 'ready',
   restoring: 'Restoring',
@@ -1420,6 +1459,41 @@ function isRunning(raw: TirNotebookApiItem): boolean {
   return toTirStatus(raw.status) === 'ready';
 }
 
+// An all-failed batch answers 400 with errors.failed, not a created list.
+function batchFailures(
+  error: unknown
+): { error: string; name: string }[] | undefined {
+  if (!(error instanceof AppError) || error.httpStatus !== 400) {
+    return undefined;
+  }
+  const apiErrors = error.apiErrors;
+  if (
+    apiErrors === null ||
+    typeof apiErrors !== 'object' ||
+    !('failed' in apiErrors) ||
+    !Array.isArray(apiErrors.failed)
+  ) {
+    return undefined;
+  }
+  return apiErrors.failed.flatMap((row) => {
+    if (row === null || typeof row !== 'object') {
+      return [];
+    }
+    const failedName = (row as { name?: unknown }).name;
+    const failedError = (row as { error?: unknown }).error;
+    return [{ error: apiText(failedError), name: apiText(failedName) }];
+  });
+}
+
+// A failed row's name and error are strings; stringify anything unexpected
+// rather than print "[object Object]".
+function apiText(value: unknown): string {
+  if (typeof value === 'string') {
+    return value;
+  }
+  return value === undefined || value === null ? '' : JSON.stringify(value);
+}
+
 function partialCreateError(
   created: TirNotebookApiItem[],
   failed: { error: string; name: string }[]
@@ -1439,6 +1513,10 @@ function partialCreateError(
 }
 
 function explainCreateError(error: unknown, name: string): unknown {
+  const failures = batchFailures(error);
+  if (failures !== undefined) {
+    return partialCreateError([], failures);
+  }
   if (error instanceof AppError && error.httpStatus === 400) {
     const text = `${tirApiText(error)} ${error.message}`;
     if (/same name already exists/i.test(text)) {

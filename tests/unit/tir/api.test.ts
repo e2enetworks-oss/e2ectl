@@ -586,4 +586,24 @@ describe('afterWrite', () => {
       message: 'an unknown failure occurred'
     });
   });
+
+  it('reports every written id when a batch step fails', async () => {
+    const error = await afterWrite([14, 15, 16], () =>
+      Promise.reject(new AppError('batch failed', { code: 'X' }))
+    ).catch((caught: unknown) => caught);
+
+    expect(error).toMatchObject({
+      code: 'X',
+      doneIds: [14, 15, 16],
+      exitCode: 1
+    });
+  });
+
+  it('keeps existing done ids ahead of the batch ids without repeating them', async () => {
+    const error = await afterWrite([15, 16], () =>
+      Promise.reject(new AppError('partial', { code: 'X', doneIds: [14, 15] }))
+    ).catch((caught: unknown) => caught);
+
+    expect(error).toMatchObject({ doneIds: [14, 15, 16] });
+  });
 });

@@ -288,12 +288,14 @@ export function tirWaitTimeoutError(input: TirWaitTimeoutInput): AppError {
 // The resource exists, so a failure here must say which id it is and must
 // not exit 5, or a script retrying on 5 writes it again. Every failure is
 // rethrown as an AppError (anything else as UNEXPECTED_ERROR, with it as
-// the cause) whose doneIds hold the written id, keeping ids it already had,
-// and whose exit 5 is turned into 1.
+// the cause) whose doneIds hold every written id, keeping ids it already
+// had, and whose exit 5 is turned into 1. A batch passes all its ids so a
+// single failed wait still reports every resource it created.
 export async function afterWrite<T>(
-  id: number,
+  ids: number | number[],
   run: () => Promise<T>
 ): Promise<T> {
+  const written = Array.isArray(ids) ? ids : [ids];
   try {
     return await run();
   } catch (error: unknown) {
@@ -306,11 +308,16 @@ export async function afterWrite<T>(
               : 'an unknown failure occurred',
             { cause: error, code: 'UNEXPECTED_ERROR' }
           );
-    const doneIds = failure.doneIds ?? [];
+    const doneIds = [...(failure.doneIds ?? [])];
+    for (const id of written) {
+      if (!doneIds.includes(id)) {
+        doneIds.push(id);
+      }
+    }
 
     throw rebuildError(failure, {
       code: failure.code,
-      doneIds: doneIds.includes(id) ? doneIds : [...doneIds, id],
+      doneIds,
       exitCode:
         failure.exitCode === EXIT_CODES.network
           ? EXIT_CODES.general
