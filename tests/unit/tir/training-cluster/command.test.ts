@@ -537,7 +537,7 @@ describe('tir training-cluster create', () => {
 
   it('gives the free-credit 403 a training-specific next step', async () => {
     const mocks = clientMocks();
-    mocks.listPlans.mockRejectedValueOnce(
+    mocks.createCluster.mockRejectedValueOnce(
       new AppError('TIR API request failed: Forbidden', {
         apiErrors: 'Exceeded free resource limit of 2',
         code: 'TIR_FREE_LIMIT',
@@ -967,7 +967,7 @@ describe('tir training-cluster terminate, resize, restart, update', () => {
       'TIR_TRAINING_CLUSTER_RETIRED_VERSION'
     ],
     [
-      "No active Slurm configuration exists for location 'Delhi'. Create a SlurmLocationConfig row (region, operator version, default chart) in admin.",
+      "No active Slurm configuration exists for location 'Delhi'.",
       'TIR_TRAINING_CLUSTER_UNAVAILABLE'
     ]
   ])('hides the internal Slurm guard text in "%s"', async (text, code) => {

@@ -284,7 +284,7 @@ function explainReserveRefusal(
       code: 'TIR_WRITE_UNCERTAIN',
       message:
         'The IP was reserved and is billed monthly, but was not attached.',
-      suggestion: `Check \`${formatTirCommand('reserved-ip list')}\`; attach or delete it.`
+      suggestion: `Find it in \`${formatTirCommand('reserved-ip list')}\`; delete it with \`${formatTirCommand('reserved-ip delete <id>')}\`, or attach it to the cluster in the console.`
     });
   }
 

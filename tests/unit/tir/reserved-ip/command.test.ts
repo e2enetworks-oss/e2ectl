@@ -477,7 +477,9 @@ describe('tir reserved-ip reserve', () => {
       exitCode: 1,
       message:
         'The IP was reserved and is billed monthly, but was not attached.',
-      suggestion: expect.stringContaining('reserved-ip list')
+      suggestion: expect.stringMatching(
+        /reserved-ip list.*reserved-ip delete.*console/
+      )
     });
   });
 });

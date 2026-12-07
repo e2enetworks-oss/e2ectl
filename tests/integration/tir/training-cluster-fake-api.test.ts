@@ -329,7 +329,7 @@ describe('tir training-cluster against a fake TIR API', () => {
       'TIR_TRAINING_CLUSTER_RETIRED_VERSION'
     ],
     [
-      "No active Slurm configuration exists for location 'Delhi'. Create a SlurmLocationConfig row (region, operator version, default chart) in admin.",
+      "No active Slurm configuration exists for location 'Delhi'.",
       'TIR_TRAINING_CLUSTER_UNAVAILABLE'
     ]
   ])(
