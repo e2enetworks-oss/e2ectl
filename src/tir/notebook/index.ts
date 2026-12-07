@@ -11,11 +11,17 @@ export {
   type ReadComputeOptions,
   type TirComputeRef
 } from './service.js';
+export { landedSecurityGroups } from './security-groups.js';
 export {
+  addSshKeys,
   droppedSshKeys,
+  removeSshKeys,
   sshKeyIds,
   sshKeysDroppedError,
-  sshKeysNotAppliedError
+  sshKeysNotAppliedError,
+  type AddSshKeysOptions,
+  type RemoveSshKeysOptions,
+  type SshKeyContext
 } from './ssh-keys.js';
 export type {
   TirNotebookAction,

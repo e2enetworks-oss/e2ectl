@@ -119,8 +119,8 @@ e2ectl tir vm security-group detach <id> --security-group-id <id>
 - SSH keys can change while the VM is running, stopped or terminating, and the VM needs at
   least one security group first.
 - Keep at least one security group while SSH is enabled.
-- Attach takes up to five security groups per call. Detach asks first. Attaching a group that
-  is already on the VM is not an error; it is left out of `done_ids`.
+- Attach takes up to five security groups per call. Detach asks first. A group already on the
+  VM is skipped before the call and left out of `done_ids`, so re-attaching it is a no-op.
 - After an SSH-key change, the VM's keys are read again. If a key that was there before and
   was not asked to be removed is gone, the command exits 1 with `TIR_SSH_KEY_DROPPED` and
   names the key ids. Key text is never printed.
