@@ -1,5 +1,5 @@
 import { formatCliCommand } from '../app/metadata.js';
-import { AppError, EXIT_CODES } from '../core/errors.js';
+import { AppError, EXIT_CODES, type ExitCode } from '../core/errors.js';
 import {
   HttpTransport,
   type ApiClientCredentials,
@@ -116,11 +116,12 @@ const WRITE_UNCERTAIN_SUGGESTION =
 // text, and a write whose outcome is unknown (a server error, a reply that
 // is not JSON, a timeout) as TIR_WRITE_UNCERTAIN.
 export function mapTirError(
-  error: AppError,
+  apiError: AppError,
   method: HttpMethod,
   sentProjectContext: boolean,
   credentials: ApiClientCredentials
 ): AppError {
+  const error = withPublicNames(apiError);
   if (error.httpStatus === 403) {
     return mapTirForbidden(error, sentProjectContext, credentials);
   }
@@ -135,15 +136,37 @@ export function mapTirError(
   return error;
 }
 
+// The API names some products by internal names; say what users know.
+function toPublicNames(text: string): string {
+  return text.replace(/slinky[\s_-]?cluster(s?)/gi, 'training cluster$1');
+}
+
+function withPublicNames(error: AppError): AppError {
+  const message = toPublicNames(error.message);
+  const details = error.details.map(toPublicNames);
+  return message === error.message &&
+    details.every((line, index) => line === error.details[index])
+    ? error
+    : rebuildError(error, {
+        code: error.code,
+        details,
+        message,
+        suggestion: error.suggestion
+      });
+}
+
 function mapTirForbidden(
   error: AppError,
   sentProjectContext: boolean,
   credentials: ApiClientCredentials
 ): AppError {
   // Account-state replies carry a short label as the message and the real
-  // text in errors, so both are read.
+  // text in errors, so both are read. The raw errors are kept on the
+  // failure, so the public names are applied again here.
   const apiText =
-    typeof error.apiErrors === 'string' ? error.apiErrors.trim() : '';
+    typeof error.apiErrors === 'string'
+      ? toPublicNames(error.apiErrors.trim())
+      : '';
   const rule = TIR_FORBIDDEN_RULES.find(
     (candidate) =>
       candidate.pattern.test(apiText) || candidate.pattern.test(error.message)
@@ -179,17 +202,27 @@ function isUncertainWrite(error: AppError): boolean {
   return status >= 500 || status === 408;
 }
 
-function rebuildError(
+// A TIR failure with a new code, and optionally a new message, details,
+// next step, exit code and done ids. Keeps the HTTP status and the API's raw errors.
+export function rebuildError(
   error: AppError,
-  changes: { code: string; message?: string; suggestion: string | undefined }
+  changes: {
+    code: string;
+    details?: string[];
+    doneIds?: number[];
+    exitCode?: ExitCode;
+    message?: string;
+    suggestion: string | undefined;
+  }
 ): AppError {
+  const doneIds = changes.doneIds ?? error.doneIds;
   return new AppError(changes.message ?? error.message, {
     apiErrors: error.apiErrors,
     cause: error,
     code: changes.code,
-    details: error.details,
-    exitCode: error.exitCode,
-    ...(error.doneIds === undefined ? {} : { doneIds: error.doneIds }),
+    details: changes.details ?? error.details,
+    exitCode: changes.exitCode ?? error.exitCode,
+    ...(doneIds === undefined ? {} : { doneIds }),
     ...(error.httpStatus === undefined ? {} : { httpStatus: error.httpStatus }),
     ...(changes.suggestion === undefined
       ? {}
@@ -244,8 +277,57 @@ export function tirWaitTimeoutError(input: TirWaitTimeoutInput): AppError {
   });
 }
 
+// Runs what follows a create's POST or an update's PUT that went through.
+// The resource exists, so a failure here must say which id it is and must
+// not exit 5, or a script retrying on 5 writes it again. Every failure is
+// rethrown as an AppError (anything else as UNEXPECTED_ERROR, with it as
+// the cause) whose doneIds hold the written id, keeping ids it already had,
+// and whose exit 5 is turned into 1.
+export async function afterWrite<T>(
+  id: number,
+  run: () => Promise<T>
+): Promise<T> {
+  try {
+    return await run();
+  } catch (error: unknown) {
+    const failure =
+      error instanceof AppError
+        ? error
+        : new AppError(
+            error instanceof Error
+              ? error.message
+              : 'an unknown failure occurred',
+            { cause: error, code: 'UNEXPECTED_ERROR' }
+          );
+    const doneIds = failure.doneIds ?? [];
+
+    throw rebuildError(failure, {
+      code: failure.code,
+      doneIds: doneIds.includes(id) ? doneIds : [...doneIds, id],
+      exitCode:
+        failure.exitCode === EXIT_CODES.network
+          ? EXIT_CODES.general
+          : failure.exitCode,
+      suggestion: failure.suggestion
+    });
+  }
+}
+
 // Builds a tir command for hints and errors, for example
 // formatTirCommand('project list') gives "e2ectl tir project list".
 export function formatTirCommand(argumentsText: string): string {
   return formatCliCommand(`${TIR_COMMAND} ${argumentsText}`);
+}
+
+// The API's own text of a failed TIR call (its errors field as one string),
+// for services that tell domain failures apart. Empty when there is none.
+export function tirApiText(error: AppError): string {
+  const value = error.apiErrors;
+  if (typeof value === 'string') {
+    return toPublicNames(value);
+  }
+
+  return value === undefined || value === null
+    ? ''
+    : toPublicNames(JSON.stringify(value));
 }

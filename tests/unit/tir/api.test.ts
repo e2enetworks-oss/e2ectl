@@ -1,8 +1,10 @@
 import { AppError, formatErrorJson } from '../../../src/core/errors.js';
 import type { FetchLike } from '../../../src/http/index.js';
 import {
+  afterWrite,
   createTirTransport,
   formatUpfrontChargeQuestion,
+  tirApiText,
   tirWaitTimeoutError,
   toTirStatus
 } from '../../../src/tir/api.js';
@@ -278,6 +280,64 @@ describe('TIR error mapping', () => {
     });
   });
 
+  it('says training clusters where the API names them internally', async () => {
+    const errors =
+      'Cannot delete dataset as it is being used by [ slinky clusters: (c1)]';
+    const error = await tirFailure(
+      replyWith(412, 'Precondition Failed', {
+        code: 412,
+        data: {},
+        errors,
+        message: 'Precondition Failed'
+      }),
+      'DELETE'
+    );
+
+    expect(error.message).toBe(
+      'TIR API request failed: Cannot delete dataset as it is being used by [ training clusters: (c1)]'
+    );
+    expect(JSON.stringify(error.details)).not.toMatch(/slinky/i);
+    expect(tirApiText(error)).toBe(
+      'Cannot delete dataset as it is being used by [ training clusters: (c1)]'
+    );
+    expect(
+      tirApiText(
+        new AppError('x', {
+          apiErrors: { pvc: ['Slinky clusters: c2'] },
+          code: 'X'
+        })
+      )
+    ).toBe('{"pvc":["training clusters: c2"]}');
+  });
+
+  it('says training clusters in a 403 message built from the API text', async () => {
+    const error = await tirFailure(
+      forbidden('You are in lockdown state; slinky clusters stopped')
+    );
+
+    expect(error).toMatchObject({
+      code: 'TIR_ACCOUNT_STATE',
+      message:
+        'TIR API request failed: You are in lockdown state; training clusters stopped'
+    });
+  });
+
+  it.each([
+    [
+      'SlinkyCluster not found for this project',
+      'training cluster not found for this project'
+    ],
+    ['Slinky Cluster 5 renewed', 'training cluster 5 renewed'],
+    [
+      'slinky_clusters: c1, slinky-cluster c2',
+      'training clusters: c1, training cluster c2'
+    ]
+  ])('rewrites "%s" keeping singular and plural', (text, expected) => {
+    expect(tirApiText(new AppError('x', { apiErrors: text, code: 'X' }))).toBe(
+      expected
+    );
+  });
+
   it('keeps a failed read retryable (exit 5) and its code', async () => {
     const error = await tirFailure(
       replyWith(503, 'Service Unavailable', { message: 'Upstream down' })
@@ -359,5 +419,82 @@ describe('tirWaitTimeoutError', () => {
         product: 'vm'
       }).suggestion
     ).toMatch(/if you do not need it\. A VM waiting for capacity/);
+  });
+});
+
+describe('afterWrite', () => {
+  it('returns what the step returns', async () => {
+    await expect(afterWrite(14, () => Promise.resolve('ok'))).resolves.toBe(
+      'ok'
+    );
+  });
+
+  it('adds the written id and turns exit 5 into 1, keeping the code and text', async () => {
+    const error = await afterWrite(14, () =>
+      Promise.reject(
+        new AppError('network down', {
+          code: 'API_NETWORK_ERROR',
+          details: ['Path: /pfs/'],
+          exitCode: 5,
+          suggestion: 'Retry.'
+        })
+      )
+    ).catch((caught: unknown) => caught);
+
+    expect(error).toMatchObject({
+      code: 'API_NETWORK_ERROR',
+      details: ['Path: /pfs/'],
+      doneIds: [14],
+      exitCode: 1,
+      message: 'network down',
+      suggestion: 'Retry.'
+    });
+    expect(JSON.parse(formatErrorJson(error))).toMatchObject({
+      error: { done_ids: [14], exit_code: 1 }
+    });
+  });
+
+  it('keeps other exit codes', async () => {
+    await expect(
+      afterWrite(14, () =>
+        Promise.reject(new AppError('bad', { code: 'USAGE', exitCode: 2 }))
+      )
+    ).rejects.toMatchObject({ doneIds: [14], exitCode: 2 });
+  });
+
+  it('keeps done ids an error already has, adds the written id and never exits 5', async () => {
+    const partial = await afterWrite(14, () =>
+      Promise.reject(
+        new AppError('partial', { code: 'X', doneIds: [1], exitCode: 5 })
+      )
+    ).catch((caught: unknown) => caught);
+    expect(partial).toMatchObject({
+      code: 'X',
+      doneIds: [1, 14],
+      exitCode: 1,
+      message: 'partial'
+    });
+
+    await expect(
+      afterWrite(14, () =>
+        Promise.reject(new AppError('x', { code: 'X', doneIds: [14, 2] }))
+      )
+    ).rejects.toMatchObject({ doneIds: [14, 2], exitCode: 1 });
+  });
+
+  it('wraps a failure that is not an AppError, with it as the cause', async () => {
+    const plain = new TypeError('boom');
+    const error = await afterWrite(14, () => Promise.reject(plain)).catch(
+      (caught: unknown) => caught
+    );
+
+    expect(error).toBeInstanceOf(AppError);
+    expect(error).toMatchObject({
+      code: 'UNEXPECTED_ERROR',
+      doneIds: [14],
+      exitCode: 1,
+      message: 'boom'
+    });
+    expect((error as AppError).cause).toMatchObject({ cause: plain });
   });
 });
