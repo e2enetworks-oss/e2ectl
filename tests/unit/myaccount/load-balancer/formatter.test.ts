@@ -1,6 +1,10 @@
 import { renderLoadBalancerResult } from '../../../../src/myaccount/load-balancer/formatter.js';
 import { stableStringify } from '../../../../src/core/json.js';
-import type { LoadBalancerCommandResult } from '../../../../src/myaccount/load-balancer/types/index.js';
+import type {
+  LoadBalancerCommandResult,
+  LoadBalancerDetails,
+  LoadBalancerServer
+} from '../../../../src/myaccount/load-balancer/types/index.js';
 
 describe('renderLoadBalancerResult', () => {
   describe('list', () => {
@@ -463,6 +467,77 @@ describe('renderLoadBalancerResult', () => {
           ['tcp-grp', 'TCP']
         ]
       );
+    });
+
+    it('prints only known fields for each backend group', () => {
+      const result: LoadBalancerCommandResult = {
+        action: 'backend-group-list',
+        lb_id: '10',
+        lb_mode: 'HTTP',
+        backends: [
+          {
+            name: 'web',
+            domain_name: '',
+            backend_mode: 'http',
+            balance: 'roundrobin',
+            backend_ssl: false,
+            http_check: true,
+            check_url: '/',
+            scaler_id: 'internal',
+            scaler_port: '9000',
+            servers: [
+              {
+                backend_name: 'web1',
+                backend_ip: '10.0.0.1',
+                backend_port: 8080,
+                apiOnly: 'x'
+              } as LoadBalancerServer
+            ]
+          }
+        ],
+        tcp_backends: [
+          {
+            backend_name: 'tcp-grp',
+            port: 3306,
+            balance: 'leastconn',
+            servers: []
+          }
+        ]
+      };
+
+      expect(JSON.parse(renderLoadBalancerResult(result, true))).toEqual({
+        action: 'backend-group-list',
+        items: [
+          {
+            balance: 'roundrobin',
+            check_url: '/',
+            domain_name: '',
+            http_check: true,
+            name: 'web',
+            port: null,
+            protocol: 'HTTP',
+            servers: [
+              {
+                backend_ip: '10.0.0.1',
+                backend_name: 'web1',
+                backend_port: 8080
+              }
+            ]
+          },
+          {
+            balance: 'leastconn',
+            check_url: null,
+            domain_name: null,
+            http_check: null,
+            name: 'tcp-grp',
+            port: 3306,
+            protocol: 'TCP',
+            servers: []
+          }
+        ],
+        lb_id: '10',
+        lb_mode: 'HTTP'
+      });
     });
   });
 
@@ -938,12 +1013,240 @@ describe('renderLoadBalancerResult', () => {
           private_ip: null
         }
       };
-      const parsed = JSON.parse(renderLoadBalancerResult(result, true)) as {
-        action: string;
-        item: { id: number };
+      expect(JSON.parse(renderLoadBalancerResult(result, true))).toEqual({
+        action: 'get',
+        item: {
+          appliance_name: 'my-alb',
+          backend_groups: [],
+          billing_type: null,
+          created_at: null,
+          id: 10,
+          lb_mode: 'HTTP',
+          lb_port: null,
+          lb_type: 'external',
+          plan_name: null,
+          price: null,
+          private_ip: null,
+          public_ip: '1.2.3.4',
+          public_ip_reserved: false,
+          redirect_to_https: false,
+          reserved_ip: null,
+          ssl_certificate_id: null,
+          status: 'RUNNING',
+          vpcs: []
+        }
+      });
+    });
+
+    it('prints only known fields in get JSON, never the passphrase', () => {
+      const item = {
+        id: 20,
+        appliance_name: 'enc-alb',
+        status: 'RUNNING',
+        lb_mode: 'HTTPS',
+        lb_type: 'external',
+        public_ip: '1.2.3.4',
+        public_ip_reserved: true,
+        private_ip: '10.0.0.9',
+        created_at: '2026-01-01T00:00:00Z',
+        node_detail: {
+          billing_type: 'hourly',
+          plan_name: 'E2E-LB-2',
+          price: '2.5',
+          vm_id: 777
+        },
+        appliance_instance: [
+          { context: { encryption_passphrase: 'raw-instance-secret' } }
+        ],
+        context: [
+          {
+            encryption_passphrase: 'context-secret',
+            isEncryptionEnabled: true,
+            lb_port: '443',
+            lb_reserve_ip: '5.5.5.5',
+            ssl_context: { ssl_certificate_id: 99, redirect_to_https: true },
+            vpc_list: [
+              {
+                vpc_name: 'my-vpc',
+                network_id: 1,
+                ipv4_cidr: '10.0.0.0/24',
+                ip: '10.0.0.10'
+              }
+            ],
+            backends: [
+              {
+                name: 'web',
+                domain_name: 'example.com',
+                backend_mode: 'https',
+                balance: 'roundrobin',
+                backend_ssl: true,
+                http_check: true,
+                check_url: '/health',
+                scaler_id: 'internal',
+                servers: [
+                  {
+                    backend_name: 'web1',
+                    backend_ip: '10.0.0.2',
+                    backend_port: 8443
+                  }
+                ]
+              }
+            ],
+            tcp_backend: []
+          }
+        ]
+      } as LoadBalancerDetails;
+      const output = renderLoadBalancerResult({ action: 'get', item }, true);
+
+      expect(output).not.toContain('secret');
+      expect(output).not.toContain('encryption_passphrase');
+      expect(output).not.toContain('isEncryptionEnabled');
+      expect(JSON.parse(output)).toEqual({
+        action: 'get',
+        item: {
+          appliance_name: 'enc-alb',
+          backend_groups: [
+            {
+              balance: 'roundrobin',
+              check_url: '/health',
+              domain_name: 'example.com',
+              http_check: true,
+              name: 'web',
+              port: null,
+              protocol: 'HTTPS',
+              servers: [
+                {
+                  backend_ip: '10.0.0.2',
+                  backend_name: 'web1',
+                  backend_port: 8443
+                }
+              ]
+            }
+          ],
+          billing_type: 'hourly',
+          created_at: '2026-01-01T00:00:00Z',
+          id: 20,
+          lb_mode: 'HTTPS',
+          lb_port: '443',
+          lb_type: 'external',
+          plan_name: 'E2E-LB-2',
+          price: '2.5',
+          private_ip: '10.0.0.9',
+          public_ip: '1.2.3.4',
+          public_ip_reserved: true,
+          redirect_to_https: true,
+          reserved_ip: '5.5.5.5',
+          ssl_certificate_id: 99,
+          status: 'RUNNING',
+          vpcs: [
+            {
+              ip: '10.0.0.10',
+              ipv4_cidr: '10.0.0.0/24',
+              network_id: 1,
+              subnet_id: null,
+              subnet_name: null,
+              vpc_name: 'my-vpc'
+            }
+          ]
+        }
+      });
+    });
+    it('keeps every get JSON key as null when the API leaves a field out', () => {
+      const item = {
+        id: 21,
+        appliance_name: 'old-alb',
+        status: 'RUNNING',
+        context: [
+          {
+            vpc_list: [{ vpc_name: 'my-vpc', network_id: 1 }],
+            backends: [
+              {
+                name: 'web',
+                balance: 'roundrobin',
+                backend_ssl: false,
+                http_check: false,
+                servers: [{ backend_name: 'web1' }]
+              }
+            ],
+            tcp_backend: [{ backend_name: 'tcp', servers: [] }]
+          }
+        ]
+      } as unknown as LoadBalancerDetails;
+      const parsed = JSON.parse(
+        renderLoadBalancerResult({ action: 'get', item }, true)
+      ) as {
+        item: { backend_groups: unknown[]; vpcs: unknown[] };
       };
-      expect(parsed.action).toBe('get');
-      expect(parsed.item.id).toBe(10);
+
+      expect(parsed.item.vpcs).toEqual([
+        expect.objectContaining({ ipv4_cidr: null, vpc_name: 'my-vpc' })
+      ]);
+      expect(parsed.item.backend_groups).toEqual([
+        expect.objectContaining({
+          check_url: null,
+          domain_name: null,
+          name: 'web',
+          servers: [
+            { backend_ip: null, backend_name: 'web1', backend_port: null }
+          ]
+        }),
+        expect.objectContaining({ balance: null, name: 'tcp', port: null })
+      ]);
+    });
+
+    it('prints null for get JSON fields an empty API group, server or VPC leaves out', () => {
+      const item = {
+        id: 22,
+        appliance_name: 'bare-alb',
+        status: 'RUNNING',
+        context: [
+          {
+            vpc_list: [{}],
+            backends: [{}],
+            tcp_backend: [{ servers: [{}] }]
+          }
+        ]
+      } as unknown as LoadBalancerDetails;
+      const parsed = JSON.parse(
+        renderLoadBalancerResult({ action: 'get', item }, true)
+      ) as {
+        item: { backend_groups: unknown[]; vpcs: unknown[] };
+      };
+
+      expect(parsed.item.vpcs).toEqual([
+        {
+          ip: null,
+          ipv4_cidr: null,
+          network_id: null,
+          subnet_id: null,
+          subnet_name: null,
+          vpc_name: null
+        }
+      ]);
+      expect(parsed.item.backend_groups).toEqual([
+        {
+          balance: null,
+          check_url: null,
+          domain_name: null,
+          http_check: null,
+          name: null,
+          port: null,
+          protocol: 'HTTP',
+          servers: []
+        },
+        {
+          balance: null,
+          check_url: null,
+          domain_name: null,
+          http_check: null,
+          name: null,
+          port: null,
+          protocol: 'TCP',
+          servers: [
+            { backend_ip: null, backend_name: null, backend_port: null }
+          ]
+        }
+      ]);
     });
   });
 
@@ -1270,6 +1573,77 @@ describe('renderLoadBalancerResult', () => {
       const output = renderLoadBalancerResult(result, false);
       expect(output).toContain('tcp-grp');
       expect(output).toContain('--');
+    });
+  });
+
+  describe('HTTP backend group the API sent without servers', () => {
+    const group = {
+      name: 'scale-grp',
+      domain_name: '',
+      backend_mode: 'http' as const,
+      balance: 'roundrobin' as const,
+      backend_ssl: false,
+      http_check: false,
+      check_url: '/'
+    };
+    const getResult: LoadBalancerCommandResult = {
+      action: 'get',
+      item: {
+        id: 52,
+        appliance_name: 'scale-alb',
+        status: 'RUNNING',
+        lb_mode: 'HTTP',
+        lb_type: 'external',
+        public_ip: '1.2.3.4',
+        private_ip: null,
+        context: [
+          {
+            lb_port: '80',
+            plan_name: 'LB-2',
+            backends: [group],
+            tcp_backend: []
+          }
+        ]
+      }
+    };
+    const listResult: LoadBalancerCommandResult = {
+      action: 'backend-group-list',
+      lb_id: '52',
+      lb_mode: 'HTTP',
+      backends: [group],
+      tcp_backends: []
+    };
+
+    it('prints servers as [] in get JSON', () => {
+      const parsed = JSON.parse(renderLoadBalancerResult(getResult, true)) as {
+        item: { backend_groups: unknown[] };
+      };
+
+      expect(parsed.item.backend_groups).toEqual([
+        expect.objectContaining({ name: 'scale-grp', servers: [] })
+      ]);
+    });
+
+    it('renders "--" for the servers in the get view', () => {
+      expect(renderLoadBalancerResult(getResult, false)).toMatch(
+        /scale-grp.*--/
+      );
+    });
+
+    it('prints servers as [] in backend group list JSON', () => {
+      const parsed = JSON.parse(renderLoadBalancerResult(listResult, true)) as {
+        items: unknown[];
+      };
+
+      expect(parsed.items).toEqual([
+        expect.objectContaining({ name: 'scale-grp', servers: [] })
+      ]);
+    });
+
+    it('renders "--" for the servers in backend group list', () => {
+      expect(renderLoadBalancerResult(listResult, false)).toMatch(
+        /scale-grp.*--/
+      );
     });
   });
 

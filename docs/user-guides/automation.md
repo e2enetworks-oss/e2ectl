@@ -218,7 +218,52 @@ e2ectl myaccount lb delete "$LB_ID" --force
 
 The `--json` flag on `lb list` returns an object with `action` and `items`. Each item contains `id`, `appliance_name`, `status`, `lb_mode`, `lb_type`, `public_ip`, `public_ip_reserved`, and `private_ip`.
 
-The `--json` flag on `lb get` returns the backend load balancer detail object. For ALBs, backend groups live under `context[0].backends`; for NLBs, they live under `context[0].tcp_backend`. Each server inside a group has `backend_name`, `backend_ip`, and `backend_port`.
+The `--json` flag on `lb get` returns an object with `action` and `item`. The item has the `lb list` fields plus `lb_port`, `plan_name`, `billing_type`, `price`, `created_at`, `reserved_ip`, `ssl_certificate_id`, `redirect_to_https`, `vpcs` and `backend_groups`. Fields with no value are `null`. `lb_port` and `price` are strings, as the API sends them. It never includes the raw API object or secrets such as the encryption passphrase.
+
+```json
+{
+  "action": "get",
+  "item": {
+    "appliance_name": "my-alb",
+    "backend_groups": [
+      {
+        "balance": "roundrobin",
+        "check_url": "/",
+        "domain_name": "",
+        "http_check": false,
+        "name": "web",
+        "port": null,
+        "protocol": "HTTP",
+        "servers": [
+          {
+            "backend_ip": "10.0.0.1",
+            "backend_name": "server-1",
+            "backend_port": 8080
+          }
+        ]
+      }
+    ],
+    "billing_type": "hourly",
+    "created_at": "2026-01-01T00:00:00Z",
+    "id": 42,
+    "lb_mode": "HTTP",
+    "lb_port": "80",
+    "lb_type": "external",
+    "plan_name": "E2E-LB-2",
+    "price": "2.5",
+    "private_ip": null,
+    "public_ip": "203.0.113.10",
+    "public_ip_reserved": false,
+    "redirect_to_https": false,
+    "reserved_ip": null,
+    "ssl_certificate_id": null,
+    "status": "RUNNING",
+    "vpcs": []
+  }
+}
+```
+
+Each entry in `backend_groups`, and in the `items` of `lb backend group list`, has the same keys: `name`, `protocol` (`HTTP`, `HTTPS` or `TCP`), `balance`, `servers` (each with `backend_name`, `backend_ip` and `backend_port`), `port` (TCP groups only), and `http_check`, `check_url` and `domain_name` (HTTP and HTTPS groups only). A key that does not apply to the group's protocol is `null`.
 
 ## Recipe: Keep Cleanup Explicit
 
