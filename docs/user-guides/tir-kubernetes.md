@@ -11,11 +11,13 @@ the cluster joins, then connect with `kubectl`.
 - Set the TIR context once with `e2ectl tir account list`, `e2ectl tir project list` and
   `e2ectl tir configure`, or pass `--account-id`, `--project-id` and `--location` on each command.
 - Have an **Active** TIR VPC with a subnet in the same project and location. The cluster uses the
-  VPC's first subnet. Create one with `e2ectl tir vpc create --name <name> --cidr 10.20.0.0/16
---wait`; a VPC is billed while it exists.
+  VPC's first subnet. Create one with `e2ectl tir vpc create --name <name> --cidr 172.16.0.0/16
+--wait`; a VPC is billed while it exists. Free ranges differ per location; a rejected CIDR lists
+  them.
 - If you will expose Services of type LoadBalancer, reserve a public IP first with
   `e2ectl tir reserved-ip create`.
-- Install `kubectl` locally.
+- Install `kubectl` within one minor version of the cluster (Kubernetes' own skew policy);
+  `version list` shows the versions offered.
 
 ## Create A Cluster
 
@@ -23,8 +25,8 @@ the cluster joins, then connect with `kubectl`.
 e2ectl tir kubernetes version list
 e2ectl tir kubernetes plan list
 e2ectl tir kubernetes create --name prod --version-id 7 --vpc-id 55 \
-  --control-plane-plan-id 1565 --control-plane-nodes 3 \
-  --node-pool-name workers --node-pool-plan-id 1565 --node-pool-nodes 3 --wait
+  --control-plane-plan-id <plan-id> --control-plane-nodes 3 \
+  --node-pool-name workers --node-pool-plan-id <plan-id> --node-pool-nodes 3 --wait
 ```
 
 - `version list` shows the versions offered for new clusters, newest first.
@@ -41,7 +43,8 @@ Put GPU worker pools in `create` when you can: the platform installs the GPU ope
 GPU pool exists at create time. A GPU pool added later bills but cannot run GPU pods until the
 operator is present; the command asks before adding one to a cluster without it.
 
-Plan ids are per location. `plan list --json` carries the committed plan ids and prices.
+Plan ids are per product and location: take them from this product's `plan list`, never from
+another product's. `plan list --json` carries the committed plan ids and prices.
 
 ## Connect With kubectl
 
@@ -49,6 +52,8 @@ Plan ids are per location. `plan list --json` carries the committed plan ids and
 e2ectl tir kubernetes kubeconfig update 103
 kubectl get nodes
 ```
+
+`get` shows `API endpoint: -` until the platform records it; `kubeconfig update` works regardless.
 
 `kubeconfig update` fetches the cluster kubeconfig and merges it into your kubeconfig file. It:
 
@@ -111,7 +116,7 @@ e2ectl tir kubernetes create ... \
   --node-pool-billing-type committed --node-pool-committed-plan-id 2699 \
   --node-pool-post-commit-behavior hourly
 # Add a committed pool
-e2ectl tir kubernetes node-pool create 103 --name system --plan-id 1565 \
+e2ectl tir kubernetes node-pool create 103 --name system --plan-id <plan-id> \
   --billing-type committed --committed-plan-id 2699
 # Move an existing pool, including the control plane, to committed
 e2ectl tir kubernetes node-pool update 103 412 --billing-type committed \
