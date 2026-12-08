@@ -453,6 +453,20 @@ describe('tir container upgrade', () => {
     });
   });
 
+  it('warns about reclamation when moving to a spot plan', async () => {
+    const harness = await createHarness({
+      interactive: true,
+      notebooks: { getNotebook: readsOf(STOPPED) }
+    });
+
+    await harness.run(['upgrade', '4821', '--plan-id', '1600'], {
+      json: false
+    });
+    expect(harness.confirm).toHaveBeenCalledWith(
+      'Container 4821 moves to plan SPOT.V100-8.120GB and starts, billed on the new plan. Plan SPOT.V100-8.120GB is a spot plan: E2E can stop this container at any time to reclaim capacity, and a reclaimed spot container cannot be started on a spot plan again. Continue?'
+    );
+  });
+
   it('names the upfront charge when the new plan is committed', async () => {
     const harness = await createHarness({
       notebooks: { getNotebook: readsOf(STOPPED) }

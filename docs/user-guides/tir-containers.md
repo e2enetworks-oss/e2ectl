@@ -193,6 +193,7 @@ e2ectl tir container alert detach 4821 --alert-id 14
 - `reserved-ip attach` needs an available IP from this project and location; `reserved-ip detach`
   needs an IP the container already has. To keep the floating IP the container has now, run
   `e2ectl tir reserved-ip reserve --container-id 4821`.
+- `container get` shows the **egress IP**; allow-list it wherever outbound traffic must be allowed.
 - `security-group attach` takes at most five ids in one call. If the call fails partway, the error
   lists `done_ids` (and `Done:` in human output) so you know what landed.
 - A startup script attached to a running container runs after its next restart. Alerts need a running
@@ -251,6 +252,7 @@ e2ectl --json tir container create --name train-1 --image-version-id 12 --plan-i
   "created_at": "2026-12-04T09:35:18Z",
   "disk_free_gb": 200,
   "disk_size_gb": 200,
+  "egress_ip": "198.51.100.7",
   "id": 4821,
   "image": {
     "app": "jupyter_labs",

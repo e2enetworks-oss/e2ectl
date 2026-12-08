@@ -53,6 +53,28 @@ describe('tir container create', () => {
     });
   });
 
+  it('warns when the hourly plan is a spot plan', async () => {
+    const harness = await createHarness();
+
+    const result = await harness.run([
+      'create',
+      '--name',
+      'spot-1',
+      '--image-version-id',
+      '12',
+      '--plan-id',
+      '1600'
+    ]);
+
+    expect(result).toMatchObject({
+      warnings: expect.arrayContaining([
+        'Plan SPOT.V100-8.120GB is a spot plan: E2E can stop this container at any time to reclaim capacity, and a reclaimed spot container cannot be started on a spot plan again.'
+      ])
+    });
+    expect(harness.confirm).not.toHaveBeenCalled();
+    expect(harness.notebooks.createNotebook).toHaveBeenCalled();
+  });
+
   it('includes 30 GB on a CPU plan and leaves unset keys out', async () => {
     const harness = await createHarness();
 

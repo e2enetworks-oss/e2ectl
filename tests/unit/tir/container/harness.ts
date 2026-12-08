@@ -84,6 +84,26 @@ export const PLANS: TirPlanApiGroups = {
       series: 'GPU'
     }
   ],
+  SPOT_INSTANCE: [
+    {
+      cpu: '8',
+      gpu: '1',
+      gpu_card_type: 'V100',
+      gpu_memory: '32GB',
+      is_inventory_available: true,
+      memory: '120GB',
+      name: 'SPOT.V100-8.120GB',
+      plans: [
+        {
+          currency: 'INR',
+          sku_item_price_id: 1600,
+          sku_type: 'hourly',
+          unit_price: 30
+        }
+      ],
+      series: 'SPOT_INSTANCE'
+    }
+  ],
   is_gpu_supported: true
 };
 

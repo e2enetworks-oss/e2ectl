@@ -466,6 +466,7 @@ describe('renderInstance', () => {
       },
       disk_free_gb: 30,
       disk_size_gb: 200,
+      egress_ip: '198.51.100.9',
       image: {
         ...ITEM.image,
         name: null,
@@ -490,6 +491,7 @@ describe('renderInstance', () => {
     expect(output).toContain('At term end: delete');
     expect(output).toContain('Local NVMe: 900 GB at /mnt/local');
     expect(output).toContain('1x');
+    expect(output).toContain('Egress IP: 198.51.100.9');
     expect(output).toContain('198.51.100.7');
     expect(output).toContain('laptop (77)');
     expect(output).toContain('setup-env (9)');

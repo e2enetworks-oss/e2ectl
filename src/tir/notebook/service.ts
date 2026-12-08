@@ -218,6 +218,7 @@ export function toTirNotebookItem(raw: TirNotebookApiItem): TirNotebookItem {
     created_at: raw.created_at ?? null,
     disk_free_gb: raw.free_disk_size_in_gb ?? null,
     disk_size_gb: raw.disk_size_in_gb ?? null,
+    egress_ip: emptyToNull(raw.egress_gateway_ip),
     id: raw.id,
     image: toImage(raw),
     internet_blocked: raw.is_internet_blocked === true,

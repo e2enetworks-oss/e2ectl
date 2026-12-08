@@ -75,6 +75,8 @@ export interface TirNotebookApiItem {
   // A string here, a number everywhere else.
   e2e_registry_id?: number | string | null;
   e2e_registry_image_url?: string | null;
+  // "" when there is none.
+  egress_gateway_ip?: string | null;
   free_disk_size_in_gb?: number | null;
   id: number;
   image_details?: {
@@ -226,6 +228,8 @@ export interface TirNotebookItem {
   created_at: string | null;
   disk_free_gb: number | null;
   disk_size_gb: number | null;
+  // The address to allow-list for outbound traffic; null when there is none.
+  egress_ip: string | null;
   id: number;
   image: {
     app: string | null;

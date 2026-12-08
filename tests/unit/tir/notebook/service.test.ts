@@ -34,6 +34,7 @@ describe('toTirNotebookItem', () => {
       created_at: '2026-12-04T09:35:18Z',
       disk_free_gb: 200,
       disk_size_gb: 200,
+      egress_ip: '198.51.100.7',
       id: 4821,
       image: {
         app: 'jupyter_labs',
@@ -77,6 +78,16 @@ describe('toTirNotebookItem', () => {
       vpc: null,
       vpc_ips: []
     });
+  });
+
+  it('maps the egress gateway address, and an empty one to null', () => {
+    expect(toTirNotebookItem(NOTEBOOK).egress_ip).toBe('198.51.100.7');
+    expect(
+      toTirNotebookItem({ ...NOTEBOOK, egress_gateway_ip: '' }).egress_ip
+    ).toBeNull();
+    expect(
+      toTirNotebookItem({ id: 1, name: 'bare', status: 'ready' }).egress_ip
+    ).toBeNull();
   });
 
   it('reads the same notebook object for a VM without diverging', () => {
@@ -352,6 +363,7 @@ describe('toTirNotebookItem optional fields', () => {
         created_at: null,
         disk_free_gb: null,
         disk_size_gb: null,
+        egress_ip: null,
         id: 1,
         image: {
           app: null,

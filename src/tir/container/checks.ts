@@ -419,6 +419,14 @@ export function chargeQuestion(
   });
 }
 
+// A spot plan can be reclaimed at any time and cannot be started on a spot
+// plan again afterwards.
+export function spotPlanWarning(plan: TirPlanItem): string | undefined {
+  return plan.series === 'SPOT_INSTANCE'
+    ? `Plan ${plan.name} is a spot plan: E2E can stop this container at any time to reclaim capacity, and a reclaimed spot container cannot be started on a spot plan again.`
+    : undefined;
+}
+
 // The workspace included in a plan, which is also the default disk.
 export function freeDiskFor(plan: TirPlanItem): number {
   const gpus = plan.gpu?.count ?? 0;

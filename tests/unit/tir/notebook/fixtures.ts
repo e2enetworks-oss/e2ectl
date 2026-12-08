@@ -11,6 +11,7 @@ export const NOTEBOOK: TirNotebookApiItem & { created_by: unknown } = {
   disk_size_in_gb: 200,
   e2e_registry_id: null,
   e2e_registry_image_url: '',
+  egress_gateway_ip: '198.51.100.7',
   free_disk_size_in_gb: 200,
   id: 4821,
   image_details: { name: 'PyTorch', version: '2.8', version_id: 12 },

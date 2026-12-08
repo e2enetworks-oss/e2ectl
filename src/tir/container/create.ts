@@ -35,6 +35,7 @@ import {
   readDiskLimit,
   requireImageSource,
   resolveImage,
+  spotPlanWarning,
   usageError,
   type CommittedChoice,
   type ImageSource,
@@ -128,8 +129,13 @@ export async function prepareCreate(
     securityGroupId: lookups.securityGroup.defaulted
       ? lookups.securityGroup.id
       : undefined,
-    warnings: collectWarnings(flags, lookups)
+    warnings: addSpotWarning(collectWarnings(flags, lookups), plan)
   };
+}
+
+function addSpotWarning(warnings: string[], plan: TirPlanItem): string[] {
+  const spot = spotPlanWarning(plan);
+  return spot === undefined ? warnings : [...warnings, spot];
 }
 
 function readCreateFlags(options: TirContainerCreateOptions): CreateFlags {

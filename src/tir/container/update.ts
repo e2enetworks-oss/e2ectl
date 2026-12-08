@@ -25,6 +25,7 @@ import {
   normalizeImageSource,
   normalizeInstanceName,
   resolveImage,
+  spotPlanWarning,
   usageError,
   type CommittedChoice,
   type ImageSource,
@@ -391,6 +392,7 @@ function upgradeQuestion(
 ): string {
   return [
     `Container ${task.ref.id} moves to plan ${plan.name} and starts, billed on the new plan.`,
+    spotPlanWarning(plan),
     freeDiskLine(task.raw, plan),
     choice === undefined ? 'Continue?' : chargeQuestion(plan, choice)
   ]

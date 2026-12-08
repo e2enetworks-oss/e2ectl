@@ -398,7 +398,8 @@ describe('tir container resize', () => {
       disk_size_gb: 500,
       waited: false,
       warnings: [
-        'The new size can take a few minutes to show inside the container.'
+        'The new size can take a few minutes to show inside the container.',
+        'Storage above the 200 GB included with this plan is billed per GB per 720-hour month.'
       ]
     });
     expect(harness.notebooks.resizeDisk).toHaveBeenCalledWith(4821, 500);

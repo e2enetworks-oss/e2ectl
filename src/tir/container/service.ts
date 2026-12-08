@@ -145,6 +145,16 @@ const SAVED_IMAGE_MAX_LENGTH = 128;
 const RESTART_WARNING = 'This restarts the container.';
 const RESIZE_WARNING =
   'The new size can take a few minutes to show inside the container.';
+
+function resizeWarnings(raw: TirNotebookApiItem): string[] {
+  const free = raw.free_disk_size_in_gb;
+  return free === null || free === undefined
+    ? [RESIZE_WARNING]
+    : [
+        RESIZE_WARNING,
+        `Storage above the ${free} GB included with this plan is billed per GB per 720-hour month.`
+      ];
+}
 // The API sends 30 days as 1mn.
 const METRIC_INTERVALS: Record<string, string> = {
   '1d': '1d',
@@ -539,7 +549,7 @@ export class TirContainerService {
       changed: true,
       disk_size_gb: size,
       item: await this.settle(context, 'running', undefined),
-      warnings: [RESIZE_WARNING]
+      warnings: resizeWarnings(context.raw)
     };
   }
 

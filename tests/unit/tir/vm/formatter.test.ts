@@ -36,6 +36,7 @@ const ITEM: TirNotebookItem = {
   created_at: '2026-12-04T09:12:44Z',
   disk_free_gb: 30,
   disk_size_gb: 30,
+  egress_ip: null,
   id: 4102,
   image: {
     app: null,
