@@ -16,6 +16,8 @@ import { buildTirSecurityGroupCommand } from './security-group/index.js';
 import { buildTirReservedIpCommand } from './reserved-ip/index.js';
 import { buildTirStartupScriptCommand } from './startup-script/index.js';
 import { buildTirTrainingClusterCommand } from './training-cluster/index.js';
+import { buildTirAlertCommand } from './alert/index.js';
+import { buildTirTokenCommand } from './token/index.js';
 
 export function buildTirCommand(runtime: CliRuntime): Command {
   const command = new Command('tir').description(
@@ -37,6 +39,8 @@ export function buildTirCommand(runtime: CliRuntime): Command {
   command.addCommand(buildTirReservedIpCommand(runtime));
   command.addCommand(buildTirStartupScriptCommand(runtime));
   command.addCommand(buildTirTrainingClusterCommand(runtime));
+  command.addCommand(buildTirAlertCommand(runtime));
+  command.addCommand(buildTirTokenCommand(runtime));
 
   command.action(() => {
     command.outputHelp();
