@@ -157,6 +157,7 @@ Command guides:
 - [TIR](./docs/user-guides/tir.md)
 - [TIR storage](./docs/user-guides/tir-storage.md)
 - [TIR registry](./docs/user-guides/tir-registry.md)
+- [TIR access: SSH keys, security groups, reserved IPs, startup scripts](./docs/user-guides/tir-access.md)
 
 ## Contributors And Maintainers
 

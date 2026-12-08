@@ -67,6 +67,22 @@ import {
   TirRegistryApiClient,
   type TirRegistryClient
 } from '../tir/registry/index.js';
+import {
+  TirSshKeyApiClient,
+  type TirSshKeyClient
+} from '../tir/ssh-key/index.js';
+import {
+  TirSecurityGroupApiClient,
+  type TirSecurityGroupClient
+} from '../tir/security-group/index.js';
+import {
+  TirReservedIpApiClient,
+  type TirReservedIpClient
+} from '../tir/reserved-ip/index.js';
+import {
+  TirStartupScriptApiClient,
+  type TirStartupScriptClient
+} from '../tir/startup-script/index.js';
 
 export interface OutputWriter {
   write(chunk: string): void;
@@ -103,6 +119,16 @@ export interface CliRuntime {
   createTirRegistryClient(
     credentials: ResolvedTirCredentials
   ): TirRegistryClient;
+  createTirSshKeyClient(credentials: ResolvedTirCredentials): TirSshKeyClient;
+  createTirSecurityGroupClient(
+    credentials: ResolvedTirCredentials
+  ): TirSecurityGroupClient;
+  createTirReservedIpClient(
+    credentials: ResolvedTirCredentials
+  ): TirReservedIpClient;
+  createTirStartupScriptClient(
+    credentials: ResolvedTirCredentials
+  ): TirStartupScriptClient;
   credentialValidator: CredentialValidator;
   isInteractive: boolean;
   prompt(message: string): Promise<string>;
@@ -195,6 +221,22 @@ export function createRuntime(): CliRuntime {
       ),
     createTirRegistryClient: (credentials) =>
       new TirRegistryApiClient(
+        createTirTransport(credentials, tirApiClientOptions)
+      ),
+    createTirSshKeyClient: (credentials) =>
+      new TirSshKeyApiClient(
+        createTirTransport(credentials, tirApiClientOptions)
+      ),
+    createTirSecurityGroupClient: (credentials) =>
+      new TirSecurityGroupApiClient(
+        createTirTransport(credentials, tirApiClientOptions)
+      ),
+    createTirReservedIpClient: (credentials) =>
+      new TirReservedIpApiClient(
+        createTirTransport(credentials, tirApiClientOptions)
+      ),
+    createTirStartupScriptClient: (credentials) =>
+      new TirStartupScriptApiClient(
         createTirTransport(credentials, tirApiClientOptions)
       ),
     credentialValidator: new ApiCredentialValidator((credentials) =>

@@ -37,5 +37,6 @@ The guides are split into two paths:
 - [TIR](./tir.md)
 - [TIR storage](./tir-storage.md)
 - [TIR registry](./tir-registry.md)
+- [TIR access](./tir-access.md)
 
 Command-guide filenames match the CLI command families so you can jump from `e2ectl <command> --help` directly into the matching page.

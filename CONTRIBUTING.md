@@ -93,6 +93,8 @@ Every `tir` product uses these instead of its own copy:
 - `confirmUnlessForced()` with `formatUpfrontChargeQuestion()` before an upfront committed charge.
 - `tirApiText()` gives the API's `errors` as one string to match domain texts; `rebuildError()` gives a failure a new code, message or next step and keeps its exit code unless told otherwise. `normalizeMinimumInteger()` (`src/core/normalize.ts`) for sizes.
 - Storage and registry helpers for compute products, through each product's `index.ts`: `assertPfsLocation()` (`src/tir/pfs`) for every `--pfs-id`; `getTirSfsName()`, `getTirPfsName()`, `getTirDatasetName()` for training mounts; `buildImageRef()` (`src/tir/registry`) for `--registry-image <repo>:<tag>`, pinned by digest.
+- For compute creates: `resolveSshKeys()` (`src/tir/ssh-key`) turns key ids into the caller's saved key text, `findSshGroup()` (`src/tir/security-group`) finds the project's default SSH group, and `assertUsableReservedIp()` (`src/tir/reserved-ip`) checks a `--reserved-ip-id` is free here. Import them through each product's `index.ts`.
+- `readTextInput()` (`src/core/text-input.ts`) reads a file flag, or stdin when the value is `-`.
 
 ## Verification Before Review
 

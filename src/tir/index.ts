@@ -12,6 +12,10 @@ import { buildTirSfsCommand } from './sfs/index.js';
 import { buildTirPfsCommand } from './pfs/index.js';
 import { buildTirDatasetCommand } from './dataset/index.js';
 import { buildTirRegistryCommand } from './registry/index.js';
+import { buildTirSshKeyCommand } from './ssh-key/index.js';
+import { buildTirSecurityGroupCommand } from './security-group/index.js';
+import { buildTirReservedIpCommand } from './reserved-ip/index.js';
+import { buildTirStartupScriptCommand } from './startup-script/index.js';
 
 export function buildTirCommand(runtime: CliRuntime): Command {
   const command = new Command('tir').description(
@@ -29,6 +33,10 @@ export function buildTirCommand(runtime: CliRuntime): Command {
   command.addCommand(buildTirPfsCommand(runtime));
   command.addCommand(buildTirDatasetCommand(runtime));
   command.addCommand(buildTirRegistryCommand(runtime));
+  command.addCommand(buildTirSshKeyCommand(runtime));
+  command.addCommand(buildTirSecurityGroupCommand(runtime));
+  command.addCommand(buildTirReservedIpCommand(runtime));
+  command.addCommand(buildTirStartupScriptCommand(runtime));
 
   command.action(() => {
     command.outputHelp();
