@@ -474,3 +474,91 @@ describe('tir instance human output', () => {
     );
   });
 });
+
+describe('tir instance saved-image edge paths', () => {
+  it('reports a declined restore and delete as cancelled', async () => {
+    const restore = await createHarness({ interactive: true });
+    restore.notebooks.listSavedImages.mockResolvedValue([SAVED]);
+    restore.confirm.mockResolvedValue(false);
+    expect(
+      await restore.run(['saved-image', 'restore', '4821', '55'], {
+        json: false
+      })
+    ).toContain('cancelled');
+    expect(restore.notebooks.restoreSavedImage).not.toHaveBeenCalled();
+
+    const remove = await createHarness({ interactive: true });
+    remove.notebooks.listSavedImages.mockResolvedValue([SAVED]);
+    remove.confirm.mockResolvedValue(false);
+    expect(
+      await remove.run(['saved-image', 'delete', '4821', '55'], {
+        json: false
+      })
+    ).toContain('cancelled');
+    expect(remove.notebooks.deleteSavedImage).not.toHaveBeenCalled();
+  });
+
+  it('defaults an empty tag to latest', async () => {
+    const harness = await createHarness();
+    harness.notebooks.listSavedImages.mockResolvedValue([SAVED]);
+
+    await harness.run([
+      'saved-image',
+      'create',
+      '4821',
+      '--name',
+      'torch-env',
+      '--tag',
+      '',
+      '--registry-id',
+      '301'
+    ]);
+    expect(harness.notebooks.createSavedImage).toHaveBeenCalledWith(4821, {
+      image_name: 'torch-env',
+      image_tag: 'latest',
+      registry_namespace_id: 301
+    });
+  });
+
+  it('times out while the saved image keeps building', async () => {
+    const harness = await createHarness();
+    harness.notebooks.listSavedImages.mockResolvedValue([
+      { ...SAVED, status: 'Building' }
+    ]);
+
+    await expect(
+      harness.run([
+        'saved-image',
+        'create',
+        '4821',
+        '--name',
+        'torch-env',
+        '--registry-id',
+        '301',
+        '--wait',
+        '--wait-timeout',
+        '1s'
+      ])
+    ).rejects.toMatchObject({ code: 'TIR_WAIT_TIMEOUT' });
+  });
+
+  it('fails when the saved image disappears from the list', async () => {
+    const harness = await createHarness();
+    harness.notebooks.listSavedImages.mockResolvedValue([]);
+
+    await expect(
+      harness.run([
+        'saved-image',
+        'create',
+        '4821',
+        '--name',
+        'torch-env',
+        '--registry-id',
+        '301',
+        '--wait'
+      ])
+    ).rejects.toMatchObject({
+      code: 'TIR_INSTANCE_SAVED_IMAGE_FAILED'
+    });
+  });
+});

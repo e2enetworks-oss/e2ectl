@@ -1451,3 +1451,146 @@ describe('tir training-cluster forbidden', () => {
     });
   });
 });
+
+describe('tir training-cluster cancelled and validation paths', () => {
+  const TWO_KEYS = {
+    ...CLUSTER,
+    ssh_keys: [
+      { label: 'laptop', pk: 301 },
+      { label: 'ci', pk: 302 }
+    ]
+  };
+
+  it('reports declined prompts as cancelled', async () => {
+    const terminate = await runCli([...TC, 'terminate', '501'], clientMocks(), {
+      confirm: false
+    });
+    expect(terminate.stdout).toMatch(/cancel/i);
+
+    const restart = await runCli(
+      [...TC, 'restart', '501', '--scope', 'cluster'],
+      clientMocks(),
+      { confirm: false }
+    );
+    expect(restart.stdout).toMatch(/cancel/i);
+
+    const resizeMocks = clientMocks();
+    const resize = await runCli(
+      [
+        ...TC,
+        'resize',
+        '501',
+        '--nodes',
+        '1',
+        '--remove-node-name',
+        'e2e_node_1002'
+      ],
+      resizeMocks,
+      { confirm: false }
+    );
+    expect(resize.stdout).toMatch(/cancel/i);
+
+    const ssh = clientMocks();
+    ssh.getCluster.mockResolvedValue(TWO_KEYS);
+    const detach = await runCli(
+      [...TC, 'ssh-key', 'detach', '501', '--ssh-key-id', '301'],
+      ssh,
+      { confirm: false }
+    );
+    expect(detach.stdout).toMatch(/cancel/i);
+
+    const storage = await runCli(
+      [...TC, 'sfs', 'detach', '501', '--sfs-id', '77'],
+      clientMocks(),
+      { confirm: false }
+    );
+    expect(storage.stdout).toMatch(/cancel/i);
+
+    const imageMocks = clientMocks();
+    imageMocks.listImages.mockResolvedValue([
+      {
+        image_id: 3,
+        name: 'Ubuntu Slurm',
+        versions: [{ image_version_id: 16, version: 'next' }]
+      }
+    ]);
+    const image = await runCli(
+      [...TC, 'update', '501', '--image-version-id', '16'],
+      imageMocks,
+      { confirm: false }
+    );
+    expect(image.stdout).toMatch(/cancel/i);
+  });
+
+  it('refuses local validation errors before any write', async () => {
+    const cases: [[string, ...string[]], string][] = [
+      [
+        [
+          'resize',
+          '501',
+          '--nodes',
+          '2',
+          '--remove-node-name',
+          'e2e_node_1002'
+        ],
+        'nothing to remove'
+      ],
+      [
+        [
+          'resize',
+          '501',
+          '--nodes',
+          '3',
+          '--remove-node-name',
+          'e2e_node_1002'
+        ],
+        'only for scaling down'
+      ],
+      [
+        [
+          'resize',
+          '501',
+          '--nodes',
+          '1',
+          '--remove-node-name',
+          'e2e_node_1002',
+          '--remove-node-name',
+          'e2e_node_1002'
+        ],
+        'more than once'
+      ]
+    ];
+
+    for (const [args, message] of cases) {
+      const mocks = clientMocks();
+      await expect(runCli([...TC, ...args], mocks)).rejects.toMatchObject({
+        exitCode: 2,
+        message: expect.stringContaining(message) as string
+      });
+      expect(mocks.runAction).not.toHaveBeenCalled();
+    }
+  });
+
+  it('refuses a node that is not part of the cluster', async () => {
+    const mocks = clientMocks();
+
+    await expect(
+      runCli(
+        [
+          ...TC,
+          'node',
+          'reboot',
+          '501',
+          '--node-name',
+          'not-a-node',
+          '--force'
+        ],
+        mocks
+      )
+    ).rejects.toMatchObject({
+      exitCode: 1,
+      message: 'not-a-node is not a node of training cluster 501.'
+    });
+    expect(mocks.rebootNode).not.toHaveBeenCalled();
+  });
+});

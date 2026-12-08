@@ -720,3 +720,55 @@ describe('tir instance create', () => {
     expect(NOTEBOOK.name).toBe('train-1');
   });
 });
+
+describe('tir instance create validation extras', () => {
+  it('refuses --pfs-read-only without --pfs-id', async () => {
+    const harness = await createHarness();
+
+    await expect(
+      harness.run([...BASE, '--pfs-read-only'])
+    ).rejects.toMatchObject({
+      exitCode: 2,
+      message: '--pfs-read-only needs --pfs-id.'
+    });
+  });
+
+  it('refuses an unknown dataset and an unknown PFS', async () => {
+    const dataset = await createHarness();
+    dataset.datasets.listDatasets.mockResolvedValue([
+      { id: 88, name: 'imagenet', pvc: { volume_mode: 'Filesystem' } }
+    ]);
+    await expect(
+      dataset.run([...BASE, '--dataset-id', '999'])
+    ).rejects.toMatchObject({
+      exitCode: 2,
+      message: 'Dataset 999 is not in this project and location.'
+    });
+
+    const pfs = await createHarness();
+    await expect(pfs.run([...BASE, '--pfs-id', '999'])).rejects.toMatchObject({
+      exitCode: 2,
+      message: 'PFS 999 is not in this project.'
+    });
+  });
+
+  it('warns that add-ons are not installed on an image that needs SSH', async () => {
+    const harness = await createHarness();
+
+    const result = await harness.run([
+      ...BASE,
+      '--image-version-id',
+      '20',
+      '--ssh-key-id',
+      '77',
+      '--add-on',
+      'gradio'
+    ]);
+
+    expect(result).toMatchObject({
+      warnings: expect.arrayContaining([
+        'This image needs SSH, so its add-ons are not installed.'
+      ]) as unknown
+    });
+  });
+});

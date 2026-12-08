@@ -6,6 +6,7 @@ import {
   alertList,
   datasetAttach,
   datasetDetach,
+  datasetList,
   pfsAttach,
   pfsDetach,
   pfsList,
@@ -14,11 +15,13 @@ import {
   reservedIpDetach,
   securityGroupAttach,
   securityGroupDetach,
+  securityGroupList,
   sfsAttach,
   sfsDetach,
   sfsList,
   sshKeyAttach,
   sshKeyDetach,
+  startupScriptAttach,
   startupScriptDetach,
   type AttachContext
 } from '../../../../src/tir/instance/attach.js';
@@ -706,5 +709,144 @@ describe('reserved IP detach failures', () => {
     await expect(
       reservedIpDetach(plain.context, { force: true, reservedIpId: '77' })
     ).rejects.toBe(boom);
+  });
+});
+
+describe('listing and write failures', () => {
+  it('lists security groups and datasets', async () => {
+    const { context } = build({
+      notebooks: {
+        listMountedDatasets: vi.fn(() =>
+          Promise.resolve([
+            { id: 88, name: 'imagenet' },
+            { id: 89, name: 'reports' }
+          ])
+        ),
+        listSecurityGroups: vi.fn(() =>
+          Promise.resolve([
+            { id: 11442, name: 'default-ssh' },
+            { id: 900, name: 'web-only' }
+          ])
+        )
+      }
+    });
+
+    await expect(securityGroupList(context)).resolves.toEqual({
+      action: 'security-group-list',
+      instance_id: 4821,
+      items: [
+        { id: 11442, name: 'default-ssh' },
+        { id: 900, name: 'web-only' }
+      ]
+    });
+    await expect(datasetList(context)).resolves.toEqual({
+      action: 'dataset-list',
+      instance_id: 4821,
+      items: [
+        { id: 88, mount_path: '/datasets/imagenet', name: 'imagenet' },
+        { id: 89, mount_path: '/datasets/reports', name: 'reports' }
+      ]
+    });
+  });
+
+  it('reports a dataset attach and detach write failure', async () => {
+    const failure = apiError(400, 'bad dataset');
+    const attach = build({
+      notebooks: { attachDatasets: vi.fn(() => Promise.reject(failure)) }
+    });
+    await expect(
+      datasetAttach(attach.context, { datasetId: ['88'] })
+    ).rejects.toMatchObject({ doneIds: [] });
+
+    const detach = build({
+      notebooks: { detachDatasets: vi.fn(() => Promise.reject(failure)) }
+    });
+    await expect(
+      datasetDetach(detach.context, { datasetId: ['88'] })
+    ).rejects.toMatchObject({ doneIds: [] });
+  });
+
+  it('reports which SFS and PFS unmounts landed before a failure', async () => {
+    const failure = apiError(400, 'unmount failed');
+    const sfs = build({
+      notebooks: { unmountSfs: vi.fn(() => Promise.reject(failure)) }
+    });
+    await expect(
+      sfsDetach(sfs.context, { sfsId: ['62'] })
+    ).rejects.toMatchObject({ doneIds: [] });
+
+    const pfs = build({
+      notebooks: { unmountPfs: vi.fn(() => Promise.reject(failure)) }
+    });
+    await expect(
+      pfsDetach(pfs.context, { pfsId: ['5'] })
+    ).rejects.toMatchObject({ doneIds: [] });
+  });
+
+  it('reports a PFS mount failure', async () => {
+    const { context } = build({
+      notebooks: {
+        mountPfs: vi.fn(() => Promise.reject(apiError(400, 'mount failed')))
+      }
+    });
+
+    await expect(
+      pfsAttach(context, { pfsId: ['5:/mnt/pfs'] })
+    ).rejects.toMatchObject({ doneIds: [] });
+  });
+
+  it('reports startup script attach and detach write failures', async () => {
+    const failure = apiError(400, 'script failed');
+    const attach = build({
+      notebooks: {
+        attachStartupScripts: vi.fn(() => Promise.reject(failure))
+      }
+    });
+    await expect(
+      startupScriptAttach(attach.context, { startupScriptId: ['9'] })
+    ).rejects.toMatchObject({ doneIds: [] });
+
+    const detach = build({
+      notebooks: {
+        detachStartupScripts: vi.fn(() => Promise.reject(failure))
+      }
+    });
+    await expect(
+      startupScriptDetach(detach.context, { startupScriptId: ['9'] })
+    ).rejects.toMatchObject({ doneIds: [] });
+  });
+
+  it('reports an alert detach failure', async () => {
+    const { context } = build({
+      notebooks: {
+        detachAlert: vi.fn(() =>
+          Promise.reject(apiError(400, 'detach failed'))
+        ),
+        listAttachedAlerts: vi.fn(() =>
+          Promise.resolve([{ alert: { id: 14, name: 'cpu-hot' }, id: 900 }])
+        )
+      }
+    });
+
+    await expect(
+      alertDetach(context, { alertId: ['14'], force: true })
+    ).rejects.toMatchObject({ doneIds: [] });
+  });
+
+  it('reads mounted SFS and PFS paths when checking a mount clash', async () => {
+    const { context } = build({
+      notebooks: {
+        listMountedPfs: vi.fn(() =>
+          Promise.resolve([{ id: 7, name: 'pfs', pfs_path: '/mnt/pfs' }])
+        ),
+        listMountedSfs: vi.fn(() =>
+          Promise.resolve([{ id: 62, name: 'sfs', sfs_path: '/mnt/sfs' }])
+        )
+      }
+    });
+
+    await expect(
+      sfsAttach(context, { sfsId: ['62:/mnt/data'] })
+    ).resolves.toMatchObject({ cancelled: false });
   });
 });

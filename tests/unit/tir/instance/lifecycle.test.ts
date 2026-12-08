@@ -464,3 +464,51 @@ describe('tir instance resize', () => {
     expect(harness.stdout.buffer).toBe('');
   });
 });
+
+describe('tir instance stop and delete edge paths', () => {
+  it('reports a declined NVMe stop as cancelled', async () => {
+    const harness = await createHarness({
+      interactive: true,
+      notebooks: { getNotebook: readsOf({ node_local_storage: 900 }) }
+    });
+    harness.confirm.mockResolvedValue(false);
+
+    expect(await harness.run(['stop', '4821'], { json: false })).toContain(
+      'Cancelled; nothing changed.'
+    );
+    expect(harness.notebooks.runAction).not.toHaveBeenCalled();
+  });
+
+  it('explains a delete failure when reserving the IP', async () => {
+    const harness = await createHarness();
+    harness.notebooks.deleteNotebook.mockRejectedValue(
+      new AppError('TIR API request failed', {
+        apiErrors: 'nope',
+        code: 'API_REQUEST_FAILED',
+        httpStatus: 400
+      })
+    );
+
+    await expect(
+      harness.run(['delete', '4821', '--reserve-public-ip', '--force'])
+    ).rejects.toMatchObject({
+      code: 'API_REQUEST_FAILED',
+      suggestion: expect.stringContaining('reserve') as unknown
+    });
+  });
+
+  it('passes a plain delete failure through', async () => {
+    const harness = await createHarness();
+    harness.notebooks.deleteNotebook.mockRejectedValue(
+      new AppError('TIR API request failed', {
+        apiErrors: 'nope',
+        code: 'API_REQUEST_FAILED',
+        httpStatus: 500
+      })
+    );
+
+    await expect(
+      harness.run(['delete', '4821', '--force'])
+    ).rejects.toMatchObject({ code: 'API_REQUEST_FAILED', httpStatus: 500 });
+  });
+});

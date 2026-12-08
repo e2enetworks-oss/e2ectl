@@ -645,3 +645,44 @@ describe('tir vm alerts', () => {
     expect(result).toMatchObject({ alert_ids: [14], done_ids: [14] });
   });
 });
+
+describe('tir vm reserved IP attach', () => {
+  it('attaches an available reserved IP', async () => {
+    const harness = await createHarness();
+
+    expect(
+      await harness.run([
+        'reserved-ip',
+        'attach',
+        '4102',
+        '--reserved-ip-id',
+        '77'
+      ])
+    ).toMatchObject({
+      action: 'reserved-ip-attach',
+      done_ids: [77],
+      reserved_ip_ids: [77],
+      vm_id: 4102
+    });
+    expect(harness.notebooks.runAction).toHaveBeenCalledWith(
+      4102,
+      'attach_reserve_ip',
+      { reserved_ip_id: 77 }
+    );
+  });
+
+  it('reports a reserved IP attach failure with no ids done', async () => {
+    const harness = await createHarness();
+    harness.notebooks.runAction.mockRejectedValue(
+      new AppError('TIR API request failed', {
+        apiErrors: 'attach failed',
+        code: 'API_REQUEST_FAILED',
+        httpStatus: 400
+      })
+    );
+
+    await expect(
+      harness.run(['reserved-ip', 'attach', '4102', '--reserved-ip-id', '77'])
+    ).rejects.toMatchObject({ doneIds: [] });
+  });
+});

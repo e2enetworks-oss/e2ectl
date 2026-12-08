@@ -773,3 +773,138 @@ describe('TirDatasetApiClient', () => {
     ]);
   });
 });
+
+describe('tir dataset command output extras', () => {
+  it('prints wait progress on stderr', async () => {
+    const mocks = datasetMocks();
+    mocks.getDataset.mockResolvedValue(EOS);
+
+    const { stderr } = await run(
+      [...CREATE, '--name', 'imagenet-sub', '--type', 'eos', '--wait'],
+      mocks
+    );
+
+    expect(stderr).toContain('Dataset 31: ok');
+  });
+
+  it('says when a resize changes nothing', async () => {
+    const mocks = datasetMocks();
+    mocks.getDataset.mockResolvedValue({ ...DISK, status: 'OK' });
+
+    const { stderr } = await run(
+      ['tir', 'dataset', 'update', '32', '--size', '100'],
+      mocks
+    );
+
+    expect(stderr).toContain('Dataset 32 is already 100 GB; nothing changed.');
+    expect(mocks.resizeDataset).not.toHaveBeenCalled();
+  });
+
+  it('prints resize warnings on stderr outside JSON', async () => {
+    const mocks = datasetMocks();
+    mocks.getDataset
+      .mockResolvedValueOnce({
+        ...DISK,
+        pvc: { disk_size: 100, volume_mode: 'Block' },
+        status: 'OK'
+      })
+      .mockResolvedValueOnce({
+        ...DISK,
+        pvc: { disk_size: 200, volume_mode: 'Block' },
+        status: 'OK'
+      });
+
+    const { stderr } = await run(
+      ['tir', 'dataset', 'update', '32', '--size', '200'],
+      mocks
+    );
+
+    expect(stderr).toContain('detach the disk');
+  });
+
+  it('prints help for the dataset and credential groups', async () => {
+    await expect(run(['tir', 'dataset'])).resolves.toBeDefined();
+    await expect(run(['tir', 'dataset', 'credential'])).resolves.toBeDefined();
+  });
+});
+
+describe('tir dataset failure paths', () => {
+  it('passes a non-API list failure through', async () => {
+    const mocks = datasetMocks();
+    const boom = new Error('socket closed');
+    mocks.listDatasets.mockRejectedValue(boom);
+
+    await expect(run(['tir', 'dataset', 'list'], mocks)).rejects.toBe(boom);
+  });
+
+  it('passes a non-API resize failure through', async () => {
+    const mocks = datasetMocks();
+    const boom = new Error('socket closed');
+    mocks.getDataset.mockResolvedValue({ ...DISK, status: 'OK' });
+    mocks.resizeDataset.mockRejectedValue(boom);
+
+    await expect(
+      run(['tir', 'dataset', 'update', '32', '--size', '200'], mocks)
+    ).rejects.toBe(boom);
+  });
+
+  it('deletes a disk and an eos dataset with their own question', async () => {
+    const disk = datasetMocks();
+    disk.getDataset.mockResolvedValue({ ...DISK, status: 'OK' });
+    const diskOut = await run(
+      ['--json', 'tir', 'dataset', 'delete', '32', '--force'],
+      disk
+    );
+    expect(JSON.parse(diskOut.stdout)).toMatchObject({
+      action: 'delete',
+      cancelled: false
+    });
+
+    const eos = datasetMocks();
+    eos.getDataset.mockResolvedValue({ ...EOS, storage_type: 'e2e_s3' });
+    const eosOut = await run(
+      ['--json', 'tir', 'dataset', 'delete', '31', '--force'],
+      eos
+    );
+    expect(JSON.parse(eosOut.stdout)).toMatchObject({
+      action: 'delete',
+      cancelled: false
+    });
+  });
+
+  it('passes a non-412 bucket name check failure through', async () => {
+    const mocks = datasetMocks();
+    const boom = new Error('socket closed');
+    mocks.checkBucketName.mockRejectedValue(boom);
+
+    await expect(
+      run([...CREATE, '--name', 'imagenet-sub', '--type', 'eos'], mocks)
+    ).rejects.toBe(boom);
+  });
+
+  it('maps a failed creation and missing credit to their codes', async () => {
+    const failed = datasetMocks();
+    failed.createDataset.mockRejectedValue(
+      new AppError('creation failed', {
+        apiErrors: 'creation failed',
+        code: 'API_REQUEST_FAILED',
+        httpStatus: 500
+      })
+    );
+    await expect(
+      run([...CREATE, '--name', 'imagenet-sub', '--type', 'eos'], failed)
+    ).rejects.toMatchObject({ code: 'TIR_WRITE_UNCERTAIN' });
+
+    const credit = datasetMocks();
+    credit.createDataset.mockRejectedValue(
+      new AppError('Insufficient Credits', {
+        apiErrors: 'Insufficient Credits',
+        code: 'API_REQUEST_FAILED',
+        httpStatus: 400
+      })
+    );
+    await expect(
+      run([...CREATE, '--name', 'imagenet-sub', '--type', 'eos'], credit)
+    ).rejects.toMatchObject({ code: 'TIR_INSUFFICIENT_CREDIT' });
+  });
+});

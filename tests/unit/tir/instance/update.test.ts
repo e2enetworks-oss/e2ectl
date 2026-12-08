@@ -514,3 +514,143 @@ describe('tir instance upgrade', () => {
     });
   });
 });
+
+describe('tir instance update edge paths', () => {
+  const CONVERT = [
+    'update',
+    '4821',
+    '--billing-type',
+    'committed',
+    '--committed-plan-id',
+    '2699'
+  ];
+
+  it('reports a declined billing conversion as cancelled', async () => {
+    const harness = await createHarness({ interactive: true });
+    harness.confirm.mockResolvedValue(false);
+
+    expect(await harness.run(CONVERT, { json: false })).toContain(
+      'Cancelled; nothing changed.'
+    );
+    expect(harness.notebooks.updatePlan).not.toHaveBeenCalled();
+  });
+
+  it('reports a declined image change as cancelled with the restart note', async () => {
+    const harness = await createHarness({ interactive: true });
+    harness.confirm.mockResolvedValue(false);
+
+    expect(
+      await harness.run(['update', '4821', '--image-version-id', '12'], {
+        json: false
+      })
+    ).toContain('Cancelled');
+    expect(harness.notebooks.updateImage).not.toHaveBeenCalled();
+  });
+
+  it('refuses an image that needs SSH while SSH is off', async () => {
+    const harness = await createHarness({
+      notebooks: { getNotebook: readsOf({ is_ssh_enabled: false }) }
+    });
+
+    await expect(
+      harness.run(['update', '4821', '--image-version-id', '20', '--force'])
+    ).rejects.toMatchObject({
+      exitCode: 2,
+      message: 'Image version 20 needs SSH, and SSH is off on instance 4821.'
+    });
+    expect(harness.notebooks.updateImage).not.toHaveBeenCalled();
+  });
+
+  it('refuses upgrading to the current plan with billing flags', async () => {
+    const harness = await createHarness({
+      notebooks: { getNotebook: readsOf({ status: 'stopped' }) }
+    });
+
+    await expect(
+      harness.run([
+        'upgrade',
+        '4821',
+        '--plan-id',
+        '1565',
+        '--billing-type',
+        'committed',
+        '--committed-plan-id',
+        '2699'
+      ])
+    ).rejects.toMatchObject({
+      exitCode: 2,
+      message: "Plan 1565 is already this instance's plan."
+    });
+  });
+
+  it('reports a declined upgrade as cancelled', async () => {
+    const harness = await createHarness({
+      interactive: true,
+      notebooks: { getNotebook: readsOf({ status: 'stopped' }) }
+    });
+    harness.confirm.mockResolvedValue(false);
+
+    expect(
+      await harness.run(['upgrade', '4821', '--plan-id', '1700'], {
+        json: false
+      })
+    ).toContain('Cancelled');
+    expect(harness.notebooks.updatePlan).not.toHaveBeenCalled();
+  });
+
+  it('omits the workspace line when nothing becomes billable', async () => {
+    const harness = await createHarness({
+      interactive: true,
+      notebooks: {
+        getNotebook: readsOf({
+          disk_size_in_gb: 30,
+          free_disk_size_in_gb: 30,
+          sku_details: {
+            ...NOTEBOOK.sku_details,
+            plan: {
+              ...NOTEBOOK.sku_details?.plan,
+              sku_item_price_id: 1700
+            }
+          },
+          status: 'stopped'
+        })
+      }
+    });
+
+    await harness.run(['upgrade', '4821', '--plan-id', '1565'], {
+      json: false
+    });
+    expect(harness.confirm.mock.calls[0]?.[0]).not.toContain('billable');
+  });
+
+  it('refuses when the current plan is no longer offered', async () => {
+    const harness = await createHarness();
+    harness.plans.listPlans.mockResolvedValue({ CPU: [], GPU: [] });
+
+    await expect(harness.run([...CONVERT, '--force'])).rejects.toMatchObject({
+      code: 'TIR_INSTANCE_PLAN_NOT_OFFERED'
+    });
+  });
+
+  it('refuses a post-commit move when the hourly plan is gone', async () => {
+    const harness = await createHarness({
+      notebooks: { getNotebook: readsOf(COMMITTED) }
+    });
+    harness.plans.listPlans.mockResolvedValue({ CPU: [], GPU: [] });
+
+    await expect(
+      harness.run(['update', '4821', '--post-commit-behavior', 'hourly'])
+    ).rejects.toMatchObject({ code: 'TIR_INSTANCE_PLAN_NOT_OFFERED' });
+  });
+
+  it('names the instance when a plan write fails', async () => {
+    const harness = await createHarness({
+      notebooks: { getNotebook: readsOf(COMMITTED) }
+    });
+    harness.notebooks.updatePlan.mockRejectedValue(new Error('boom'));
+
+    await expect(
+      harness.run(['update', '4821', '--post-commit-behavior', 'hourly'])
+    ).rejects.toThrow('boom');
+  });
+});

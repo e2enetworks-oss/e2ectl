@@ -687,3 +687,23 @@ describe('kubeconfig merge conflicts and unreadable files', () => {
     }
   });
 });
+
+describe('kubeconfig unusual read failures', () => {
+  it('stops following a symlink cycle and returns a path', async () => {
+    const directory = await tempDirectory();
+    try {
+      const first = path.join(directory, 'first');
+      const second = path.join(directory, 'second');
+      await symlink(second, first);
+      await symlink(first, second);
+
+      expect(typeof resolveRealPath(first)).toBe('string');
+    } finally {
+      await rm(directory, { force: true, recursive: true });
+    }
+  });
+
+  it('wraps an unexpected read error as a write failure', () => {
+    expect(() => readExistingKubeconfig('\0bad')).toThrow(/Could not write/);
+  });
+});
