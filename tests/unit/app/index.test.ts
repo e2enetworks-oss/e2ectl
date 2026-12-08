@@ -313,6 +313,34 @@ describe('runCli', () => {
     }
   });
 
+  it.each([
+    [['tir', 'instance', 'plan'], 'Usage: e2ectl tir instance plan'],
+    [['tir', 'vm', 'image'], 'Usage: e2ectl tir vm image'],
+    [['tir', 'kubernetes', 'plan'], 'Usage: e2ectl tir kubernetes plan']
+  ])(
+    'shows help for the nested group %j typed on its own',
+    async (args, usage) => {
+      const { runtime, stderr } = createRuntimeFixture();
+      const writeSpy = vi
+        .spyOn(process.stdout, 'write')
+        .mockImplementation(() => true);
+
+      try {
+        const exitCode = await runCli(
+          ['node', CLI_COMMAND_NAME, ...args],
+          runtime,
+          stderr
+        );
+
+        expect(exitCode).toBe(0);
+        expect(stderr.buffer).toBe('');
+        expect(writeSpy).toHaveBeenCalledWith(expect.stringContaining(usage));
+      } finally {
+        writeSpy.mockRestore();
+      }
+    }
+  );
+
   it('formats invalid node ids through the same CLI contract', async () => {
     const { runtime, stderr, stdout } = createRuntimeFixture();
 
