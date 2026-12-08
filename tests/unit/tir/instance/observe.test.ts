@@ -121,6 +121,8 @@ describe('tir instance log, event and metric list', () => {
     expect(table).toContain('12.5%');
     expect(table).toContain('1h 0m');
     expect(table).toContain('1 MB/s');
+    expect(table).not.toContain('memory_utilization');
+    expect(table).not.toContain('gpu_tensor_activity');
   });
 
   it('refuses metrics on a stopped instance', async () => {

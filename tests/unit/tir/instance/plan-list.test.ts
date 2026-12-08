@@ -247,6 +247,19 @@ describe('tir instance plan list', () => {
 });
 
 describe('toTirPlanItem', () => {
+  it('reads a blank GPU card type as no GPU, as CPU plans arrive', () => {
+    const plan = toTirPlanItem({
+      cpu: '4',
+      gpu: '',
+      gpu_card_type: '',
+      memory: '8GB',
+      name: 'C3.8GB',
+      plans: []
+    });
+
+    expect(plan.gpu).toBeNull();
+  });
+
   it('maps a plan row from a flat list, as training plans arrive', () => {
     expect(
       toTirPlanItem({

@@ -338,32 +338,20 @@ export class TirRegistryService {
   }
 }
 
-// What an instance create sends for a private image "<repo>:<tag>": the
-// image pinned by digest (so the registry knows it is in use and a re-pushed
-// tag cannot change it), and the image app: JupyterLab, or plain base OS.
+// What an instance create sends for a private image "<repo>:<tag>" or
+// "<repo>@sha256:<digest>": the image ref, and the image app: JupyterLab, or
+// plain base OS. A tag is pinned to its digest (so the registry knows it is
+// in use and a re-pushed tag cannot change it); a digest reference is sent as
+// given.
 export async function buildImageRef(
   client: TirRegistryClient,
   registryId: number,
   repoTag: string,
   jupyterlab: boolean
 ): Promise<BuiltRegistryImageRef> {
-  const separator = repoTag.lastIndexOf(':');
-  const repoText = separator === -1 ? '' : repoTag.slice(0, separator).trim();
-  const tag = separator === -1 ? '' : repoTag.slice(separator + 1).trim();
-  if (repoText === '' || tag === '') {
-    throw new CliError(`Registry image "${repoTag}" needs a tag.`, {
-      code: 'USAGE',
-      exitCode: EXIT_CODES.usage,
-      suggestion:
-        'Pass --registry-image as <repo>:<tag>, for example trainer:1.4.'
-    });
-  }
-
-  const context = { client, location: '' };
-  const registry = await readRegistry(context, registryId);
-  const repository = toRepositoryName(registry, repoText);
-  const tags = await readTags(context, registry, repository);
-  const image = findTag(tags, registryId, repository, tag).image;
+  const image = repoTag.includes('@sha256:')
+    ? repoTag
+    : await resolveTaggedImage(client, registryId, repoTag);
   const appName = jupyterlab ? 'jupyter_labs' : 'base_os';
   const app = (await client.listImageApps()).find(
     (row) => row.name === appName
@@ -384,6 +372,30 @@ export async function buildImageRef(
     },
     sshRequired: app.is_ssh_required === true
   };
+}
+
+async function resolveTaggedImage(
+  client: TirRegistryClient,
+  registryId: number,
+  repoTag: string
+): Promise<string> {
+  const separator = repoTag.lastIndexOf(':');
+  const repoText = separator === -1 ? '' : repoTag.slice(0, separator).trim();
+  const tag = separator === -1 ? '' : repoTag.slice(separator + 1).trim();
+  if (repoText === '' || tag === '') {
+    throw new CliError(`Registry image "${repoTag}" needs a tag.`, {
+      code: 'USAGE',
+      exitCode: EXIT_CODES.usage,
+      suggestion:
+        'Pass --registry-image as <repo>:<tag> or <repo>@sha256:<digest>, for example trainer:1.4.'
+    });
+  }
+
+  const context = { client, location: '' };
+  const registry = await readRegistry(context, registryId);
+  const repository = toRepositoryName(registry, repoText);
+  const tags = await readTags(context, registry, repository);
+  return findTag(tags, registryId, repository, tag).image;
 }
 
 async function readRegistry(
