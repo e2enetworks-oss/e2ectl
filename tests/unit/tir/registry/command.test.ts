@@ -1,3 +1,5 @@
+import { Command, CommanderError } from 'commander';
+
 import { createProgram } from '../../../../src/app/program.js';
 import { ConfigStore } from '../../../../src/config/store.js';
 import { AppError } from '../../../../src/core/errors.js';
@@ -94,6 +96,44 @@ async function run(
   return stdout.buffer;
 }
 
+function prepareProgramForHelp(program: Command): void {
+  program.exitOverride();
+
+  for (const childCommand of program.commands) {
+    prepareProgramForHelp(childCommand);
+  }
+}
+
+async function renderHelp(args: string[]): Promise<string> {
+  const program = createProgram(createTestRuntime());
+  prepareProgramForHelp(program);
+  const chunks: string[] = [];
+  const stdoutSpy = vi
+    .spyOn(process.stdout, 'write')
+    .mockImplementation((chunk: string | Uint8Array) => {
+      chunks.push(String(chunk));
+      return true;
+    });
+
+  try {
+    await program.parseAsync(['node', 'e2ectl', ...args]);
+  } catch (error: unknown) {
+    stdoutSpy.mockRestore();
+
+    if (
+      !(error instanceof CommanderError) ||
+      error.code !== 'commander.helpDisplayed'
+    ) {
+      throw error;
+    }
+
+    return chunks.join('');
+  }
+
+  stdoutSpy.mockRestore();
+  return chunks.join('');
+}
+
 describe('tir registry', () => {
   it('lists registries in the JSON contract, without a password', async () => {
     const output = await run(['--json', 'tir', 'registry', 'list']);
@@ -161,6 +201,13 @@ describe('tir registry', () => {
       items: [{ id: 12 }],
       waited: false
     });
+  });
+
+  it('says the platform prefixes the username in registry create help', async () => {
+    const help = await renderHelp(['tir', 'registry', 'create', '--help']);
+
+    expect(help).toContain('platform adds a prefix');
+    expect(help).toContain('registry credential get');
   });
 
   it('names a taken registry name', async () => {

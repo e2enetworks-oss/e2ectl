@@ -81,7 +81,7 @@ export function buildTirRegistryCommand(runtime: CliRuntime): Command {
       )
       .requiredOption(
         '--username <username>',
-        'Push and pull user name: letters and digits.'
+        'Push and pull user name: letters and digits. The platform adds a prefix; read the final username from `registry credential get`.'
       )
       .addHelpText(
         'after',

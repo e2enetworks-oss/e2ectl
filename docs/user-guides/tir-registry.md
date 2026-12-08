@@ -24,7 +24,8 @@ taken until cleanup ends.
 
 `registry credential get` prints the host, the username and the password, and the
 `docker login` line to use. It is the only command that prints the password. The host comes
-from the registry; read it from `registry get` or `credential get`.
+from the registry; read it from `registry get` or `credential get`. The platform adds a prefix to
+`--username`; read the final username from `registry credential get`.
 
 ### See Repositories And Tags
 
