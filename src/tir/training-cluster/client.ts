@@ -1,0 +1,160 @@
+// API quirks:
+// - Every change goes through one route, PUT /cluster/<id>/, with an action
+//   in the body. Its data is the cluster, a plain string or {}.
+// - Lists are whole unless page_no and per_page are sent, so none are sent.
+// - Node counts must be JSON numbers, not strings.
+// - remove_dataset takes a list of ids; remove_sfs and remove_pfs take one.
+// - The images route ignores its path value; it is always Slurm.
+// - The reboot reply names the internal node; it is never read.
+import type { ApiEnvelope, ApiTransport } from '../../http/index.js';
+import type { TirPlanApiItem } from '../plan/index.js';
+import type {
+  TirTrainingClusterApiImage,
+  TirTrainingClusterApiItem,
+  TirTrainingClusterApiJobs,
+  TirTrainingClusterApiMonitoring,
+  TirTrainingClusterApiStorage,
+  TirTrainingClusterCreateBody,
+  TirTrainingClusterStorageType
+} from './types.js';
+
+const BASE_PATH = '/distributed_jobs_v2';
+const CLUSTER_PATH = `${BASE_PATH}/cluster/`;
+
+export interface TirTrainingClusterClient {
+  createCluster(
+    body: TirTrainingClusterCreateBody
+  ): Promise<TirTrainingClusterApiItem>;
+  deleteCluster(id: number): Promise<string>;
+  getCluster(id: number): Promise<TirTrainingClusterApiItem>;
+  // The standard plan behind an IndiaAI plan; null when there is none.
+  getIndiaAiCounterpart(skuId: number): Promise<TirPlanApiItem | null>;
+  getMonitoring(id: number): Promise<TirTrainingClusterApiMonitoring>;
+  // The cluster's machine type, its prices and how many more nodes fit next
+  // to it.
+  getUpgradePlans(id: number): Promise<TirPlanApiItem>;
+  listClusters(): Promise<TirTrainingClusterApiItem[]>;
+  listImages(): Promise<TirTrainingClusterApiImage[]>;
+  listJobs(id: number): Promise<TirTrainingClusterApiJobs>;
+  listPlans(): Promise<TirPlanApiItem[]>;
+  // Every storage of the project with is_mounted, or only the mounted ones.
+  listStorage(
+    id: number,
+    type: TirTrainingClusterStorageType,
+    mountedOnly: boolean
+  ): Promise<TirTrainingClusterApiStorage[]>;
+  rebootNode(id: number, nodeName: string): Promise<void>;
+  runAction(id: number, body: Record<string, unknown>): Promise<unknown>;
+}
+
+export class TirTrainingClusterApiClient implements TirTrainingClusterClient {
+  constructor(private readonly transport: ApiTransport) {}
+
+  async createCluster(
+    body: TirTrainingClusterCreateBody
+  ): Promise<TirTrainingClusterApiItem> {
+    const response = await this.transport.post<
+      ApiEnvelope<TirTrainingClusterApiItem>
+    >(CLUSTER_PATH, { body });
+    return response.data;
+  }
+
+  async deleteCluster(id: number): Promise<string> {
+    const response = await this.transport.delete<ApiEnvelope<unknown>>(
+      `${CLUSTER_PATH}${id}/`
+    );
+    return typeof response.data === 'string' ? response.data : '';
+  }
+
+  async getCluster(id: number): Promise<TirTrainingClusterApiItem> {
+    const response = await this.transport.get<
+      ApiEnvelope<TirTrainingClusterApiItem>
+    >(`${CLUSTER_PATH}${id}/`);
+    return response.data;
+  }
+
+  async getIndiaAiCounterpart(skuId: number): Promise<TirPlanApiItem | null> {
+    const response = await this.transport.get<
+      ApiEnvelope<Partial<TirPlanApiItem>>
+    >(`/indiaai/e2e_sku/${skuId}/`);
+    return response.data.plans === undefined
+      ? null
+      : (response.data as TirPlanApiItem);
+  }
+
+  async getMonitoring(id: number): Promise<TirTrainingClusterApiMonitoring> {
+    const response = await this.transport.get<
+      ApiEnvelope<TirTrainingClusterApiMonitoring>
+    >(`${CLUSTER_PATH}${id}/monitoring/`, {
+      query: { sections: 'gpu_current_metrics,node_status' }
+    });
+    return response.data;
+  }
+
+  async getUpgradePlans(id: number): Promise<TirPlanApiItem> {
+    const response = await this.transport.get<ApiEnvelope<TirPlanApiItem>>(
+      `${CLUSTER_PATH}${id}/upgrade-plans/`
+    );
+    return response.data;
+  }
+
+  async listClusters(): Promise<TirTrainingClusterApiItem[]> {
+    const response =
+      await this.transport.get<ApiEnvelope<TirTrainingClusterApiItem[]>>(
+        CLUSTER_PATH
+      );
+    return response.data;
+  }
+
+  async listImages(): Promise<TirTrainingClusterApiImage[]> {
+    const response = await this.transport.get<
+      ApiEnvelope<TirTrainingClusterApiImage[]>
+    >(`${BASE_PATH}/deployment_images/Slurm/`, {
+      query: { job_type: 'Slurm' }
+    });
+    return response.data;
+  }
+
+  async listJobs(id: number): Promise<TirTrainingClusterApiJobs> {
+    const response = await this.transport.get<
+      ApiEnvelope<TirTrainingClusterApiJobs>
+    >(`${CLUSTER_PATH}${id}/slurm-jobs/`);
+    return response.data;
+  }
+
+  async listPlans(): Promise<TirPlanApiItem[]> {
+    const response = await this.transport.get<ApiEnvelope<TirPlanApiItem[]>>(
+      `${CLUSTER_PATH}plans/`
+    );
+    return response.data;
+  }
+
+  async listStorage(
+    id: number,
+    type: TirTrainingClusterStorageType,
+    mountedOnly: boolean
+  ): Promise<TirTrainingClusterApiStorage[]> {
+    const response = await this.transport.get<
+      ApiEnvelope<TirTrainingClusterApiStorage[]>
+    >(`${CLUSTER_PATH}${id}/${type}/`, {
+      ...(mountedOnly ? { query: { search_filter: 'mounted' } } : {})
+    });
+    return response.data;
+  }
+
+  async rebootNode(id: number, nodeName: string): Promise<void> {
+    await this.transport.post(
+      `${CLUSTER_PATH}${id}/nodes/${encodeURIComponent(nodeName)}/reboot/`,
+      { body: {} }
+    );
+  }
+
+  async runAction(id: number, body: Record<string, unknown>): Promise<unknown> {
+    const response = await this.transport.request<ApiEnvelope<unknown>>({
+      body,
+      method: 'PUT',
+      path: `${CLUSTER_PATH}${id}/`
+    });
+    return response.data;
+  }
+}

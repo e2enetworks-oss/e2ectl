@@ -1,0 +1,937 @@
+import { TIR_BASE_URL_ENV_VAR } from '../../../src/app/runtime.js';
+import {
+  startTestHttpServer,
+  type HttpRouteHandler,
+  type TestHttpServer
+} from '../../helpers/http-server.js';
+import { runBuiltCli } from '../../helpers/process.js';
+import { createTempHome, type TempHome } from '../../helpers/temp-home.js';
+
+const TC = '/gpu/distributed_jobs_v2/cluster/';
+
+const CLUSTER = {
+  committed_info: null,
+  created_at: '2026-12-01T10:15:00Z',
+  created_by: { email: 'owner@example.com', phone: '+91-9000000000' },
+  id: 501,
+  image_version: { id: 12, name: 'Ubuntu Slurm', version: 'slurm-24.05' },
+  name: 'llm-train-a',
+  no_of_nodes: 2,
+  reserve_ip: [],
+  sku_details: {
+    plan: {
+      currency: 'INR',
+      sku_item_price_id: 9001,
+      sku_type: 'hourly',
+      unit_price: 1990.5
+    },
+    specs: {
+      cpu: '208',
+      gpu: '8',
+      gpu_card_type: 'H100',
+      name: 'GPU-8xH100',
+      series: 'GPU',
+      sku_id: 77
+    }
+  },
+  ssh_keys: [{ label: 'laptop', pk: 301, ssh_key: 'ssh-ed25519 AAAAsecret' }],
+  ssh_public_ip: '203.0.113.10',
+  status: 'Running',
+  workers: { ready: 2, total: 2 }
+};
+
+const SKU = {
+  available_inventory_count: 4,
+  gpu_card_type: 'H100',
+  name: 'GPU-8xH100',
+  plans: [
+    {
+      currency: 'INR',
+      sku_item_price_id: 9001,
+      sku_type: 'hourly',
+      unit_price: 1990.5
+    },
+    {
+      committed_days: 30,
+      currency: 'INR',
+      sku_item_price_id: 9002,
+      sku_type: 'committed',
+      unit_price: 1000000
+    }
+  ],
+  series: 'GPU',
+  sku_id: 77
+};
+
+function ok(data: unknown, code = 200) {
+  return { body: { code, data, errors: {}, message: 'Success' }, status: code };
+}
+
+function refused(status: number, errors: unknown, message = 'Bad Request') {
+  return { body: { code: status, data: {}, errors, message }, status };
+}
+
+function cluster(status: string, ready: number) {
+  return ok({ ...CLUSTER, status, workers: { ready, total: 2 } });
+}
+
+// Pre-reads of create: plans, images, clusters, keys, groups, storage.
+const CREATE_READS: Record<string, HttpRouteHandler> = {
+  'GET /gpu/distributed_jobs/sfs/77/': () => ok({ id: 77, name: 'shared-a' }),
+  'GET /gpu/distributed_jobs_v2/deployment_images/Slurm/': () =>
+    ok([
+      {
+        image_id: 3,
+        name: 'Ubuntu Slurm',
+        versions: [{ image_version_id: 12, version: 'slurm-24.05' }]
+      }
+    ]),
+  [`GET ${TC}`]: () => ok([]),
+  [`GET ${TC}plans/`]: () => ok([SKU]),
+  'GET /gpu/security_groups/': () =>
+    ok([
+      {
+        created_at: '2026-11-01',
+        description: null,
+        id: 41,
+        is_ssh_security_group: true,
+        name: 'Default-SSH-Security-Group'
+      }
+    ]),
+  'GET /gpu/ssh_keys/': () =>
+    ok([
+      {
+        label: 'laptop',
+        pk: 301,
+        ssh_key: 'ssh-ed25519 AAAAsecret',
+        timestamp: ''
+      }
+    ])
+};
+
+const CREATE_ARGS = [
+  'tir',
+  'training-cluster',
+  'create',
+  '--name',
+  'llm-train-b',
+  '--plan-id',
+  '9001',
+  '--nodes',
+  '2',
+  '--image-version-id',
+  '12',
+  '--ssh-key-id',
+  '301',
+  '--sfs-id',
+  '77:/shared'
+];
+
+interface Fixture {
+  env: Record<string, string>;
+  server: TestHttpServer;
+  tempHome: TempHome;
+}
+
+async function startFixture(
+  handlers: Record<string, HttpRouteHandler>
+): Promise<Fixture> {
+  const server = await startTestHttpServer(handlers);
+  const tempHome = await createTempHome();
+  await tempHome.writeConfig({
+    default: 'work',
+    profiles: {
+      work: {
+        api_key: 'work-key',
+        auth_token: 'work-token',
+        tir: { account_id: '1234', location: 'Delhi', project_id: '4242' }
+      }
+    }
+  });
+  return {
+    env: {
+      HOME: tempHome.path,
+      [TIR_BASE_URL_ENV_VAR]: `${server.baseUrl}/gpu`
+    },
+    server,
+    tempHome
+  };
+}
+
+async function withFixture(
+  handlers: Record<string, HttpRouteHandler>,
+  run: (fixture: Fixture) => Promise<void>
+): Promise<void> {
+  const fixture = await startFixture(handlers);
+  try {
+    await run(fixture);
+  } finally {
+    await fixture.server.close();
+    await fixture.tempHome.cleanup();
+  }
+}
+
+function puts(fixture: Fixture): unknown[] {
+  return fixture.server.requests
+    .filter((request) => request.method === 'PUT')
+    .map((request) => JSON.parse(request.body) as unknown);
+}
+
+describe('tir training-cluster against a fake TIR API', () => {
+  it('creates with --wait: one JSON document on stdout, progress on stderr', async () => {
+    const reads = [
+      () => cluster('Initializing Worker Nodes', 1),
+      () => cluster('Running', 2)
+    ];
+    await withFixture(
+      {
+        ...CREATE_READS,
+        [`GET ${TC}501/`]: () => (reads.shift() ?? reads[0]!)(),
+        [`POST ${TC}`]: () => ok({ ...CLUSTER, status: 'Creating' }, 201)
+      },
+      async (fixture) => {
+        const result = await runBuiltCli(['--json', ...CREATE_ARGS, '--wait'], {
+          env: fixture.env
+        });
+
+        expect(result.exitCode).toBe(0);
+        const document = JSON.parse(result.stdout) as Record<string, unknown>;
+        expect(document).toMatchObject({
+          action: 'create',
+          items: [
+            {
+              id: 501,
+              ssh: { commands: ['ssh root@203.0.113.10'] },
+              status: 'running'
+            }
+          ],
+          security_group_id: 41,
+          waited: true,
+          warnings: ['Using security group 41 (Default-SSH-Security-Group)']
+        });
+        expect(result.stdout).not.toContain('owner@example.com');
+        expect(result.stdout).not.toContain('AAAAsecret');
+        expect(result.stderr).toContain(
+          'Training cluster 501: Initializing Worker Nodes (1/2 workers ready)'
+        );
+        expect(result.stderr).toContain(
+          'Training cluster 501: Running (2/2 workers ready)'
+        );
+
+        const post = fixture.server.requests.find((r) => r.method === 'POST');
+        expect(JSON.parse(post?.body ?? '{}')).toMatchObject({
+          no_of_nodes: 2,
+          security_group_id: 41,
+          sfs_mount_list: [{ id: 77, mount_path: '/shared', name: 'shared-a' }],
+          sku_id: 77,
+          sku_item_price_id: 9001
+        });
+      }
+    );
+  }, 60_000);
+
+  it('create --wait past the budget exits 1 with TIR_WAIT_TIMEOUT and done_ids', async () => {
+    await withFixture(
+      {
+        ...CREATE_READS,
+        [`GET ${TC}501/`]: () => cluster('Creating', 0),
+        [`POST ${TC}`]: () => ok({ ...CLUSTER, status: 'Creating' }, 201)
+      },
+      async (fixture) => {
+        const result = await runBuiltCli(
+          ['--json', ...CREATE_ARGS, '--wait', '--wait-timeout', '1s'],
+          { env: fixture.env }
+        );
+        expect(result.exitCode).toBe(1);
+        expect(result.stdout).toBe('');
+        expect(result.stderr).toContain('Training cluster 501: Creating');
+        expect(
+          JSON.parse(result.stderr.slice(result.stderr.indexOf('{')))
+        ).toMatchObject({
+          error: {
+            code: 'TIR_WAIT_TIMEOUT',
+            done_ids: [501],
+            message: 'Training cluster 501 still exists and is billed.'
+          }
+        });
+      }
+    );
+  }, 30_000);
+
+  it('create --wait on Failed names delete', async () => {
+    await withFixture(
+      {
+        ...CREATE_READS,
+        [`GET ${TC}501/`]: () => cluster('Failed', 0),
+        [`POST ${TC}`]: () => ok({ ...CLUSTER, status: 'Creating' }, 201)
+      },
+      async (fixture) => {
+        const result = await runBuiltCli([...CREATE_ARGS, '--wait'], {
+          env: fixture.env
+        });
+        expect(result.exitCode).toBe(1);
+        expect(result.stderr).toContain('training-cluster delete 501');
+      }
+    );
+  }, 30_000);
+
+  it('rewrites a duplicate-name dict error without the model name', async () => {
+    await withFixture(
+      {
+        ...CREATE_READS,
+        [`POST ${TC}`]: () =>
+          refused(400, {
+            name: ['InternalModel with the same name already exists.']
+          })
+      },
+      async (fixture) => {
+        const result = await runBuiltCli(['--json', ...CREATE_ARGS], {
+          env: fixture.env
+        });
+        expect(result.exitCode).toBe(1);
+        expect(JSON.parse(result.stderr)).toMatchObject({
+          error: { code: 'TIR_TRAINING_CLUSTER_NAME_TAKEN' }
+        });
+        expect(result.stderr).not.toContain('InternalModel');
+      }
+    );
+  }, 30_000);
+
+  it('a committed create without a terminal and without --force exits 2 before the POST', async () => {
+    await withFixture(CREATE_READS, async (fixture) => {
+      const result = await runBuiltCli(
+        [
+          ...CREATE_ARGS.filter((arg) => arg !== '--plan-id' && arg !== '9001'),
+          '--billing-type',
+          'committed',
+          '--committed-plan-id',
+          '9002'
+        ],
+        { env: fixture.env }
+      );
+      expect(result.exitCode).toBe(2);
+      expect(result.stderr).toContain(
+        'This charges for the full committed term now'
+      );
+      expect(fixture.server.requests.some((r) => r.method === 'POST')).toBe(
+        false
+      );
+    });
+  }, 30_000);
+
+  it.each([
+    [
+      "Chart 'v1.0' is no longer supported at Delhi",
+      'TIR_TRAINING_CLUSTER_RETIRED_VERSION'
+    ],
+    [
+      "Chart 'v1.0' cannot render against operator CRD generation 'v1beta1' now installed at Delhi, so this cluster cannot be modified.",
+      'TIR_TRAINING_CLUSTER_RETIRED_VERSION'
+    ],
+    [
+      "No active Slurm configuration exists for location 'Delhi'.",
+      'TIR_TRAINING_CLUSTER_UNAVAILABLE'
+    ]
+  ])(
+    'hides the internal Slurm guard text in a 412',
+    async (text, code) => {
+      await withFixture(
+        {
+          [`GET ${TC}501/`]: () => cluster('Running', 2),
+          [`PUT ${TC}501/`]: () => refused(412, text)
+        },
+        async (fixture) => {
+          const result = await runBuiltCli(
+            ['--json', 'tir', 'training-cluster', 'restart', '501', '--force'],
+            { env: fixture.env }
+          );
+          expect(result.exitCode).toBe(1);
+          expect(JSON.parse(result.stderr)).toMatchObject({ error: { code } });
+          expect(`${result.stdout}${result.stderr}`).not.toMatch(
+            /Chart|operator|SlurmLocationConfig|admin/
+          );
+        }
+      );
+    },
+    30_000
+  );
+
+  it('terminates with --force, and needs --force without a terminal', async () => {
+    const reads = [
+      () => cluster('Running', 2),
+      () => cluster('Terminating', 0)
+    ];
+    await withFixture(
+      {
+        [`GET ${TC}501/`]: () => (reads.shift() ?? reads[0]!)(),
+        [`PUT ${TC}501/`]: () => ok('Cluster terminated successfully')
+      },
+      async (fixture) => {
+        const refusedRun = await runBuiltCli(
+          ['tir', 'training-cluster', 'terminate', '501'],
+          { env: fixture.env }
+        );
+        expect(refusedRun.exitCode).toBe(2);
+        expect(puts(fixture)).toEqual([]);
+
+        reads.unshift(() => cluster('Running', 2));
+        const result = await runBuiltCli(
+          ['--json', 'tir', 'training-cluster', 'terminate', '501', '--force'],
+          { env: fixture.env }
+        );
+        expect(result.exitCode).toBe(0);
+        expect(JSON.parse(result.stdout)).toMatchObject({
+          action: 'terminate',
+          changed: true,
+          item: { status: 'terminating' }
+        });
+        expect(puts(fixture)).toEqual([{ action: 'terminate_cluster' }]);
+      }
+    );
+  }, 30_000);
+
+  it('deletes with --force', async () => {
+    await withFixture(
+      {
+        [`DELETE ${TC}501/`]: () => ok('Cluster deleted successfully'),
+        [`GET ${TC}501/`]: () => cluster('Terminated', 0)
+      },
+      async (fixture) => {
+        const result = await runBuiltCli(
+          ['--json', 'tir', 'training-cluster', 'delete', '501', '--force'],
+          { env: fixture.env }
+        );
+        expect(result.exitCode).toBe(0);
+        expect(JSON.parse(result.stdout)).toEqual({
+          action: 'delete',
+          cancelled: false,
+          message: 'Cluster deleted successfully',
+          training_cluster_id: 501,
+          waited: false
+        });
+      }
+    );
+  }, 30_000);
+
+  it('scales up by the difference after reading free nodes nearby', async () => {
+    await withFixture(
+      {
+        [`GET ${TC}501/`]: () => cluster('Running', 2),
+        [`GET ${TC}501/upgrade-plans/`]: () =>
+          ok({ ...SKU, available_inventory_count: 2, optimal_rack: 'rack-7' }),
+        [`PUT ${TC}501/`]: () => ok({ ...CLUSTER, no_of_nodes: 4 })
+      },
+      async (fixture) => {
+        const result = await runBuiltCli(
+          [
+            '--json',
+            'tir',
+            'training-cluster',
+            'resize',
+            '501',
+            '--nodes',
+            '4'
+          ],
+          { env: fixture.env }
+        );
+        expect(result.exitCode).toBe(0);
+        expect(puts(fixture)).toEqual([
+          { action: 'scale_cluster', additional_nodes: 2 }
+        ]);
+        expect(result.stdout).not.toContain('rack-7');
+      }
+    );
+  }, 30_000);
+
+  it('scales down by node name', async () => {
+    await withFixture(
+      {
+        [`GET ${TC}501/`]: () => cluster('Running', 2),
+        [`GET ${TC}501/monitoring/`]: () =>
+          ok({
+            node_status: {
+              nodes: [
+                { node_name: 'e2e_node_1001', status: 'Ready' },
+                { node_name: 'e2e_node_1002', status: 'Ready' }
+              ]
+            }
+          }),
+        [`PUT ${TC}501/`]: () => ok({ ...CLUSTER, no_of_nodes: 1 })
+      },
+      async (fixture) => {
+        const result = await runBuiltCli(
+          [
+            'tir',
+            'training-cluster',
+            'resize',
+            '501',
+            '--nodes',
+            '1',
+            '--remove-node-name',
+            'e2e_node_1002',
+            '--force'
+          ],
+          { env: fixture.env }
+        );
+        expect(result.exitCode).toBe(0);
+        expect(puts(fixture)).toEqual([
+          {
+            action: 'scale_down',
+            node_alias_names: ['e2e_node_1002'],
+            scale_down_nodes_count: 1
+          }
+        ]);
+      }
+    );
+  }, 30_000);
+
+  it('an HTML 500 on the resize PUT may have gone through: exit 1', async () => {
+    await withFixture(
+      {
+        [`GET ${TC}501/`]: () => cluster('Running', 2),
+        [`GET ${TC}501/upgrade-plans/`]: () =>
+          ok({ ...SKU, available_inventory_count: 2 }),
+        [`PUT ${TC}501/`]: () => ({
+          body: '<html><body>Server Error (500)</body></html>',
+          headers: { 'Content-Type': 'text/html' },
+          status: 500
+        })
+      },
+      async (fixture) => {
+        const result = await runBuiltCli(
+          [
+            '--json',
+            'tir',
+            'training-cluster',
+            'resize',
+            '501',
+            '--nodes',
+            '3'
+          ],
+          { env: fixture.env }
+        );
+        expect(result.exitCode).toBe(1);
+        expect(JSON.parse(result.stderr)).toMatchObject({
+          error: { code: 'TIR_WRITE_UNCERTAIN', exit_code: 1 }
+        });
+      }
+    );
+  }, 30_000);
+
+  it('lists jobs with a CANCELLED job and a labelled platform check', async () => {
+    await withFixture(
+      {
+        [`GET ${TC}501/`]: () => cluster('Running', 2),
+        [`GET ${TC}501/slurm-jobs/`]: () =>
+          ok({
+            job_graphs: { internal: true },
+            job_status_count: { CANCELLED: 1, RUNNING: 0 },
+            jobs: [{ job_id: 42, job_name: 'hc-7-1002', state: 'CANCELLED' }],
+            total_count: 1
+          })
+      },
+      async (fixture) => {
+        const result = await runBuiltCli(
+          ['--json', 'tir', 'training-cluster', 'job', 'list', '501'],
+          { env: fixture.env }
+        );
+        expect(result.exitCode).toBe(0);
+        expect(JSON.parse(result.stdout)).toMatchObject({
+          action: 'job-list',
+          counts: { CANCELLED: 1, RUNNING: 0 },
+          items: [
+            { job_id: 42, platform_health_check: true, state: 'CANCELLED' }
+          ],
+          training_cluster_id: 501
+        });
+      }
+    );
+  }, 30_000);
+
+  it('lists nodes with XID errors, and passes the reboot 409 through', async () => {
+    await withFixture(
+      {
+        [`GET ${TC}501/`]: () => cluster('Running', 2),
+        [`GET ${TC}501/monitoring/`]: () =>
+          ok({
+            gpu_current_metrics: {
+              nodes: {
+                e2e_node_1002: {
+                  gpus: {
+                    'gpu-3': {
+                      DCGM_FI_DEV_XID_ERRORS: {
+                        error_code: 79,
+                        error_msg: 'fell off the bus'
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            node_status: {
+              nodes: [
+                {
+                  node_name: 'e2e_node_1002',
+                  reboot_status: null,
+                  state: 'IDLE',
+                  status: 'Ready'
+                }
+              ]
+            }
+          }),
+        [`POST ${TC}501/nodes/e2e_node_1002/reboot/`]: () =>
+          refused(
+            409,
+            'The node is already rebooting. Try again once it is back.',
+            'Conflict'
+          )
+      },
+      async (fixture) => {
+        const list = await runBuiltCli(
+          ['--json', 'tir', 'training-cluster', 'node', 'list', '501'],
+          { env: fixture.env }
+        );
+        expect(JSON.parse(list.stdout)).toMatchObject({
+          items: [
+            {
+              state: 'IDLE',
+              status: 'ready',
+              xid_errors: [{ code: 79, gpu: 'gpu-3' }]
+            }
+          ]
+        });
+
+        const reboot = await runBuiltCli(
+          [
+            '--json',
+            'tir',
+            'training-cluster',
+            'node',
+            'reboot',
+            '501',
+            '--node-name',
+            'e2e_node_1002',
+            '--force'
+          ],
+          { env: fixture.env }
+        );
+        expect(reboot.exitCode).toBe(1);
+        expect(JSON.parse(reboot.stderr)).toMatchObject({
+          error: {
+            code: 'TIR_TRAINING_CLUSTER_NODE_NOT_REBOOTABLE',
+            message: expect.stringContaining('already rebooting')
+          }
+        });
+      }
+    );
+  }, 30_000);
+
+  it('attaches and detaches SFS; a failed second detach reports done_ids', async () => {
+    let putCount = 0;
+    await withFixture(
+      {
+        [`GET ${TC}501/`]: () => cluster('Running', 2),
+        [`GET ${TC}501/dataset/`]: () => ok([]),
+        [`GET ${TC}501/pfs/`]: () => ok([]),
+        [`GET ${TC}501/sfs/`]: (request) =>
+          ok(
+            [
+              {
+                id: 77,
+                is_mounted: true,
+                mount_path: '/shared',
+                name: 'shared-a'
+              },
+              { id: 78, is_mounted: true, mount_path: '/b', name: 'shared-b' },
+              { id: 79, is_mounted: false, mount_path: null, name: 'shared-c' },
+              { id: 80, is_mounted: true, mount_path: '/keep', name: 'keep' }
+            ].filter(
+              (row) =>
+                request.query.search_filter !== 'mounted' || row.is_mounted
+            )
+          ),
+        [`PUT ${TC}501/`]: () => {
+          putCount += 1;
+          return putCount === 3
+            ? refused(400, 'Something went wrong while unmounting')
+            : ok(CLUSTER);
+        }
+      },
+      async (fixture) => {
+        const attach = await runBuiltCli(
+          [
+            '--json',
+            'tir',
+            'training-cluster',
+            'sfs',
+            'attach',
+            '501',
+            '--sfs-id',
+            '79:/c'
+          ],
+          { env: fixture.env }
+        );
+        expect(attach.exitCode).toBe(0);
+        expect(JSON.parse(attach.stdout)).toEqual({
+          action: 'sfs-attach',
+          done_ids: [79],
+          sfs_ids: [79],
+          training_cluster_id: 501
+        });
+
+        const detach = await runBuiltCli(
+          [
+            '--json',
+            'tir',
+            'training-cluster',
+            'sfs',
+            'detach',
+            '501',
+            '--sfs-id',
+            '77',
+            '--sfs-id',
+            '78',
+            '--force'
+          ],
+          { env: fixture.env }
+        );
+        expect(detach.exitCode).toBe(1);
+        expect(detach.stdout).toBe('');
+        expect(JSON.parse(detach.stderr)).toMatchObject({
+          error: { done_ids: [77] }
+        });
+        expect(puts(fixture)).toEqual([
+          {
+            action: 'add_sfs',
+            sfs_mount_list: [{ id: 79, mount_path: '/c', name: 'shared-c' }]
+          },
+          { action: 'remove_sfs', sfs_id: 77 },
+          { action: 'remove_sfs', sfs_id: 78 }
+        ]);
+      }
+    );
+  }, 30_000);
+
+  it('updates the image and converts to committed', async () => {
+    await withFixture(
+      {
+        [`GET ${TC}501/`]: () => cluster('Running', 2),
+        [`GET ${TC}501/upgrade-plans/`]: () => ok(SKU),
+        'GET /gpu/distributed_jobs_v2/deployment_images/Slurm/': () =>
+          ok([
+            {
+              image_id: 3,
+              name: 'Ubuntu Slurm',
+              versions: [{ image_version_id: 14, version: 'next' }]
+            }
+          ]),
+        [`PUT ${TC}501/`]: () => ok(CLUSTER)
+      },
+      async (fixture) => {
+        const image = await runBuiltCli(
+          [
+            'tir',
+            'training-cluster',
+            'update',
+            '501',
+            '--image-version-id',
+            '14',
+            '--force'
+          ],
+          { env: fixture.env }
+        );
+        expect(image.exitCode).toBe(0);
+        const convert = await runBuiltCli(
+          [
+            'tir',
+            'training-cluster',
+            'update',
+            '501',
+            '--billing-type',
+            'committed',
+            '--committed-plan-id',
+            '9002',
+            '--force'
+          ],
+          { env: fixture.env }
+        );
+        expect(convert.exitCode).toBe(0);
+        expect(puts(fixture)).toEqual([
+          { action: 'update_image', image_version_id: 14 },
+          {
+            action: 'convert_to_committed',
+            committed_instance_policy: 'auto_renew',
+            next_sku_item_price_id: 9002,
+            sku_item_price_id: 9002
+          }
+        ]);
+      }
+    );
+  }, 30_000);
+
+  it('updates SSH keys by full replacement', async () => {
+    await withFixture(
+      {
+        [`GET ${TC}501/`]: () => cluster('Running', 2),
+        'GET /gpu/ssh_keys/': () =>
+          ok([
+            {
+              label: 'ci',
+              pk: 302,
+              ssh_key: 'ssh-ed25519 AAAAci',
+              timestamp: ''
+            }
+          ]),
+        [`PUT ${TC}501/`]: () => ok(CLUSTER)
+      },
+      async (fixture) => {
+        const result = await runBuiltCli(
+          [
+            'tir',
+            'training-cluster',
+            'ssh-key',
+            'attach',
+            '501',
+            '--ssh-key-id',
+            '302'
+          ],
+          { env: fixture.env }
+        );
+        expect(result.exitCode).toBe(0);
+        expect(puts(fixture)).toEqual([
+          { action: 'update_ssh_keys', ssh_key_ids: [301, 302] }
+        ]);
+      }
+    );
+  }, 30_000);
+
+  it('says so when no plans are offered', async () => {
+    await withFixture(
+      { [`GET ${TC}plans/`]: () => ok([]) },
+      async (fixture) => {
+        const result = await runBuiltCli(
+          ['tir', 'training-cluster', 'plan', 'list'],
+          {
+            env: fixture.env
+          }
+        );
+        expect(result.exitCode).toBe(0);
+        expect(result.stdout).toBe(
+          'No training cluster plans are offered in Delhi right now.\n'
+        );
+      }
+    );
+  }, 30_000);
+
+  it('maps 403, 404 "Bad Request" and a GET 503', async () => {
+    await withFixture(
+      {
+        [`GET ${TC}`]: () =>
+          refused(
+            403,
+            "You don't have permission to access this service. Please verify your policy or project.",
+            'Forbidden'
+          ),
+        [`GET ${TC}502/`]: () =>
+          refused(404, 'Invalid request, Cluster does not exist'),
+        [`GET ${TC}503/`]: () => ({ body: 'Service Unavailable', status: 503 })
+      },
+      async (fixture) => {
+        const forbidden = await runBuiltCli(
+          ['--json', 'tir', 'training-cluster', 'list'],
+          {
+            env: fixture.env
+          }
+        );
+        expect(forbidden.exitCode).toBe(1);
+        expect(JSON.parse(forbidden.stderr)).toMatchObject({
+          error: {
+            code: 'TIR_FORBIDDEN',
+            message: expect.stringContaining('training clusters')
+          }
+        });
+
+        const missing = await runBuiltCli(
+          ['--json', 'tir', 'training-cluster', 'get', '502'],
+          {
+            env: fixture.env
+          }
+        );
+        expect(missing.exitCode).toBe(1);
+        expect(JSON.parse(missing.stderr)).toMatchObject({
+          error: {
+            code: 'TIR_NOT_FOUND',
+            message: 'Training cluster 502 is not in project 4242 (Delhi).'
+          }
+        });
+
+        const down = await runBuiltCli(
+          ['tir', 'training-cluster', 'get', '503'],
+          {
+            env: fixture.env
+          }
+        );
+        expect(down.exitCode).toBe(5);
+      }
+    );
+  }, 30_000);
+
+  it('keeps a training cluster address with tir reserved-ip reserve', async () => {
+    await withFixture(
+      {
+        [`PUT ${TC}501/`]: () =>
+          ok({
+            created_at: '2026-12-02T10:00:00Z',
+            id: 9,
+            ip_address: '203.0.113.10',
+            location: 'Delhi',
+            reserved_by: { email: 'owner@example.com' },
+            service_id: 501,
+            service_name: 'llm-train-a',
+            service_type: 'distributed_jobs_v2',
+            status: 'Unavailable'
+          })
+      },
+      async (fixture) => {
+        const withoutForce = await runBuiltCli(
+          [
+            '--json',
+            'tir',
+            'reserved-ip',
+            'reserve',
+            '--training-cluster-id',
+            '501'
+          ],
+          { env: fixture.env }
+        );
+        expect(withoutForce.exitCode).toBe(2);
+        expect(JSON.parse(withoutForce.stderr)).toMatchObject({
+          error: { code: 'CONFIRMATION_REQUIRED' }
+        });
+        expect(puts(fixture)).toEqual([]);
+
+        const result = await runBuiltCli(
+          [
+            '--json',
+            'tir',
+            'reserved-ip',
+            'reserve',
+            '--training-cluster-id',
+            '501',
+            '--force'
+          ],
+          { env: fixture.env }
+        );
+        expect(result.exitCode).toBe(0);
+        expect(JSON.parse(result.stdout)).toMatchObject({
+          action: 'reserve',
+          cancelled: false,
+          item: { attached_to: { id: 501, type: 'training-cluster' }, id: 9 },
+          training_cluster_id: 501
+        });
+        expect(result.stdout).not.toContain('owner@example.com');
+        expect(puts(fixture)).toEqual([{ action: 'reserve_ip' }]);
+      }
+    );
+  }, 30_000);
+});

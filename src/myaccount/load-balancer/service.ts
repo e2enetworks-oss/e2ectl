@@ -567,7 +567,7 @@ export class LoadBalancerService {
         (g) => g.name === backendGroup
       );
       if (
-        existingGroup?.servers.some(
+        existingGroup?.servers?.some(
           (s) => s.backend_name === server.backend_name
         )
       ) {

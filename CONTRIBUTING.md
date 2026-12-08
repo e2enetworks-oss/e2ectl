@@ -49,7 +49,9 @@ src/
     dbaas/ eos/ image/ load-balancer/ node/ project/ reserved-ip/
     security-group/ snapshot/ ssh-key/ ssl/ support-ticket/ volume/ vpc/
   tir/          `e2ectl tir ...`: api.ts, index.ts and one folder per product
-    account/ image/ plan/ project/
+    account/ alert/ dataset/ image/ instance/ kubernetes/ notebook/ pfs/ plan/ project/
+    registry/ reserved-ip/ security-group/ sfs/ ssh-key/ startup-script/ token/
+    training-cluster/ vm/ vpc/
 docs/
   user-guides/
   maintainers/
@@ -80,6 +82,24 @@ normalize input -> call client -> map response -> return command result
 ```
 
 Type-only files should live under a domain `types/` folder so coverage tools can exclude them consistently.
+
+### Shared TIR helpers
+
+Every `tir` product uses these instead of its own copy:
+
+- `toTirStatus()` (`src/tir/api.ts`): every `status` in output and every `--wait` check is the API value lower-cased, spaces and dashes as `_`, never renamed. Slurm `state` values pass through.
+- TIR failures arrive already sorted: 403s carry `TIR_FORBIDDEN`, `TIR_FREE_LIMIT`, `TIR_BLOCKED`, `TIR_LOCKED` or `TIR_ACCOUNT_STATE`, and a write with an unknown outcome `TIR_WRITE_UNCERTAIN`. Decide from `httpStatus` and your own pre-read, and read the API's raw `errors` from `AppError.apiErrors`, never from the message text. A multi-id command that fails part way sets `doneIds`.
+- `waitForStatus()` and `parseWaitTimeout()` (`src/core/waiter.ts`) for `--wait` and `--wait-timeout`: pass `poll: { intervalMs, timeoutMs: parseWaitTimeout(flag) }`; the timeout is a deadline, not a count of reads, checked between reads (a read in flight finishes). A wait whose reads keep failing throws exit 1 `WAIT_CHECK_FAILED` with the read error as `cause`; add the resource id to `details` if you catch it. `tirWaitTimeoutError()` for the timeout.
+- `afterWrite(id, run)` (`src/tir/api.ts`) wraps everything after a create's POST or an update's PUT has succeeded: the `--wait` and the re-read that fills `item`. Every failure from `run` is rethrown as an `AppError` (anything else becomes `UNEXPECTED_ERROR`, with the original as `cause`) whose `doneIds` hold the written id, added to any ids it already had (`done_ids` in `--json`, `Done: <id>` in human output), with exit 5 turned into 1 and the code and message kept. The command prints no success envelope then, so stdout stays empty. Never set `doneIds` by hand for this.
+- `normalizePositiveId()` / `normalizePositiveIds()` (`src/core/normalize.ts`) for ids; `parseMountFlag()` and `assertUniqueMountPaths()` (`src/tir/mount.ts`) for mounts.
+- `confirmUnlessForced()` with `formatUpfrontChargeQuestion()` before an upfront committed charge.
+- `tirApiText()` gives the API's `errors` as one string to match domain texts; `rebuildError()` gives a failure a new code, message or next step and keeps its exit code unless told otherwise. `normalizeMinimumInteger()` (`src/core/normalize.ts`) for sizes.
+- Storage and registry helpers for compute products, through each product's `index.ts`: `assertPfsLocation()` (`src/tir/pfs`) for every `--pfs-id`; `getTirSfsName()`, `getTirPfsName()`, `getTirDatasetName()` for training mounts; `buildImageRef()` (`src/tir/registry`) for `--registry-image <repo>:<tag>`, pinned by digest.
+- For compute creates: `resolveSshKeys()` (`src/tir/ssh-key`) turns key ids into the caller's saved key text, `findSshGroup()` (`src/tir/security-group`) finds the project's default SSH group, and `assertUsableReservedIp()` (`src/tir/reserved-ip`) checks a `--reserved-ip-id` is free here. Import them through each product's `index.ts`.
+- `readTextInput()` (`src/core/text-input.ts`) reads a file flag, or stdin when the value is `-`.
+- Instances and VMs share `src/tir/notebook` (through its `index.ts`): the one `/notebooks/` client, `readCompute()` (the guard every command runs first: not found, the other kind, `TIR_LOCKED`, `TIR_BLOCKED` with `allowBlocked` for stop, VM recovery mode), `toTirNotebookItem()` (the instance/VM object), `parseNotebookMountFlag()` (the notebook-only mount paths) and `tirNotebookStatusLabel()` for tables.
+- Plans and images are libraries, not commands: each compute command lists them with `listTirPlans()` / `renderTirPlanTable()` (`src/tir/plan`) and `toTirImageItems()` / `renderTirImageTable()` (`src/tir/image`).
+- Fake-API tests shorten every TIR instance poll with `E2ECTL_TEST_TIR_POLL_INTERVAL_MS`; values below 1000 ms are floored to 1000.
 
 ## Verification Before Review
 

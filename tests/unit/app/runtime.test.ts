@@ -25,9 +25,28 @@ import {
 import {
   ApiCredentialValidator,
   type ResolvedAccountCredentials,
-  type ResolvedCredentials
+  type ResolvedCredentials,
+  type ResolvedTirCredentials
 } from '../../../src/config/index.js';
 import { HttpTransport } from '../../../src/http/index.js';
+import { TirAccountApiClient } from '../../../src/tir/account/index.js';
+import { TirAlertApiClient } from '../../../src/tir/alert/index.js';
+import { TirDatasetApiClient } from '../../../src/tir/dataset/index.js';
+import { TirImageApiClient } from '../../../src/tir/image/index.js';
+import { TirKubernetesApiClient } from '../../../src/tir/kubernetes/index.js';
+import { TirNotebookApiClient } from '../../../src/tir/notebook/index.js';
+import { TirPfsApiClient } from '../../../src/tir/pfs/index.js';
+import { TirPlanApiClient } from '../../../src/tir/plan/index.js';
+import { TirProjectApiClient } from '../../../src/tir/project/index.js';
+import { TirRegistryApiClient } from '../../../src/tir/registry/index.js';
+import { TirReservedIpApiClient } from '../../../src/tir/reserved-ip/index.js';
+import { TirSecurityGroupApiClient } from '../../../src/tir/security-group/index.js';
+import { TirSfsApiClient } from '../../../src/tir/sfs/index.js';
+import { TirSshKeyApiClient } from '../../../src/tir/ssh-key/index.js';
+import { TirStartupScriptApiClient } from '../../../src/tir/startup-script/index.js';
+import { TirTokenApiClient } from '../../../src/tir/token/index.js';
+import { TirTrainingClusterApiClient } from '../../../src/tir/training-cluster/index.js';
+import { TirVpcApiClient } from '../../../src/tir/vpc/index.js';
 import { ImageApiClient } from '../../../src/myaccount/image/index.js';
 import { NodeApiClient } from '../../../src/myaccount/node/index.js';
 import { ProjectApiClient } from '../../../src/myaccount/project/index.js';
@@ -118,6 +137,73 @@ describe('createRuntime', () => {
 
     expect(imageTransport).toBeInstanceOf(HttpTransport);
     expect(imageTransport.baseUrl).toBe('https://example.com/custom-base/');
+  });
+
+  it('creates every TIR client from TIR credentials', () => {
+    const runtime = createRuntime();
+    const credentials: ResolvedTirCredentials = {
+      account_id: '91011',
+      api_key: 'api-key',
+      auth_token: 'auth-token',
+      location: 'Delhi',
+      profile: 'prod',
+      project_id: '12345'
+    };
+
+    expect(runtime.createTirAccountClient(credentials)).toBeInstanceOf(
+      TirAccountApiClient
+    );
+    expect(runtime.createTirProjectClient(credentials)).toBeInstanceOf(
+      TirProjectApiClient
+    );
+    expect(runtime.createTirImageClient(credentials)).toBeInstanceOf(
+      TirImageApiClient
+    );
+    expect(runtime.createTirPlanClient(credentials)).toBeInstanceOf(
+      TirPlanApiClient
+    );
+    expect(runtime.createTirSfsClient(credentials)).toBeInstanceOf(
+      TirSfsApiClient
+    );
+    expect(runtime.createTirPfsClient(credentials)).toBeInstanceOf(
+      TirPfsApiClient
+    );
+    expect(runtime.createTirDatasetClient(credentials)).toBeInstanceOf(
+      TirDatasetApiClient
+    );
+    expect(runtime.createTirRegistryClient(credentials)).toBeInstanceOf(
+      TirRegistryApiClient
+    );
+    expect(runtime.createTirSshKeyClient(credentials)).toBeInstanceOf(
+      TirSshKeyApiClient
+    );
+    expect(runtime.createTirSecurityGroupClient(credentials)).toBeInstanceOf(
+      TirSecurityGroupApiClient
+    );
+    expect(runtime.createTirReservedIpClient(credentials)).toBeInstanceOf(
+      TirReservedIpApiClient
+    );
+    expect(runtime.createTirVpcClient(credentials)).toBeInstanceOf(
+      TirVpcApiClient
+    );
+    expect(runtime.createTirStartupScriptClient(credentials)).toBeInstanceOf(
+      TirStartupScriptApiClient
+    );
+    expect(runtime.createTirNotebookClient(credentials)).toBeInstanceOf(
+      TirNotebookApiClient
+    );
+    expect(runtime.createTirTrainingClusterClient(credentials)).toBeInstanceOf(
+      TirTrainingClusterApiClient
+    );
+    expect(runtime.createTirAlertClient(credentials)).toBeInstanceOf(
+      TirAlertApiClient
+    );
+    expect(runtime.createTirTokenClient(credentials)).toBeInstanceOf(
+      TirTokenApiClient
+    );
+    expect(runtime.createTirKubernetesClient(credentials)).toBeInstanceOf(
+      TirKubernetesApiClient
+    );
   });
 
   it('computes a non-interactive runtime when either tty is missing', () => {

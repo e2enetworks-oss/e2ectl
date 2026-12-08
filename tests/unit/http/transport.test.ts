@@ -263,7 +263,7 @@ describe('HttpTransport', () => {
       transport.get<ApiEnvelope<Record<string, never>>>('/iam/multi-crn/', {
         includeProjectContext: false
       })
-    ).rejects.toThrow(/Unauthorized/);
+    ).rejects.toThrow('MyAccount API request failed: auth: invalid');
   });
 
   it('raises a CLI error when the response is malformed', async () => {
@@ -814,6 +814,67 @@ describe('HttpTransport', () => {
     );
   });
 
+  it('hides API keys and tokens in the preview of an unreadable 200 reply', async () => {
+    const transport = new HttpTransport(credentials, {
+      apiName: 'MyAccount',
+      baseUrl: MYACCOUNT_BASE_URL,
+      projectContext,
+      fetchFn: () =>
+        Promise.resolve(
+          createFetchResponse(undefined, {
+            json: () => Promise.reject(new SyntaxError('Unexpected end')),
+            text: () =>
+              Promise.resolve(
+                '{"data":[{"api_key":"live-key-value","auth_token":"live-token-value"'
+              )
+          })
+        )
+    });
+
+    const error = await transport
+      .get('/api/tokens/')
+      .catch((caught: unknown) => caught);
+
+    expect(error).toMatchObject({ code: 'INVALID_API_RESPONSE' });
+    const { details, message } = error as {
+      details: string[];
+      message: string;
+    };
+    const text = [message, ...details].join('\n');
+    expect(text).toContain('"api_key":"[REDACTED]"');
+    expect(text).not.toContain('live-key-value');
+    expect(text).not.toContain('live-token-value');
+  });
+
+  it('redacts a password, even when the body is cut off inside it', async () => {
+    const transport = new HttpTransport(credentials, {
+      apiName: 'MyAccount',
+      baseUrl: MYACCOUNT_BASE_URL,
+      projectContext,
+      fetchFn: () =>
+        Promise.resolve(
+          createFetchResponse(undefined, {
+            json: () => Promise.reject(new SyntaxError('Unexpected end')),
+            text: () =>
+              Promise.resolve('{"data":{"username":"u1","password":"live-pass')
+          })
+        )
+    });
+
+    const error = await transport
+      .get('/api/registry/')
+      .catch((caught: unknown) => caught);
+
+    expect(error).toMatchObject({ code: 'INVALID_API_RESPONSE' });
+    const { details, message } = error as {
+      details: string[];
+      message: string;
+    };
+    const text = [message, ...details].join('\n');
+    expect(text).toContain('"password":"[REDACTED]"');
+    expect(text).not.toContain('live-pass');
+  });
+
   it('wraps network failures in an actionable CLI error', async () => {
     vi.useFakeTimers();
 
@@ -1114,6 +1175,323 @@ describe('HttpTransport', () => {
     ).rejects.toMatchObject({
       code: 'INVALID_API_RESPONSE',
       details: expect.arrayContaining(['Reason: Unexpected end of JSON'])
+    });
+  });
+
+  describe('API error text', () => {
+    function failingTransport(
+      payload: unknown,
+      status: number,
+      statusText: string,
+      apiName = 'MyAccount'
+    ): HttpTransport {
+      return new HttpTransport(credentials, {
+        apiName,
+        baseUrl: MYACCOUNT_BASE_URL,
+        projectContext,
+        fetchFn: () =>
+          Promise.resolve(
+            createFetchResponse(payload, { ok: false, status, statusText })
+          )
+      });
+    }
+
+    async function failure(transport: HttpTransport): Promise<AppError> {
+      const error: unknown = await transport
+        .request({ method: 'DELETE', path: '/things/7/' })
+        .catch((caught: unknown) => caught);
+      expect(error).toBeInstanceOf(AppError);
+      return error as AppError;
+    }
+
+    it('uses a string errors when a 404 only says "Bad Request"', async () => {
+      const error = await failure(
+        failingTransport(
+          {
+            code: 404,
+            data: {},
+            errors: 'Notebook not found',
+            message: 'Bad Request'
+          },
+          404,
+          'Not Found',
+          'TIR'
+        )
+      );
+
+      expect(error.message).toBe('TIR API request failed: Notebook not found');
+      expect(error.apiErrors).toBe('Notebook not found');
+      expect(error.httpStatus).toBe(404);
+    });
+
+    it('flattens a field-error dict when the message is a reason phrase', async () => {
+      const errors = {
+        cidr: ['Enter a valid CIDR.'],
+        name: ['This field is required.', 'Too short.']
+      };
+      const error = await failure(
+        failingTransport(
+          { code: 400, data: {}, errors, message: 'Bad Request' },
+          400,
+          'Bad Request'
+        )
+      );
+
+      expect(error.message).toBe(
+        'MyAccount API request failed: cidr: Enter a valid CIDR.; name: This field is required.; name: Too short.'
+      );
+      expect(error.apiErrors).toEqual(errors);
+    });
+
+    it('flattens a bare field-error body instead of "Unexpected API error"', async () => {
+      const body = {
+        non_field_errors: ['Subnet is busy.'],
+        vpc_id: ['Invalid pk "9" - object does not exist.']
+      };
+      const error = await failure(failingTransport(body, 400, 'Bad Request'));
+
+      expect(error.message).toBe(
+        'MyAccount API request failed: Subnet is busy.; vpc_id: Invalid pk "9" - object does not exist.'
+      );
+      expect(error.apiErrors).toEqual(body);
+    });
+
+    it.each([
+      [
+        'an echoed resource',
+        {
+          id: 42,
+          note: 'Already owned.',
+          owner: { email: 'someone@example.com', phone: '+919999900000' }
+        },
+        409,
+        'Conflict'
+      ],
+      [
+        'a gateway error',
+        {
+          error: 'Internal Server Error',
+          path: '/api/v1/things',
+          timestamp: '2026-12-07T10:00:00Z'
+        },
+        500,
+        'Internal Server Error'
+      ]
+    ])(
+      'keeps "Unexpected API error" for %s with no envelope',
+      async (_name, body, status, statusText) => {
+        const error = await failure(failingTransport(body, status, statusText));
+
+        expect(error.message).toBe(
+          'MyAccount API request failed: Unexpected API error'
+        );
+        expect(error.apiErrors).toBeUndefined();
+        expect(JSON.stringify(error)).not.toMatch(
+          /someone@example\.com|\+919999900000/
+        );
+      }
+    );
+
+    it('keeps a MyAccount 403 with a dict errors an auth failure (exit 3)', async () => {
+      const error = await failure(
+        failingTransport(
+          {
+            code: 403,
+            data: {},
+            errors: { detail: ['Forbidden.'] },
+            message: 'Forbidden'
+          },
+          403,
+          'Forbidden'
+        )
+      );
+
+      expect(error.exitCode).toBe(3);
+      expect(error.suggestion).toBe(
+        'Verify the saved token and API key, then run the command again.'
+      );
+    });
+
+    it('numbers the rows of a list of row errors', async () => {
+      const error = await failure(
+        failingTransport(
+          {
+            code: 400,
+            data: {},
+            errors: { rules: [{}, { port_range: ['Invalid port.'] }] },
+            message: 'Bad Request'
+          },
+          400,
+          'Bad Request'
+        )
+      );
+
+      expect(error.message).toBe(
+        'MyAccount API request failed: Rule 2: port_range: Invalid port.'
+      );
+    });
+
+    it('calls the rows of any other list "Item"', async () => {
+      const error = await failure(
+        failingTransport(
+          {
+            code: 400,
+            data: {},
+            errors: { addresses: [{}, { ip: ['Invalid.'] }] },
+            message: 'Bad Request'
+          },
+          400,
+          'Bad Request'
+        )
+      );
+
+      expect(error.message).toBe(
+        'MyAccount API request failed: Item 2: ip: Invalid.'
+      );
+    });
+
+    it('keeps a message that says more than a reason phrase', async () => {
+      const error = await failure(
+        failingTransport(
+          {
+            code: 400,
+            data: {},
+            errors: { name: ['taken'] },
+            message: 'Node name already exists'
+          },
+          400,
+          'Bad Request'
+        )
+      );
+
+      // MyAccount replies with a real message read exactly as before.
+      expect(error.message).toBe(
+        'MyAccount API request failed: Node name already exists'
+      );
+      expect(error.details).toContain('Errors: {"name":["taken"]}');
+      expect(error.code).toBe('API_REQUEST_FAILED');
+    });
+
+    it('hides the key and token inside the errors it hands on', async () => {
+      const error = await failure(
+        failingTransport(
+          {
+            code: 400,
+            data: {},
+            errors: {
+              token: ['auth-token is invalid'],
+              rows: [{ key: 'api-key' }]
+            },
+            message: 'Bad Request'
+          },
+          400,
+          'Bad Request'
+        )
+      );
+
+      expect(error.apiErrors).toEqual({
+        rows: [{ key: '****-key' }],
+        token: ['****oken is invalid']
+      });
+      expect(JSON.stringify(error)).not.toMatch(/auth-token|api-key/);
+      expect(error.message).not.toMatch(/auth-token|api-key/);
+    });
+
+    it('keeps a reason phrase when errors has no text', async () => {
+      const error = await failure(
+        failingTransport(
+          { code: 400, data: {}, errors: {}, message: 'Bad Request' },
+          400,
+          'Bad Request'
+        )
+      );
+
+      expect(error.message).toBe('MyAccount API request failed: Bad Request');
+      expect(error.apiErrors).toEqual({});
+    });
+  });
+
+  describe('mapError', () => {
+    it('is called once with the final failure and the method', async () => {
+      vi.useFakeTimers();
+      const mapError = vi.fn(
+        (error: AppError, _method: string, _sent: boolean) =>
+          new AppError('mapped', { cause: error, code: 'MAPPED' })
+      );
+      const fetchFn = vi.fn<FetchLike>(() =>
+        Promise.resolve(
+          createFetchResponse(
+            { message: 'Upstream down' },
+            { ok: false, status: 503, statusText: 'Service Unavailable' }
+          )
+        )
+      );
+      const transport = new HttpTransport(credentials, {
+        apiName: 'TIR',
+        baseUrl: MYACCOUNT_BASE_URL,
+        fetchFn,
+        mapError
+      });
+
+      const pending = transport
+        .get('/things/')
+        .catch((caught: unknown) => caught);
+      await vi.runAllTimersAsync();
+
+      await expect(pending).resolves.toMatchObject({ code: 'MAPPED' });
+      expect(fetchFn).toHaveBeenCalledTimes(2);
+      expect(mapError).toHaveBeenCalledTimes(1);
+      expect(mapError.mock.calls[0]?.[1]).toBe('GET');
+      expect(mapError.mock.calls[0]?.[2]).toBe(false);
+    });
+
+    it.each([
+      [undefined, true],
+      [false, false]
+    ])(
+      'tells it whether project context was sent (includeProjectContext: %s)',
+      async (includeProjectContext, sent) => {
+        const mapError = vi.fn(
+          (error: AppError, _method: string, _sent: boolean) => error
+        );
+        const transport = new HttpTransport(credentials, {
+          apiName: 'TIR',
+          baseUrl: MYACCOUNT_BASE_URL,
+          fetchFn: () =>
+            Promise.resolve(
+              createFetchResponse(
+                { message: 'No' },
+                { ok: false, status: 400, statusText: 'Bad Request' }
+              )
+            ),
+          mapError,
+          projectContext
+        });
+
+        await transport
+          .post('/things/', {
+            ...(includeProjectContext === undefined
+              ? {}
+              : { includeProjectContext })
+          })
+          .catch(() => undefined);
+
+        expect(mapError.mock.calls[0]?.[2]).toBe(sent);
+      }
+    );
+
+    it('is not called for a success', async () => {
+      const mapError = vi.fn((error: AppError) => error);
+      const transport = new HttpTransport(credentials, {
+        apiName: 'TIR',
+        baseUrl: MYACCOUNT_BASE_URL,
+        fetchFn: () =>
+          Promise.resolve(createFetchResponse(envelope({ ok: true }))),
+        mapError
+      });
+
+      await transport.get('/things/');
+      expect(mapError).not.toHaveBeenCalled();
     });
   });
 

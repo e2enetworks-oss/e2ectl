@@ -26,6 +26,10 @@ e2ectl tir project list --account-id <account-id>
 e2ectl tir configure --account-id <account-id> --project-id <project-id> --location Chennai
 ```
 
+No saved profile yet (key and token only in `E2E_API_KEY`/`E2E_AUTH_TOKEN`)? Run
+`e2ectl configure --tir-account-id <account-id> --tir-project-id <project-id> --tir-location Chennai`
+instead; it saves the profile and the TIR context in one go.
+
 - `tir account list` shows every account your key can work in: your own and any you were invited
   to, with your role and whether TIR is turned on.
 - `tir project list` shows the projects in one account.
@@ -46,22 +50,46 @@ Every `tir` command that works inside a project takes `--account-id`, `--project
 
 ### See Images And Plans
 
+Each compute product lists its own images and plans. For instances:
+
 ```bash
-e2ectl tir image list
-e2ectl tir plan list --image-version-id <version-id>
+e2ectl tir instance image list
+e2ectl tir instance plan list --image-version-id <version-id>
 ```
 
-- `tir image list` shows one row per image version. The version id is what a TIR instance
-  starts from.
-- `tir plan list` shows CPU, GPU and spot plans with their hourly price and the plan ids for
-  hourly and committed billing. Pass `--image-version-id` to see only the plans that fit that
-  image. Committed plan ids and prices are in `--json`.
+- `tir instance image list` shows one row per image version, and whether it runs on CPU and GPU
+  plans. The version id is what an instance starts from.
+- `tir instance plan list` shows CPU, GPU and spot plans with their hourly price and the plan
+  ids for hourly and committed billing. Pass `--image-version-id` to see only the plans that fit
+  that image. Committed plan ids and prices are in `--json`.
 
-Each `tir plan list --json` item looks like this:
+Each `tir instance image list --json` item looks like this:
+
+```json
+{
+  "app": "jupyter_labs",
+  "cpu": true,
+  "description": "PyTorch 2.8",
+  "gpu": true,
+  "image_id": 2,
+  "image_name": "PyTorch",
+  "version": "2.8",
+  "version_id": 12
+}
+```
+
+`version_id` is what `--image-version-id` takes; `app` is `jupyter_labs` for notebook images and
+`vm` for VM images.
+
+Running instances is covered in [TIR instances](./tir-instances.md), full virtual machines
+in [TIR VMs](./tir-vm.md), and Kubernetes clusters in [TIR Kubernetes](./tir-kubernetes.md).
+
+Each `tir instance plan list --json` item looks like this:
 
 ```json
 {
   "available": true,
+  "available_nodes": 6,
   "committed": [{ "days": 30, "plan_id": 2699, "price": 3422 }],
   "currency": "INR",
   "gpu": null,
@@ -69,12 +97,51 @@ Each `tir plan list --json` item looks like this:
   "memory": "8GB",
   "name": "C3.8GB",
   "series": "CPU",
+  "sku_id": 120,
+  "variant": "e2e",
   "vcpu": 4
 }
 ```
 
 GPU plans have `"gpu": { "count": 1, "memory": "80GB", "type": "H100" }`. `available` is
-`false` when that plan has no free capacity right now.
+`false` when that plan has no free capacity right now; `available_nodes` is how many nodes are
+free, or `null` when the API does not say.
+
+### Set Up Access
+
+SSH keys, security groups, reserved IPs and startup scripts have their own guide:
+[TIR access](./tir-access.md).
+
+```bash
+e2ectl tir ssh-key create --name laptop --public-key-file ~/.ssh/id_ed25519.pub
+e2ectl tir security-group list
+e2ectl tir reserved-ip create
+e2ectl tir startup-script create --name setup-env --file setup.sh
+```
+
+### See Who Has Access
+
+```bash
+e2ectl tir project member list
+```
+
+- `tir project member list` shows every member of the project, with their name, email and project
+  role. It uses the project in the saved TIR context; pass `--project-id` to look at another one.
+- Your own access is the row with your email: the `role` there is your project role.
+
+Each `tir project member list --json` item looks like this:
+
+```json
+{
+  "email": "asha@example.com",
+  "id": 7,
+  "name": "Asha",
+  "role": "ProjectLead"
+}
+```
+
+A project id you cannot use and a role that cannot read members both exit 1 with `TIR_FORBIDDEN`;
+the API does not tell them apart.
 
 ## Which Value Wins
 
@@ -98,8 +165,9 @@ In CI, set the three `E2E_TIR_*` variables instead of running `tir configure`.
 e2ectl --json tir account list
 e2ectl --json tir project list --account-id <account-id>
 e2ectl --json tir configure --account-id <account-id> --project-id <project-id> --location Delhi
-e2ectl --json tir image list
-e2ectl --json tir plan list --image-version-id <version-id>
+e2ectl --json tir instance image list
+e2ectl --json tir instance plan list --image-version-id <version-id>
+e2ectl --json tir project member list
 ```
 
 `tir configure --json` returns:
@@ -115,21 +183,38 @@ e2ectl --json tir plan list --image-version-id <version-id>
 }
 ```
 
+`e2ectl configure --tir-... --json` returns
+`{"action":"configure","profile":"work","platforms":[{"platform":"tir", ...the same keys...}]}`,
+one entry per platform set up.
+
 ## Errors And What To Do
 
-| Message                                           | What to do                                                                      |
-| ------------------------------------------------- | ------------------------------------------------------------------------------- |
-| `No TIR account chosen.`                          | Run `e2ectl tir account list`, then pass `--account-id` or run `tir configure`. |
-| `No TIR project and location chosen.`             | Run `e2ectl tir project list`, then `e2ectl tir configure`.                     |
-| `No TIR <values> given.`                          | Add every flag the message names, or run the command in a terminal.             |
-| `TIR account <id> is not one your key can use.`   | Pick an id from `e2ectl tir account list`.                                      |
-| `TIR is not turned on for account <id>.`          | Pick another account, or ask its owner to turn TIR on.                          |
-| `TIR project <id> was not found in account <id>.` | Pick an id from `e2ectl tir project list --account-id <id>`.                    |
-| `Unsupported location`                            | Use Delhi or Chennai (any case).                                                |
-| `TIR does not know image version <id>.`           | Pick a version id from `e2ectl tir image list`.                                 |
-| `TIR API request failed: Forbidden`               | The key cannot use that account or project. Check them with the commands above. |
+| Message                                                          | What to do                                                                                                    |
+| ---------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| `There is no saved profile to keep this setting in.`             | Run `e2ectl configure --tir-account-id <account-id> --tir-project-id <project-id> --tir-location Chennai`.    |
+| `No TIR account chosen.`                                         | Run `e2ectl tir account list`, then pass `--account-id` or run `tir configure`.                               |
+| `No TIR project and location chosen.`                            | Run `e2ectl tir project list`, then `e2ectl tir configure`.                                                   |
+| `No TIR <values> given.`                                         | Add every flag the message names, or run the command in a terminal.                                           |
+| `TIR account <id> is not one your key can use.`                  | Pick an id from `e2ectl tir account list`.                                                                    |
+| `TIR is not turned on for account <id>.`                         | Pick another account, or ask its owner to turn TIR on.                                                        |
+| `TIR project <id> was not found in account <id>.`                | Pick an id from `e2ectl tir project list --account-id <id>`.                                                  |
+| `Unsupported location`                                           | Use Delhi or Chennai (any case).                                                                              |
+| `TIR does not know image version <id>.`                          | Pick a version id from `e2ectl tir instance image list`.                                                      |
+| `Your TIR role or policy does not allow this ...`                | Ask a project Owner or Admin for access, or check the project and location.                                   |
+| `Exceeded free resource limit of <n>`                            | Stop or delete a running resource, or add a payment method in the console.                                    |
+| `Action not allowed due to incomplete KYC` (or unverified email) | Finish KYC or verify your email in the console, then retry.                                                   |
+| Any other 403 (`TIR API request failed: ...`)                    | Follow the next step the error prints; suspended, locked or flagged accounts are told to contact E2E support. |
 
 ## Related Guides
 
+- [TIR instances](./tir-instances.md)
+- [TIR VMs](./tir-vm.md)
+- [TIR Kubernetes](./tir-kubernetes.md)
+- [TIR storage](./tir-storage.md): datasets, SFS and PFS
+- [TIR registry](./tir-registry.md): private container images
+- [TIR access](./tir-access.md)
+- [TIR training clusters](./tir-training-cluster.md): GPU clusters with Slurm
+- [TIR alerts](./tir-alerts.md)
+- [TIR API tokens](./tir-token.md)
 - [Config](./config.md)
 - [Automation cookbook](./automation.md)

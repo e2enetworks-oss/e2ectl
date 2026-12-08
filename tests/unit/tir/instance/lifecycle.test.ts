@@ -1,0 +1,514 @@
+import { AppError } from '../../../../src/core/errors.js';
+import { createHarness, failureOf, NOTEBOOK, readsOf } from './harness.js';
+
+const COMMITTED_SKU = {
+  ...NOTEBOOK.sku_details,
+  plan: { sku_item_price_id: 2699, sku_type: 'committed' }
+};
+
+describe('tir instance list and get', () => {
+  it('lists containers only, with console labels in the table', async () => {
+    const harness = await createHarness();
+
+    const output = await harness.run(['list'], { json: false });
+
+    expect(harness.notebooks.listNotebooks).toHaveBeenCalledWith('container');
+    expect(output).toContain('Running');
+    expect(output).toContain('GDC.V100-8.120GB');
+    expect(output).toContain('Next: e2ectl tir instance get <instanceId>');
+  });
+
+  it('prints list and get as JSON envelopes', async () => {
+    const harness = await createHarness();
+
+    expect(await harness.run(['list'])).toMatchObject({
+      action: 'list',
+      items: [{ id: 4821, status: 'ready' }]
+    });
+    expect(await harness.run(['get', '4821'])).toMatchObject({
+      action: 'get',
+      item: { id: 4821, ssh: { command: 'ssh root@203.0.113.10' } }
+    });
+  });
+
+  it('shows the get view with the lock and NVMe lines', async () => {
+    const harness = await createHarness({
+      notebooks: {
+        getNotebook: readsOf({
+          is_actions_disabled: true,
+          is_internet_blocked: true,
+          node_local_storage: 900
+        })
+      }
+    });
+
+    const output = await harness.run(['get', '4821'], { json: false });
+
+    expect(output).toContain('Locked: Actions are locked by E2E Networks.');
+    expect(output).toContain('Blocked:');
+    expect(output).toContain('900 GB at /mnt/local (erased on stop)');
+    expect(output).toContain('SSH: ssh root@203.0.113.10');
+  });
+
+  it.each([
+    [['get', '4821']],
+    [['start', '4821']],
+    [['delete', '4821', '--force']]
+  ])('refuses a VM id on %j', async (args) => {
+    const harness = await createHarness({
+      notebooks: { getNotebook: readsOf({ kind: 'vm' }) }
+    });
+
+    await expect(harness.run(args)).rejects.toMatchObject({
+      code: 'TIR_IS_VM',
+      exitCode: 1
+    });
+    expect(harness.notebooks.runAction).not.toHaveBeenCalled();
+    expect(harness.notebooks.deleteNotebook).not.toHaveBeenCalled();
+  });
+
+  it('refuses a bad id before any call', async () => {
+    const harness = await createHarness();
+
+    await expect(harness.run(['get', '0'])).rejects.toMatchObject({
+      exitCode: 2
+    });
+    expect(harness.notebooks.getNotebook).not.toHaveBeenCalled();
+  });
+});
+
+describe('tir instance start, stop and restart', () => {
+  it.each(['start', 'stop', 'restart'])(
+    'refuses %s while the instance is saving an image, with no write',
+    async (verb) => {
+      const harness = await createHarness({
+        notebooks: { getNotebook: readsOf({ status: 'Saving Image' }) }
+      });
+
+      await expect(harness.run([verb, '4821'])).rejects.toMatchObject({
+        code: 'TIR_INSTANCE_SAVING_IMAGE',
+        exitCode: 1
+      });
+      expect(harness.notebooks.runAction).not.toHaveBeenCalled();
+    }
+  );
+
+  it('refuses to start a stopping instance', async () => {
+    const harness = await createHarness({
+      notebooks: { getNotebook: readsOf({ status: 'terminating' }) }
+    });
+
+    await expect(harness.run(['start', '4821'])).rejects.toMatchObject({
+      code: 'TIR_INSTANCE_STOPPING',
+      exitCode: 1
+    });
+    expect(harness.notebooks.runAction).not.toHaveBeenCalled();
+  });
+
+  it('refuses to restart a queuing instance', async () => {
+    const harness = await createHarness({
+      notebooks: { getNotebook: readsOf({ status: 'queuing' }) }
+    });
+
+    await expect(harness.run(['restart', '4821'])).rejects.toMatchObject({
+      code: 'TIR_NOT_RUNNING',
+      exitCode: 1
+    });
+    expect(harness.notebooks.runAction).not.toHaveBeenCalled();
+  });
+
+  it.each(['ready', 'waiting'])(
+    'leaves a %s instance alone on start',
+    async (status) => {
+      const harness = await createHarness({
+        notebooks: { getNotebook: readsOf({ status }) }
+      });
+
+      expect(await harness.run(['start', '4821'])).toMatchObject({
+        action: 'start',
+        changed: false,
+        instance_id: 4821,
+        waited: false
+      });
+      expect(harness.notebooks.runAction).not.toHaveBeenCalled();
+      expect(harness.stderr.buffer).toContain('nothing changed');
+    }
+  );
+
+  it('starts and waits for ready', async () => {
+    const harness = await createHarness({
+      notebooks: {
+        getNotebook: readsOf(
+          { status: 'stopped' },
+          { status: 'waiting' },
+          { status: 'ready' }
+        )
+      }
+    });
+
+    expect(await harness.run(['start', '4821', '--wait'])).toMatchObject({
+      changed: true,
+      item: { status: 'ready' },
+      waited: true
+    });
+    expect(harness.notebooks.runAction).toHaveBeenCalledWith(4821, 'start');
+  });
+
+  it('treats a 412 race on start as already started', async () => {
+    const harness = await createHarness({
+      notebooks: {
+        getNotebook: readsOf({ status: 'stopped' }, { status: 'waiting' }),
+        runAction: vi.fn(() =>
+          Promise.reject(
+            new AppError('TIR API request failed', {
+              apiErrors: 'Container is already started',
+              code: 'API_REQUEST_FAILED',
+              httpStatus: 412
+            })
+          )
+        )
+      }
+    });
+
+    expect(await harness.run(['start', '4821'])).toMatchObject({
+      changed: false
+    });
+  });
+
+  it('names the spot reclaim and the upgrade way out', async () => {
+    const harness = await createHarness({
+      notebooks: {
+        getNotebook: readsOf({ status: 'stopped' }),
+        runAction: vi.fn(() =>
+          Promise.reject(
+            new AppError('TIR API request failed', {
+              apiErrors:
+                "can't start terminated spot instance node. You can upgrade to GPU or CPU plan ",
+              code: 'API_REQUEST_FAILED',
+              httpStatus: 412
+            })
+          )
+        )
+      }
+    });
+
+    await expect(harness.run(['start', '4821'])).rejects.toMatchObject({
+      code: 'TIR_INSTANCE_SPOT_PREEMPTED',
+      exitCode: 1,
+      suggestion: expect.stringContaining('tir instance upgrade 4821') as string
+    });
+  });
+
+  it('refuses start and stop on a committed instance', async () => {
+    const harness = await createHarness({
+      notebooks: { getNotebook: readsOf({ sku_details: COMMITTED_SKU }) }
+    });
+
+    await expect(harness.run(['stop', '4821'])).rejects.toMatchObject({
+      code: 'TIR_INSTANCE_COMMITTED'
+    });
+    expect(harness.notebooks.runAction).not.toHaveBeenCalled();
+  });
+
+  it('refuses writes on a locked instance with no write call', async () => {
+    const harness = await createHarness({
+      notebooks: { getNotebook: readsOf({ is_actions_disabled: true }) }
+    });
+
+    await expect(harness.run(['stop', '4821'])).rejects.toMatchObject({
+      code: 'TIR_LOCKED',
+      exitCode: 1
+    });
+    expect(harness.notebooks.runAction).not.toHaveBeenCalled();
+  });
+
+  it('lets stop through an abuse flag, but not start', async () => {
+    const harness = await createHarness({
+      notebooks: { getNotebook: readsOf({ is_internet_blocked: true }) }
+    });
+
+    expect(await harness.run(['stop', '4821'])).toMatchObject({
+      changed: true
+    });
+    harness.notebooks.getNotebook.mockResolvedValue({
+      ...NOTEBOOK,
+      is_internet_blocked: true,
+      status: 'stopped'
+    });
+    await expect(harness.run(['start', '4821'])).rejects.toMatchObject({
+      code: 'TIR_BLOCKED'
+    });
+  });
+
+  it('asks before a stop only when local NVMe would be erased', async () => {
+    const harness = await createHarness({
+      notebooks: { getNotebook: readsOf({ node_local_storage: 900 }) }
+    });
+
+    await expect(harness.run(['stop', '4821'])).rejects.toMatchObject({
+      code: 'CONFIRMATION_REQUIRED'
+    });
+    expect(harness.notebooks.runAction).not.toHaveBeenCalled();
+
+    expect(await harness.run(['stop', '4821', '--force'])).toMatchObject({
+      cancelled: false,
+      changed: true
+    });
+  });
+
+  it('stops without asking and waits for stopped', async () => {
+    const harness = await createHarness({
+      notebooks: {
+        getNotebook: readsOf(
+          { status: 'ready' },
+          { status: 'terminating' },
+          { status: 'stopped' }
+        )
+      }
+    });
+
+    expect(await harness.run(['stop', '4821', '--wait'])).toMatchObject({
+      cancelled: false,
+      item: { status: 'stopped' },
+      waited: true
+    });
+  });
+
+  it.each(['stopped', 'terminating'])(
+    'leaves a %s instance alone on stop',
+    async (status) => {
+      const harness = await createHarness({
+        notebooks: { getNotebook: readsOf({ status }) }
+      });
+
+      expect(await harness.run(['stop', '4821'])).toMatchObject({
+        cancelled: false,
+        changed: false
+      });
+      expect(harness.notebooks.runAction).not.toHaveBeenCalled();
+    }
+  );
+
+  it('refuses restart while stopped', async () => {
+    const harness = await createHarness({
+      notebooks: { getNotebook: readsOf({ status: 'stopped' }) }
+    });
+
+    await expect(harness.run(['restart', '4821'])).rejects.toMatchObject({
+      code: 'TIR_NOT_RUNNING',
+      suggestion: expect.stringContaining('tir instance start 4821') as string
+    });
+    expect(harness.notebooks.runAction).not.toHaveBeenCalled();
+  });
+
+  it('restarts and waits after a first pause', async () => {
+    const harness = await createHarness({
+      notebooks: {
+        getNotebook: readsOf(
+          { status: 'ready' },
+          { status: 'waiting' },
+          { status: 'ready' }
+        )
+      }
+    });
+
+    expect(await harness.run(['restart', '4821', '--wait'])).toMatchObject({
+      action: 'restart',
+      changed: true,
+      waited: true
+    });
+    expect(harness.stderr.buffer).toContain('Instance 4821: waiting');
+  });
+});
+
+describe('tir instance delete', () => {
+  it('always asks', async () => {
+    const harness = await createHarness();
+
+    await expect(harness.run(['delete', '4821'])).rejects.toMatchObject({
+      code: 'CONFIRMATION_REQUIRED',
+      details: [
+        'Delete instance 4821 (train-1) and its workspace? The workspace cannot be recovered.'
+      ]
+    });
+    expect(harness.notebooks.deleteNotebook).not.toHaveBeenCalled();
+  });
+
+  it('keeps the public IP when asked', async () => {
+    const harness = await createHarness();
+
+    expect(
+      await harness.run(['delete', '4821', '--reserve-public-ip', '--force'])
+    ).toEqual({
+      action: 'delete',
+      cancelled: false,
+      instance_id: 4821,
+      reserved_public_ip: '203.0.113.10',
+      waited: false
+    });
+    expect(harness.notebooks.deleteNotebook).toHaveBeenCalledWith(4821, true);
+  });
+
+  it('reports a declined prompt as cancelled', async () => {
+    const harness = await createHarness({ interactive: true });
+    harness.confirm.mockResolvedValue(false);
+
+    expect(await harness.run(['delete', '4821'], { json: false })).toBe(
+      'Deletion cancelled.\n'
+    );
+    expect(harness.notebooks.deleteNotebook).not.toHaveBeenCalled();
+  });
+
+  it('refuses --reserve-public-ip without a public IP, and while saving an image', async () => {
+    const harness = await createHarness({
+      notebooks: { getNotebook: readsOf({ public_ip: '' }) }
+    });
+
+    await expect(
+      harness.run(['delete', '4821', '--reserve-public-ip', '--force'])
+    ).rejects.toMatchObject({
+      exitCode: 2,
+      message: 'Instance 4821 has no public IP to keep.'
+    });
+
+    harness.notebooks.getNotebook.mockResolvedValue({
+      ...NOTEBOOK,
+      status: 'Saving Image'
+    });
+    await expect(
+      harness.run(['delete', '4821', '--force'])
+    ).rejects.toMatchObject({
+      code: 'TIR_INSTANCE_SAVING_IMAGE',
+      exitCode: 1
+    });
+  });
+});
+
+describe('tir instance resize', () => {
+  it('grows the workspace and warns it takes a while to show', async () => {
+    const harness = await createHarness();
+
+    expect(
+      await harness.run(['resize', '4821', '--disk', '500'])
+    ).toMatchObject({
+      action: 'resize',
+      changed: true,
+      disk_size_gb: 500,
+      waited: false,
+      warnings: [
+        'The new size can take a few minutes to show inside the instance.'
+      ]
+    });
+    expect(harness.notebooks.resizeDisk).toHaveBeenCalledWith(4821, 500);
+  });
+
+  it('does nothing for the same size', async () => {
+    const harness = await createHarness();
+
+    expect(
+      await harness.run(['resize', '4821', '--disk', '200'])
+    ).toMatchObject({
+      changed: false,
+      disk_size_gb: 200
+    });
+    expect(harness.notebooks.resizeDisk).not.toHaveBeenCalled();
+  });
+
+  it.each(['100', '1001'])('refuses --disk %s', async (size) => {
+    const harness = await createHarness();
+
+    await expect(
+      harness.run(['resize', '4821', '--disk', size])
+    ).rejects.toMatchObject({
+      exitCode: 2,
+      message: '--disk must be more than 200 GB and at most 1000 GB.'
+    });
+    expect(harness.notebooks.resizeDisk).not.toHaveBeenCalled();
+  });
+
+  it('falls back to 15000 GB when the account limit cannot be read', async () => {
+    const harness = await createHarness({
+      notebooks: {
+        getDiskSizeLimit: vi.fn(() =>
+          Promise.reject(
+            new AppError('Forbidden', {
+              code: 'TIR_FORBIDDEN',
+              httpStatus: 403
+            })
+          )
+        )
+      }
+    });
+
+    await harness.run(['resize', '4821', '--disk', '5000']);
+    expect(harness.notebooks.resizeDisk).toHaveBeenCalledWith(4821, 5000);
+  });
+
+  it('names the instance when the re-read after the write fails', async () => {
+    const reads = readsOf({});
+    const harness = await createHarness({ notebooks: { getNotebook: reads } });
+    harness.notebooks.resizeDisk.mockImplementation(() => {
+      reads.mockRejectedValue(
+        new AppError('TIR API request failed', {
+          code: 'API_NETWORK_ERROR',
+          exitCode: 5
+        })
+      );
+      return Promise.resolve();
+    });
+
+    const error = await failureOf(
+      harness.run(['resize', '4821', '--disk', '500'])
+    );
+    expect(error).toMatchObject({ doneIds: [4821], exitCode: 1 });
+    expect(harness.stdout.buffer).toBe('');
+  });
+});
+
+describe('tir instance stop and delete edge paths', () => {
+  it('reports a declined NVMe stop as cancelled', async () => {
+    const harness = await createHarness({
+      interactive: true,
+      notebooks: { getNotebook: readsOf({ node_local_storage: 900 }) }
+    });
+    harness.confirm.mockResolvedValue(false);
+
+    expect(await harness.run(['stop', '4821'], { json: false })).toContain(
+      'Cancelled; nothing changed.'
+    );
+    expect(harness.notebooks.runAction).not.toHaveBeenCalled();
+  });
+
+  it('explains a delete failure when reserving the IP', async () => {
+    const harness = await createHarness();
+    harness.notebooks.deleteNotebook.mockRejectedValue(
+      new AppError('TIR API request failed', {
+        apiErrors: 'nope',
+        code: 'API_REQUEST_FAILED',
+        httpStatus: 400
+      })
+    );
+
+    await expect(
+      harness.run(['delete', '4821', '--reserve-public-ip', '--force'])
+    ).rejects.toMatchObject({
+      code: 'API_REQUEST_FAILED',
+      suggestion: expect.stringContaining('reserve') as unknown
+    });
+  });
+
+  it('passes a plain delete failure through', async () => {
+    const harness = await createHarness();
+    harness.notebooks.deleteNotebook.mockRejectedValue(
+      new AppError('TIR API request failed', {
+        apiErrors: 'nope',
+        code: 'API_REQUEST_FAILED',
+        httpStatus: 500
+      })
+    );
+
+    await expect(
+      harness.run(['delete', '4821', '--force'])
+    ).rejects.toMatchObject({ code: 'API_REQUEST_FAILED', httpStatus: 500 });
+  });
+});

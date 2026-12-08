@@ -57,6 +57,47 @@ import {
 import { TirImageApiClient, type TirImageClient } from '../tir/image/index.js';
 import { TirPlanApiClient, type TirPlanClient } from '../tir/plan/index.js';
 import { EosApiClient, type EosClient } from '../myaccount/eos/index.js';
+import { TirSfsApiClient, type TirSfsClient } from '../tir/sfs/index.js';
+import { TirPfsApiClient, type TirPfsClient } from '../tir/pfs/index.js';
+import {
+  TirDatasetApiClient,
+  type TirDatasetClient
+} from '../tir/dataset/index.js';
+import {
+  TirRegistryApiClient,
+  type TirRegistryClient
+} from '../tir/registry/index.js';
+import {
+  TirSshKeyApiClient,
+  type TirSshKeyClient
+} from '../tir/ssh-key/index.js';
+import {
+  TirSecurityGroupApiClient,
+  type TirSecurityGroupClient
+} from '../tir/security-group/index.js';
+import {
+  TirReservedIpApiClient,
+  type TirReservedIpClient
+} from '../tir/reserved-ip/index.js';
+import { TirVpcApiClient, type TirVpcClient } from '../tir/vpc/index.js';
+import {
+  TirStartupScriptApiClient,
+  type TirStartupScriptClient
+} from '../tir/startup-script/index.js';
+import {
+  TirNotebookApiClient,
+  type TirNotebookClient
+} from '../tir/notebook/index.js';
+import {
+  TirTrainingClusterApiClient,
+  type TirTrainingClusterClient
+} from '../tir/training-cluster/index.js';
+import { TirAlertApiClient, type TirAlertClient } from '../tir/alert/index.js';
+import { TirTokenApiClient, type TirTokenClient } from '../tir/token/index.js';
+import {
+  TirKubernetesApiClient,
+  type TirKubernetesClient
+} from '../tir/kubernetes/index.js';
 
 export interface OutputWriter {
   write(chunk: string): void;
@@ -87,6 +128,34 @@ export interface CliRuntime {
   createTirImageClient(credentials: ResolvedTirCredentials): TirImageClient;
   createTirPlanClient(credentials: ResolvedTirCredentials): TirPlanClient;
   createEosClient(credentials: ResolvedCredentials): EosClient;
+  createTirSfsClient(credentials: ResolvedTirCredentials): TirSfsClient;
+  createTirPfsClient(credentials: ResolvedTirCredentials): TirPfsClient;
+  createTirDatasetClient(credentials: ResolvedTirCredentials): TirDatasetClient;
+  createTirRegistryClient(
+    credentials: ResolvedTirCredentials
+  ): TirRegistryClient;
+  createTirSshKeyClient(credentials: ResolvedTirCredentials): TirSshKeyClient;
+  createTirSecurityGroupClient(
+    credentials: ResolvedTirCredentials
+  ): TirSecurityGroupClient;
+  createTirReservedIpClient(
+    credentials: ResolvedTirCredentials
+  ): TirReservedIpClient;
+  createTirVpcClient(credentials: ResolvedTirCredentials): TirVpcClient;
+  createTirStartupScriptClient(
+    credentials: ResolvedTirCredentials
+  ): TirStartupScriptClient;
+  createTirNotebookClient(
+    credentials: ResolvedTirCredentials
+  ): TirNotebookClient;
+  createTirTrainingClusterClient(
+    credentials: ResolvedTirCredentials
+  ): TirTrainingClusterClient;
+  createTirAlertClient(credentials: ResolvedTirCredentials): TirAlertClient;
+  createTirTokenClient(credentials: ResolvedTirCredentials): TirTokenClient;
+  createTirKubernetesClient(
+    credentials: ResolvedTirCredentials
+  ): TirKubernetesClient;
   credentialValidator: CredentialValidator;
   isInteractive: boolean;
   prompt(message: string): Promise<string>;
@@ -169,6 +238,56 @@ export function createRuntime(): CliRuntime {
       ),
     createEosClient: (credentials) =>
       new EosApiClient(createMyAccountTransport(credentials, apiClientOptions)),
+    createTirSfsClient: (credentials) =>
+      new TirSfsApiClient(createTirTransport(credentials, tirApiClientOptions)),
+    createTirPfsClient: (credentials) =>
+      new TirPfsApiClient(createTirTransport(credentials, tirApiClientOptions)),
+    createTirDatasetClient: (credentials) =>
+      new TirDatasetApiClient(
+        createTirTransport(credentials, tirApiClientOptions)
+      ),
+    createTirRegistryClient: (credentials) =>
+      new TirRegistryApiClient(
+        createTirTransport(credentials, tirApiClientOptions)
+      ),
+    createTirSshKeyClient: (credentials) =>
+      new TirSshKeyApiClient(
+        createTirTransport(credentials, tirApiClientOptions)
+      ),
+    createTirSecurityGroupClient: (credentials) =>
+      new TirSecurityGroupApiClient(
+        createTirTransport(credentials, tirApiClientOptions)
+      ),
+    createTirReservedIpClient: (credentials) =>
+      new TirReservedIpApiClient(
+        createTirTransport(credentials, tirApiClientOptions)
+      ),
+    createTirVpcClient: (credentials) =>
+      new TirVpcApiClient(createTirTransport(credentials, tirApiClientOptions)),
+    createTirStartupScriptClient: (credentials) =>
+      new TirStartupScriptApiClient(
+        createTirTransport(credentials, tirApiClientOptions)
+      ),
+    createTirNotebookClient: (credentials) =>
+      new TirNotebookApiClient(
+        createTirTransport(credentials, tirApiClientOptions)
+      ),
+    createTirTrainingClusterClient: (credentials) =>
+      new TirTrainingClusterApiClient(
+        createTirTransport(credentials, tirApiClientOptions)
+      ),
+    createTirAlertClient: (credentials) =>
+      new TirAlertApiClient(
+        createTirTransport(credentials, tirApiClientOptions)
+      ),
+    createTirTokenClient: (credentials) =>
+      new TirTokenApiClient(
+        createTirTransport(credentials, tirApiClientOptions)
+      ),
+    createTirKubernetesClient: (credentials) =>
+      new TirKubernetesApiClient(
+        createTirTransport(credentials, tirApiClientOptions)
+      ),
     credentialValidator: new ApiCredentialValidator((credentials) =>
       createMyAccountTransport(credentials, apiClientOptions)
     ),

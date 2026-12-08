@@ -2,6 +2,35 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.7.0](https://github.com/e2enetworks-oss/e2ectl/compare/v0.6.2...v0.7.0) (2026-12-04)
+
+
+### Changes
+
+* Every MyAccount command now starts with `e2ectl myaccount`, for example `e2ectl myaccount node list`. Typing the old form names the new one.
+* One spelling per concept: `<product> plan list`, `node os list` and `dbaas engine list`; node actions are direct (`node reboot <id>`, `node volume attach <id> --volume-id <id>`); flags that point at another resource end in `-id`; billing flags are the same on every product (`--billing-type`, `--committed-plan-id`, `--post-commit-behavior auto-renew|hourly`).
+* `--alias` is now `--profile`, with `E2E_PROFILE`; `config set-default <profile>` and `config remove <profile>` take the name directly; MyAccount environment variables are `E2E_MYACCOUNT_PROJECT_ID` and `E2E_MYACCOUNT_LOCATION`. Profiles saved by 0.6 keep their key and token; run `e2ectl myaccount configure` once to choose the project and location again.
+* `--json`: every list is under `items`, keys are snake_case, `action` values match the command, and profiles are reported as `profile` and `name`.
+* Exit code 5 now means only "a read failed and is safe to retry". A create, update or delete that may have gone through exits 1.
+
+### Features
+
+* TIR: list accounts, projects, images and plans, and choose where TIR commands run with `e2ectl tir configure`.
+* One setup for both platforms with `e2ectl configure`.
+* EOS object storage: create buckets and access keys, and control which key can use which bucket.
+* Node and volume snapshots with restore to a new image or volume, and `volume resize` to grow a volume.
+* Nodes: reboot, deletion protection, `create --wait`, GPU, vCPU and RAM plan filters, and a renewal choice for committed billing; `upgrade` keeps the image.
+* For scripts and AI agents: JSON errors on stderr, `--no-input`, documented exit codes, and global flags shown on every help page.
+* `ssh-key create` returns the saved key when an identical one exists.
+
+### Fixes
+
+* The API key and token are hidden in every API error.
+* Questions go to stderr, so piping output to `jq` no longer hides them.
+* `help` works at any depth, and `--json` on a command group returns a JSON error instead of help text.
+* `lb create` now sends the security group it is given.
+* Plan listings no longer fail when E2E returns no GPU details for a CPU plan.
+
 ## [0.6.2](https://github.com/e2enetworks-oss/e2ectl/compare/v0.6.1...v0.6.2) (2026-06-04)
 
 
