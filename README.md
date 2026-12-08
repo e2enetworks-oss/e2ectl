@@ -46,6 +46,16 @@ e2ectl configure \
   --myaccount-project-id <project-id> --myaccount-location Chennai
 ```
 
+Where the values come from:
+
+- `--tir-account-id`: the TIR account you work in, your own or one you were added to as Admin or
+  IAM user. `e2ectl tir account list` shows each id with your role.
+- `--tir-project-id`: a project in that account, from `e2ectl tir project list --account-id <id>`.
+- `--myaccount-project-id`: a MyAccount project, from `e2ectl myaccount project list`.
+- `--tir-location` and `--myaccount-location`: `Delhi` or `Chennai`.
+
+`e2ectl configure` with no flags asks for each of these in turn.
+
 Steps 3 and 4 use MyAccount, so choose it during setup too.
 
 3. Discover an exact node plan and image:
