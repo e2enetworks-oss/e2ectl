@@ -8,7 +8,8 @@ import type {
   TirReservedIpCommandResult,
   TirReservedIpContextOptions,
   TirReservedIpCreateOptions,
-  TirReservedIpDeleteOptions
+  TirReservedIpDeleteOptions,
+  TirReservedIpReserveOptions
 } from './types.js';
 
 interface GlobalOptions {
@@ -83,6 +84,23 @@ export function buildTirReservedIpCommand(runtime: CliRuntime): Command {
       commandInstance: Command
     ) => {
       write(await service.delete(reservedIpId, options), commandInstance);
+    }
+  );
+
+  addTirContextOptions(
+    command
+      .command('reserve')
+      .description(
+        'Keep the public IP a resource has now as a reserved IP. Charges one month now and is billed monthly while reserved. Asks first.'
+      )
+      .option(
+        '--training-cluster-id <id>',
+        "Keep the training cluster's login address."
+      )
+      .option('--force', 'Skip the confirmation prompt.')
+  ).action(
+    async (options: TirReservedIpReserveOptions, commandInstance: Command) => {
+      write(await service.reserve(options), commandInstance);
     }
   );
 

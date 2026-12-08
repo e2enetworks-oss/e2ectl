@@ -453,6 +453,19 @@ describe('formatUpfrontChargeQuestion', () => {
       formatUpfrontChargeQuestion({ currency: null, days: 7, price: 100 })
     ).toBe('This charges 100 for 7 days now and is not refunded. Continue?');
   });
+
+  it('rounds the total and names the node count', () => {
+    expect(
+      formatUpfrontChargeQuestion({
+        currency: 'INR',
+        days: 30,
+        nodes: 3,
+        price: 123456.78 * 3
+      })
+    ).toBe(
+      'This charges 370370.34 INR for 30 days now for 3 nodes and is not refunded. Continue?'
+    );
+  });
 });
 
 describe('tirWaitTimeoutError', () => {

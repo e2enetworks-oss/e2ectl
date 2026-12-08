@@ -117,6 +117,13 @@ e2ectl tir reserved-ip delete <reservedIpId>
 - There is no `get`. Pick one IP from the list with `jq`:
   `e2ectl --json tir reserved-ip list | jq '.items[] | select(.id == 77)'`.
 - `delete` refuses an attached IP and says which command detaches it.
+- `reserve --training-cluster-id <id>` keeps the address a training cluster has now as a reserved
+  IP, so it survives when the cluster is deleted. It counts toward your limit and is billed
+  monthly, so it asks first; `--force` skips the question, and without `--force` a script gets exit 2
+  `CONFIRMATION_REQUIRED`. When you decline, it prints "Reservation cancelled." and `--json` returns
+  `cancelled: true` with a null `item`. `--json` returns
+  `{"action": "reserve", "cancelled": false, "training_cluster_id": <id>, "item": {...}}`.
+  The CLI cannot attach a reserved IP to a training cluster; do that in the console.
 
 ## Run A Script At Every Start
 
@@ -157,23 +164,24 @@ A security group's `attached` entries are `{"type","id","name"}`, where `type` i
 
 ## Errors And What To Do
 
-| Code                             | What to do                                                              |
-| -------------------------------- | ----------------------------------------------------------------------- |
-| `TIR_NOT_FOUND`                  | Check the id with the matching `list` command.                          |
-| `TIR_SSH_KEY_NAME_TAKEN`         | Pick another `--name`.                                                  |
-| `TIR_SSH_KEY_INVALID`            | Pass the `.pub` file of a key pair.                                     |
-| `TIR_SSH_KEY_IN_USE`             | Run `tir ssh-key get <id>` and remove the key from each resource first. |
-| `TIR_SECURITY_GROUP_NAME_TAKEN`  | Pick another `--name`.                                                  |
-| `TIR_SECURITY_GROUP_DEFAULT`     | The default SSH group cannot change; create your own.                   |
-| `TIR_SECURITY_GROUP_IN_USE`      | Attach another group to that resource first, or remove its SSH keys.    |
-| `TIR_RESERVED_IP_LIMIT`          | Release a reserved IP, or ask for a higher limit in the console.        |
-| `TIR_RESERVED_IP_IN_USE`         | Detach the IP with the command the message gives.                       |
-| `TIR_NO_CAPACITY`                | No public IP is free in that location right now; try later.             |
-| `TIR_INSUFFICIENT_CREDIT`        | Add credits in the console.                                             |
-| `TIR_STARTUP_SCRIPT_NAME_TAKEN`  | Pick another `--name`.                                                  |
-| `TIR_WRITE_UNCERTAIN`            | Check with `list` before you run the command again.                     |
-| `USAGE` (exit 2)                 | Fix the flag or file the message names.                                 |
-| `CONFIRMATION_REQUIRED` (exit 2) | Add `--force`.                                                          |
+| Code                             | What to do                                                                      |
+| -------------------------------- | ------------------------------------------------------------------------------- |
+| `TIR_NOT_FOUND`                  | Check the id with the matching `list` command.                                  |
+| `TIR_SSH_KEY_NAME_TAKEN`         | Pick another `--name`.                                                          |
+| `TIR_SSH_KEY_INVALID`            | Pass the `.pub` file of a key pair.                                             |
+| `TIR_SSH_KEY_IN_USE`             | Run `tir ssh-key get <id>` and remove the key from each resource first.         |
+| `TIR_SECURITY_GROUP_NAME_TAKEN`  | Pick another `--name`.                                                          |
+| `TIR_SECURITY_GROUP_DEFAULT`     | The default SSH group cannot change; create your own.                           |
+| `TIR_SECURITY_GROUP_IN_USE`      | Attach another group to that resource first, or remove its SSH keys.            |
+| `TIR_RESERVED_IP_LIMIT`          | Release a reserved IP, or ask for a higher limit in the console.                |
+| `TIR_RESERVED_IP_IN_USE`         | Detach the IP with the command the message gives.                               |
+| `TIR_NO_CAPACITY`                | No public IP is free in that location right now; try later.                     |
+| `TIR_RESERVED_IP_NO_PUBLIC_IP`   | The training cluster has no public IP yet; run `tir training-cluster get <id>`. |
+| `TIR_INSUFFICIENT_CREDIT`        | Add credits in the console.                                                     |
+| `TIR_STARTUP_SCRIPT_NAME_TAKEN`  | Pick another `--name`.                                                          |
+| `TIR_WRITE_UNCERTAIN`            | Check with `list` before you run the command again.                             |
+| `USAGE` (exit 2)                 | Fix the flag or file the message names.                                         |
+| `CONFIRMATION_REQUIRED` (exit 2) | Add `--force`.                                                                  |
 
 ## Related Guides
 
