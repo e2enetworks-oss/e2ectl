@@ -1,5 +1,11 @@
 import { AppError } from '../../../../src/core/errors.js';
-import { createHarness, failureOf, NOTEBOOK, readsOf } from './harness.js';
+import {
+  createHarness,
+  failureOf,
+  NOTEBOOK,
+  PINNED_DIGEST,
+  readsOf
+} from './harness.js';
 
 const BASE = [
   'create',
@@ -108,7 +114,7 @@ describe('tir instance create', () => {
     });
   });
 
-  it('sends a digest reference as given without a tag lookup', async () => {
+  it('resolves a short digest reference to the full image from tag list', async () => {
     const harness = await createHarness();
 
     await harness.run([
@@ -120,21 +126,126 @@ describe('tir instance create', () => {
       '--registry-id',
       '301',
       '--registry-image',
-      'registry.example.com/team-ns/torch-env@sha256:abc123',
+      `torch-env@${PINNED_DIGEST}`,
       '--jupyterlab'
     ]);
 
     expect(harness.notebooks.createNotebook).toHaveBeenCalledWith(
       expect.objectContaining({
         app_id: 3,
-        e2e_registry_image_url:
-          'registry.example.com/team-ns/torch-env@sha256:abc123',
+        e2e_registry_image_url: `registry.example.com/team-ns/torch-env@${PINNED_DIGEST}`,
         image_type: 'custom',
         registry_namespace_id: 301
       })
     );
+    expect(harness.registry.listArtifacts).toHaveBeenCalledWith(
+      301,
+      'torch-env'
+    );
+  });
+
+  it('accepts the full digest reference that tag list prints', async () => {
+    const harness = await createHarness();
+
+    await harness.run([
+      'create',
+      '--name',
+      'train-3',
+      '--plan-id',
+      '1565',
+      '--registry-id',
+      '301',
+      '--registry-image',
+      `registry.example.com/team-ns/torch-env@${PINNED_DIGEST}`,
+      '--jupyterlab'
+    ]);
+
+    expect(harness.notebooks.createNotebook).toHaveBeenCalledWith(
+      expect.objectContaining({
+        app_id: 3,
+        e2e_registry_image_url: `registry.example.com/team-ns/torch-env@${PINNED_DIGEST}`,
+        image_type: 'custom',
+        registry_namespace_id: 301
+      })
+    );
+  });
+
+  it.each([
+    ['abc123'],
+    [`torch-env@sha256:${'a'.repeat(63)}`],
+    [`torch-env@sha256:${'A'.repeat(64)}`],
+    [`torch-env:1.4@sha256:${'a'.repeat(64)}`],
+    [`@sha256:${'a'.repeat(64)}`],
+    [`torch-env@sha256:`]
+  ])(
+    'refuses the malformed digest reference %s with no API call',
+    async (value) => {
+      const harness = await createHarness();
+
+      await expect(
+        harness.run([
+          'create',
+          '--name',
+          'train-3',
+          '--plan-id',
+          '1565',
+          '--registry-id',
+          '301',
+          '--registry-image',
+          value
+        ])
+      ).rejects.toMatchObject({ code: 'USAGE', exitCode: 2 });
+      expect(harness.registry.getRegistry).not.toHaveBeenCalled();
+      expect(harness.registry.listArtifacts).not.toHaveBeenCalled();
+      expect(harness.registry.listImageApps).not.toHaveBeenCalled();
+      expect(harness.notebooks.createNotebook).not.toHaveBeenCalled();
+    }
+  );
+
+  it('refuses a digest reference from another registry before creating', async () => {
+    const harness = await createHarness();
+
+    await expect(
+      harness.run([
+        'create',
+        '--name',
+        'train-3',
+        '--plan-id',
+        '1565',
+        '--registry-id',
+        '301',
+        '--registry-image',
+        `docker.io/someone/torch-env@${PINNED_DIGEST}`
+      ])
+    ).rejects.toMatchObject({ code: 'USAGE', exitCode: 2 });
     expect(harness.registry.listArtifacts).not.toHaveBeenCalled();
-    expect(harness.registry.getRegistry).not.toHaveBeenCalled();
+    expect(harness.notebooks.createNotebook).not.toHaveBeenCalled();
+  });
+
+  it('refuses an unknown digest with TIR_NOT_FOUND and no create', async () => {
+    const harness = await createHarness();
+    harness.registry.listArtifacts?.mockResolvedValueOnce([
+      { digest: 'sha256:abc123', tags: [{ name: 'v1' }] }
+    ]);
+
+    await expect(
+      harness.run([
+        'create',
+        '--name',
+        'train-3',
+        '--plan-id',
+        '1565',
+        '--registry-id',
+        '301',
+        '--registry-image',
+        `torch-env@${PINNED_DIGEST}`
+      ])
+    ).rejects.toMatchObject({
+      code: 'TIR_NOT_FOUND',
+      exitCode: 1,
+      message: `Digest ${PINNED_DIGEST} was not found in torch-env.`
+    });
+    expect(harness.notebooks.createNotebook).not.toHaveBeenCalled();
   });
 
   it('sends a public image without an app rather than a pre-built id', async () => {

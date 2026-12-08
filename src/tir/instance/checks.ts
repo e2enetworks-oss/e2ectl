@@ -25,7 +25,11 @@ import {
   type TirPlanClient,
   type TirPlanItem
 } from '../plan/index.js';
-import { buildImageRef, type TirRegistryClient } from '../registry/index.js';
+import {
+  buildImageRef,
+  parseDigestReference,
+  type TirRegistryClient
+} from '../registry/index.js';
 import type {
   TirInstanceBillingOptions,
   TirInstanceImageOptions
@@ -110,7 +114,7 @@ export type ImageSource =
   | { type: 'public'; url: string };
 
 const IMAGE_SOURCE_HINT =
-  'Pass one of --image-version-id <id>, --registry-id <id> --registry-image <repo>:<tag>, or --public-image <name>:<tag>.';
+  'Pass one of --image-version-id <id>, --registry-id <id> --registry-image <repo>:<tag> (or <repo>@sha256:<digest>), or --public-image <name>:<tag>.';
 
 // The image flags: exactly one source, or none when the command may go
 // without one (update).
@@ -166,6 +170,13 @@ function toImageSource(
     };
   }
   if (options.registryId !== undefined && options.registryImage !== undefined) {
+    const repoTag = normalizeRequiredString(
+      options.registryImage,
+      'Registry image',
+      '--registry-image'
+    );
+    // A malformed digest reference is refused before any API call.
+    parseDigestReference(repoTag);
     return {
       jupyterlab: options.jupyterlab === true,
       registryId: normalizePositiveId(
@@ -173,11 +184,7 @@ function toImageSource(
         'Registry ID',
         '--registry-id'
       ),
-      repoTag: normalizeRequiredString(
-        options.registryImage,
-        'Registry image',
-        '--registry-image'
-      ),
+      repoTag,
       type: 'custom'
     };
   }

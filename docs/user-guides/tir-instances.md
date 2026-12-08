@@ -51,8 +51,8 @@ e2ectl tir instance create --name train-1 --image-version-id 12 --plan-id 1565 \
 
 - One image source: `--image-version-id`, a private image with `--registry-id <id>
 --registry-image <repo:tag|repo@sha256:digest>` (add `--jupyterlab` when it runs JupyterLab; the
-  CLI pins a tag to its digest, and a digest reference is sent as given), or
-  `--public-image <name>:<tag>`.
+  CLI resolves a tag or digest to the image's full `<host>/<namespace>/<repo>@sha256:...`
+  reference in that registry), or `--public-image <name>:<tag>`.
 - Workspace: 200 GB is included with whole-GPU plans and 30 GB with other plans; that is also the
   default `--disk`. More is billed per GB. Up to 15000 GB, or your account's limit if it is lower.
 - `--encrypt-disk` and `--add-on gradio|tensorboard` work with pre-built images only.
