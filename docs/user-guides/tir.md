@@ -63,6 +63,24 @@ e2ectl tir instance plan list --image-version-id <version-id>
   ids for hourly and committed billing. Pass `--image-version-id` to see only the plans that fit
   that image. Committed plan ids and prices are in `--json`.
 
+Each `tir instance image list --json` item looks like this:
+
+```json
+{
+  "app": "jupyter_labs",
+  "cpu": true,
+  "description": "PyTorch 2.8",
+  "gpu": true,
+  "image_id": 2,
+  "image_name": "PyTorch",
+  "version": "2.8",
+  "version_id": 12
+}
+```
+
+`version_id` is what `--image-version-id` takes; `app` is `jupyter_labs` for notebook images and
+`vm` for VM images.
+
 Running instances is covered in [TIR instances](./tir-instances.md).
 
 Each `tir instance plan list --json` item looks like this:
