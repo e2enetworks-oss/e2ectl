@@ -87,6 +87,12 @@ import {
   TirNotebookApiClient,
   type TirNotebookClient
 } from '../tir/notebook/index.js';
+import {
+  TirTrainingClusterApiClient,
+  type TirTrainingClusterClient
+} from '../tir/training-cluster/index.js';
+import { TirAlertApiClient, type TirAlertClient } from '../tir/alert/index.js';
+import { TirTokenApiClient, type TirTokenClient } from '../tir/token/index.js';
 
 export interface OutputWriter {
   write(chunk: string): void;
@@ -136,6 +142,11 @@ export interface CliRuntime {
   createTirNotebookClient(
     credentials: ResolvedTirCredentials
   ): TirNotebookClient;
+  createTirTrainingClusterClient(
+    credentials: ResolvedTirCredentials
+  ): TirTrainingClusterClient;
+  createTirAlertClient(credentials: ResolvedTirCredentials): TirAlertClient;
+  createTirTokenClient(credentials: ResolvedTirCredentials): TirTokenClient;
   credentialValidator: CredentialValidator;
   isInteractive: boolean;
   prompt(message: string): Promise<string>;
@@ -248,6 +259,18 @@ export function createRuntime(): CliRuntime {
       ),
     createTirNotebookClient: (credentials) =>
       new TirNotebookApiClient(
+        createTirTransport(credentials, tirApiClientOptions)
+      ),
+    createTirTrainingClusterClient: (credentials) =>
+      new TirTrainingClusterApiClient(
+        createTirTransport(credentials, tirApiClientOptions)
+      ),
+    createTirAlertClient: (credentials) =>
+      new TirAlertApiClient(
+        createTirTransport(credentials, tirApiClientOptions)
+      ),
+    createTirTokenClient: (credentials) =>
+      new TirTokenApiClient(
         createTirTransport(credentials, tirApiClientOptions)
       ),
     credentialValidator: new ApiCredentialValidator((credentials) =>

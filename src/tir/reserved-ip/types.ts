@@ -73,7 +73,21 @@ export interface TirReservedIpDeleteCommandResult {
   waited: false;
 }
 
+export interface TirReservedIpReserveOptions extends TirReservedIpContextOptions {
+  force?: boolean;
+  trainingClusterId?: string;
+}
+
+export interface TirReservedIpReserveCommandResult {
+  action: 'reserve';
+  // True when the charge question was declined; then item is null.
+  cancelled: boolean;
+  item: TirReservedIpItem | null;
+  training_cluster_id: number;
+}
+
 export type TirReservedIpCommandResult =
   | TirReservedIpCreateCommandResult
   | TirReservedIpDeleteCommandResult
-  | TirReservedIpListCommandResult;
+  | TirReservedIpListCommandResult
+  | TirReservedIpReserveCommandResult;

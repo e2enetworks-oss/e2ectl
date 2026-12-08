@@ -246,10 +246,17 @@ export function toTirStatus(value: string): string {
 export function formatUpfrontChargeQuestion(charge: {
   currency: string | null;
   days: number;
+  // The total covers this many nodes; say so, since prices are per node.
+  nodes?: number;
   price: number;
 }): string {
-  const amount = `${charge.price} ${charge.currency ?? ''}`.trim();
-  return `This charges ${amount} for ${charge.days} days now and is not refunded. Continue?`;
+  const rounded = Math.round(charge.price * 100) / 100;
+  const amount = `${rounded} ${charge.currency ?? ''}`.trim();
+  const nodes =
+    charge.nodes === undefined
+      ? ''
+      : ` for ${charge.nodes} node${charge.nodes === 1 ? '' : 's'}`;
+  return `This charges ${amount} for ${charge.days} days now${nodes} and is not refunded. Continue?`;
 }
 
 export interface TirWaitTimeoutInput {

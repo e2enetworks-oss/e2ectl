@@ -1,0 +1,218 @@
+# TIR Training Clusters
+
+## What This Command Group Does
+
+A training cluster is a pool of GPU nodes with a managed Slurm scheduler. You create it with
+`e2ectl tir training-cluster create`, then SSH to its login node as `root` and submit jobs with
+`sbatch`. `sinfo`, `scontrol` and `sstat` show nodes and jobs. There is no command to submit or
+cancel a job; do that over SSH.
+
+## Before You Start
+
+- A TIR context: `e2ectl tir configure` (see the [TIR guide](./tir.md)). Every command takes
+  `--account-id`, `--project-id` and `--location` for one run.
+- One of your SSH keys: `e2ectl tir ssh-key list` (see [TIR access](./tir-access.md)).
+- A security group with port 22 open. Without `--security-group-id`, `create` uses the project's
+  SSH security group and names it.
+- At least one storage volume to mount: an SFS, a PFS (Delhi only) or an object-storage dataset,
+  which is mounted read-only (see [TIR storage](./tir-storage.md)).
+- Enough credits. On a free-credit account, a cluster is deleted if your credits go negative.
+
+## Choose A Plan And An Image
+
+```bash
+e2ectl tir training-cluster plan list
+e2ectl tir training-cluster image list
+```
+
+- Prices are per node. Free Nodes is the most nodes one cluster can get right now.
+- `--plan-id` takes the Hourly Plan ID; `--committed-plan-id` takes a committed plan id (both are
+  in `plan list --json`).
+- `--image-version-id` takes a Version ID from `image list`.
+
+## Create A Cluster And Wait For It
+
+```bash
+e2ectl tir training-cluster create --name llm-train-a --plan-id 9001 --nodes 2 \
+  --image-version-id 12 --ssh-key-id 301 --sfs-id 77:/shared --wait
+```
+
+- Names are 1 to 50 lowercase letters, digits and dashes, and unique in the project across every
+  location, including failed and terminated clusters.
+- Mount flags are `<id>:<path>` and the path is required: `--sfs-id 77:/shared`,
+  `--pfs-id 88:/pfs`, `--dataset-id 66:/data`. Repeat a flag for more. Each path must be unique.
+- `--wait` returns when every worker has joined (status `running`) and prints the SSH command.
+  The default wait is 30 minutes; change it with `--wait-timeout 1h`.
+- `--lifecycle-script-file setup.sh` runs a script on the nodes as they start.
+
+Committed billing charges the full term up front and is not refunded, so `create` asks first
+(`--force` skips the question; scripts must pass it):
+
+```bash
+e2ectl tir training-cluster create --name llm-train-b --billing-type committed \
+  --committed-plan-id 9002 --post-commit-behavior hourly --nodes 4 \
+  --image-version-id 12 --ssh-key-id 301 --pfs-id 88:/pfs --wait --force
+```
+
+At the end of the term the cluster renews (`auto-renew`, the default), switches to hourly billing
+(`hourly`) or is deleted (`delete`). IndiaAI plans cannot renew automatically.
+
+## Connect And Run A Job
+
+```bash
+e2ectl tir training-cluster get 501      # prints ssh root@<ip>
+ssh root@203.0.113.10 'sbatch /shared/train.sh'
+```
+
+Storage is mounted on every node at the path you chose. Files under those paths survive restarts.
+
+## Watch Jobs And Nodes
+
+```bash
+e2ectl tir training-cluster job list 501
+e2ectl tir training-cluster node list 501
+```
+
+- `job list` shows the Slurm queue, refreshed every 15 seconds. Rows marked "Platform check" are
+  short GPU checks the platform runs; they are counted too.
+- `node list` shows each node, its Slurm state and any GPU (XID) errors. Slurm states such as
+  `RUNNING`, `IDLE` and `MIXED` are printed as Slurm spells them.
+
+## Change A Running Cluster
+
+These work only while the cluster is Running:
+
+```bash
+e2ectl tir training-cluster resize 501 --nodes 4 --wait
+e2ectl tir training-cluster resize 501 --nodes 3 --remove-node-name e2e_node_1004
+e2ectl tir training-cluster sfs attach 501 --sfs-id 78:/more
+e2ectl tir training-cluster dataset detach 501 --dataset-id 66
+e2ectl tir training-cluster ssh-key attach 501 --ssh-key-id 302
+e2ectl tir training-cluster update 501 --image-version-id 14
+e2ectl tir training-cluster update 501 --billing-type committed --committed-plan-id 9002
+```
+
+- `resize` takes the new total. Going down needs one `--remove-node-name` per node removed (names
+  from `node list`) and restarts the remaining workers. Committed clusters cannot be resized.
+- At least one SSH key and one storage mount must stay.
+- `update --image-version-id` restarts every node in turn.
+- Converting to committed charges the term now and asks first. The end-of-term choice is set only
+  when converting; it cannot be changed on its own later.
+
+## Restart And Reboot
+
+```bash
+e2ectl tir training-cluster restart 501 --scope workers
+e2ectl tir training-cluster node reboot 501 --node-name e2e_node_1002
+```
+
+- `--scope cluster` (the default) and `--scope workers` stop running jobs; `--scope login`
+  disconnects SSH sessions.
+- `node reboot` is offered only for a node that reports GPU (XID) errors and is not already
+  rebooting. Run `node list` to see when it is back.
+
+## Terminate Or Delete
+
+```bash
+e2ectl tir training-cluster terminate 501 --wait --force
+e2ectl tir training-cluster delete 501 --force
+```
+
+- `terminate` stops billing and keeps the record (status `terminated`). Terminating a cluster that
+  is already terminating or terminated changes nothing.
+- `delete` removes the record. Deleting needs the Delete permission in your project.
+- Storage is kept either way. A failed cluster keeps its name until you delete it.
+
+To keep the cluster's login address before you delete it:
+`e2ectl tir reserved-ip reserve --training-cluster-id 501`. This asks first because it charges one
+month now; add `--force` in scripts. In `--json`, a declined prompt returns `cancelled: true`.
+
+## JSON
+
+Every command takes `--json`. `get` returns `item`; `list`, `plan list`, `image list`,
+`node list`, `job list` and the storage lists return `items`. A `get` item:
+
+```json
+{
+  "billing": {
+    "billing_type": "hourly",
+    "committed_days": null,
+    "committed_until": null,
+    "currency": "INR",
+    "plan_id": 9001,
+    "post_commit_behavior": null,
+    "unit_price": 1990.5
+  },
+  "created_at": "2026-12-01T10:15:00Z",
+  "id": 501,
+  "image": {
+    "name": "Ubuntu Slurm",
+    "version": "slurm-24.05-ubuntu22.04",
+    "version_id": 12
+  },
+  "name": "llm-train-a",
+  "nodes": 2,
+  "plan": {
+    "gpu": { "count": 8, "memory": "640GB", "type": "H100" },
+    "memory": "2000GB",
+    "name": "GPU-8xH100",
+    "vcpu": 208
+  },
+  "ssh": {
+    "commands": ["ssh root@203.0.113.10"],
+    "public_ip": "203.0.113.10",
+    "reserved_ips": []
+  },
+  "ssh_keys": [{ "id": 301, "label": "laptop" }],
+  "status": "running",
+  "workers": { "ready": 2, "total": 2 }
+}
+```
+
+- `status` is lower-case with `_`: `creating`, `initializing_worker_nodes`, `running`, `failed`,
+  `terminating`, `terminated`.
+- `create` returns `items`, `waited`, `cancelled`, `billing` and the `security_group_id` it sent,
+  with `warnings` when the group was the default.
+- `terminate`, `resize`, `restart` and `update` return `changed`, `waited`, `cancelled` and the
+  cluster as `item` (`null` for `restart`). `changed: false` means nothing needed doing.
+- Attach and detach return the ids (`sfs_ids`, `pfs_ids`, `dataset_ids`, `ssh_key_ids`) and
+  `done_ids`. If a detach of several SFS or PFS fails part way, the error carries `done_ids` with
+  the ones already detached.
+- If a command fails after its change went through (for example the `--wait` ran out), it exits
+  1 and the error carries `done_ids` with the cluster id.
+
+## Errors And What To Do
+
+| Code                                         | Meaning and next step                                                                                       |
+| -------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| `TIR_NOT_RUNNING`                            | The cluster is not Running (or is committed, private or has no workers). Check `get`.                       |
+| `TIR_NOT_FOUND`                              | No such cluster, node or mount here. Run `list`, `node list` or the storage `list`.                         |
+| `TIR_WAIT_TIMEOUT`                           | `--wait` ran out. The cluster still exists; check `get`, or delete it.                                      |
+| `TIR_NO_CAPACITY`                            | Not enough free nodes. Ask for fewer, another plan, or try later.                                           |
+| `TIR_INSUFFICIENT_CREDIT`                    | Add credits in the TIR console, then retry.                                                                 |
+| `TIR_WRITE_UNCERTAIN`                        | The change may be partly applied. Check `get` and `node list` before you retry.                             |
+| `TIR_TRAINING_CLUSTER_NAME_TAKEN`            | The name is used in this project. Delete that cluster or choose another name.                               |
+| `TIR_TRAINING_CLUSTER_CREATE_FAILED`         | Nodes could not be reserved. Delete the failed record, or use another name.                                 |
+| `TIR_TRAINING_CLUSTER_FAILED`                | The cluster failed to start. Nothing is billed; delete it and try again.                                    |
+| `TIR_TRAINING_CLUSTER_PLAN_UNAVAILABLE`      | The plan is not offered here. Run `plan list`.                                                              |
+| `TIR_TRAINING_CLUSTER_IMAGE_UNAVAILABLE`     | The image version is not offered. Run `image list`.                                                         |
+| `TIR_TRAINING_CLUSTER_STORAGE_UNUSABLE`      | The storage must be ready and in this project and location.                                                 |
+| `TIR_TRAINING_CLUSTER_LOGIN_HOME_VOLUME`     | The volume holds login home directories. Turn off Login User Management first.                              |
+| `TIR_TRAINING_CLUSTER_NODE_NOT_REBOOTABLE`   | The node has no GPU errors, or is already rebooting.                                                        |
+| `TIR_TRAINING_CLUSTER_SCHEDULER_UNAVAILABLE` | Slurm did not answer. Check the cluster is Running, then retry.                                             |
+| `TIR_TRAINING_CLUSTER_RETIRED_VERSION`       | The cluster's Slurm version no longer accepts changes. Terminate it and create anew.                        |
+| `TIR_TRAINING_CLUSTER_BUSY`                  | Another network change is in progress. Retry in a minute.                                                   |
+| `TIR_TRAINING_CLUSTER_UNAVAILABLE`           | Training clusters cannot be created or changed here right now. Try later or contact support.                |
+| `TIR_FREE_LIMIT`                             | Free-credit accounts have a limit of running instances and endpoints. Stop one, or verify a payment method. |
+| `TIR_FORBIDDEN`                              | Your role cannot do this, or the location is not enabled. Ask a project admin.                              |
+| `CONFIRMATION_REQUIRED`                      | The command asks first. Add `--force` in scripts and with `--json`.                                         |
+| `USAGE`                                      | A flag is missing or wrong; the message names it. Nothing was sent.                                         |
+| `MOUNT_PATH_REQUIRED`                        | A storage flag has no path. Pass `<id>:/path`.                                                              |
+| `INVALID_MOUNT_PATH`                         | The path is not absolute or has an empty segment. Use `/mnt/data`.                                          |
+| `DUPLICATE_MOUNT_PATH`                       | Two mounts use the same path. Give each its own.                                                            |
+
+## Related Guides
+
+- [TIR](./tir.md)
+- [TIR access](./tir-access.md): SSH keys, security groups, reserved IPs
+- [TIR storage](./tir-storage.md): SFS, PFS and datasets

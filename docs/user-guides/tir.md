@@ -185,5 +185,6 @@ one entry per platform set up.
 - [TIR storage](./tir-storage.md): datasets, SFS and PFS
 - [TIR registry](./tir-registry.md): private container images
 - [TIR access](./tir-access.md)
+- [TIR training clusters](./tir-training-cluster.md): GPU clusters with Slurm
 - [Config](./config.md)
 - [Automation cookbook](./automation.md)
