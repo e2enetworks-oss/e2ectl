@@ -25,6 +25,8 @@ const TIR_ACCOUNTS: TirAccountClient = {
     ])
 };
 const TIR_PROJECTS: TirProjectClient = {
+  listMembers: () =>
+    Promise.reject(new Error('listMembers is not used by configure.')),
   listProjects: () =>
     Promise.resolve([{ project_id: 33, project_name: 'research' }])
 };
