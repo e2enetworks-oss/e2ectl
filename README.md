@@ -2,9 +2,9 @@
 
 [![Verify](https://github.com/e2enetworks-oss/e2ectl/actions/workflows/verify.yml/badge.svg?branch=develop)](https://github.com/e2enetworks-oss/e2ectl/actions/workflows/verify.yml) [![Coverage](https://codecov.io/gh/e2enetworks-oss/e2ectl/branch/main/graph/badge.svg)](https://github.com/e2enetworks-oss/e2ectl/tree/main) [![Release](https://img.shields.io/github/v/release/e2enetworks-oss/e2ectl)](https://github.com/e2enetworks-oss/e2ectl/releases/latest) [![Docs](https://img.shields.io/badge/docs-blue)](./docs/user-guides/index.md) ![Node 24+](https://img.shields.io/badge/node-24%2B-339933?logo=node.js&logoColor=white) ![MIT](https://img.shields.io/badge/license-MIT-blue.svg)
 
-`e2ectl` is the command-line interface for [E2E Networks](https://www.e2enetworks.com/): MyAccount and the TIR AI platform, from the terminal.
+`e2ectl` is the command-line interface for [E2E Networks](https://www.e2enetworks.com/): the TIR AI platform and MyAccount, from the terminal.
 
-MyAccount commands (`e2ectl myaccount ...`) manage compute nodes, databases, load balancers, networking, block and object storage, and access. TIR commands (`e2ectl tir ...`) work in your TIR accounts and projects: instances, virtual machines, VPCs, Kubernetes clusters, Slurm training clusters, storage (datasets, SFS, PFS), container registries, alerts and API tokens. Both use reusable profiles, a saved default context per platform, and deterministic `--json` output for automation.
+TIR commands (`e2ectl tir ...`) work in your TIR accounts and projects: instances, virtual machines, VPCs, Kubernetes clusters, Slurm training clusters, storage (datasets, SFS, PFS), container registries, alerts and API tokens. MyAccount commands (`e2ectl myaccount ...`) manage compute nodes, databases, load balancers, networking, block and object storage, and access. Both use reusable profiles, a saved default context per platform, and deterministic `--json` output for automation.
 
 ## Requirements
 
@@ -26,9 +26,9 @@ npm install -g @e2enetworks-oss/e2ectl@next
 
 ## Quickstart
 
-1. Create an API key and token in [E2E MyAccount > API & IAM](https://myaccount.e2enetworks.com/services/apiiam),
-   or in TIR under Platform Services > Personal Access Tokens. Either one works for both
-   `e2ectl myaccount` and `e2ectl tir`.
+1. Create an API key and token in TIR under Platform Services > Personal Access Tokens, or in
+   [E2E MyAccount > API & IAM](https://myaccount.e2enetworks.com/services/apiiam). Either one works for
+   both `e2ectl tir` and `e2ectl myaccount`.
 2. Set up `e2ectl`. It asks for the key and token, then which platforms you use (TIR is
    recommended) and where each should run:
 
@@ -56,35 +56,39 @@ Where the values come from:
 
 `e2ectl configure` with no flags asks for each of these in turn.
 
-Steps 3 and 4 use MyAccount, so choose it during setup too.
-
-3. Discover an exact node plan and image:
+3. Find an image and a plan for your first TIR instance:
 
 ```bash
-e2ectl myaccount node os list
-
-e2ectl myaccount node plan list \
-  --display-category "<display-category>" \
-  --category "<category>" \
-  --os "<os>" \
-  --os-version "<os-version>" \
-  --billing-type hourly
+e2ectl tir instance image list
+e2ectl tir instance plan list --image-version-id <version-id>
 ```
 
-4. Create your first node:
+4. Add your SSH key and launch the instance:
 
 ```bash
-e2ectl myaccount node create \
-  --name <node-name> \
-  --plan <plan> \
-  --image <image>
+e2ectl tir ssh-key create --name laptop --public-key-file ~/.ssh/id_ed25519.pub
+e2ectl tir instance create \
+  --name <instance-name> \
+  --image-version-id <version-id> \
+  --plan-id <plan-id> \
+  --ssh-key-id <ssh-key-id> \
+  --wait
 ```
 
-For a fuller onboarding path, use the [quickstart guide](./docs/user-guides/quickstart.md) and the [first-node workflow](./docs/user-guides/workflows/first-node.md).
+`e2ectl tir instance get <instance-id>` then shows its app URL and SSH command. For more, see the
+[TIR guide](./docs/user-guides/tir.md) and the [TIR instances guide](./docs/user-guides/tir-instances.md).
+
+On MyAccount, the same first steps are `e2ectl myaccount node os list`, `e2ectl myaccount node plan list`
+and `e2ectl myaccount node create`; see the [quickstart guide](./docs/user-guides/quickstart.md) and
+the [first-node workflow](./docs/user-guides/workflows/first-node.md).
 
 ## Common Workflows
 
-- Create your first operator-ready node: [First node workflow](./docs/user-guides/workflows/first-node.md)
+- Launch a TIR instance with storage mounted: [TIR instances](./docs/user-guides/tir-instances.md)
+- Run a TIR virtual machine in a VPC: [TIR VMs](./docs/user-guides/tir-vm.md)
+- Create a TIR Kubernetes cluster and use it with kubectl: [TIR Kubernetes](./docs/user-guides/tir-kubernetes.md)
+- Run Slurm training jobs: [TIR training clusters](./docs/user-guides/tir-training-cluster.md)
+- Create your first MyAccount node: [First node workflow](./docs/user-guides/workflows/first-node.md)
 - Add networking, storage, and access resources to an existing node: [Networking and storage workflow](./docs/user-guides/workflows/networking-and-storage.md)
 - Provision a load balancer with backend groups: [Load Balancer guide](./docs/user-guides/load-balancer.md)
 - Script repeatable runs with `--json` and `--no-input`: [Automation cookbook](./docs/user-guides/automation.md)
@@ -97,7 +101,20 @@ Start with:
 - [Quickstart](./docs/user-guides/quickstart.md)
 - [Troubleshooting](./docs/user-guides/troubleshooting.md)
 
-Command guides:
+TIR guides:
+
+- [TIR](./docs/user-guides/tir.md)
+- [TIR instances](./docs/user-guides/tir-instances.md)
+- [TIR VMs](./docs/user-guides/tir-vm.md)
+- [TIR Kubernetes](./docs/user-guides/tir-kubernetes.md)
+- [TIR storage](./docs/user-guides/tir-storage.md)
+- [TIR registry](./docs/user-guides/tir-registry.md)
+- [TIR access: SSH keys, security groups, reserved IPs, startup scripts](./docs/user-guides/tir-access.md)
+- [TIR training clusters](./docs/user-guides/tir-training-cluster.md)
+- [TIR alerts](./docs/user-guides/tir-alerts.md)
+- [TIR API tokens](./docs/user-guides/tir-token.md)
+
+MyAccount and setup guides:
 
 - [Config](./docs/user-guides/config.md)
 - [Project](./docs/user-guides/project.md)
@@ -113,16 +130,6 @@ Command guides:
 - [Security group](./docs/user-guides/security-group.md)
 - [SSH key](./docs/user-guides/ssh-key.md)
 - [Support ticket](./docs/user-guides/support-ticket.md)
-- [TIR](./docs/user-guides/tir.md)
-- [TIR instances](./docs/user-guides/tir-instances.md)
-- [TIR VMs](./docs/user-guides/tir-vm.md)
-- [TIR Kubernetes](./docs/user-guides/tir-kubernetes.md)
-- [TIR storage](./docs/user-guides/tir-storage.md)
-- [TIR registry](./docs/user-guides/tir-registry.md)
-- [TIR access: SSH keys, security groups, reserved IPs, startup scripts](./docs/user-guides/tir-access.md)
-- [TIR training clusters](./docs/user-guides/tir-training-cluster.md)
-- [TIR alerts](./docs/user-guides/tir-alerts.md)
-- [TIR API tokens](./docs/user-guides/tir-token.md)
 
 ## Contributors And Maintainers
 
