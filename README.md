@@ -11,8 +11,7 @@ MyAccount commands (`e2ectl myaccount ...`) manage compute nodes, databases, loa
 - TIR: `tir image list` is now `tir instance image list` and `tir plan list` is now
   `tir instance plan list`; their `--json` `action` is `image-list` and `plan-list`. Each TIR
   compute product lists its own images and plans. Typing the old form names the new command.
-- `tir instance image list` rows gain `cpu` and `gpu`, and the table drops its `App` column.
-  The app name is still in `--json`.
+- `tir instance image list` rows gain `cpu` and `gpu`.
 
 ## Upgrading From 0.6
 

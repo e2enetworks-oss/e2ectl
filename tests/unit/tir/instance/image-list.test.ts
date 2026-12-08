@@ -79,6 +79,8 @@ describe('tir instance image list', () => {
 
     expect(output).toContain('PyTorch');
     expect(output).toContain('65');
+    expect(output).toMatch(/Version.*App/);
+    expect(output).toContain('jupyter_labs');
     expect(output).toMatch(/CPU.*GPU/);
     expect(output).toContain(
       'tir instance plan list --image-version-id <version-id>'

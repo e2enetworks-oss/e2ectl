@@ -108,6 +108,35 @@ describe('tir instance create', () => {
     });
   });
 
+  it('sends a digest reference as given without a tag lookup', async () => {
+    const harness = await createHarness();
+
+    await harness.run([
+      'create',
+      '--name',
+      'train-3',
+      '--plan-id',
+      '1565',
+      '--registry-id',
+      '301',
+      '--registry-image',
+      'registry.example.com/team-ns/torch-env@sha256:abc123',
+      '--jupyterlab'
+    ]);
+
+    expect(harness.notebooks.createNotebook).toHaveBeenCalledWith(
+      expect.objectContaining({
+        app_id: 3,
+        e2e_registry_image_url:
+          'registry.example.com/team-ns/torch-env@sha256:abc123',
+        image_type: 'custom',
+        registry_namespace_id: 301
+      })
+    );
+    expect(harness.registry.listArtifacts).not.toHaveBeenCalled();
+    expect(harness.registry.getRegistry).not.toHaveBeenCalled();
+  });
+
   it('sends a public image without an app rather than a pre-built id', async () => {
     const harness = await createHarness();
 

@@ -94,14 +94,15 @@ export function toTirPlanItem(plan: TirPlanApiItem, series = ''): TirPlanItem {
 }
 
 function summarizeGpu(plan: TirPlanApiItem): TirPlanItem['gpu'] {
-  if (plan.gpu_card_type === undefined || plan.gpu_card_type === null) {
+  const type = plan.gpu_card_type;
+  if (type === undefined || type === null || type.trim() === '') {
     return null;
   }
 
   return {
     count: parseCount(plan.gpu),
     memory: plan.gpu_memory ?? null,
-    type: plan.gpu_card_type
+    type
   };
 }
 

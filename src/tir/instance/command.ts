@@ -62,8 +62,8 @@ function addImageOptions(command: Command): Command {
       `Container registry from \`${formatTirCommand('registry list')}\`, with --registry-image.`
     )
     .option(
-      '--registry-image <repo:tag>',
-      "Image in that registry; the CLI pins it to the tag's digest."
+      '--registry-image <repo:tag|repo@sha256:digest>',
+      'Image in that registry; a tag is pinned to its digest, a digest is sent as given.'
     )
     .option('--jupyterlab', 'The registry image runs JupyterLab.')
     .option(

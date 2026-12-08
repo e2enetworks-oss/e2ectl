@@ -13,13 +13,14 @@ export function renderTirImageTable(
   }
 
   const table = buildTable({
-    head: ['Version ID', 'Image', 'Version', 'CPU', 'GPU', 'Description']
+    head: ['Version ID', 'Image', 'Version', 'App', 'CPU', 'GPU', 'Description']
   });
   for (const item of items) {
     table.push([
       String(item.version_id),
       item.image_name,
       item.version,
+      item.app,
       item.cpu ? 'yes' : 'no',
       item.gpu ? 'yes' : 'no',
       item.description

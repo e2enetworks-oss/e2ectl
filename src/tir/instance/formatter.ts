@@ -295,6 +295,9 @@ function renderEvents(
 function renderMetrics(items: TirInstanceMetric[]): string {
   const table = buildTable({ head: ['Metric', 'Value'] });
   for (const item of items) {
+    if (item.value === null) {
+      continue;
+    }
     table.push([item.name, formatMetric(item)]);
   }
   return `${table.toString()}\n`;
