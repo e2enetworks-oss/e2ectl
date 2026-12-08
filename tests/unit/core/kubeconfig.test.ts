@@ -1,4 +1,5 @@
 import {
+  chmod,
   lstat,
   mkdtemp,
   readFile,
@@ -12,10 +13,12 @@ import path from 'node:path';
 
 import { CliError } from '../../../src/core/errors.js';
 import {
+  contextBase,
   entryBase,
   kubeconfigModeWarning,
   mergeKubeconfig,
   pickKubeconfigPath,
+  readExistingKubeconfig,
   readKubeconfigSource,
   renderKubeconfig,
   resolveRealPath,
@@ -487,3 +490,200 @@ function firstMergeText(): string {
     setCurrent: true
   }).text;
 }
+
+describe('kubeconfig source error branches', () => {
+  it('refuses invalid YAML and a non-object root', () => {
+    expect(() => readKubeconfigSource(': bad: [', 'x')).toThrow(CliError);
+    expect(() => readKubeconfigSource('just a string', 'x')).toThrow(CliError);
+  });
+
+  it('refuses a context without a cluster or user', () => {
+    expect(() =>
+      readKubeconfigSource(
+        JSON.stringify({
+          contexts: [{ name: 'one', context: { cluster: 'c' } }]
+        }),
+        'x'
+      )
+    ).toThrow(/without a cluster or user/);
+  });
+
+  it('refuses a context that names a missing cluster or user', () => {
+    expect(() =>
+      readKubeconfigSource(
+        JSON.stringify({
+          clusters: [{ name: 'c', cluster: { server: 's' } }],
+          contexts: [{ name: 'one', context: { cluster: 'c', user: 'u' } }]
+        }),
+        'x'
+      )
+    ).toThrow(/refers to a cluster or user/);
+    expect(() =>
+      readKubeconfigSource(
+        JSON.stringify({
+          contexts: [{ name: 'one', context: { cluster: 'c', user: 'u' } }],
+          users: [{ name: 'u', user: {} }]
+        }),
+        'x'
+      )
+    ).toThrow(/refers to a cluster or user/);
+  });
+
+  it('uses the single context when there is no current-context', () => {
+    const source = readKubeconfigSource(
+      JSON.stringify({
+        clusters: [{ name: 'c', cluster: { server: 's' } }],
+        contexts: [{ name: 'one', context: { cluster: 'c', user: 'u' } }],
+        users: [{ name: 'u', user: {} }]
+      }),
+      'tir-prod-103'
+    );
+
+    expect(source.server).toBe('s');
+  });
+
+  it('builds the fallback base name and an empty custom base', () => {
+    expect(entryBase('!!!', 7)).toBe('tir-cluster-7');
+    expect(contextBase('!!!')).toBe('');
+  });
+});
+
+describe('kubeconfig path and file error branches', () => {
+  it('expands a leading tilde in the flag and in the environment', () => {
+    const env = { HOME: '/home/someone' };
+
+    expect(pickKubeconfigPath('~/kube/config', env)).toBe(
+      '/home/someone/kube/config'
+    );
+    expect(pickKubeconfigPath('~', env)).toBe('/home/someone');
+    expect(
+      pickKubeconfigPath(undefined, { ...env, KUBECONFIG: '~/a:~/b' })
+    ).toBe('/home/someone/a');
+    expect(
+      pickKubeconfigPath(undefined, { USERPROFILE: '/users/someone' })
+    ).toBe('/users/someone/.kube/config');
+  });
+
+  it('returns null for a missing file and refuses a directory', async () => {
+    const directory = await tempDirectory();
+    try {
+      expect(
+        readExistingKubeconfig(path.join(directory, 'missing'))
+      ).toBeNull();
+      expect(() => readExistingKubeconfig(directory)).toThrow(/is a directory/);
+    } finally {
+      await rm(directory, { force: true, recursive: true });
+    }
+  });
+
+  it('follows a symlink chain to a missing target', async () => {
+    const directory = await tempDirectory();
+    try {
+      const first = path.join(directory, 'first');
+      const second = path.join(directory, 'second');
+      const target = path.join(directory, 'missing');
+      await symlink(second, first);
+      await symlink(target, second);
+
+      expect(resolveRealPath(first)).toBe(target);
+    } finally {
+      await rm(directory, { force: true, recursive: true });
+    }
+  });
+
+  it('refuses an existing file that is not valid YAML', () => {
+    const source = readKubeconfigSource(serverText(), 'tir-prod-103');
+
+    expect(() =>
+      mergeKubeconfig(': bad: [', source, {
+        replace: new Set<string>(),
+        setCurrent: true
+      })
+    ).toThrow(/not valid YAML/);
+  });
+
+  it('names a write failure when the path is a directory', async () => {
+    const directory = await tempDirectory();
+    try {
+      expect(() => {
+        writeKubeconfigAtomically(directory, 'apiVersion: v1\n');
+      }).toThrow(/Could not write/);
+    } finally {
+      await rm(directory, { force: true, recursive: true });
+    }
+  });
+
+  it('names a write failure when the parent is a file', async () => {
+    const directory = await tempDirectory();
+    try {
+      const parent = path.join(directory, 'parent-file');
+      await writeFile(parent, 'x');
+      expect(() => {
+        writeKubeconfigAtomically(
+          path.join(parent, 'config'),
+          'apiVersion: v1\n'
+        );
+      }).toThrow(/Could not write/);
+    } finally {
+      await rm(directory, { force: true, recursive: true });
+    }
+  });
+});
+
+describe('kubeconfig merge conflicts and unreadable files', () => {
+  it('refuses a scalar top level in an existing file', () => {
+    const source = readKubeconfigSource(serverText(), 'tir-prod-103');
+
+    expect(() =>
+      mergeKubeconfig('just a string', source, {
+        replace: new Set<string>(),
+        setCurrent: true
+      })
+    ).toThrow(/top level/);
+  });
+
+  it('reports conflicts for the cluster, context and user', () => {
+    const source = readKubeconfigSource(serverText(), 'tir-prod-103');
+    const existing = JSON.stringify({
+      apiVersion: 'v1',
+      clusters: [
+        { name: 'tir-prod-103', cluster: { server: 'https://192.0.2.9:6443' } }
+      ],
+      contexts: [
+        {
+          name: 'tir-prod-103',
+          context: { cluster: 'tir-prod-103', user: 'tir-prod-103-admin' }
+        }
+      ],
+      kind: 'Config',
+      users: [{ name: 'tir-prod-103-admin', user: { token: 'different' } }]
+    });
+
+    const plan = mergeKubeconfig(existing, source, {
+      replace: new Set<string>(),
+      setCurrent: true
+    });
+
+    expect(plan.conflicts.map((conflict) => conflict.kind).sort()).toEqual([
+      'cluster',
+      'context',
+      'user'
+    ]);
+  });
+
+  it('refuses a file it cannot read', async () => {
+    const directory = await tempDirectory();
+    try {
+      const file = path.join(directory, 'config');
+      await writeFile(file, 'apiVersion: v1\n');
+      await chmod(file, 0o000);
+      try {
+        expect(() => readExistingKubeconfig(file)).toThrow(/cannot be read/);
+      } finally {
+        await chmod(file, 0o600);
+      }
+    } finally {
+      await rm(directory, { force: true, recursive: true });
+    }
+  });
+});
