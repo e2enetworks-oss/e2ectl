@@ -2,6 +2,29 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.8.0](https://github.com/e2enetworks-oss/e2ectl/compare/v0.7.0...v0.8.0) (2026-12-08)
+
+
+### Features
+
+* TIR Instances (Containers): create, start, stop, restart, resize and upgrade, with `--wait`; attach SSH keys, reserved and public IPs, security groups, datasets, SFS, PFS, startup scripts and alerts; read logs, events and metrics; save and restore images.
+* TIR virtual machines and VPCs: the full VM lifecycle, including relaunch, plus VPC attachment and the same attachments as instances.
+* Kubernetes: create and delete clusters, manage node pools and reserved IPs, read metrics, and merge the kubeconfig (a backup is kept first).
+* Training clusters (Slurm): create, resize, restart, terminate and delete; manage nodes and jobs; attach storage and SSH keys.
+* Storage: datasets, SFS, PFS and container registries, with repositories, tags and digest-pinned images. Credentials print only through `credential get`.
+* Access and networking: SSH keys, security groups, reserved IPs, startup scripts, alerts with notification groups, and API tokens.
+* `tir project member list` shows who can access a project and with which role.
+* Each product lists its own plans and images, for example `tir instance plan list` and `tir kubernetes version list`.
+* Long-running commands take `--wait` and `--wait-timeout`. If a step after a create or resize fails, the new resource's id is still reported and the command exits 1.
+
+### Fixes
+
+* `ssh-key create` refuses a private key on both platforms, including PuTTY and UTF-16 files.
+* Passwords, API keys and tokens are hidden in API response previews, even when the preview is cut off.
+* `myaccount lb get --json` always returns every key (null when the API leaves one out), and an HTTP backend group without servers reads as empty.
+* Any command group typed on its own shows its help.
+* The `configure` hint keeps the profile name you used.
+
 ## [0.7.0](https://github.com/e2enetworks-oss/e2ectl/compare/v0.6.2...v0.7.0) (2026-12-04)
 
 
