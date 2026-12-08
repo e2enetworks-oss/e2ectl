@@ -39,7 +39,8 @@ export interface LoadBalancerBackend {
   backend_ssl: boolean;
   http_check: boolean;
   check_url: string;
-  servers: LoadBalancerServer[];
+  // The API leaves this out for an HTTP group created without servers.
+  servers?: LoadBalancerServer[];
   websocket_timeout?: number | null;
   scaler_port?: string | null;
   scaler_id?: string | null;

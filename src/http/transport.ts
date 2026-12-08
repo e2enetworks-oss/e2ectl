@@ -1,3 +1,5 @@
+import { STATUS_CODES } from 'node:http';
+
 import { AppError, EXIT_CODES, type ExitCode } from '../core/errors.js';
 import { isNonEmptyString, isRecord } from '../core/guards.js';
 import { maskSecret } from '../core/mask.js';
@@ -19,7 +21,16 @@ const DEFAULT_TIMEOUT_MS = 30_000;
 const GET_RETRY_BACKOFF_MS = 250;
 const RETRYABLE_GET_STATUS_CODES = new Set([500, 502, 503, 504]);
 
-type HttpMethod = NonNullable<ApiRequestOptions['method']>;
+export type HttpMethod = NonNullable<ApiRequestOptions['method']>;
+
+// Bare HTTP reason phrases ("Bad Request", "Forbidden", ...), plus the one
+// the TIR API uses for 401. A message that is only one of these says
+// nothing; the reply's errors field says what went wrong.
+const REASON_PHRASES = new Set(
+  [...Object.values(STATUS_CODES), 'Unauthorized Request'].flatMap((phrase) =>
+    phrase === undefined ? [] : [phrase.toLowerCase()]
+  )
+);
 
 export interface TransportProjectContext {
   // When set, requests also carry the credentials' account_id under this
@@ -40,10 +51,21 @@ export interface HttpTransportOptions extends ApiClientOptions {
   // key and token. When set, a 403 means the key cannot use that account or
   // project (exit 1), not that the key or token was refused (exit 3).
   forbiddenSuggestion?: string;
+  // Called once with every failure before it reaches the caller, so a
+  // platform can give its own codes and next steps (TIR splits its 403s).
+  mapError?: TransportErrorMapper;
   // When set, every request sends the credentials' project_id and location
   // unless the call passes includeProjectContext: false.
   projectContext?: TransportProjectContext;
 }
+
+// sentProjectContext: whether the failed request carried the project and
+// location, so a message names the project only when the call used it.
+export type TransportErrorMapper = (
+  error: AppError,
+  method: HttpMethod,
+  sentProjectContext: boolean
+) => AppError;
 
 export interface ApiTransport {
   delete<TResponse = ApiEnvelope<unknown>>(
@@ -69,6 +91,7 @@ export class HttpTransport implements ApiTransport {
   private readonly credentials: ApiClientCredentials;
   private readonly fetchFn: FetchLike;
   private readonly forbiddenSuggestion: string | undefined;
+  private readonly mapError: TransportErrorMapper | undefined;
   private readonly projectContext: TransportProjectContext | undefined;
   private readonly timeoutMs: number;
 
@@ -81,6 +104,7 @@ export class HttpTransport implements ApiTransport {
     this.baseUrl = normalizeBaseUrl(options.baseUrl);
     this.fetchFn = options.fetchFn ?? fetch;
     this.forbiddenSuggestion = options.forbiddenSuggestion;
+    this.mapError = options.mapError;
     this.projectContext = options.projectContext;
     this.timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
   }
@@ -141,11 +165,15 @@ export class HttpTransport implements ApiTransport {
           continue;
         }
 
-        if (error instanceof RetryableRequestError) {
-          throw error.original;
-        }
-
-        throw error;
+        const failure =
+          error instanceof RetryableRequestError ? error.original : error;
+        throw failure instanceof AppError && this.mapError !== undefined
+          ? this.mapError(
+              failure,
+              method,
+              this.sendsProjectContext(options.includeProjectContext)
+            )
+          : failure;
       }
     }
 
@@ -301,7 +329,7 @@ export class HttpTransport implements ApiTransport {
 
     if (
       this.projectContext !== undefined &&
-      (options.includeProjectContext ?? true)
+      this.sendsProjectContext(options.includeProjectContext)
     ) {
       this.addProjectContext(url, options.path, this.projectContext);
     }
@@ -313,6 +341,12 @@ export class HttpTransport implements ApiTransport {
     }
 
     return url.toString();
+  }
+
+  private sendsProjectContext(
+    includeProjectContext: boolean | undefined
+  ): boolean {
+    return this.projectContext !== undefined && (includeProjectContext ?? true);
   }
 
   private addProjectContext(
@@ -503,7 +537,10 @@ function buildFallbackApiError(
       : [`Response preview: ${preview}`])
   ].map(hide);
 
+  const apiErrors = hideSecretsIn(extractApiErrors(payload), input.secrets);
+
   return new AppError(`${input.apiName} API request failed: ${message}`, {
+    ...(apiErrors === undefined ? {} : { apiErrors }),
     code: 'API_REQUEST_FAILED',
     details,
     exitCode: chooseFailureExitCode(input, message),
@@ -570,22 +607,101 @@ function retrySuggestion(method: HttpMethod, getSuggestion: string): string {
     : 'The change may have gone through. Check with the matching list or get command before running it again.';
 }
 
-// The API's message, unless it only repeats the HTTP status text and a
-// string in errors says what actually went wrong.
+// The API's message, unless it is missing or only a reason phrase such as
+// "Bad Request" (TIR answers a missing resource with a 404 that says "Bad
+// Request"); then the errors field, flattened, says what went wrong.
 function chooseFallbackApiMessage(
   payload: unknown,
   statusText: string
 ): string | undefined {
   const message = extractFallbackApiMessage(payload);
-  const isOnlyStatusText =
+  const isOnlyReasonPhrase =
     message !== undefined &&
-    message.toLowerCase() === statusText.trim().toLowerCase();
+    (REASON_PHRASES.has(message.toLowerCase()) ||
+      message.toLowerCase() === statusText.trim().toLowerCase());
 
-  return isOnlyStatusText &&
-    isRecord(payload) &&
-    isNonEmptyString(payload.errors)
-    ? payload.errors.trim()
-    : message;
+  if (message !== undefined && !isOnlyReasonPhrase) {
+    return message;
+  }
+
+  return flattenApiErrors(extractApiErrors(payload)) ?? message;
+}
+
+// The reply's errors field, or the whole body when it is a bare field-error
+// body with no envelope.
+function extractApiErrors(payload: unknown): unknown {
+  if (!isRecord(payload)) {
+    return undefined;
+  }
+
+  if ('errors' in payload) {
+    return payload.errors;
+  }
+
+  return isFieldErrorBody(payload) ? payload : undefined;
+}
+
+// A bare field-error body such as {"name": ["This field is required."]}:
+// every value a non-empty list of strings, or a nested body of the same.
+// Any other body (an echoed resource, a gateway error) is not read, so its
+// fields never reach the message.
+function isFieldErrorBody(value: unknown): boolean {
+  return (
+    isRecord(value) &&
+    Object.keys(value).length > 0 &&
+    Object.values(value).every(
+      (inner) =>
+        (Array.isArray(inner) &&
+          inner.length > 0 &&
+          inner.every((item) => typeof item === 'string')) ||
+        isFieldErrorBody(inner)
+    )
+  );
+}
+
+// One line from an errors value: a string as it is, {field: [msg]} as
+// "field: msg; field2: msg", and a list of rows (security group rules) as
+// "Rule 2: port: msg". Returns undefined when there is no text.
+function flattenApiErrors(value: unknown): string | undefined {
+  const texts = collectErrorTexts(value, '', 'Item');
+  return texts.length === 0 ? undefined : texts.join('; ');
+}
+
+function collectErrorTexts(
+  value: unknown,
+  prefix: string,
+  rowName: string
+): string[] {
+  if (isNonEmptyString(value)) {
+    return [`${prefix}${value.trim()}`];
+  }
+
+  if (Array.isArray(value)) {
+    return value.flatMap((item: unknown, index) =>
+      isRecord(item)
+        ? collectErrorTexts(item, `${prefix}${rowName} ${index + 1}: `, 'Item')
+        : collectErrorTexts(item, prefix, rowName)
+    );
+  }
+
+  if (!isRecord(value)) {
+    return [];
+  }
+
+  return Object.entries(value).flatMap(([field, inner]) =>
+    Array.isArray(inner) && inner.some(isRecord)
+      ? collectErrorTexts(inner, prefix, toRowName(field))
+      : collectErrorTexts(
+          inner,
+          field === 'non_field_errors' ? prefix : `${prefix}${field}: `,
+          'Item'
+        )
+  );
+}
+
+// "rules" (security group rules) -> "Rule"; any other list -> "Item".
+function toRowName(field: string): string {
+  return field === 'rules' ? 'Rule' : 'Item';
 }
 
 function hideSecrets(text: string, secrets: string[]): string {
@@ -595,6 +711,29 @@ function hideSecrets(text: string, secrets: string[]): string {
       (masked, secret) => masked.split(secret).join(maskSecret(secret)),
       text
     );
+}
+
+// hideSecrets on every string inside an errors value, so services that read
+// AppError.apiErrors never see the key or token either.
+function hideSecretsIn(value: unknown, secrets: string[]): unknown {
+  if (typeof value === 'string') {
+    return hideSecrets(value, secrets);
+  }
+
+  if (Array.isArray(value)) {
+    return value.map((item: unknown) => hideSecretsIn(item, secrets));
+  }
+
+  if (isRecord(value)) {
+    return Object.fromEntries(
+      Object.entries(value).map(([key, inner]) => [
+        key,
+        hideSecretsIn(inner, secrets)
+      ])
+    );
+  }
+
+  return value;
 }
 
 function chooseFailureSuggestion(
@@ -687,9 +826,14 @@ function hasStatusCodeFailure(payload: Record<string, unknown>): boolean {
 }
 
 function summarizeResponseBody(value: string): string | undefined {
-  // Some replies (EOS key and access lists) carry secret keys; never show them.
+  // Some replies carry keys, tokens or passwords (EOS key and access lists,
+  // API token lists, registry credentials); never show them, even when the
+  // body is cut off inside the value.
   const normalized = value
-    .replace(/("secret_key"\s*:\s*")[^"]*"/g, '$1[REDACTED]"')
+    .replace(
+      /("(?:api_key|auth_token|password|secret_key)"\s*:\s*")[^"]*"?/g,
+      '$1[REDACTED]"'
+    )
     .replace(/\s+/g, ' ')
     .trim();
   if (normalized.length === 0) {

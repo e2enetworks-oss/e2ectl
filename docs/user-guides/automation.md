@@ -31,7 +31,7 @@ export E2E_API_KEY=<key> E2E_AUTH_TOKEN=<token>
 export E2E_MYACCOUNT_PROJECT_ID=<project-id> E2E_MYACCOUNT_LOCATION=Chennai  # MyAccount
 export E2E_TIR_ACCOUNT_ID=<account-id> E2E_TIR_PROJECT_ID=<project-id> E2E_TIR_LOCATION=Delhi  # TIR
 e2ectl --json myaccount node list
-e2ectl --json tir image list
+e2ectl --json tir instance image list
 ```
 
 ## Recipe: Pick A Saved Profile Per Job
@@ -52,31 +52,40 @@ the `E2E_PROFILE` profile's key and token (see [Which value wins](./config.md#wh
 
 - With `--json`, results go to stdout and errors go to stderr as JSON:
   `{"error":{"code":"...","message":"...","details":[...],"next_step":"...","exit_code":2}}`.
+- When E2E answers with only a generic phrase such as `Bad Request`, the message is the reply's
+  error text instead; field errors read `field: message; field2: message`.
 - `--json` and `--no-input` never ask a question, even inside a terminal. A command that would ask
   fails instead and names the flag to add, for example `--force` for a delete.
 - A command whose stdout is piped still asks on stderr when stdin and stderr are a terminal; use
   `--no-input` or `--json` in scripts.
 - Exit codes:
 
-| Code | Meaning                                                                  | Retry?     |
-| ---- | ------------------------------------------------------------------------ | ---------- |
-| 0    | Success                                                                  | -          |
-| 1    | E2E refused the request (for example a bad id), or a change may have run | No, check  |
-| 2    | Usage: a missing or wrong flag or argument                               | No, fix it |
-| 3    | The key or token was refused                                             | No         |
-| 4    | Config: no profile, or no project chosen                                 | No, set up |
-| 5    | Network: a list or get call timed out, was rate limited or failed        | Yes        |
+| Code | Meaning                                                                                      | Retry?     |
+| ---- | -------------------------------------------------------------------------------------------- | ---------- |
+| 0    | Success                                                                                      | -          |
+| 1    | E2E refused the request (for example a bad id), or a change may have run                     | No, check  |
+| 2    | Usage: a missing or wrong flag or argument                                                   | No, fix it |
+| 3    | The key or token was refused or not given (no profile and no `E2E_API_KEY`/`E2E_AUTH_TOKEN`) | No         |
+| 4    | Config: the named or default profile is missing, or no account, project or location chosen   | No, set up |
+| 5    | Network: a list or get call timed out, was rate limited or failed                            | Yes        |
 
 Only reads exit 5. A create, update or delete that times out or hits a server error may still have
 gone through, so it exits 1 and the next step says to check with the matching `list` or `get` command
 before running it again. The same goes for `myaccount node create --wait` when the wait fails: the
 node exists and is billed, and its id is in the error's `details` as `Node ID: <id>`.
+For TIR, once a create or update has gone through, a `--wait` or re-read that fails exits 1 and
+the error JSON carries `done_ids: [<id>]` (human output: a `Done: <id>` line). stdout stays empty.
+Do not run the change again; check that id with the matching `get`.
 
 Answers that retrying cannot change also exit 1, even on a read: something was not found, the API
 returned an unexpected shape (for example a node without a VM id), or a list was longer than the
 CLI pages through.
 
-For TIR, a 403 means the key cannot use that account or project, so it exits 1, not 3.
+For TIR, a 403 means the key cannot use that account or project, so it exits 1, not 3. Its `code`
+says why: `TIR_FORBIDDEN` (your role, policy or location), `TIR_FREE_LIMIT`, `TIR_BLOCKED`,
+`TIR_LOCKED` or `TIR_ACCOUNT_STATE` (email, KYC or account status), each with its own next step.
+A TIR create, update or delete whose outcome is unknown (a server error, a reply that is not JSON,
+a timeout) has the code `TIR_WRITE_UNCERTAIN`.
 
 ## Recipe: Import A Profile Without Prompts
 
@@ -218,7 +227,52 @@ e2ectl myaccount lb delete "$LB_ID" --force
 
 The `--json` flag on `lb list` returns an object with `action` and `items`. Each item contains `id`, `appliance_name`, `status`, `lb_mode`, `lb_type`, `public_ip`, `public_ip_reserved`, and `private_ip`.
 
-The `--json` flag on `lb get` returns the backend load balancer detail object. For ALBs, backend groups live under `context[0].backends`; for NLBs, they live under `context[0].tcp_backend`. Each server inside a group has `backend_name`, `backend_ip`, and `backend_port`.
+The `--json` flag on `lb get` returns an object with `action` and `item`. The item has the `lb list` fields plus `lb_port`, `plan_name`, `billing_type`, `price`, `created_at`, `reserved_ip`, `ssl_certificate_id`, `redirect_to_https`, `vpcs` and `backend_groups`. Fields with no value are `null`. `lb_port` and `price` are strings, as the API sends them. It never includes the raw API object or secrets such as the encryption passphrase.
+
+```json
+{
+  "action": "get",
+  "item": {
+    "appliance_name": "my-alb",
+    "backend_groups": [
+      {
+        "balance": "roundrobin",
+        "check_url": "/",
+        "domain_name": "",
+        "http_check": false,
+        "name": "web",
+        "port": null,
+        "protocol": "HTTP",
+        "servers": [
+          {
+            "backend_ip": "10.0.0.1",
+            "backend_name": "server-1",
+            "backend_port": 8080
+          }
+        ]
+      }
+    ],
+    "billing_type": "hourly",
+    "created_at": "2026-01-01T00:00:00Z",
+    "id": 42,
+    "lb_mode": "HTTP",
+    "lb_port": "80",
+    "lb_type": "external",
+    "plan_name": "E2E-LB-2",
+    "price": "2.5",
+    "private_ip": null,
+    "public_ip": "203.0.113.10",
+    "public_ip_reserved": false,
+    "redirect_to_https": false,
+    "reserved_ip": null,
+    "ssl_certificate_id": null,
+    "status": "RUNNING",
+    "vpcs": []
+  }
+}
+```
+
+Each entry in `backend_groups`, and in the `items` of `lb backend group list`, has the same keys: `name`, `protocol` (`HTTP`, `HTTPS` or `TCP`), `balance`, `servers` (each with `backend_name`, `backend_ip` and `backend_port`), `port` (TCP groups only), and `http_check`, `check_url` and `domain_name` (HTTP and HTTPS groups only). A key that does not apply to the group's protocol is `null`.
 
 ## Recipe: Keep Cleanup Explicit
 

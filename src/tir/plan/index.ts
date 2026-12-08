@@ -1,10 +1,9 @@
-export { buildTirPlanCommand } from './command.js';
 export { TirPlanApiClient, type TirPlanClient } from './client.js';
+export { renderTirPlanTable } from './formatter.js';
+export { flattenPlanGroups, listTirPlans, toTirPlanItem } from './service.js';
 export type {
   TirPlanApiGroups,
   TirPlanApiItem,
-  TirPlanCommandResult,
-  TirPlanContextOptions,
   TirPlanItem,
-  TirPlanListCommandResult
+  TirPlanQuery
 } from './types.js';

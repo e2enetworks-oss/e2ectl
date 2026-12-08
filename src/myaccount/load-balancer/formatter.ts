@@ -2,7 +2,9 @@ import { buildTable } from '../../core/table.js';
 
 import { stableStringify, type JsonValue } from '../../core/json.js';
 import { formatMyAccountCommand } from '../api.js';
+import { getContextSslCertificateId } from './normalizers.js';
 import type {
+  LoadBalancerBackend,
   LoadBalancerBackendGroupCreateCommandResult,
   LoadBalancerBackendGroupDeleteCommandResult,
   LoadBalancerBackendGroupListCommandResult,
@@ -16,9 +18,12 @@ import type {
   LoadBalancerCommandResult,
   LoadBalancerDeleteCommandResult,
   LoadBalancerDetails,
+  LoadBalancerGetCommandResult,
   LoadBalancerListCommandResult,
   LoadBalancerNetworkCommandResult,
   LoadBalancerPlansCommandResult,
+  LoadBalancerServer,
+  LoadBalancerTcpBackend,
   LoadBalancerUpdateCommandResult,
   LoadBalancerVpcAttachment
 } from './types/index.js';
@@ -276,10 +281,7 @@ function normalizeLoadBalancerJson(
       return normalizeLoadBalancerCreateJson(result);
 
     case 'get':
-      return {
-        action: 'get',
-        item: result.item as unknown as JsonValue
-      };
+      return normalizeLoadBalancerGetJson(result);
 
     case 'delete':
       return normalizeLoadBalancerDeleteJson(result);
@@ -306,19 +308,7 @@ function normalizeBackendOrNetworkJson(
     case 'backend-group-list':
       return {
         action: 'backend-group-list',
-        // HTTP(S) and TCP groups in one list; protocol tells them apart,
-        // and TCP groups also get the `name` HTTP groups have.
-        items: [
-          ...result.backends.map((group) => ({
-            ...group,
-            protocol: group.backend_ssl ? 'HTTPS' : 'HTTP'
-          })),
-          ...result.tcp_backends.map((group) => ({
-            ...group,
-            name: group.backend_name,
-            protocol: 'TCP'
-          }))
-        ] as unknown as JsonValue,
+        items: normalizeBackendGroupsJson(result.backends, result.tcp_backends),
         lb_id: result.lb_id,
         lb_mode: result.lb_mode
       };
@@ -398,6 +388,108 @@ function normalizeLoadBalancerListJson(
       private_ip: item.private_ip ?? null
     }))
   };
+}
+
+// Only named fields: the API detail object also carries secrets such as
+// context[0].encryption_passphrase, so it must never be printed as-is.
+function normalizeLoadBalancerGetJson(
+  result: LoadBalancerGetCommandResult
+): JsonValue {
+  const item = result.item;
+  const ctx = item.context?.[0];
+
+  return {
+    action: 'get',
+    item: {
+      ...normalizeGetBasicJson(item, ctx),
+      ...normalizeGetNetworkJson(item, ctx),
+      backend_groups: normalizeBackendGroupsJson(
+        ctx?.backends ?? [],
+        ctx?.tcp_backend ?? []
+      )
+    }
+  };
+}
+
+function normalizeGetBasicJson(
+  item: LoadBalancerDetails,
+  ctx: LoadBalancerContextPayload | undefined
+): { [key: string]: JsonValue } {
+  return {
+    id: item.id,
+    appliance_name: item.appliance_name,
+    status: item.status,
+    lb_mode: item.lb_mode ?? null,
+    lb_type: item.lb_type ?? null,
+    lb_port: ctx?.lb_port ?? null,
+    plan_name: item.node_detail?.plan_name ?? ctx?.plan_name ?? null,
+    billing_type: item.node_detail?.billing_type ?? null,
+    price: item.node_detail?.price ?? null,
+    created_at: item.created_at ?? null
+  };
+}
+
+function normalizeGetNetworkJson(
+  item: LoadBalancerDetails,
+  ctx: LoadBalancerContextPayload | undefined
+): { [key: string]: JsonValue } {
+  return {
+    public_ip: item.public_ip ?? null,
+    public_ip_reserved: item.public_ip_reserved ?? false,
+    private_ip: item.private_ip ?? null,
+    reserved_ip: ctx?.lb_reserve_ip ?? null,
+    ssl_certificate_id:
+      ctx === undefined ? null : getContextSslCertificateId(ctx),
+    redirect_to_https: ctx?.ssl_context?.['redirect_to_https'] === true,
+    vpcs: (ctx?.vpc_list ?? []).map((vpc) => ({
+      vpc_name: vpc.vpc_name ?? null,
+      network_id: vpc.network_id ?? null,
+      ipv4_cidr: vpc.ipv4_cidr ?? null,
+      ip: vpc.ip ?? null,
+      subnet_id: vpc.subnet_id ?? null,
+      subnet_name: vpc.subnet_name ?? null
+    }))
+  };
+}
+
+// HTTP(S) and TCP groups in one list with the same keys; protocol tells
+// them apart and fields that do not apply to a kind are null. Every field
+// read from the API falls back to null too, so a key never goes missing
+// when an older load balancer's reply leaves it out.
+function normalizeBackendGroupsJson(
+  backends: LoadBalancerBackend[],
+  tcpBackends: LoadBalancerTcpBackend[]
+): JsonValue[] {
+  return [
+    ...backends.map((group) => ({
+      name: group.name ?? null,
+      protocol: group.backend_ssl ? 'HTTPS' : 'HTTP',
+      balance: group.balance ?? null,
+      port: null,
+      http_check: group.http_check ?? null,
+      check_url: group.check_url ?? null,
+      domain_name: group.domain_name ?? null,
+      servers: normalizeServersJson(group.servers ?? [])
+    })),
+    ...tcpBackends.map((group) => ({
+      name: group.backend_name ?? null,
+      protocol: 'TCP',
+      balance: group.balance ?? null,
+      port: group.port ?? null,
+      http_check: null,
+      check_url: null,
+      domain_name: null,
+      servers: normalizeServersJson(group.servers)
+    }))
+  ];
+}
+
+function normalizeServersJson(servers: LoadBalancerServer[]): JsonValue[] {
+  return servers.map((server) => ({
+    backend_name: server.backend_name ?? null,
+    backend_ip: server.backend_ip ?? null,
+    backend_port: server.backend_port ?? null
+  }));
 }
 
 function normalizeLoadBalancerCreateJson(
@@ -549,7 +641,7 @@ function renderBackendGroupListHuman(
         g.balance,
         g.backend_ssl ? 'HTTPS' : 'HTTP',
         g.http_check ? 'enabled' : 'disabled',
-        formatServerList(g.servers)
+        formatServerList(g.servers ?? [])
       ]);
     }
   }
@@ -675,7 +767,7 @@ function renderGetBackendSection(
       bg.name,
       bg.backend_mode ?? 'http',
       bg.balance,
-      formatServerList(bg.servers)
+      formatServerList(bg.servers ?? [])
     ]);
   }
   for (const bg of tcpBackends) {

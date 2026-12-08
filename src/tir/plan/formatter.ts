@@ -1,17 +1,9 @@
 import { buildTable } from '../../core/table.js';
+import type { TirPlanItem } from './types.js';
 
-import { stableStringify, type JsonValue } from '../../core/json.js';
-import type { TirPlanCommandResult, TirPlanItem } from './types.js';
-
-export function renderTirPlanResult(
-  result: TirPlanCommandResult,
-  json: boolean
-): string {
-  if (json) {
-    return `${stableStringify(result as unknown as JsonValue)}\n`;
-  }
-
-  if (result.items.length === 0) {
+// The human table of a product's plan list.
+export function renderTirPlanTable(items: TirPlanItem[]): string {
+  if (items.length === 0) {
     return 'No TIR plans found.\n';
   }
 
@@ -28,7 +20,7 @@ export function renderTirPlanResult(
       'Available'
     ]
   });
-  for (const item of result.items) {
+  for (const item of items) {
     table.push([
       item.name,
       item.series,

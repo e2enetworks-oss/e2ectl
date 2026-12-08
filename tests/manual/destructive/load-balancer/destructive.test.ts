@@ -63,27 +63,10 @@ interface LbGetJson {
     lb_mode: string;
     status: string;
     public_ip: string;
-    context: Array<{
-      vpc_list: Array<{
-        network_id: string;
-        vpc_name: string;
-      }>;
-      backends: Array<{
-        name: string;
-        servers: Array<{
-          backend_name: string;
-          backend_ip: string;
-          backend_port: number;
-        }>;
-      }>;
-      tcp_backend: Array<unknown>;
-      plan_name: string;
-      node_list_type: string;
-      lb_port: string;
+    vpcs: Array<{
+      network_id: number | string;
+      vpc_name: string;
     }>;
-    lb_status: {
-      status: string;
-    };
   };
 }
 
@@ -549,8 +532,7 @@ async function waitForLbRunningStep(
         context.lbEnv
       );
 
-      const status = lbGet.item.lb_status?.status ?? lbGet.item.status;
-      if (status === 'RUNNING') {
+      if (lbGet.item.status === 'RUNNING') {
         return;
       }
     } catch {
@@ -622,8 +604,7 @@ async function getLbVerifyVpcAttachedStep(
     context.lbEnv
   );
 
-  const vpcList = lbGet.item.context?.[0]?.vpc_list ?? [];
-  const found = vpcList.some((v) => String(v.network_id) === vpcId);
+  const found = lbGet.item.vpcs.some((v) => String(v.network_id) === vpcId);
 
   if (!found) {
     throw new Error(`Expected VPC ${vpcId} to be attached to LB ${lbId}`);

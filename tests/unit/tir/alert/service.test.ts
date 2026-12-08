@@ -1,0 +1,541 @@
+import { ConfigStore } from '../../../../src/config/store.js';
+import { AppError } from '../../../../src/core/errors.js';
+import { TirAlertService } from '../../../../src/tir/alert/service.js';
+import type { TirAlertClient } from '../../../../src/tir/alert/client.js';
+import type { TirAlertApiItem } from '../../../../src/tir/alert/types.js';
+import { createTestConfigPath } from '../../../helpers/runtime.js';
+
+const ALERT_ROW: TirAlertApiItem = {
+  attached_resources: [],
+  created_at: '2026-12-01T10:00:00Z',
+  evaluate_for: '5m',
+  id: 14,
+  location_key: 'Delhi',
+  metric_type_key: 'cpu',
+  metric_type_unit: '%',
+  monitoring_groups: [{ id: 3 }],
+  name: 'high-cpu',
+  operator_key: '>',
+  resource_type_key: 'notebook',
+  severity_key: 'Critical',
+  threshold_value: 80
+};
+
+const ALERT_ITEM = {
+  attached: [],
+  created_at: '2026-12-01T10:00:00Z',
+  duration: '5m',
+  group_ids: [3],
+  id: 14,
+  location: 'Delhi',
+  metric: 'cpu',
+  name: 'high-cpu',
+  operator: '>',
+  resource_type: 'instance',
+  severity: 'critical',
+  threshold: 80,
+  unit: '%'
+};
+
+function client(overrides: Partial<TirAlertClient> = {}): TirAlertClient {
+  return {
+    createAlert: vi.fn(() => Promise.resolve(ALERT_ROW)),
+    createGroup: vi.fn(() => Promise.resolve(groupRow())),
+    deleteAlert: vi.fn(() => Promise.resolve()),
+    getAlert: vi.fn(() => Promise.resolve(ALERT_ROW)),
+    getGroup: vi.fn(() => Promise.resolve(groupRow())),
+    listAlerts: vi.fn(() => Promise.resolve([ALERT_ROW])),
+    listGroups: vi.fn(() => Promise.resolve([groupRow()])),
+    listProjectMembers: vi.fn(() =>
+      Promise.resolve([
+        {
+          id: 900,
+          team_member: {
+            iam_user: { added_user: { email: 'Owner@Example.com' } }
+          }
+        }
+      ])
+    ),
+    updateAlert: vi.fn(() => Promise.resolve(ALERT_ROW)),
+    updateGroup: vi.fn(() => Promise.resolve(groupRow())),
+    ...overrides
+  };
+}
+
+function groupRow(overrides: Record<string, unknown> = {}) {
+  return {
+    alerts: [{ id: 14 }],
+    config: null,
+    contact_point_type: 'email',
+    description: 'on call',
+    id: 3,
+    member_ids: [900],
+    name: 'oncall',
+    ...overrides
+  };
+}
+
+async function createService(
+  fake: TirAlertClient,
+  options: { confirm?: boolean; interactive?: boolean } = {}
+): Promise<TirAlertService> {
+  const store = new ConfigStore({
+    configPath: createTestConfigPath('tir-alert-service-test')
+  });
+  await store.upsertProfile('default', {
+    api_key: 'key',
+    auth_token: 'token',
+    tir: { account_id: '1', location: 'Delhi', project_id: '4242' }
+  });
+  return new TirAlertService({
+    confirm: () => Promise.resolve(options.confirm ?? true),
+    createTirAlertClient: () => fake,
+    isInteractive: options.interactive ?? true,
+    store
+  });
+}
+
+function appError(httpStatus: number, apiErrors: unknown): AppError {
+  return new AppError('TIR API request failed', {
+    apiErrors,
+    code: 'API_REQUEST_FAILED',
+    httpStatus
+  });
+}
+
+describe('TirAlertService list and create', () => {
+  it('lists without a resource type and maps rows', async () => {
+    const listAlerts = vi.fn(() => Promise.resolve([ALERT_ROW]));
+    const service = await createService(client({ listAlerts }));
+    const result = await service.list({});
+    expect(listAlerts).toHaveBeenCalledWith(undefined);
+    expect(result.items[0]).toEqual(ALERT_ITEM);
+  });
+
+  it('lists with a resource type the API does not map', async () => {
+    const listAlerts = vi.fn(() => Promise.resolve([ALERT_ROW]));
+    const service = await createService(client({ listAlerts }));
+    await service.list({ resourceType: 'inference' });
+    expect(listAlerts).toHaveBeenCalledWith(undefined);
+  });
+
+  it('creates a fixed-condition alert without an operator or threshold', async () => {
+    const createAlert = vi.fn(() => Promise.resolve(ALERT_ROW));
+    const service = await createService(client({ createAlert }));
+    await service.create({
+      duration: '5m',
+      groupId: ['3'],
+      metric: 'xid_error',
+      name: 'xid',
+      resourceType: 'training-cluster',
+      severity: 'critical'
+    });
+    expect(createAlert).toHaveBeenCalledWith({
+      evaluate_for: '5m',
+      metric_type: 'xid_error',
+      monitoring_group_ids: [3],
+      name: 'xid',
+      resource_type: 'distributed_job_v2',
+      severity: 'Critical'
+    });
+  });
+
+  it('refuses an operator on a metric with a fixed condition', async () => {
+    const service = await createService(client());
+    await expect(
+      service.create({
+        duration: '5m',
+        groupId: ['3'],
+        metric: 'xid_error',
+        name: 'xid',
+        operator: '>',
+        resourceType: 'training-cluster',
+        severity: 'critical',
+        threshold: '1'
+      })
+    ).rejects.toMatchObject({ code: 'USAGE' });
+  });
+
+  it('defaults a missing duration and maps the ephemeral storage spelling', async () => {
+    const createAlert = vi.fn(() => Promise.resolve(ALERT_ROW));
+    const service = await createService(client({ createAlert }));
+    await service.create({
+      duration: '1h',
+      groupId: ['3'],
+      metric: 'ephemeral_storage',
+      name: 'disk',
+      operator: '>',
+      resourceType: 'instance',
+      severity: 'warning',
+      threshold: '90'
+    });
+    expect(createAlert).toHaveBeenCalledWith(
+      expect.objectContaining({
+        metric_type: 'ephermal_storage',
+        severity: 'Warning'
+      })
+    );
+  });
+});
+
+describe('TirAlertService update and delete', () => {
+  it('returns unchanged when nothing differs and updates when it does', async () => {
+    const updateAlert = vi.fn(() => Promise.resolve(ALERT_ROW));
+    const service = await createService(client({ updateAlert }));
+    const unchanged = await service.update('14', {
+      name: 'high-cpu',
+      severity: 'critical',
+      duration: '5m',
+      groupId: ['3']
+    });
+    expect(unchanged).toMatchObject({ changed: false });
+    expect(updateAlert).not.toHaveBeenCalled();
+
+    const changed = await service.update('14', { name: 'renamed' });
+    expect(updateAlert).toHaveBeenCalledWith(14, { name: 'renamed' });
+    expect(changed).toMatchObject({ changed: true });
+  });
+
+  it('refuses an update that names no flag', async () => {
+    const service = await createService(client());
+    await expect(service.update('14', {})).rejects.toMatchObject({
+      code: 'USAGE'
+    });
+  });
+
+  it('cancels a delete the user declines', async () => {
+    const deleteAlert = vi.fn(() => Promise.resolve());
+    const service = await createService(client({ deleteAlert }), {
+      confirm: false
+    });
+    expect(await service.delete('14', {})).toMatchObject({
+      cancelled: true
+    });
+    expect(deleteAlert).not.toHaveBeenCalled();
+  });
+
+  it('deletes when forced', async () => {
+    const deleteAlert = vi.fn(() => Promise.resolve());
+    const service = await createService(client({ deleteAlert }));
+    expect(await service.delete('14', { force: true })).toMatchObject({
+      cancelled: false
+    });
+    expect(deleteAlert).toHaveBeenCalledWith(14);
+  });
+
+  it('maps a 404 on get to TIR_NOT_FOUND', async () => {
+    const service = await createService(
+      client({
+        getAlert: vi.fn(() => Promise.reject(appError(404, 'gone')))
+      })
+    );
+    await expect(service.get('14', {})).rejects.toMatchObject({
+      code: 'TIR_NOT_FOUND'
+    });
+  });
+
+  it('maps a 400 name clash to TIR_ALERT_NAME_TAKEN', async () => {
+    const service = await createService(
+      client({
+        createAlert: vi.fn(() =>
+          Promise.reject(
+            appError(
+              400,
+              'a rule with the same name already exists in the project'
+            )
+          )
+        )
+      })
+    );
+    await expect(
+      service.create({
+        duration: '5m',
+        groupId: ['3'],
+        metric: 'cpu',
+        name: 'high-cpu',
+        operator: '>',
+        resourceType: 'vm',
+        severity: 'critical',
+        threshold: '80'
+      })
+    ).rejects.toMatchObject({ code: 'TIR_ALERT_NAME_TAKEN' });
+  });
+
+  it('rethrows a non-AppError and an unrecognised API error unchanged', async () => {
+    const boom = new Error('boom');
+    const service = await createService(
+      client({ listGroups: vi.fn(() => Promise.reject(boom)) })
+    );
+    await expect(service.listGroups({})).rejects.toBe(boom);
+
+    const quiet = await createService(
+      client({ getGroup: vi.fn(() => Promise.reject(appError(500, 'oops'))) })
+    );
+    await expect(quiet.getGroup('3', {})).rejects.toMatchObject({
+      httpStatus: 500
+    });
+  });
+});
+
+describe('TirAlertService groups', () => {
+  it('creates an email group, resolving member ids case-insensitively', async () => {
+    const createGroup = vi.fn(() => Promise.resolve(groupRow()));
+    const service = await createService(client({ createGroup }));
+    await service.createGroup({
+      description: 'on call',
+      memberEmail: ['owner@example.com'],
+      name: 'oncall',
+      type: 'email'
+    });
+    expect(createGroup).toHaveBeenCalledWith({
+      contact_point_type: 'email',
+      description: 'on call',
+      member_ids: [900],
+      name: 'oncall'
+    });
+  });
+
+  it('creates a Slack group with a webhook config', async () => {
+    const createGroup = vi.fn(() => Promise.resolve(groupRow()));
+    const service = await createService(client({ createGroup }));
+    await service.createGroup({
+      name: 'alerts',
+      type: 'slack',
+      url: 'https://hooks.slack.com/services/T/B/X'
+    });
+    expect(createGroup).toHaveBeenCalledWith({
+      config: {
+        mode: 'webhook',
+        webhook_url: 'https://hooks.slack.com/services/T/B/X'
+      },
+      contact_point_type: 'slack',
+      name: 'alerts'
+    });
+  });
+
+  it('refuses malformed email and Slack groups', async () => {
+    const service = await createService(client());
+    await expect(
+      service.createGroup({ name: 'g', type: 'email' })
+    ).rejects.toMatchObject({ code: 'USAGE' });
+    await expect(
+      service.createGroup({
+        memberEmail: ['a@example.com'],
+        name: 'g',
+        type: 'email',
+        url: 'https://hooks.slack.com/services/T/B/X'
+      })
+    ).rejects.toMatchObject({ code: 'USAGE' });
+    await expect(
+      service.createGroup({ name: 'g', type: 'slack' })
+    ).rejects.toMatchObject({ code: 'USAGE' });
+    await expect(
+      service.createGroup({
+        memberEmail: ['a@example.com'],
+        name: 'g',
+        type: 'slack',
+        url: 'https://hooks.slack.com/services/T/B/X'
+      })
+    ).rejects.toMatchObject({ code: 'USAGE' });
+  });
+
+  it('refuses an unknown member and a forbidden member list', async () => {
+    const unknown = await createService(client());
+    await expect(
+      unknown.createGroup({
+        memberEmail: ['nobody@example.com'],
+        name: 'g',
+        type: 'email'
+      })
+    ).rejects.toMatchObject({ code: 'TIR_ALERT_GROUP_INVALID' });
+
+    const forbidden = await createService(
+      client({
+        listProjectMembers: vi.fn(() =>
+          Promise.reject(new AppError('nope', { code: 'TIR_FORBIDDEN' }))
+        )
+      })
+    );
+    await expect(
+      forbidden.createGroup({
+        memberEmail: ['owner@example.com'],
+        name: 'g',
+        type: 'email'
+      })
+    ).rejects.toMatchObject({
+      code: 'TIR_FORBIDDEN',
+      message: "Your role cannot read this project's member list."
+    });
+  });
+
+  it('refuses a Slack URL that is not a webhook', async () => {
+    const service = await createService(client());
+    await expect(
+      service.createGroup({
+        name: 'g',
+        type: 'slack',
+        url: 'https://example.com/x'
+      })
+    ).rejects.toMatchObject({ code: 'USAGE' });
+  });
+
+  it('updates a group only when something differs', async () => {
+    const updateGroup = vi.fn(() => Promise.resolve(groupRow()));
+    const service = await createService(client({ updateGroup }));
+    const unchanged = await service.updateGroup('3', {
+      description: 'on call',
+      memberEmail: ['owner@example.com'],
+      name: 'oncall'
+    });
+    expect(unchanged).toMatchObject({ changed: false });
+    expect(updateGroup).not.toHaveBeenCalled();
+
+    const changed = await service.updateGroup('3', {
+      description: 'paged',
+      name: 'renamed'
+    });
+    expect(updateGroup).toHaveBeenCalledWith(3, {
+      description: 'paged',
+      name: 'renamed'
+    });
+    expect(changed).toMatchObject({ changed: true });
+  });
+
+  it('refuses updates that do not fit the group type', async () => {
+    const webhook = await createService(
+      client({
+        getGroup: vi.fn(() =>
+          Promise.resolve(groupRow({ contact_point_type: 'webhook' }))
+        )
+      })
+    );
+    await expect(
+      webhook.updateGroup('3', { name: 'renamed' })
+    ).rejects.toMatchObject({ code: 'TIR_ALERT_GROUP_INVALID' });
+
+    const email = await createService(client());
+    await expect(
+      email.updateGroup('3', { url: 'https://hooks.slack.com/services/T/B/X' })
+    ).rejects.toMatchObject({ code: 'USAGE' });
+
+    const slack = await createService(
+      client({
+        getGroup: vi.fn(() =>
+          Promise.resolve(groupRow({ contact_point_type: 'slack' }))
+        )
+      })
+    );
+    await expect(
+      slack.updateGroup('3', { memberEmail: ['owner@example.com'] })
+    ).rejects.toMatchObject({ code: 'USAGE' });
+  });
+
+  it('refuses a group update that names no flag', async () => {
+    const service = await createService(client());
+    await expect(service.updateGroup('3', {})).rejects.toMatchObject({
+      code: 'USAGE'
+    });
+  });
+
+  it('refuses empty member and group id lists', async () => {
+    const service = await createService(client());
+    await expect(
+      service.create({
+        duration: '5m',
+        groupId: [],
+        metric: 'cpu',
+        name: 'x',
+        operator: '>',
+        resourceType: 'vm',
+        severity: 'critical',
+        threshold: '80'
+      })
+    ).rejects.toMatchObject({ code: 'USAGE' });
+  });
+});
+
+describe('TirAlertService remaining branches', () => {
+  it('returns a group and maps member rows when member_ids are absent', async () => {
+    const fake = client({
+      getGroup: vi.fn(() =>
+        Promise.resolve(
+          groupRow({
+            config: { url: 'not a url' },
+            member_ids: undefined,
+            members: [{ id: 900 }, { id: 901 }]
+          })
+        )
+      )
+    });
+    const service = await createService(fake);
+    const result = await service.getGroup('3', {});
+    expect(result.item.member_ids).toEqual([900, 901]);
+    expect(result.item.url_host).toBeNull();
+  });
+
+  it('maps a group with neither member_ids nor members and a readable URL host', async () => {
+    const fake = client({
+      getGroup: vi.fn(() =>
+        Promise.resolve(
+          groupRow({
+            config: { webhook_url: 'https://hooks.slack.com/services/T/B/X' },
+            member_ids: undefined,
+            members: undefined
+          })
+        )
+      )
+    });
+    const service = await createService(fake);
+    const result = await service.getGroup('3', {});
+    expect(result.item.member_ids).toEqual([]);
+    expect(result.item.url_host).toBe('hooks.slack.com');
+  });
+
+  it('updates a Slack group webhook and leaves an equal empty description out', async () => {
+    const updateGroup = vi.fn(() => Promise.resolve(groupRow()));
+    const service = await createService(
+      client({
+        getGroup: vi.fn(() =>
+          Promise.resolve(
+            groupRow({ contact_point_type: 'slack', description: null })
+          )
+        ),
+        updateGroup
+      })
+    );
+    const result = await service.updateGroup('3', {
+      description: '',
+      name: 'oncall',
+      url: 'https://hooks.slack.com/services/T/B/Y'
+    });
+    expect(updateGroup).toHaveBeenCalledWith(3, {
+      config: {
+        mode: 'webhook',
+        webhook_url: 'https://hooks.slack.com/services/T/B/Y'
+      }
+    });
+    expect(result).toMatchObject({ changed: true });
+  });
+
+  it('rethrows a member-list failure that is not a role refusal', async () => {
+    const boom = new Error('boom');
+    const service = await createService(
+      client({ listProjectMembers: vi.fn(() => Promise.reject(boom)) })
+    );
+    await expect(
+      service.createGroup({
+        memberEmail: ['owner@example.com'],
+        name: 'g',
+        type: 'email'
+      })
+    ).rejects.toBe(boom);
+  });
+
+  it('rethrows a non-AppError from a mapped group call', async () => {
+    const boom = new Error('boom');
+    const service = await createService(
+      client({ getGroup: vi.fn(() => Promise.reject(boom)) })
+    );
+    await expect(service.getGroup('3', {})).rejects.toBe(boom);
+  });
+});

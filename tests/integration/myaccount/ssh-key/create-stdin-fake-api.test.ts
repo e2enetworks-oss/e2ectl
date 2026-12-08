@@ -81,4 +81,49 @@ describe('ssh-key create from stdin against a fake MyAccount API', () => {
       await tempHome.cleanup();
     }
   });
+
+  it('refuses a private key on stdin with exit 2, no echo and no request', async () => {
+    const server = await startTestHttpServer({});
+    const tempHome = await createTempHome();
+
+    try {
+      await seedDefaultProfile(tempHome);
+
+      const result = await runBuiltCli(
+        [
+          '--json',
+          'myaccount',
+          'ssh-key',
+          'create',
+          '--name',
+          'demo',
+          '--public-key-file',
+          '-'
+        ],
+        {
+          env: {
+            HOME: tempHome.path,
+            [MYACCOUNT_BASE_URL_ENV_VAR]: `${server.baseUrl}/myaccount/api/v1`
+          },
+          stdin:
+            '-----BEGIN OPENSSH PRIVATE KEY-----\nSECRETBODY\n-----END OPENSSH PRIVATE KEY-----\n'
+        }
+      );
+
+      expect(result.exitCode).toBe(2);
+      expect(
+        (
+          JSON.parse(result.stderr || result.stdout) as {
+            error: { code: string };
+          }
+        ).error.code
+      ).toBe('PRIVATE_KEY_REJECTED');
+      expect(result.stdout).not.toContain('SECRETBODY');
+      expect(result.stderr).not.toContain('SECRETBODY');
+      expect(server.requests).toHaveLength(0);
+    } finally {
+      await server.close();
+      await tempHome.cleanup();
+    }
+  });
 });

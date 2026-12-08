@@ -1340,11 +1340,14 @@ describe('lb backend commands against a fake MyAccount API', () => {
     }
   });
 
-  it('lb get — JSON output', async () => {
+  it('lb get — JSON output prints known fields, never the passphrase', async () => {
+    const body = buildAlbGetResponse();
+    Object.assign(body.data.appliance_instance[0]!.context, {
+      encryption_passphrase: 'fake-api-passphrase',
+      isEncryptionEnabled: true
+    });
     const server = await startTestHttpServer({
-      'GET /myaccount/api/v1/appliances/10/': () => ({
-        body: buildAlbGetResponse()
-      })
+      'GET /myaccount/api/v1/appliances/10/': () => ({ body })
     });
     const tempHome = await createTempHome();
 
@@ -1362,8 +1365,24 @@ describe('lb backend commands against a fake MyAccount API', () => {
       );
 
       expect(result.exitCode).toBe(0);
-      const parsed = JSON.parse(result.stdout) as JsonActionResult;
+      expect(result.stdout).not.toContain('fake-api-passphrase');
+      expect(result.stdout).not.toContain('encryption_passphrase');
+      expect(result.stdout).not.toContain('isEncryptionEnabled');
+      expect(result.stdout).not.toContain('appliance_instance');
+      const parsed = JSON.parse(result.stdout) as {
+        action: string;
+        item: Record<string, unknown>;
+      };
       expect(parsed.action).toBe('get');
+      expect(parsed.item).toMatchObject({
+        appliance_name: 'my-alb',
+        id: 10,
+        lb_port: '80',
+        plan_name: 'LB-2',
+        redirect_to_https: true,
+        vpcs: [{ network_id: 12345, vpc_name: 'prod-vpc' }]
+      });
+      expect(parsed.item).not.toHaveProperty('context');
     } finally {
       await server.close();
       await tempHome.cleanup();

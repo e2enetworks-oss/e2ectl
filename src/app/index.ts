@@ -18,6 +18,13 @@ import {
   type OutputWriter
 } from './runtime.js';
 
+// TIR list commands that moved under `tir instance` in 0.8, so typing the
+// old form names the new one. Only the suggestion changes; there is no alias.
+const MOVED_TIR_SUBCOMMANDS: Record<string, string[] | undefined> = {
+  image: ['instance', 'image'],
+  plan: ['instance', 'plan']
+};
+
 async function main(): Promise<void> {
   // A reader that stops early (| head, | grep -q) closes the pipe; that is
   // a normal end, not a crash.
@@ -92,10 +99,15 @@ function prepareProgramForCli(program: Command, json: boolean): void {
   program.exitOverride();
 
   // A command group run on its own shows its help. Under --json that would
-  // put text on stdout and exit 0, so it is a usage error instead.
-  if (json && program.commands.length > 0) {
+  // put text on stdout and exit 0, so it is a usage error instead. Every
+  // group gets the action, so a group defined without one still shows its
+  // help instead of Commander's internal "(outputHelp)" error.
+  if (program.commands.length > 0) {
     program.action(() => {
-      throw subcommandRequiredError(program);
+      if (json) {
+        throw subcommandRequiredError(program);
+      }
+      program.outputHelp();
     });
   }
 
@@ -213,6 +225,7 @@ function unknownCommandError(
   const closest = findClosestCommandName(group, word);
   const moved =
     group.parent === null ? findMovedProduct(group, word, closest) : undefined;
+  const movedSubcommand = findMovedTirSubcommand(group, word);
 
   let suggestion = `Run ${groupPath} --help to see the commands.`;
   if (moved !== undefined) {
@@ -221,6 +234,13 @@ function unknownCommandError(
       ...laterWords
     ]);
     suggestion = `Commands now start with the platform name. Did you mean "${commandPath}"?`;
+  } else if (movedSubcommand !== undefined) {
+    const commandPath = followSubcommands(group, [
+      ...movedSubcommand,
+      ...laterWords
+    ]);
+    const typedPath = `${group.name()} ${word}`;
+    suggestion = `${typedPath} is now "${commandPath}". Run ${groupPath} --help to see the commands.`;
   } else if (closest !== undefined) {
     suggestion = `Did you mean "${groupPath} ${closest}"? Run ${groupPath} --help to see the commands.`;
   }
@@ -230,6 +250,20 @@ function unknownCommandError(
     exitCode: EXIT_CODES.usage,
     suggestion
   });
+}
+
+function findMovedTirSubcommand(
+  group: Command,
+  word: string
+): string[] | undefined {
+  const isTirGroup =
+    group.name() === 'tir' &&
+    group.parent !== null &&
+    group.parent.parent === null;
+  // Own keys only: "constructor" or "__proto__" must not match.
+  return isTirGroup && Object.hasOwn(MOVED_TIR_SUBCOMMANDS, word)
+    ? MOVED_TIR_SUBCOMMANDS[word]
+    : undefined;
 }
 
 // Builds "e2ectl <platform> <product> <subcommand> ..." from the typed words,

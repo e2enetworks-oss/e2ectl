@@ -136,6 +136,7 @@ export function buildMyAccountConfigureCommand(runtime: CliRuntime): Command {
           profile: options.profile,
           canPrompt: runtime.isInteractive && !json,
           flagPrefix: '',
+          platform: 'myaccount',
           values: { location: options.location, project: options.projectId }
         });
         runtime.stdout.write(renderPlatformSetupResult(result, json));

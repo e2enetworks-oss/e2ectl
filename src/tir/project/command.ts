@@ -1,9 +1,15 @@
 import { Command } from 'commander';
 
-import { addProfileOption } from '../../app/context-options.js';
+import {
+  addProfileOption,
+  addTirContextOptions
+} from '../../app/context-options.js';
 import type { CliRuntime } from '../../app/runtime.js';
 import { renderPlatformSetupResult } from '../../config/index.js';
-import { renderTirProjectResult } from './formatter.js';
+import {
+  renderTirProjectMemberResult,
+  renderTirProjectResult
+} from './formatter.js';
 import { TirProjectService } from './service.js';
 import { formatTirCommand } from '../api.js';
 import { configureTir } from './configure.js';
@@ -23,7 +29,7 @@ interface GlobalOptions {
 export function buildTirProjectCommand(runtime: CliRuntime): Command {
   const service = createService(runtime);
   const command = new Command('project').description(
-    'List the projects in a TIR account.'
+    'List the projects in a TIR account, and the members of a project.'
   );
 
   command.helpCommand('help [command]', 'Show help for a tir project command');
@@ -50,6 +56,46 @@ export function buildTirProjectCommand(runtime: CliRuntime): Command {
         );
       }
     );
+
+  command.addCommand(buildTirProjectMemberCommand(runtime, service));
+
+  command.action(() => {
+    command.outputHelp();
+  });
+
+  return command;
+}
+
+function buildTirProjectMemberCommand(
+  runtime: CliRuntime,
+  service: TirProjectService
+): Command {
+  const command = new Command('member').description(
+    'See who has access to a TIR project.'
+  );
+
+  command.helpCommand(
+    'help [command]',
+    'Show help for a tir project member command'
+  );
+
+  addTirContextOptions(
+    command
+      .command('list')
+      .description(
+        'List the members of a TIR project, with their name, email and project role. Your own access is the row with your email.'
+      )
+  ).action(
+    async (options: TirProjectContextOptions, commandInstance: Command) => {
+      const result = await service.listMembers(options);
+      runtime.stdout.write(
+        renderTirProjectMemberResult(
+          result,
+          commandInstance.optsWithGlobals<GlobalOptions>().json ?? false
+        )
+      );
+    }
+  );
 
   command.action(() => {
     command.outputHelp();
@@ -84,6 +130,7 @@ export function buildTirConfigureCommand(runtime: CliRuntime): Command {
         profile: options.profile,
         canPrompt: runtime.isInteractive && !json,
         flagPrefix: '',
+        platform: 'tir',
         values: {
           account: options.accountId,
           location: options.location,

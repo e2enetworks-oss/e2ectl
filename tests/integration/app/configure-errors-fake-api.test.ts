@@ -275,7 +275,7 @@ describe('platform configure without a saved profile', () => {
 
       expect(result.exitCode).toBe(4);
       expect(result.stderr).toBe(
-        'Error: There is no saved profile to keep this setting in.\n\nNext step: Run `e2ectl configure` to save a key and token in a profile first.\n'
+        'Error: There is no saved profile to keep this setting in.\n\nNext step: Run `e2ectl configure --myaccount-project-id <id> --myaccount-location <location>` to save the key and token (from E2E_API_KEY and E2E_AUTH_TOKEN) and this context in one profile.\n'
       );
     });
   });
@@ -300,6 +300,7 @@ describe('platform configure without a saved profile', () => {
 
       expect(result.exitCode).toBe(4);
       expect(result.stderr).toContain('Error: Profile "nope" was not found.');
+      expect(result.stderr).toContain('--profile nope');
     });
   });
 });
