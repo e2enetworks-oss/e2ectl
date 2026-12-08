@@ -17,7 +17,7 @@ async function seedConfiguredProfile(tempHome: TempHome): Promise<void> {
   });
 }
 
-describe('tir image and plan lists against a fake TIR API', () => {
+describe('tir instance image and plan lists against a fake TIR API', () => {
   it('lists image versions and the plans for one of them in the saved TIR context', async () => {
     const server = await startTestHttpServer({
       'GET /gpu/gpu_service/image/': () => ({
@@ -81,16 +81,27 @@ describe('tir image and plan lists against a fake TIR API', () => {
     try {
       await seedConfiguredProfile(tempHome);
 
-      const images = await runBuiltCli(['--json', 'tir', 'image', 'list'], {
-        env
-      });
+      const images = await runBuiltCli(
+        ['--json', 'tir', 'instance', 'image', 'list'],
+        {
+          env
+        }
+      );
       expect(images.exitCode).toBe(0);
       expect(JSON.parse(images.stdout)).toMatchObject({
         items: [{ image_name: 'PyTorch', version_id: 65 }]
       });
 
       const plans = await runBuiltCli(
-        ['--json', 'tir', 'plan', 'list', '--image-version-id', '65'],
+        [
+          '--json',
+          'tir',
+          'instance',
+          'plan',
+          'list',
+          '--image-version-id',
+          '65'
+        ],
         { env }
       );
       expect(plans.exitCode).toBe(0);
@@ -100,6 +111,15 @@ describe('tir image and plan lists against a fake TIR API', () => {
           { hourly: { plan_id: 1565, price: 4.7 }, name: 'C3.8GB', vcpu: 4 }
         ]
       });
+
+      const imageRequest = server.requests.find(
+        (request) => request.pathname === '/gpu/gpu_service/image/'
+      );
+      expect(imageRequest?.query).toMatchObject({
+        is_advanced_search: 'true',
+        not_app_name: 'vm'
+      });
+      expect(imageRequest?.query).not.toHaveProperty('category');
 
       const planRequest = server.requests.find(
         (request) => request.pathname === '/gpu/gpu_service/sku/'
@@ -130,7 +150,7 @@ describe('tir image and plan lists against a fake TIR API', () => {
       await seedConfiguredProfile(tempHome);
 
       const result = await runBuiltCli(
-        ['--json', 'tir', 'image', 'list', '--project-id', '777'],
+        ['--json', 'tir', 'instance', 'image', 'list', '--project-id', '777'],
         {
           env: {
             E2E_TIR_LOCATION: 'Chennai',
@@ -153,6 +173,102 @@ describe('tir image and plan lists against a fake TIR API', () => {
     }
   });
 
+  it('turns an RBAC 403 into the role message and TIR_FORBIDDEN', async () => {
+    const server = await startTestHttpServer({
+      'GET /gpu/gpu_service/image/': () => ({
+        body: {
+          code: 403,
+          data: {},
+          errors:
+            "You don't have permission to access this service. Please verify your policy or project.",
+          message: 'Forbidden'
+        },
+        status: 403
+      })
+    });
+    const tempHome = await createTempHome();
+
+    try {
+      await seedConfiguredProfile(tempHome);
+
+      const result = await runBuiltCli(
+        ['--json', 'tir', 'instance', 'image', 'list'],
+        {
+          env: {
+            HOME: tempHome.path,
+            [TIR_BASE_URL_ENV_VAR]: `${server.baseUrl}/gpu`
+          }
+        }
+      );
+
+      expect(result.exitCode).toBe(1);
+      expect(result.stdout).toBe('');
+      expect(JSON.parse(result.stderr)).toMatchObject({
+        error: {
+          code: 'TIR_FORBIDDEN',
+          exit_code: 1,
+          message:
+            'Your TIR role or policy does not allow this in project 91011 (Delhi).',
+          next_step:
+            'Ask a project Owner or Admin to grant access, or check the project and location with e2ectl tir project list.'
+        }
+      });
+    } finally {
+      await server.close();
+      await tempHome.cleanup();
+    }
+  });
+
+  it('names the new command paths for the old tir forms on the built CLI', async () => {
+    const image = await runBuiltCli(['--json', 'tir', 'image', 'list']);
+    expect(image.exitCode).toBe(2);
+    expect(image.stdout).toBe('');
+    const imageError = JSON.parse(image.stderr) as {
+      error: { code: string; exit_code: number; next_step: string };
+    };
+    expect(imageError.error).toMatchObject({
+      code: 'UNKNOWN_COMMAND',
+      exit_code: 2
+    });
+    expect(imageError.error.next_step).toContain(
+      'e2ectl tir instance image list'
+    );
+
+    const plan = await runBuiltCli(['--json', 'tir', 'plan', 'list']);
+    expect(plan.exitCode).toBe(2);
+    const planError = JSON.parse(plan.stderr) as {
+      error: { code: string; exit_code: number; next_step: string };
+    };
+    expect(planError.error).toMatchObject({
+      code: 'UNKNOWN_COMMAND',
+      exit_code: 2
+    });
+    expect(planError.error.next_step).toContain(
+      'e2ectl tir instance plan list'
+    );
+  });
+
+  it('does not echo a value typed after an old tir form', async () => {
+    const result = await runBuiltCli([
+      '--json',
+      'tir',
+      'image',
+      'list',
+      's3cret'
+    ]);
+
+    expect(result.exitCode).toBe(2);
+    expect(result.stderr).not.toContain('s3cret');
+  });
+
+  it('reports an unknown tir command instead of crashing', async () => {
+    const result = await runBuiltCli(['tir', 'xyz']);
+
+    expect(result.exitCode).toBe(2);
+    expect(result.stderr).toContain('Unknown command "xyz".');
+    expect(result.stderr).not.toContain('UNEXPECTED_ERROR');
+  });
+
   it('says to run tir configure when no TIR project is chosen', async () => {
     const tempHome = await createTempHome();
 
@@ -164,7 +280,7 @@ describe('tir image and plan lists against a fake TIR API', () => {
         }
       });
 
-      const result = await runBuiltCli(['tir', 'plan', 'list'], {
+      const result = await runBuiltCli(['tir', 'instance', 'plan', 'list'], {
         env: { HOME: tempHome.path }
       });
 

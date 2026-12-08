@@ -47,6 +47,23 @@ describe('formatError', () => {
     expect(message).toBe('Error: Something went wrong.\n');
   });
 
+  it('lists the ids a multi-id command already changed', () => {
+    const failure = {
+      code: 'API_REQUEST_FAILED',
+      details: ['HTTP status: 412']
+    };
+
+    expect(
+      formatError(new AppError('Failed.', { ...failure, doneIds: [7, 9] }))
+    ).toContain('- HTTP status: 412\n- Done: 7, 9\n');
+    expect(formatError(new AppError('Failed.', failure))).not.toContain(
+      'Done:'
+    );
+    expect(
+      formatError(new AppError('Failed.', { ...failure, doneIds: [] }))
+    ).not.toContain('Done:');
+  });
+
   it('formats a plain Error as an unexpected error', () => {
     const message = formatError(new Error('connection refused'));
 
@@ -78,6 +95,35 @@ describe('formatErrorJson', () => {
         next_step: 'Attach it first.'
       }
     });
+  });
+
+  it('adds done_ids for a multi-id command that failed part way', () => {
+    const error = new CliError('Detaching SFS 9 failed.', {
+      code: 'API_REQUEST_FAILED',
+      doneIds: [7, 8]
+    });
+
+    // A top-level key beside details, never inside it.
+    expect(JSON.parse(formatErrorJson(error))).toMatchObject({
+      error: { details: [], done_ids: [7, 8] }
+    });
+  });
+
+  it('keeps an empty done_ids list in JSON', () => {
+    const error = new CliError('Detaching SFS 7 failed.', {
+      code: 'API_REQUEST_FAILED',
+      doneIds: []
+    });
+
+    expect(JSON.parse(formatErrorJson(error))).toMatchObject({
+      error: { done_ids: [] }
+    });
+  });
+
+  it('leaves done_ids out when the command made no partial change', () => {
+    const error = new CliError('Bad id.', { code: 'USAGE' });
+
+    expect(formatErrorJson(error)).not.toContain('done_ids');
   });
 
   it('wraps an unexpected error the same way', () => {

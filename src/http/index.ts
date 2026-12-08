@@ -1,6 +1,7 @@
 export {
   HttpTransport,
   type ApiTransport,
+  type HttpMethod,
   type HttpTransportOptions,
   type TransportProjectContext
 } from './transport.js';

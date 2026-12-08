@@ -143,6 +143,7 @@ export async function runConfigure(
       profile: alias,
       canPrompt,
       flagPrefix: `${platform}-`,
+      platform,
       values: valuesByPlatform[platform]
     });
     results.push(outcome.setup);

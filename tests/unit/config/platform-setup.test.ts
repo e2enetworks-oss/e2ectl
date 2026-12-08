@@ -100,6 +100,7 @@ async function setup(
       profile: options.profile ?? 'work',
       canPrompt: options.answers !== undefined,
       flagPrefix: options.flagPrefix ?? '',
+      platform: platformSteps.platform,
       values: flags
     },
     {
@@ -346,14 +347,30 @@ describe('configurePlatform', () => {
     expect(error.code).toBe('PROFILE_NOT_FOUND');
   });
 
-  it('says to run e2ectl configure when there is no profile at all', async () => {
+  it('keeps the missing profile in the configure hint', async () => {
+    const error = await capture(
+      setup(steps(true), ALL_FLAGS, { profile: 'prod' })
+    );
+
+    expect(error.message).toBe('Profile "prod" was not found.');
+    expect(error.suggestion).toBe(
+      'Run `e2ectl configure --tir-account-id <id> --tir-project-id <id> --tir-location <location> --profile prod` to save the key and token (from E2E_API_KEY and E2E_AUTH_TOKEN) and this context in one profile.'
+    );
+  });
+
+  it('says which e2ectl configure command saves the profile and context', async () => {
     const store = new ConfigStore({
       configPath: createTestConfigPath('no-profile')
     });
 
     const error = await capture(
       configurePlatform(
-        { canPrompt: false, flagPrefix: '', values: ALL_FLAGS },
+        {
+          canPrompt: false,
+          flagPrefix: '',
+          platform: 'tir',
+          values: ALL_FLAGS
+        },
         { prompt: vi.fn(), stderr: { write: vi.fn() }, store },
         () => Promise.resolve(steps(true))
       )
@@ -361,8 +378,32 @@ describe('configurePlatform', () => {
 
     expect(error).toMatchObject({
       message: 'There is no saved profile to keep this setting in.',
-      suggestion: expect.stringContaining('e2ectl configure') as string
+      suggestion:
+        'Run `e2ectl configure --tir-account-id <id> --tir-project-id <id> --tir-location <location>` to save the key and token (from E2E_API_KEY and E2E_AUTH_TOKEN) and this context in one profile.'
     });
+  });
+
+  it('names only the flags a MyAccount configure takes', async () => {
+    const store = new ConfigStore({
+      configPath: createTestConfigPath('no-profile-myaccount')
+    });
+
+    const error = await capture(
+      configurePlatform(
+        {
+          canPrompt: false,
+          flagPrefix: '',
+          platform: 'myaccount',
+          values: { location: 'Delhi', project: '33' }
+        },
+        { prompt: vi.fn(), stderr: { write: vi.fn() }, store },
+        () => Promise.resolve(steps(false))
+      )
+    );
+
+    expect(error.suggestion).toBe(
+      'Run `e2ectl configure --myaccount-project-id <id> --myaccount-location <location>` to save the key and token (from E2E_API_KEY and E2E_AUTH_TOKEN) and this context in one profile.'
+    );
   });
 });
 

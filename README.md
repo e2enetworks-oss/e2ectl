@@ -4,7 +4,14 @@
 
 `e2ectl` is the command-line interface for [E2E Networks](https://www.e2enetworks.com/): MyAccount and the TIR AI platform, from the terminal.
 
-MyAccount commands (`e2ectl myaccount ...`) manage compute nodes, databases, load balancers, networking, block and object storage, and access. TIR commands (`e2ectl tir ...`) work in your TIR accounts and projects. Both use reusable profiles, a saved default context per platform, and deterministic `--json` output for automation.
+MyAccount commands (`e2ectl myaccount ...`) manage compute nodes, databases, load balancers, networking, block and object storage, and access. TIR commands (`e2ectl tir ...`) work in your TIR accounts and projects: instances, virtual machines, VPCs, Slurm training clusters, storage (datasets, SFS, PFS), container registries, alerts and API tokens. Both use reusable profiles, a saved default context per platform, and deterministic `--json` output for automation.
+
+## Upgrading From 0.7
+
+- TIR: `tir image list` is now `tir instance image list` and `tir plan list` is now
+  `tir instance plan list`; their `--json` `action` is `image-list` and `plan-list`. Each TIR
+  compute product lists its own images and plans. Typing the old form names the new command.
+- `tir instance image list` rows gain `cpu` and `gpu`.
 
 ## Upgrading From 0.6
 
@@ -155,6 +162,15 @@ Command guides:
 - [SSH key](./docs/user-guides/ssh-key.md)
 - [Support ticket](./docs/user-guides/support-ticket.md)
 - [TIR](./docs/user-guides/tir.md)
+- [TIR instances](./docs/user-guides/tir-instances.md)
+- [TIR VMs](./docs/user-guides/tir-vm.md)
+- [TIR Kubernetes](./docs/user-guides/tir-kubernetes.md)
+- [TIR storage](./docs/user-guides/tir-storage.md)
+- [TIR registry](./docs/user-guides/tir-registry.md)
+- [TIR access: SSH keys, security groups, reserved IPs, startup scripts](./docs/user-guides/tir-access.md)
+- [TIR training clusters](./docs/user-guides/tir-training-cluster.md)
+- [TIR alerts](./docs/user-guides/tir-alerts.md)
+- [TIR API tokens](./docs/user-guides/tir-token.md)
 
 ## Contributors And Maintainers
 

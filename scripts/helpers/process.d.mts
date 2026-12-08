@@ -7,7 +7,7 @@ export interface ProcessResult {
 export interface ProcessOptions {
   cwd?: string;
   env?: NodeJS.ProcessEnv;
-  stdin?: string;
+  stdin?: string | Uint8Array;
   timeoutMs?: number;
 }
 

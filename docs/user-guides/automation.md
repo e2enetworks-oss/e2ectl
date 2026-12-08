@@ -31,7 +31,7 @@ export E2E_API_KEY=<key> E2E_AUTH_TOKEN=<token>
 export E2E_MYACCOUNT_PROJECT_ID=<project-id> E2E_MYACCOUNT_LOCATION=Chennai  # MyAccount
 export E2E_TIR_ACCOUNT_ID=<account-id> E2E_TIR_PROJECT_ID=<project-id> E2E_TIR_LOCATION=Delhi  # TIR
 e2ectl --json myaccount node list
-e2ectl --json tir image list
+e2ectl --json tir instance image list
 ```
 
 ## Recipe: Pick A Saved Profile Per Job
@@ -52,31 +52,40 @@ the `E2E_PROFILE` profile's key and token (see [Which value wins](./config.md#wh
 
 - With `--json`, results go to stdout and errors go to stderr as JSON:
   `{"error":{"code":"...","message":"...","details":[...],"next_step":"...","exit_code":2}}`.
+- When E2E answers with only a generic phrase such as `Bad Request`, the message is the reply's
+  error text instead; field errors read `field: message; field2: message`.
 - `--json` and `--no-input` never ask a question, even inside a terminal. A command that would ask
   fails instead and names the flag to add, for example `--force` for a delete.
 - A command whose stdout is piped still asks on stderr when stdin and stderr are a terminal; use
   `--no-input` or `--json` in scripts.
 - Exit codes:
 
-| Code | Meaning                                                                  | Retry?     |
-| ---- | ------------------------------------------------------------------------ | ---------- |
-| 0    | Success                                                                  | -          |
-| 1    | E2E refused the request (for example a bad id), or a change may have run | No, check  |
-| 2    | Usage: a missing or wrong flag or argument                               | No, fix it |
-| 3    | The key or token was refused                                             | No         |
-| 4    | Config: no profile, or no project chosen                                 | No, set up |
-| 5    | Network: a list or get call timed out, was rate limited or failed        | Yes        |
+| Code | Meaning                                                                                      | Retry?     |
+| ---- | -------------------------------------------------------------------------------------------- | ---------- |
+| 0    | Success                                                                                      | -          |
+| 1    | E2E refused the request (for example a bad id), or a change may have run                     | No, check  |
+| 2    | Usage: a missing or wrong flag or argument                                                   | No, fix it |
+| 3    | The key or token was refused or not given (no profile and no `E2E_API_KEY`/`E2E_AUTH_TOKEN`) | No         |
+| 4    | Config: the named or default profile is missing, or no account, project or location chosen   | No, set up |
+| 5    | Network: a list or get call timed out, was rate limited or failed                            | Yes        |
 
 Only reads exit 5. A create, update or delete that times out or hits a server error may still have
 gone through, so it exits 1 and the next step says to check with the matching `list` or `get` command
 before running it again. The same goes for `myaccount node create --wait` when the wait fails: the
 node exists and is billed, and its id is in the error's `details` as `Node ID: <id>`.
+For TIR, once a create or update has gone through, a `--wait` or re-read that fails exits 1 and
+the error JSON carries `done_ids: [<id>]` (human output: a `Done: <id>` line). stdout stays empty.
+Do not run the change again; check that id with the matching `get`.
 
 Answers that retrying cannot change also exit 1, even on a read: something was not found, the API
 returned an unexpected shape (for example a node without a VM id), or a list was longer than the
 CLI pages through.
 
-For TIR, a 403 means the key cannot use that account or project, so it exits 1, not 3.
+For TIR, a 403 means the key cannot use that account or project, so it exits 1, not 3. Its `code`
+says why: `TIR_FORBIDDEN` (your role, policy or location), `TIR_FREE_LIMIT`, `TIR_BLOCKED`,
+`TIR_LOCKED` or `TIR_ACCOUNT_STATE` (email, KYC or account status), each with its own next step.
+A TIR create, update or delete whose outcome is unknown (a server error, a reply that is not JSON,
+a timeout) has the code `TIR_WRITE_UNCERTAIN`.
 
 ## Recipe: Import A Profile Without Prompts
 

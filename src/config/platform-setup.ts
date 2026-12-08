@@ -63,6 +63,9 @@ export interface PlatformConfigureRequest {
   // How the flags are spelled where this runs: '' for tir configure and
   // myaccount configure, 'tir-' or 'myaccount-' for e2ectl configure.
   flagPrefix: string;
+  // The platform, so the no-profile suggestion names the flags e2ectl
+  // configure expects (it always prefixes them with the platform).
+  platform: SetupPlatform;
   values: SetupValues;
 }
 
@@ -162,7 +165,11 @@ export async function configurePlatform(
   createSteps: CreateSetupSteps
 ): Promise<PlatformConfigureOutcome> {
   const chosen = chosenProfileName(request.profile, process.env);
-  const { alias, profile } = await findSetupProfile(terminal.store, chosen);
+  const { alias, profile } = await findSetupProfile(
+    terminal.store,
+    chosen,
+    request.platform
+  );
   // Only the --profile flag is passed on: the resolver reads E2E_PROFILE
   // itself and ranks it after E2E_API_KEY and E2E_AUTH_TOKEN.
   const steps = await createSteps(
@@ -220,7 +227,8 @@ export async function configurePlatform(
 // E2E_PROFILE) one, or the default profile.
 async function findSetupProfile(
   store: PlatformSetupTerminal['store'],
-  requested: string | undefined
+  requested: string | undefined,
+  platform: SetupPlatform
 ): Promise<{ alias: string; profile: ProfileConfig }> {
   const config = await store.read();
   const alias = requested ?? config.default;
@@ -237,10 +245,27 @@ async function findSetupProfile(
     {
       code: 'PROFILE_NOT_FOUND',
       exitCode: EXIT_CODES.config,
-      suggestion:
-        'Run `e2ectl configure` to save a key and token in a profile first.'
+      suggestion: configureSuggestion(platform, alias)
     }
   );
+}
+
+// The one command that saves the key and token and this TIR or MyAccount
+// context: e2ectl configure always spells the flags with the platform name.
+// A profile named with --profile is kept as the one to save into.
+function configureSuggestion(
+  platform: SetupPlatform,
+  alias: string | undefined
+): string {
+  const prefix = `${platform}-`;
+  const flags = [
+    ...(platform === 'tir' ? [`--${prefix}account-id <id>`] : []),
+    `--${prefix}project-id <id>`,
+    `--${prefix}location <location>`,
+    ...(alias === undefined ? [] : [`--profile ${alias}`])
+  ];
+
+  return `Run \`e2ectl configure ${flags.join(' ')}\` to save the key and token (from E2E_API_KEY and E2E_AUTH_TOKEN) and this context in one profile.`;
 }
 
 // Each value from its environment variable, else the saved profile.

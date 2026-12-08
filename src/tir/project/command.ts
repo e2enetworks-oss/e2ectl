@@ -84,6 +84,7 @@ export function buildTirConfigureCommand(runtime: CliRuntime): Command {
         profile: options.profile,
         canPrompt: runtime.isInteractive && !json,
         flagPrefix: '',
+        platform: 'tir',
         values: {
           account: options.accountId,
           location: options.location,

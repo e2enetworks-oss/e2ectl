@@ -39,6 +39,44 @@ export function normalizeRequiredNumericId(
   });
 }
 
+// An id that must be a whole number above 0, such as every TIR id.
+export function normalizePositiveId(
+  value: string,
+  label: string,
+  flag: string
+): number {
+  const id = normalizeRequiredNumericId(value, label, flag);
+  if (id > 0) {
+    return id;
+  }
+
+  throw new CliError(`${label} must be greater than 0.`, {
+    code: 'INVALID_NUMERIC_ID',
+    exitCode: EXIT_CODES.usage,
+    suggestion: `Pass a ${label.toLowerCase()} from 1 up with ${flag}.`
+  });
+}
+
+// The values of a repeatable id flag. Giving the same id twice is a usage
+// error, not something to quietly drop.
+export function normalizePositiveIds(
+  values: string[],
+  label: string,
+  flag: string
+): number[] {
+  const ids = values.map((value) => normalizePositiveId(value, label, flag));
+  const repeated = ids.find((id, index) => ids.indexOf(id) !== index);
+  if (repeated !== undefined) {
+    throw new CliError(`${label} ${repeated} is given more than once.`, {
+      code: 'DUPLICATE_ID',
+      exitCode: EXIT_CODES.usage,
+      suggestion: `Pass each ${label.toLowerCase()} once with ${flag}.`
+    });
+  }
+
+  return ids;
+}
+
 export function normalizeRequiredString(
   value: string,
   label: string,
@@ -53,5 +91,25 @@ export function normalizeRequiredString(
     code: 'EMPTY_REQUIRED_VALUE',
     exitCode: EXIT_CODES.usage,
     suggestion: `Pass a non-empty value with ${flag}.`
+  });
+}
+
+// A whole number at or above min, such as a size in GB.
+export function normalizeMinimumInteger(
+  value: string,
+  label: string,
+  flag: string,
+  min: number
+): number {
+  const normalized = value.trim();
+  const parsed = /^\d+$/.test(normalized) ? Number(normalized) : Number.NaN;
+  if (parsed >= min && parsed <= Number.MAX_SAFE_INTEGER) {
+    return parsed;
+  }
+
+  throw new CliError(`${label} must be a whole number of at least ${min}.`, {
+    code: 'USAGE',
+    exitCode: EXIT_CODES.usage,
+    suggestion: `Pass ${flag} ${min} or more.`
   });
 }

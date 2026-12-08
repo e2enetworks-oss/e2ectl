@@ -1,0 +1,125 @@
+import type { TirContextOptions } from '../../app/context-options.js';
+
+// One dataset as the API returns it. access_key (with its secret) and
+// created_by arrive on every object storage row; only credential get reads
+// access_key, and nothing reads created_by.
+export interface TirDatasetApiItem {
+  access_key?: {
+    access_key?: string | null;
+    secret_key?: string | null;
+  } | null;
+  bucket?: { bucket_name?: string | null; endpoint?: string | null } | null;
+  created_at?: string | null;
+  encryption_enable?: boolean | null;
+  encryption_type?: string | null;
+  id: number;
+  // List rows only.
+  is_mounted_on_another_node?: boolean | null;
+  name: string;
+  pvc?: { disk_size?: number | null; volume_mode?: string | null } | null;
+  status?: string | null;
+  // managed (a bucket TIR created), e2e_s3 (an existing bucket), pvc (a
+  // disk) or pfs.
+  storage_type?: string | null;
+}
+
+export interface TirBucketAvailability {
+  is_available?: boolean;
+  reason?: string | null;
+}
+
+export type TirDatasetType = 'disk' | 'eos';
+export type TirDatasetEncryption = 'none' | 'sse-c' | 'sse-kms';
+
+export interface TirDatasetItem {
+  bucket: string | null;
+  created_at: string | null;
+  encryption: string;
+  endpoint: string | null;
+  id: number;
+  // null where the API does not say (get).
+  mounted: boolean | null;
+  mount_path: string | null;
+  name: string;
+  size_gb: number | null;
+  status: string | null;
+  type: TirDatasetType;
+  volume_mode: 'block' | 'filesystem' | null;
+}
+
+export interface TirDatasetCredential {
+  access_key: string;
+  bucket: string;
+  endpoint: string;
+  secret_key: string;
+}
+
+export interface TirDatasetListOptions extends TirContextOptions {
+  type?: TirDatasetType;
+}
+
+export type TirDatasetContextOptions = TirContextOptions;
+
+export interface TirDatasetCreateOptions extends TirContextOptions {
+  encryption: TirDatasetEncryption;
+  name: string;
+  size?: string;
+  type: TirDatasetType;
+  volumeMode?: 'block' | 'filesystem';
+  wait?: boolean;
+  waitTimeout: string;
+}
+
+export interface TirDatasetUpdateOptions extends TirContextOptions {
+  size: string;
+}
+
+export interface TirDatasetDeleteOptions extends TirContextOptions {
+  force?: boolean;
+}
+
+export interface TirDatasetListCommandResult {
+  action: 'list';
+  items: TirDatasetItem[];
+}
+
+export interface TirDatasetGetCommandResult {
+  action: 'get';
+  item: TirDatasetItem;
+}
+
+export interface TirDatasetCreateCommandResult {
+  action: 'create';
+  items: TirDatasetItem[];
+  waited: boolean;
+}
+
+export interface TirDatasetUpdateCommandResult {
+  action: 'update';
+  changed: boolean;
+  dataset_id: number;
+  item: TirDatasetItem;
+  waited: false;
+  warnings?: string[];
+}
+
+export interface TirDatasetDeleteCommandResult {
+  action: 'delete';
+  cancelled: boolean;
+  dataset_id: number;
+  waited: false;
+}
+
+export interface TirDatasetCredentialCommandResult {
+  action: 'credential-get';
+  dataset_id: number;
+  item: TirDatasetCredential;
+}
+
+export type TirDatasetCommandResult =
+  | TirDatasetCreateCommandResult
+  | TirDatasetCredentialCommandResult
+  | TirDatasetDeleteCommandResult
+  | TirDatasetGetCommandResult
+  | TirDatasetListCommandResult
+  | TirDatasetUpdateCommandResult;

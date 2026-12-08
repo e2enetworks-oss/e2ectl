@@ -6,8 +6,21 @@ import {
   buildTirConfigureCommand,
   buildTirProjectCommand
 } from './project/index.js';
-import { buildTirImageCommand } from './image/index.js';
-import { buildTirPlanCommand } from './plan/index.js';
+import { buildTirInstanceCommand } from './instance/index.js';
+import { buildTirVmCommand } from './vm/index.js';
+import { buildTirSfsCommand } from './sfs/index.js';
+import { buildTirPfsCommand } from './pfs/index.js';
+import { buildTirDatasetCommand } from './dataset/index.js';
+import { buildTirRegistryCommand } from './registry/index.js';
+import { buildTirSshKeyCommand } from './ssh-key/index.js';
+import { buildTirSecurityGroupCommand } from './security-group/index.js';
+import { buildTirReservedIpCommand } from './reserved-ip/index.js';
+import { buildTirVpcCommand } from './vpc/index.js';
+import { buildTirStartupScriptCommand } from './startup-script/index.js';
+import { buildTirTrainingClusterCommand } from './training-cluster/index.js';
+import { buildTirAlertCommand } from './alert/index.js';
+import { buildTirTokenCommand } from './token/index.js';
+import { buildTirKubernetesCommand } from './kubernetes/index.js';
 
 export function buildTirCommand(runtime: CliRuntime): Command {
   const command = new Command('tir').description(
@@ -19,8 +32,21 @@ export function buildTirCommand(runtime: CliRuntime): Command {
   command.addCommand(buildTirAccountCommand(runtime));
   command.addCommand(buildTirProjectCommand(runtime));
   command.addCommand(buildTirConfigureCommand(runtime));
-  command.addCommand(buildTirImageCommand(runtime));
-  command.addCommand(buildTirPlanCommand(runtime));
+  command.addCommand(buildTirInstanceCommand(runtime));
+  command.addCommand(buildTirVmCommand(runtime));
+  command.addCommand(buildTirSfsCommand(runtime));
+  command.addCommand(buildTirPfsCommand(runtime));
+  command.addCommand(buildTirDatasetCommand(runtime));
+  command.addCommand(buildTirRegistryCommand(runtime));
+  command.addCommand(buildTirSshKeyCommand(runtime));
+  command.addCommand(buildTirSecurityGroupCommand(runtime));
+  command.addCommand(buildTirReservedIpCommand(runtime));
+  command.addCommand(buildTirVpcCommand(runtime));
+  command.addCommand(buildTirStartupScriptCommand(runtime));
+  command.addCommand(buildTirTrainingClusterCommand(runtime));
+  command.addCommand(buildTirAlertCommand(runtime));
+  command.addCommand(buildTirTokenCommand(runtime));
+  command.addCommand(buildTirKubernetesCommand(runtime));
 
   command.action(() => {
     command.outputHelp();
