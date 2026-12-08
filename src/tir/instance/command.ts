@@ -63,7 +63,7 @@ function addImageOptions(command: Command): Command {
     )
     .option(
       '--registry-image <repo:tag|repo@sha256:digest>',
-      'Image in that registry; a tag is pinned to its digest, a digest is sent as given.'
+      'Image in that registry; a tag or digest is resolved there and sent as its full image reference.'
     )
     .option('--jupyterlab', 'The registry image runs JupyterLab.')
     .option(

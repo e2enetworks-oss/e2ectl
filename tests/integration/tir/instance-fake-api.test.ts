@@ -235,6 +235,81 @@ describe('tir instance against a fake TIR API', () => {
     }
   });
 
+  it('resolves a private digest reference to the image tag list prints', async () => {
+    const pinned = `sha256:${'b'.repeat(64)}`;
+    const fixture = await start({
+      'GET /gpu/container_registry/301/': () =>
+        ok({
+          id: 301,
+          namespace: 'team-ns',
+          registry_endpoint: 'registry.example.com'
+        }),
+      'GET /gpu/container_registry/301/namespace-repository-artifacts/': () =>
+        ok([{ digest: pinned, tags: [{ name: 'v1' }] }]),
+      'GET /gpu/gpu_service/image_apps/': () =>
+        ok([{ id: 3, is_ssh_required: false, name: 'jupyter_labs' }]),
+      'POST /gpu/notebooks/': () => ok({ ...NOTEBOOK, status: 'waiting' }, 201)
+    });
+    try {
+      const result = await fixture.run([
+        '--json',
+        'tir',
+        'instance',
+        'create',
+        '--name',
+        'train-1',
+        '--plan-id',
+        '1565',
+        '--registry-id',
+        '301',
+        '--registry-image',
+        `torch-env@${pinned}`,
+        '--jupyterlab'
+      ]);
+
+      expect(result.exitCode).toBe(0);
+      const create = fixture.server.requests.find(
+        (request) => request.method === 'POST'
+      );
+      expect(JSON.parse(create?.body ?? '{}')).toMatchObject({
+        app_id: 3,
+        e2e_registry_image_url: `registry.example.com/team-ns/torch-env@${pinned}`,
+        image_type: 'custom',
+        registry_namespace_id: 301
+      });
+    } finally {
+      await stop(fixture);
+    }
+  });
+
+  it('refuses a malformed digest reference before any request', async () => {
+    const fixture = await start({});
+    try {
+      const result = await fixture.run([
+        '--json',
+        'tir',
+        'instance',
+        'create',
+        '--name',
+        'train-1',
+        '--plan-id',
+        '1565',
+        '--registry-id',
+        '301',
+        '--registry-image',
+        'torch-env@sha256:abc123'
+      ]);
+
+      expect(result.exitCode).toBe(2);
+      expect(JSON.parse(result.stderr)).toMatchObject({
+        error: { code: 'USAGE' }
+      });
+      expect(fixture.server.requests).toEqual([]);
+    } finally {
+      await stop(fixture);
+    }
+  });
+
   it('asks before a committed create, and sends the term with --force', async () => {
     const fixture = await start({
       'POST /gpu/notebooks/': () => ok({ ...NOTEBOOK, status: 'waiting' }, 201)

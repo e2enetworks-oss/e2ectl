@@ -579,6 +579,8 @@ describe('tir registry', () => {
   });
 });
 
+const PINNED = `sha256:${'a'.repeat(64)}`;
+
 describe('buildImageRef', () => {
   it('pins the tag to its digest and picks the base OS app', async () => {
     const mocks = registryMocks();
@@ -601,9 +603,89 @@ describe('buildImageRef', () => {
     ).resolves.toMatchObject({ ref: { app_id: 3 }, sshRequired: false });
   });
 
-  it('stops on an unknown tag, and on a value with no tag', async () => {
+  it('resolves a short digest reference to the full image from the tag list', async () => {
+    const mocks = registryMocks();
+    mocks.listArtifacts.mockResolvedValueOnce([
+      { digest: PINNED, tags: [{ name: 'pinned' }] }
+    ]);
+
+    await expect(
+      buildImageRef(mocks, 12, `trainer@${PINNED}`, false)
+    ).resolves.toEqual({
+      ref: {
+        app_id: 5,
+        e2e_registry_image_url: `registry.example.test/teamimages1/trainer@${PINNED}`,
+        registry_namespace_id: 12
+      },
+      sshRequired: true
+    });
+    expect(mocks.listArtifacts).toHaveBeenCalledWith(12, 'trainer');
+  });
+
+  it('accepts the full digest reference that tag list prints', async () => {
+    const mocks = registryMocks();
+    mocks.listArtifacts.mockResolvedValueOnce([
+      { digest: PINNED, tags: [{ name: 'pinned' }] }
+    ]);
+
+    await expect(
+      buildImageRef(
+        mocks,
+        12,
+        `registry.example.test/teamimages1/trainer@${PINNED}`,
+        false
+      )
+    ).resolves.toMatchObject({
+      ref: {
+        e2e_registry_image_url: `registry.example.test/teamimages1/trainer@${PINNED}`
+      }
+    });
+  });
+
+  it.each([
+    'trainer@sha256:abc123',
+    `trainer@sha256:${'a'.repeat(63)}`,
+    `trainer@sha256:${'A'.repeat(64)}`,
+    `trainer:1.4@sha256:${'a'.repeat(64)}`,
+    `@sha256:${'a'.repeat(64)}`,
+    'trainer@sha256:'
+  ])(
+    'refuses the malformed digest reference %s with no call',
+    async (value) => {
+      const mocks = registryMocks();
+
+      await expect(
+        buildImageRef(mocks, 12, value, false)
+      ).rejects.toMatchObject({
+        code: 'USAGE',
+        exitCode: 2
+      });
+      expect(mocks.getRegistry).not.toHaveBeenCalled();
+      expect(mocks.listArtifacts).not.toHaveBeenCalled();
+      expect(mocks.listImageApps).not.toHaveBeenCalled();
+    }
+  );
+
+  it('refuses a digest reference from another registry before reading tags', async () => {
     const mocks = registryMocks();
 
+    await expect(
+      buildImageRef(mocks, 12, `docker.io/someone/trainer@${PINNED}`, false)
+    ).rejects.toMatchObject({ code: 'USAGE', exitCode: 2 });
+    expect(mocks.listArtifacts).not.toHaveBeenCalled();
+    expect(mocks.listImageApps).not.toHaveBeenCalled();
+  });
+
+  it('stops on an unknown digest, and on a value with no tag', async () => {
+    const mocks = registryMocks();
+
+    await expect(
+      buildImageRef(mocks, 12, `trainer@${PINNED}`, false)
+    ).rejects.toMatchObject({
+      code: 'TIR_NOT_FOUND',
+      exitCode: 1,
+      message: `Digest ${PINNED} was not found in trainer.`
+    });
     await expect(
       buildImageRef(mocks, 12, 'trainer:9.9', false)
     ).rejects.toMatchObject({

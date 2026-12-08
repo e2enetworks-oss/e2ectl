@@ -23,6 +23,9 @@ import { NOTEBOOK } from '../notebook/fixtures.js';
 
 export { NOTEBOOK };
 
+// A digest reference is 64 lowercase hex characters after "sha256:".
+export const PINNED_DIGEST = `sha256:${'a'.repeat(64)}`;
+
 // GPU plan 1565 (committed 2699, 30 days) and CPU plan 1700 (committed
 // 2800). The GPU plan includes 200 GB of workspace, the CPU plan 30.
 export const PLANS: TirPlanApiGroups = {
@@ -219,7 +222,10 @@ export async function createHarness(
         })
       ),
       listArtifacts: vi.fn(() =>
-        Promise.resolve([{ digest: 'sha256:abc123', tags: [{ name: 'v1' }] }])
+        Promise.resolve([
+          { digest: 'sha256:abc123', tags: [{ name: 'v1' }] },
+          { digest: PINNED_DIGEST, tags: [{ name: 'pinned' }] }
+        ])
       ),
       listImageApps: vi.fn(() =>
         Promise.resolve([

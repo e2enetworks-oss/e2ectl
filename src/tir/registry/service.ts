@@ -338,11 +338,53 @@ export class TirRegistryService {
   }
 }
 
+// A digest reference: just "<repo>", or this registry's "<host>/<namespace>/"
+// in front of it, then "@sha256:" and 64 lowercase hex characters.
+const DIGEST_REFERENCE_PATTERN =
+  /^(?:([^/\s@]+)\/([^/\s@:]+)\/)?([^/@\s:]+)@sha256:([0-9a-f]{64})$/;
+const DIGEST_REFERENCE_HINT =
+  'Pass --registry-image as <repo>:<tag>, <repo>@sha256:<digest>, or <host>/<namespace>/<repo>@sha256:<digest>; the digest is 64 lowercase hex characters.';
+
+export interface DigestReference {
+  digest: string;
+  host: string | undefined;
+  namespace: string | undefined;
+  repository: string;
+}
+
+// The parts of a digest reference. Returns null for a tag reference; a value
+// that looks like a digest reference but is not one is a usage error.
+export function parseDigestReference(value: string): DigestReference | null {
+  const reference = value.trim();
+  if (!reference.includes('@sha256:')) {
+    return null;
+  }
+  const match = DIGEST_REFERENCE_PATTERN.exec(reference);
+  if (match === null) {
+    throw new CliError(
+      `Registry image "${reference}" is not a digest reference.`,
+      {
+        code: 'USAGE',
+        exitCode: EXIT_CODES.usage,
+        suggestion: DIGEST_REFERENCE_HINT
+      }
+    );
+  }
+  const [, host, namespace, repo, hex] = match;
+  return {
+    digest: `sha256:${hex ?? ''}`,
+    host,
+    namespace,
+    repository: repo ?? ''
+  };
+}
+
 // What an instance create sends for a private image "<repo>:<tag>" or
 // "<repo>@sha256:<digest>": the image ref, and the image app: JupyterLab, or
 // plain base OS. A tag is pinned to its digest (so the registry knows it is
-// in use and a re-pushed tag cannot change it); a digest reference is sent as
-// given.
+// in use and a re-pushed tag cannot change it); a digest reference is looked
+// up in the repository and sent as the full "<host>/<namespace>/<repo>@<digest>"
+// image the registry lists.
 export async function buildImageRef(
   client: TirRegistryClient,
   registryId: number,
@@ -350,7 +392,7 @@ export async function buildImageRef(
   jupyterlab: boolean
 ): Promise<BuiltRegistryImageRef> {
   const image = repoTag.includes('@sha256:')
-    ? repoTag
+    ? await resolveDigestImage(client, registryId, repoTag)
     : await resolveTaggedImage(client, registryId, repoTag);
   const appName = jupyterlab ? 'jupyter_labs' : 'base_os';
   const app = (await client.listImageApps()).find(
@@ -372,6 +414,53 @@ export async function buildImageRef(
     },
     sshRequired: app.is_ssh_required === true
   };
+}
+
+// A digest reference is checked in the repository and sent as the image the
+// registry lists, so the host and namespace always match this registry.
+async function resolveDigestImage(
+  client: TirRegistryClient,
+  registryId: number,
+  reference: string
+): Promise<string> {
+  const parsed = parseDigestReference(reference);
+  if (parsed === null) {
+    // buildImageRef only calls this for a value with "@sha256:".
+    return await resolveTaggedImage(client, registryId, reference);
+  }
+
+  const context = { client, location: '' };
+  const registry = await readRegistry(context, registryId);
+  const base = imageBase(registry);
+  if (
+    parsed.host !== undefined &&
+    `${parsed.host}/${parsed.namespace ?? ''}` !== base
+  ) {
+    throw new CliError(
+      `Registry image "${reference.trim()}" names a different registry.`,
+      {
+        code: 'USAGE',
+        exitCode: EXIT_CODES.usage,
+        suggestion: `Pass --registry-image without a host, or use this registry's ${base}/<repo>@sha256:<digest>.`
+      }
+    );
+  }
+
+  const repository = toRepositoryName(registry, parsed.repository);
+  const tags = await readTags(context, registry, repository);
+  const found = tags.find((row) => row.digest === parsed.digest);
+  if (found === undefined) {
+    throw new CliError(
+      `Digest ${parsed.digest} was not found in ${repository}.`,
+      {
+        code: 'TIR_NOT_FOUND',
+        exitCode: EXIT_CODES.general,
+        suggestion: `Run \`${formatTirCommand(`registry tag list ${registryId} --repository ${repository}`)}\`.`
+      }
+    );
+  }
+
+  return found.image;
 }
 
 async function resolveTaggedImage(
