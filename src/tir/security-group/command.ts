@@ -111,7 +111,10 @@ export function buildTirSecurityGroupCommand(runtime: CliRuntime): Command {
       )
       .option('--name <name>', 'New name.')
       .option('--description <text>', 'New description; "" clears it.')
-      .option('--rules-file <path>', `Replaces every rule. ${RULES_FILE_HELP}`)
+      .option(
+        '--rules-file <path>',
+        `Replaces every rule. ${RULES_FILE_HELP} The platform allows single hosts only; a rule for a whole subnet is not possible yet. Use one rule per address, or network_type: any.`
+      )
   ).action(
     async (
       securityGroupId: string,

@@ -534,6 +534,21 @@ describe('tir security-group create', () => {
 });
 
 describe('tir security-group update', () => {
+  it('names the single-host limit in update help', () => {
+    const program = createProgram(createTestRuntime());
+    const tir = program.commands.find((command) => command.name() === 'tir');
+    const group = tir?.commands.find(
+      (command) => command.name() === 'security-group'
+    );
+    const update = group?.commands.find(
+      (command) => command.name() === 'update'
+    );
+
+    expect(update?.helpInformation().replaceAll(/\s+/g, ' ')).toContain(
+      'The platform allows single hosts only; a rule for a whole subnet is not possible yet.'
+    );
+  });
+
   it('needs something to change', async () => {
     await expect(
       (await service(fakeClient())).update('41', {})
