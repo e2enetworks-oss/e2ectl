@@ -363,6 +363,7 @@ describe('toTirNotebookItem optional fields', () => {
           version_id: null
         },
         internet_blocked: false,
+        launch_flow: null,
         local_storage_gb: 0,
         location: null,
         name: 'bare',
@@ -376,13 +377,17 @@ describe('toTirNotebookItem optional fields', () => {
           spot: false,
           vcpu: null
         },
+        private_ip: null,
+        progress: null,
         public_ip: null,
+        recovery_mode: false,
         reserved_ips: [],
         ssh: { command: null, enabled: false, host: null, user: 'root' },
         ssh_keys: [],
         startup_scripts: [],
         status: 'ready',
         updated_at: null,
+        vpc: null,
         vpc_ips: []
       }
     );
