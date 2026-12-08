@@ -49,7 +49,7 @@ src/
     dbaas/ eos/ image/ load-balancer/ node/ project/ reserved-ip/
     security-group/ snapshot/ ssh-key/ ssl/ support-ticket/ volume/ vpc/
   tir/          `e2ectl tir ...`: api.ts, index.ts and one folder per product
-    account/ image/ plan/ project/
+    account/ alert/ image/ plan/ project/ token/
 docs/
   user-guides/
   maintainers/

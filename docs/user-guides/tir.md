@@ -186,5 +186,7 @@ one entry per platform set up.
 - [TIR registry](./tir-registry.md): private container images
 - [TIR access](./tir-access.md)
 - [TIR training clusters](./tir-training-cluster.md): GPU clusters with Slurm
+- [TIR alerts](./tir-alerts.md)
+- [TIR API tokens](./tir-token.md)
 - [Config](./config.md)
 - [Automation cookbook](./automation.md)
