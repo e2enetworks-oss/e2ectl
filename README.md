@@ -26,7 +26,9 @@ npm install -g @e2enetworks-oss/e2ectl@next
 
 ## Quickstart
 
-1. Create an API key and token in [E2E MyAccount > API & IAM](https://myaccount.e2enetworks.com/services/apiiam).
+1. Create an API key and token. For MyAccount, use [E2E MyAccount > API & IAM](https://myaccount.e2enetworks.com/services/apiiam).
+   For TIR, use the TIR console: open your project, then Platform Services > Personal Access Tokens.
+   Either key and token works for both `e2ectl myaccount` and `e2ectl tir`.
 2. Set up `e2ectl`. It asks for the key and token, then which platforms you use (TIR is
    recommended) and where each should run:
 
