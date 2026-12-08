@@ -119,6 +119,30 @@ e2ectl tir reserved-ip create
 e2ectl tir startup-script create --name setup-env --file setup.sh
 ```
 
+### See Who Has Access
+
+```bash
+e2ectl tir project member list
+```
+
+- `tir project member list` shows every member of the project, with their name, email and project
+  role. It uses the project in the saved TIR context; pass `--project-id` to look at another one.
+- Your own access is the row with your email: the `role` there is your project role.
+
+Each `tir project member list --json` item looks like this:
+
+```json
+{
+  "email": "asha@example.com",
+  "id": 7,
+  "name": "Asha",
+  "role": "ProjectLead"
+}
+```
+
+A project id you cannot use and a role that cannot read members both exit 1 with `TIR_FORBIDDEN`;
+the API does not tell them apart.
+
 ## Which Value Wins
 
 The same order as everywhere else in `e2ectl`: the flag, then the environment variable, then the
@@ -143,6 +167,9 @@ e2ectl --json tir project list --account-id <account-id>
 e2ectl --json tir configure --account-id <account-id> --project-id <project-id> --location Delhi
 e2ectl --json tir instance image list
 e2ectl --json tir instance plan list --image-version-id <version-id>
+e2ectl --json tir image list
+e2ectl --json tir plan list --image-version-id <version-id>
+e2ectl --json tir project member list
 ```
 
 `tir configure --json` returns:

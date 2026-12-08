@@ -11,6 +11,7 @@ import {
 } from '../../../helpers/runtime.js';
 
 interface Harness {
+  listMembers: TirProjectClient['listMembers'];
   listProjects: TirProjectClient['listProjects'];
   output: string;
   store: ConfigStore;
@@ -54,7 +55,34 @@ async function runTir(
       }
     ])
   );
-  const projectClient: TirProjectClient = { listProjects };
+  const listMembers = vi.fn(() =>
+    Promise.resolve([
+      {
+        id: 7,
+        project_id: 33,
+        role: 'ProjectLead',
+        team_member: {
+          iam_user: {
+            added_user: { email: 'asha@example.com', name: 'Asha' }
+          }
+        }
+      },
+      {
+        id: 8,
+        project_id: 33,
+        role: 'Member',
+        team_member: {
+          iam_user: {
+            added_user: { email: 'ravi@example.com', name: 'Ravi' }
+          }
+        }
+      }
+    ])
+  );
+  const projectClient: TirProjectClient = {
+    listMembers,
+    listProjects
+  };
   const program = createProgram(
     createTestRuntime({
       createTirAccountClient: () => accountClient,
@@ -66,7 +94,12 @@ async function runTir(
 
   await program.parseAsync(['node', 'e2ectl', ...args]);
 
-  return { listProjects, output: stdout.buffer, store };
+  return {
+    listMembers,
+    listProjects,
+    output: stdout.buffer,
+    store
+  };
 }
 
 async function captureError(
@@ -198,5 +231,47 @@ describe('tir configure', () => {
 
     expect(error.code).toBe('PROFILE_NOT_FOUND');
     expect(error.suggestion).toContain('e2ectl configure');
+  });
+});
+
+describe('tir project member list', () => {
+  it('lists the members of the saved project with their role', async () => {
+    const { listMembers, output } = await runTir(
+      ['tir', 'project', 'member', 'list'],
+      {
+        tir: { account_id: '11', location: 'Delhi', project_id: '33' }
+      }
+    );
+
+    expect(listMembers).toHaveBeenCalledWith('33');
+    expect(output).toContain('asha@example.com');
+    expect(output).toContain('ProjectLead');
+    expect(output).not.toContain('member get');
+  });
+
+  it('emits the list envelope for one project', async () => {
+    const { output } = await runTir(
+      ['--json', 'tir', 'project', 'member', 'list', '--project-id', '33'],
+      { tir: { account_id: '11', location: 'Delhi' } }
+    );
+
+    expect(JSON.parse(output)).toEqual({
+      action: 'member-list',
+      items: [
+        {
+          email: 'asha@example.com',
+          id: 7,
+          name: 'Asha',
+          role: 'ProjectLead'
+        },
+        {
+          email: 'ravi@example.com',
+          id: 8,
+          name: 'Ravi',
+          role: 'Member'
+        }
+      ],
+      project_id: 33
+    });
   });
 });

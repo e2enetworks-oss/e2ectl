@@ -82,3 +82,14 @@ describe('TIR API clients', () => {
     ]);
   });
 });
+
+describe('TIR project member client', () => {
+  it('lists the members of one project with the project context', async () => {
+    const { calls, transport } = createStubTransport([]);
+    await new TirProjectApiClient(transport).listMembers('33');
+
+    expect(calls).toEqual([
+      { method: 'GET', options: undefined, path: '/projects/33/members/' }
+    ]);
+  });
+});
