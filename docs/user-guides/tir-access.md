@@ -35,7 +35,8 @@ e2ectl tir ssh-key get <sshKeyId>
 - The file holds one public key. Make a key pair with `ssh-keygen`; `e2ectl` never makes or prints
   private keys. A private key, or any PEM block, is refused before anything is sent.
 - If the same key is already saved (the comment at the end does not count), `create` returns that
-  key with `"created": false` and adds nothing.
+  key with `"created": false` and adds nothing. The saved name is kept; a different `--name` gives a
+  warning (on stderr, and in `warnings` with `--json`).
 - `get` shows the instances, VMs and training clusters that use the key.
 - `delete` refuses a key that something still uses. Remove it from those resources first.
 
