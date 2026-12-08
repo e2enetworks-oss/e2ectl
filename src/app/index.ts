@@ -92,10 +92,15 @@ function prepareProgramForCli(program: Command, json: boolean): void {
   program.exitOverride();
 
   // A command group run on its own shows its help. Under --json that would
-  // put text on stdout and exit 0, so it is a usage error instead.
-  if (json && program.commands.length > 0) {
+  // put text on stdout and exit 0, so it is a usage error instead. Every
+  // group gets the action, so a group defined without one still shows its
+  // help instead of Commander's internal "(outputHelp)" error.
+  if (program.commands.length > 0) {
     program.action(() => {
-      throw subcommandRequiredError(program);
+      if (json) {
+        throw subcommandRequiredError(program);
+      }
+      program.outputHelp();
     });
   }
 
