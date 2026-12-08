@@ -186,7 +186,8 @@ e2ectl tir instance alert detach 4821 --alert-id 14
   and return `warnings: ["This restarts the instance."]`; a stopped instance does not ask on
   attach. Mount paths are absolute, default to `/mnt/sfs` and `/mnt/pfs`, and cannot repeat a path
   already used on the instance. `sfs attach` and `pfs attach` return `mounts`, a list of
-  `{id, path}`, even for one mount.
+  `{id, path}`, even for one mount. `instance get` does not list mounts; check them with
+  `instance dataset list <id>`, `instance sfs list <id>` and `instance pfs list <id>`.
 - `reserved-ip attach` needs an available IP from this project and location; `reserved-ip detach`
   needs an IP the instance already has. To keep the floating IP the instance has now, run
   `e2ectl tir reserved-ip reserve --instance-id 4821`.
