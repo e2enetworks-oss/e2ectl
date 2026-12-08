@@ -206,7 +206,7 @@ export class TirDatasetService {
     try {
       await client.deleteDataset(id);
     } catch (error: unknown) {
-      throw rewriteDatasetError(error, { id });
+      throw rewriteDatasetError(error, { id, operation: 'delete' });
     }
 
     return {
@@ -529,7 +529,7 @@ function usage(message: string, suggestion: string): CliError {
 // The dataset texts worth a clearer message or code.
 function rewriteDatasetError(
   error: unknown,
-  context: { id?: number; name?: string }
+  context: { id?: number; name?: string; operation?: 'delete' }
 ): unknown {
   if (!(error instanceof AppError)) {
     return error;
@@ -565,7 +565,22 @@ function rewriteDatasetError(
         })
     ],
     [
-      /creation failed|updation failed|deletion failed/i,
+      /deletion failed/i,
+      () =>
+        context.operation === 'delete'
+          ? rebuildError(error, {
+              code: 'TIR_DATASET_BUSY',
+              exitCode: EXIT_CODES.general,
+              message: `Dataset ${context.id ?? ''} could not be deleted yet`,
+              suggestion: `If an instance or VM that mounted it was deleted or detached moments ago, wait a few seconds and run the command again; \`${formatTirCommand(`dataset get ${context.id ?? ''}`)}\` shows \`mounted\`.`
+            })
+          : rebuildError(error, {
+              code: 'TIR_WRITE_UNCERTAIN',
+              suggestion: `Check \`${formatTirCommand('dataset list')}\` before running it again.`
+            })
+    ],
+    [
+      /creation failed|updation failed/i,
       () =>
         rebuildError(error, {
           code: 'TIR_WRITE_UNCERTAIN',

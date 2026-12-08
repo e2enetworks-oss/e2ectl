@@ -227,7 +227,7 @@ describe('tir registry', () => {
     });
 
     expect(await run(['tir', 'registry', 'credential', 'get', '12'])).toContain(
-      'Next: docker login registry.example.test -u robot$teamimages1+ci --password-stdin'
+      'Next: docker login registry.example.test -u robot$teamimages1+ci --password-stdin   (paste the password above)'
     );
   });
 

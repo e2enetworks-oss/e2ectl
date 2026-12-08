@@ -638,6 +638,28 @@ describe('tir dataset update, delete and credential get', () => {
     });
   });
 
+  it('reports a delete that is still settling as busy, exit 1', async () => {
+    const mocks = datasetMocks();
+    mocks.deleteDataset.mockRejectedValueOnce(
+      new AppError('TIR API request failed: deletion failed', {
+        apiErrors: 'deletion failed',
+        code: 'API_REQUEST_FAILED',
+        httpStatus: 412
+      })
+    );
+
+    await expect(
+      run(['tir', 'dataset', 'delete', '31', '--force'], mocks)
+    ).rejects.toMatchObject({
+      code: 'TIR_DATASET_BUSY',
+      exitCode: 1,
+      message: 'Dataset 31 could not be deleted yet',
+      suggestion: expect.stringContaining(
+        '`e2ectl tir dataset get 31` shows `mounted`'
+      ) as unknown
+    });
+  });
+
   it('prints the upload key only from credential get', async () => {
     const { stdout } = await run([
       '--json',

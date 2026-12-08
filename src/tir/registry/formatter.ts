@@ -53,7 +53,7 @@ function renderCredential(result: TirRegistryCredentialCommandResult): string {
     `Username: ${username}`,
     `Password: ${password}`,
     '',
-    `Next: docker login ${host} -u ${username} --password-stdin`,
+    `Next: docker login ${host} -u ${username} --password-stdin   (paste the password above)`,
     ''
   ].join('\n');
 }
