@@ -26,6 +26,10 @@ e2ectl tir project list --account-id <account-id>
 e2ectl tir configure --account-id <account-id> --project-id <project-id> --location Chennai
 ```
 
+No saved profile yet (key and token only in `E2E_API_KEY`/`E2E_AUTH_TOKEN`)? Run
+`e2ectl configure --tir-account-id <account-id> --tir-project-id <project-id> --tir-location Chennai`
+instead; it saves the profile and the TIR context in one go.
+
 - `tir account list` shows every account your key can work in: your own and any you were invited
   to, with your role and whether TIR is turned on.
 - `tir project list` shows the projects in one account.
@@ -119,10 +123,15 @@ e2ectl --json tir plan list --image-version-id <version-id>
 }
 ```
 
+`e2ectl configure --tir-... --json` returns
+`{"action":"configure","profile":"work","platforms":[{"platform":"tir", ...the same keys...}]}`,
+one entry per platform set up.
+
 ## Errors And What To Do
 
 | Message                                                          | What to do                                                                                                    |
 | ---------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| `There is no saved profile to keep this setting in.`             | Run `e2ectl configure --tir-account-id <account-id> --tir-project-id <project-id> --tir-location Chennai`.    |
 | `No TIR account chosen.`                                         | Run `e2ectl tir account list`, then pass `--account-id` or run `tir configure`.                               |
 | `No TIR project and location chosen.`                            | Run `e2ectl tir project list`, then `e2ectl tir configure`.                                                   |
 | `No TIR <values> given.`                                         | Add every flag the message names, or run the command in a terminal.                                           |
