@@ -101,7 +101,8 @@ e2ectl tir pfs delete <pfs-id>
 
 Each delete asks first; pass `--force` in scripts. Deleting an object storage dataset deletes its
 bucket and every object in it. Deleting a disk, SFS or PFS deletes its data. Storage that is still
-mounted cannot be deleted: the error names what mounts it. Names of deleted datasets cannot be
+mounted cannot be deleted: the error names what mounts it. Right after an instance that mounted it
+is deleted, the first delete can fail; retry after a few seconds. Names of deleted datasets cannot be
 reused in the same project.
 
 ## Waiting
@@ -155,6 +156,7 @@ return `{"action": "delete", "<noun>_id": ..., "cancelled": ..., "waited": false
 | `TIR_DATASET_NAME_TAKEN`                                 | Choose another `--name`. Bucket names are shared by everyone.                                                              |
 | `TIR_SFS_NAME_TAKEN`, `TIR_PFS_NAME_TAKEN`               | Choose another `--name`.                                                                                                   |
 | `TIR_DATASET_IN_USE`, `TIR_SFS_IN_USE`, `TIR_PFS_IN_USE` | Detach or unmount it from what the message names, then delete.                                                             |
+| `TIR_DATASET_BUSY`                                       | An instance or VM that mounted it was deleted or detached moments ago; wait a few seconds and retry.                       |
 | `TIR_PFS_PENDING`                                        | The PFS is still being created; wait, then delete.                                                                         |
 | `TIR_PFS_NOT_READY`                                      | Resize when the PFS status is `ok`.                                                                                        |
 | `TIR_PFS_RESIZE_NOT_APPLIED`                             | The PFS kept its old size. Contact support.                                                                                |
