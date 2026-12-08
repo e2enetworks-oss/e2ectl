@@ -28,16 +28,19 @@ e2ectl tir vm plan list --image-version-id <version-id>
 ```
 
 - `vm image list` shows one row per VM image version, with whether it runs on CPU and GPU
-  plans. The version id is what `--image-version-id` takes.
+  plans. The version id is what `--image-version-id` takes. `--json` items have the same
+  shape as `tir instance image list`.
 - `vm plan list` shows the VM plans with the hourly plan id and price and whether there is
   capacity now (`available`). Committed plan ids and prices are in `--json` under `committed`.
+- Plan ids are per product and location: take them from this product's `plan list`, never
+  from another product's.
 - `vm create` accepts pre-built VM images only. Container images and container plans are
   refused before anything is launched.
 
 ## Create A VM
 
 ```bash
-e2ectl tir vm create --name web-1 --image-version-id 98 --plan-id 1565 \
+e2ectl tir vm create --name web-1 --image-version-id 98 --plan-id <plan-id> \
   --ssh-key-id 701 --wait
 ```
 
@@ -67,7 +70,8 @@ start if it is waiting for capacity. Check it with `e2ectl tir vm get <id>`.
 
 `e2ectl tir vm get <id>` shows the SSH command, such as `ssh root@203.0.113.24`, once the VM
 is running. It also shows the private IP on the project network. Permission denied means the
-key you connect with is not one of the keys on the VM.
+key you connect with is not one of the keys on the VM. `ready` means the VM booted; sshd can
+take a few more seconds, so retry with `-o ConnectTimeout=`.
 
 ## Start, Stop, Restart, Relaunch
 
@@ -228,7 +232,11 @@ A VM item is the shared notebook item. The keys that matter to scripts are `id`,
 
 `status` values are the platform's words in lower case with underscores, such as `ready`,
 `waiting`, `queuing`, `terminating` and `error`. Deleting is shown as `progress.stage`
-`deleting`, never by changing `status`. A batch that launches nothing exits 1 with
+`deleting`, never by changing `status`. Wait on `status` (`ready`, `stopped`), never on
+`progress.percent`; `progress` describes the last launch or stop stage and may lag.
+`terminating` is the platform's word for a stop in progress, not a delete (`progress.stage`
+says `deleting`). `waited` is `true` only when the command ran with `--wait`. `delete` returns
+the id only; confirm with `list` or `get`. A batch that launches nothing exits 1 with
 `TIR_VM_PARTIAL_CREATE` and `done_ids:[]`; a batch that launches some exits 1 with the ids
 that were created in `done_ids`. `cancelled` is `false` in JSON because JSON never prompts; a
 command that needs confirmation exits 2 and asks for `--force`.
