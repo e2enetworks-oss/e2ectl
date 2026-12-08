@@ -904,6 +904,7 @@ export class TirVmService {
     timeoutMs: number
   ): Promise<void> {
     const { id } = context.ref;
+    this.runtime.stderr.write(`VM ${id}: deleting\n`);
     const deadline = Date.now() + timeoutMs;
     let failedReads = 0;
     for (;;) {
