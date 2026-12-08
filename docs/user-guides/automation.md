@@ -66,7 +66,7 @@ the `E2E_PROFILE` profile's key and token (see [Which value wins](./config.md#wh
 | 1    | E2E refused the request (for example a bad id), or a change may have run                     | No, check  |
 | 2    | Usage: a missing or wrong flag or argument                                                   | No, fix it |
 | 3    | The key or token was refused or not given (no profile and no `E2E_API_KEY`/`E2E_AUTH_TOKEN`) | No         |
-| 4    | Config: credentials found but no account, project or location chosen                         | No, set up |
+| 4    | Config: the named or default profile is missing, or no account, project or location chosen   | No, set up |
 | 5    | Network: a list or get call timed out, was rate limited or failed                            | Yes        |
 
 Only reads exit 5. A create, update or delete that times out or hits a server error may still have
