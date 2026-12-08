@@ -377,6 +377,26 @@ describe('tir vm lifecycle extras', () => {
     expect(harness.notebooks.deleteNotebook).toHaveBeenCalledWith(4102, false);
   });
 
+  it('narrates the delete on stderr while it waits', async () => {
+    const harness = await createHarness({
+      notebooks: {
+        getNotebook: vi
+          .fn()
+          .mockResolvedValueOnce(VM)
+          .mockRejectedValue(apiError('gone', 404))
+      }
+    });
+    await harness.run([
+      'delete',
+      '4102',
+      '--force',
+      '--wait',
+      '--wait-timeout',
+      '2s'
+    ]);
+    expect(harness.stderr.buffer).toContain('VM 4102: deleting');
+  });
+
   it('handles an already-deleting VM with and without a wait', async () => {
     const noWait = await createHarness({
       notebooks: {
