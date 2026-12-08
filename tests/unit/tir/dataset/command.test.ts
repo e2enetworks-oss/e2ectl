@@ -653,7 +653,7 @@ describe('tir dataset update, delete and credential get', () => {
     ).rejects.toMatchObject({
       code: 'TIR_DATASET_BUSY',
       exitCode: 1,
-      message: 'Dataset 31 could not be deleted yet',
+      message: 'Dataset 31 could not be deleted yet.',
       suggestion: expect.stringContaining(
         '`e2ectl tir dataset get 31` shows `mounted`'
       ) as unknown
