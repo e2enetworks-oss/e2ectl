@@ -167,8 +167,6 @@ e2ectl --json tir project list --account-id <account-id>
 e2ectl --json tir configure --account-id <account-id> --project-id <project-id> --location Delhi
 e2ectl --json tir instance image list
 e2ectl --json tir instance plan list --image-version-id <version-id>
-e2ectl --json tir image list
-e2ectl --json tir plan list --image-version-id <version-id>
 e2ectl --json tir project member list
 ```
 

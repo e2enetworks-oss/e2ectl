@@ -4,7 +4,7 @@
 
 `e2ectl` is the command-line interface for [E2E Networks](https://www.e2enetworks.com/): MyAccount and the TIR AI platform, from the terminal.
 
-MyAccount commands (`e2ectl myaccount ...`) manage compute nodes, databases, load balancers, networking, block and object storage, and access. TIR commands (`e2ectl tir ...`) work in your TIR accounts and projects: instances, virtual machines, VPCs, Slurm training clusters, storage (datasets, SFS, PFS), container registries, alerts and API tokens. Both use reusable profiles, a saved default context per platform, and deterministic `--json` output for automation.
+MyAccount commands (`e2ectl myaccount ...`) manage compute nodes, databases, load balancers, networking, block and object storage, and access. TIR commands (`e2ectl tir ...`) work in your TIR accounts and projects: instances, virtual machines, VPCs, Kubernetes clusters, Slurm training clusters, storage (datasets, SFS, PFS), container registries, alerts and API tokens. Both use reusable profiles, a saved default context per platform, and deterministic `--json` output for automation.
 
 ## Upgrading From 0.7
 
@@ -12,6 +12,11 @@ MyAccount commands (`e2ectl myaccount ...`) manage compute nodes, databases, loa
   `tir instance plan list`; their `--json` `action` is `image-list` and `plan-list`. Each TIR
   compute product lists its own images and plans. Typing the old form names the new command.
 - `tir instance image list` rows gain `cpu` and `gpu`.
+- MyAccount: `lb get --json` no longer returns the raw API `context`; read
+  `.item.backend_groups` and `.item.vpcs`. Every documented key is always present (`null` when
+  the API leaves it out), and the SSL passphrase is never printed.
+- MyAccount: `ssh-key create` refuses a private key (or a PEM block) before anything is sent:
+  exit 2 with `PRIVATE_KEY_REJECTED`. Pass the `.pub` file.
 
 ## Upgrading From 0.6
 
