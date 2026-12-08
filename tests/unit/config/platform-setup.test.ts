@@ -347,6 +347,17 @@ describe('configurePlatform', () => {
     expect(error.code).toBe('PROFILE_NOT_FOUND');
   });
 
+  it('keeps the missing profile in the configure hint', async () => {
+    const error = await capture(
+      setup(steps(true), ALL_FLAGS, { profile: 'prod' })
+    );
+
+    expect(error.message).toBe('Profile "prod" was not found.');
+    expect(error.suggestion).toBe(
+      'Run `e2ectl configure --tir-account-id <id> --tir-project-id <id> --tir-location <location> --profile prod` to save the key and token (from E2E_API_KEY and E2E_AUTH_TOKEN) and this context in one profile.'
+    );
+  });
+
   it('says which e2ectl configure command saves the profile and context', async () => {
     const store = new ConfigStore({
       configPath: createTestConfigPath('no-profile')

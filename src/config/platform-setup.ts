@@ -245,19 +245,24 @@ async function findSetupProfile(
     {
       code: 'PROFILE_NOT_FOUND',
       exitCode: EXIT_CODES.config,
-      suggestion: configureSuggestion(platform)
+      suggestion: configureSuggestion(platform, alias)
     }
   );
 }
 
 // The one command that saves the key and token and this TIR or MyAccount
 // context: e2ectl configure always spells the flags with the platform name.
-function configureSuggestion(platform: SetupPlatform): string {
+// A profile named with --profile is kept as the one to save into.
+function configureSuggestion(
+  platform: SetupPlatform,
+  alias: string | undefined
+): string {
   const prefix = `${platform}-`;
   const flags = [
     ...(platform === 'tir' ? [`--${prefix}account-id <id>`] : []),
     `--${prefix}project-id <id>`,
-    `--${prefix}location <location>`
+    `--${prefix}location <location>`,
+    ...(alias === undefined ? [] : [`--profile ${alias}`])
   ];
 
   return `Run \`e2ectl configure ${flags.join(' ')}\` to save the key and token (from E2E_API_KEY and E2E_AUTH_TOKEN) and this context in one profile.`;

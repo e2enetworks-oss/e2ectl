@@ -300,6 +300,7 @@ describe('platform configure without a saved profile', () => {
 
       expect(result.exitCode).toBe(4);
       expect(result.stderr).toContain('Error: Profile "nope" was not found.');
+      expect(result.stderr).toContain('--profile nope');
     });
   });
 });
