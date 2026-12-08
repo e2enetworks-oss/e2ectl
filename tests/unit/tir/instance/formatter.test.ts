@@ -220,7 +220,8 @@ describe('renderTirInstanceResult', () => {
     expect(output).toContain('1m 30s');
     expect(output).toContain('21.5 °C');
     expect(output).toContain('100 W');
-    expect(output).toContain('-');
+    // A metric with no value is left out of the table.
+    expect(output).not.toContain('missing');
   });
 
   it('renders saved images, their create reply, restore and delete', () => {
