@@ -11,11 +11,11 @@ import type {
 } from '../notebook/index.js';
 import type { TirPlanItem } from '../plan/index.js';
 
-export type TirInstanceContextOptions = TirContextOptions;
+export type TirContainerContextOptions = TirContextOptions;
 
-// What the instance commands use of the runtime: the runtime itself, so
+// What the container commands use of the runtime: the runtime itself, so
 // isInteractive is read when a command runs.
-export type TirInstanceRuntime = Pick<
+export type TirContainerRuntime = Pick<
   CliRuntime,
   | 'confirm'
   | 'createTirAlertClient'
@@ -37,7 +37,7 @@ export type TirInstanceRuntime = Pick<
 };
 
 // running: create, start, upgrade, a stopped convert. restarted: restart,
-// and an image change or restore on a running instance. stopped: stop.
+// and an image change or restore on a running container. stopped: stop.
 export type InstanceGoal = 'restarted' | 'running' | 'stopped';
 
 export interface InstanceContext {
@@ -46,31 +46,31 @@ export interface InstanceContext {
   ref: TirComputeRef;
 }
 
-// One write on one instance, after the guard read.
+// One write on one container, after the guard read.
 export interface InstanceTask extends InstanceContext {
   confirm(force: boolean | undefined, question: string): Promise<boolean>;
   raw: TirNotebookApiItem;
-  runtime: TirInstanceRuntime;
+  runtime: TirContainerRuntime;
   timeoutMs: number | undefined;
   wait(goal: InstanceGoal): Promise<TirNotebookItem>;
 }
 
-export interface TirInstanceWaitOptions {
+export interface TirContainerWaitOptions {
   wait?: boolean;
   waitTimeout: string;
 }
 
-export interface TirInstanceForceOptions {
+export interface TirContainerForceOptions {
   force?: boolean;
 }
 
-export interface TirInstancePlanListOptions extends TirContextOptions {
+export interface TirContainerPlanListOptions extends TirContextOptions {
   imageVersionId?: string;
 }
 
 // Exactly one image source: a pre-built version, a private registry image,
 // or a public image.
-export interface TirInstanceImageOptions {
+export interface TirContainerImageOptions {
   imageVersionId?: string;
   jupyterlab?: boolean;
   publicImage?: string;
@@ -78,19 +78,19 @@ export interface TirInstanceImageOptions {
   registryImage?: string;
 }
 
-export interface TirInstanceBillingOptions {
+export interface TirContainerBillingOptions {
   billingType?: 'committed' | 'hourly';
   committedPlanId?: string;
   postCommitBehavior?: TirPostCommitBehavior;
 }
 
-export interface TirInstanceCreateOptions
+export interface TirContainerCreateOptions
   extends
     TirContextOptions,
-    TirInstanceImageOptions,
-    TirInstanceBillingOptions,
-    TirInstanceForceOptions,
-    TirInstanceWaitOptions {
+    TirContainerImageOptions,
+    TirContainerBillingOptions,
+    TirContainerForceOptions,
+    TirContainerWaitOptions {
   addOn?: string[];
   datasetId?: string[];
   disk?: string;
@@ -106,241 +106,247 @@ export interface TirInstanceCreateOptions
   startupScriptId?: string[];
 }
 
-export interface TirInstanceUpdateOptions
+export interface TirContainerUpdateOptions
   extends
     TirContextOptions,
-    TirInstanceImageOptions,
-    TirInstanceBillingOptions,
-    TirInstanceForceOptions,
-    TirInstanceWaitOptions {
+    TirContainerImageOptions,
+    TirContainerBillingOptions,
+    TirContainerForceOptions,
+    TirContainerWaitOptions {
   addOn?: string[];
   name?: string;
 }
 
-export interface TirInstanceUpgradeOptions
+export interface TirContainerUpgradeOptions
   extends
     TirContextOptions,
-    TirInstanceBillingOptions,
-    TirInstanceForceOptions,
-    TirInstanceWaitOptions {
+    TirContainerBillingOptions,
+    TirContainerForceOptions,
+    TirContainerWaitOptions {
   planId: string;
 }
 
-export interface TirInstanceResizeOptions extends TirContextOptions {
+export interface TirContainerResizeOptions extends TirContextOptions {
   disk: string;
 }
 
-export interface TirInstanceStateOptions
-  extends TirContextOptions, TirInstanceForceOptions, TirInstanceWaitOptions {}
+export interface TirContainerStateOptions
+  extends
+    TirContextOptions,
+    TirContainerForceOptions,
+    TirContainerWaitOptions {}
 
-export interface TirInstanceDeleteOptions
-  extends TirContextOptions, TirInstanceForceOptions {
+export interface TirContainerDeleteOptions
+  extends TirContextOptions, TirContainerForceOptions {
   reservePublicIp?: boolean;
 }
 
-export interface TirInstanceLogOptions extends TirContextOptions {
+export interface TirContainerLogOptions extends TirContextOptions {
   lines?: string;
   seconds?: string;
 }
 
-export interface TirInstanceMetricOptions extends TirContextOptions {
+export interface TirContainerMetricOptions extends TirContextOptions {
   interval?: string;
 }
 
 export interface TirSavedImageCreateOptions
-  extends TirContextOptions, TirInstanceWaitOptions {
+  extends TirContextOptions, TirContainerWaitOptions {
   name: string;
   registryId: string;
   tag?: string;
 }
 
 export interface TirSavedImageRestoreOptions
-  extends TirContextOptions, TirInstanceForceOptions, TirInstanceWaitOptions {}
+  extends
+    TirContextOptions,
+    TirContainerForceOptions,
+    TirContainerWaitOptions {}
 
-export type TirSavedImageDeleteOptions = TirInstanceStateOptions;
+export type TirSavedImageDeleteOptions = TirContainerStateOptions;
 
-export interface TirInstanceSshKeyOptions
-  extends TirContextOptions, TirInstanceForceOptions {
+export interface TirContainerSshKeyOptions
+  extends TirContextOptions, TirContainerForceOptions {
   all?: boolean;
   sshKeyId?: string[];
 }
 
-export interface TirInstanceSecurityGroupIdsOptions
-  extends TirContextOptions, TirInstanceForceOptions {
+export interface TirContainerSecurityGroupIdsOptions
+  extends TirContextOptions, TirContainerForceOptions {
   securityGroupId?: string[];
 }
 
-export interface TirInstanceReservedIpIdsOptions
-  extends TirContextOptions, TirInstanceForceOptions {
+export interface TirContainerReservedIpIdsOptions
+  extends TirContextOptions, TirContainerForceOptions {
   reservedIpId?: string;
 }
 
-export type TirInstancePublicIpDetachOptions = TirInstanceForceOptions &
+export type TirContainerPublicIpDetachOptions = TirContainerForceOptions &
   TirContextOptions;
 
-export interface TirInstanceDatasetIdsOptions
-  extends TirContextOptions, TirInstanceForceOptions {
+export interface TirContainerDatasetIdsOptions
+  extends TirContextOptions, TirContainerForceOptions {
   datasetId?: string[];
 }
 
-export interface TirInstanceSfsIdsOptions
-  extends TirContextOptions, TirInstanceForceOptions {
+export interface TirContainerSfsIdsOptions
+  extends TirContextOptions, TirContainerForceOptions {
   sfsId?: string[];
 }
 
-export interface TirInstancePfsIdsOptions
-  extends TirContextOptions, TirInstanceForceOptions {
+export interface TirContainerPfsIdsOptions
+  extends TirContextOptions, TirContainerForceOptions {
   pfsId?: string[];
   pfsReadOnly?: boolean;
 }
 
-export interface TirInstanceStartupScriptIdsOptions
-  extends TirContextOptions, TirInstanceForceOptions {
+export interface TirContainerStartupScriptIdsOptions
+  extends TirContextOptions, TirContainerForceOptions {
   startupScriptId?: string[];
 }
 
-export interface TirInstanceAlertIdsOptions
-  extends TirContextOptions, TirInstanceForceOptions {
+export interface TirContainerAlertIdsOptions
+  extends TirContextOptions, TirContainerForceOptions {
   alertId?: string[];
 }
 
 // One attach/detach command's ids under the side's own key, plus the ids
 // that already went through when a later call failed.
-interface TirInstanceAttachBase {
+interface TirContainerAttachBase {
   cancelled?: boolean;
   done_ids: number[];
-  instance_id: number;
+  container_id: number;
   warnings?: string[];
 }
 
-export interface TirInstanceSshKeyAttachResult extends TirInstanceAttachBase {
+export interface TirContainerSshKeyAttachResult extends TirContainerAttachBase {
   action: 'ssh-key-attach' | 'ssh-key-detach';
   ssh_key_ids: number[];
 }
 
-export interface TirInstanceSecurityGroupAttachResult extends TirInstanceAttachBase {
+export interface TirContainerSecurityGroupAttachResult extends TirContainerAttachBase {
   action: 'security-group-attach' | 'security-group-detach';
   security_group_ids: number[];
 }
 
-export interface TirInstanceReservedIpAttachResult extends TirInstanceAttachBase {
+export interface TirContainerReservedIpAttachResult extends TirContainerAttachBase {
   action: 'reserved-ip-attach' | 'reserved-ip-detach';
   reserved_ip_ids: number[];
 }
 
-export interface TirInstanceDatasetAttachResult extends TirInstanceAttachBase {
+export interface TirContainerDatasetAttachResult extends TirContainerAttachBase {
   action: 'dataset-attach' | 'dataset-detach';
   dataset_ids: number[];
 }
 
-export interface TirInstanceSfsAttachResult extends TirInstanceAttachBase {
+export interface TirContainerSfsAttachResult extends TirContainerAttachBase {
   action: 'sfs-attach' | 'sfs-detach';
   mounts?: { id: number; path: string }[];
   sfs_ids: number[];
 }
 
-export interface TirInstancePfsAttachResult extends TirInstanceAttachBase {
+export interface TirContainerPfsAttachResult extends TirContainerAttachBase {
   action: 'pfs-attach' | 'pfs-detach';
   mounts?: { id: number; path: string }[];
   pfs_ids: number[];
   read_only?: boolean;
 }
 
-export interface TirInstanceStartupScriptAttachResult extends TirInstanceAttachBase {
+export interface TirContainerStartupScriptAttachResult extends TirContainerAttachBase {
   action: 'startup-script-attach' | 'startup-script-detach';
   startup_script_ids: number[];
 }
 
-export interface TirInstanceAlertAttachResult extends TirInstanceAttachBase {
+export interface TirContainerAlertAttachResult extends TirContainerAttachBase {
   action: 'alert-attach' | 'alert-detach';
   alert_ids: number[];
 }
 
-export interface TirInstancePublicIpDetachResult {
+export interface TirContainerPublicIpDetachResult {
   action: 'public-ip-detach';
   cancelled: boolean;
-  instance_id: number;
+  container_id: number;
 }
 
-export interface TirInstanceSecurityGroupItem {
+export interface TirContainerSecurityGroupItem {
   id: number;
   name: string;
 }
 
-export interface TirInstanceSecurityGroupListResult {
+export interface TirContainerSecurityGroupListResult {
   action: 'security-group-list';
-  instance_id: number;
-  items: TirInstanceSecurityGroupItem[];
+  container_id: number;
+  items: TirContainerSecurityGroupItem[];
 }
 
-export interface TirInstanceDatasetItem {
+export interface TirContainerDatasetItem {
   id: number;
   mount_path: string;
   name: string;
 }
 
-export interface TirInstanceDatasetListResult {
+export interface TirContainerDatasetListResult {
   action: 'dataset-list';
-  instance_id: number;
-  items: TirInstanceDatasetItem[];
+  container_id: number;
+  items: TirContainerDatasetItem[];
 }
 
-export interface TirInstanceSfsItem {
+export interface TirContainerSfsItem {
   id: number;
   mount_path: string | null;
   name: string;
 }
 
-export interface TirInstanceSfsListResult {
+export interface TirContainerSfsListResult {
   action: 'sfs-list';
-  instance_id: number;
-  items: TirInstanceSfsItem[];
+  container_id: number;
+  items: TirContainerSfsItem[];
 }
 
-export interface TirInstancePfsItem {
+export interface TirContainerPfsItem {
   id: number;
   mount_path: string | null;
   name: string;
   read_only: boolean;
 }
 
-export interface TirInstancePfsListResult {
+export interface TirContainerPfsListResult {
   action: 'pfs-list';
-  instance_id: number;
-  items: TirInstancePfsItem[];
+  container_id: number;
+  items: TirContainerPfsItem[];
 }
 
-export interface TirInstanceAlertItem {
+export interface TirContainerAlertItem {
   alert_id: number;
   attachment_id: number;
   name: string;
 }
 
-export interface TirInstanceAlertListResult {
+export interface TirContainerAlertListResult {
   action: 'alert-list';
-  instance_id: number;
-  items: TirInstanceAlertItem[];
+  container_id: number;
+  items: TirContainerAlertItem[];
 }
 
-export type TirInstanceAttachResult =
-  | TirInstanceAlertAttachResult
-  | TirInstanceDatasetAttachResult
-  | TirInstancePfsAttachResult
-  | TirInstancePublicIpDetachResult
-  | TirInstanceReservedIpAttachResult
-  | TirInstanceSecurityGroupAttachResult
-  | TirInstanceSfsAttachResult
-  | TirInstanceSshKeyAttachResult
-  | TirInstanceStartupScriptAttachResult;
+export type TirContainerAttachResult =
+  | TirContainerAlertAttachResult
+  | TirContainerDatasetAttachResult
+  | TirContainerPfsAttachResult
+  | TirContainerPublicIpDetachResult
+  | TirContainerReservedIpAttachResult
+  | TirContainerSecurityGroupAttachResult
+  | TirContainerSfsAttachResult
+  | TirContainerSshKeyAttachResult
+  | TirContainerStartupScriptAttachResult;
 
-export type TirInstanceAttachListResult =
-  | TirInstanceAlertListResult
-  | TirInstanceDatasetListResult
-  | TirInstancePfsListResult
-  | TirInstanceSecurityGroupListResult
-  | TirInstanceSfsListResult;
+export type TirContainerAttachListResult =
+  | TirContainerAlertListResult
+  | TirContainerDatasetListResult
+  | TirContainerPfsListResult
+  | TirContainerSecurityGroupListResult
+  | TirContainerSfsListResult;
 
-export interface TirInstanceBilling {
+export interface TirContainerBilling {
   billing_type: 'committed';
   committed_plan_id: number;
   post_commit_behavior: TirPostCommitBehavior;
@@ -358,36 +364,36 @@ export interface TirSavedImageItem {
   tag: string | null;
 }
 
-export interface TirInstanceMetric {
+export interface TirContainerMetric {
   name: string;
   unit: string;
   value: number | null;
 }
 
-export interface TirInstanceImageListCommandResult {
+export interface TirContainerImageListCommandResult {
   action: 'image-list';
   items: TirImageItem[];
 }
 
-export interface TirInstancePlanListCommandResult {
+export interface TirContainerPlanListCommandResult {
   action: 'plan-list';
   image_version_id: number | null;
   items: TirPlanItem[];
 }
 
-export interface TirInstanceListCommandResult {
+export interface TirContainerListCommandResult {
   action: 'list';
   items: TirNotebookItem[];
 }
 
-export interface TirInstanceGetCommandResult {
+export interface TirContainerGetCommandResult {
   action: 'get';
   item: TirNotebookItem;
 }
 
-export interface TirInstanceCreateCommandResult {
+export interface TirContainerCreateCommandResult {
   action: 'create';
-  billing?: TirInstanceBilling;
+  billing?: TirContainerBilling;
   cancelled: boolean;
   items: TirNotebookItem[];
   security_group_id?: number;
@@ -395,40 +401,40 @@ export interface TirInstanceCreateCommandResult {
   warnings?: string[];
 }
 
-export type TirInstanceUpdateChange =
+export type TirContainerUpdateChange =
   'add_ons' | 'billing' | 'image' | 'name' | 'post_commit_behavior';
 
 // start, stop, restart, update, upgrade and resize.
-export interface TirInstanceStateCommandResult {
+export interface TirContainerStateCommandResult {
   action: 'resize' | 'restart' | 'start' | 'stop' | 'update' | 'upgrade';
-  billing?: TirInstanceBilling;
+  billing?: TirContainerBilling;
   cancelled?: boolean;
-  change?: TirInstanceUpdateChange;
+  change?: TirContainerUpdateChange;
   changed: boolean;
   disk_size_gb?: number;
-  instance_id: number;
+  container_id: number;
   item: TirNotebookItem;
   waited: boolean;
   warnings?: string[];
 }
 
-export interface TirInstanceDeleteCommandResult {
+export interface TirContainerDeleteCommandResult {
   action: 'delete';
   cancelled: boolean;
-  instance_id: number;
+  container_id: number;
   reserved_public_ip: string | null;
   waited: false;
 }
 
-export interface TirInstanceLogListCommandResult {
+export interface TirContainerLogListCommandResult {
   action: 'log-list';
-  instance_id: number;
+  container_id: number;
   items: { line: string }[];
 }
 
-export interface TirInstanceEventListCommandResult {
+export interface TirContainerEventListCommandResult {
   action: 'event-list';
-  instance_id: number;
+  container_id: number;
   items: {
     age: string | null;
     message: string | null;
@@ -437,22 +443,22 @@ export interface TirInstanceEventListCommandResult {
   }[];
 }
 
-export interface TirInstanceMetricListCommandResult {
+export interface TirContainerMetricListCommandResult {
   action: 'metric-list';
-  instance_id: number;
+  container_id: number;
   interval: string | null;
-  items: TirInstanceMetric[];
+  items: TirContainerMetric[];
 }
 
 export interface TirSavedImageListCommandResult {
   action: 'saved-image-list';
-  instance_id: number;
+  container_id: number;
   items: TirSavedImageItem[];
 }
 
 export interface TirSavedImageCreateCommandResult {
   action: 'saved-image-create';
-  instance_id: number;
+  container_id: number;
   items: TirSavedImageItem[];
   waited: boolean;
 }
@@ -461,7 +467,7 @@ export interface TirSavedImageRestoreCommandResult {
   action: 'saved-image-restore';
   cancelled: boolean;
   changed: boolean;
-  instance_id: number;
+  container_id: number;
   item: TirNotebookItem | null;
   saved_image_id: number;
   waited: boolean;
@@ -471,24 +477,24 @@ export interface TirSavedImageRestoreCommandResult {
 export interface TirSavedImageDeleteCommandResult {
   action: 'saved-image-delete';
   cancelled: boolean;
-  instance_id: number;
+  container_id: number;
   saved_image_id: number;
   waited: false;
 }
 
-export type TirInstanceCommandResult =
-  | TirInstanceAttachListResult
-  | TirInstanceAttachResult
-  | TirInstanceCreateCommandResult
-  | TirInstanceDeleteCommandResult
-  | TirInstanceEventListCommandResult
-  | TirInstanceGetCommandResult
-  | TirInstanceImageListCommandResult
-  | TirInstanceListCommandResult
-  | TirInstanceLogListCommandResult
-  | TirInstanceMetricListCommandResult
-  | TirInstancePlanListCommandResult
-  | TirInstanceStateCommandResult
+export type TirContainerCommandResult =
+  | TirContainerAttachListResult
+  | TirContainerAttachResult
+  | TirContainerCreateCommandResult
+  | TirContainerDeleteCommandResult
+  | TirContainerEventListCommandResult
+  | TirContainerGetCommandResult
+  | TirContainerImageListCommandResult
+  | TirContainerListCommandResult
+  | TirContainerLogListCommandResult
+  | TirContainerMetricListCommandResult
+  | TirContainerPlanListCommandResult
+  | TirContainerStateCommandResult
   | TirSavedImageCreateCommandResult
   | TirSavedImageDeleteCommandResult
   | TirSavedImageListCommandResult

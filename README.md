@@ -4,7 +4,7 @@
 
 `e2ectl` is the command-line interface for [E2E Networks](https://www.e2enetworks.com/): the TIR AI platform and MyAccount, from the terminal.
 
-TIR commands (`e2ectl tir ...`) work in your TIR accounts and projects: instances, virtual machines, VPCs, Kubernetes clusters, Slurm training clusters, storage (datasets, SFS, PFS), container registries, alerts and API tokens. MyAccount commands (`e2ectl myaccount ...`) manage compute nodes, databases, load balancers, networking, block and object storage, and access. Both use reusable profiles, a saved default context per platform, and deterministic `--json` output for automation.
+TIR commands (`e2ectl tir ...`) work in your TIR accounts and projects: containers, virtual machines, VPCs, Kubernetes clusters, Slurm training clusters, storage (datasets, SFS, PFS), container registries, alerts and API tokens. MyAccount commands (`e2ectl myaccount ...`) manage compute nodes, databases, load balancers, networking, block and object storage, and access. Both use reusable profiles, a saved default context per platform, and deterministic `--json` output for automation.
 
 ## Requirements
 
@@ -23,6 +23,20 @@ For prerelease builds:
 ```bash
 npm install -g @e2enetworks-oss/e2ectl@next
 ```
+
+## Upgrading from 0.8.0
+
+The TIR container product is now `tir container`; the old `tir instance` spelling prints a hint
+naming the new command and exits 2. There is no alias. The renamed surfaces are:
+
+- command: `tir instance ...` → `tir container ...`.
+- JSON key: `instance_id` → `container_id` in every result envelope.
+- error codes: every `TIR_INSTANCE_*` → `TIR_CONTAINER_*`, and `TIR_IS_INSTANCE` →
+  `TIR_IS_CONTAINER`.
+- flag: `tir reserved-ip reserve --instance-id` → `--container-id`.
+- alert, SSH-key and security-group JSON `type`/`resource_type` value `instance` → `container`;
+  `tir alert create|list --resource-type instance` → `--resource-type container`.
+- docs: the TIR instances guide is now [TIR containers](./docs/user-guides/tir-containers.md).
 
 ## Quickstart
 
@@ -56,27 +70,27 @@ Where the values come from:
 
 `e2ectl configure` with no flags asks for each of these in turn.
 
-3. Find an image and a plan for your first TIR instance:
+3. Find an image and a plan for your first TIR container:
 
 ```bash
-e2ectl tir instance image list
-e2ectl tir instance plan list --image-version-id <version-id>
+e2ectl tir container image list
+e2ectl tir container plan list --image-version-id <version-id>
 ```
 
-4. Add your SSH key and launch the instance:
+4. Add your SSH key and launch the container:
 
 ```bash
 e2ectl tir ssh-key create --name laptop --public-key-file ~/.ssh/id_ed25519.pub
-e2ectl tir instance create \
-  --name <instance-name> \
+e2ectl tir container create \
+  --name <container-name> \
   --image-version-id <version-id> \
   --plan-id <plan-id> \
   --ssh-key-id <ssh-key-id> \
   --wait
 ```
 
-`e2ectl tir instance get <instance-id>` then shows its app URL and SSH command. For more, see the
-[TIR guide](./docs/user-guides/tir.md) and the [TIR instances guide](./docs/user-guides/tir-instances.md).
+`e2ectl tir container get <container-id>` then shows its app URL and SSH command. For more, see the
+[TIR guide](./docs/user-guides/tir.md) and the [TIR containers guide](./docs/user-guides/tir-containers.md).
 
 On MyAccount, the same first steps are `e2ectl myaccount node os list`, `e2ectl myaccount node plan list`
 and `e2ectl myaccount node create`; see the [quickstart guide](./docs/user-guides/quickstart.md) and
@@ -84,7 +98,7 @@ the [first-node workflow](./docs/user-guides/workflows/first-node.md).
 
 ## Common Workflows
 
-- Launch a TIR instance with storage mounted: [TIR instances](./docs/user-guides/tir-instances.md)
+- Launch a TIR container with storage mounted: [TIR containers](./docs/user-guides/tir-containers.md)
 - Run a TIR virtual machine in a VPC: [TIR VMs](./docs/user-guides/tir-vm.md)
 - Create a TIR Kubernetes cluster and use it with kubectl: [TIR Kubernetes](./docs/user-guides/tir-kubernetes.md)
 - Run Slurm training jobs: [TIR training clusters](./docs/user-guides/tir-training-cluster.md)
@@ -104,7 +118,7 @@ Start with:
 TIR guides:
 
 - [TIR](./docs/user-guides/tir.md)
-- [TIR instances](./docs/user-guides/tir-instances.md)
+- [TIR containers](./docs/user-guides/tir-containers.md)
 - [TIR VMs](./docs/user-guides/tir-vm.md)
 - [TIR Kubernetes](./docs/user-guides/tir-kubernetes.md)
 - [TIR storage](./docs/user-guides/tir-storage.md)

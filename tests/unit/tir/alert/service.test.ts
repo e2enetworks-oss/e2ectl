@@ -31,7 +31,7 @@ const ALERT_ITEM = {
   metric: 'cpu',
   name: 'high-cpu',
   operator: '>',
-  resource_type: 'instance',
+  resource_type: 'container',
   severity: 'critical',
   threshold: 80,
   unit: '%'
@@ -165,7 +165,7 @@ describe('TirAlertService list and create', () => {
       metric: 'ephemeral_storage',
       name: 'disk',
       operator: '>',
-      resourceType: 'instance',
+      resourceType: 'container',
       severity: 'warning',
       threshold: '90'
     });

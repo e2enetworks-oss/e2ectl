@@ -10,7 +10,7 @@ import type {
 
 // The plans of one product, as rows. imageListCommand names the product's
 // image list for an image version TIR does not know, such as
-// "instance image list".
+// "container image list".
 export async function listTirPlans(
   client: TirPlanClient,
   query: TirPlanQuery,

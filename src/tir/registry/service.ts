@@ -293,7 +293,7 @@ export class TirRegistryService {
         ...(siblings.length === 0
           ? []
           : [`Its other tags go too: ${siblings.join(', ')}.`]),
-        `Instances started from ${repository}:${tag} by tag cannot restart after this. This cannot be undone.`
+        `Containers started from ${repository}:${tag} by tag cannot restart after this. This cannot be undone.`
       ].join(' ')
     );
     const result = {
@@ -379,7 +379,7 @@ export function parseDigestReference(value: string): DigestReference | null {
   };
 }
 
-// What an instance create sends for a private image "<repo>:<tag>" or
+// What a container create sends for a private image "<repo>:<tag>" or
 // "<repo>@sha256:<digest>": the image ref, and the image app: JupyterLab, or
 // plain base OS. A tag is pinned to its digest (so the registry knows it is
 // in use and a re-pushed tag cannot change it); a digest reference is looked

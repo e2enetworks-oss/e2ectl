@@ -2,15 +2,15 @@
 
 ## What This Command Group Does
 
-`e2ectl tir alert` manages alert rules for TIR instances, VMs and training clusters, and
+`e2ectl tir alert` manages alert rules for TIR containers, VMs and training clusters, and
 `e2ectl tir alert group` manages the notification groups a rule tells: an email group of project
 members, or a Slack channel through a Slack incoming webhook.
 
 A rule watches one metric, such as GPU temperature, and tells its groups when the condition holds
 for the given duration. A rule watches nothing until it is attached to a running resource. Attach
 it from the resource, for example
-`e2ectl tir instance alert attach 5512 --alert-id 14`; detach it with
-`e2ectl tir instance alert detach 5512 --alert-id 14`.
+`e2ectl tir container alert attach 5512 --alert-id 14`; detach it with
+`e2ectl tir container alert detach 5512 --alert-id 14`.
 
 ## Before You Start
 
@@ -25,7 +25,7 @@ it from the resource, for example
 
 ```bash
 e2ectl tir alert group create --name oncall --type email --member-email ops@example.com
-e2ectl tir alert create --name gpu-hot --resource-type instance --metric gpu_temperature \
+e2ectl tir alert create --name gpu-hot --resource-type container --metric gpu_temperature \
   --operator ">" --threshold 85 --severity warning --group-id <group-id>
 ```
 
@@ -39,7 +39,7 @@ e2ectl tir alert create --name gpu-hot --resource-type instance --metric gpu_tem
 
 | `--resource-type`  | `--metric`                                                                                                                                             |
 | ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `instance`         | `cpu`, `memory`, `disk_usage`, `ephemeral_storage`, `gpu_temperature`, `gpu_power`                                                                     |
+| `container`        | `cpu`, `memory`, `disk_usage`, `ephemeral_storage`, `gpu_temperature`, `gpu_power`                                                                     |
 | `vm`               | `cpu`, `memory`, `gpu_temperature`, `gpu_power`, `network_bandwidth`, `network_packet_rate`, `storage_iops`, `storage_throughput`                      |
 | `training-cluster` | `cpu`, `memory`, `gpu_temperature`, `gpu_memory`, `xid_error`, `slurm_nodes_down`, `slurm_jobs_pending`, `slurm_jobs_failed`, `slurm_jobs_node_failed` |
 
@@ -87,7 +87,7 @@ Each alert item looks like this:
   "metric": "gpu_temperature",
   "name": "gpu-hot",
   "operator": ">",
-  "resource_type": "instance",
+  "resource_type": "container",
   "severity": "warning",
   "threshold": 85,
   "unit": "C"

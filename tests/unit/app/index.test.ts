@@ -139,7 +139,15 @@ describe('runCli', () => {
     ],
     [
       ['tir', 'image', 'list'],
-      'Error: Unknown command "image".\n\nNext step: tir image is now "e2ectl tir instance image list". Run e2ectl tir --help to see the commands.\n'
+      'Error: Unknown command "image".\n\nNext step: tir image is now "e2ectl tir container image list". Run e2ectl tir --help to see the commands.\n'
+    ],
+    [
+      ['tir', 'instance', 'list'],
+      'Error: Unknown command "instance".\n\nNext step: tir instance is now "e2ectl tir container list". Run e2ectl tir --help to see the commands.\n'
+    ],
+    [
+      ['--json', 'tir', 'instance', 'get', '4821'],
+      'Error: Unknown command "instance".\n\nNext step: tir instance is now "e2ectl tir container get". Run e2ectl tir --help to see the commands.\n'
     ],
     [
       ['tir', 'constructor'],
@@ -151,7 +159,7 @@ describe('runCli', () => {
     ],
     [
       ['--json', 'tir', 'plan', 'list'],
-      'Error: Unknown command "plan".\n\nNext step: tir plan is now "e2ectl tir instance plan list". Run e2ectl tir --help to see the commands.\n'
+      'Error: Unknown command "plan".\n\nNext step: tir plan is now "e2ectl tir container plan list". Run e2ectl tir --help to see the commands.\n'
     ]
   ])('names an unknown command in %j', async (args, expected) => {
     const { runtime, stderr, stdout } = createRuntimeFixture();
@@ -196,8 +204,86 @@ describe('runCli', () => {
     expect(exitCode).toBe(2);
     expect(stderr.buffer).not.toContain('s3cret');
     expect(stderr.buffer).toContain(
-      'tir image is now "e2ectl tir instance image list"'
+      'tir image is now "e2ectl tir container image list"'
     );
+  });
+
+  it.each([
+    [
+      ['tir', 'reserved-ip', 'reserve', '--instance-id', '5513'],
+      'Error: --instance-id is now --container-id.\n\nNext step: Run e2ectl tir reserved-ip reserve --help to see the flag.\n'
+    ],
+    [
+      ['tir', 'alert', 'create', '--resource-type', 'instance'],
+      'Error: --resource-type instance is now --resource-type container.\n\nNext step: Run e2ectl tir alert --help to see the resource types.\n'
+    ],
+    [
+      ['tir', 'alert', 'list', '--resource-type', 'instance'],
+      'Error: --resource-type instance is now --resource-type container.\n\nNext step: Run e2ectl tir alert --help to see the resource types.\n'
+    ]
+  ])('hints the container spelling for %j', async (args, expected) => {
+    const { runtime, stderr, stdout } = createRuntimeFixture();
+
+    const exitCode = await runCli(
+      ['node', CLI_COMMAND_NAME, ...args],
+      runtime,
+      stderr
+    );
+
+    expect(exitCode).toBe(2);
+    expect(stdout.buffer).toBe('');
+    expect(stderr.buffer).toBe(expected);
+  });
+
+  it('gives the retired flag hint as a USAGE error under --json', async () => {
+    const { runtime, stderr, stdout } = createRuntimeFixture();
+
+    const exitCode = await runCli(
+      [
+        'node',
+        CLI_COMMAND_NAME,
+        '--json',
+        'tir',
+        'reserved-ip',
+        'reserve',
+        '--instance-id',
+        '5513'
+      ],
+      runtime,
+      stderr
+    );
+
+    expect(exitCode).toBe(2);
+    expect(stdout.buffer).toBe('');
+    expect(JSON.parse(stderr.buffer)).toMatchObject({
+      error: {
+        code: 'USAGE',
+        exit_code: 2,
+        message: '--instance-id is now --container-id.'
+      }
+    });
+  });
+
+  it('does not rewrite an unknown option on another command', async () => {
+    const { runtime, stderr } = createRuntimeFixture();
+
+    const exitCode = await runCli(
+      [
+        'node',
+        CLI_COMMAND_NAME,
+        'tir',
+        'reserved-ip',
+        'create',
+        '--instance-id',
+        '5513'
+      ],
+      runtime,
+      stderr
+    );
+
+    expect(exitCode).toBe(2);
+    expect(stderr.buffer).toContain("unknown option '--instance-id'");
+    expect(stderr.buffer).not.toContain('is now --container-id');
   });
 
   it.each([
@@ -314,7 +400,7 @@ describe('runCli', () => {
   });
 
   it.each([
-    [['tir', 'instance', 'plan'], 'Usage: e2ectl tir instance plan'],
+    [['tir', 'container', 'plan'], 'Usage: e2ectl tir container plan'],
     [['tir', 'vm', 'image'], 'Usage: e2ectl tir vm image'],
     [['tir', 'kubernetes', 'plan'], 'Usage: e2ectl tir kubernetes plan']
   ])(

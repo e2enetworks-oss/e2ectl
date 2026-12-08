@@ -12,7 +12,7 @@ const SAVED = {
   status: 'Succeeded'
 };
 
-describe('tir instance log, event and metric list', () => {
+describe('tir container log, event and metric list', () => {
   it('reads 1000 lines by default and flattens the cluster reply', async () => {
     const harness = await createHarness();
     harness.notebooks.getLogs.mockResolvedValue([
@@ -25,7 +25,7 @@ describe('tir instance log, event and metric list', () => {
 
     expect(await harness.run(['log', 'list', '4821'])).toEqual({
       action: 'log-list',
-      instance_id: 4821,
+      container_id: 4821,
       items: [{ line: 'line one' }, { line: 'line two' }]
     });
     expect(harness.notebooks.getLogs).toHaveBeenCalledWith(4821, {
@@ -38,7 +38,7 @@ describe('tir instance log, event and metric list', () => {
     });
   });
 
-  it('refuses --lines with --seconds, and a stopped instance', async () => {
+  it('refuses --lines with --seconds, and a stopped container', async () => {
     const harness = await createHarness();
 
     await expect(
@@ -50,7 +50,7 @@ describe('tir instance log, event and metric list', () => {
     );
     await expect(harness.run(['log', 'list', '4821'])).rejects.toMatchObject({
       code: 'TIR_NOT_RUNNING',
-      message: 'Logs are available only while the instance is running.'
+      message: 'Logs are available only while the container is running.'
     });
     expect(harness.notebooks.getLogs).not.toHaveBeenCalled();
   });
@@ -63,7 +63,7 @@ describe('tir instance log, event and metric list', () => {
 
     expect(await harness.run(['event', 'list', '4821'])).toEqual({
       action: 'event-list',
-      instance_id: 4821,
+      container_id: 4821,
       items: [
         {
           age: '2m',
@@ -125,20 +125,20 @@ describe('tir instance log, event and metric list', () => {
     expect(table).not.toContain('gpu_tensor_activity');
   });
 
-  it('refuses metrics on a stopped instance', async () => {
+  it('refuses metrics on a stopped container', async () => {
     const harness = await createHarness({
       notebooks: { getNotebook: readsOf({ status: 'stopped' }) }
     });
 
     await expect(harness.run(['metric', 'list', '4821'])).rejects.toMatchObject(
       {
-        message: 'Metrics are available only while the instance is running.'
+        message: 'Metrics are available only while the container is running.'
       }
     );
   });
 });
 
-describe('tir instance saved-image', () => {
+describe('tir container saved-image', () => {
   it('lists saved images without owner fields', async () => {
     const harness = await createHarness();
     harness.notebooks.listSavedImages.mockResolvedValue([SAVED]);
@@ -147,7 +147,7 @@ describe('tir instance saved-image', () => {
 
     expect(result).toEqual({
       action: 'saved-image-list',
-      instance_id: 4821,
+      container_id: 4821,
       items: [
         {
           created_at: '2026-12-05T10:00:00Z',
@@ -216,7 +216,7 @@ describe('tir instance saved-image', () => {
         '--wait'
       ])
     ).rejects.toMatchObject({
-      code: 'TIR_INSTANCE_SAVED_IMAGE_FAILED',
+      code: 'TIR_CONTAINER_SAVED_IMAGE_FAILED',
       doneIds: [55],
       exitCode: 1
     });
@@ -240,7 +240,7 @@ describe('tir instance saved-image', () => {
     ).rejects.toMatchObject({ exitCode });
   });
 
-  it('saves only a running instance', async () => {
+  it('saves only a running container', async () => {
     const harness = await createHarness({
       notebooks: { getNotebook: readsOf({ status: 'stopped' }) }
     });
@@ -257,12 +257,12 @@ describe('tir instance saved-image', () => {
       ])
     ).rejects.toMatchObject({
       code: 'TIR_NOT_RUNNING',
-      message: 'Instance 4821 must be running.'
+      message: 'Container 4821 must be running.'
     });
     expect(harness.notebooks.createSavedImage).not.toHaveBeenCalled();
   });
 
-  it('restores only an image saved from this instance', async () => {
+  it('restores only an image saved from this container', async () => {
     const harness = await createHarness();
 
     await expect(
@@ -292,7 +292,7 @@ describe('tir instance saved-image', () => {
       await expect(
         harness.run(['saved-image', 'restore', '4821', '55', '--force'])
       ).rejects.toMatchObject({
-        code: 'TIR_INSTANCE_SAVED_IMAGE_NOT_READY',
+        code: 'TIR_CONTAINER_SAVED_IMAGE_NOT_READY',
         exitCode: 1,
         message: `${problem}; restore it once it has succeeded.`
       });
@@ -312,7 +312,7 @@ describe('tir instance saved-image', () => {
       await expect(
         harness.run(['saved-image', 'delete', '4821', '55', '--force'])
       ).rejects.toMatchObject({
-        code: 'TIR_INSTANCE_SAVED_IMAGE_NOT_READY',
+        code: 'TIR_CONTAINER_SAVED_IMAGE_NOT_READY',
         exitCode: 1,
         message:
           'Saved image 55 is still being saved; delete it when it has finished.'
@@ -322,7 +322,7 @@ describe('tir instance saved-image', () => {
     }
   );
 
-  it('refuses to restore while the instance is saving an image, with no write', async () => {
+  it('refuses to restore while the container is saving an image, with no write', async () => {
     const harness = await createHarness({
       notebooks: { getNotebook: readsOf({ status: 'Saving Image' }) }
     });
@@ -330,13 +330,13 @@ describe('tir instance saved-image', () => {
     await expect(
       harness.run(['saved-image', 'restore', '4821', '55', '--force'])
     ).rejects.toMatchObject({
-      code: 'TIR_INSTANCE_SAVING_IMAGE',
+      code: 'TIR_CONTAINER_SAVING_IMAGE',
       exitCode: 1
     });
     expect(harness.notebooks.restoreSavedImage).not.toHaveBeenCalled();
   });
 
-  it('asks before a restore restarts a running instance', async () => {
+  it('asks before a restore restarts a running container', async () => {
     const harness = await createHarness();
     harness.notebooks.listSavedImages.mockResolvedValue([SAVED]);
 
@@ -352,7 +352,7 @@ describe('tir instance saved-image', () => {
       cancelled: false,
       changed: true,
       saved_image_id: 55,
-      warnings: ['This restarts the instance.']
+      warnings: ['This restarts the container.']
     });
     expect(harness.notebooks.restoreSavedImage).toHaveBeenCalledWith(4821, 55);
   });
@@ -374,7 +374,7 @@ describe('tir instance saved-image', () => {
     ).toEqual({
       action: 'saved-image-delete',
       cancelled: false,
-      instance_id: 4821,
+      container_id: 4821,
       saved_image_id: 55,
       waited: false
     });
@@ -394,23 +394,23 @@ describe('tir instance saved-image', () => {
   });
 });
 
-describe('tir instance human output', () => {
+describe('tir container human output', () => {
   it('prints the state verbs, delete and restore in words', async () => {
     const harness = await createHarness({
       notebooks: { getNotebook: readsOf({ status: 'stopped' }) }
     });
 
     expect(await harness.run(['start', '4821'], { json: false })).toBe(
-      'Done: instance 4821 (train-1) is Stopped.\n'
+      'Done: container 4821 (train-1) is Stopped.\n'
     );
     expect(
       await harness.run(['resize', '4821', '--disk', '200'], { json: false })
     ).toBe(
-      'Nothing changed: instance 4821 (train-1) is Stopped, workspace 200 GB.\n'
+      'Nothing changed: container 4821 (train-1) is Stopped, workspace 200 GB.\n'
     );
     expect(
       await harness.run(['delete', '4821', '--force'], { json: false })
-    ).toBe('Deleted instance 4821.\n');
+    ).toBe('Deleted container 4821.\n');
   });
 
   it('prints the image and plan lists as tables', async () => {
@@ -419,14 +419,14 @@ describe('tir instance human output', () => {
     const images = await harness.run(['image', 'list'], { json: false });
     expect(images).toContain('PyTorch');
     expect(images).toContain(
-      'Next: e2ectl tir instance plan list --image-version-id <version-id>'
+      'Next: e2ectl tir container plan list --image-version-id <version-id>'
     );
     expect(await harness.run(['plan', 'list'], { json: false })).toContain(
       'GDC.V100-8.120GB'
     );
   });
 
-  it('prints the get view of a committed, stopped instance on a custom image', async () => {
+  it('prints the get view of a committed, stopped container on a custom image', async () => {
     const harness = await createHarness({
       notebooks: {
         getNotebook: readsOf({
@@ -464,18 +464,18 @@ describe('tir instance human output', () => {
     harness.notebooks.listNotebooks.mockResolvedValue([]);
 
     expect(await harness.run(['list'], { json: false })).toContain(
-      'No instances in this project and location.'
+      'No containers in this project and location.'
     );
     expect(
       await harness.run(['saved-image', 'list', '4821'], { json: false })
-    ).toBe('No images saved from this instance.\n');
+    ).toBe('No images saved from this container.\n');
     expect(await harness.run(['event', 'list', '4821'], { json: false })).toBe(
       'No recent events.\n'
     );
   });
 });
 
-describe('tir instance saved-image edge paths', () => {
+describe('tir container saved-image edge paths', () => {
   it('reports a declined restore and delete as cancelled', async () => {
     const restore = await createHarness({ interactive: true });
     restore.notebooks.listSavedImages.mockResolvedValue([SAVED]);
@@ -558,7 +558,7 @@ describe('tir instance saved-image edge paths', () => {
         '--wait'
       ])
     ).rejects.toMatchObject({
-      code: 'TIR_INSTANCE_SAVED_IMAGE_FAILED'
+      code: 'TIR_CONTAINER_SAVED_IMAGE_FAILED'
     });
   });
 });

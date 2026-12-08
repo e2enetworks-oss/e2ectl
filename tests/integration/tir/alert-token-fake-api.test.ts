@@ -129,7 +129,7 @@ describe('tir alert and token against a fake TIR API', () => {
         '--name',
         'gpu-hot',
         '--resource-type',
-        'instance',
+        'container',
         '--metric',
         'gpu_temperature',
         '--operator',
@@ -148,7 +148,7 @@ describe('tir alert and token against a fake TIR API', () => {
     expect(alert.exitCode).toBe(0);
     expect(JSON.parse(alert.stdout)).toMatchObject({
       action: 'create',
-      items: [{ id: 14, resource_type: 'instance', severity: 'warning' }],
+      items: [{ id: 14, resource_type: 'container', severity: 'warning' }],
       waited: false
     });
 

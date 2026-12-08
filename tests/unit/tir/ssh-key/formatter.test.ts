@@ -46,7 +46,7 @@ describe('renderTirSshKeyResult', () => {
           name: 'trainer',
           project_id: 42,
           project_name: 'ml',
-          type: 'instance'
+          type: 'container'
         },
         {
           id: 2,
@@ -60,7 +60,7 @@ describe('renderTirSshKeyResult', () => {
     };
     const output = render({ action: 'get', item: used });
     expect(output).toContain('Used by:');
-    expect(output).toContain('instance 1 (trainer) in project ml (42)');
+    expect(output).toContain('container 1 (trainer) in project ml (42)');
     expect(output).toContain('vm 2 (other) in project  ()');
   });
 

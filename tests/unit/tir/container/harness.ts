@@ -1,4 +1,4 @@
-// A tir instance command run against fake TIR clients.
+// A tir container command run against fake TIR clients.
 import { createProgram } from '../../../../src/app/program.js';
 import type { CliRuntime } from '../../../../src/app/runtime.js';
 import { ConfigStore } from '../../../../src/config/store.js';
@@ -220,7 +220,7 @@ export async function createHarness(
   options: HarnessOptions = {}
 ): Promise<Harness> {
   const store = new ConfigStore({
-    configPath: createTestConfigPath('tir-instance-test')
+    configPath: createTestConfigPath('tir-container-test')
   });
   await store.upsertProfile('default', {
     api_key: 'key',
@@ -373,7 +373,7 @@ export async function createHarness(
         'e2ectl',
         ...(runOptions.json === false ? [] : ['--json']),
         'tir',
-        'instance',
+        'container',
         ...args
       ]);
       return runOptions.json === false

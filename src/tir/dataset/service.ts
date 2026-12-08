@@ -230,7 +230,7 @@ export class TirDatasetService {
       throw new CliError('Disk datasets have no upload key.', {
         code: 'TIR_DATASET_NO_KEY',
         exitCode: EXIT_CODES.general,
-        suggestion: `Copy data in from an instance that mounts it at /datasets/${dataset.name}.`
+        suggestion: `Copy data in from a container that mounts it at /datasets/${dataset.name}.`
       });
     }
 
@@ -571,7 +571,7 @@ function rewriteDatasetError(
           code: 'TIR_DATASET_BUSY',
           exitCode: EXIT_CODES.general,
           message: `Dataset ${context.id ?? ''} could not be deleted yet.`,
-          suggestion: `If an instance or VM that mounted it was deleted or detached moments ago, wait a few seconds and run the command again; \`${formatTirCommand(`dataset get ${context.id ?? ''}`)}\` shows \`mounted\`.`
+          suggestion: `If a container or VM that mounted it was deleted or detached moments ago, wait a few seconds and run the command again; \`${formatTirCommand(`dataset get ${context.id ?? ''}`)}\` shows \`mounted\`.`
         })
     ],
     [

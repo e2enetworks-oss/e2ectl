@@ -6,7 +6,7 @@ import {
   buildTirConfigureCommand,
   buildTirProjectCommand
 } from './project/index.js';
-import { buildTirInstanceCommand } from './instance/index.js';
+import { buildTirContainerCommand } from './container/index.js';
 import { buildTirVmCommand } from './vm/index.js';
 import { buildTirSfsCommand } from './sfs/index.js';
 import { buildTirPfsCommand } from './pfs/index.js';
@@ -32,7 +32,7 @@ export function buildTirCommand(runtime: CliRuntime): Command {
   command.addCommand(buildTirAccountCommand(runtime));
   command.addCommand(buildTirProjectCommand(runtime));
   command.addCommand(buildTirConfigureCommand(runtime));
-  command.addCommand(buildTirInstanceCommand(runtime));
+  command.addCommand(buildTirContainerCommand(runtime));
   command.addCommand(buildTirVmCommand(runtime));
   command.addCommand(buildTirSfsCommand(runtime));
   command.addCommand(buildTirPfsCommand(runtime));

@@ -3,7 +3,7 @@
 ## What This Command Group Does
 
 `e2ectl tir vm` runs TIR virtual machines: a full operating system with root SSH access on a
-CPU or GPU plan. Use a VM when you need your own kernel, systemd and disk. Use a TIR instance
+CPU or GPU plan. Use a VM when you need your own kernel, systemd and disk. Use a TIR container
 when a ready-made container is enough.
 
 Every command works in the TIR project and location chosen with `tir configure` (see
@@ -29,7 +29,7 @@ e2ectl tir vm plan list --image-version-id <version-id>
 
 - `vm image list` shows one row per VM image version, with whether it runs on CPU and GPU
   plans. The version id is what `--image-version-id` takes. `--json` items have the same
-  shape as `tir instance image list`.
+  shape as `tir container image list`.
 - `vm plan list` shows the VM plans with the hourly plan id and price and whether there is
   capacity now (`available`). Committed plan ids and prices are in `--json` under `committed`.
 - Plan ids are per product and location: take them from this product's `plan list`, never
@@ -263,7 +263,7 @@ command that needs confirmation exits 2 and asks for `--force`.
 ## Related Guides
 
 - [TIR](./tir.md)
-- [TIR instances](./tir-instances.md)
+- [TIR containers](./tir-containers.md)
 - [TIR access](./tir-access.md): SSH keys, security groups, reserved IPs, startup scripts
 - [TIR storage](./tir-storage.md): datasets, SFS and PFS
 - [TIR alerts](./tir-alerts.md)

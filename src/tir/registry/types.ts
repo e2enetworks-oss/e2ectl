@@ -40,7 +40,7 @@ export interface TirRegistryApiArtifact {
 
 export interface TirImageApp {
   id: number;
-  // Whether an instance from this app needs SSH keys.
+  // Whether a container from this app needs SSH keys.
   is_ssh_required?: boolean | null;
   name: string;
 }
@@ -70,7 +70,7 @@ export interface TirRegistryTagItem {
   tag: string | null;
 }
 
-// What an instance create sends for a private image.
+// What a container create sends for a private image.
 export interface TirRegistryImageRef {
   app_id: number;
   // "<host>/<namespace>/<repo>@<digest>".

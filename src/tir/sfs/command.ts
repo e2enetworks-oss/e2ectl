@@ -29,7 +29,7 @@ export function buildTirSfsCommand(runtime: CliRuntime): Command {
     store: runtime.store
   });
   const command = new Command('sfs').description(
-    'Manage TIR shared file systems (SFS): storage that instances and training clusters mount.'
+    'Manage TIR shared file systems (SFS): storage that containers and training clusters mount.'
   );
   const write = (result: TirSfsCommandResult, commandInstance: Command) => {
     if (result.action === 'update' && !result.changed) {
@@ -69,7 +69,7 @@ export function buildTirSfsCommand(runtime: CliRuntime): Command {
     command
       .command('create')
       .description(
-        'Create an SFS. It is ready at once; mount it on an instance or training cluster.'
+        'Create an SFS. It is ready at once; mount it on a container or training cluster.'
       )
       .requiredOption(
         '--name <name>',

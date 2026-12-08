@@ -16,7 +16,7 @@ const GROUPS = [
   ['alert']
 ];
 
-describe('tir instance command groups', () => {
+describe('tir container command groups', () => {
   it('prints help for every group without a subcommand', async () => {
     for (const args of GROUPS) {
       const harness = await createHarness();
@@ -25,18 +25,18 @@ describe('tir instance command groups', () => {
   });
 });
 
-describe('tir instance list subcommands', () => {
-  it('lists the security groups attached to an instance', async () => {
+describe('tir container list subcommands', () => {
+  it('lists the security groups attached to a container', async () => {
     const harness = await createHarness();
 
     expect(await harness.run(['security-group', 'list', ID])).toMatchObject({
       action: 'security-group-list',
-      instance_id: 4821,
+      container_id: 4821,
       items: [{ id: 11442, name: 'default-ssh' }]
     });
   });
 
-  it('lists the datasets mounted on an instance', async () => {
+  it('lists the datasets mounted on a container', async () => {
     const harness = await createHarness();
     harness.notebooks.listMountedDatasets.mockResolvedValue([
       { id: 88, name: 'imagenet' }
@@ -44,7 +44,7 @@ describe('tir instance list subcommands', () => {
 
     expect(await harness.run(['dataset', 'list', ID])).toMatchObject({
       action: 'dataset-list',
-      instance_id: 4821,
+      container_id: 4821,
       items: [{ id: 88, mount_path: '/datasets/imagenet', name: 'imagenet' }]
     });
   });
@@ -59,6 +59,6 @@ describe('tir instance list subcommands', () => {
       ['dataset', 'attach', ID, '--dataset-id', '88', '--force'],
       { json: false }
     );
-    expect(harness.stderr.buffer).toContain('This restarts the instance.');
+    expect(harness.stderr.buffer).toContain('This restarts the container.');
   });
 });

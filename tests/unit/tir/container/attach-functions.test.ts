@@ -24,8 +24,8 @@ import {
   startupScriptAttach,
   startupScriptDetach,
   type AttachContext
-} from '../../../../src/tir/instance/attach.js';
-import type { TirInstanceRuntime } from '../../../../src/tir/instance/types.js';
+} from '../../../../src/tir/container/attach.js';
+import type { TirContainerRuntime } from '../../../../src/tir/container/types.js';
 import { NOTEBOOK, fakeNotebookClient, type Harness } from './harness.js';
 
 const CREDENTIALS = {
@@ -111,7 +111,7 @@ function build(options: ContextOptions = {}): Built {
     createTirSshKeyClient: () => ({
       listSshKeys: vi.fn(() => Promise.resolve(options.sshKeys ?? SSH_KEYS))
     })
-  } as unknown as TirInstanceRuntime;
+  } as unknown as TirContainerRuntime;
 
   const context: AttachContext = {
     client: notebooks,
@@ -145,7 +145,7 @@ describe('ssh key attach', () => {
 
     await expect(
       sshKeyAttach(context, { sshKeyId: ['77'] })
-    ).rejects.toMatchObject({ code: 'TIR_INSTANCE_NO_SECURITY_GROUP' });
+    ).rejects.toMatchObject({ code: 'TIR_CONTAINER_NO_SECURITY_GROUP' });
     expect(notebooks.updateSshKeys).not.toHaveBeenCalled();
   });
 
@@ -177,7 +177,7 @@ describe('ssh key attach', () => {
     ).rejects.toMatchObject({ doneIds: [] });
   });
 
-  it('works on a stopped instance and refuses one still settling', async () => {
+  it('works on a stopped container and refuses one still settling', async () => {
     const stopped = build({ raw: { status: 'stopped' } });
     await expect(
       sshKeyAttach(stopped.context, { sshKeyId: ['77'] })
@@ -222,7 +222,7 @@ describe('ssh key detach', () => {
     expect(notebooks.updateSshKeys).not.toHaveBeenCalled();
   });
 
-  it('does nothing with --all on an instance that has no keys', async () => {
+  it('does nothing with --all on a container that has no keys', async () => {
     const { context } = build({ raw: { ssh_keys: null } });
 
     await expect(sshKeyDetach(context, { all: true })).resolves.toMatchObject({
@@ -312,11 +312,11 @@ describe('reserved and floating IPs', () => {
     expect(confirm).toHaveBeenCalled();
   });
 
-  it('refuses to give back an instance with no floating IP', async () => {
+  it('refuses to give back a container with no floating IP', async () => {
     const { context } = build({ raw: { public_ip: null } });
 
     await expect(publicIpDetach(context, {})).rejects.toMatchObject({
-      code: 'TIR_INSTANCE_NO_PUBLIC_IP'
+      code: 'TIR_CONTAINER_NO_PUBLIC_IP'
     });
   });
 
@@ -336,7 +336,7 @@ describe('reserved and floating IPs', () => {
       }
     });
     await expect(publicIpDetach(missing.context, {})).rejects.toMatchObject({
-      code: 'TIR_INSTANCE_NO_PUBLIC_IP'
+      code: 'TIR_CONTAINER_NO_PUBLIC_IP'
     });
 
     const last = build({
@@ -436,7 +436,7 @@ describe('SFS', () => {
     expect(confirm).toHaveBeenCalled();
   });
 
-  it('attaches on a stopped instance without a restart warning', async () => {
+  it('attaches on a stopped container without a restart warning', async () => {
     const { context } = build({ raw: { status: 'stopped' } });
 
     const result = await sfsAttach(context, { sfsId: ['62:/mnt/data'] });
@@ -456,7 +456,7 @@ describe('SFS', () => {
     expect(confirm).toHaveBeenCalled();
   });
 
-  it('detaches on a stopped instance without a restart warning', async () => {
+  it('detaches on a stopped container without a restart warning', async () => {
     const { context } = build({ raw: { status: 'stopped' } });
 
     const result = await sfsDetach(context, { sfsId: ['62'] });
@@ -509,7 +509,7 @@ describe('PFS', () => {
     ).rejects.toMatchObject({ code: 'TIR_NOT_FOUND' });
   });
 
-  it('attaches on a stopped instance without a restart warning', async () => {
+  it('attaches on a stopped container without a restart warning', async () => {
     const { context } = build({ raw: { status: 'stopped' } });
 
     const result = await pfsAttach(context, { pfsId: ['5:/mnt/pfs'] });
@@ -526,7 +526,7 @@ describe('PFS', () => {
     expect(confirm).toHaveBeenCalled();
   });
 
-  it('detaches on a stopped instance without a restart warning', async () => {
+  it('detaches on a stopped container without a restart warning', async () => {
     const { context } = build({ raw: { status: 'stopped' } });
 
     const result = await pfsDetach(context, { pfsId: ['5'] });
@@ -580,7 +580,7 @@ describe('alerts', () => {
       alertAttach(context, { alertId: ['14'] })
     ).rejects.toMatchObject({
       code: 'USAGE',
-      message: `Alert 14 watches ${label}; pick an instance alert from \`e2ectl tir alert list --resource-type instance\`.`
+      message: `Alert 14 watches ${label}; pick a container alert from \`e2ectl tir alert list --resource-type container\`.`
     });
   });
 
@@ -588,7 +588,9 @@ describe('alerts', () => {
     const { context } = build({
       notebooks: {
         attachAlert: vi.fn(() =>
-          Promise.reject(apiError(412, 'the instance must be in running state'))
+          Promise.reject(
+            apiError(412, 'the container must be in running state')
+          )
         )
       }
     });
@@ -597,7 +599,7 @@ describe('alerts', () => {
       alertAttach(context, { alertId: ['14'] })
     ).rejects.toMatchObject({
       code: 'TIR_NOT_RUNNING',
-      message: 'Instance 4821 must be running.'
+      message: 'Container 4821 must be running.'
     });
   });
 
@@ -733,7 +735,7 @@ describe('listing and write failures', () => {
 
     await expect(securityGroupList(context)).resolves.toEqual({
       action: 'security-group-list',
-      instance_id: 4821,
+      container_id: 4821,
       items: [
         { id: 11442, name: 'default-ssh' },
         { id: 900, name: 'web-only' }
@@ -741,7 +743,7 @@ describe('listing and write failures', () => {
     });
     await expect(datasetList(context)).resolves.toEqual({
       action: 'dataset-list',
-      instance_id: 4821,
+      container_id: 4821,
       items: [
         { id: 88, mount_path: '/datasets/imagenet', name: 'imagenet' },
         { id: 89, mount_path: '/datasets/reports', name: 'reports' }

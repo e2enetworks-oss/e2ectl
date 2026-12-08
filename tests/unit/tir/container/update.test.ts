@@ -12,7 +12,7 @@ const COMMITTED = {
   }
 };
 
-describe('tir instance update', () => {
+describe('tir container update', () => {
   it.each([
     [['--name', 'a1', '--add-on', 'gradio'], 'Change one thing at a time.'],
     [[], 'Nothing to update.'],
@@ -22,7 +22,7 @@ describe('tir instance update', () => {
     ],
     [
       ['--billing-type', 'hourly'],
-      'update converts an hourly instance to committed billing only.'
+      'update converts an hourly container to committed billing only.'
     ]
   ])('refuses %j', async (flags, message) => {
     const harness = await createHarness();
@@ -32,7 +32,7 @@ describe('tir instance update', () => {
     ).rejects.toMatchObject({ exitCode: 2, message });
   });
 
-  it('renames after checking the name across instances and VMs', async () => {
+  it('renames after checking the name across containers and VMs', async () => {
     const harness = await createHarness();
 
     expect(
@@ -58,7 +58,7 @@ describe('tir instance update', () => {
     await expect(
       harness.run(['update', '4821', '--name', 'vm-a'])
     ).rejects.toMatchObject({
-      code: 'TIR_INSTANCE_NAME_TAKEN',
+      code: 'TIR_CONTAINER_NAME_TAKEN',
       exitCode: 1,
       message: 'A container or VM named vm-a already exists in this location.'
     });
@@ -72,7 +72,7 @@ describe('tir instance update', () => {
     ['--name', 'new-name'],
     ['--add-on', 'gradio']
   ])(
-    'refuses %s while the instance is saving an image, with no write',
+    'refuses %s while the container is saving an image, with no write',
     async (flag, value) => {
       const harness = await createHarness({
         notebooks: { getNotebook: readsOf({ status: 'Saving Image' }) }
@@ -81,7 +81,7 @@ describe('tir instance update', () => {
       await expect(
         harness.run(['update', '4821', flag, value])
       ).rejects.toMatchObject({
-        code: 'TIR_INSTANCE_SAVING_IMAGE',
+        code: 'TIR_CONTAINER_SAVING_IMAGE',
         exitCode: 1
       });
       expect(harness.notebooks.runAction).not.toHaveBeenCalled();
@@ -148,7 +148,7 @@ describe('tir instance update', () => {
     });
   });
 
-  it('says to convert first when the instance is hourly', async () => {
+  it('says to convert first when the container is hourly', async () => {
     const harness = await createHarness();
 
     await expect(
@@ -189,7 +189,7 @@ describe('tir instance update', () => {
     });
   });
 
-  it('says a stopped instance starts on convert, and waits for it', async () => {
+  it('says a stopped container starts on convert, and waits for it', async () => {
     const harness = await createHarness({
       interactive: true,
       notebooks: {
@@ -214,12 +214,12 @@ describe('tir instance update', () => {
       { json: false }
     );
     expect(harness.confirm).toHaveBeenCalledWith(
-      'Instance 4821 is stopped; converting it also starts it. This charges 52000 INR for 30 days now and is not refunded. Continue?'
+      'Container 4821 is stopped; converting it also starts it. This charges 52000 INR for 30 days now and is not refunded. Continue?'
     );
-    expect(harness.stderr.buffer).toContain('Instance 4821: ready');
+    expect(harness.stderr.buffer).toContain('Container 4821: ready');
   });
 
-  it('says a terminating instance starts on convert, and waits for it', async () => {
+  it('says a terminating container starts on convert, and waits for it', async () => {
     const harness = await createHarness({
       interactive: true,
       notebooks: {
@@ -244,12 +244,12 @@ describe('tir instance update', () => {
       { json: false }
     );
     expect(harness.confirm).toHaveBeenCalledWith(
-      'Instance 4821 is stopping; converting it also starts it. This charges 52000 INR for 30 days now and is not refunded. Continue?'
+      'Container 4821 is stopping; converting it also starts it. This charges 52000 INR for 30 days now and is not refunded. Continue?'
     );
-    expect(harness.stderr.buffer).toContain('Instance 4821: ready');
+    expect(harness.stderr.buffer).toContain('Container 4821: ready');
   });
 
-  it('says a failed instance starts on convert, and waits for it', async () => {
+  it('says a failed container starts on convert, and waits for it', async () => {
     const harness = await createHarness({
       interactive: true,
       notebooks: {
@@ -274,12 +274,12 @@ describe('tir instance update', () => {
       { json: false }
     );
     expect(harness.confirm).toHaveBeenCalledWith(
-      'Instance 4821 has failed; converting it also starts it. This charges 52000 INR for 30 days now and is not refunded. Continue?'
+      'Container 4821 has failed; converting it also starts it. This charges 52000 INR for 30 days now and is not refunded. Continue?'
     );
-    expect(harness.stderr.buffer).toContain('Instance 4821: ready');
+    expect(harness.stderr.buffer).toContain('Container 4821: ready');
   });
 
-  it('refuses to convert a spot or expired instance', async () => {
+  it('refuses to convert a spot or expired container', async () => {
     const convert = [
       'update',
       '4821',
@@ -296,7 +296,7 @@ describe('tir instance update', () => {
       }
     });
     await expect(spot.run(convert)).rejects.toMatchObject({
-      code: 'TIR_INSTANCE_NOT_CONVERTIBLE',
+      code: 'TIR_CONTAINER_NOT_CONVERTIBLE',
       exitCode: 1
     });
     expect(spot.notebooks.updatePlan).not.toHaveBeenCalled();
@@ -305,13 +305,13 @@ describe('tir instance update', () => {
       notebooks: { getNotebook: readsOf({ status: 'expired' }) }
     });
     await expect(expired.run(convert)).rejects.toMatchObject({
-      code: 'TIR_INSTANCE_NOT_CONVERTIBLE',
+      code: 'TIR_CONTAINER_NOT_CONVERTIBLE',
       exitCode: 1
     });
     expect(expired.notebooks.updatePlan).not.toHaveBeenCalled();
   });
 
-  it("refuses converting a committed instance or to another plan's term", async () => {
+  it("refuses converting a committed container or to another plan's term", async () => {
     const harness = await createHarness({
       notebooks: { getNotebook: readsOf(COMMITTED) }
     });
@@ -326,7 +326,7 @@ describe('tir instance update', () => {
     await expect(
       harness.run([...convert, '--committed-plan-id', '2699'])
     ).rejects.toMatchObject({
-      code: 'TIR_INSTANCE_COMMITTED',
+      code: 'TIR_CONTAINER_COMMITTED',
       exitCode: 1
     });
     harness.notebooks.getNotebook.mockResolvedValue(NOTEBOOK);
@@ -335,7 +335,7 @@ describe('tir instance update', () => {
     ).rejects.toMatchObject({ exitCode: 2 });
   });
 
-  it('asks before an image change restarts a running instance', async () => {
+  it('asks before an image change restarts a running container', async () => {
     const harness = await createHarness();
 
     await expect(
@@ -353,7 +353,7 @@ describe('tir instance update', () => {
       ])
     ).toMatchObject({
       change: 'image',
-      warnings: ['This restarts the instance.']
+      warnings: ['This restarts the container.']
     });
     expect(harness.notebooks.updateImage).toHaveBeenCalledWith(4821, {
       image_type: 'pre-built',
@@ -361,7 +361,7 @@ describe('tir instance update', () => {
     });
   });
 
-  it('changes the image of a stopped instance without asking', async () => {
+  it('changes the image of a stopped container without asking', async () => {
     const harness = await createHarness({
       notebooks: { getNotebook: readsOf({ status: 'stopped' }) }
     });
@@ -386,16 +386,16 @@ describe('tir instance update', () => {
       harness.run(['update', '4821', '--image-version-id', '12', '--force'])
     ).rejects.toMatchObject({
       exitCode: 2,
-      message: "Image version 12 does not run on this instance's plan."
+      message: "Image version 12 does not run on this container's plan."
     });
     expect(harness.notebooks.updateImage).not.toHaveBeenCalled();
   });
 });
 
-describe('tir instance upgrade', () => {
+describe('tir container upgrade', () => {
   const STOPPED = { status: 'stopped' };
 
-  it('refuses a committed instance and names update', async () => {
+  it('refuses a committed container and names update', async () => {
     const harness = await createHarness({
       notebooks: { getNotebook: readsOf(COMMITTED) }
     });
@@ -403,9 +403,9 @@ describe('tir instance upgrade', () => {
     await expect(
       harness.run(['upgrade', '4821', '--plan-id', '1700', '--force'])
     ).rejects.toMatchObject({
-      code: 'TIR_INSTANCE_COMMITTED',
+      code: 'TIR_CONTAINER_COMMITTED',
       suggestion: expect.stringContaining(
-        'tir instance update 4821 --post-commit-behavior'
+        'tir container update 4821 --post-commit-behavior'
       ) as string
     });
   });
@@ -422,15 +422,15 @@ describe('tir instance upgrade', () => {
     expect(harness.notebooks.updatePlan).not.toHaveBeenCalled();
   });
 
-  it('says to stop a running instance first', async () => {
+  it('says to stop a running container first', async () => {
     const harness = await createHarness();
 
     await expect(
       harness.run(['upgrade', '4821', '--plan-id', '1700', '--force'])
     ).rejects.toMatchObject({
-      code: 'TIR_INSTANCE_NOT_STOPPED',
+      code: 'TIR_CONTAINER_NOT_STOPPED',
       suggestion: expect.stringContaining(
-        'tir instance stop 4821 --wait'
+        'tir container stop 4821 --wait'
       ) as string
     });
     expect(harness.notebooks.updatePlan).not.toHaveBeenCalled();
@@ -446,7 +446,7 @@ describe('tir instance upgrade', () => {
       json: false
     });
     expect(harness.confirm).toHaveBeenCalledWith(
-      'Instance 4821 moves to plan C3.32GB and starts, billed on the new plan. Its included workspace drops from 200 GB to 30 GB; 170 GB becomes billable. Continue?'
+      'Container 4821 moves to plan C3.32GB and starts, billed on the new plan. Its included workspace drops from 200 GB to 30 GB; 170 GB becomes billable. Continue?'
     );
     expect(harness.notebooks.updatePlan).toHaveBeenCalledWith(4821, {
       sku_item_price_id: 1700
@@ -508,14 +508,14 @@ describe('tir instance upgrade', () => {
     await expect(
       harness.run(['upgrade', '4821', '--plan-id', '1700', '--force', '--wait'])
     ).rejects.toMatchObject({
-      code: 'TIR_INSTANCE_FAILED',
+      code: 'TIR_CONTAINER_FAILED',
       doneIds: [4821],
       exitCode: 1
     });
   });
 });
 
-describe('tir instance update edge paths', () => {
+describe('tir container update edge paths', () => {
   const CONVERT = [
     'update',
     '4821',
@@ -556,7 +556,7 @@ describe('tir instance update edge paths', () => {
       harness.run(['update', '4821', '--image-version-id', '20', '--force'])
     ).rejects.toMatchObject({
       exitCode: 2,
-      message: 'Image version 20 needs SSH, and SSH is off on instance 4821.'
+      message: 'Image version 20 needs SSH, and SSH is off on container 4821.'
     });
     expect(harness.notebooks.updateImage).not.toHaveBeenCalled();
   });
@@ -579,7 +579,7 @@ describe('tir instance update edge paths', () => {
       ])
     ).rejects.toMatchObject({
       exitCode: 2,
-      message: "Plan 1565 is already this instance's plan."
+      message: "Plan 1565 is already this container's plan."
     });
   });
 
@@ -628,7 +628,7 @@ describe('tir instance update edge paths', () => {
     harness.plans.listPlans.mockResolvedValue({ CPU: [], GPU: [] });
 
     await expect(harness.run([...CONVERT, '--force'])).rejects.toMatchObject({
-      code: 'TIR_INSTANCE_PLAN_NOT_OFFERED'
+      code: 'TIR_CONTAINER_PLAN_NOT_OFFERED'
     });
   });
 
@@ -640,10 +640,10 @@ describe('tir instance update edge paths', () => {
 
     await expect(
       harness.run(['update', '4821', '--post-commit-behavior', 'hourly'])
-    ).rejects.toMatchObject({ code: 'TIR_INSTANCE_PLAN_NOT_OFFERED' });
+    ).rejects.toMatchObject({ code: 'TIR_CONTAINER_PLAN_NOT_OFFERED' });
   });
 
-  it('names the instance when a plan write fails', async () => {
+  it('names the container when a plan write fails', async () => {
     const harness = await createHarness({
       notebooks: { getNotebook: readsOf(COMMITTED) }
     });

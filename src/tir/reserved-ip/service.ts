@@ -27,7 +27,7 @@ import type {
 } from './types.js';
 
 // What holds an IP, by the API's service type. The API does not say whether
-// a compute is an instance or a VM.
+// a compute is a container or a VM.
 const ATTACHMENT_TYPES: Record<string, string> = {
   distributed_jobs_v2: 'training-cluster',
   inferenceservice: 'endpoint',
@@ -129,17 +129,17 @@ export class TirReservedIpService {
   }
 
   // Keeps the address a resource has now as a reserved IP. Exactly one of
-  // --instance-id, --vm-id and --training-cluster-id; instance and VM are
+  // --container-id, --vm-id and --training-cluster-id; container and VM are
   // read first through the notebook guard, the cluster is not.
   async reserve(
     options: TirReservedIpReserveOptions
   ): Promise<TirReservedIpReserveCommandResult> {
     const targets = [
       {
-        flag: '--instance-id',
+        flag: '--container-id',
         kind: 'container' as const,
-        name: 'instance',
-        value: options.instanceId
+        name: 'container',
+        value: options.containerId
       },
       { flag: '--vm-id', kind: 'vm' as const, name: 'VM', value: options.vmId },
       {
@@ -151,7 +151,7 @@ export class TirReservedIpService {
     ].filter((target) => target.value !== undefined);
     if (targets.length !== 1) {
       throw new CliError(
-        'Pass exactly one of --instance-id, --vm-id and --training-cluster-id.',
+        'Pass exactly one of --container-id, --vm-id and --training-cluster-id.',
         {
           code: 'USAGE',
           exitCode: EXIT_CODES.usage,
@@ -186,8 +186,8 @@ export class TirReservedIpService {
       CHARGE_QUESTION
     );
     const resultTarget =
-      target.name === 'instance'
-        ? { instance_id: id }
+      target.name === 'container'
+        ? { container_id: id }
         : target.name === 'VM'
           ? { vm_id: id }
           : { training_cluster_id: id };
@@ -369,12 +369,12 @@ function explainNotebookReserveRefusal(
   if (!(error instanceof AppError)) {
     return error;
   }
-  const label = noun === 'VM' ? 'VM' : 'Instance';
+  const label = noun === 'VM' ? 'VM' : 'Container';
   if (error.httpStatus === 404) {
     return rebuild(error, {
       code: 'TIR_RESERVED_IP_NO_PUBLIC_IP',
       message: `${label} ${id} has no public IP to keep.`,
-      suggestion: `Check \`${formatTirCommand(`${noun === 'VM' ? 'vm' : 'instance'} get ${id}`)}\`.`
+      suggestion: `Check \`${formatTirCommand(`${noun === 'VM' ? 'vm' : 'container'} get ${id}`)}\`.`
     });
   }
   return explainCreateRefusal(error, location);
@@ -426,7 +426,7 @@ function detachSuggestion(
     `\`${formatTirCommand(`${product} reserved-ip detach ${holderId} --reserved-ip-id ${reservedIpId}`)}\``;
   switch (type) {
     case 'compute':
-      return `Detach it first: ${detach('instance')} (or ${detach('vm')} for a VM).`;
+      return `Detach it first: ${detach('container')} (or ${detach('vm')} for a VM).`;
     case 'kubernetes':
       return `Detach it first: ${detach('kubernetes')}.`;
     case 'training-cluster':

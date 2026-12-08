@@ -1,6 +1,6 @@
-// instance attach/detach: SSH keys, security groups, reserved and floating
+// container attach/detach: SSH keys, security groups, reserved and floating
 // public IPs, datasets, SFS, PFS, startup scripts and alerts. The service
-// reads the instance first, then calls one of these with the pre-read.
+// reads the container first, then calls one of these with the pre-read.
 import type { ResolvedTirCredentials } from '../../config/index.js';
 import { AppError } from '../../core/errors.js';
 import {
@@ -29,41 +29,41 @@ import { assertPfsLocation } from '../pfs/index.js';
 import { assertUsableReservedIp } from '../reserved-ip/index.js';
 import { instanceError, usageError } from './checks.js';
 import type {
-  TirInstanceAlertAttachResult,
-  TirInstanceAlertIdsOptions,
-  TirInstanceAlertItem,
-  TirInstanceAlertListResult,
-  TirInstanceDatasetAttachResult,
-  TirInstanceDatasetIdsOptions,
-  TirInstanceDatasetItem,
-  TirInstanceDatasetListResult,
-  TirInstancePfsAttachResult,
-  TirInstancePfsIdsOptions,
-  TirInstancePfsItem,
-  TirInstancePfsListResult,
-  TirInstancePublicIpDetachOptions,
-  TirInstancePublicIpDetachResult,
-  TirInstanceReservedIpAttachResult,
-  TirInstanceReservedIpIdsOptions,
-  TirInstanceRuntime,
-  TirInstanceSecurityGroupAttachResult,
-  TirInstanceSecurityGroupIdsOptions,
-  TirInstanceSecurityGroupItem,
-  TirInstanceSecurityGroupListResult,
-  TirInstanceSfsAttachResult,
-  TirInstanceSfsIdsOptions,
-  TirInstanceSfsItem,
-  TirInstanceSfsListResult,
-  TirInstanceSshKeyAttachResult,
-  TirInstanceSshKeyOptions,
-  TirInstanceStartupScriptAttachResult,
-  TirInstanceStartupScriptIdsOptions
+  TirContainerAlertAttachResult,
+  TirContainerAlertIdsOptions,
+  TirContainerAlertItem,
+  TirContainerAlertListResult,
+  TirContainerDatasetAttachResult,
+  TirContainerDatasetIdsOptions,
+  TirContainerDatasetItem,
+  TirContainerDatasetListResult,
+  TirContainerPfsAttachResult,
+  TirContainerPfsIdsOptions,
+  TirContainerPfsItem,
+  TirContainerPfsListResult,
+  TirContainerPublicIpDetachOptions,
+  TirContainerPublicIpDetachResult,
+  TirContainerReservedIpAttachResult,
+  TirContainerReservedIpIdsOptions,
+  TirContainerRuntime,
+  TirContainerSecurityGroupAttachResult,
+  TirContainerSecurityGroupIdsOptions,
+  TirContainerSecurityGroupItem,
+  TirContainerSecurityGroupListResult,
+  TirContainerSfsAttachResult,
+  TirContainerSfsIdsOptions,
+  TirContainerSfsItem,
+  TirContainerSfsListResult,
+  TirContainerSshKeyAttachResult,
+  TirContainerSshKeyOptions,
+  TirContainerStartupScriptAttachResult,
+  TirContainerStartupScriptIdsOptions
 } from './types.js';
 
-const RESTART_WARNING = 'This restarts the instance.';
+const RESTART_WARNING = 'This restarts the container.';
 const MAX_SECURITY_GROUPS = 5;
 
-// What an attach function needs: the pre-read instance, its client and the
+// What an attach function needs: the pre-read container, its client and the
 // runtime clients of the other products.
 export interface AttachContext {
   client: TirNotebookClient;
@@ -71,38 +71,38 @@ export interface AttachContext {
   credentials: ResolvedTirCredentials;
   raw: TirNotebookApiItem;
   ref: TirComputeRef;
-  runtime: TirInstanceRuntime;
+  runtime: TirContainerRuntime;
 }
 
 export async function sshKeyAttach(
   context: AttachContext,
-  options: TirInstanceSshKeyOptions
-): Promise<TirInstanceSshKeyAttachResult> {
+  options: TirContainerSshKeyOptions
+): Promise<TirContainerSshKeyAttachResult> {
   const ids = requireIds(options.sshKeyId, 'SSH key ID', '--ssh-key-id');
   assertSshKeyStatus(context.raw);
   const groups = await context.client.listSecurityGroups(context.ref.id);
   if (groups.length === 0) {
     throw instanceError(
-      'TIR_INSTANCE_NO_SECURITY_GROUP',
-      `Attach a security group before adding SSH keys to instance ${context.ref.id}.`,
-      `Run \`${formatTirCommand(`instance security-group attach ${context.ref.id} --security-group-id <id>`)}\`.`
+      'TIR_CONTAINER_NO_SECURITY_GROUP',
+      `Attach a security group before adding SSH keys to container ${context.ref.id}.`,
+      `Run \`${formatTirCommand(`container security-group attach ${context.ref.id} --security-group-id <id>`)}\`.`
     );
   }
 
-  await addSshKeys(context, ids, { noun: 'instance' });
+  await addSshKeys(context, ids, { noun: 'container' });
 
   return {
     action: 'ssh-key-attach',
     done_ids: ids,
-    instance_id: context.ref.id,
+    container_id: context.ref.id,
     ssh_key_ids: ids
   };
 }
 
 export async function sshKeyDetach(
   context: AttachContext,
-  options: TirInstanceSshKeyOptions
-): Promise<TirInstanceSshKeyAttachResult> {
+  options: TirContainerSshKeyOptions
+): Promise<TirContainerSshKeyAttachResult> {
   const { id } = context.ref;
   const all = options.all === true;
   const requested = options.sshKeyId ?? [];
@@ -129,14 +129,14 @@ export async function sshKeyDetach(
     all,
     detachNote: '',
     force: options.force,
-    noun: 'instance'
+    noun: 'container'
   });
   if (removal.cancelled) {
     return {
       action: 'ssh-key-detach',
       cancelled: true,
       done_ids: [],
-      instance_id: id,
+      container_id: id,
       ssh_key_ids: ids
     };
   }
@@ -145,19 +145,19 @@ export async function sshKeyDetach(
     action: 'ssh-key-detach',
     cancelled: false,
     done_ids: ids,
-    instance_id: id,
+    container_id: id,
     ssh_key_ids: ids
   };
 }
 
 export async function securityGroupList(
   context: Pick<AttachContext, 'client' | 'ref'>
-): Promise<TirInstanceSecurityGroupListResult> {
+): Promise<TirContainerSecurityGroupListResult> {
   const groups = await context.client.listSecurityGroups(context.ref.id);
   return {
     action: 'security-group-list',
-    instance_id: context.ref.id,
-    items: groups.map((group): TirInstanceSecurityGroupItem => ({
+    container_id: context.ref.id,
+    items: groups.map((group): TirContainerSecurityGroupItem => ({
       id: group.id,
       name: group.name
     }))
@@ -166,8 +166,8 @@ export async function securityGroupList(
 
 export async function securityGroupAttach(
   context: AttachContext,
-  options: TirInstanceSecurityGroupIdsOptions
-): Promise<TirInstanceSecurityGroupAttachResult> {
+  options: TirContainerSecurityGroupIdsOptions
+): Promise<TirContainerSecurityGroupAttachResult> {
   const ids = requireIds(
     options.securityGroupId,
     'Security group ID',
@@ -192,15 +192,15 @@ export async function securityGroupAttach(
   return {
     action: 'security-group-attach',
     done_ids: ids,
-    instance_id: context.ref.id,
+    container_id: context.ref.id,
     security_group_ids: ids
   };
 }
 
 export async function securityGroupDetach(
   context: AttachContext,
-  options: TirInstanceSecurityGroupIdsOptions
-): Promise<TirInstanceSecurityGroupAttachResult> {
+  options: TirContainerSecurityGroupIdsOptions
+): Promise<TirContainerSecurityGroupAttachResult> {
   const ids = requireIds(
     options.securityGroupId,
     'Security group ID',
@@ -210,14 +210,14 @@ export async function securityGroupDetach(
   if (
     !(await context.confirm(
       options.force,
-      `Detach security groups ${ids.join(', ')} from instance ${id}? Its open ports change.`
+      `Detach security groups ${ids.join(', ')} from container ${id}? Its open ports change.`
     ))
   ) {
     return {
       action: 'security-group-detach',
       cancelled: true,
       done_ids: [],
-      instance_id: id,
+      container_id: id,
       security_group_ids: ids
     };
   }
@@ -235,15 +235,15 @@ export async function securityGroupDetach(
     action: 'security-group-detach',
     cancelled: false,
     done_ids: done,
-    instance_id: id,
+    container_id: id,
     security_group_ids: ids
   };
 }
 
 export async function reservedIpAttach(
   context: AttachContext,
-  options: TirInstanceReservedIpIdsOptions
-): Promise<TirInstanceReservedIpAttachResult> {
+  options: TirContainerReservedIpIdsOptions
+): Promise<TirContainerReservedIpAttachResult> {
   const id = normalizePositiveId(
     options.reservedIpId ?? '',
     'Reserved IP ID',
@@ -259,16 +259,16 @@ export async function reservedIpAttach(
   return {
     action: 'reserved-ip-attach',
     done_ids: [id],
-    instance_id: context.ref.id,
+    container_id: context.ref.id,
     reserved_ip_ids: [id]
   };
 }
 
 export async function reservedIpDetach(
   context: AttachContext,
-  options: TirInstanceReservedIpIdsOptions
-): Promise<TirInstanceReservedIpAttachResult> {
-  const { id: instanceId } = context.ref;
+  options: TirContainerReservedIpIdsOptions
+): Promise<TirContainerReservedIpAttachResult> {
+  const { id: containerId } = context.ref;
   const reservedIpId = normalizePositiveId(
     options.reservedIpId ?? '',
     'Reserved IP ID',
@@ -280,27 +280,27 @@ export async function reservedIpDetach(
   if (!attached) {
     throw instanceError(
       'TIR_RESERVED_IP_NOT_ATTACHED',
-      `Reserved IP ${reservedIpId} is not attached to instance ${instanceId}.`,
-      `Check \`${formatTirCommand(`instance get ${instanceId}`)}\`.`
+      `Reserved IP ${reservedIpId} is not attached to container ${containerId}.`,
+      `Check \`${formatTirCommand(`container get ${containerId}`)}\`.`
     );
   }
   if (
     !(await context.confirm(
       options.force,
-      `Detach reserved IP ${reservedIpId} from instance ${instanceId}? The IP stays reserved and billed.`
+      `Detach reserved IP ${reservedIpId} from container ${containerId}? The IP stays reserved and billed.`
     ))
   ) {
     return {
       action: 'reserved-ip-detach',
       cancelled: true,
       done_ids: [],
-      instance_id: instanceId,
+      container_id: containerId,
       reserved_ip_ids: [reservedIpId]
     };
   }
 
   try {
-    await context.client.runAction(instanceId, 'detach_reserve_ip', {
+    await context.client.runAction(containerId, 'detach_reserve_ip', {
       ip_type: 'reserved',
       reserved_ip_id: reservedIpId
     });
@@ -311,31 +311,31 @@ export async function reservedIpDetach(
     action: 'reserved-ip-detach',
     cancelled: false,
     done_ids: [reservedIpId],
-    instance_id: instanceId,
+    container_id: containerId,
     reserved_ip_ids: [reservedIpId]
   };
 }
 
 export async function publicIpDetach(
   context: AttachContext,
-  options: TirInstancePublicIpDetachOptions
-): Promise<TirInstancePublicIpDetachResult> {
+  options: TirContainerPublicIpDetachOptions
+): Promise<TirContainerPublicIpDetachResult> {
   const { id } = context.ref;
   const address = context.raw.public_ip?.trim() ?? '';
   if (address === '') {
     throw instanceError(
-      'TIR_INSTANCE_NO_PUBLIC_IP',
-      `Instance ${id} has no floating public IP to give back.`,
-      `Check \`${formatTirCommand(`instance get ${id}`)}\`.`
+      'TIR_CONTAINER_NO_PUBLIC_IP',
+      `Container ${id} has no floating public IP to give back.`,
+      `Check \`${formatTirCommand(`container get ${id}`)}\`.`
     );
   }
   if (
     !(await context.confirm(
       options.force,
-      `Give back the floating public IP ${address} of instance ${id}? The address is lost and cannot be attached again.`
+      `Give back the floating public IP ${address} of container ${id}? The address is lost and cannot be attached again.`
     ))
   ) {
-    return { action: 'public-ip-detach', cancelled: true, instance_id: id };
+    return { action: 'public-ip-detach', cancelled: true, container_id: id };
   }
 
   try {
@@ -345,17 +345,17 @@ export async function publicIpDetach(
   } catch (error: unknown) {
     throw explainPublicIpDetach(error, id);
   }
-  return { action: 'public-ip-detach', cancelled: false, instance_id: id };
+  return { action: 'public-ip-detach', cancelled: false, container_id: id };
 }
 
 export async function datasetList(
   context: Pick<AttachContext, 'client' | 'ref'>
-): Promise<TirInstanceDatasetListResult> {
+): Promise<TirContainerDatasetListResult> {
   const rows = await context.client.listMountedDatasets(context.ref.id);
   return {
     action: 'dataset-list',
-    instance_id: context.ref.id,
-    items: rows.map((row): TirInstanceDatasetItem => ({
+    container_id: context.ref.id,
+    items: rows.map((row): TirContainerDatasetItem => ({
       id: row.id,
       mount_path: `/datasets/${row.name}`,
       name: row.name
@@ -365,8 +365,8 @@ export async function datasetList(
 
 export async function datasetAttach(
   context: AttachContext,
-  options: TirInstanceDatasetIdsOptions
-): Promise<TirInstanceDatasetAttachResult> {
+  options: TirContainerDatasetIdsOptions
+): Promise<TirContainerDatasetAttachResult> {
   const ids = requireIds(options.datasetId, 'Dataset ID', '--dataset-id');
   await assertDatasetsMountable(context, ids);
   const running = isRunning(context.raw);
@@ -374,14 +374,14 @@ export async function datasetAttach(
     running &&
     !(await context.confirm(
       options.force,
-      `Attach datasets ${ids.join(', ')} to instance ${context.ref.id}? This restarts the instance.`
+      `Attach datasets ${ids.join(', ')} to container ${context.ref.id}? This restarts the container.`
     ))
   ) {
     return {
       action: 'dataset-attach',
       cancelled: true,
       done_ids: [],
-      instance_id: context.ref.id,
+      container_id: context.ref.id,
       dataset_ids: ids
     };
   }
@@ -395,7 +395,7 @@ export async function datasetAttach(
     action: 'dataset-attach',
     cancelled: false,
     done_ids: ids,
-    instance_id: context.ref.id,
+    container_id: context.ref.id,
     dataset_ids: ids,
     ...(running ? { warnings: [RESTART_WARNING] } : {})
   };
@@ -403,22 +403,22 @@ export async function datasetAttach(
 
 export async function datasetDetach(
   context: AttachContext,
-  options: TirInstanceDatasetIdsOptions
-): Promise<TirInstanceDatasetAttachResult> {
+  options: TirContainerDatasetIdsOptions
+): Promise<TirContainerDatasetAttachResult> {
   const ids = requireIds(options.datasetId, 'Dataset ID', '--dataset-id');
   const { id } = context.ref;
   const running = isRunning(context.raw);
   if (
     !(await context.confirm(
       options.force,
-      `Detach datasets ${ids.join(', ')} from instance ${id}?${running ? ' This restarts the instance.' : ''}`
+      `Detach datasets ${ids.join(', ')} from container ${id}?${running ? ' This restarts the container.' : ''}`
     ))
   ) {
     return {
       action: 'dataset-detach',
       cancelled: true,
       done_ids: [],
-      instance_id: id,
+      container_id: id,
       dataset_ids: ids
     };
   }
@@ -432,7 +432,7 @@ export async function datasetDetach(
     action: 'dataset-detach',
     cancelled: false,
     done_ids: ids,
-    instance_id: id,
+    container_id: id,
     dataset_ids: ids,
     ...(running ? { warnings: [RESTART_WARNING] } : {})
   };
@@ -440,12 +440,12 @@ export async function datasetDetach(
 
 export async function sfsList(
   context: Pick<AttachContext, 'client' | 'ref'>
-): Promise<TirInstanceSfsListResult> {
+): Promise<TirContainerSfsListResult> {
   const rows = await context.client.listMountedSfs(context.ref.id);
   return {
     action: 'sfs-list',
-    instance_id: context.ref.id,
-    items: rows.map((row): TirInstanceSfsItem => ({
+    container_id: context.ref.id,
+    items: rows.map((row): TirContainerSfsItem => ({
       id: row.id,
       mount_path: row.sfs_path ?? null,
       name: row.name
@@ -455,8 +455,8 @@ export async function sfsList(
 
 export async function sfsAttach(
   context: AttachContext,
-  options: TirInstanceSfsIdsOptions
-): Promise<TirInstanceSfsAttachResult> {
+  options: TirContainerSfsIdsOptions
+): Promise<TirContainerSfsAttachResult> {
   const mounts = readMounts(options.sfsId, 'SFS', '/mnt/sfs');
   await assertPathsFree(context, mounts);
   return await mountSfsMounts(context, mounts, options.force);
@@ -464,22 +464,22 @@ export async function sfsAttach(
 
 export async function sfsDetach(
   context: AttachContext,
-  options: TirInstanceSfsIdsOptions
-): Promise<TirInstanceSfsAttachResult> {
+  options: TirContainerSfsIdsOptions
+): Promise<TirContainerSfsAttachResult> {
   const ids = requireIds(options.sfsId, 'SFS ID', '--sfs-id');
   const { id } = context.ref;
   const running = isRunning(context.raw);
   if (
     !(await context.confirm(
       options.force,
-      `Detach SFS ${ids.join(', ')} from instance ${id}?${running ? ' This restarts the instance.' : ''}`
+      `Detach SFS ${ids.join(', ')} from container ${id}?${running ? ' This restarts the container.' : ''}`
     ))
   ) {
     return {
       action: 'sfs-detach',
       cancelled: true,
       done_ids: [],
-      instance_id: id,
+      container_id: id,
       sfs_ids: ids
     };
   }
@@ -497,7 +497,7 @@ export async function sfsDetach(
     action: 'sfs-detach',
     cancelled: false,
     done_ids: done,
-    instance_id: id,
+    container_id: id,
     sfs_ids: ids,
     ...(running ? { warnings: [RESTART_WARNING] } : {})
   };
@@ -505,13 +505,13 @@ export async function sfsDetach(
 
 export async function pfsList(
   context: Pick<AttachContext, 'client' | 'credentials' | 'ref'>
-): Promise<TirInstancePfsListResult> {
+): Promise<TirContainerPfsListResult> {
   assertPfsLocation(context.credentials.location);
   const rows = await context.client.listMountedPfs(context.ref.id);
   return {
     action: 'pfs-list',
-    instance_id: context.ref.id,
-    items: rows.map((row): TirInstancePfsItem => ({
+    container_id: context.ref.id,
+    items: rows.map((row): TirContainerPfsItem => ({
       id: row.id,
       mount_path: row.pfs_path ?? null,
       name: row.name,
@@ -522,8 +522,8 @@ export async function pfsList(
 
 export async function pfsAttach(
   context: AttachContext,
-  options: TirInstancePfsIdsOptions
-): Promise<TirInstancePfsAttachResult> {
+  options: TirContainerPfsIdsOptions
+): Promise<TirContainerPfsAttachResult> {
   assertPfsLocation(context.credentials.location);
   const mounts = readMounts(options.pfsId, 'PFS', '/mnt/pfs');
   await assertPfsExist(context, mounts);
@@ -538,8 +538,8 @@ export async function pfsAttach(
 
 export async function pfsDetach(
   context: AttachContext,
-  options: TirInstancePfsIdsOptions
-): Promise<TirInstancePfsAttachResult> {
+  options: TirContainerPfsIdsOptions
+): Promise<TirContainerPfsAttachResult> {
   assertPfsLocation(context.credentials.location);
   const ids = requireIds(options.pfsId, 'PFS ID', '--pfs-id');
   const { id } = context.ref;
@@ -547,14 +547,14 @@ export async function pfsDetach(
   if (
     !(await context.confirm(
       options.force,
-      `Detach PFS ${ids.join(', ')} from instance ${id}?${running ? ' This restarts the instance.' : ''}`
+      `Detach PFS ${ids.join(', ')} from container ${id}?${running ? ' This restarts the container.' : ''}`
     ))
   ) {
     return {
       action: 'pfs-detach',
       cancelled: true,
       done_ids: [],
-      instance_id: id,
+      container_id: id,
       pfs_ids: ids
     };
   }
@@ -572,7 +572,7 @@ export async function pfsDetach(
     action: 'pfs-detach',
     cancelled: false,
     done_ids: done,
-    instance_id: id,
+    container_id: id,
     pfs_ids: ids,
     ...(running ? { warnings: [RESTART_WARNING] } : {})
   };
@@ -580,8 +580,8 @@ export async function pfsDetach(
 
 export async function startupScriptAttach(
   context: AttachContext,
-  options: TirInstanceStartupScriptIdsOptions
-): Promise<TirInstanceStartupScriptAttachResult> {
+  options: TirContainerStartupScriptIdsOptions
+): Promise<TirContainerStartupScriptAttachResult> {
   const ids = requireIds(
     options.startupScriptId,
     'Startup script ID',
@@ -595,15 +595,15 @@ export async function startupScriptAttach(
   return {
     action: 'startup-script-attach',
     done_ids: ids,
-    instance_id: context.ref.id,
+    container_id: context.ref.id,
     startup_script_ids: ids
   };
 }
 
 export async function startupScriptDetach(
   context: AttachContext,
-  options: TirInstanceStartupScriptIdsOptions
-): Promise<TirInstanceStartupScriptAttachResult> {
+  options: TirContainerStartupScriptIdsOptions
+): Promise<TirContainerStartupScriptAttachResult> {
   const ids = requireIds(
     options.startupScriptId,
     'Startup script ID',
@@ -613,14 +613,14 @@ export async function startupScriptDetach(
   if (
     !(await context.confirm(
       options.force,
-      `Detach startup scripts ${ids.join(', ')} from instance ${id}? They no longer run at start.`
+      `Detach startup scripts ${ids.join(', ')} from container ${id}? They no longer run at start.`
     ))
   ) {
     return {
       action: 'startup-script-detach',
       cancelled: true,
       done_ids: [],
-      instance_id: id,
+      container_id: id,
       startup_script_ids: ids
     };
   }
@@ -634,19 +634,19 @@ export async function startupScriptDetach(
     action: 'startup-script-detach',
     cancelled: false,
     done_ids: ids,
-    instance_id: id,
+    container_id: id,
     startup_script_ids: ids
   };
 }
 
 export async function alertList(
   context: Pick<AttachContext, 'client' | 'ref'>
-): Promise<TirInstanceAlertListResult> {
+): Promise<TirContainerAlertListResult> {
   const rows = await context.client.listAttachedAlerts(context.ref.id);
   return {
     action: 'alert-list',
-    instance_id: context.ref.id,
-    items: rows.map((row): TirInstanceAlertItem => ({
+    container_id: context.ref.id,
+    items: rows.map((row): TirContainerAlertItem => ({
       alert_id: row.alert?.id ?? 0,
       attachment_id: row.id,
       name: row.alert?.name ?? row.alert_name ?? ''
@@ -656,8 +656,8 @@ export async function alertList(
 
 export async function alertAttach(
   context: AttachContext,
-  options: TirInstanceAlertIdsOptions
-): Promise<TirInstanceAlertAttachResult> {
+  options: TirContainerAlertIdsOptions
+): Promise<TirContainerAlertAttachResult> {
   const ids = requireIds(options.alertId, 'Alert ID', '--alert-id');
   const { id } = context.ref;
   // A container takes only its own alerts; the API would accept a VM alert.
@@ -666,16 +666,16 @@ export async function alertAttach(
     const alert = await alerts.getAlert(alertId);
     if (alert.resource_type_key !== 'notebook') {
       throw usageError(
-        `Alert ${alertId} watches ${alertResourceLabel(alert.resource_type_key)}; pick an instance alert from \`${formatTirCommand('alert list --resource-type instance')}\`.`,
-        `Run \`${formatTirCommand('alert list --resource-type instance')}\` and pass an instance alert id.`
+        `Alert ${alertId} watches ${alertResourceLabel(alert.resource_type_key)}; pick a container alert from \`${formatTirCommand('alert list --resource-type container')}\`.`,
+        `Run \`${formatTirCommand('alert list --resource-type container')}\` and pass a container alert id.`
       );
     }
   }
   if (!isRunning(context.raw)) {
     throw instanceError(
       'TIR_NOT_RUNNING',
-      `Instance ${id} must be running.`,
-      `Start it with \`${formatTirCommand(`instance start ${id} --wait`)}\`, then attach the alert.`
+      `Container ${id} must be running.`,
+      `Start it with \`${formatTirCommand(`container start ${id} --wait`)}\`, then attach the alert.`
     );
   }
 
@@ -691,15 +691,15 @@ export async function alertAttach(
   return {
     action: 'alert-attach',
     done_ids: done,
-    instance_id: id,
+    container_id: id,
     alert_ids: ids
   };
 }
 
 export async function alertDetach(
   context: AttachContext,
-  options: TirInstanceAlertIdsOptions
-): Promise<TirInstanceAlertAttachResult> {
+  options: TirContainerAlertIdsOptions
+): Promise<TirContainerAlertAttachResult> {
   const ids = requireIds(options.alertId, 'Alert ID', '--alert-id');
   const { id } = context.ref;
   const attached = await context.client.listAttachedAlerts(id);
@@ -710,14 +710,14 @@ export async function alertDetach(
   if (missing.length > 0) {
     throw instanceError(
       'TIR_NOT_FOUND',
-      `Alert ${missing.join(', ')} is not attached to instance ${id}.`,
-      `Check \`${formatTirCommand(`instance alert list ${id}`)}\`.`
+      `Alert ${missing.join(', ')} is not attached to container ${id}.`,
+      `Check \`${formatTirCommand(`container alert list ${id}`)}\`.`
     );
   }
   if (
     !(await context.confirm(
       options.force,
-      `Detach alerts ${ids.join(', ')} from instance ${id}?`
+      `Detach alerts ${ids.join(', ')} from container ${id}?`
     ))
   ) {
     return {
@@ -725,7 +725,7 @@ export async function alertDetach(
       cancelled: true,
       done_ids: [],
       alert_ids: ids,
-      instance_id: id
+      container_id: id
     };
   }
 
@@ -743,7 +743,7 @@ export async function alertDetach(
     cancelled: false,
     done_ids: done,
     alert_ids: ids,
-    instance_id: id
+    container_id: id
   };
 }
 
@@ -771,7 +771,7 @@ function assertSshKeyStatus(raw: TirNotebookApiItem): void {
   }
   throw instanceError(
     'TIR_NOT_RUNNING',
-    `SSH keys can change only while instance ${raw.id} is running or stopped.`,
+    `SSH keys can change only while container ${raw.id} is running or stopped.`,
     `Wait for it to settle, then try again.`
   );
 }
@@ -842,7 +842,7 @@ async function assertPathsFree(
   const clash = mounts.find((mount) => used.has(mount.path));
   if (clash !== undefined) {
     throw usageError(
-      `Mount path "${clash.path}" is already used by another mount on instance ${context.ref.id}.`,
+      `Mount path "${clash.path}" is already used by another mount on container ${context.ref.id}.`,
       'Give this mount a different path.'
     );
   }
@@ -870,7 +870,7 @@ async function assertDatasetsMountable(
     ) {
       throw usageError(
         `${dataset.name} is a Block dataset: it can only be attached to a VM.`,
-        'Pick an object storage or filesystem dataset for an instance.'
+        'Pick an object storage or filesystem dataset for a container.'
       );
     }
   }
@@ -899,7 +899,7 @@ async function mountSfsMounts(
   context: AttachContext,
   mounts: TirMount[],
   force: boolean | undefined
-): Promise<TirInstanceSfsAttachResult> {
+): Promise<TirContainerSfsAttachResult> {
   const { id } = context.ref;
   const ids = mounts.map((mount) => mount.id);
   const running = isRunning(context.raw);
@@ -907,14 +907,14 @@ async function mountSfsMounts(
     running &&
     !(await context.confirm(
       force,
-      `Attach SFS ${ids.join(', ')} to instance ${id}? This restarts the instance.`
+      `Attach SFS ${ids.join(', ')} to container ${id}? This restarts the container.`
     ))
   ) {
     return {
       action: 'sfs-attach',
       cancelled: true,
       done_ids: [],
-      instance_id: id,
+      container_id: id,
       sfs_ids: ids
     };
   }
@@ -932,7 +932,7 @@ async function mountSfsMounts(
     action: 'sfs-attach',
     cancelled: false,
     done_ids: done,
-    instance_id: id,
+    container_id: id,
     sfs_ids: ids,
     ...mountsField(mounts),
     ...(running ? { warnings: [RESTART_WARNING] } : {})
@@ -944,7 +944,7 @@ async function mountPfsMounts(
   mounts: TirMount[],
   force: boolean | undefined,
   readOnly: boolean
-): Promise<TirInstancePfsAttachResult> {
+): Promise<TirContainerPfsAttachResult> {
   const { id } = context.ref;
   const ids = mounts.map((mount) => mount.id);
   const running = isRunning(context.raw);
@@ -952,14 +952,14 @@ async function mountPfsMounts(
     running &&
     !(await context.confirm(
       force,
-      `Attach PFS ${ids.join(', ')} to instance ${id}? This restarts the instance.`
+      `Attach PFS ${ids.join(', ')} to container ${id}? This restarts the container.`
     ))
   ) {
     return {
       action: 'pfs-attach',
       cancelled: true,
       done_ids: [],
-      instance_id: id,
+      container_id: id,
       pfs_ids: ids
     };
   }
@@ -977,7 +977,7 @@ async function mountPfsMounts(
     action: 'pfs-attach',
     cancelled: false,
     done_ids: done,
-    instance_id: id,
+    container_id: id,
     pfs_ids: ids,
     ...mountsField(mounts),
     read_only: readOnly,
@@ -1029,9 +1029,9 @@ function explainReservedIpDetach(error: unknown): unknown {
 function explainPublicIpDetach(error: unknown, id: number): unknown {
   if (error instanceof AppError && error.httpStatus === 404) {
     return rebuildError(error, {
-      code: 'TIR_INSTANCE_NO_PUBLIC_IP',
-      message: 'This instance has no floating public IP to give back.',
-      suggestion: `Check \`${formatTirCommand(`instance get ${id}`)}\`.`
+      code: 'TIR_CONTAINER_NO_PUBLIC_IP',
+      message: 'This container has no floating public IP to give back.',
+      suggestion: `Check \`${formatTirCommand(`container get ${id}`)}\`.`
     });
   }
   if (
@@ -1055,8 +1055,8 @@ function explainAlertAttach(error: unknown, id: number): unknown {
   ) {
     return rebuildError(error, {
       code: 'TIR_NOT_RUNNING',
-      message: `Instance ${id} must be running.`,
-      suggestion: `Start it with \`${formatTirCommand(`instance start ${id} --wait`)}\`, then attach the alert.`
+      message: `Container ${id} must be running.`,
+      suggestion: `Start it with \`${formatTirCommand(`container start ${id} --wait`)}\`, then attach the alert.`
     });
   }
   return error;

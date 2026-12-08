@@ -7,7 +7,7 @@ import {
 import { runBuiltCli } from '../../helpers/process.js';
 import { createTempHome, type TempHome } from '../../helpers/temp-home.js';
 
-// Made-up account 1234, project 91011 in Delhi; instance 4821.
+// Made-up account 1234, project 91011 in Delhi; container 4821.
 const NOTEBOOK = {
   add_ons: {},
   app: { id: 3, is_ssh_required: false, name: 'jupyter_labs' },
@@ -159,13 +159,35 @@ function writes(server: TestHttpServer): string[] {
     .map((request) => `${request.method} ${request.pathname}`);
 }
 
-describe('tir instance against a fake TIR API', () => {
+describe('tir container against a fake TIR API', () => {
+  it('names tir container for the retired instance command', async () => {
+    const fixture = await start({});
+    try {
+      const result = await fixture.run(['--json', 'tir', 'instance', 'list']);
+
+      expect(result.exitCode).toBe(2);
+      expect(result.stdout).toBe('');
+      expect(JSON.parse(result.stderr)).toMatchObject({
+        error: {
+          code: 'UNKNOWN_COMMAND',
+          exit_code: 2,
+          next_step: expect.stringContaining(
+            'e2ectl tir container list'
+          ) as string
+        }
+      });
+      expect(fixture.server.requests).toHaveLength(0);
+    } finally {
+      await stop(fixture);
+    }
+  });
+
   it('lists containers with the project context and no owner data', async () => {
     const fixture = await start({
       'GET /gpu/notebooks/': () => ok([NOTEBOOK])
     });
     try {
-      const result = await fixture.run(['--json', 'tir', 'instance', 'list']);
+      const result = await fixture.run(['--json', 'tir', 'container', 'list']);
 
       expect(result.exitCode).toBe(0);
       expect(JSON.parse(result.stdout)).toMatchObject({
@@ -198,7 +220,7 @@ describe('tir instance against a fake TIR API', () => {
       const result = await fixture.run([
         '--json',
         'tir',
-        'instance',
+        'container',
         'create',
         '--name',
         'train-1',
@@ -215,8 +237,8 @@ describe('tir instance against a fake TIR API', () => {
         items: [{ id: 4821, status: 'ready' }],
         waited: true
       });
-      expect(result.stderr).toContain('Instance 4821: waiting');
-      expect(result.stderr).toContain('Instance 4821: ready');
+      expect(result.stderr).toContain('Container 4821: waiting');
+      expect(result.stderr).toContain('Container 4821: ready');
       const create = fixture.server.requests.find(
         (request) => request.method === 'POST'
       );
@@ -254,7 +276,7 @@ describe('tir instance against a fake TIR API', () => {
       const result = await fixture.run([
         '--json',
         'tir',
-        'instance',
+        'container',
         'create',
         '--name',
         'train-1',
@@ -288,7 +310,7 @@ describe('tir instance against a fake TIR API', () => {
       const result = await fixture.run([
         '--json',
         'tir',
-        'instance',
+        'container',
         'create',
         '--name',
         'train-1',
@@ -317,7 +339,7 @@ describe('tir instance against a fake TIR API', () => {
     const args = [
       '--json',
       'tir',
-      'instance',
+      'container',
       'create',
       '--name',
       'train-1',
@@ -353,7 +375,7 @@ describe('tir instance against a fake TIR API', () => {
     }
   });
 
-  it('starts nothing on a running instance, and stops with --wait', async () => {
+  it('starts nothing on a running container, and stops with --wait', async () => {
     const fixture = await start({
       'GET /gpu/notebooks/4821/': sequence(
         {},
@@ -367,7 +389,7 @@ describe('tir instance against a fake TIR API', () => {
       const started = await fixture.run([
         '--json',
         'tir',
-        'instance',
+        'container',
         'start',
         '4821'
       ]);
@@ -378,7 +400,7 @@ describe('tir instance against a fake TIR API', () => {
       const stopped = await fixture.run([
         '--json',
         'tir',
-        'instance',
+        'container',
         'stop',
         '4821',
         '--wait'
@@ -408,7 +430,7 @@ describe('tir instance against a fake TIR API', () => {
       const restart = await fixture.run([
         '--json',
         'tir',
-        'instance',
+        'container',
         'restart',
         '4821'
       ]);
@@ -416,14 +438,14 @@ describe('tir instance against a fake TIR API', () => {
       expect(JSON.parse(restart.stderr)).toMatchObject({
         error: {
           code: 'TIR_NOT_RUNNING',
-          next_step: 'Start it with `e2ectl tir instance start 4821`.'
+          next_step: 'Start it with `e2ectl tir container start 4821`.'
         }
       });
 
       const upgrade = await fixture.run([
         '--json',
         'tir',
-        'instance',
+        'container',
         'upgrade',
         '4821',
         '--plan-id',
@@ -432,7 +454,7 @@ describe('tir instance against a fake TIR API', () => {
       ]);
       expect(upgrade.exitCode).toBe(1);
       expect(JSON.parse(upgrade.stderr)).toMatchObject({
-        error: { code: 'TIR_INSTANCE_NOT_STOPPED' }
+        error: { code: 'TIR_CONTAINER_NOT_STOPPED' }
       });
       expect(writes(fixture.server)).toEqual([]);
     } finally {
@@ -457,7 +479,7 @@ describe('tir instance against a fake TIR API', () => {
       const resize = await fixture.run([
         '--json',
         'tir',
-        'instance',
+        'container',
         'resize',
         '4821',
         '--disk',
@@ -468,7 +490,7 @@ describe('tir instance against a fake TIR API', () => {
       const refused = await fixture.run([
         '--json',
         'tir',
-        'instance',
+        'container',
         'delete',
         '4821',
         '--reserve-public-ip'
@@ -482,7 +504,7 @@ describe('tir instance against a fake TIR API', () => {
       const deleted = await fixture.run([
         '--json',
         'tir',
-        'instance',
+        'container',
         'delete',
         '4821',
         '--reserve-public-ip',
@@ -492,7 +514,7 @@ describe('tir instance against a fake TIR API', () => {
       expect(JSON.parse(deleted.stdout)).toEqual({
         action: 'delete',
         cancelled: false,
-        instance_id: 4821,
+        container_id: 4821,
         reserved_public_ip: '203.0.113.10',
         waited: false
       });
@@ -528,7 +550,7 @@ describe('tir instance against a fake TIR API', () => {
       const result = await fixture.run([
         '--json',
         'tir',
-        'instance',
+        'container',
         'saved-image',
         'create',
         '4821',
@@ -575,7 +597,7 @@ describe('tir instance against a fake TIR API', () => {
       const restore = await fixture.run([
         '--json',
         'tir',
-        'instance',
+        'container',
         'saved-image',
         'restore',
         '4821',
@@ -584,13 +606,13 @@ describe('tir instance against a fake TIR API', () => {
       ]);
       expect(restore.exitCode).toBe(1);
       expect(JSON.parse(restore.stderr)).toMatchObject({
-        error: { code: 'TIR_INSTANCE_SAVED_IMAGE_NOT_READY' }
+        error: { code: 'TIR_CONTAINER_SAVED_IMAGE_NOT_READY' }
       });
 
       const remove = await fixture.run([
         '--json',
         'tir',
-        'instance',
+        'container',
         'saved-image',
         'delete',
         '4821',
@@ -599,7 +621,7 @@ describe('tir instance against a fake TIR API', () => {
       ]);
       expect(remove.exitCode).toBe(1);
       expect(JSON.parse(remove.stderr)).toMatchObject({
-        error: { code: 'TIR_INSTANCE_SAVED_IMAGE_NOT_READY' }
+        error: { code: 'TIR_CONTAINER_SAVED_IMAGE_NOT_READY' }
       });
       expect(writes(fixture.server)).toEqual([]);
     } finally {
@@ -617,7 +639,7 @@ describe('tir instance against a fake TIR API', () => {
       const logs = await fixture.run([
         '--json',
         'tir',
-        'instance',
+        'container',
         'log',
         'list',
         '4821',
@@ -630,7 +652,7 @@ describe('tir instance against a fake TIR API', () => {
       const metrics = await fixture.run([
         '--json',
         'tir',
-        'instance',
+        'container',
         'metric',
         'list',
         '4821',
@@ -653,7 +675,7 @@ describe('tir instance against a fake TIR API', () => {
     }
   });
 
-  it('maps a 404, a VM id and a locked instance without writing', async () => {
+  it('maps a 404, a VM id and a locked container without writing', async () => {
     const fixture = await start({
       'GET /gpu/notebooks/404/': () =>
         failed(404, 'Invalid Request! Compute not found', 'Bad Request'),
@@ -666,7 +688,7 @@ describe('tir instance against a fake TIR API', () => {
       const missing = await fixture.run([
         '--json',
         'tir',
-        'instance',
+        'container',
         'get',
         '404'
       ]);
@@ -674,14 +696,14 @@ describe('tir instance against a fake TIR API', () => {
       expect(JSON.parse(missing.stderr)).toMatchObject({
         error: {
           code: 'TIR_NOT_FOUND',
-          message: 'Instance 404 was not found in project 91011 (Delhi).'
+          message: 'Container 404 was not found in project 91011 (Delhi).'
         }
       });
 
       const vm = await fixture.run([
         '--json',
         'tir',
-        'instance',
+        'container',
         'get',
         '4821'
       ]);
@@ -692,7 +714,7 @@ describe('tir instance against a fake TIR API', () => {
       const locked = await fixture.run([
         '--json',
         'tir',
-        'instance',
+        'container',
         'stop',
         '4821'
       ]);
@@ -714,7 +736,7 @@ describe('tir instance against a fake TIR API', () => {
       const result = await fixture.run([
         '--json',
         'tir',
-        'instance',
+        'container',
         'create',
         '--name',
         'train-1',
@@ -734,7 +756,7 @@ describe('tir instance against a fake TIR API', () => {
     }
   });
 
-  it('names the instance as done when the wait after a create cannot read it', async () => {
+  it('names the container as done when the wait after a create cannot read it', async () => {
     const fixture = await start({
       'GET /gpu/notebooks/4821/': () =>
         failed(503, 'Service Unavailable', 'Service Unavailable'),
@@ -744,7 +766,7 @@ describe('tir instance against a fake TIR API', () => {
       const result = await fixture.run([
         '--json',
         'tir',
-        'instance',
+        'container',
         'create',
         '--name',
         'train-1',
@@ -758,7 +780,7 @@ describe('tir instance against a fake TIR API', () => {
       expect(result.exitCode).toBe(1);
       expect(result.stdout).toBe('');
       // Progress lines come first, then the error document.
-      expect(result.stderr).toContain('Instance 4821: check failed');
+      expect(result.stderr).toContain('Container 4821: check failed');
       expect(
         JSON.parse(result.stderr.slice(result.stderr.indexOf('{')))
       ).toMatchObject({
@@ -776,7 +798,7 @@ describe('tir instance against a fake TIR API', () => {
     const args = [
       '--json',
       'tir',
-      'instance',
+      'container',
       'update',
       '4821',
       '--billing-type',
@@ -834,7 +856,7 @@ describe('tir instance against a fake TIR API', () => {
       const result = await fixture.run([
         '--json',
         'tir',
-        'instance',
+        'container',
         'ssh-key',
         'attach',
         '4821',
@@ -867,7 +889,7 @@ describe('tir instance against a fake TIR API', () => {
       const result = await fixture.run([
         '--json',
         'tir',
-        'instance',
+        'container',
         'security-group',
         'attach',
         '4821',
@@ -906,7 +928,7 @@ describe('tir instance against a fake TIR API', () => {
       const result = await fixture.run([
         '--json',
         'tir',
-        'instance',
+        'container',
         'dataset',
         'attach',
         '4821',
@@ -924,7 +946,7 @@ describe('tir instance against a fake TIR API', () => {
       });
       expect(JSON.parse(result.stdout)).toMatchObject({
         action: 'dataset-attach',
-        warnings: ['This restarts the instance.']
+        warnings: ['This restarts the container.']
       });
     } finally {
       await stop(fixture);
@@ -941,7 +963,7 @@ describe('tir instance against a fake TIR API', () => {
       const attach = await fixture.run([
         '--json',
         'tir',
-        'instance',
+        'container',
         'sfs',
         'attach',
         '4821',
@@ -967,7 +989,7 @@ describe('tir instance against a fake TIR API', () => {
       const detach = await fixture.run([
         '--json',
         'tir',
-        'instance',
+        'container',
         'sfs',
         'detach',
         '4821',
@@ -1008,7 +1030,7 @@ describe('tir instance against a fake TIR API', () => {
       const result = await fixture.run([
         '--json',
         'tir',
-        'instance',
+        'container',
         'reserved-ip',
         'attach',
         '4821',

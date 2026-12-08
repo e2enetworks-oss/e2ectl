@@ -267,9 +267,9 @@ export interface TirWaitTimeoutInput {
   id: number;
   // A sentence added to the next step, such as why a VM can take hours.
   note?: string;
-  // "Instance", "VM", "Kubernetes cluster".
+  // "Container", "VM", "Kubernetes cluster".
   noun: string;
-  // The command group: "instance", "vm", "kubernetes".
+  // The command group: "container", "vm", "kubernetes".
   product: string;
 }
 

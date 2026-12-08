@@ -17,7 +17,7 @@ const BASE = [
   '1565'
 ];
 
-describe('tir instance create', () => {
+describe('tir container create', () => {
   it('sends a pre-built create with the key text and the project SSH group', async () => {
     const harness = await createHarness();
 
@@ -608,7 +608,7 @@ describe('tir instance create', () => {
     });
 
     await expect(harness.run(BASE)).rejects.toMatchObject({
-      code: 'TIR_INSTANCE_NAME_TAKEN',
+      code: 'TIR_CONTAINER_NAME_TAKEN',
       exitCode: 1,
       message: 'A container or VM named train-1 already exists in this project.'
     });
@@ -653,11 +653,11 @@ describe('tir instance create', () => {
       items: [{ status: 'ready' }],
       waited: true
     });
-    expect(harness.stderr.buffer).toContain('Instance 4821: waiting');
-    expect(harness.stderr.buffer).toContain('Instance 4821: ready');
+    expect(harness.stderr.buffer).toContain('Container 4821: waiting');
+    expect(harness.stderr.buffer).toContain('Container 4821: ready');
   });
 
-  it('fails fast on error and names the created instance', async () => {
+  it('fails fast on error and names the created container', async () => {
     const harness = await createHarness({
       notebooks: { getNotebook: readsOf({ status: 'error' }) }
     });
@@ -665,7 +665,7 @@ describe('tir instance create', () => {
     const error = await failureOf(harness.run([...BASE, '--wait']));
 
     expect(error).toMatchObject({
-      code: 'TIR_INSTANCE_FAILED',
+      code: 'TIR_CONTAINER_FAILED',
       doneIds: [4821],
       exitCode: 1
     });
@@ -705,7 +705,7 @@ describe('tir instance create', () => {
       code: 'TIR_WAIT_TIMEOUT',
       doneIds: [4821],
       exitCode: 1,
-      message: 'Instance 4821 still exists and is billed.'
+      message: 'Container 4821 still exists and is billed.'
     });
   });
 
@@ -715,13 +715,13 @@ describe('tir instance create', () => {
     const output = await harness.run(BASE, { json: false });
 
     expect(output).toBe(
-      'Instance 4821 (train-1) is starting. Check it with e2ectl tir instance get 4821, or wait with --wait.\n'
+      'Container 4821 (train-1) is starting. Check it with e2ectl tir container get 4821, or wait with --wait.\n'
     );
     expect(NOTEBOOK.name).toBe('train-1');
   });
 });
 
-describe('tir instance create validation extras', () => {
+describe('tir container create validation extras', () => {
   it('refuses --pfs-read-only without --pfs-id', async () => {
     const harness = await createHarness();
 

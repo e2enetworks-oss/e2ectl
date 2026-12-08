@@ -42,7 +42,7 @@ const ALERT_ITEM = {
   metric: 'ephemeral_storage',
   name: 'disk-full',
   operator: '>',
-  resource_type: 'instance',
+  resource_type: 'container',
   severity: 'critical',
   threshold: 90,
   unit: '%'
@@ -160,7 +160,7 @@ describe('tir alert', () => {
       '--name',
       'disk-full',
       '--resource-type',
-      'instance',
+      'container',
       '--metric',
       'ephemeral_storage',
       '--operator',

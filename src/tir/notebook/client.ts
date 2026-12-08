@@ -1,10 +1,10 @@
-// The one client for /notebooks/, shared by instances and VMs.
+// The one client for /notebooks/, shared by containers and VMs.
 // API quirks:
 // - A 404 says "Bad Request" in its message; services decide by status.
 // - errors is {} on success, and a string, list or dict on failure.
 // - Statuses are mixed case ("ready", "Saving Image"); see toTirStatus.
 // - kind filters the list only with is_advanced_search=true; without it
-//   instances and VMs both come back (the rename check wants that).
+//   containers and VMs both come back (the rename check wants that).
 // - The list and get ask the cluster for every status and public IP, so a
 //   big project is slow. The list is never polled.
 // - committed_info is on get only. reserve_ip and vpc_ips are null, not [],
@@ -23,7 +23,7 @@
 // - Logs and startup-script attach skip the per-project check; services
 //   always read the notebook in the project first.
 // - delete takes reserve_public_ip as "true" or "false".
-// - The admin-lock text says "VM actions" for instances too; never shown.
+// - The admin-lock text says "VM actions" for containers too; never shown.
 // - A saved image has no get route (DELETE only), so waits read the list.
 import type { ApiEnvelope, ApiTransport } from '../../http/index.js';
 import type {
@@ -70,7 +70,7 @@ export interface TirNotebookClient {
     interval: string | undefined
   ): Promise<TirNotebookApiMetrics>;
   getNotebook(id: number): Promise<TirNotebookApiItem>;
-  // Without kind, instances and VMs together.
+  // Without kind, containers and VMs together.
   listNotebooks(
     kind?: TirNotebookKind,
     status?: string

@@ -31,8 +31,8 @@ import {
   type TirRegistryClient
 } from '../registry/index.js';
 import type {
-  TirInstanceBillingOptions,
-  TirInstanceImageOptions
+  TirContainerBillingOptions,
+  TirContainerImageOptions
 } from './types.js';
 
 const NAME_PATTERN = /^[A-Za-z]([A-Za-z0-9_-]*[A-Za-z0-9])?$/;
@@ -45,13 +45,13 @@ const GPU_FREE_DISK_GB = 200;
 const CPU_FREE_DISK_GB = 30;
 const ADD_ONS = ['gradio', 'tensorboard'];
 
-export const IMAGE_LIST_COMMAND = 'instance image list';
+export const IMAGE_LIST_COMMAND = 'container image list';
 
 export function normalizeInstanceName(value: string): string {
   const name = normalizeRequiredString(value, 'Name', '--name');
   if (name.length > MAX_NAME_LENGTH || !NAME_PATTERN.test(name)) {
     throw usageError(
-      'Instance names start with a letter, end with a letter or digit, and use letters, digits, - and _ (up to 50).',
+      'Container names start with a letter, end with a letter or digit, and use letters, digits, - and _ (up to 50).',
       'Pass a --name such as train-1.'
     );
   }
@@ -63,7 +63,7 @@ export function nameTakenError(name: string, cause?: AppError): CliError {
     `A container or VM named ${name} already exists in this project.`,
     {
       cause,
-      code: 'TIR_INSTANCE_NAME_TAKEN',
+      code: 'TIR_CONTAINER_NAME_TAKEN',
       exitCode: EXIT_CODES.general,
       suggestion: 'Pick another --name.'
     }
@@ -119,7 +119,7 @@ const IMAGE_SOURCE_HINT =
 // The image flags: exactly one source, or none when the command may go
 // without one (update).
 export function normalizeImageSource(
-  options: TirInstanceImageOptions
+  options: TirContainerImageOptions
 ): ImageSource | undefined {
   const sources = [
     options.imageVersionId,
@@ -157,7 +157,7 @@ export function requireImageSource(
 }
 
 function toImageSource(
-  options: TirInstanceImageOptions
+  options: TirContainerImageOptions
 ): ImageSource | undefined {
   if (options.imageVersionId !== undefined) {
     return {
@@ -296,7 +296,7 @@ export function findHourlyPlan(
       imageVersionId === undefined
         ? `Plan ${planId} is not an hourly plan offered here.`
         : `Plan ${planId} is not offered for image version ${imageVersionId} here.`,
-      `Pick an hourly plan id from \`${formatTirCommand(`instance plan list${forImage}`)}\`.`
+      `Pick an hourly plan id from \`${formatTirCommand(`container plan list${forImage}`)}\`.`
     );
   }
   return plan;
@@ -333,7 +333,7 @@ export function findCommittedPrice(
   if (price === undefined) {
     throw usageError(
       `Committed plan ${committedPlanId} is not one of the committed options of plan ${plan.name}.`,
-      `Pick a committed[].plan_id of that plan from \`${formatTirCommand('instance plan list --json')}\`.`
+      `Pick a committed[].plan_id of that plan from \`${formatTirCommand('container plan list --json')}\`.`
     );
   }
   return {
@@ -352,7 +352,7 @@ export interface NormalizedBilling {
 
 // The billing trio. Undefined for hourly billing.
 export function normalizeBilling(
-  options: TirInstanceBillingOptions
+  options: TirContainerBillingOptions
 ): NormalizedBilling | undefined {
   const committed = options.billingType === 'committed';
   if (!committed && options.committedPlanId !== undefined) {
@@ -373,7 +373,7 @@ export function normalizeBilling(
   if (options.committedPlanId === undefined) {
     throw usageError(
       '--billing-type committed needs --committed-plan-id.',
-      `Pick a committed[].plan_id from \`${formatTirCommand('instance plan list --json')}\`.`
+      `Pick a committed[].plan_id from \`${formatTirCommand('container plan list --json')}\`.`
     );
   }
   return {
@@ -490,9 +490,9 @@ export function assertNotSavingImage(
 ): void {
   if (toTirStatus(raw.status) === 'saving_image') {
     throw instanceError(
-      'TIR_INSTANCE_SAVING_IMAGE',
-      `Instance ${id} is saving an image; try again when it is done.`,
-      `Check \`${formatTirCommand(`instance saved-image list ${id}`)}\`.`
+      'TIR_CONTAINER_SAVING_IMAGE',
+      `Container ${id} is saving an image; try again when it is done.`,
+      `Check \`${formatTirCommand(`container saved-image list ${id}`)}\`.`
     );
   }
 }
@@ -511,7 +511,7 @@ const WRITE_FAILURES: WriteFailure[] = [
     code: 'TIR_NO_CAPACITY',
     pattern: /inventory temporarily unavailable/i,
     suggestion: () =>
-      `Try again later, or pick a plan with available: yes in \`${formatTirCommand('instance plan list')}\`.`
+      `Try again later, or pick a plan with available: yes in \`${formatTirCommand('container plan list')}\`.`
   },
   {
     code: 'TIR_INSUFFICIENT_CREDIT',
@@ -519,12 +519,12 @@ const WRITE_FAILURES: WriteFailure[] = [
     suggestion: () => 'Add credit in MyAccount, then run the command again.'
   },
   {
-    code: 'TIR_INSTANCE_SPOT_PREEMPTED',
+    code: 'TIR_CONTAINER_SPOT_PREEMPTED',
     message:
-      'This spot instance was reclaimed and cannot be started again on a spot plan.',
+      'This spot container was reclaimed and cannot be started again on a spot plan.',
     pattern: /terminated spot instance/i,
     suggestion: (id) =>
-      `Move it to a CPU or GPU plan with \`${formatTirCommand(`instance upgrade ${id ?? '<instanceId>'} --plan-id <planId>`)}\`.`
+      `Move it to a CPU or GPU plan with \`${formatTirCommand(`container upgrade ${id ?? '<containerId>'} --plan-id <planId>`)}\`.`
   }
 ];
 

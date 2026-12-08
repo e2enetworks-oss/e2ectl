@@ -1,4 +1,4 @@
-// Instances and VMs are one API resource, a notebook, told apart by kind.
+// Containers and VMs are one API resource, a notebook, told apart by kind.
 export type TirNotebookKind = 'container' | 'vm';
 
 export interface TirNotebookApiPrice {
@@ -217,7 +217,7 @@ export interface TirSavedImageCreateRequest {
   registry_namespace_id: number;
 }
 
-// The instance and VM object every command prints.
+// The container and VM object every command prints.
 export interface TirNotebookItem {
   actions_locked: boolean;
   add_ons: { name: string; url: string }[];
@@ -296,7 +296,7 @@ export interface TirNotebookPlan {
   vcpu: number | null;
 }
 
-// Attach/detach sides of an instance or VM. Each is a child route of
+// Attach/detach sides of a container or VM. Each is a child route of
 // /notebooks/<id>/.
 export interface TirNotebookApiSecurityGroup {
   id: number;

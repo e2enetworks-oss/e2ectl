@@ -7,7 +7,7 @@ import {
 import { runBuiltCli } from '../../helpers/process.js';
 import { createTempHome, type TempHome } from '../../helpers/temp-home.js';
 
-// Made-up account 1234, project 91011 in Delhi; instance 5513.
+// Made-up account 1234, project 91011 in Delhi; container 5513.
 const NOTEBOOK = {
   id: 5513,
   kind: 'container',
@@ -63,7 +63,7 @@ async function stop(fixture: Fixture): Promise<void> {
 }
 
 describe('tir reserved-ip reserve against a fake TIR API', () => {
-  it('keeps an instance public IP and names instance_id', async () => {
+  it('keeps a container public IP and names container_id', async () => {
     const fixture = await start({
       'PUT /gpu/notebooks/5513/reserve-ip/': () =>
         ok({
@@ -83,7 +83,7 @@ describe('tir reserved-ip reserve against a fake TIR API', () => {
         'tir',
         'reserved-ip',
         'reserve',
-        '--instance-id',
+        '--container-id',
         '5513',
         '--force'
       ]);
@@ -91,7 +91,7 @@ describe('tir reserved-ip reserve against a fake TIR API', () => {
       expect(result.exitCode).toBe(0);
       expect(JSON.parse(result.stdout)).toMatchObject({
         action: 'reserve',
-        instance_id: 5513,
+        container_id: 5513,
         item: { id: 78, ip_address: '203.0.113.78' }
       });
       const write = fixture.server.requests.find(

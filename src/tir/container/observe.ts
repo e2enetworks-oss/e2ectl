@@ -1,6 +1,6 @@
 // Logs and metrics as the cluster sends them, turned into rows.
 import type { TirNotebookApiMetrics } from '../notebook/index.js';
-import type { TirInstanceMetric } from './types.js';
+import type { TirContainerMetric } from './types.js';
 
 // The logs reply is passed through from the cluster: a list of
 // {container_name, pod_name, logs: [line]}, sometimes plain lines. Anything
@@ -150,10 +150,10 @@ const METRIC_SOURCES: MetricSource[] = [
 ];
 
 // One row per figure the reply has a group for. Local NVMe comes only for
-// instances that have it; "" (no data) is null.
+// containers that have it; "" (no data) is null.
 export function toMetricItems(
   data: TirNotebookApiMetrics
-): TirInstanceMetric[] {
+): TirContainerMetric[] {
   return METRIC_SOURCES.flatMap((source) => {
     const group = data[source.group];
     if (group === null || group === undefined) {

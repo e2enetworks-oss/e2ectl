@@ -34,8 +34,8 @@ export function renderTirReservedIpResult(
         return 'Reservation cancelled.\n';
       }
       const target =
-        'instance_id' in result
-          ? `instance ${result.instance_id}`
+        'container_id' in result
+          ? `container ${result.container_id}`
           : 'vm_id' in result
             ? `VM ${result.vm_id}`
             : `training cluster ${result.training_cluster_id}`;

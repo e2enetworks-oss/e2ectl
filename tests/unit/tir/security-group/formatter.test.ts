@@ -90,7 +90,7 @@ describe('renderTirSecurityGroupResult', () => {
     const detail: TirSecurityGroupDetailItem = {
       ...ITEM,
       attached: [
-        { id: 7, name: 'trainer', type: 'instance' },
+        { id: 7, name: 'trainer', type: 'container' },
         { id: 8, name: 'web', type: 'vm' }
       ],
       default: true,
@@ -100,7 +100,7 @@ describe('renderTirSecurityGroupResult', () => {
     const output = render({ action: 'get', item: detail });
     expect(output).toContain('Default SSH group: yes');
     expect(output).toContain('Attached to:');
-    expect(output).toContain('instance 7 (trainer)');
+    expect(output).toContain('container 7 (trainer)');
     expect(output).toContain('any');
     expect(output).toContain('10.0.0.0/24');
     expect(output).toContain('vpc 10.1.0.0/16');

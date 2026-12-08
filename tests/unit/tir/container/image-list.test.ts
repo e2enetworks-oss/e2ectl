@@ -65,7 +65,7 @@ async function runTirImageList(
     'e2ectl',
     ...extraArgs,
     'tir',
-    'instance',
+    'container',
     'image',
     'list'
   ]);
@@ -73,8 +73,8 @@ async function runTirImageList(
   return stdout.buffer;
 }
 
-describe('tir instance image list', () => {
-  it('lists one row per version and points at tir instance plan list', async () => {
+describe('tir container image list', () => {
+  it('lists one row per version and points at tir container plan list', async () => {
     const output = await runTirImageList(IMAGES);
 
     expect(output).toContain('PyTorch');
@@ -83,7 +83,7 @@ describe('tir instance image list', () => {
     expect(output).toContain('jupyter_labs');
     expect(output).toMatch(/CPU.*GPU/);
     expect(output).toContain(
-      'tir instance plan list --image-version-id <version-id>'
+      'tir container plan list --image-version-id <version-id>'
     );
   });
 

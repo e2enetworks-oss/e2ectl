@@ -5,7 +5,7 @@
 Three kinds of TIR storage, each in the current TIR project and location:
 
 - `e2ectl tir dataset`: object storage (`--type eos`, a new bucket) or a disk (`--type disk`).
-- `e2ectl tir sfs`: a shared file system that instances and training clusters mount.
+- `e2ectl tir sfs`: a shared file system that containers and training clusters mount.
 - `e2ectl tir pfs`: a parallel file system for heavy I/O, offered in Delhi only.
 
 ## Before You Start
@@ -17,13 +17,13 @@ Three kinds of TIR storage, each in the current TIR project and location:
 
 ## Which Storage Do I Need?
 
-| Storage                    | Sizes               | Who can mount it                                 | Where          |
-| -------------------------- | ------------------- | ------------------------------------------------ | -------------- |
-| Dataset, object storage    | grows as you upload | instances, VMs (after create), training clusters | Delhi, Chennai |
-| Dataset, disk (filesystem) | 10 GB and up        | one instance at a time                           | Delhi, Chennai |
-| Dataset, disk (block)      | 10 GB and up        | one VM at a time, as a raw disk                  | Delhi, Chennai |
-| SFS                        | 250 GB and up       | instances and training clusters, many at once    | Delhi, Chennai |
-| PFS                        | 1000 GB and up      | instances and training clusters                  | Delhi only     |
+| Storage                    | Sizes               | Who can mount it                                  | Where          |
+| -------------------------- | ------------------- | ------------------------------------------------- | -------------- |
+| Dataset, object storage    | grows as you upload | containers, VMs (after create), training clusters | Delhi, Chennai |
+| Dataset, disk (filesystem) | 10 GB and up        | one container at a time                           | Delhi, Chennai |
+| Dataset, disk (block)      | 10 GB and up        | one VM at a time, as a raw disk                   | Delhi, Chennai |
+| SFS                        | 250 GB and up       | containers and training clusters, many at once    | Delhi, Chennai |
+| PFS                        | 1000 GB and up      | containers and training clusters                  | Delhi only     |
 
 A training cluster needs at least one of them. SFS is ready at once; PFS and datasets take a
 moment to set up, so their `create` takes `--wait`.
@@ -63,7 +63,7 @@ e2ectl tir dataset create --name scratch --type disk --size 100
 e2ectl tir dataset create --name vmdisk --type disk --size 100 --volume-mode block
 ```
 
-Disks are `filesystem` by default, for instances, mounted at `/datasets/<name>`. A `block` disk is
+Disks are `filesystem` by default, for containers, mounted at `/datasets/<name>`. A `block` disk is
 a raw disk for a VM and cannot be encrypted. The mode cannot change later. Disks are not
 encrypted unless you pass `--encryption sse-kms` (filesystem disks only).
 
@@ -101,7 +101,7 @@ e2ectl tir pfs delete <pfs-id>
 
 Each delete asks first; pass `--force` in scripts. Deleting an object storage dataset deletes its
 bucket and every object in it. Deleting a disk, SFS or PFS deletes its data. Storage that is still
-mounted cannot be deleted: the error names what mounts it. Right after an instance that mounted it
+mounted cannot be deleted: the error names what mounts it. Right after a container that mounted it
 is deleted, the first delete can fail; retry after a few seconds. Names of deleted datasets cannot be
 reused in the same project.
 
@@ -139,7 +139,7 @@ A dataset item:
 }
 ```
 
-`mounted` (the `On instance` column) is `true` when an instance or VM mounts it; training clusters
+`mounted` (the `On container` column) is `true` when a container or VM mounts it; training clusters
 and endpoints do not count. It is `null` on `get`, where the API does not say. An SFS item has `id`, `name`,
 `size_gb`, `location` and `created_at`; a PFS item adds `status` and `progress` (0 to 100).
 Statuses are the API's own, lower-cased: `pending`, `ok`, `error`, `done` for datasets and
@@ -156,7 +156,7 @@ return `{"action": "delete", "<noun>_id": ..., "cancelled": ..., "waited": false
 | `TIR_DATASET_NAME_TAKEN`                                 | Choose another `--name`. Bucket names are shared by everyone.                                                              |
 | `TIR_SFS_NAME_TAKEN`, `TIR_PFS_NAME_TAKEN`               | Choose another `--name`.                                                                                                   |
 | `TIR_DATASET_IN_USE`, `TIR_SFS_IN_USE`, `TIR_PFS_IN_USE` | Detach or unmount it from what the message names, then delete.                                                             |
-| `TIR_DATASET_BUSY`                                       | An instance or VM that mounted it was deleted or detached moments ago; wait a few seconds and retry.                       |
+| `TIR_DATASET_BUSY`                                       | A container or VM that mounted it was deleted or detached moments ago; wait a few seconds and retry.                       |
 | `TIR_PFS_PENDING`                                        | The PFS is still being created; wait, then delete.                                                                         |
 | `TIR_PFS_NOT_READY`                                      | Resize when the PFS status is `ok`.                                                                                        |
 | `TIR_PFS_RESIZE_NOT_APPLIED`                             | The PFS kept its old size. Contact support.                                                                                |
@@ -165,7 +165,7 @@ return `{"action": "delete", "<noun>_id": ..., "cancelled": ..., "waited": false
 | `TIR_INSUFFICIENT_CREDIT`                                | Add credits in the console.                                                                                                |
 | `TIR_NOT_FOUND`                                          | Check the id with `list` in the same project and location. A PFS id given to `tir dataset` also gives this; use `tir pfs`. |
 | `TIR_DATASET_FAILED`, `TIR_PFS_FAILED`                   | It ended in `error` and still exists. Delete it and try again, or contact support.                                         |
-| `TIR_DATASET_NO_KEY`                                     | A disk dataset has no upload key. Copy data in from an instance that mounts it.                                            |
+| `TIR_DATASET_NO_KEY`                                     | A disk dataset has no upload key. Copy data in from a container that mounts it.                                            |
 | `TIR_DATASET_KEY_UNREADABLE`                             | Check `tir dataset get <id>`: a pending dataset has no key yet. If it is `ok`, contact support.                            |
 | `TIR_DATASET_NOT_DISK`                                   | Only disk datasets can be resized.                                                                                         |
 | `TIR_WAIT_TIMEOUT`                                       | The storage still exists and is billed. Check it with `get`.                                                               |

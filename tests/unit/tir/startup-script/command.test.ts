@@ -246,12 +246,12 @@ describe('tir startup-script update', () => {
       startup_script_id: 9,
       waited: false,
       warnings: [
-        'Instances and VMs that use this script get the new text; it runs at their next start.'
+        'Containers and VMs that use this script get the new text; it runs at their next start.'
       ]
     });
   });
 
-  it('says a part-way failure may have reached some instances', async () => {
+  it('says a part-way failure may have reached some containers', async () => {
     const reject = (message: string) =>
       fakeClient({
         updateStartupScript: vi.fn(() =>
@@ -273,7 +273,7 @@ describe('tir startup-script update', () => {
       code: 'TIR_WRITE_UNCERTAIN',
       exitCode: 1,
       suggestion:
-        'Some instances or VMs may already have the new text; run the update again.'
+        'Some containers or VMs may already have the new text; run the update again.'
     });
     await expect(
       (await service(reject('Something else went wrong'))).update('9', {
@@ -317,7 +317,7 @@ describe('tir startup-script delete', () => {
       code: 'API_REQUEST_FAILED',
       exitCode: 1,
       suggestion: expect.stringContaining(
-        'tir instance startup-script detach <instanceId> --startup-script-id 9'
+        'tir container startup-script detach <containerId> --startup-script-id 9'
       ) as string
     });
   });

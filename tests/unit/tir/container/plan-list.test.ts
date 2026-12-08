@@ -84,7 +84,7 @@ async function runTirPlanList(
     'e2ectl',
     ...globalArgs,
     'tir',
-    'instance',
+    'container',
     'plan',
     'list',
     ...commandArgs
@@ -93,7 +93,7 @@ async function runTirPlanList(
   return stdout.buffer;
 }
 
-describe('tir instance plan list', () => {
+describe('tir container plan list', () => {
   it('flattens the series groups into one row per plan with plan ids and prices', async () => {
     const output = await runTirPlanList(
       () => Promise.resolve(GROUPS),
@@ -172,7 +172,7 @@ describe('tir instance plan list', () => {
       'node',
       'e2ectl',
       'tir',
-      'instance',
+      'container',
       'plan',
       'list',
       '--image-version-id',
@@ -190,7 +190,7 @@ describe('tir instance plan list', () => {
         'node',
         'e2ectl',
         'tir',
-        'instance',
+        'container',
         'plan',
         'list',
         '--image-version-id',
@@ -219,7 +219,7 @@ describe('tir instance plan list', () => {
     expect(error).toBeInstanceOf(CliError);
     expect(error).toMatchObject({
       code: 'TIR_IMAGE_VERSION_NOT_FOUND',
-      suggestion: expect.stringContaining('tir instance image list') as string
+      suggestion: expect.stringContaining('tir container image list') as string
     });
   });
 

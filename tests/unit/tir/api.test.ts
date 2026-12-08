@@ -472,16 +472,16 @@ describe('tirWaitTimeoutError', () => {
   it('says the resource exists and is billed, and how to check or delete it', () => {
     const error = tirWaitTimeoutError({
       id: 4821,
-      noun: 'Instance',
-      product: 'instance'
+      noun: 'Container',
+      product: 'container'
     });
 
     expect(error).toMatchObject({
       code: 'TIR_WAIT_TIMEOUT',
       exitCode: 1,
-      message: 'Instance 4821 still exists and is billed.',
+      message: 'Container 4821 still exists and is billed.',
       suggestion:
-        'Check `e2ectl tir instance get 4821`; delete it with `e2ectl tir instance delete 4821` if you do not need it.'
+        'Check `e2ectl tir container get 4821`; delete it with `e2ectl tir container delete 4821` if you do not need it.'
     });
   });
 

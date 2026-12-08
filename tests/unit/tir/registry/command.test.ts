@@ -385,7 +385,7 @@ describe('tir registry', () => {
     });
   });
 
-  it('names the sibling tags and tag-pinned instances before deleting a tag', async () => {
+  it('names the sibling tags and tag-pinned containers before deleting a tag', async () => {
     const mocks = registryMocks();
     const questions: string[] = [];
     const answer = (question: string) => {
@@ -411,7 +411,7 @@ describe('tir registry', () => {
 
     expect(questions[0]).toContain('Its other tags go too: latest.');
     expect(questions[0]).toContain(
-      'Instances started from trainer:1.4 by tag cannot restart after this.'
+      'Containers started from trainer:1.4 by tag cannot restart after this.'
     );
     expect(mocks.deleteArtifact).toHaveBeenCalledWith(
       12,

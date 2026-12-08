@@ -549,8 +549,8 @@ describe('tir training-cluster create', () => {
     expect(error).toMatchObject({
       code: 'TIR_FREE_LIMIT',
       message:
-        'Your account is on free credits and has reached its limit of 2 running instances and endpoints.',
-      suggestion: expect.stringMatching(/instances or endpoints/)
+        'Your account is on free credits and has reached its limit of 2 running containers and endpoints.',
+      suggestion: expect.stringMatching(/containers or endpoints/)
     });
   });
 });

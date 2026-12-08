@@ -179,7 +179,7 @@ describe('tir security-group list and get', () => {
       },
       {
         attached: [
-          { id: 5512, name: 'trainer', type: 'instance' },
+          { id: 5512, name: 'trainer', type: 'container' },
           { id: 6100, name: 'builder', type: 'vm' },
           { id: 77, name: 'slurm-a', type: 'training-cluster' }
         ],
@@ -220,7 +220,7 @@ describe('tir security-group list and get', () => {
       'get',
       '41'
     ]);
-    expect(human.stdout).toContain('instance 5512 (trainer)');
+    expect(human.stdout).toContain('container 5512 (trainer)');
     expect(human.stdout).toContain('CustomTCP');
   });
 
@@ -707,7 +707,7 @@ describe('tir security-group delete', () => {
     );
 
     expect(confirm).toHaveBeenCalledWith(
-      'Delete security group 41 (web)? It is attached to instance 5512 (trainer), vm 6100 (builder), training-cluster 77 (slurm-a).'
+      'Delete security group 41 (web)? It is attached to container 5512 (trainer), vm 6100 (builder), training-cluster 77 (slurm-a).'
     );
     expect(stdout).toBe('Deletion cancelled.\n');
     expect(client.deleteSecurityGroup).not.toHaveBeenCalled();

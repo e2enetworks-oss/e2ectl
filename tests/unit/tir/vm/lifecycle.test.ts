@@ -51,7 +51,7 @@ describe('tir vm list and get', () => {
     });
 
     await expect(harness.run(['get', '4102'])).rejects.toMatchObject({
-      code: 'TIR_IS_INSTANCE',
+      code: 'TIR_IS_CONTAINER',
       exitCode: 1
     });
   });
@@ -262,7 +262,7 @@ describe('tir vm plan and billing changes', () => {
     expect(harness.notebooks.updatePlan).not.toHaveBeenCalled();
   });
 
-  it('renames after checking VMs and instances', async () => {
+  it('renames after checking VMs and containers', async () => {
     const harness = await createHarness();
 
     expect(

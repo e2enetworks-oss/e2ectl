@@ -30,7 +30,7 @@ export function buildTirReservedIpCommand(runtime: CliRuntime): Command {
     store: runtime.store
   });
   const command = new Command('reserved-ip').description(
-    'Manage public reserved IPs of a TIR project and location. Attach one from the resource, for example tir instance reserved-ip attach.'
+    'Manage public reserved IPs of a TIR project and location. Attach one from the resource, for example tir container reserved-ip attach.'
   );
   const write = (
     result: TirReservedIpCommandResult,
@@ -95,7 +95,7 @@ export function buildTirReservedIpCommand(runtime: CliRuntime): Command {
       .description(
         'Keep the public IP a resource has now as a reserved IP. Charges one month now and is billed monthly while reserved. Asks first.'
       )
-      .option('--instance-id <id>', 'Keep the public IP an instance has now.')
+      .option('--container-id <id>', 'Keep the public IP a container has now.')
       .option('--vm-id <id>', 'Keep the public IP a VM has now.')
       .option(
         '--training-cluster-id <id>',

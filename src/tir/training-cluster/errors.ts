@@ -232,9 +232,9 @@ export function rewriteTrainingError(
     )?.[1];
     return rebuildError(error, {
       code: error.code,
-      message: `Your account is on free credits and has reached its limit of ${limit === undefined ? '' : `${limit} `}running instances and endpoints.`,
+      message: `Your account is on free credits and has reached its limit of ${limit === undefined ? '' : `${limit} `}running containers and endpoints.`,
       suggestion:
-        'Stop one of the running instances or endpoints, or verify a payment method.'
+        'Stop one of the running containers or endpoints, or verify a payment method.'
     });
   }
 

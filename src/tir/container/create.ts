@@ -1,4 +1,4 @@
-// Everything instance create checks and looks up before it sends the
+// Everything container create checks and looks up before it sends the
 // create: flags first, then the lookups in parallel.
 import type { ResolvedTirCredentials } from '../../config/index.js';
 import {
@@ -42,13 +42,13 @@ import {
   type ResolvedImage
 } from './checks.js';
 import type {
-  TirInstanceBilling,
-  TirInstanceCreateOptions,
-  TirInstanceRuntime
+  TirContainerBilling,
+  TirContainerCreateOptions,
+  TirContainerRuntime
 } from './types.js';
 
 export interface PreparedCreate {
-  billing: TirInstanceBilling | undefined;
+  billing: TirContainerBilling | undefined;
   body: TirNotebookCreateRequest;
   // The upfront-charge question, for committed billing.
   question: string | undefined;
@@ -89,9 +89,9 @@ interface CreateLookups {
 }
 
 export async function prepareCreate(
-  runtime: TirInstanceRuntime,
+  runtime: TirContainerRuntime,
   credentials: ResolvedTirCredentials,
-  options: TirInstanceCreateOptions
+  options: TirContainerCreateOptions
 ): Promise<PreparedCreate> {
   const flags = readCreateFlags(options);
   if (flags.pfs !== undefined) {
@@ -132,7 +132,7 @@ export async function prepareCreate(
   };
 }
 
-function readCreateFlags(options: TirInstanceCreateOptions): CreateFlags {
+function readCreateFlags(options: TirContainerCreateOptions): CreateFlags {
   const source = requireImageSource(normalizeImageSource(options));
   const addOns = normalizeAddOns(options.addOn ?? [], false);
   if (
@@ -143,7 +143,7 @@ function readCreateFlags(options: TirInstanceCreateOptions): CreateFlags {
       addOns.length > 0
         ? '--add-on is available only with --image-version-id.'
         : '--encrypt-disk is available only with --image-version-id.',
-      'Pick a pre-built image from `e2ectl tir instance image list`, or leave the flag out.'
+      'Pick a pre-built image from `e2ectl tir container image list`, or leave the flag out.'
     );
   }
 
@@ -187,7 +187,7 @@ function readCreateFlags(options: TirInstanceCreateOptions): CreateFlags {
 }
 
 function readMounts(
-  options: TirInstanceCreateOptions
+  options: TirContainerCreateOptions
 ): Pick<CreateFlags, 'pfs' | 'sfs'> {
   const sfs =
     options.sfsId === undefined
@@ -224,7 +224,7 @@ function optionalId(
 }
 
 async function lookUp(
-  runtime: TirInstanceRuntime,
+  runtime: TirContainerRuntime,
   credentials: ResolvedTirCredentials,
   flags: CreateFlags
 ): Promise<CreateLookups> {
@@ -373,7 +373,7 @@ function collectWarnings(flags: CreateFlags, lookups: CreateLookups): string[] {
   }
   if (flags.source.type !== 'pre-built' && flags.sshKeyIds.length === 0) {
     warnings.push(
-      'Without --ssh-key-id you can reach this instance only through its app URL.'
+      'Without --ssh-key-id you can reach this container only through its app URL.'
     );
   }
   return warnings;

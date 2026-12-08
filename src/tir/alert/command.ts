@@ -26,7 +26,7 @@ interface GlobalOptions {
 }
 
 const METRIC_HELP =
-  'Metric. instance: cpu, memory, disk_usage, ephemeral_storage, gpu_temperature, gpu_power. vm: cpu, memory, gpu_temperature, gpu_power, network_bandwidth, network_packet_rate, storage_iops, storage_throughput. training-cluster: cpu, memory, gpu_temperature, gpu_memory, xid_error, slurm_nodes_down, slurm_jobs_pending, slurm_jobs_failed, slurm_jobs_node_failed.';
+  'Metric. container: cpu, memory, disk_usage, ephemeral_storage, gpu_temperature, gpu_power. vm: cpu, memory, gpu_temperature, gpu_power, network_bandwidth, network_packet_rate, storage_iops, storage_throughput. training-cluster: cpu, memory, gpu_temperature, gpu_memory, xid_error, slurm_nodes_down, slurm_jobs_pending, slurm_jobs_failed, slurm_jobs_node_failed.';
 
 export function buildTirAlertCommand(runtime: CliRuntime): Command {
   const service = new TirAlertService({
@@ -91,7 +91,7 @@ export function buildTirAlertCommand(runtime: CliRuntime): Command {
     command
       .command('create')
       .description(
-        `Create an alert rule. It watches nothing until it is attached with \`${formatTirCommand('instance alert attach <instanceId> --alert-id <id>')}\`.`
+        `Create an alert rule. It watches nothing until it is attached with \`${formatTirCommand('container alert attach <containerId> --alert-id <id>')}\`.`
       )
       .requiredOption('--name <name>', 'Rule name, unique in the project.')
       .addOption(

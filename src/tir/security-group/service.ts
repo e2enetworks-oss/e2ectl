@@ -524,7 +524,7 @@ function toTirSecurityGroupItem(
   const services = group.attached_services ?? {};
   const attached: TirSecurityGroupAttachment[] = [
     ...(services.notebook ?? []).map((row) =>
-      toAttachment(row, row.kind === 'vm' ? 'vm' : 'instance')
+      toAttachment(row, row.kind === 'vm' ? 'vm' : 'container')
     ),
     ...(services.inference_service ?? []).map((row) =>
       toAttachment(row, 'inference')

@@ -1,5 +1,5 @@
 // API quirks:
-// - service picks the product: notebook (container instances), vm or
+// - service picks the product: notebook (containers), vm or
 //   kubernetes. kind=storage lists storage prices instead of machines.
 // - The reply is grouped by series, with yes/no flags mixed in; see
 //   TirPlanApiGroups.

@@ -154,10 +154,10 @@ describe('tir dataset list and get', () => {
     });
   });
 
-  it('heads the mounted column On instance', async () => {
+  it('heads the mounted column On container', async () => {
     const { stdout } = await run(['tir', 'dataset', 'list']);
 
-    expect(stdout).toContain('On instance');
+    expect(stdout).toContain('On container');
     expect(stdout).not.toContain('Mounted');
   });
 
@@ -716,7 +716,7 @@ describe('tir dataset update, delete and credential get', () => {
       code: 'TIR_DATASET_NO_KEY',
       exitCode: 1,
       suggestion:
-        'Copy data in from an instance that mounts it at /datasets/scratch.'
+        'Copy data in from a container that mounts it at /datasets/scratch.'
     });
   });
 });

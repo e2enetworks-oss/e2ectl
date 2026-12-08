@@ -2,7 +2,7 @@ import { AppError } from '../../../../src/core/errors.js';
 import type {
   CommittedChoice,
   ImageSource
-} from '../../../../src/tir/instance/checks.js';
+} from '../../../../src/tir/container/checks.js';
 import {
   assertNotSavingImage,
   chargeQuestion,
@@ -21,7 +21,7 @@ import {
   readDiskLimit,
   requireImageSource,
   resolveImage
-} from '../../../../src/tir/instance/checks.js';
+} from '../../../../src/tir/container/checks.js';
 import type { TirImageClient } from '../../../../src/tir/image/client.js';
 import type { TirRegistryClient } from '../../../../src/tir/registry/client.js';
 import type { TirNotebookClient } from '../../../../src/tir/notebook/index.js';
@@ -45,12 +45,14 @@ function plan(overrides: Partial<TirPlanItem> = {}): TirPlanItem {
   };
 }
 
-describe('instance name and disk checks', () => {
+describe('container name and disk checks', () => {
   it('accepts a good name and refuses bad ones', () => {
     expect(normalizeInstanceName('train-1')).toBe('train-1');
-    expect(() => normalizeInstanceName('1bad')).toThrow(/Instance names start/);
+    expect(() => normalizeInstanceName('1bad')).toThrow(
+      /Container names start/
+    );
     expect(() => normalizeInstanceName('x'.repeat(60))).toThrow(
-      /Instance names start/
+      /Container names start/
     );
   });
 
@@ -282,7 +284,7 @@ describe('status and write errors', () => {
     expect(describeTirStatus('saving_image')).toBe('is saving image');
   });
 
-  it('refuses an instance that is saving an image', () => {
+  it('refuses a container that is saving an image', () => {
     expect(() => {
       assertNotSavingImage({ status: 'Saving Image' } as never, 5);
     }).toThrow(/saving an image/);
@@ -354,8 +356,8 @@ describe('status and write errors', () => {
       httpStatus: 400
     });
     expect(explainWriteError(spot, undefined)).toMatchObject({
-      code: 'TIR_INSTANCE_SPOT_PREEMPTED',
-      suggestion: expect.stringContaining('<instanceId>')
+      code: 'TIR_CONTAINER_SPOT_PREEMPTED',
+      suggestion: expect.stringContaining('<containerId>')
     });
   });
 });

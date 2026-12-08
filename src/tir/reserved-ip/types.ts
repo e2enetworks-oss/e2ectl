@@ -35,7 +35,7 @@ export interface TirReservedIpDeleteOptions extends TirReservedIpContextOptions 
 export interface TirReservedIpAttachment {
   id: number;
   name: string;
-  // compute (an instance or VM), training-cluster, kubernetes or endpoint.
+  // compute (a container or VM), training-cluster, kubernetes or endpoint.
   type: string;
 }
 
@@ -75,15 +75,17 @@ export interface TirReservedIpDeleteCommandResult {
 
 export interface TirReservedIpReserveOptions extends TirReservedIpContextOptions {
   force?: boolean;
-  instanceId?: string;
+  containerId?: string;
   trainingClusterId?: string;
   vmId?: string;
 }
 
-// The bare key names the flags: exactly one of instance_id, vm_id and
+// The bare key names the flags: exactly one of container_id, vm_id and
 // training_cluster_id is present.
 type TirReservedIpReserveTarget =
-  { instance_id: number } | { training_cluster_id: number } | { vm_id: number };
+  | { container_id: number }
+  | { training_cluster_id: number }
+  | { vm_id: number };
 
 export type TirReservedIpReserveCommandResult = TirReservedIpReserveTarget & {
   action: 'reserve';

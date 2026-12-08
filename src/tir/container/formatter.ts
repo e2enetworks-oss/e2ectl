@@ -8,26 +8,26 @@ import {
 } from '../notebook/index.js';
 import { renderTirPlanTable } from '../plan/index.js';
 import type {
-  TirInstanceAlertAttachResult,
-  TirInstanceAlertListResult,
-  TirInstanceAttachResult,
-  TirInstanceCommandResult,
-  TirInstanceDatasetAttachResult,
-  TirInstanceMetric,
-  TirInstancePfsAttachResult,
-  TirInstancePublicIpDetachResult,
-  TirInstanceReservedIpAttachResult,
-  TirInstanceSecurityGroupAttachResult,
-  TirInstanceSecurityGroupListResult,
-  TirInstanceSfsAttachResult,
-  TirInstanceStateCommandResult,
-  TirInstanceSshKeyAttachResult,
-  TirInstanceStartupScriptAttachResult,
+  TirContainerAlertAttachResult,
+  TirContainerAlertListResult,
+  TirContainerAttachResult,
+  TirContainerCommandResult,
+  TirContainerDatasetAttachResult,
+  TirContainerMetric,
+  TirContainerPfsAttachResult,
+  TirContainerPublicIpDetachResult,
+  TirContainerReservedIpAttachResult,
+  TirContainerSecurityGroupAttachResult,
+  TirContainerSecurityGroupListResult,
+  TirContainerSfsAttachResult,
+  TirContainerStateCommandResult,
+  TirContainerSshKeyAttachResult,
+  TirContainerStartupScriptAttachResult,
   TirSavedImageItem
 } from './types.js';
 
-export function renderTirInstanceResult(
-  result: TirInstanceCommandResult,
+export function renderTirContainerResult(
+  result: TirContainerCommandResult,
   json: boolean
 ): string {
   if (json) {
@@ -36,7 +36,7 @@ export function renderTirInstanceResult(
 
   switch (result.action) {
     case 'image-list':
-      return renderTirImageTable(result.items, 'instance plan list');
+      return renderTirImageTable(result.items, 'container plan list');
     case 'plan-list':
       return renderTirPlanTable(result.items);
     case 'list':
@@ -48,7 +48,7 @@ export function renderTirInstanceResult(
     case 'delete':
       return result.cancelled
         ? 'Deletion cancelled.\n'
-        : `Deleted instance ${result.instance_id}.${result.reserved_public_ip === null ? '' : ` ${result.reserved_public_ip} is kept as a reserved IP.`}\n`;
+        : `Deleted container ${result.container_id}.${result.reserved_public_ip === null ? '' : ` ${result.reserved_public_ip} is kept as a reserved IP.`}\n`;
     case 'alert-list':
       return renderAttachedAlerts(result);
     case 'dataset-list':
@@ -66,8 +66,8 @@ export function renderTirInstanceResult(
 
 // Logs, events, metrics, saved images, and the state verbs.
 function isAttachResult(
-  result: TirInstanceCommandResult
-): result is TirInstanceAttachResult {
+  result: TirContainerCommandResult
+): result is TirContainerAttachResult {
   return (
     result.action === 'public-ip-detach' ||
     result.action.endsWith('-attach') ||
@@ -77,7 +77,7 @@ function isAttachResult(
 
 function renderChildResult(
   result: Exclude<
-    TirInstanceCommandResult,
+    TirContainerCommandResult,
     {
       action:
         | 'alert-list'
@@ -107,11 +107,11 @@ function renderChildResult(
     case 'saved-image-list':
       return renderSavedImages(result.items);
     case 'saved-image-create':
-      return renderSavedImageCreate(result.instance_id, result.items[0]);
+      return renderSavedImageCreate(result.container_id, result.items[0]);
     case 'saved-image-restore':
       return result.cancelled
         ? 'Restore cancelled.\n'
-        : `Restored saved image ${result.saved_image_id} on instance ${result.instance_id}.\n`;
+        : `Restored saved image ${result.saved_image_id} on container ${result.container_id}.\n`;
     case 'saved-image-delete':
       return result.cancelled
         ? 'Deletion cancelled.\n'
@@ -123,7 +123,7 @@ function renderChildResult(
 
 function renderList(items: TirNotebookItem[]): string {
   if (items.length === 0) {
-    return `No instances in this project and location. Create one with \`${formatTirCommand('instance create')}\`.\n`;
+    return `No containers in this project and location. Create one with \`${formatTirCommand('container create')}\`.\n`;
   }
   const table = buildTable({
     head: ['ID', 'Name', 'Status', 'Image', 'Plan', 'Billing', 'App URL', 'SSH']
@@ -140,7 +140,7 @@ function renderList(items: TirNotebookItem[]): string {
       item.ssh.command === null ? 'no' : 'yes'
     ]);
   }
-  return `${table.toString()}\nNext: ${formatTirCommand('instance get <instanceId>')}\n`;
+  return `${table.toString()}\nNext: ${formatTirCommand('container get <containerId>')}\n`;
 }
 
 function renderCreate(
@@ -152,24 +152,24 @@ function renderCreate(
     return 'Creation cancelled; nothing was created.\n';
   }
   if (!waited) {
-    return `Instance ${item.id} (${item.name}) is starting. Check it with ${formatTirCommand(`instance get ${item.id}`)}, or wait with --wait.\n`;
+    return `Container ${item.id} (${item.name}) is starting. Check it with ${formatTirCommand(`container get ${item.id}`)}, or wait with --wait.\n`;
   }
-  return `${renderInstance(item)}\nNext: ${formatTirCommand(`instance get ${item.id}`)}\n`;
+  return `${renderInstance(item)}\nNext: ${formatTirCommand(`container get ${item.id}`)}\n`;
 }
 
-function renderState(result: TirInstanceStateCommandResult): string {
+function renderState(result: TirContainerStateCommandResult): string {
   if (result.cancelled === true) {
     return 'Cancelled; nothing changed.\n';
   }
   const status = tirNotebookStatusLabel(result.item.status);
   const verb = result.changed ? 'Done' : 'Nothing changed';
-  return `${verb}: instance ${result.instance_id} (${result.item.name}) is ${status}${result.disk_size_gb === undefined ? '' : `, workspace ${result.disk_size_gb} GB`}.\n`;
+  return `${verb}: container ${result.container_id} (${result.item.name}) is ${status}${result.disk_size_gb === undefined ? '' : `, workspace ${result.disk_size_gb} GB`}.\n`;
 }
 
 // The get view: one block per topic.
 export function renderInstance(item: TirNotebookItem): string {
   const blocks: [string, [string, string][]][] = [
-    ['Instance', instanceLines(item)],
+    ['Container', instanceLines(item)],
     ['Image', imageLines(item)],
     ['Plan', planLines(item)],
     ['Workspace', workspaceLines(item)],
@@ -338,7 +338,7 @@ function renderEvents(
   return `${table.toString()}\n`;
 }
 
-function renderMetrics(items: TirInstanceMetric[]): string {
+function renderMetrics(items: TirContainerMetric[]): string {
   const table = buildTable({ head: ['Metric', 'Value'] });
   for (const item of items) {
     if (item.value === null) {
@@ -352,7 +352,7 @@ function renderMetrics(items: TirInstanceMetric[]): string {
 const GB = 1024 ** 3;
 const MB = 1024 ** 2;
 
-function formatMetric(metric: TirInstanceMetric): string {
+function formatMetric(metric: TirContainerMetric): string {
   const { value } = metric;
   if (value === null) {
     return '-';
@@ -393,7 +393,7 @@ function formatDuration(seconds: number): string {
 
 function renderSavedImages(items: TirSavedImageItem[]): string {
   if (items.length === 0) {
-    return 'No images saved from this instance.\n';
+    return 'No images saved from this container.\n';
   }
   const table = buildTable({
     head: ['ID', 'Image', 'Tag', 'Registry', 'Status', 'Size', 'Created']
@@ -413,17 +413,17 @@ function renderSavedImages(items: TirSavedImageItem[]): string {
 }
 
 function renderSavedImageCreate(
-  instanceId: number,
+  containerId: number,
   item: TirSavedImageItem | undefined
 ): string {
   if (item === undefined) {
     return '';
   }
-  return `Saved image ${item.id} (${item.name}:${item.tag ?? 'latest'}) from instance ${instanceId}: ${tirNotebookStatusLabel(item.status)}.${item.status === 'succeeded' ? '' : ` Follow it with ${formatTirCommand(`instance saved-image list ${instanceId}`)}.`}\n`;
+  return `Saved image ${item.id} (${item.name}:${item.tag ?? 'latest'}) from container ${containerId}: ${tirNotebookStatusLabel(item.status)}.${item.status === 'succeeded' ? '' : ` Follow it with ${formatTirCommand(`container saved-image list ${containerId}`)}.`}\n`;
 }
 
 function renderSecurityGroups(
-  result: TirInstanceSecurityGroupListResult
+  result: TirContainerSecurityGroupListResult
 ): string {
   if (result.items.length === 0) {
     return 'No security groups attached.\n';
@@ -468,7 +468,7 @@ function renderMountList(
   return `${table.toString()}\n`;
 }
 
-function renderAttachedAlerts(result: TirInstanceAlertListResult): string {
+function renderAttachedAlerts(result: TirContainerAlertListResult): string {
   if (result.items.length === 0) {
     return 'No alerts attached.\n';
   }
@@ -481,27 +481,27 @@ function renderAttachedAlerts(result: TirInstanceAlertListResult): string {
 
 function renderAttach(
   result:
-    | TirInstanceAlertAttachResult
-    | TirInstanceDatasetAttachResult
-    | TirInstancePfsAttachResult
-    | TirInstancePublicIpDetachResult
-    | TirInstanceReservedIpAttachResult
-    | TirInstanceSecurityGroupAttachResult
-    | TirInstanceSfsAttachResult
-    | TirInstanceSshKeyAttachResult
-    | TirInstanceStartupScriptAttachResult
+    | TirContainerAlertAttachResult
+    | TirContainerDatasetAttachResult
+    | TirContainerPfsAttachResult
+    | TirContainerPublicIpDetachResult
+    | TirContainerReservedIpAttachResult
+    | TirContainerSecurityGroupAttachResult
+    | TirContainerSfsAttachResult
+    | TirContainerSshKeyAttachResult
+    | TirContainerStartupScriptAttachResult
 ): string {
   if (result.cancelled === true) {
     return 'Cancelled; nothing changed.\n';
   }
   if (result.action === 'public-ip-detach') {
-    return `Gave back the floating public IP of instance ${result.instance_id}.\n`;
+    return `Gave back the floating public IP of container ${result.container_id}.\n`;
   }
   const noun = attachNoun(result.action);
   const sideIds = attachIds(result);
   const verb = result.action.endsWith('-attach') ? 'Attached' : 'Detached';
   const direction = verb === 'Attached' ? 'to' : 'from';
-  return `${verb} ${noun} ${sideIds.join(', ')} ${direction} instance ${result.instance_id}.\n`;
+  return `${verb} ${noun} ${sideIds.join(', ')} ${direction} container ${result.container_id}.\n`;
 }
 
 const ATTACH_NOUNS: Record<string, string> = {
@@ -515,12 +515,12 @@ const ATTACH_NOUNS: Record<string, string> = {
   'startup-script': 'startup script'
 };
 
-function attachNoun(action: TirInstanceAttachResult['action']): string {
+function attachNoun(action: TirContainerAttachResult['action']): string {
   const side = action.replace(/-attach$|-detach$/, '');
   return ATTACH_NOUNS[side] ?? side.replace(/-/g, ' ');
 }
 
-function attachIds(result: TirInstanceAttachResult): number[] {
+function attachIds(result: TirContainerAttachResult): number[] {
   const key = `${result.action.replace(/-attach$|-detach$/, '').replace(/-/g, '_')}_ids`;
   return (result as unknown as Record<string, number[]>)[key] ?? [];
 }

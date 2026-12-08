@@ -5,8 +5,8 @@ import {
   reservedIpDetach,
   sfsAttach,
   sshKeyAttach
-} from '../../../../src/tir/instance/attach.js';
-import type { AttachContext } from '../../../../src/tir/instance/attach.js';
+} from '../../../../src/tir/container/attach.js';
+import type { AttachContext } from '../../../../src/tir/container/attach.js';
 import { NOTEBOOK, createHarness, failureOf, readsOf } from './harness.js';
 
 const ID = String(NOTEBOOK.id);
@@ -19,7 +19,7 @@ function apiError(text: string, httpStatus: number): AppError {
   });
 }
 
-describe('tir instance attach cancellations', () => {
+describe('tir container attach cancellations', () => {
   it('cancels each promptable detach', async () => {
     const cases: {
       args: string[];
@@ -73,13 +73,13 @@ describe('tir instance attach cancellations', () => {
   });
 });
 
-describe('tir instance attach guards', () => {
+describe('tir container attach guards', () => {
   it('refuses SSH keys with no security group', async () => {
     const harness = await createHarness();
     harness.notebooks.listSecurityGroups.mockResolvedValue([]);
     await expect(
       harness.run(['ssh-key', 'attach', ID, '--ssh-key-id', '77'])
-    ).rejects.toMatchObject({ code: 'TIR_INSTANCE_NO_SECURITY_GROUP' });
+    ).rejects.toMatchObject({ code: 'TIR_CONTAINER_NO_SECURITY_GROUP' });
   });
 
   it('refuses passing both --all and --ssh-key-id', async () => {
@@ -105,7 +105,7 @@ describe('tir instance attach guards', () => {
     });
     await expect(
       harness.run(['public-ip', 'detach', ID, '--force'])
-    ).rejects.toMatchObject({ code: 'TIR_INSTANCE_NO_PUBLIC_IP' });
+    ).rejects.toMatchObject({ code: 'TIR_CONTAINER_NO_PUBLIC_IP' });
   });
 
   it('refuses unknown datasets and missing PFS', async () => {
@@ -154,7 +154,7 @@ describe('tir instance attach guards', () => {
     });
   });
 
-  it('refuses a VM alert on an instance', async () => {
+  it('refuses a VM alert on a container', async () => {
     const vm = await createHarness();
     vm.alerts.getAlert.mockResolvedValue({
       id: 14,
@@ -184,7 +184,7 @@ describe('tir instance attach guards', () => {
   });
 });
 
-describe('tir instance attach failure wording', () => {
+describe('tir container attach failure wording', () => {
   it('maps a last-security-group refusal', async () => {
     const harness = await createHarness({
       notebooks: {
@@ -247,7 +247,7 @@ describe('tir instance attach failure wording', () => {
     });
     await expect(
       missing.run(['public-ip', 'detach', ID, '--force'])
-    ).rejects.toMatchObject({ code: 'TIR_INSTANCE_NO_PUBLIC_IP' });
+    ).rejects.toMatchObject({ code: 'TIR_CONTAINER_NO_PUBLIC_IP' });
 
     const last = await createHarness({
       notebooks: {
@@ -270,7 +270,7 @@ describe('tir instance attach failure wording', () => {
     const harness = await createHarness({
       notebooks: {
         attachAlert: vi.fn(() =>
-          Promise.reject(apiError('instance is not in running state', 412))
+          Promise.reject(apiError('container is not in running state', 412))
         )
       }
     });
@@ -291,7 +291,7 @@ describe('tir instance attach failure wording', () => {
   });
 });
 
-describe('tir instance attach direct guards', () => {
+describe('tir container attach direct guards', () => {
   const empty = {} as AttachContext;
   const delhi = {
     credentials: { location: 'Delhi' }
@@ -319,7 +319,7 @@ describe('tir instance attach direct guards', () => {
   });
 });
 
-describe('tir instance attach on a stopped instance', () => {
+describe('tir container attach on a stopped container', () => {
   it('attaches storage without the restart warning', async () => {
     const stopped = () =>
       createHarness({
@@ -363,8 +363,8 @@ describe('tir instance attach on a stopped instance', () => {
   });
 });
 
-describe('tir instance attach status and wording', () => {
-  it('refuses SSH keys while the instance is starting', async () => {
+describe('tir container attach status and wording', () => {
+  it('refuses SSH keys while the container is starting', async () => {
     const harness = await createHarness({
       notebooks: { getNotebook: readsOf({ status: 'waiting' }) }
     });

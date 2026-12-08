@@ -78,51 +78,51 @@ import type {
   InstanceContext,
   InstanceGoal,
   InstanceTask,
-  TirInstanceRuntime,
-  TirInstanceAlertAttachResult,
-  TirInstanceAlertIdsOptions,
-  TirInstanceAlertListResult,
-  TirInstanceContextOptions,
-  TirInstanceCreateCommandResult,
-  TirInstanceCreateOptions,
-  TirInstanceDatasetAttachResult,
-  TirInstanceDatasetIdsOptions,
-  TirInstanceDatasetListResult,
-  TirInstanceDeleteCommandResult,
-  TirInstanceDeleteOptions,
-  TirInstanceEventListCommandResult,
-  TirInstanceGetCommandResult,
-  TirInstanceImageListCommandResult,
-  TirInstanceListCommandResult,
-  TirInstanceLogListCommandResult,
-  TirInstanceLogOptions,
-  TirInstanceMetricListCommandResult,
-  TirInstanceMetricOptions,
-  TirInstancePfsAttachResult,
-  TirInstancePfsIdsOptions,
-  TirInstancePfsListResult,
-  TirInstancePlanListCommandResult,
-  TirInstancePlanListOptions,
-  TirInstancePublicIpDetachOptions,
-  TirInstancePublicIpDetachResult,
-  TirInstanceReservedIpAttachResult,
-  TirInstanceReservedIpIdsOptions,
-  TirInstanceResizeOptions,
-  TirInstanceSecurityGroupAttachResult,
-  TirInstanceSecurityGroupIdsOptions,
-  TirInstanceSecurityGroupListResult,
-  TirInstanceSfsAttachResult,
-  TirInstanceSfsIdsOptions,
-  TirInstanceSfsListResult,
-  TirInstanceSshKeyAttachResult,
-  TirInstanceSshKeyOptions,
-  TirInstanceStateCommandResult,
-  TirInstanceStateOptions,
-  TirInstanceStartupScriptAttachResult,
-  TirInstanceStartupScriptIdsOptions,
-  TirInstanceUpdateOptions,
-  TirInstanceUpgradeOptions,
-  TirInstanceWaitOptions,
+  TirContainerRuntime,
+  TirContainerAlertAttachResult,
+  TirContainerAlertIdsOptions,
+  TirContainerAlertListResult,
+  TirContainerContextOptions,
+  TirContainerCreateCommandResult,
+  TirContainerCreateOptions,
+  TirContainerDatasetAttachResult,
+  TirContainerDatasetIdsOptions,
+  TirContainerDatasetListResult,
+  TirContainerDeleteCommandResult,
+  TirContainerDeleteOptions,
+  TirContainerEventListCommandResult,
+  TirContainerGetCommandResult,
+  TirContainerImageListCommandResult,
+  TirContainerListCommandResult,
+  TirContainerLogListCommandResult,
+  TirContainerLogOptions,
+  TirContainerMetricListCommandResult,
+  TirContainerMetricOptions,
+  TirContainerPfsAttachResult,
+  TirContainerPfsIdsOptions,
+  TirContainerPfsListResult,
+  TirContainerPlanListCommandResult,
+  TirContainerPlanListOptions,
+  TirContainerPublicIpDetachOptions,
+  TirContainerPublicIpDetachResult,
+  TirContainerReservedIpAttachResult,
+  TirContainerReservedIpIdsOptions,
+  TirContainerResizeOptions,
+  TirContainerSecurityGroupAttachResult,
+  TirContainerSecurityGroupIdsOptions,
+  TirContainerSecurityGroupListResult,
+  TirContainerSfsAttachResult,
+  TirContainerSfsIdsOptions,
+  TirContainerSfsListResult,
+  TirContainerSshKeyAttachResult,
+  TirContainerSshKeyOptions,
+  TirContainerStateCommandResult,
+  TirContainerStateOptions,
+  TirContainerStartupScriptAttachResult,
+  TirContainerStartupScriptIdsOptions,
+  TirContainerUpdateOptions,
+  TirContainerUpgradeOptions,
+  TirContainerWaitOptions,
   TirSavedImageCreateCommandResult,
   TirSavedImageCreateOptions,
   TirSavedImageDeleteCommandResult,
@@ -133,18 +133,18 @@ import type {
   TirSavedImageRestoreOptions
 } from './types.js';
 
-export const INSTANCE_DEFAULT_WAIT_TIMEOUT = '20m';
+export const CONTAINER_DEFAULT_WAIT_TIMEOUT = '20m';
 const INSTANCE_POLL_INTERVAL_MS = 10_000;
 const MIN_TEST_POLL_INTERVAL_MS = 1_000;
-// Test hook: the fake-API tests poll faster than a real instance needs.
+// Test hook: the fake-API tests poll faster than a real container needs.
 const POLL_INTERVAL_ENV_VAR = 'E2ECTL_TEST_TIR_POLL_INTERVAL_MS';
 const DEFAULT_LOG_LINES = 1000;
 const SAVED_IMAGE_NAME_PATTERN = /^[a-z0-9]+([._-]{1,2}[a-z0-9]+)*$/;
 const SAVED_IMAGE_TAG_PATTERN = /^(?![.-])[A-Za-z0-9._-]*$/;
 const SAVED_IMAGE_MAX_LENGTH = 128;
-const RESTART_WARNING = 'This restarts the instance.';
+const RESTART_WARNING = 'This restarts the container.';
 const RESIZE_WARNING =
-  'The new size can take a few minutes to show inside the instance.';
+  'The new size can take a few minutes to show inside the container.';
 // The API sends 30 days as 1mn.
 const METRIC_INTERVALS: Record<string, string> = {
   '1d': '1d',
@@ -157,13 +157,13 @@ const RUNNING_STATUSES = ['ready', 'waiting', 'queuing', 'pending'];
 const STOPPED_STATUSES = ['stopped', 'terminating'];
 const NOT_RUNNING_STATUSES = ['stopped', 'terminating', 'expired'];
 
-export class TirInstanceService {
+export class TirContainerService {
   // The runtime itself, so isInteractive is read when a command runs.
-  constructor(private readonly runtime: TirInstanceRuntime) {}
+  constructor(private readonly runtime: TirContainerRuntime) {}
 
   async listImages(
-    options: TirInstanceContextOptions
-  ): Promise<TirInstanceImageListCommandResult> {
+    options: TirContainerContextOptions
+  ): Promise<TirContainerImageListCommandResult> {
     const credentials = await this.credentials(options);
     const images = await this.runtime
       .createTirImageClient(credentials)
@@ -172,8 +172,8 @@ export class TirInstanceService {
   }
 
   async listPlans(
-    options: TirInstancePlanListOptions
-  ): Promise<TirInstancePlanListCommandResult> {
+    options: TirContainerPlanListOptions
+  ): Promise<TirContainerPlanListCommandResult> {
     const imageVersionId =
       options.imageVersionId === undefined
         ? undefined
@@ -194,8 +194,8 @@ export class TirInstanceService {
   }
 
   async list(
-    options: TirInstanceContextOptions
-  ): Promise<TirInstanceListCommandResult> {
+    options: TirContainerContextOptions
+  ): Promise<TirContainerListCommandResult> {
     const credentials = await this.credentials(options);
     const notebooks = await this.runtime
       .createTirNotebookClient(credentials)
@@ -204,221 +204,221 @@ export class TirInstanceService {
   }
 
   async get(
-    instanceId: string,
-    options: TirInstanceContextOptions
-  ): Promise<TirInstanceGetCommandResult> {
-    const { raw } = await this.read(instanceId, options);
+    containerId: string,
+    options: TirContainerContextOptions
+  ): Promise<TirContainerGetCommandResult> {
+    const { raw } = await this.read(containerId, options);
     return { action: 'get', item: toTirNotebookItem(raw) };
   }
 
   async sshKeyAttach(
-    instanceId: string,
-    options: TirInstanceSshKeyOptions
-  ): Promise<TirInstanceSshKeyAttachResult> {
+    containerId: string,
+    options: TirContainerSshKeyOptions
+  ): Promise<TirContainerSshKeyAttachResult> {
     return await sshKeyAttach(
-      await this.writeContext(instanceId, options),
+      await this.writeContext(containerId, options),
       options
     );
   }
 
   async sshKeyDetach(
-    instanceId: string,
-    options: TirInstanceSshKeyOptions
-  ): Promise<TirInstanceSshKeyAttachResult> {
+    containerId: string,
+    options: TirContainerSshKeyOptions
+  ): Promise<TirContainerSshKeyAttachResult> {
     return await sshKeyDetach(
-      await this.writeContext(instanceId, options),
+      await this.writeContext(containerId, options),
       options
     );
   }
 
   async securityGroupList(
-    instanceId: string,
-    options: TirInstanceContextOptions
-  ): Promise<TirInstanceSecurityGroupListResult> {
-    return await securityGroupList(await this.read(instanceId, options));
+    containerId: string,
+    options: TirContainerContextOptions
+  ): Promise<TirContainerSecurityGroupListResult> {
+    return await securityGroupList(await this.read(containerId, options));
   }
 
   async securityGroupAttach(
-    instanceId: string,
-    options: TirInstanceSecurityGroupIdsOptions
-  ): Promise<TirInstanceSecurityGroupAttachResult> {
+    containerId: string,
+    options: TirContainerSecurityGroupIdsOptions
+  ): Promise<TirContainerSecurityGroupAttachResult> {
     return await securityGroupAttach(
-      await this.writeContext(instanceId, options),
+      await this.writeContext(containerId, options),
       options
     );
   }
 
   async securityGroupDetach(
-    instanceId: string,
-    options: TirInstanceSecurityGroupIdsOptions
-  ): Promise<TirInstanceSecurityGroupAttachResult> {
+    containerId: string,
+    options: TirContainerSecurityGroupIdsOptions
+  ): Promise<TirContainerSecurityGroupAttachResult> {
     return await securityGroupDetach(
-      await this.writeContext(instanceId, options),
+      await this.writeContext(containerId, options),
       options
     );
   }
 
   async reservedIpAttach(
-    instanceId: string,
-    options: TirInstanceReservedIpIdsOptions
-  ): Promise<TirInstanceReservedIpAttachResult> {
+    containerId: string,
+    options: TirContainerReservedIpIdsOptions
+  ): Promise<TirContainerReservedIpAttachResult> {
     return await reservedIpAttach(
-      await this.writeContext(instanceId, options),
+      await this.writeContext(containerId, options),
       options
     );
   }
 
   async reservedIpDetach(
-    instanceId: string,
-    options: TirInstanceReservedIpIdsOptions
-  ): Promise<TirInstanceReservedIpAttachResult> {
+    containerId: string,
+    options: TirContainerReservedIpIdsOptions
+  ): Promise<TirContainerReservedIpAttachResult> {
     return await reservedIpDetach(
-      await this.writeContext(instanceId, options),
+      await this.writeContext(containerId, options),
       options
     );
   }
 
   async publicIpDetach(
-    instanceId: string,
-    options: TirInstancePublicIpDetachOptions
-  ): Promise<TirInstancePublicIpDetachResult> {
+    containerId: string,
+    options: TirContainerPublicIpDetachOptions
+  ): Promise<TirContainerPublicIpDetachResult> {
     return await publicIpDetach(
-      await this.writeContext(instanceId, options),
+      await this.writeContext(containerId, options),
       options
     );
   }
 
   async datasetList(
-    instanceId: string,
-    options: TirInstanceContextOptions
-  ): Promise<TirInstanceDatasetListResult> {
-    return await datasetList(await this.read(instanceId, options));
+    containerId: string,
+    options: TirContainerContextOptions
+  ): Promise<TirContainerDatasetListResult> {
+    return await datasetList(await this.read(containerId, options));
   }
 
   async datasetAttach(
-    instanceId: string,
-    options: TirInstanceDatasetIdsOptions
-  ): Promise<TirInstanceDatasetAttachResult> {
+    containerId: string,
+    options: TirContainerDatasetIdsOptions
+  ): Promise<TirContainerDatasetAttachResult> {
     return await datasetAttach(
-      await this.writeContext(instanceId, options),
+      await this.writeContext(containerId, options),
       options
     );
   }
 
   async datasetDetach(
-    instanceId: string,
-    options: TirInstanceDatasetIdsOptions
-  ): Promise<TirInstanceDatasetAttachResult> {
+    containerId: string,
+    options: TirContainerDatasetIdsOptions
+  ): Promise<TirContainerDatasetAttachResult> {
     return await datasetDetach(
-      await this.writeContext(instanceId, options),
+      await this.writeContext(containerId, options),
       options
     );
   }
 
   async sfsList(
-    instanceId: string,
-    options: TirInstanceContextOptions
-  ): Promise<TirInstanceSfsListResult> {
-    return await sfsList(await this.read(instanceId, options));
+    containerId: string,
+    options: TirContainerContextOptions
+  ): Promise<TirContainerSfsListResult> {
+    return await sfsList(await this.read(containerId, options));
   }
 
   async sfsAttach(
-    instanceId: string,
-    options: TirInstanceSfsIdsOptions
-  ): Promise<TirInstanceSfsAttachResult> {
+    containerId: string,
+    options: TirContainerSfsIdsOptions
+  ): Promise<TirContainerSfsAttachResult> {
     return await sfsAttach(
-      await this.writeContext(instanceId, options),
+      await this.writeContext(containerId, options),
       options
     );
   }
 
   async sfsDetach(
-    instanceId: string,
-    options: TirInstanceSfsIdsOptions
-  ): Promise<TirInstanceSfsAttachResult> {
+    containerId: string,
+    options: TirContainerSfsIdsOptions
+  ): Promise<TirContainerSfsAttachResult> {
     return await sfsDetach(
-      await this.writeContext(instanceId, options),
+      await this.writeContext(containerId, options),
       options
     );
   }
 
   async pfsList(
-    instanceId: string,
-    options: TirInstanceContextOptions
-  ): Promise<TirInstancePfsListResult> {
-    return await pfsList(await this.read(instanceId, options));
+    containerId: string,
+    options: TirContainerContextOptions
+  ): Promise<TirContainerPfsListResult> {
+    return await pfsList(await this.read(containerId, options));
   }
 
   async pfsAttach(
-    instanceId: string,
-    options: TirInstancePfsIdsOptions
-  ): Promise<TirInstancePfsAttachResult> {
+    containerId: string,
+    options: TirContainerPfsIdsOptions
+  ): Promise<TirContainerPfsAttachResult> {
     return await pfsAttach(
-      await this.writeContext(instanceId, options),
+      await this.writeContext(containerId, options),
       options
     );
   }
 
   async pfsDetach(
-    instanceId: string,
-    options: TirInstancePfsIdsOptions
-  ): Promise<TirInstancePfsAttachResult> {
+    containerId: string,
+    options: TirContainerPfsIdsOptions
+  ): Promise<TirContainerPfsAttachResult> {
     return await pfsDetach(
-      await this.writeContext(instanceId, options),
+      await this.writeContext(containerId, options),
       options
     );
   }
 
   async startupScriptAttach(
-    instanceId: string,
-    options: TirInstanceStartupScriptIdsOptions
-  ): Promise<TirInstanceStartupScriptAttachResult> {
+    containerId: string,
+    options: TirContainerStartupScriptIdsOptions
+  ): Promise<TirContainerStartupScriptAttachResult> {
     return await startupScriptAttach(
-      await this.writeContext(instanceId, options),
+      await this.writeContext(containerId, options),
       options
     );
   }
 
   async startupScriptDetach(
-    instanceId: string,
-    options: TirInstanceStartupScriptIdsOptions
-  ): Promise<TirInstanceStartupScriptAttachResult> {
+    containerId: string,
+    options: TirContainerStartupScriptIdsOptions
+  ): Promise<TirContainerStartupScriptAttachResult> {
     return await startupScriptDetach(
-      await this.writeContext(instanceId, options),
+      await this.writeContext(containerId, options),
       options
     );
   }
 
   async alertList(
-    instanceId: string,
-    options: TirInstanceContextOptions
-  ): Promise<TirInstanceAlertListResult> {
-    return await alertList(await this.read(instanceId, options));
+    containerId: string,
+    options: TirContainerContextOptions
+  ): Promise<TirContainerAlertListResult> {
+    return await alertList(await this.read(containerId, options));
   }
 
   async alertAttach(
-    instanceId: string,
-    options: TirInstanceAlertIdsOptions
-  ): Promise<TirInstanceAlertAttachResult> {
+    containerId: string,
+    options: TirContainerAlertIdsOptions
+  ): Promise<TirContainerAlertAttachResult> {
     return await alertAttach(
-      await this.writeContext(instanceId, options),
+      await this.writeContext(containerId, options),
       options
     );
   }
 
   async alertDetach(
-    instanceId: string,
-    options: TirInstanceAlertIdsOptions
-  ): Promise<TirInstanceAlertAttachResult> {
+    containerId: string,
+    options: TirContainerAlertIdsOptions
+  ): Promise<TirContainerAlertAttachResult> {
     return await alertDetach(
-      await this.writeContext(instanceId, options),
+      await this.writeContext(containerId, options),
       options
     );
   }
 
   async create(
-    options: TirInstanceCreateOptions
-  ): Promise<TirInstanceCreateCommandResult> {
+    options: TirContainerCreateOptions
+  ): Promise<TirContainerCreateCommandResult> {
     const timeoutMs = readWaitTimeout(options);
     const credentials = await this.credentials(options);
     const prepared = await prepareCreate(this.runtime, credentials, options);
@@ -445,7 +445,7 @@ export class TirInstanceService {
     const client = this.runtime.createTirNotebookClient(credentials);
     let created: TirNotebookApiItem;
     try {
-      // An instance create never sends quantity, so the reply is one notebook.
+      // A container create never sends quantity, so the reply is one notebook.
       created = (await client.createNotebook(
         prepared.body
       )) as TirNotebookApiItem;
@@ -470,12 +470,12 @@ export class TirInstanceService {
   }
 
   async update(
-    instanceId: string,
-    options: TirInstanceUpdateOptions
-  ): Promise<TirInstanceStateCommandResult> {
+    containerId: string,
+    options: TirContainerUpdateOptions
+  ): Promise<TirContainerStateCommandResult> {
     const group = pickUpdateGroup(options);
     const timeoutMs = readWaitTimeout(options);
-    const task = await this.task(instanceId, options, timeoutMs);
+    const task = await this.task(containerId, options, timeoutMs);
     switch (group.kind) {
       case 'name':
         return await rename(task, group.name);
@@ -491,30 +491,30 @@ export class TirInstanceService {
   }
 
   async upgrade(
-    instanceId: string,
-    options: TirInstanceUpgradeOptions
-  ): Promise<TirInstanceStateCommandResult> {
+    containerId: string,
+    options: TirContainerUpgradeOptions
+  ): Promise<TirContainerStateCommandResult> {
     const timeoutMs = readWaitTimeout(options);
-    const task = await this.task(instanceId, options, timeoutMs);
+    const task = await this.task(containerId, options, timeoutMs);
     return await upgradePlan(task, options);
   }
 
   async resize(
-    instanceId: string,
-    options: TirInstanceResizeOptions
-  ): Promise<TirInstanceStateCommandResult> {
+    containerId: string,
+    options: TirContainerResizeOptions
+  ): Promise<TirContainerStateCommandResult> {
     const size = normalizeMinimumInteger(
       options.disk,
       'Disk size',
       '--disk',
       1
     );
-    const context = await this.read(instanceId, options, { write: true });
+    const context = await this.read(containerId, options, { write: true });
     assertNotSavingImage(context.raw, context.ref.id);
     const current = context.raw.disk_size_in_gb ?? 0;
     const base = {
       action: 'resize' as const,
-      instance_id: context.ref.id,
+      container_id: context.ref.id,
       waited: false
     };
     if (size === current) {
@@ -544,11 +544,11 @@ export class TirInstanceService {
   }
 
   async start(
-    instanceId: string,
-    options: TirInstanceStateOptions
-  ): Promise<TirInstanceStateCommandResult> {
+    containerId: string,
+    options: TirContainerStateOptions
+  ): Promise<TirContainerStateCommandResult> {
     const timeoutMs = readWaitTimeout(options);
-    const context = await this.read(instanceId, options, { write: true });
+    const context = await this.read(containerId, options, { write: true });
     const isAlready = (status: string) => RUNNING_STATUSES.includes(status);
     const status = toTirStatus(context.raw.status);
     if (isAlready(status)) {
@@ -556,9 +556,9 @@ export class TirInstanceService {
     }
     if (status === 'terminating') {
       throw instanceError(
-        'TIR_INSTANCE_STOPPING',
-        `Instance ${context.ref.id} is stopping.`,
-        `Run \`${formatTirCommand(`instance stop ${context.ref.id} --wait`)}\`, then start it.`
+        'TIR_CONTAINER_STOPPING',
+        `Container ${context.ref.id} is stopping.`,
+        `Run \`${formatTirCommand(`container stop ${context.ref.id} --wait`)}\`, then start it.`
       );
     }
     assertNotSavingImage(context.raw, context.ref.id);
@@ -567,11 +567,11 @@ export class TirInstanceService {
   }
 
   async stop(
-    instanceId: string,
-    options: TirInstanceStateOptions
-  ): Promise<TirInstanceStateCommandResult> {
+    containerId: string,
+    options: TirContainerStateOptions
+  ): Promise<TirContainerStateCommandResult> {
     const timeoutMs = readWaitTimeout(options);
-    const context = await this.read(instanceId, options, {
+    const context = await this.read(containerId, options, {
       allowBlocked: true,
       write: true
     });
@@ -587,7 +587,7 @@ export class TirInstanceService {
       (context.raw.node_local_storage ?? 0) > 0 &&
       !(await this.confirm(
         options.force,
-        `Stop instance ${context.ref.id}? Its local NVMe storage at /mnt/local is erased.`
+        `Stop container ${context.ref.id}? Its local NVMe storage at /mnt/local is erased.`
       ))
     ) {
       return { ...unchanged('stop', context.raw), cancelled: true };
@@ -600,22 +600,22 @@ export class TirInstanceService {
   }
 
   async restart(
-    instanceId: string,
-    options: TirInstanceStateOptions
-  ): Promise<TirInstanceStateCommandResult> {
+    containerId: string,
+    options: TirContainerStateOptions
+  ): Promise<TirContainerStateCommandResult> {
     const timeoutMs = readWaitTimeout(options);
-    const context = await this.read(instanceId, options, { write: true });
+    const context = await this.read(containerId, options, { write: true });
     if (NOT_RUNNING_STATUSES.includes(toTirStatus(context.raw.status))) {
       throw instanceError(
         'TIR_NOT_RUNNING',
-        `Instance ${context.ref.id} is not running.`,
-        `Start it with \`${formatTirCommand(`instance start ${context.ref.id}`)}\`.`
+        `Container ${context.ref.id} is not running.`,
+        `Start it with \`${formatTirCommand(`container start ${context.ref.id}`)}\`.`
       );
     }
     if (toTirStatus(context.raw.status) === 'queuing') {
       throw instanceError(
         'TIR_NOT_RUNNING',
-        `Instance ${context.ref.id} is queuing for capacity.`,
+        `Container ${context.ref.id} is queuing for capacity.`,
         'Restart it once it is running.'
       );
     }
@@ -629,26 +629,26 @@ export class TirInstanceService {
   }
 
   async delete(
-    instanceId: string,
-    options: TirInstanceDeleteOptions
-  ): Promise<TirInstanceDeleteCommandResult> {
-    const context = await this.read(instanceId, options, { write: true });
+    containerId: string,
+    options: TirContainerDeleteOptions
+  ): Promise<TirContainerDeleteCommandResult> {
+    const context = await this.read(containerId, options, { write: true });
     const { raw, ref } = context;
     assertNotSavingImage(raw, ref.id);
     const reserve = options.reservePublicIp === true;
     const publicIp = toTirNotebookItem(raw).public_ip;
     if (reserve && publicIp === null) {
       throw usageError(
-        `Instance ${ref.id} has no public IP to keep.`,
+        `Container ${ref.id} has no public IP to keep.`,
         'Leave out --reserve-public-ip.'
       );
     }
 
     const committed = raw.sku_details?.plan?.sku_type === 'committed';
-    const question = `Delete instance ${ref.id} (${raw.name}) and its workspace? The workspace cannot be recovered${committed ? ', and committed time is not refunded' : ''}.`;
+    const question = `Delete container ${ref.id} (${raw.name}) and its workspace? The workspace cannot be recovered${committed ? ', and committed time is not refunded' : ''}.`;
     const result = {
       action: 'delete' as const,
-      instance_id: ref.id,
+      container_id: ref.id,
       waited: false as const
     };
     if (!(await this.confirm(options.force, question))) {
@@ -668,32 +668,32 @@ export class TirInstanceService {
   }
 
   async logs(
-    instanceId: string,
-    options: TirInstanceLogOptions
-  ): Promise<TirInstanceLogListCommandResult> {
+    containerId: string,
+    options: TirContainerLogOptions
+  ): Promise<TirContainerLogListCommandResult> {
     const query = readLogQuery(options);
-    const context = await this.read(instanceId, options);
+    const context = await this.read(containerId, options);
     assertRunning(
       context.raw,
-      'Logs are available only while the instance is running.'
+      'Logs are available only while the container is running.'
     );
     const data = await context.client.getLogs(context.ref.id, query);
     return {
       action: 'log-list',
-      instance_id: context.ref.id,
+      container_id: context.ref.id,
       items: toLogLines(data).map((line) => ({ line }))
     };
   }
 
   async events(
-    instanceId: string,
-    options: TirInstanceContextOptions
-  ): Promise<TirInstanceEventListCommandResult> {
-    const context = await this.read(instanceId, options);
+    containerId: string,
+    options: TirContainerContextOptions
+  ): Promise<TirContainerEventListCommandResult> {
+    const context = await this.read(containerId, options);
     const events = await context.client.getEvents(context.ref.id);
     return {
       action: 'event-list',
-      instance_id: context.ref.id,
+      container_id: context.ref.id,
       items: events.map((event) => ({
         age: event.age ?? null,
         message: event.message ?? null,
@@ -704,9 +704,9 @@ export class TirInstanceService {
   }
 
   async metrics(
-    instanceId: string,
-    options: TirInstanceMetricOptions
-  ): Promise<TirInstanceMetricListCommandResult> {
+    containerId: string,
+    options: TirContainerMetricOptions
+  ): Promise<TirContainerMetricListCommandResult> {
     const interval =
       options.interval === undefined
         ? undefined
@@ -717,14 +717,14 @@ export class TirInstanceService {
         'Pass --interval 5m, 1h, 1d, 7d or 30d.'
       );
     }
-    const context = await this.read(instanceId, options);
+    const context = await this.read(containerId, options);
     assertRunning(
       context.raw,
-      'Metrics are available only while the instance is running.'
+      'Metrics are available only while the container is running.'
     );
     return {
       action: 'metric-list',
-      instance_id: context.ref.id,
+      container_id: context.ref.id,
       interval: options.interval ?? null,
       items: toMetricItems(
         await context.client.getMetrics(context.ref.id, interval)
@@ -733,13 +733,13 @@ export class TirInstanceService {
   }
 
   async listSavedImages(
-    instanceId: string,
-    options: TirInstanceContextOptions
+    containerId: string,
+    options: TirContainerContextOptions
   ): Promise<TirSavedImageListCommandResult> {
-    const context = await this.read(instanceId, options);
+    const context = await this.read(containerId, options);
     return {
       action: 'saved-image-list',
-      instance_id: context.ref.id,
+      container_id: context.ref.id,
       items: (await context.client.listSavedImages(context.ref.id)).map(
         toSavedImageItem
       )
@@ -747,7 +747,7 @@ export class TirInstanceService {
   }
 
   async createSavedImage(
-    instanceId: string,
+    containerId: string,
     options: TirSavedImageCreateOptions
   ): Promise<TirSavedImageCreateCommandResult> {
     const body = {
@@ -768,8 +768,8 @@ export class TirInstanceService {
       )
     };
     const timeoutMs = readWaitTimeout(options);
-    const context = await this.read(instanceId, options, { write: true });
-    assertRunning(context.raw, `Instance ${context.ref.id} must be running.`);
+    const context = await this.read(containerId, options, { write: true });
+    assertRunning(context.raw, `Container ${context.ref.id} must be running.`);
 
     const created = await context.client.createSavedImage(context.ref.id, body);
     const item =
@@ -780,34 +780,34 @@ export class TirInstanceService {
           );
     return {
       action: 'saved-image-create',
-      instance_id: context.ref.id,
+      container_id: context.ref.id,
       items: [item],
       waited: timeoutMs !== undefined
     };
   }
 
   async restoreSavedImage(
-    instanceId: string,
+    containerId: string,
     savedImageId: string,
     options: TirSavedImageRestoreOptions
   ): Promise<TirSavedImageRestoreCommandResult> {
     const sid = normalizeSavedImageId(savedImageId);
     const timeoutMs = readWaitTimeout(options);
-    const context = await this.read(instanceId, options, { write: true });
+    const context = await this.read(containerId, options, { write: true });
     assertNotSavingImage(context.raw, context.ref.id);
     const image = await findSavedImage(context, sid);
     const status = toTirStatus(image.status);
     if (status !== 'succeeded') {
       throw instanceError(
-        'TIR_INSTANCE_SAVED_IMAGE_NOT_READY',
+        'TIR_CONTAINER_SAVED_IMAGE_NOT_READY',
         `Saved image ${sid} ${describeTirStatus(status)}; restore it once it has succeeded.`,
-        `Check \`${formatTirCommand(`instance saved-image list ${context.ref.id}`)}\`.`
+        `Check \`${formatTirCommand(`container saved-image list ${context.ref.id}`)}\`.`
       );
     }
     const running = toTirStatus(context.raw.status) === 'ready';
     const base = {
       action: 'saved-image-restore' as const,
-      instance_id: context.ref.id,
+      container_id: context.ref.id,
       saved_image_id: sid,
       ...(running ? { warnings: [RESTART_WARNING] } : {})
     };
@@ -815,7 +815,7 @@ export class TirInstanceService {
       running &&
       !(await this.confirm(
         options.force,
-        `Restore saved image ${sid} on instance ${context.ref.id}? This restarts the instance.`
+        `Restore saved image ${sid} on container ${context.ref.id}? This restarts the container.`
       ))
     ) {
       return {
@@ -843,24 +843,24 @@ export class TirInstanceService {
   }
 
   async deleteSavedImage(
-    instanceId: string,
+    containerId: string,
     savedImageId: string,
     options: TirSavedImageDeleteOptions
   ): Promise<TirSavedImageDeleteCommandResult> {
     const sid = normalizeSavedImageId(savedImageId);
-    const context = await this.read(instanceId, options, { write: true });
+    const context = await this.read(containerId, options, { write: true });
     const image = await findSavedImage(context, sid);
     const status = toTirStatus(image.status);
     if (status === 'building' || status === 'pushing') {
       throw instanceError(
-        'TIR_INSTANCE_SAVED_IMAGE_NOT_READY',
+        'TIR_CONTAINER_SAVED_IMAGE_NOT_READY',
         `Saved image ${sid} is still being saved; delete it when it has finished.`,
-        `Check \`${formatTirCommand(`instance saved-image list ${context.ref.id}`)}\`.`
+        `Check \`${formatTirCommand(`container saved-image list ${context.ref.id}`)}\`.`
       );
     }
     const result = {
       action: 'saved-image-delete' as const,
-      instance_id: context.ref.id,
+      container_id: context.ref.id,
       saved_image_id: sid,
       waited: false as const
     };
@@ -877,7 +877,7 @@ export class TirInstanceService {
     return { ...result, cancelled: false };
   }
 
-  // Polls the instance by id until it reaches the goal.
+  // Polls the container by id until it reaches the goal.
   async waitFor(
     context: Pick<InstanceContext, 'client' | 'ref'>,
     goal: InstanceGoal,
@@ -902,7 +902,7 @@ export class TirInstanceService {
       isDone: (item) =>
         item.status === (goal === 'stopped' ? 'stopped' : 'ready'),
       isFailed: (item) => isFailedStatus(goal, item.status, reads, sawActive),
-      label: `Instance ${id}`,
+      label: `Container ${id}`,
       poll: { intervalMs, timeoutMs },
       progress: (line) => {
         this.runtime.stderr.write(line);
@@ -916,13 +916,17 @@ export class TirInstanceService {
     });
 
     if (result === undefined) {
-      throw tirWaitTimeoutError({ id, noun: 'Instance', product: 'instance' });
+      throw tirWaitTimeoutError({
+        id,
+        noun: 'Container',
+        product: 'container'
+      });
     }
     if (result.failed) {
       throw instanceError(
-        'TIR_INSTANCE_FAILED',
-        `Instance ${id} ${describeTirStatus(result.value.status)}.`,
-        `See why with \`${formatTirCommand(`instance event list ${id}`)}\`, and check \`${formatTirCommand(`instance get ${id}`)}\`.`
+        'TIR_CONTAINER_FAILED',
+        `Container ${id} ${describeTirStatus(result.value.status)}.`,
+        `See why with \`${formatTirCommand(`container event list ${id}`)}\`, and check \`${formatTirCommand(`container get ${id}`)}\`.`
       );
     }
     return result.value;
@@ -934,7 +938,7 @@ export class TirInstanceService {
     timeoutMs: number
   ): Promise<TirSavedImageItem> {
     const { id } = context.ref;
-    // There is no get for one saved image, so read the instance's list.
+    // There is no get for one saved image, so read the container's list.
     const result = await waitForStatus({
       describe: (item: TirSavedImageItem) => item.status,
       isDone: (item) => item.status === 'succeeded',
@@ -954,7 +958,7 @@ export class TirInstanceService {
       }
     });
 
-    const listHint = `Check \`${formatTirCommand(`instance saved-image list ${id}`)}\`.`;
+    const listHint = `Check \`${formatTirCommand(`container saved-image list ${id}`)}\`.`;
     if (result === undefined) {
       throw new CliError(`Saved image ${sid} is still being saved.`, {
         code: 'TIR_WAIT_TIMEOUT',
@@ -964,9 +968,9 @@ export class TirInstanceService {
     }
     if (result.failed) {
       throw instanceError(
-        'TIR_INSTANCE_SAVED_IMAGE_FAILED',
-        `Saving image ${sid} from instance ${id} ${result.value.status === 'failed' ? 'failed' : 'stopped: the image is gone'}.`,
-        `${listHint} Try again with a running instance.`
+        'TIR_CONTAINER_SAVED_IMAGE_FAILED',
+        `Saving image ${sid} from container ${id} ${result.value.status === 'failed' ? 'failed' : 'stopped: the image is gone'}.`,
+        `${listHint} Try again with a running container.`
       );
     }
     return result.value;
@@ -977,7 +981,7 @@ export class TirInstanceService {
     action: Extract<TirNotebookAction, 'restart' | 'start' | 'stop'>,
     isAlready: (status: string) => boolean,
     timeoutMs: number | undefined
-  ): Promise<TirInstanceStateCommandResult> {
+  ): Promise<TirContainerStateCommandResult> {
     try {
       await context.client.runAction(context.ref.id, action);
     } catch (error: unknown) {
@@ -1000,7 +1004,7 @@ export class TirInstanceService {
     return {
       action,
       changed: true,
-      instance_id: context.ref.id,
+      container_id: context.ref.id,
       item: await this.settle(context, goal, timeoutMs),
       waited: timeoutMs !== undefined
     };
@@ -1008,10 +1012,10 @@ export class TirInstanceService {
 
   // The pre-read for a write, plus what the attach functions need.
   private async writeContext(
-    instanceId: string,
-    options: TirInstanceContextOptions
+    containerId: string,
+    options: TirContainerContextOptions
   ): Promise<AttachContext> {
-    const context = await this.read(instanceId, options, { write: true });
+    const context = await this.read(containerId, options, { write: true });
     return {
       ...context,
       confirm: (force, question) => this.confirm(force, question),
@@ -1020,11 +1024,11 @@ export class TirInstanceService {
   }
 
   private async task(
-    instanceId: string,
-    options: TirInstanceContextOptions,
+    containerId: string,
+    options: TirContainerContextOptions,
     timeoutMs: number | undefined
   ): Promise<InstanceTask> {
-    const context = await this.read(instanceId, options, { write: true });
+    const context = await this.read(containerId, options, { write: true });
     return {
       ...context,
       confirm: (force, question) => this.confirm(force, question),
@@ -1038,11 +1042,15 @@ export class TirInstanceService {
   }
 
   private async read(
-    instanceId: string,
-    options: TirInstanceContextOptions,
+    containerId: string,
+    options: TirContainerContextOptions,
     readOptions: ReadComputeOptions = {}
   ): Promise<InstanceContext & { raw: TirNotebookApiItem }> {
-    const id = normalizePositiveId(instanceId, 'Instance ID', '<instanceId>');
+    const id = normalizePositiveId(
+      containerId,
+      'Container ID',
+      '<containerId>'
+    );
     const credentials = await this.credentials(options);
     const client = this.runtime.createTirNotebookClient(credentials);
     const ref = toRef(credentials, id);
@@ -1050,8 +1058,8 @@ export class TirInstanceService {
     return { client, credentials, raw, ref };
   }
 
-  // After a write went through: wait for the goal, or read the instance
-  // once. A failure here names the instance as done and never exits 5.
+  // After a write went through: wait for the goal, or read the container
+  // once. A failure here names the container as done and never exits 5.
   private async settle(
     context: Pick<InstanceContext, 'client' | 'ref'>,
     goal: InstanceGoal,
@@ -1078,7 +1086,7 @@ export class TirInstanceService {
   }
 
   private async credentials(
-    options: TirInstanceContextOptions
+    options: TirContainerContextOptions
   ): Promise<ResolvedTirCredentials> {
     return await resolveStoredTirCredentials(
       this.runtime.store,
@@ -1099,7 +1107,7 @@ function toRef(credentials: ResolvedTirCredentials, id: number): TirComputeRef {
 
 // The grace rule: a plan change never writes "waiting", and a get can
 // still read the old "stopped" for a moment, so stopped fails a start-like
-// wait only after the instance was seen running or waiting, or after the
+// wait only after the container was seen running or waiting, or after the
 // third read.
 function isFailedStatus(
   goal: InstanceGoal,
@@ -1121,17 +1129,17 @@ function isFailedStatus(
 function unchanged(
   action: 'restart' | 'start' | 'stop',
   raw: TirNotebookApiItem
-): TirInstanceStateCommandResult {
+): TirContainerStateCommandResult {
   return {
     action,
     changed: false,
-    instance_id: raw.id,
+    container_id: raw.id,
     item: toTirNotebookItem(raw),
     waited: false
   };
 }
 
-function readWaitTimeout(options: TirInstanceWaitOptions): number | undefined {
+function readWaitTimeout(options: TirContainerWaitOptions): number | undefined {
   return options.wait === true
     ? parseWaitTimeout(options.waitTimeout)
     : undefined;
@@ -1151,9 +1159,9 @@ function readTestPollIntervalMs(): number {
 function assertHourly(raw: TirNotebookApiItem, id: number): void {
   if (raw.sku_details?.plan?.sku_type === 'committed') {
     throw instanceError(
-      'TIR_INSTANCE_COMMITTED',
-      'A committed instance cannot be stopped or started; it runs until its term ends.',
-      `Choose what happens then with \`${formatTirCommand(`instance update ${id} --post-commit-behavior hourly|delete`)}\`.`
+      'TIR_CONTAINER_COMMITTED',
+      'A committed container cannot be stopped or started; it runs until its term ends.',
+      `Choose what happens then with \`${formatTirCommand(`container update ${id} --post-commit-behavior hourly|delete`)}\`.`
     );
   }
 }
@@ -1163,12 +1171,12 @@ function assertRunning(raw: TirNotebookApiItem, message: string): void {
     throw instanceError(
       'TIR_NOT_RUNNING',
       message,
-      `Start it with \`${formatTirCommand(`instance start ${raw.id} --wait`)}\`.`
+      `Start it with \`${formatTirCommand(`container start ${raw.id} --wait`)}\`.`
     );
   }
 }
 
-function readLogQuery(options: TirInstanceLogOptions): {
+function readLogQuery(options: TirContainerLogOptions): {
   lines?: number;
   seconds?: number;
 } {
@@ -1212,7 +1220,7 @@ function explainDeleteError(error: unknown, reserve: boolean): unknown {
     return rebuildError(error, {
       code: error.code,
       suggestion:
-        'The instance was not deleted. Run delete without --reserve-public-ip, or free a reserved IP first.'
+        'The container was not deleted. Run delete without --reserve-public-ip, or free a reserved IP first.'
     });
   }
   return error;
@@ -1264,8 +1272,8 @@ async function findSavedImage(
 function savedImageNotFound(id: number, sid: number): CliError {
   return instanceError(
     'TIR_NOT_FOUND',
-    `Saved image ${sid} was not saved from instance ${id}.`,
-    'To use it on another instance, run create or update with --registry-id and --registry-image.'
+    `Saved image ${sid} was not saved from container ${id}.`,
+    'To use it on another container, run create or update with --registry-id and --registry-image.'
   );
 }
 

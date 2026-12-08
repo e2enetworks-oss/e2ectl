@@ -17,7 +17,7 @@ async function seedConfiguredProfile(tempHome: TempHome): Promise<void> {
   });
 }
 
-describe('tir instance image and plan lists against a fake TIR API', () => {
+describe('tir container image and plan lists against a fake TIR API', () => {
   it('lists image versions and the plans for one of them in the saved TIR context', async () => {
     const server = await startTestHttpServer({
       'GET /gpu/gpu_service/image/': () => ({
@@ -82,7 +82,7 @@ describe('tir instance image and plan lists against a fake TIR API', () => {
       await seedConfiguredProfile(tempHome);
 
       const images = await runBuiltCli(
-        ['--json', 'tir', 'instance', 'image', 'list'],
+        ['--json', 'tir', 'container', 'image', 'list'],
         {
           env
         }
@@ -96,7 +96,7 @@ describe('tir instance image and plan lists against a fake TIR API', () => {
         [
           '--json',
           'tir',
-          'instance',
+          'container',
           'plan',
           'list',
           '--image-version-id',
@@ -150,7 +150,7 @@ describe('tir instance image and plan lists against a fake TIR API', () => {
       await seedConfiguredProfile(tempHome);
 
       const result = await runBuiltCli(
-        ['--json', 'tir', 'instance', 'image', 'list', '--project-id', '777'],
+        ['--json', 'tir', 'container', 'image', 'list', '--project-id', '777'],
         {
           env: {
             E2E_TIR_LOCATION: 'Chennai',
@@ -192,7 +192,7 @@ describe('tir instance image and plan lists against a fake TIR API', () => {
       await seedConfiguredProfile(tempHome);
 
       const result = await runBuiltCli(
-        ['--json', 'tir', 'instance', 'image', 'list'],
+        ['--json', 'tir', 'container', 'image', 'list'],
         {
           env: {
             HOME: tempHome.path,
@@ -231,7 +231,7 @@ describe('tir instance image and plan lists against a fake TIR API', () => {
       exit_code: 2
     });
     expect(imageError.error.next_step).toContain(
-      'e2ectl tir instance image list'
+      'e2ectl tir container image list'
     );
 
     const plan = await runBuiltCli(['--json', 'tir', 'plan', 'list']);
@@ -244,7 +244,7 @@ describe('tir instance image and plan lists against a fake TIR API', () => {
       exit_code: 2
     });
     expect(planError.error.next_step).toContain(
-      'e2ectl tir instance plan list'
+      'e2ectl tir container plan list'
     );
   });
 
@@ -280,7 +280,7 @@ describe('tir instance image and plan lists against a fake TIR API', () => {
         }
       });
 
-      const result = await runBuiltCli(['tir', 'instance', 'plan', 'list'], {
+      const result = await runBuiltCli(['tir', 'container', 'plan', 'list'], {
         env: { HOME: tempHome.path }
       });
 

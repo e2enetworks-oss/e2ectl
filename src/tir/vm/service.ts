@@ -1102,7 +1102,7 @@ async function rename(
   if (taken) {
     throw vmError(
       'TIR_VM_NAME_TAKEN',
-      `A VM or instance named ${name} already exists in this location.`,
+      `A VM or container named ${name} already exists in this location.`,
       'Pick another --name.'
     );
   }
@@ -1522,7 +1522,7 @@ function explainCreateError(error: unknown, name: string): unknown {
     const text = `${tirApiText(error)} ${error.message}`;
     if (/same name already exists/i.test(text)) {
       return new CliError(
-        `A VM or instance named ${name} already exists in this project.`,
+        `A VM or container named ${name} already exists in this project.`,
         {
           cause: error,
           code: 'TIR_VM_NAME_TAKEN',

@@ -50,20 +50,20 @@ Every `tir` command that works inside a project takes `--account-id`, `--project
 
 ### See Images And Plans
 
-Each compute product lists its own images and plans. For instances:
+Each compute product lists its own images and plans. For containers:
 
 ```bash
-e2ectl tir instance image list
-e2ectl tir instance plan list --image-version-id <version-id>
+e2ectl tir container image list
+e2ectl tir container plan list --image-version-id <version-id>
 ```
 
-- `tir instance image list` shows one row per image version, and whether it runs on CPU and GPU
-  plans. The version id is what an instance starts from.
-- `tir instance plan list` shows CPU, GPU and spot plans with their hourly price and the plan
+- `tir container image list` shows one row per image version, and whether it runs on CPU and GPU
+  plans. The version id is what a container starts from.
+- `tir container plan list` shows CPU, GPU and spot plans with their hourly price and the plan
   ids for hourly and committed billing. Pass `--image-version-id` to see only the plans that fit
   that image. Committed plan ids and prices are in `--json`.
 
-Each `tir instance image list --json` item looks like this:
+Each `tir container image list --json` item looks like this:
 
 ```json
 {
@@ -81,10 +81,10 @@ Each `tir instance image list --json` item looks like this:
 `version_id` is what `--image-version-id` takes; `app` is `jupyter_labs` for notebook images and
 `vm` for VM images.
 
-Running instances is covered in [TIR instances](./tir-instances.md), full virtual machines
+Running containers is covered in [TIR containers](./tir-containers.md), full virtual machines
 in [TIR VMs](./tir-vm.md), and Kubernetes clusters in [TIR Kubernetes](./tir-kubernetes.md).
 
-Each `tir instance plan list --json` item looks like this:
+Each `tir container plan list --json` item looks like this:
 
 ```json
 {
@@ -165,8 +165,8 @@ In CI, set the three `E2E_TIR_*` variables instead of running `tir configure`.
 e2ectl --json tir account list
 e2ectl --json tir project list --account-id <account-id>
 e2ectl --json tir configure --account-id <account-id> --project-id <project-id> --location Delhi
-e2ectl --json tir instance image list
-e2ectl --json tir instance plan list --image-version-id <version-id>
+e2ectl --json tir container image list
+e2ectl --json tir container plan list --image-version-id <version-id>
 e2ectl --json tir project member list
 ```
 
@@ -199,7 +199,7 @@ one entry per platform set up.
 | `TIR is not turned on for account <id>.`                         | Pick another account, or ask its owner to turn TIR on.                                                        |
 | `TIR project <id> was not found in account <id>.`                | Pick an id from `e2ectl tir project list --account-id <id>`.                                                  |
 | `Unsupported location`                                           | Use Delhi or Chennai (any case).                                                                              |
-| `TIR does not know image version <id>.`                          | Pick a version id from `e2ectl tir instance image list`.                                                      |
+| `TIR does not know image version <id>.`                          | Pick a version id from `e2ectl tir container image list`.                                                     |
 | `Your TIR role or policy does not allow this ...`                | Ask a project Owner or Admin for access, or check the project and location.                                   |
 | `Exceeded free resource limit of <n>`                            | Stop or delete a running resource, or add a payment method in the console.                                    |
 | `Action not allowed due to incomplete KYC` (or unverified email) | Finish KYC or verify your email in the console, then retry.                                                   |
@@ -207,7 +207,7 @@ one entry per platform set up.
 
 ## Related Guides
 
-- [TIR instances](./tir-instances.md)
+- [TIR containers](./tir-containers.md)
 - [TIR VMs](./tir-vm.md)
 - [TIR Kubernetes](./tir-kubernetes.md)
 - [TIR storage](./tir-storage.md): datasets, SFS and PFS

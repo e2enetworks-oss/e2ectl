@@ -40,7 +40,7 @@ import type {
 // CLI --resource-type -> the API's resource_type. Other API types (inference,
 // load balancers, ...) print as the API names them.
 const API_RESOURCE_TYPES: Record<string, string> = {
-  instance: 'notebook',
+  container: 'notebook',
   'training-cluster': 'distributed_job_v2',
   vm: 'vm'
 };
@@ -48,7 +48,7 @@ const API_RESOURCE_TYPES: Record<string, string> = {
 export const TIR_ALERT_RESOURCE_TYPES = Object.keys(API_RESOURCE_TYPES);
 
 const METRICS_BY_RESOURCE_TYPE: Record<string, readonly string[]> = {
-  instance: [
+  container: [
     'cpu',
     'memory',
     'disk_usage',

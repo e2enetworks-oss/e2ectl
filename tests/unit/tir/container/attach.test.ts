@@ -28,7 +28,7 @@ const FREE_IP = {
   ]
 };
 
-describe('tir instance ssh-key attach and detach', () => {
+describe('tir container ssh-key attach and detach', () => {
   it('sends the key text and checks that it landed', async () => {
     const harness = await createHarness();
 
@@ -37,7 +37,7 @@ describe('tir instance ssh-key attach and detach', () => {
     ).toMatchObject({
       action: 'ssh-key-attach',
       done_ids: [77],
-      instance_id: 4821,
+      container_id: 4821,
       ssh_key_ids: [77]
     });
     expect(harness.notebooks.updateSshKeys).toHaveBeenCalledWith(4821, {
@@ -473,7 +473,7 @@ describe('tir instance ssh-key attach and detach', () => {
   });
 });
 
-describe('tir instance security groups', () => {
+describe('tir container security groups', () => {
   it('attaches up to five ids in one call', async () => {
     const harness = await createHarness();
 
@@ -607,7 +607,7 @@ describe('tir instance security groups', () => {
         ],
         { json: false }
       )
-    ).toBe('Detached security group 11442 from instance 4821.\n');
+    ).toBe('Detached security group 11442 from container 4821.\n');
   });
 
   it('explains the last security group refusal', async () => {
@@ -639,7 +639,7 @@ describe('tir instance security groups', () => {
   });
 });
 
-describe('tir instance reserved and floating IPs', () => {
+describe('tir container reserved and floating IPs', () => {
   it('checks the IP is available, then attaches it', async () => {
     const harness = await createHarness();
     harness.reservedIps.listReservedIps.mockResolvedValue(FREE_IP);
@@ -664,7 +664,7 @@ describe('tir instance reserved and floating IPs', () => {
     );
   });
 
-  it('refuses to detach an IP the instance does not have', async () => {
+  it('refuses to detach an IP the container does not have', async () => {
     const harness = await createHarness();
 
     await expect(
@@ -725,7 +725,7 @@ describe('tir instance reserved and floating IPs', () => {
     );
   });
 
-  it('points a missing floating IP at the instance itself', async () => {
+  it('points a missing floating IP at the container itself', async () => {
     const harness = await createHarness({
       notebooks: {
         runAction: vi.fn(() =>
@@ -742,14 +742,14 @@ describe('tir instance reserved and floating IPs', () => {
     await expect(
       harness.run(['public-ip', 'detach', '4821', '--force'])
     ).rejects.toMatchObject({
-      code: 'TIR_INSTANCE_NO_PUBLIC_IP',
-      suggestion: 'Check `e2ectl tir instance get 4821`.'
+      code: 'TIR_CONTAINER_NO_PUBLIC_IP',
+      suggestion: 'Check `e2ectl tir container get 4821`.'
     });
   });
 });
 
-describe('tir instance dataset attach and detach', () => {
-  it('asks on a running instance and warns that it restarts', async () => {
+describe('tir container dataset attach and detach', () => {
+  it('asks on a running container and warns that it restarts', async () => {
     const harness = await createHarness();
     harness.datasets.listDatasets.mockResolvedValue([
       { id: 88, name: 'imagenet', status: 'Ready', storage_type: 'eos_s3' }
@@ -772,12 +772,12 @@ describe('tir instance dataset attach and detach', () => {
     ).toMatchObject({
       action: 'dataset-attach',
       done_ids: [88],
-      warnings: ['This restarts the instance.']
+      warnings: ['This restarts the container.']
     });
     expect(harness.notebooks.attachDatasets).toHaveBeenCalledWith(4821, [88]);
   });
 
-  it('does not ask on a stopped instance', async () => {
+  it('does not ask on a stopped container', async () => {
     const harness = await createHarness({
       notebooks: {
         getNotebook: vi.fn(() =>
@@ -823,7 +823,7 @@ describe('tir instance dataset attach and detach', () => {
     expect(harness.notebooks.attachDatasets).not.toHaveBeenCalled();
   });
 
-  it('asks before every detach, even on a stopped instance', async () => {
+  it('asks before every detach, even on a stopped container', async () => {
     const harness = await createHarness({
       notebooks: {
         getNotebook: vi.fn(() =>
@@ -839,8 +839,8 @@ describe('tir instance dataset attach and detach', () => {
   });
 });
 
-describe('tir instance SFS and PFS attach and detach', () => {
-  it('mounts SFS at its path, warning that a running instance restarts', async () => {
+describe('tir container SFS and PFS attach and detach', () => {
+  it('mounts SFS at its path, warning that a running container restarts', async () => {
     const harness = await createHarness();
 
     await expect(
@@ -860,7 +860,7 @@ describe('tir instance SFS and PFS attach and detach', () => {
       action: 'sfs-attach',
       done_ids: [62],
       mounts: [{ id: 62, path: '/mnt/data' }],
-      warnings: ['This restarts the instance.']
+      warnings: ['This restarts the container.']
     });
     expect(harness.notebooks.mountSfs).toHaveBeenCalledWith(
       4821,
@@ -975,7 +975,7 @@ describe('tir instance SFS and PFS attach and detach', () => {
   });
 });
 
-describe('tir instance startup scripts and alerts', () => {
+describe('tir container startup scripts and alerts', () => {
   it('attaches startup scripts without asking', async () => {
     const harness = await createHarness();
 
@@ -994,7 +994,7 @@ describe('tir instance startup scripts and alerts', () => {
     );
   });
 
-  it('needs a running instance for an alert', async () => {
+  it('needs a running container for an alert', async () => {
     const harness = await createHarness({
       notebooks: {
         getNotebook: vi.fn(() =>
@@ -1032,7 +1032,7 @@ describe('tir instance startup scripts and alerts', () => {
     ).rejects.toMatchObject({
       code: 'USAGE',
       message:
-        'Alert 14 watches VMs; pick an instance alert from `e2ectl tir alert list --resource-type instance`.'
+        'Alert 14 watches VMs; pick a container alert from `e2ectl tir alert list --resource-type container`.'
     });
     expect(harness.notebooks.attachAlert).not.toHaveBeenCalled();
   });
@@ -1077,7 +1077,7 @@ describe('tir instance startup scripts and alerts', () => {
   });
 });
 
-describe('tir instance promptable attach and detach commands', () => {
+describe('tir container promptable attach and detach commands', () => {
   const PROMPTABLE: {
     command: string;
     args: string[];

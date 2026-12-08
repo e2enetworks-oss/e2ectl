@@ -132,7 +132,7 @@ describe('tir ssh-key', () => {
             name: 'trainer',
             project_id: 91011,
             project_name: 'research',
-            type: 'instance'
+            type: 'container'
           },
           { id: 41, type: 'training-cluster' }
         ],
@@ -142,7 +142,7 @@ describe('tir ssh-key', () => {
     expect(json.stdout).not.toContain('Asha');
 
     const human = await run(client, ['tir', 'ssh-key', 'get', '7']);
-    expect(human.stdout).toContain('instance 5512 (trainer)');
+    expect(human.stdout).toContain('container 5512 (trainer)');
     expect(human.stdout).not.toContain('Asha');
   });
 

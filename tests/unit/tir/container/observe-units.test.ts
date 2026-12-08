@@ -1,7 +1,7 @@
 import {
   toLogLines,
   toMetricItems
-} from '../../../../src/tir/instance/observe.js';
+} from '../../../../src/tir/container/observe.js';
 
 describe('toLogLines', () => {
   it('flattens every shape the cluster sends', () => {

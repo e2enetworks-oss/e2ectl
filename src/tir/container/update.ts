@@ -1,4 +1,4 @@
-// instance update (one change at a time) and instance upgrade.
+// container update (one change at a time) and container upgrade.
 import { normalizePositiveId } from '../../core/normalize.js';
 import { afterWrite, formatTirCommand, toTirStatus } from '../api.js';
 import {
@@ -32,14 +32,14 @@ import {
 } from './checks.js';
 import type {
   InstanceTask,
-  TirInstanceBilling,
-  TirInstanceStateCommandResult,
-  TirInstanceUpdateChange,
-  TirInstanceUpdateOptions,
-  TirInstanceUpgradeOptions
+  TirContainerBilling,
+  TirContainerStateCommandResult,
+  TirContainerUpdateChange,
+  TirContainerUpdateOptions,
+  TirContainerUpgradeOptions
 } from './types.js';
 
-const RESTART_WARNING = 'This restarts the instance.';
+const RESTART_WARNING = 'This restarts the container.';
 
 export type UpdateGroup =
   | { addOns: string[]; kind: 'add_ons' }
@@ -50,7 +50,7 @@ export type UpdateGroup =
 
 // update changes exactly one thing.
 export function pickUpdateGroup(
-  options: TirInstanceUpdateOptions
+  options: TirContainerUpdateOptions
 ): UpdateGroup {
   const groups: UpdateGroup[] = [];
   if (options.name !== undefined) {
@@ -84,7 +84,7 @@ export function pickUpdateGroup(
 }
 
 function readBillingGroup(
-  options: TirInstanceUpdateOptions
+  options: TirContainerUpdateOptions
 ): UpdateGroup | undefined {
   if (
     options.billingType === undefined &&
@@ -97,7 +97,7 @@ function readBillingGroup(
   const billing = normalizeBilling(options);
   if (billing === undefined) {
     throw usageError(
-      'update converts an hourly instance to committed billing only.',
+      'update converts an hourly container to committed billing only.',
       'Pass --billing-type committed --committed-plan-id <id>.'
     );
   }
@@ -107,12 +107,12 @@ function readBillingGroup(
 export async function rename(
   task: InstanceTask,
   name: string
-): Promise<TirInstanceStateCommandResult> {
+): Promise<TirContainerStateCommandResult> {
   if (name === task.raw.name) {
     return updateResult(task, 'name', false, toTirNotebookItem(task.raw));
   }
   assertNotSavingImage(task.raw, task.ref.id);
-  // A rename does not check the name, so check it here, across instances
+  // A rename does not check the name, so check it here, across containers
   // and VMs as create does.
   const taken = (await task.client.listNotebooks()).some(
     (notebook) => notebook.id !== task.ref.id && notebook.name === name
@@ -122,7 +122,7 @@ export async function rename(
     // check is project-wide; a name taken in the other location is caught
     // by the server at create time.
     throw instanceError(
-      'TIR_INSTANCE_NAME_TAKEN',
+      'TIR_CONTAINER_NAME_TAKEN',
       `A container or VM named ${name} already exists in this location.`,
       'Pick another --name.'
     );
@@ -136,10 +136,10 @@ export async function rename(
 export async function changeAddOns(
   task: InstanceTask,
   addOns: string[]
-): Promise<TirInstanceStateCommandResult> {
+): Promise<TirContainerStateCommandResult> {
   if (task.raw.app?.is_ssh_required === true) {
     throw instanceError(
-      'TIR_INSTANCE_SSH_IMAGE',
+      'TIR_CONTAINER_SSH_IMAGE',
       'This image needs SSH; add-ons are not available.',
       'Add-ons work on JupyterLab images.'
     );
@@ -159,12 +159,12 @@ export async function changeAddOns(
 export async function changePostCommitBehavior(
   task: InstanceTask,
   behavior: TirPostCommitBehavior
-): Promise<TirInstanceStateCommandResult> {
+): Promise<TirContainerStateCommandResult> {
   const { id } = task.ref;
   const committedId = committedPriceId(task.raw);
   if (committedId === undefined) {
     throw usageError(
-      `Instance ${id} is on hourly billing.`,
+      `Container ${id} is on hourly billing.`,
       'Use --billing-type committed --committed-plan-id <id> to convert first.'
     );
   }
@@ -192,22 +192,22 @@ export async function convertToCommitted(
   task: InstanceTask,
   billing: NormalizedBilling,
   force: boolean | undefined
-): Promise<TirInstanceStateCommandResult> {
+): Promise<TirContainerStateCommandResult> {
   const { id } = task.ref;
   assertHourlyPlan(task.raw, id);
   const status = toTirStatus(task.raw.status);
   if (task.raw.is_spot_instance === true) {
     throw instanceError(
-      'TIR_INSTANCE_NOT_CONVERTIBLE',
-      'Spot instances cannot be converted to committed billing.',
-      `Move it to a CPU or GPU plan first with \`${formatTirCommand(`instance upgrade ${id} --plan-id <planId>`)}\`.`
+      'TIR_CONTAINER_NOT_CONVERTIBLE',
+      'Spot containers cannot be converted to committed billing.',
+      `Move it to a CPU or GPU plan first with \`${formatTirCommand(`container upgrade ${id} --plan-id <planId>`)}\`.`
     );
   }
   if (status === 'expired') {
     throw instanceError(
-      'TIR_INSTANCE_NOT_CONVERTIBLE',
-      `Instance ${id} is expired and cannot be converted.`,
-      'Create a new instance instead.'
+      'TIR_CONTAINER_NOT_CONVERTIBLE',
+      `Container ${id} is expired and cannot be converted.`,
+      'Create a new container instead.'
     );
   }
   const plan = await currentPlan(task);
@@ -216,10 +216,10 @@ export async function convertToCommitted(
     billing.committedPlanId ?? 0,
     billing.postCommitBehavior
   );
-  // The API does a plain convert only when the instance is not stopped,
+  // The API does a plain convert only when the container is not stopped,
   // stopping or failed; otherwise the plan update also starts it.
   const startsAfter = ['stopped', 'terminating', 'error'].includes(status);
-  const question = `${startsAfter ? `Instance ${id} ${describeTirStatus(status)}; converting it also starts it. ` : ''}${chargeQuestion(plan, choice)}`;
+  const question = `${startsAfter ? `Container ${id} ${describeTirStatus(status)}; converting it also starts it. ` : ''}${chargeQuestion(plan, choice)}`;
   if (!(await task.confirm(force, question))) {
     return cancelled(task, 'update', 'billing');
   }
@@ -244,7 +244,7 @@ export async function changeImage(
   task: InstanceTask,
   source: ImageSource,
   force: boolean | undefined
-): Promise<TirInstanceStateCommandResult> {
+): Promise<TirContainerStateCommandResult> {
   const { id } = task.ref;
   assertNotSavingImage(task.raw, id);
   const resolved = await resolveImage(source, {
@@ -258,7 +258,7 @@ export async function changeImage(
     running &&
     !(await task.confirm(
       force,
-      `Change the image of instance ${id}? This restarts the instance.`
+      `Change the image of container ${id}? This restarts the container.`
     ))
   ) {
     return {
@@ -268,7 +268,7 @@ export async function changeImage(
   }
 
   await write(task, () => task.client.updateImage(id, resolved.request));
-  // A stopped instance uses the new image at its next start.
+  // A stopped container uses the new image at its next start.
   const waits = running && task.timeoutMs !== undefined;
   return {
     ...updateResult(
@@ -298,26 +298,26 @@ async function assertImageFitsPlan(
       findPlanOfPrice(plans, priceId) === undefined
     ) {
       throw usageError(
-        `Image version ${source.versionId} does not run on this instance's plan.`,
-        `Change the plan first with \`${formatTirCommand(`instance upgrade ${task.ref.id} --plan-id <planId>`)}\`.`
+        `Image version ${source.versionId} does not run on this container's plan.`,
+        `Change the plan first with \`${formatTirCommand(`container upgrade ${task.ref.id} --plan-id <planId>`)}\`.`
       );
     }
   }
   if (sshRequired === true && task.raw.is_ssh_enabled !== true) {
     throw usageError(
       source.type === 'pre-built'
-        ? `Image version ${source.versionId} needs SSH, and SSH is off on instance ${task.ref.id}.`
-        : `This image needs SSH, and SSH is off on instance ${task.ref.id}.`,
-      'Add an SSH key to the instance first, or pick an image that runs JupyterLab.'
+        ? `Image version ${source.versionId} needs SSH, and SSH is off on container ${task.ref.id}.`
+        : `This image needs SSH, and SSH is off on container ${task.ref.id}.`,
+      'Add an SSH key to the container first, or pick an image that runs JupyterLab.'
     );
   }
 }
 
-// Moves a stopped hourly instance to another plan; it then starts.
+// Moves a stopped hourly container to another plan; it then starts.
 export async function upgradePlan(
   task: InstanceTask,
-  options: TirInstanceUpgradeOptions
-): Promise<TirInstanceStateCommandResult> {
+  options: TirContainerUpgradeOptions
+): Promise<TirContainerStateCommandResult> {
   const planId = normalizePositiveId(options.planId, 'Plan ID', '--plan-id');
   const billing = normalizeBilling(options);
   const { id } = task.ref;
@@ -325,17 +325,17 @@ export async function upgradePlan(
   if (planId === task.raw.sku_details?.plan?.sku_item_price_id) {
     if (billing !== undefined) {
       throw usageError(
-        `Plan ${planId} is already this instance's plan.`,
-        `Convert it with \`${formatTirCommand(`instance update ${id} --billing-type committed --committed-plan-id <id>`)}\`.`
+        `Plan ${planId} is already this container's plan.`,
+        `Convert it with \`${formatTirCommand(`container update ${id} --billing-type committed --committed-plan-id <id>`)}\`.`
       );
     }
     return { ...unchangedResult(task, 'upgrade'), cancelled: false };
   }
   if (toTirStatus(task.raw.status) !== 'stopped') {
     throw instanceError(
-      'TIR_INSTANCE_NOT_STOPPED',
-      `Instance ${id} must be stopped to change its plan.`,
-      `Stop it with \`${formatTirCommand(`instance stop ${id} --wait`)}\`, then run the upgrade again.`
+      'TIR_CONTAINER_NOT_STOPPED',
+      `Container ${id} must be stopped to change its plan.`,
+      `Stop it with \`${formatTirCommand(`container stop ${id} --wait`)}\`, then run the upgrade again.`
     );
   }
 
@@ -374,7 +374,7 @@ export async function upgradePlan(
     action: 'upgrade',
     cancelled: false,
     changed: true,
-    instance_id: id,
+    container_id: id,
     item:
       task.timeoutMs === undefined
         ? await reread(task)
@@ -390,7 +390,7 @@ function upgradeQuestion(
   choice: CommittedChoice | undefined
 ): string {
   return [
-    `Instance ${task.ref.id} moves to plan ${plan.name} and starts, billed on the new plan.`,
+    `Container ${task.ref.id} moves to plan ${plan.name} and starts, billed on the new plan.`,
     freeDiskLine(task.raw, plan),
     choice === undefined ? 'Continue?' : chargeQuestion(plan, choice)
   ]
@@ -419,13 +419,13 @@ function freeDiskLine(
 }
 
 // The API would quietly change only the end-of-term action of a committed
-// instance, so plan changes are refused here.
+// container, so plan changes are refused here.
 function assertHourlyPlan(raw: TirNotebookApiItem, id: number): void {
   if (committedPriceId(raw) !== undefined) {
     throw instanceError(
-      'TIR_INSTANCE_COMMITTED',
-      `Instance ${id} is on a committed plan.`,
-      `Change its end-of-term action with \`${formatTirCommand(`instance update ${id} --post-commit-behavior <behavior>`)}\`.`
+      'TIR_CONTAINER_COMMITTED',
+      `Container ${id} is on a committed plan.`,
+      `Change its end-of-term action with \`${formatTirCommand(`container update ${id} --post-commit-behavior <behavior>`)}\`.`
     );
   }
 }
@@ -435,7 +435,7 @@ function committedPriceId(raw: TirNotebookApiItem): number | undefined {
   return plan?.sku_type === 'committed' ? plan.sku_item_price_id : undefined;
 }
 
-// Pre-built instances list plans for their image; others list them all.
+// Pre-built containers list plans for their image; others list them all.
 function imageVersionOf(raw: TirNotebookApiItem): number | undefined {
   return raw.image_type === 'pre-built'
     ? (raw.image_details?.version_id ?? undefined)
@@ -451,9 +451,9 @@ async function currentPlan(task: InstanceTask): Promise<TirPlanItem> {
   const plan = plans.find((candidate) => candidate.hourly?.plan_id === priceId);
   if (plan === undefined) {
     throw instanceError(
-      'TIR_INSTANCE_PLAN_NOT_OFFERED',
-      `The plan of instance ${task.ref.id} is not offered any more.`,
-      `Move it to a listed plan with \`${formatTirCommand(`instance upgrade ${task.ref.id} --plan-id <planId>`)}\` first.`
+      'TIR_CONTAINER_PLAN_NOT_OFFERED',
+      `The plan of container ${task.ref.id} is not offered any more.`,
+      `Move it to a listed plan with \`${formatTirCommand(`container upgrade ${task.ref.id} --plan-id <planId>`)}\` first.`
     );
   }
   return plan;
@@ -470,8 +470,8 @@ async function hourlyPlanOf(
   const hourly = findPlanOfPrice(plans, committedId)?.hourly?.plan_id;
   if (hourly === undefined) {
     throw instanceError(
-      'TIR_INSTANCE_PLAN_NOT_OFFERED',
-      `The hourly plan of instance ${task.ref.id} is not offered any more.`,
+      'TIR_CONTAINER_PLAN_NOT_OFFERED',
+      `The hourly plan of container ${task.ref.id} is not offered any more.`,
       'Pick auto-renew or delete instead.'
     );
   }
@@ -489,14 +489,14 @@ async function write(
   }
 }
 
-// Only after a write: a failure names the instance as done.
+// Only after a write: a failure names the container as done.
 async function reread(task: InstanceTask): Promise<TirNotebookItem> {
   return await afterWrite(task.ref.id, async () =>
     toTirNotebookItem(await task.client.getNotebook(task.ref.id))
   );
 }
 
-function toBilling(choice: CommittedChoice): TirInstanceBilling {
+function toBilling(choice: CommittedChoice): TirContainerBilling {
   return {
     billing_type: 'committed',
     committed_plan_id: choice.committedPlanId,
@@ -506,16 +506,16 @@ function toBilling(choice: CommittedChoice): TirInstanceBilling {
 
 function updateResult(
   task: InstanceTask,
-  change: TirInstanceUpdateChange,
+  change: TirContainerUpdateChange,
   changed: boolean,
   item: TirNotebookItem
-): TirInstanceStateCommandResult {
+): TirContainerStateCommandResult {
   return {
     action: 'update',
     cancelled: false,
     change,
     changed,
-    instance_id: task.ref.id,
+    container_id: task.ref.id,
     item,
     waited: false
   };
@@ -524,11 +524,11 @@ function updateResult(
 function unchangedResult(
   task: InstanceTask,
   action: 'update' | 'upgrade'
-): TirInstanceStateCommandResult {
+): TirContainerStateCommandResult {
   return {
     action,
     changed: false,
-    instance_id: task.ref.id,
+    container_id: task.ref.id,
     item: toTirNotebookItem(task.raw),
     waited: false
   };
@@ -537,8 +537,8 @@ function unchangedResult(
 function cancelled(
   task: InstanceTask,
   action: 'update' | 'upgrade',
-  change?: TirInstanceUpdateChange
-): TirInstanceStateCommandResult {
+  change?: TirContainerUpdateChange
+): TirContainerStateCommandResult {
   return {
     ...unchangedResult(task, action),
     cancelled: true,

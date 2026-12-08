@@ -33,7 +33,7 @@ export function buildTirDatasetCommand(runtime: CliRuntime): Command {
     store: runtime.store
   });
   const command = new Command('dataset').description(
-    'Manage TIR datasets: object storage (eos) buckets and disks that instances and training clusters mount.'
+    'Manage TIR datasets: object storage (eos) buckets and disks that containers and training clusters mount.'
   );
   const write = (result: TirDatasetCommandResult, commandInstance: Command) => {
     const json = commandInstance.optsWithGlobals<GlobalOptions>().json ?? false;
@@ -109,7 +109,7 @@ export function buildTirDatasetCommand(runtime: CliRuntime): Command {
       .addOption(
         new Option(
           '--volume-mode <mode>',
-          'disk: filesystem (default) for instances, block (a raw, unencrypted disk) for VMs.'
+          'disk: filesystem (default) for containers, block (a raw, unencrypted disk) for VMs.'
         ).choices(['filesystem', 'block'])
       )
       .option('--wait', 'Wait until the dataset is ok.')

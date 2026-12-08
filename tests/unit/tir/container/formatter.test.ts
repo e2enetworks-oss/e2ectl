@@ -1,36 +1,36 @@
 import {
   renderInstance,
-  renderTirInstanceResult
-} from '../../../../src/tir/instance/formatter.js';
+  renderTirContainerResult
+} from '../../../../src/tir/container/formatter.js';
 import { toTirNotebookItem } from '../../../../src/tir/notebook/index.js';
 import type {
-  TirInstanceCommandResult,
-  TirInstanceMetric,
+  TirContainerCommandResult,
+  TirContainerMetric,
   TirSavedImageItem
-} from '../../../../src/tir/instance/types.js';
+} from '../../../../src/tir/container/types.js';
 import { NOTEBOOK } from '../notebook/fixtures.js';
 
 const ITEM = toTirNotebookItem(NOTEBOOK);
 
-function render(result: TirInstanceCommandResult): string {
-  return renderTirInstanceResult(result, false);
+function render(result: TirContainerCommandResult): string {
+  return renderTirContainerResult(result, false);
 }
 
-describe('renderTirInstanceResult', () => {
+describe('renderTirContainerResult', () => {
   it('prints the JSON envelope for --json', () => {
     const result = {
       action: 'list',
       items: [ITEM]
-    } as TirInstanceCommandResult;
+    } as TirContainerCommandResult;
 
-    const json = renderTirInstanceResult(result, true);
+    const json = renderTirContainerResult(result, true);
     expect(JSON.parse(json)).toEqual(result);
     expect(json.endsWith('\n')).toBe(true);
   });
 
-  it('lists instances, saying no when there is nothing to show', () => {
+  it('lists containers, saying no when there is nothing to show', () => {
     expect(render({ action: 'list', items: [] })).toContain(
-      'No instances in this project and location.'
+      'No containers in this project and location.'
     );
 
     const bare = {
@@ -42,7 +42,7 @@ describe('renderTirInstanceResult', () => {
     };
     const output = render({ action: 'list', items: [bare, ITEM] });
     expect(output).toContain('train-1');
-    expect(output).toContain('Next: e2ectl tir instance get <instanceId>');
+    expect(output).toContain('Next: e2ectl tir container get <containerId>');
   });
 
   it('says how a create ended', () => {
@@ -67,7 +67,7 @@ describe('renderTirInstanceResult', () => {
         items: [ITEM],
         waited: true
       })
-    ).toContain('Next: e2ectl tir instance get 4821');
+    ).toContain('Next: e2ectl tir container get 4821');
   });
 
   it('says how a delete ended, with and without a kept IP', () => {
@@ -75,7 +75,7 @@ describe('renderTirInstanceResult', () => {
       render({
         action: 'delete',
         cancelled: true,
-        instance_id: 4821,
+        container_id: 4821,
         reserved_public_ip: null,
         waited: false
       })
@@ -84,16 +84,16 @@ describe('renderTirInstanceResult', () => {
       render({
         action: 'delete',
         cancelled: false,
-        instance_id: 4821,
+        container_id: 4821,
         reserved_public_ip: null,
         waited: false
       })
-    ).toBe('Deleted instance 4821.\n');
+    ).toBe('Deleted container 4821.\n');
     expect(
       render({
         action: 'delete',
         cancelled: false,
-        instance_id: 4821,
+        container_id: 4821,
         reserved_public_ip: '203.0.113.10',
         waited: false
       })
@@ -102,57 +102,57 @@ describe('renderTirInstanceResult', () => {
 
   it('renders the attach-side lists, empty and filled', () => {
     expect(
-      render({ action: 'dataset-list', instance_id: 4821, items: [] })
+      render({ action: 'dataset-list', container_id: 4821, items: [] })
     ).toBe('No datasets attached.\n');
     expect(
       render({
         action: 'dataset-list',
-        instance_id: 4821,
+        container_id: 4821,
         items: [{ id: 88, mount_path: '/datasets/d', name: 'd' }]
       })
     ).toContain('/datasets/d');
 
     expect(
-      render({ action: 'security-group-list', instance_id: 4821, items: [] })
+      render({ action: 'security-group-list', container_id: 4821, items: [] })
     ).toBe('No security groups attached.\n');
     expect(
       render({
         action: 'security-group-list',
-        instance_id: 4821,
+        container_id: 4821,
         items: [{ id: 11442, name: 'default-ssh' }]
       })
     ).toContain('default-ssh');
 
-    expect(render({ action: 'alert-list', instance_id: 4821, items: [] })).toBe(
-      'No alerts attached.\n'
-    );
+    expect(
+      render({ action: 'alert-list', container_id: 4821, items: [] })
+    ).toBe('No alerts attached.\n');
     expect(
       render({
         action: 'alert-list',
-        instance_id: 4821,
+        container_id: 4821,
         items: [{ alert_id: 14, attachment_id: 900, name: 'gpu-hot' }]
       })
     ).toContain('gpu-hot');
   });
 
   it('renders SFS and PFS mounts with the read-only column when asked', () => {
-    expect(render({ action: 'sfs-list', instance_id: 4821, items: [] })).toBe(
+    expect(render({ action: 'sfs-list', container_id: 4821, items: [] })).toBe(
       'No SFS attached.\n'
     );
     expect(
       render({
         action: 'sfs-list',
-        instance_id: 4821,
+        container_id: 4821,
         items: [{ id: 62, mount_path: null, name: 'shared' }]
       })
     ).toContain('shared');
 
-    expect(render({ action: 'pfs-list', instance_id: 4821, items: [] })).toBe(
+    expect(render({ action: 'pfs-list', container_id: 4821, items: [] })).toBe(
       'No PFS attached.\n'
     );
     const pfs = render({
       action: 'pfs-list',
-      instance_id: 4821,
+      container_id: 4821,
       items: [
         { id: 5, mount_path: '/mnt/pfs', name: 'scratch', read_only: true },
         { id: 6, mount_path: null, name: 'bare', read_only: false }
@@ -167,18 +167,18 @@ describe('renderTirInstanceResult', () => {
     expect(
       render({
         action: 'log-list',
-        instance_id: 4821,
+        container_id: 4821,
         items: [{ line: 'one' }, { line: 'two' }]
       })
     ).toBe('one\ntwo\n');
 
-    expect(render({ action: 'event-list', instance_id: 4821, items: [] })).toBe(
-      'No recent events.\n'
-    );
+    expect(
+      render({ action: 'event-list', container_id: 4821, items: [] })
+    ).toBe('No recent events.\n');
     expect(
       render({
         action: 'event-list',
-        instance_id: 4821,
+        container_id: 4821,
         items: [
           {
             age: '1m',
@@ -193,7 +193,7 @@ describe('renderTirInstanceResult', () => {
   });
 
   it('formats every metric unit and duration shape', () => {
-    const metrics: TirInstanceMetric[] = [
+    const metrics: TirContainerMetric[] = [
       { name: 'cpu', unit: 'percent', value: 50 },
       { name: 'mem', unit: 'bytes', value: 2 * 1024 ** 3 },
       { name: 'net', unit: 'bytes_per_second', value: 2 * 1024 ** 2 },
@@ -207,7 +207,7 @@ describe('renderTirInstanceResult', () => {
     ];
     const output = render({
       action: 'metric-list',
-      instance_id: 4821,
+      container_id: 4821,
       interval: '30d',
       items: metrics
     });
@@ -226,8 +226,8 @@ describe('renderTirInstanceResult', () => {
 
   it('renders saved images, their create reply, restore and delete', () => {
     expect(
-      render({ action: 'saved-image-list', instance_id: 4821, items: [] })
-    ).toBe('No images saved from this instance.\n');
+      render({ action: 'saved-image-list', container_id: 4821, items: [] })
+    ).toBe('No images saved from this container.\n');
 
     const images: TirSavedImageItem[] = [
       {
@@ -253,7 +253,7 @@ describe('renderTirInstanceResult', () => {
     ];
     const list = render({
       action: 'saved-image-list',
-      instance_id: 4821,
+      container_id: 4821,
       items: images
     });
     expect(list).toContain('torch-env');
@@ -262,7 +262,7 @@ describe('renderTirInstanceResult', () => {
     expect(
       render({
         action: 'saved-image-create',
-        instance_id: 4821,
+        container_id: 4821,
         items: [],
         waited: false
       })
@@ -270,7 +270,7 @@ describe('renderTirInstanceResult', () => {
     expect(
       render({
         action: 'saved-image-create',
-        instance_id: 4821,
+        container_id: 4821,
         items: [images[1]!],
         waited: true
       })
@@ -278,7 +278,7 @@ describe('renderTirInstanceResult', () => {
     expect(
       render({
         action: 'saved-image-create',
-        instance_id: 4821,
+        container_id: 4821,
         items: [images[0]!],
         waited: true
       })
@@ -289,7 +289,7 @@ describe('renderTirInstanceResult', () => {
         action: 'saved-image-restore',
         cancelled: true,
         changed: false,
-        instance_id: 4821,
+        container_id: 4821,
         item: null,
         saved_image_id: 55,
         waited: false
@@ -300,18 +300,18 @@ describe('renderTirInstanceResult', () => {
         action: 'saved-image-restore',
         cancelled: false,
         changed: true,
-        instance_id: 4821,
+        container_id: 4821,
         item: ITEM,
         saved_image_id: 55,
         waited: false
       })
-    ).toBe('Restored saved image 55 on instance 4821.\n');
+    ).toBe('Restored saved image 55 on container 4821.\n');
 
     expect(
       render({
         action: 'saved-image-delete',
         cancelled: true,
-        instance_id: 4821,
+        container_id: 4821,
         saved_image_id: 55,
         waited: false
       })
@@ -320,7 +320,7 @@ describe('renderTirInstanceResult', () => {
       render({
         action: 'saved-image-delete',
         cancelled: false,
-        instance_id: 4821,
+        container_id: 4821,
         saved_image_id: 55,
         waited: false
       })
@@ -333,7 +333,7 @@ describe('renderTirInstanceResult', () => {
         action: 'start',
         cancelled: true,
         changed: false,
-        instance_id: 4821,
+        container_id: 4821,
         item: ITEM,
         waited: false
       })
@@ -342,21 +342,21 @@ describe('renderTirInstanceResult', () => {
       render({
         action: 'start',
         changed: false,
-        instance_id: 4821,
+        container_id: 4821,
         item: ITEM,
         waited: false
       })
-    ).toBe('Nothing changed: instance 4821 (train-1) is Running.\n');
+    ).toBe('Nothing changed: container 4821 (train-1) is Running.\n');
     expect(
       render({
         action: 'resize',
         changed: true,
         disk_size_gb: 300,
-        instance_id: 4821,
+        container_id: 4821,
         item: ITEM,
         waited: false
       })
-    ).toBe('Done: instance 4821 (train-1) is Running, workspace 300 GB.\n');
+    ).toBe('Done: container 4821 (train-1) is Running, workspace 300 GB.\n');
   });
 
   it('renders each attach/detach side and its cancel or floating-IP shape', () => {
@@ -365,7 +365,7 @@ describe('renderTirInstanceResult', () => {
         action: 'ssh-key-attach',
         cancelled: true,
         done_ids: [],
-        instance_id: 4821,
+        container_id: 4821,
         ssh_key_ids: []
       })
     ).toBe('Cancelled; nothing changed.\n');
@@ -373,39 +373,39 @@ describe('renderTirInstanceResult', () => {
       render({
         action: 'public-ip-detach',
         cancelled: false,
-        instance_id: 4821
+        container_id: 4821
       })
-    ).toBe('Gave back the floating public IP of instance 4821.\n');
+    ).toBe('Gave back the floating public IP of container 4821.\n');
     expect(
       render({
         action: 'ssh-key-attach',
         done_ids: [77],
-        instance_id: 4821,
+        container_id: 4821,
         ssh_key_ids: [77]
       })
-    ).toBe('Attached SSH key 77 to instance 4821.\n');
+    ).toBe('Attached SSH key 77 to container 4821.\n');
     expect(
       render({
         action: 'reserved-ip-attach',
         done_ids: [77],
-        instance_id: 4821,
+        container_id: 4821,
         reserved_ip_ids: [77]
       })
-    ).toBe('Attached reserved IP 77 to instance 4821.\n');
+    ).toBe('Attached reserved IP 77 to container 4821.\n');
     expect(
       render({
         action: 'sfs-detach',
         done_ids: [62],
-        instance_id: 4821,
+        container_id: 4821,
         sfs_ids: [62]
       })
-    ).toBe('Detached SFS 62 from instance 4821.\n');
+    ).toBe('Detached SFS 62 from container 4821.\n');
     expect(
       render({
         action: 'mystery-attach',
         done_ids: [],
-        instance_id: 4821
-      } as unknown as TirInstanceCommandResult)
+        container_id: 4821
+      } as unknown as TirContainerCommandResult)
     ).toContain('Attached mystery');
   });
 });
