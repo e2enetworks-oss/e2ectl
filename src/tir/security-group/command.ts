@@ -90,7 +90,10 @@ export function buildTirSecurityGroupCommand(runtime: CliRuntime): Command {
         'Name: letters, digits, - and _, up to 255.'
       )
       .option('--description <text>', 'Description, up to 500 characters.')
-      .requiredOption('--rules-file <path>', RULES_FILE_HELP)
+      .requiredOption(
+        '--rules-file <path>',
+        `${RULES_FILE_HELP} The platform allows single hosts only; a rule for a whole subnet is not possible yet. Use one rule per address, or network_type: any.`
+      )
   ).action(
     async (
       options: TirSecurityGroupCreateOptions,

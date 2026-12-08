@@ -77,15 +77,15 @@ e2ectl tir security-group update <securityGroupId> --name web-2 --description "w
 
 Rule fields:
 
-| Field           | Values                                                                                 |
-| --------------- | -------------------------------------------------------------------------------------- |
-| `rule_type`     | `inbound` or `outbound` (required)                                                     |
-| `protocol_type` | `SSH`, `CustomTCP`, `CustomUDP` or `AllTraffic` (not `AllTraffic` in)                  |
-| `ports`         | a list of 22, 80, 443 or 1024-65535; at least one port for `CustomTCP` and `CustomUDP` |
-| `network_type`  | `any` (default) or `manual`                                                            |
-| `cidr_ip`       | one IPv4 address, required with `manual`                                               |
-| `cidr_subnet`   | 32, or left out                                                                        |
-| `description`   | text                                                                                   |
+| Field           | Values                                                                                                                                                   |
+| --------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `rule_type`     | `inbound` or `outbound` (required)                                                                                                                       |
+| `protocol_type` | `SSH`, `CustomTCP`, `CustomUDP` or `AllTraffic` (not `AllTraffic` in)                                                                                    |
+| `ports`         | a list of 22, 80, 443 or 1024-65535; at least one port for `CustomTCP` and `CustomUDP`                                                                   |
+| `network_type`  | `any` (default) or `manual`                                                                                                                              |
+| `cidr_ip`       | one IPv4 address, required with `manual`                                                                                                                 |
+| `cidr_subnet`   | 32, or left out. The platform allows single hosts only; a rule for a whole subnet is not possible yet. Use one rule per address, or `network_type: any`. |
+| `description`   | text                                                                                                                                                     |
 
 A group needs at least one inbound and one outbound rule. The CLI checks every rule before it
 sends anything and names the rule number of a mistake. Rules with `network_type: vpc` are made in

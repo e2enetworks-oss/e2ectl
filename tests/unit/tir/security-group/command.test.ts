@@ -455,6 +455,21 @@ describe('security group rules file', () => {
 });
 
 describe('tir security-group create', () => {
+  it('names the single-host limit in create help', () => {
+    const program = createProgram(createTestRuntime());
+    const tir = program.commands.find((command) => command.name() === 'tir');
+    const group = tir?.commands.find(
+      (command) => command.name() === 'security-group'
+    );
+    const create = group?.commands.find(
+      (command) => command.name() === 'create'
+    );
+
+    expect(create?.helpInformation().replaceAll(/\s+/g, ' ')).toContain(
+      'The platform allows single hosts only; a rule for a whole subnet is not possible yet.'
+    );
+  });
+
   it('sends the name, description and checked rules', async () => {
     const client = fakeClient();
     const result = await (
