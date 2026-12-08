@@ -4,7 +4,8 @@ import {
 } from '../../../../src/tir/training-cluster/formatter.js';
 import type {
   TirTrainingClusterCommandResult,
-  TirTrainingClusterItem
+  TirTrainingClusterItem,
+  TirTrainingClusterSshKey
 } from '../../../../src/tir/training-cluster/types.js';
 
 function item(
@@ -482,5 +483,171 @@ describe('tir training cluster changes', () => {
 
   it('renders nothing for an unknown action', () => {
     expect(render({ action: 'unknown' } as never)).toBe('');
+  });
+});
+
+describe('tir training cluster formatter edge cases', () => {
+  it('describes an unchanged change whose item is missing', () => {
+    const base = {
+      cancelled: false,
+      changed: false,
+      item: null,
+      training_cluster_id: 77,
+      waited: false
+    };
+    expect(noChangeNote({ ...base, action: 'terminate' })).toBe(
+      'Training cluster 77 is already ; nothing changed.'
+    );
+    expect(noChangeNote({ ...base, action: 'update', change: 'image' })).toBe(
+      'Training cluster 77 already runs image version ; nothing changed.'
+    );
+    expect(render({ ...base, action: 'terminate' })).toContain(
+      'Training cluster 77 is'
+    );
+  });
+
+  it('prints detail with no ssh keys, no created date and no login address', () => {
+    const bare = item();
+    const output = render({
+      action: 'get',
+      item: {
+        ...bare,
+        billing: {
+          ...bare.billing,
+          billing_type: null,
+          plan_id: null,
+          unit_price: null
+        },
+        created_at: null,
+        image: { name: null, version: null, version_id: 9 },
+        ssh: { commands: [], public_ip: null, reserved_ips: [] },
+        ssh_keys: undefined as unknown as TirTrainingClusterSshKey[]
+      }
+    });
+    expect(output).toContain('login address is not ready');
+    expect(output).toContain('plan ?');
+    expect(output).toContain('(9)');
+  });
+
+  it('prints clusters whose billing type and created date are missing', () => {
+    const bare = item();
+    const output = render({
+      action: 'list',
+      items: [
+        {
+          ...bare,
+          billing: { ...bare.billing, billing_type: null },
+          created_at: null
+        },
+        {
+          ...bare,
+          id: 78,
+          plan: {
+            ...bare.plan,
+            gpu: { count: null, memory: null, type: 'H100' }
+          }
+        },
+        {
+          ...bare,
+          id: 79,
+          plan: { ...bare.plan, gpu: null }
+        }
+      ]
+    });
+    expect(output).toContain('78');
+    expect(output).toContain('H100');
+  });
+
+  it('prints plans with no hourly price and committed prices missing their terms', () => {
+    const output = render({
+      action: 'plan-list',
+      location: 'Delhi',
+      items: [
+        {
+          available: true,
+          available_nodes: null,
+          committed: [{ days: null, plan_id: 2, price: null }],
+          currency: null,
+          gpu: null,
+          hourly: null,
+          memory: null,
+          name: 'CPU',
+          series: 'CPU',
+          sku_id: null,
+          variant: null,
+          vcpu: null
+        },
+        {
+          available: true,
+          available_nodes: 2,
+          committed: [],
+          currency: null,
+          gpu: { count: null, memory: null, type: 'H100' },
+          hourly: { plan_id: 3, price: null },
+          memory: null,
+          name: 'GPU',
+          series: 'GPU',
+          sku_id: null,
+          variant: 'e2e',
+          vcpu: null
+        }
+      ]
+    });
+    expect(output).toContain('2: ? days, ?');
+    expect(output).toContain('GPU');
+  });
+
+  it('prints storage rows with no mount path and read-write, and a detach with no keys', () => {
+    expect(
+      render({
+        action: 'sfs-list',
+        training_cluster_id: 77,
+        items: [
+          {
+            holds_login_homes: false,
+            id: 1,
+            mount_path: null,
+            name: 'home',
+            read_only: false
+          }
+        ]
+      })
+    ).toContain('home');
+    expect(
+      render({
+        action: 'ssh-key-detach',
+        done_ids: [],
+        keys: [],
+        ssh_key_ids: [],
+        training_cluster_id: 77
+      })
+    ).toContain('Nothing changed.');
+    expect(
+      render({
+        action: 'ssh-key-detach',
+        done_ids: [1],
+        keys: [{ id: 1, label: 'laptop' }],
+        ssh_key_ids: [1],
+        training_cluster_id: 77
+      })
+    ).toContain('Detached SSH keys 1');
+  });
+
+  it('prints a committed cluster whose term fields are missing', () => {
+    const bare = item();
+    const output = render({
+      action: 'get',
+      item: {
+        ...bare,
+        billing: {
+          ...bare.billing,
+          billing_type: 'committed',
+          committed_until: null,
+          post_commit_behavior: null
+        }
+      }
+    });
+    expect(output).toContain('until ?, then ?');
+    expect(output).toContain('at 100 INR');
   });
 });

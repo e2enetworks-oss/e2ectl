@@ -857,3 +857,83 @@ describe('tir kubernetes formatter extra branches', () => {
     expect(text).toContain('Series: 0 metrics');
   });
 });
+
+describe('tir kubernetes formatter remaining branches', () => {
+  it('prints a GPU plan whose count and type are both missing', () => {
+    const text = render({
+      action: 'plan-list',
+      items: [
+        {
+          available: false,
+          available_nodes: null,
+          committed: [],
+          currency: null,
+          gpu: { count: null, type: null },
+          hourly: null,
+          memory: null,
+          name: 'Plan',
+          series: 'GPU',
+          vcpu: null
+        }
+      ] as never,
+      storage: null
+    });
+    expect(text).toContain('Plan');
+    expect(text).toContain('Storage price is not listed');
+  });
+
+  it('prints list rows with a missing version and created date', () => {
+    const text = render({
+      action: 'list',
+      items: [cluster({ created_at: null, version: null })]
+    });
+    expect(text).toContain('prod');
+  });
+
+  it('prints a cluster whose node list is absent, whose subnet has no name or id, and a not-ready node', () => {
+    const noNodes = render({
+      action: 'get',
+      item: cluster({
+        nodes: undefined as unknown as TirKubernetesNode[],
+        vpc: {
+          cidr: '10.20.0.0/16',
+          id: 55,
+          name: 'prod-vpc',
+          subnet: { cidr: '10.20.0.0/24', id: null, name: null }
+        }
+      })
+    });
+    expect(noNodes).toContain('Node list not available');
+    expect(noNodes).toContain('subnet -');
+
+    const notReady = render({
+      action: 'node-pool-get',
+      cluster_id: 103,
+      item: pool(),
+      nodes: [node({ kubernetes_ready: false })],
+      size: SIZE
+    });
+    expect(notReady).toContain('no');
+  });
+
+  it('prints a size with no targets and one bound missing', () => {
+    const text = render({
+      action: 'node-pool-get',
+      cluster_id: 103,
+      item: pool(),
+      nodes: [],
+      size: {
+        cpu_target: null,
+        live: null,
+        max_nodes: 8,
+        memory_target: null,
+        min_nodes: null,
+        polling_interval: null,
+        scale_down_window: null,
+        scale_up_window: null
+      }
+    });
+    expect(text).toContain('-8');
+    expect(text).not.toContain('(');
+  });
+});
