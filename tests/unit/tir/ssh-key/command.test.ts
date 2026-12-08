@@ -1,3 +1,6 @@
+import { mkdir, writeFile } from 'node:fs/promises';
+import path from 'node:path';
+
 import { createProgram } from '../../../../src/app/program.js';
 import type { CliRuntime } from '../../../../src/app/runtime.js';
 import { ConfigStore } from '../../../../src/config/store.js';
@@ -174,6 +177,35 @@ describe('tir ssh-key', () => {
     }
     expect(client.getSshKey).not.toHaveBeenCalled();
   });
+
+  it('prints the rename warning to stderr and keeps it in --json', async () => {
+    const filePath = createTestConfigPath('tir-ssh-key-pub');
+    await mkdir(path.dirname(filePath), { recursive: true });
+    await writeFile(filePath, `${LAPTOP.ssh_key}\n`, 'utf8');
+    const args = [
+      'tir',
+      'ssh-key',
+      'create',
+      '--name',
+      'work',
+      '--public-key-file',
+      filePath
+    ];
+
+    const human = await run(fakeClient(), args);
+    expect(human.stderr).toBe(
+      'This key is already saved as "laptop" (id 7); --name was not applied.\n'
+    );
+    expect(human.stdout).toContain('already saved');
+
+    const json = await run(fakeClient(), ['--json', ...args]);
+    expect(json.stderr).toBe('');
+    expect(
+      (JSON.parse(json.stdout) as { warnings?: string[] }).warnings
+    ).toEqual([
+      'This key is already saved as "laptop" (id 7); --name was not applied.'
+    ]);
+  });
 });
 
 describe('TirSshKeyService.create', () => {
@@ -210,6 +242,27 @@ describe('TirSshKeyService.create', () => {
       action: 'create',
       created: false,
       items: [{ id: 7, name: 'laptop' }],
+      waited: false
+    });
+    expect(client.createSshKey).not.toHaveBeenCalled();
+  });
+
+  it('warns when the saved key has another name and does not rename it', async () => {
+    const client = fakeClient();
+
+    const result = await create(
+      client,
+      'ssh-ed25519   AAAAC3NzaC1lZDI1NTE5AAAAIexample me@laptop\n',
+      'work'
+    );
+
+    expect(result).toMatchObject({
+      action: 'create',
+      created: false,
+      items: [{ id: 7, name: 'laptop' }],
+      warnings: [
+        'This key is already saved as "laptop" (id 7); --name was not applied.'
+      ],
       waited: false
     });
     expect(client.createSshKey).not.toHaveBeenCalled();

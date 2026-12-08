@@ -79,7 +79,14 @@ export function buildTirSshKeyCommand(runtime: CliRuntime): Command {
       )
   ).action(
     async (options: TirSshKeyCreateOptions, commandInstance: Command) => {
-      write(await service.create(options), commandInstance);
+      const result = await service.create(options);
+      // --json carries warnings in the document; people read them here.
+      if (!(commandInstance.optsWithGlobals<GlobalOptions>().json ?? false)) {
+        for (const warning of result.warnings ?? []) {
+          runtime.stderr.write(`${warning}\n`);
+        }
+      }
+      write(result, commandInstance);
     }
   );
 

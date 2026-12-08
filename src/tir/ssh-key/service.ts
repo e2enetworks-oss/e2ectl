@@ -131,7 +131,15 @@ export class TirSshKeyService {
 
     const existing = keys.find((key) => keyMaterial(key.ssh_key) === material);
     if (existing !== undefined) {
-      return createdResult(existing, false);
+      return createdResult(
+        existing,
+        false,
+        existing.label === name
+          ? undefined
+          : [
+              `This key is already saved as "${existing.label}" (id ${existing.pk}); --name was not applied.`
+            ]
+      );
     }
     if (keys.some((key) => key.label === name)) {
       throw nameTakenError(name);
@@ -286,12 +294,14 @@ function toTirSshKeyItem(key: TirSshKeyApiItem): TirSshKeyItem {
 
 function createdResult(
   key: TirSshKeyApiItem,
-  created: boolean
+  created: boolean,
+  warnings?: string[]
 ): TirSshKeyCreateCommandResult {
   return {
     action: 'create',
     created,
     items: [toTirSshKeyItem(key)],
+    ...(warnings === undefined ? {} : { warnings }),
     waited: false
   };
 }

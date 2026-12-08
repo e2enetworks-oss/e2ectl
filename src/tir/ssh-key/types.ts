@@ -87,6 +87,7 @@ export interface TirSshKeyCreateCommandResult {
   // False when the same key was already saved and is returned instead.
   created: boolean;
   items: TirSshKeyItem[];
+  warnings?: string[];
   waited: false;
 }
 
