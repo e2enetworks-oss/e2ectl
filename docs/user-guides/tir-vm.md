@@ -71,7 +71,7 @@ start if it is waiting for capacity. Check it with `e2ectl tir vm get <id>`.
 `e2ectl tir vm get <id>` shows the SSH command, such as `ssh root@203.0.113.24`, once the VM
 is running. It also shows the private IP on the project network. Permission denied means the
 key you connect with is not one of the keys on the VM. `ready` means the VM booted; sshd can
-take a few more seconds, so retry with `-o ConnectTimeout=`.
+take a few more seconds, so retry with `-o ConnectTimeout=10`.
 
 ## Start, Stop, Restart, Relaunch
 
@@ -232,11 +232,11 @@ A VM item is the shared notebook item. The keys that matter to scripts are `id`,
 
 `status` values are the platform's words in lower case with underscores, such as `ready`,
 `waiting`, `queuing`, `terminating` and `error`. Deleting is shown as `progress.stage`
-`deleting`, never by changing `status`. Wait on `status` (`ready`, `stopped`), never on
-`progress.percent`; `progress` describes the last launch or stop stage and may lag.
-`terminating` is the platform's word for a stop in progress, not a delete (`progress.stage`
-says `deleting`). `waited` is `true` only when the command ran with `--wait`. `delete` returns
-the id only; confirm with `list` or `get`. A batch that launches nothing exits 1 with
+`deleting`. Wait on `status` (`ready`, `stopped`), never on `progress.percent`;
+`progress` describes the last launch or stop stage and may lag. `terminating` means a stop
+or a delete is in progress; `progress.stage` is `deleting` for a delete. `waited` is `true`
+only when the command ran with `--wait`. `delete` returns the id only; confirm with `list`
+or `get`. A batch that launches nothing exits 1 with
 `TIR_VM_PARTIAL_CREATE` and `done_ids:[]`; a batch that launches some exits 1 with the ids
 that were created in `done_ids`. `cancelled` is `false` in JSON because JSON never prompts; a
 command that needs confirmation exits 2 and asks for `--force`.
