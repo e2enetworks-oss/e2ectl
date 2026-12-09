@@ -1,3 +1,4 @@
+import { hasInternalName } from '../../../../src/tir/vm-snapshot/checks.js';
 import {
   apiError,
   createHarness,
@@ -326,7 +327,7 @@ describe('tir vm snapshot create', () => {
       [
         apiError(
           412,
-          "No VolumeSnapshotClass is configured for storage class 'rbd-x'. Set StorageClass.snapshot_class."
+          "No VolumeSnapshotClass is configured for storage class 'block-x'. Set StorageClass.snapshot_class."
         ),
         'TIR_VM_SNAPSHOT_UNAVAILABLE',
         1
@@ -433,6 +434,23 @@ describe('tir vm snapshot create', () => {
     );
     expect(error.doneIds).toEqual([9001]);
     expect(harness.stdout.buffer).toBe('');
+  });
+
+  it('treats identifiers and machinery words as internal, plain sentences as public', () => {
+    for (const text of [
+      'VMSnapshot readyToUse=false',
+      'copy_disk: timed out',
+      'The backup workflow failed',
+      'No pod could mount the disk'
+    ]) {
+      expect(hasInternalName(text)).toBe(true);
+    }
+    for (const text of [
+      'The disk could not be copied.',
+      'Not enough GPUs or VMs in the region.'
+    ]) {
+      expect(hasInternalName(text)).toBe(false);
+    }
   });
 
   it('hides an internal failure reason', async () => {

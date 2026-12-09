@@ -123,11 +123,13 @@ export function normalizeRetention(value: string): number {
   return count;
 }
 
-// Words for parts of the platform customers never see, and code
-// identifiers. A failure reason carrying one is replaced whole.
+// Generic words for the platform's own machinery, and code identifiers
+// (snake_case fields, CamelCase or acronym-led class names). A failure reason
+// carrying one is replaced whole.
 const INTERNAL_NAME =
-  /\b(?:clusters?|kubevirt|kubernetes|k8s|ceph|rbd|csi|pvcs?|temporal|workflows?|namespaces?|offsite|notebooks?|kopia|velero|storage ?class(?:es)?)\b|\b[a-z0-9]+(?:_[a-z0-9]+)+\b/i;
-const CAMEL_CASE = /\b[A-Z][a-z0-9]+(?:[A-Z][a-z0-9]+)+\b/;
+  /\b(?:clusters?|pods?|pvcs?|workflows?|namespaces?|offsite|notebooks?|storage ?class(?:es)?)\b|\b[a-z0-9]+(?:_[a-z0-9]+)+\b/i;
+const CAMEL_CASE =
+  /\b(?:[A-Z][a-z0-9]+(?:[A-Z][a-z0-9]+)+|[A-Z]{2,}[a-z]{2,}\w*)\b/;
 
 export function hasInternalName(text: string): boolean {
   return INTERNAL_NAME.test(text) || CAMEL_CASE.test(text);
