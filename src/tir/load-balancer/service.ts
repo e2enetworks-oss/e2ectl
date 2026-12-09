@@ -311,7 +311,8 @@ export class TirLoadBalancerService {
     const plan = findHourlyPlan(
       await this.plans(context.credentials),
       planId,
-      context.credentials
+      context.credentials,
+      true
     );
     const committedRow =
       committedPlanId === undefined
@@ -527,7 +528,7 @@ export class TirLoadBalancerService {
     const target =
       planId === undefined || planId === raw.sku_item_price_id
         ? plans.find((plan) => plan.hourly?.plan_id === raw.sku_item_price_id)
-        : findHourlyPlan(plans, planId, balancer.credentials);
+        : findHourlyPlan(plans, planId, balancer.credentials, false);
     const planChanges =
       planId !== undefined && planId !== raw.sku_item_price_id;
     const nodesChange = nodes !== currentNodes;
@@ -2265,10 +2266,12 @@ function sortKeys(value: unknown): unknown {
   return value;
 }
 
+// create names the committed price with its own flags; upgrade has none.
 function findHourlyPlan(
   plans: TirPlanItem[],
   planId: number,
-  credentials: ResolvedTirCredentials
+  credentials: ResolvedTirCredentials,
+  billingFlags: boolean
 ): TirPlanItem {
   const plan = plans.find((row) => row.hourly?.plan_id === planId);
   if (plan !== undefined) {
@@ -2284,7 +2287,7 @@ function findHourlyPlan(
       : `Plan ${planId} is a committed price; --plan-id takes the plan's hourly price id.`,
     committed === undefined
       ? `Pick a plan id from ${cmd('plan list')}.`
-      : `Pass --plan-id ${committed.hourly?.plan_id ?? '<hourly id>'}${committed.hourly === null ? '' : ` with --billing-type committed --committed-plan-id ${planId}`}.`,
+      : `Pass --plan-id ${committed.hourly?.plan_id ?? '<hourly id>'}${committed.hourly === null || !billingFlags ? '' : ` with --billing-type committed --committed-plan-id ${planId}`}.`,
     2
   );
 }

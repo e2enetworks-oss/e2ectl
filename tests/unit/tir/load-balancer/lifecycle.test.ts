@@ -376,6 +376,11 @@ describe('tir load-balancer create', () => {
       expect(error.code).toBe('TIR_LOAD_BALANCER_PLAN_NOT_OFFERED');
       expect(error.exitCode).toBe(2);
       expect(error.message).toContain(text);
+      if (planId === '4103') {
+        expect(error.suggestion).toBe(
+          'Pass --plan-id 4102 with --billing-type committed --committed-plan-id 4103.'
+        );
+      }
     }
     const wrongCommitted = await failureOf(
       harness.run([
@@ -842,6 +847,7 @@ describe('tir load-balancer upgrade', () => {
     );
     expect(committedTarget.code).toBe('TIR_LOAD_BALANCER_PLAN_NOT_OFFERED');
     expect(committedTarget.exitCode).toBe(2);
+    expect(committedTarget.suggestion).toBe('Pass --plan-id 4102.');
 
     const committed = await createHarness({
       client: {
