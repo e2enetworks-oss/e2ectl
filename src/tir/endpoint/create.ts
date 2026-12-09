@@ -564,34 +564,37 @@ async function readEnv(
     : [{ key: 'HF_HOME', value: `${DISK_PATH}/.cache` }, ...env];
 }
 
+// Env values are often tokens, so an error names the entry, never its text.
 export function parseEnvFlags(values: string[]): EnvVar[] {
-  return values.map((value) => {
-    const index = value.indexOf('=');
-    if (index <= 0) {
+  return values.map((value, index) => {
+    const at = value.indexOf('=');
+    if (at <= 0) {
       throw usage(
-        `--env ${value} is not KEY=VALUE.`,
+        `--env number ${index + 1} is not KEY=VALUE.`,
         'Pass each value as KEY=VALUE.'
       );
     }
-    return { key: value.slice(0, index), value: value.slice(index + 1) };
+    return { key: value.slice(0, at), value: value.slice(at + 1) };
   });
 }
 
-function parseEnvLines(text: string): EnvVar[] {
-  return text
-    .split('\n')
-    .map((line) => line.trim())
-    .filter((line) => line !== '' && !line.startsWith('#'))
-    .map((line) => {
-      const index = line.indexOf('=');
-      if (index <= 0) {
-        throw usage(
-          `Environment line "${line}" is not KEY=VALUE.`,
-          'Fix the --env-file.'
-        );
-      }
-      return { key: line.slice(0, index), value: line.slice(index + 1) };
-    });
+export function parseEnvLines(text: string): EnvVar[] {
+  const env: EnvVar[] = [];
+  text.split('\n').forEach((raw, index) => {
+    const line = raw.trim();
+    if (line === '' || line.startsWith('#')) {
+      return;
+    }
+    const at = line.indexOf('=');
+    if (at <= 0) {
+      throw usage(
+        `--env-file line ${index + 1} is not KEY=VALUE.`,
+        'Fix that line in the file.'
+      );
+    }
+    env.push({ key: line.slice(0, at), value: line.slice(at + 1) });
+  });
+  return env;
 }
 
 function resolveImage(

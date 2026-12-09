@@ -1,3 +1,7 @@
+import { mkdtemp, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
 import { ConfigStore } from '../../../../src/config/store.js';
 import { AppError } from '../../../../src/core/errors.js';
 import type { TirDatasetClient } from '../../../../src/tir/dataset/index.js';
@@ -540,6 +544,20 @@ describe('endpoint service extras', () => {
         waitTimeout: '1m'
       })
     ).rejects.toMatchObject({ code: 'CANCELLED' });
+  });
+
+  it('never echoes an env value in an update parse error', async () => {
+    const secret = 'sk-live-4f9a1c';
+    const dir = await mkdtemp(join(tmpdir(), 'e2ectl-env-'));
+    const file = join(dir, 'env');
+    await writeFile(file, `A=b\n${secret}\n`, 'utf8');
+    const service = await makeService(client());
+    await expect(
+      service.update('5512', { env: [secret], waitTimeout: '1m' })
+    ).rejects.toMatchObject({ message: '--env number 1 is not KEY=VALUE.' });
+    await expect(
+      service.update('5512', { envFile: file, waitTimeout: '1m' })
+    ).rejects.toMatchObject({ message: '--env-file line 2 is not KEY=VALUE.' });
   });
 
   it('updates a custom container, the policy, and a same value', async () => {

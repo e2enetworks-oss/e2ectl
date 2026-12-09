@@ -364,6 +364,27 @@ describe('endpoint create extras', () => {
     ]);
   });
 
+  it('never echoes an env value in a parse error', async () => {
+    const secret = 'sk-live-4f9a1c';
+    const dir = await mkdtemp(join(tmpdir(), 'e2ectl-env-'));
+    const file = join(dir, 'env');
+    await writeFile(file, `# comment\nA=b\n${secret}\n`, 'utf8');
+
+    const flag = (await build({ env: ['A=b', secret] }).catch(
+      (error: unknown) => error
+    )) as Error;
+    expect(flag.message).toBe('--env number 2 is not KEY=VALUE.');
+    const line = (await build({ envFile: file }).catch(
+      (error: unknown) => error
+    )) as Error;
+    expect(line.message).toBe('--env-file line 3 is not KEY=VALUE.');
+    for (const error of [flag, line]) {
+      expect(
+        `${error.message} ${String((error as { suggestion?: string }).suggestion)}`
+      ).not.toContain(secret);
+    }
+  });
+
   it('maps hourly and delete committed fallbacks', async () => {
     const hourly = await build({
       billingType: 'committed',

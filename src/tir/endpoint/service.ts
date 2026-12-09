@@ -13,6 +13,7 @@ import {
   normalizePositiveIds,
   normalizeRequiredString
 } from '../../core/normalize.js';
+import { readTextInput } from '../../core/text-input.js';
 import { parseWaitTimeout, waitForStatus } from '../../core/waiter.js';
 import {
   afterWrite,
@@ -24,7 +25,7 @@ import {
 import type { TirPlanItem } from '../plan/index.js';
 import type { TirDatasetClient } from '../dataset/index.js';
 import { listTirPlans, type TirPlanClient } from '../plan/index.js';
-import { parseEnvFlags, prepareCreate } from './create.js';
+import { parseEnvFlags, parseEnvLines, prepareCreate } from './create.js';
 import {
   buildContainerConfigBody,
   buildFullReplaceBody,
@@ -293,7 +294,7 @@ export class TirEndpointService {
     if (override.env !== undefined && options.envFile !== undefined) {
       override.env = [
         ...override.env,
-        ...(await readEnvFileFrom(options.envFile))
+        ...parseEnvLines(await readTextInput(options.envFile, '--env-file'))
       ];
     }
 
@@ -2142,27 +2143,6 @@ function assertNoForbiddenUpdate(
       'Change it in the console.'
     );
   }
-}
-
-async function readEnvFileFrom(
-  path: string
-): Promise<{ key: string; value: string }[]> {
-  const { readTextInput } = await import('../../core/text-input.js');
-  const text = await readTextInput(path, '--env-file');
-  return text
-    .split('\n')
-    .map((line) => line.trim())
-    .filter((line) => line !== '' && !line.startsWith('#'))
-    .map((line) => {
-      const index = line.indexOf('=');
-      if (index <= 0) {
-        throw usage(
-          `Environment line "${line}" is not KEY=VALUE.`,
-          'Fix --env-file.'
-        );
-      }
-      return { key: line.slice(0, index), value: line.slice(index + 1) };
-    });
 }
 
 function explainReadError(error: unknown, id: number): unknown {
