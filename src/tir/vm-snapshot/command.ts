@@ -50,7 +50,7 @@ function addWait(command: Command, timeout: string, help: string): Command {
 export function buildTirVmSnapshotCommand(runtime: CliRuntime): Command {
   const service = new TirVmSnapshotService(runtime);
   const command = new Command('snapshot').description(
-    'Snapshots of a VM disk: take, restore, rename, delete and schedule them. A snapshot outlives its VM.'
+    'Snapshots of a VM disk: take, restore, rename (update), delete and schedule them. A snapshot outlives its VM.'
   );
   const write = (
     result: TirVmSnapshotCommandResult,

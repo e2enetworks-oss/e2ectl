@@ -248,6 +248,13 @@ describe('tir command-tree grammar', () => {
     expect({ missing, unknown }).toEqual({ missing: [], unknown: [] });
   });
 
+  it('names the update command where vm snapshot help offers a rename', () => {
+    const snapshot = nodes.find(
+      ({ path }) => pathText(path) === 'tir vm snapshot'
+    );
+    expect(snapshot?.command.description()).toContain('rename (update)');
+  });
+
   it('spells the --disk value <GB> everywhere', () => {
     const bad = nodes
       .map(({ command, path }) => ({
