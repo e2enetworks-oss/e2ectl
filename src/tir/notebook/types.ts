@@ -92,7 +92,7 @@ export interface TirNotebookApiItem {
   is_spot_instance?: boolean | null;
   is_ssh_enabled?: boolean | null;
   kind?: string | null;
-  // legacy or temporal; only a temporal VM can be relaunched.
+  // The launch path the API reports; only the newer one can be relaunched.
   launch_flow?: string | null;
   location?: string | null;
   name: string;
@@ -190,7 +190,7 @@ export interface TirNotebookApiEvent {
   type?: string | null;
 }
 
-// Each value is a Prometheus number as a string, or "" when there is none.
+// Each value is a number as a string, or "" when there is none.
 export type TirNotebookApiMetricGroup = Record<string, string | number | null>;
 
 export type TirNotebookApiMetrics = Record<
