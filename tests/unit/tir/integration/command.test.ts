@@ -74,7 +74,7 @@ describe('tir integration commands', () => {
       listIntegrations: () => Promise.resolve(rows)
     });
     expect(table).toContain('gated-models');
-    expect(table).toContain('hugging-face');
+    expect(table).toContain('Hugging Face');
 
     const empty = await runList({
       listIntegrations: () => Promise.resolve([])

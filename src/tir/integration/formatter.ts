@@ -16,7 +16,11 @@ export function renderTirIntegrationResult(
 
   const table = buildTable({ head: ['ID', 'Name', 'Type'] });
   for (const item of result.items) {
-    table.push([String(item.id), item.name, item.type]);
+    table.push([
+      String(item.id),
+      item.name,
+      item.type === 'hugging-face' ? 'Hugging Face' : item.type
+    ]);
   }
 
   return `${table.toString()}\n`;

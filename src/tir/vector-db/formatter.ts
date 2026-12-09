@@ -178,7 +178,7 @@ function planBlock(item: TirVectorDbDetailItem): string[] {
 function clusterBlock(item: TirVectorDbDetailItem): string[] {
   return [
     'Cluster:',
-    `  Type: ${item.cluster_type}`,
+    `  Type: ${item.cluster_type === 'e2e' ? 'E2E Cluster' : 'Private Cluster'}`,
     `  Nodes: ${item.node_count ?? ''}`,
     `  Disk per node (GB): ${item.disk_size_gb ?? ''}`,
     ...(item.private_cloud_name === null

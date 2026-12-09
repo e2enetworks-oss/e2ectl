@@ -140,6 +140,13 @@ describe('tir vector-db formatter', () => {
       }
     });
     expect(noPrice).toContain('Plan:');
+    expect(noPrice).toContain('Type: E2E Cluster');
+    expect(
+      render({
+        action: 'get',
+        item: { ...DETAIL, cluster_type: 'private' }
+      })
+    ).toContain('Type: Private Cluster');
   });
 
   it('prints create states', () => {
