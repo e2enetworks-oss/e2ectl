@@ -273,6 +273,20 @@ describe('tir database error explanations', () => {
     expect(explainDatabaseError('plain', 9101, 'read')).toBe('plain');
   });
 
+  it('keeps a VPC write 404 about the VPC or subnet apart from a missing database', () => {
+    for (const message of ['VPC not found.', 'Subnet not found in this VPC.']) {
+      expect(
+        codeOf(explainDatabaseError(failed(message, 404), 9101, 'vpc'))
+      ).toBe('TIR_DATABASE_VPC_INVALID');
+    }
+    expect(
+      codeOf(explainDatabaseError(failed('Not found.', 404), 9101, 'vpc'))
+    ).toBe('TIR_NOT_FOUND');
+    expect(
+      codeOf(explainDatabaseError(failed('VPC not found.', 404), 9101, 'read'))
+    ).toBe('TIR_NOT_FOUND');
+  });
+
   it('unwraps the three configuration shapes', () => {
     expect(liveExtensions({ extensions: ['a'] })).toEqual(['a']);
     expect(

@@ -2479,7 +2479,12 @@ export function explainDatabaseError(
   if (!(error instanceof AppError)) {
     return error;
   }
-  if (error.httpStatus === 404) {
+  const text = `${error.message}\n${tirApiText(error)}`.toLowerCase();
+  // A VPC write answers 404 for a VPC or subnet it cannot find; the database
+  // itself was already read.
+  const vpcOrSubnetMissing =
+    text.includes('vpc not found') || text.includes('subnet not found');
+  if (error.httpStatus === 404 && !(kind === 'vpc' && vpcOrSubnetMissing)) {
     return new CliError(
       `Database ${id} was not found in this project and location.`,
       {
@@ -2490,7 +2495,6 @@ export function explainDatabaseError(
       }
     );
   }
-  const text = `${error.message}\n${tirApiText(error)}`.toLowerCase();
   if (text.includes('not in running state')) {
     return notRunningError(id, 'not running');
   }
@@ -2565,7 +2569,7 @@ export function explainDatabaseError(
     });
   }
   if (
-    text.includes('vpc not found') ||
+    vpcOrSubnetMissing ||
     text.includes('vpc must be active') ||
     text.includes('no vpc attached')
   ) {
@@ -2574,7 +2578,9 @@ export function explainDatabaseError(
       cause: error,
       code: 'TIR_DATABASE_VPC_INVALID',
       exitCode: EXIT_CODES.general,
-      suggestion: `Run \`tir vpc list\` and pass an Active VPC from this project.`
+      suggestion: text.includes('subnet not found')
+        ? `Pass a --subnet-id from that VPC, or leave it out to use the VPC's default subnet.`
+        : `Run \`tir vpc list\` and pass an Active VPC from this project.`
     });
   }
   if (text.includes('retry is only available')) {
