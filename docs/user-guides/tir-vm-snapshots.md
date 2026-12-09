@@ -94,7 +94,7 @@ e2ectl tir vm snapshot delete <snapshot-id>
 ```bash
 e2ectl tir vm snapshot schedule get <vm-id>
 e2ectl tir vm snapshot schedule update <vm-id> --cron '0 2 * * *' --retention 7
-e2ectl tir vm snapshot schedule update <vm-id> --retention 14
+e2ectl tir vm snapshot schedule update <vm-id> --retention 14   # once the schedule is on
 e2ectl tir vm snapshot schedule update <vm-id> --disable
 ```
 
