@@ -439,7 +439,7 @@ export class TirVmService {
     }
 
     const committed = raw.sku_details?.plan?.sku_type === 'committed';
-    const question = `Delete VM ${ref.id} (${raw.name}) and its disk? The disk cannot be recovered${committed ? ', and committed time is not refunded' : ''}.`;
+    const question = `Delete VM ${ref.id} (${raw.name}) and its disk? The disk cannot be recovered${committed ? ', and committed time is not refunded' : ''}. Its snapshots are kept and still billed; delete them with \`${formatTirCommand('vm snapshot delete')}\`.`;
     const result = {
       action: 'delete' as const,
       vm_id: ref.id,

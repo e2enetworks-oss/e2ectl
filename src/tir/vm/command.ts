@@ -281,7 +281,9 @@ export function buildTirVmCommand(runtime: CliRuntime): Command {
     addWaitOptions(
       command
         .command('delete <vmId>')
-        .description('Delete a VM and its disk. Always asks first.')
+        .description(
+          `Delete a VM and its disk. Always asks first. Its snapshots are kept and still billed; delete them with \`${formatTirCommand('vm snapshot delete')}\`.`
+        )
         .option(
           '--reserve-public-ip',
           'Keep the public IP as a reserved IP (needs permission to reserve IPs).'
