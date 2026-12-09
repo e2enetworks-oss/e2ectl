@@ -95,23 +95,28 @@ export function toTirPlanItem(plan: TirPlanApiItem, series = ''): TirPlanItem {
   };
 }
 
-// Only the three known capacity keys; an unknown future key never reaches
-// --json. Off-LB plans have none.
+// Only the three known capacity keys, each a number; an unknown future key or
+// a value of the wrong type never reaches --json. Off-LB plans, and a capacity
+// object with nothing usable left, are omitted.
 function summarizeLbCapacity(plan: TirPlanApiItem): TirPlanItem['lb_capacity'] {
   const capacity = plan.lb_capacity;
   if (capacity === undefined || capacity === null) {
     return undefined;
   }
 
-  return {
-    ...(capacity.requests === undefined ? {} : { requests: capacity.requests }),
-    ...(capacity.connections === undefined
-      ? {}
-      : { connections: capacity.connections }),
-    ...(capacity.bandwidth_mbps === undefined
-      ? {}
-      : { bandwidth_mbps: capacity.bandwidth_mbps })
+  const summary = {
+    ...(typeof capacity.requests === 'number'
+      ? { requests: capacity.requests }
+      : {}),
+    ...(typeof capacity.connections === 'number'
+      ? { connections: capacity.connections }
+      : {}),
+    ...(typeof capacity.bandwidth_mbps === 'number'
+      ? { bandwidth_mbps: capacity.bandwidth_mbps }
+      : {})
   };
+
+  return Object.keys(summary).length === 0 ? undefined : summary;
 }
 
 function summarizeGpu(plan: TirPlanApiItem): TirPlanItem['gpu'] {

@@ -22,17 +22,24 @@ const STATE_VERBS = new Set([
   'terminate'
 ]);
 
-// The newer products: billing is present only on a committed create. None has
-// landed yet; the check below starts enforcing it when a folder appears.
-const BATCH2_PRODUCTS = new Set([
-  'autoscale-group',
-  'database',
-  'endpoint',
-  'load-balancer',
-  'token-factory',
-  'vector-db',
-  'vm-snapshot'
-]);
+// The newer products, as command paths below `tir`: billing is present only on
+// a committed create. None has landed yet; the check below starts enforcing it
+// when a product appears.
+const BATCH2_COMMANDS = [
+  ['autoscale-group'],
+  ['database'],
+  ['endpoint'],
+  ['load-balancer'],
+  ['token-factory'],
+  ['vector-db'],
+  ['vm', 'snapshot']
+] as const;
+
+// A product folder normally names a top-level `tir` command. vm-snapshot is
+// nested: the folder is `vm-snapshot` but the command is `tir vm snapshot`.
+const PRODUCT_COMMAND_PATHS: Record<string, string[]> = {
+  'vm-snapshot': ['vm', 'snapshot']
+};
 
 interface ActionLiteral {
   file: string;
@@ -44,6 +51,24 @@ interface ProductSource {
   dir: string;
   files: string[];
   actions: ActionLiteral[];
+}
+
+function commandPathFor(dir: string): string[] {
+  return PRODUCT_COMMAND_PATHS[dir] ?? [dir];
+}
+
+function startsWithPath(path: string[], prefix: readonly string[]): boolean {
+  return prefix.every((part, index) => path[index] === part);
+}
+
+// The action's full command path: the folder's command, then the action.
+function actionPath(source: ProductSource, action: string): string[] {
+  return [...commandPathFor(source.dir), ...action.split('-')];
+}
+
+function isBatch2Action(source: ProductSource, action: string): boolean {
+  const path = actionPath(source, action);
+  return BATCH2_COMMANDS.some((command) => startsWithPath(path, command));
 }
 
 function productDirectories(): string[] {
@@ -108,6 +133,20 @@ function leafPaths(command: Command, prefix: string[] = []): string[][] {
   return children.flatMap((child) => leafPaths(child, path));
 }
 
+function commandAtPath(root: Command, path: string[]): Command | undefined {
+  let current = root;
+  for (const part of path) {
+    const next: Command | undefined = current.commands.find(
+      (command) => command.name() !== 'help' && command.name() === part
+    );
+    if (next === undefined) {
+      return undefined;
+    }
+    current = next;
+  }
+  return current;
+}
+
 describe('tir JSON envelopes', () => {
   const program = createProgram(createTestRuntime());
   const tir = tirCommand(program);
@@ -131,9 +170,7 @@ describe('tir JSON envelopes', () => {
         continue;
       }
 
-      const product = tir.commands.find(
-        (command) => command.name() === source.dir
-      );
+      const product = commandAtPath(tir, commandPathFor(source.dir));
       if (product === undefined) {
         failures.push(`${source.dir}: no matching tir command`);
         continue;
@@ -213,9 +250,6 @@ describe('tir JSON envelopes', () => {
     const failures: string[] = [];
 
     for (const source of sources) {
-      if (!BATCH2_PRODUCTS.has(source.dir)) {
-        continue;
-      }
       for (const file of source.files) {
         if (!file.endsWith('types.ts')) {
           continue;
@@ -235,8 +269,11 @@ describe('tir JSON envelopes', () => {
           if (actions.length === 0) {
             continue;
           }
+          if (!actions.every((action) => isBatch2Action(source, action))) {
+            continue;
+          }
           const resultIsCreate = actions.every(
-            (action) => action === 'create' || action.endsWith('-create')
+            (action) => action.split('-').slice(-1)[0] === 'create'
           );
           if (!resultIsCreate) {
             failures.push(
@@ -251,25 +288,46 @@ describe('tir JSON envelopes', () => {
 
     expect(failures).toEqual([]);
   });
+
+  it('maps a nested product folder to its command path', () => {
+    expect(commandPathFor('vm-snapshot')).toEqual(['vm', 'snapshot']);
+    expect(commandPathFor('alert')).toEqual(['alert']);
+  });
+
+  it('checks a nested action by its last verb', () => {
+    expect(requiredKeys('group-create')).toEqual(['items']);
+    expect(requiredKeys('group-get')).toEqual(['item']);
+    expect(requiredKeys('snapshot-delete')).toEqual(['cancelled', 'waited']);
+    expect(requiredKeys('backend-group-update')).toEqual(['changed', 'item']);
+    expect(requiredKeys('node-pool-get')).toEqual(['item']);
+    expect(requiredKeys('kubeconfig-get')).toEqual([]);
+  });
 });
 
 function where(action: ActionLiteral): string {
   return `${relative(process.cwd(), action.file)}:${action.index}`;
 }
 
-// Only the plain verb envelopes: kubeconfig-get/update and the saved-image
-// commands are their own shapes, and the product tests own them.
+// kubeconfig-get/update are their own shapes, without an item envelope, and
+// the product tests own them. Every other action is checked by its last verb,
+// so nested actions such as group-create and node-pool-delete are covered too.
+const OWN_SHAPE_ACTIONS = new Set(['kubeconfig-get', 'kubeconfig-update']);
+
 function requiredKeys(value: string): string[] {
-  if (value === 'get') {
+  if (OWN_SHAPE_ACTIONS.has(value)) {
+    return [];
+  }
+  const verb = value.split('-').slice(-1)[0] ?? value;
+  if (verb === 'get') {
     return ['item'];
   }
-  if (value === 'create') {
+  if (verb === 'create') {
     return ['items'];
   }
-  if (value === 'delete') {
+  if (verb === 'delete') {
     return ['cancelled', 'waited'];
   }
-  if (STATE_VERBS.has(value)) {
+  if (STATE_VERBS.has(verb)) {
     return ['changed', 'item'];
   }
   return [];

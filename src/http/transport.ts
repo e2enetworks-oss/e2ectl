@@ -839,7 +839,8 @@ export const SECRET_JSON_KEYS = [
   'admin_password',
   'secret_key',
   'private_key',
-  'init_script'
+  'init_script',
+  'webhook_url'
 ] as const;
 
 const SECRET_JSON_KEY_PATTERN = new RegExp(

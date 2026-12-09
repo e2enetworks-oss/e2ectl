@@ -47,6 +47,30 @@ describe('toTirPlanItem lb_capacity', () => {
     expect(toTirPlanItem(plan).lb_capacity).toEqual({ requests: 1000 });
   });
 
+  it('omits lb_capacity when the object is empty', () => {
+    const plan = { ...BASE, lb_capacity: {} } as unknown as TirPlanApiItem;
+
+    expect('lb_capacity' in toTirPlanItem(plan)).toBe(false);
+  });
+
+  it('omits lb_capacity when only unknown keys are present', () => {
+    const plan = {
+      ...BASE,
+      lb_capacity: { node_count: 3 }
+    } as unknown as TirPlanApiItem;
+
+    expect('lb_capacity' in toTirPlanItem(plan)).toBe(false);
+  });
+
+  it('omits a capacity value of the wrong type', () => {
+    const plan = {
+      ...BASE,
+      lb_capacity: { connections: '100', requests: 1000 }
+    } as unknown as TirPlanApiItem;
+
+    expect(toTirPlanItem(plan).lb_capacity).toEqual({ requests: 1000 });
+  });
+
   it('keeps every shipped row key beside lb_capacity', () => {
     expect(toTirPlanItem({ ...BASE, lb_capacity: { requests: 1000 } })).toEqual(
       {

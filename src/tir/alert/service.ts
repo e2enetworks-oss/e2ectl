@@ -38,8 +38,8 @@ import type {
 } from './types.js';
 
 // CLI --resource-type -> the API's resource_type. Other API types (weka, the
-// retired distributed_job and gateway_service_l4, ...) print as the API names
-// them.
+// retired distributed_job, ...) print as the API names them. gateway_service_l4
+// is an accepted input alias that the API stores as gateway_service.
 export const API_RESOURCE_TYPES: Record<string, string> = {
   container: 'notebook',
   vm: 'vm',

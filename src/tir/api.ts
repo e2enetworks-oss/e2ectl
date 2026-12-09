@@ -159,8 +159,18 @@ export function asUpstreamFailure(
   if (status === 401 || status === 403 || status === 404) {
     return error;
   }
+  // A 429 was refused before anything ran, so a write did not go through.
+  if (method !== 'GET' && status === 429) {
+    return error;
+  }
   const text = `${error.message}\n${tirApiText(error)}`;
-  if (!patterns.some((pattern) => pattern.test(text))) {
+  // Patterns are reused across polls; reset lastIndex so a /g pattern matches
+  // from the start on every read instead of carrying state between calls.
+  const matches = patterns.some((pattern) => {
+    pattern.lastIndex = 0;
+    return pattern.test(text);
+  });
+  if (!matches) {
     return error;
   }
 
@@ -326,38 +336,60 @@ export function tirWaitTimeoutError(input: TirWaitTimeoutInput): AppError {
   });
 }
 
-export interface TirWaitForDeletedInput {
+interface TirWaitForDeletedOptions<TValue> {
   // Names the resource in progress lines, for example "Load balancer 9001".
   label: string;
   poll: { intervalMs: number; timeoutMs: number };
   progress?: (line: string) => void;
-  // One read of the resource; a 404 means it is gone.
-  read(): Promise<unknown>;
+  // One read of the resource; a 404 means it is gone, unless it is the
+  // API's answer for a key or token it does not know.
+  read(): Promise<TValue>;
+  // The status line while the resource is still there. Defaults to "deleting".
+  describe?: (value: TValue) => string;
   // What to say when the deadline passes. The delete already stopped billing.
   timeout: { message: string; suggestion: string };
 }
+
+type TirWaitForDeletedFailure<TValue> =
+  | { failure?: undefined; isFailed?: undefined }
+  | {
+      // A status that means the delete failed before the resource disappears.
+      isFailed(value: TValue): boolean;
+      // The error to throw when isFailed matches.
+      failure: { code: string; message: string; suggestion: string };
+    };
+
+export type TirWaitForDeletedInput<TValue = unknown> =
+  TirWaitForDeletedOptions<TValue> & TirWaitForDeletedFailure<TValue>;
+
+type DeletedRead<TValue> = { gone: true } | { gone: false; value: TValue };
 
 // A delete --wait: poll get until it is a 404. A read that fails for a reason
 // worth retrying (exit 5) is retried with waitForStatus's budget and then
 // becomes WAIT_CHECK_FAILED; any other error is rethrown. A deadline that
 // passes is TIR_WAIT_TIMEOUT with the caller's text: the delete request was
-// accepted and billing stopped when it began.
-export async function waitForDeleted(
-  input: TirWaitForDeletedInput
+// accepted and billing stopped when it began. A status the caller marks as
+// failed stops at once and throws the caller's failure error.
+export async function waitForDeleted<TValue = unknown>(
+  input: TirWaitForDeletedInput<TValue>
 ): Promise<void> {
-  const result = await waitForStatus<{ gone: boolean }>({
-    describe: (value) => (value.gone ? 'deleted' : 'deleting'),
+  const result = await waitForStatus<DeletedRead<TValue>>({
+    describe: (value) =>
+      value.gone ? 'deleted' : (input.describe?.(value.value) ?? 'deleting'),
     isDone: (value) => value.gone,
-    isFailed: () => false,
+    isFailed: (value) => !value.gone && input.isFailed?.(value.value) === true,
     label: input.label,
     poll: input.poll,
     ...(input.progress === undefined ? {} : { progress: input.progress }),
     read: async () => {
       try {
-        await input.read();
-        return { gone: false };
+        return { gone: false, value: await input.read() };
       } catch (error: unknown) {
-        if (error instanceof AppError && error.httpStatus === 404) {
+        if (
+          error instanceof AppError &&
+          error.httpStatus === 404 &&
+          error.exitCode !== EXIT_CODES.auth
+        ) {
           return { gone: true };
         }
         throw error;
@@ -370,6 +402,14 @@ export async function waitForDeleted(
       code: 'TIR_WAIT_TIMEOUT',
       exitCode: EXIT_CODES.general,
       suggestion: input.timeout.suggestion
+    });
+  }
+
+  if (result.failed && input.failure !== undefined) {
+    throw new AppError(input.failure.message, {
+      code: input.failure.code,
+      exitCode: EXIT_CODES.general,
+      suggestion: input.failure.suggestion
     });
   }
 }

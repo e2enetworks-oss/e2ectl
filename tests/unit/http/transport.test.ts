@@ -904,6 +904,32 @@ describe('HttpTransport', () => {
     }
   );
 
+  it('redacts an alert-group webhook URL in an unreadable reply', async () => {
+    const transport = new HttpTransport(credentials, {
+      apiName: 'MyAccount',
+      baseUrl: MYACCOUNT_BASE_URL,
+      projectContext,
+      fetchFn: () =>
+        Promise.resolve(
+          createFetchResponse(undefined, {
+            json: () => Promise.reject(new SyntaxError('Unexpected end')),
+            text: () =>
+              Promise.resolve(
+                '{"data":{"config":{"mode":"webhook","webhook_url":"https://hooks.example.test/T000/B000/secret"}}}'
+              )
+          })
+        )
+    });
+
+    const error = await transport
+      .get('/alert-groups/')
+      .catch((caught: unknown) => caught);
+
+    const text = previewText(error);
+    expect(text).toContain('"webhook_url":"[REDACTED]"');
+    expect(text).not.toContain('hooks.example.test');
+  });
+
   it('redacts a nested secret and an init_script with escapes', async () => {
     const body = JSON.stringify({
       data: {

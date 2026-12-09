@@ -1,4 +1,8 @@
-import { AppError, formatErrorJson } from '../../../src/core/errors.js';
+import {
+  AppError,
+  EXIT_CODES,
+  formatErrorJson
+} from '../../../src/core/errors.js';
 import type { FetchLike } from '../../../src/http/index.js';
 import {
   afterWrite,
@@ -565,6 +569,25 @@ describe('asUpstreamFailure', () => {
     });
     expect(asUpstreamFailure(error, 'GET', [upstream])).toBe(error);
   });
+
+  it('passes a matching 429 on a write through: nothing ran', () => {
+    const error = failure(429, 'Upstream is unavailable');
+    expect(asUpstreamFailure(error, 'POST', [upstream])).toBe(error);
+  });
+
+  it('does not carry a /g pattern lastIndex into the next read', () => {
+    const global = /upstream is unavailable/gi;
+    expect(
+      asUpstreamFailure(failure(412, 'Upstream is unavailable'), 'GET', [
+        global
+      ])
+    ).toMatchObject({ exitCode: 5 });
+    expect(
+      asUpstreamFailure(failure(412, 'Upstream is unavailable'), 'GET', [
+        global
+      ])
+    ).toMatchObject({ exitCode: 5 });
+  });
 });
 
 describe('waitForDeleted', () => {
@@ -666,6 +689,51 @@ describe('waitForDeleted', () => {
       message: timeout.message,
       suggestion: timeout.suggestion
     });
+  });
+
+  it('does not read a 404 for a refused key as a deleted resource', async () => {
+    const authFailure = new AppError('no client found', {
+      code: 'API_REQUEST_FAILED',
+      exitCode: EXIT_CODES.auth,
+      httpStatus: 404
+    });
+    const read = vi.fn(() => Promise.reject(authFailure));
+
+    await expect(
+      waitForDeleted({
+        label: 'Load balancer 9001',
+        poll: { intervalMs: 1, timeoutMs: 1000 },
+        read,
+        timeout
+      })
+    ).rejects.toBe(authFailure);
+  });
+
+  it('stops at once on a failed status and throws the caller error', async () => {
+    const failure = {
+      code: 'TIR_DATABASE_DELETE_FAILED',
+      message: 'Database 9001 could not be deleted.',
+      suggestion: 'Check `e2ectl tir database get 9001`, then retry.'
+    };
+    const read = vi.fn(() => Promise.resolve({ status: 'failed' }));
+
+    await expect(
+      waitForDeleted({
+        label: 'Database 9001',
+        poll: { intervalMs: 1, timeoutMs: 1000 },
+        read,
+        timeout,
+        describe: (value) => value.status,
+        isFailed: (value) => value.status === 'failed',
+        failure
+      })
+    ).rejects.toMatchObject({
+      code: failure.code,
+      exitCode: 1,
+      message: failure.message,
+      suggestion: failure.suggestion
+    });
+    expect(read).toHaveBeenCalledTimes(1);
   });
 });
 

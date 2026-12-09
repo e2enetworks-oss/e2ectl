@@ -127,7 +127,10 @@ function assertExample(example: Example, program: Command): string | undefined {
   let command = program;
 
   for (const token of tokens) {
-    if (ROOTING_WORDS.has(token) || token.startsWith('#')) {
+    if (token.startsWith('#')) {
+      return undefined;
+    }
+    if (ROOTING_WORDS.has(token)) {
       continue;
     }
     if (token.startsWith('-') || token.includes(PLACEHOLDER)) {
@@ -155,7 +158,19 @@ describe('documented e2ectl examples', () => {
   );
 
   it('finds the documented examples', () => {
-    expect(examples.length).toBeGreaterThan(0);
+    // A floor catches an extraction regression that leaves almost nothing to
+    // check; the shipped docs carry well over this many.
+    expect(examples.length).toBeGreaterThanOrEqual(500);
+  });
+
+  it('stops at a # comment instead of reading it as commands', () => {
+    const program = createProgram(createTestRuntime());
+    expect(
+      assertExample(
+        { file: 'example.md', line: 1, text: 'e2ectl tir # not a command' },
+        program
+      )
+    ).toBeUndefined();
   });
 
   it('names only commands that exist', () => {
