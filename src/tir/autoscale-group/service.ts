@@ -1563,6 +1563,12 @@ function parseCreate(options: TirAutoscaleGroupCreateOptions): CreateInput {
             '--snapshot-id'
           )
         };
+  if ((options.sshKeyId ?? []).length === 0) {
+    throw usageError(
+      'An Auto Scaling Group needs an SSH key: pass --ssh-key-id <id>.',
+      `Add one with \`${formatTirCommand('ssh-key create --name <name> --public-key-file <path>')}\` if \`${formatTirCommand('ssh-key list')}\` is empty.`
+    );
+  }
   return {
     disk: optional(options.disk, (value) =>
       parseInteger(value, 'Disk', '--disk', 1, MAX_DISK_GB)
@@ -1573,7 +1579,11 @@ function parseCreate(options: TirAutoscaleGroupCreateOptions): CreateInput {
     ),
     settings: createSettings(options),
     source,
-    sshKeyIds: normalizeIdList(options.sshKeyId, 'SSH key ID', '--ssh-key-id'),
+    sshKeyIds: normalizeIdList(
+      options.sshKeyId ?? [],
+      'SSH key ID',
+      '--ssh-key-id'
+    ),
     timeoutMs:
       options.wait === true ? parseWaitTimeout(options.waitTimeout) : undefined,
     vpcId: optional(options.vpcId, (value) =>

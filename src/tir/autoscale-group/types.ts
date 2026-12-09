@@ -612,7 +612,7 @@ export interface TirAutoscaleGroupCreateOptions
   planId: string;
   securityGroupId?: string;
   snapshotId?: string;
-  sshKeyId: string[];
+  sshKeyId?: string[];
   vmId?: string;
   vpcId?: string;
 }

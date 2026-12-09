@@ -245,9 +245,9 @@ export function buildTirAutoscaleGroupCommand(runtime: CliRuntime): Command {
             '--disk <GB>',
             'Disk per VM in GB, from the source disk size up to 500 (default: the source disk).'
           )
-          .requiredOption(
+          .option(
             '--ssh-key-id <id>',
-            'A saved SSH key put on every VM. Comma-separated or repeated.',
+            'Required. A saved SSH key put on every VM. Comma-separated or repeated.',
             collect
           )
           .option(
