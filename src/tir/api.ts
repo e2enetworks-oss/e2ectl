@@ -346,7 +346,8 @@ interface TirWaitForDeletedOptions<TValue> {
   read(): Promise<TValue>;
   // The status line while the resource is still there. Defaults to "deleting".
   describe?: (value: TValue) => string;
-  // What to say when the deadline passes. The delete already stopped billing.
+  // What to say when the deadline passes. The delete was accepted; whether
+  // billing has stopped is the product's to say.
   timeout: { message: string; suggestion: string };
 }
 
@@ -368,8 +369,8 @@ type DeletedRead<TValue> = { gone: true } | { gone: false; value: TValue };
 // worth retrying (exit 5) is retried with waitForStatus's budget and then
 // becomes WAIT_CHECK_FAILED; any other error is rethrown. A deadline that
 // passes is TIR_WAIT_TIMEOUT with the caller's text: the delete request was
-// accepted and billing stopped when it began. A status the caller marks as
-// failed stops at once and throws the caller's failure error.
+// accepted, and some products bill until it finishes. A status the caller
+// marks as failed stops at once and throws the caller's failure error.
 export async function waitForDeleted<TValue = unknown>(
   input: TirWaitForDeletedInput<TValue>
 ): Promise<void> {
