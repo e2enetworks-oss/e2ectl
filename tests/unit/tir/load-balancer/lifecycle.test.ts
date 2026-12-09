@@ -164,7 +164,7 @@ describe('tir load-balancer list and get', () => {
                 {
                   key: 'provision',
                   label: 'Provisioning',
-                  message: 'groot is busy',
+                  message: 'the data plane is busy',
                   status: 'active'
                 }
               ],

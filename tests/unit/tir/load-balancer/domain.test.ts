@@ -111,7 +111,7 @@ describe('tir load-balancer domain get', () => {
       client: {
         getDomain: vi.fn(() =>
           Promise.resolve(
-            domain({ reason: 'cert-manager order failed', status: 'failed' })
+            domain({ reason: 'data plane order failed', status: 'failed' })
           )
         )
       }
@@ -119,7 +119,7 @@ describe('tir load-balancer domain get', () => {
     const result = (await harness.run(['domain', 'get', '9001'])) as {
       item: { reason: string };
     };
-    expect(result.item.reason).not.toContain('cert-manager');
+    expect(result.item.reason).not.toContain('data plane');
   });
 });
 

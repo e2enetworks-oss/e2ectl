@@ -211,7 +211,7 @@ describe('tir load-balancer metric and log commands', () => {
       await harness.run(['log', 'list', '9001', '--filter', '503'])
     ).toEqual({
       action: 'log-list',
-      items: [{ container: 'envoy', lines: ['GET /api 503'], pod: 'lb-0' }],
+      items: [{ container: 'proxy', lines: ['GET /api 503'], pod: 'lb-0' }],
       load_balancer_id: 9001
     });
     expect(harness.client.getLogs).toHaveBeenCalledWith(9001, {

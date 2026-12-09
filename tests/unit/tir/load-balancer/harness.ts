@@ -297,7 +297,7 @@ export function fakeClient(
       Promise.resolve({
         logs: [
           {
-            container_name: 'envoy',
+            container_name: 'proxy',
             logs: ['GET /api 200', 'GET /api 503'],
             pod_name: 'lb-0'
           }

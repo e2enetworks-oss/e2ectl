@@ -195,7 +195,7 @@ describe('load balancer error mapping', () => {
 
   it('replaces a sentence that names an internal part', () => {
     const error = explainError(
-      apiError(400, 'groot push failed for gateway-9001'),
+      apiError(400, 'push failed for gateway-9001'),
       context
     ) as AppError;
     expect(error.message).toBe('The load balancer API refused the request.');
