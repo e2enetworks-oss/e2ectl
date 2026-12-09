@@ -625,10 +625,16 @@ export class TirDatabaseService {
           progress: (line) => {
             this.dependencies.progress(line);
           },
-          read: () => client.getDatabase(id),
+          failure: {
+            code: 'TIR_DATABASE_DELETE_FAILED',
+            message: `Database ${id} could not be deleted; it is now Failed.`,
+            suggestion: `Billing continues until the delete finishes. Run \`${formatTirCommand(`database get ${id}`)}\` and retry the delete, or contact support.`
+          },
+          isFailed: (item) => item.status === 'failed',
+          read: async () => toDatabaseItem(await client.getDatabase(id)),
           timeout: {
             message: `Database ${id} is still being deleted.`,
-            suggestion: `Billing stopped when the delete began. Check \`${formatTirCommand(`database list`)}\`; if it is still there, run \`${formatTirCommand(`database delete ${id} --wait`)}\` again later.`
+            suggestion: `Billing continues until the delete finishes. Check \`${formatTirCommand(`database get ${id}`)}\` until it is gone.`
           }
         })
       );

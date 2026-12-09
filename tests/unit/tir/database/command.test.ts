@@ -628,6 +628,22 @@ describe('tir database lifecycle', () => {
     expect(client.deleteDatabase).toHaveBeenCalledWith(9101);
   });
 
+  it('fails a delete --wait when the teardown ends Failed', async () => {
+    const client = fakeClient({
+      getDatabase: vi
+        .fn()
+        .mockResolvedValueOnce(database())
+        .mockResolvedValue(database({ status: 'Failed' }))
+    });
+    const { run } = fixture({ client, interactive: true });
+    await expect(run(['delete', '9101', '--wait'])).rejects.toMatchObject({
+      code: 'TIR_DATABASE_DELETE_FAILED',
+      suggestion: expect.stringContaining(
+        'Billing continues until the delete finishes.'
+      )
+    });
+  });
+
   it('does not delete when the confirmation is declined', async () => {
     const client = fakeClient();
     const { stdout } = await fixture({
