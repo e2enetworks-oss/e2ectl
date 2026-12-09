@@ -290,16 +290,6 @@ export class TirDatabaseService {
         : normalizeParameterGroupId(options.parameterGroupId);
     const vpcId =
       options.vpcId === undefined ? undefined : normalizeVpcId(options.vpcId);
-    const subnetId =
-      options.subnetId === undefined
-        ? undefined
-        : normalizeSubnetId(options.subnetId);
-    if (vpcId === undefined && subnetId !== undefined) {
-      throw usageError(
-        '--subnet-id is only used with --vpc-id.',
-        'Pass --vpc-id, or leave --subnet-id out.'
-      );
-    }
     const { client } = await this.createClient(options);
     const extensions = await this.resolveCreateExtensions(client, options);
     const adminPassword = normalizeAdminPassword(
@@ -331,7 +321,6 @@ export class TirDatabaseService {
             : { parameter_group_id: parameterGroupId }),
           pgvector_enabled: extensions.includes('vector'),
           sku_item_price_id: planId,
-          ...(subnetId === undefined ? {} : { subnet_id: subnetId }),
           ...(vpcId === undefined ? {} : { vpc_id: vpcId })
         })
       );

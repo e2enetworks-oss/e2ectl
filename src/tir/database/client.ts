@@ -61,7 +61,6 @@ export interface TirDatabaseCreateRequest {
   parameter_group_id?: number;
   pgvector_enabled: boolean;
   sku_item_price_id: number;
-  subnet_id?: number;
   vpc_id?: number;
 }
 

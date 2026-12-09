@@ -414,7 +414,6 @@ export interface TirDatabaseCreateOptions
   defaultExtensions?: boolean;
   parameterGroupId?: string;
   planId: string;
-  subnetId?: string;
   vpcId?: string;
 }
 

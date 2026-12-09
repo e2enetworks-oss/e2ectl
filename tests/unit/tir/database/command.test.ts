@@ -1577,9 +1577,13 @@ describe('tir database write and read failures', () => {
     await expect(
       fixture().run([...base, '--engine', 'mysql'])
     ).rejects.toMatchObject({ code: 'USAGE' });
+    // The create API places the database on the VPC's default subnet only,
+    // so create has no --subnet-id (vpc attach takes one).
+    const client = fakeClient();
     await expect(
-      fixture().run([...base, '--subnet-id', '121'])
-    ).rejects.toMatchObject({ code: 'USAGE' });
+      fixture({ client }).run([...base, '--vpc-id', '12', '--subnet-id', '121'])
+    ).rejects.toThrow();
+    expect(client.createDatabase).not.toHaveBeenCalled();
     await expect(
       fixture().run([...base, '--extension', 'nope'])
     ).rejects.toMatchObject({ code: 'USAGE' });

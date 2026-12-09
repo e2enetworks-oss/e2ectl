@@ -191,10 +191,6 @@ export function buildTirDatabaseCommand(runtime: CliRuntime): Command {
         '--vpc-id <id>',
         `VPC to place the database on (from \`${formatTirCommand('vpc list')}\`).`
       )
-      .option(
-        '--subnet-id <id>',
-        'Subnet of --vpc-id, when the VPC has more than one.'
-      )
       .option('--wait', 'Wait until the database is running or degraded.')
       .option(
         '--wait-timeout <duration>',

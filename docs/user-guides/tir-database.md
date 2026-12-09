@@ -32,7 +32,8 @@ e2ectl tir database create --name orders --db-version 16 --plan-id 4102 --disk 1
   for stdin), or asked with hidden input on a terminal; never put it on the command line.
 - `--extension` is the full selection of optional extensions; leave it out for the defaults, or pass
   `--no-default-extensions` for none.
-- `--parameter-group-id`, `--vpc-id` and `--subnet-id` are optional.
+- `--parameter-group-id` and `--vpc-id` are optional. The database goes on the VPC's default subnet;
+  to move it to another subnet once it is running, use `vpc attach` with `--subnet-id`.
 
 The database is billed from creation, and a launch can take up to 25 minutes. `--wait` follows it to
 running or degraded.
