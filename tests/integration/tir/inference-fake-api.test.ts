@@ -31,12 +31,17 @@ const ENDPOINT = {
       ]
     }
   },
-  detailed_info: { args: '', commands: '' },
+  detailed_info: { args: ['serve'], commands: [] },
   framework: 'vllm',
   framework_version_id: 88,
   id: 5512,
   is_auto_scale_enabled: false,
-  model: { id: 77, name: 'support-bot' },
+  model: {
+    bucket: { bucket_name: 'tir-model-77' },
+    id: 77,
+    name: 'support-bot'
+  },
+  storage_url: 's3://tir-model-77/weights/',
   name: 'llama-chat',
   private_cloud_id: null,
   replica: 1,
@@ -367,7 +372,12 @@ describe('tir inference against a fake TIR API', () => {
       ['--json', 'tir', 'endpoint', 'update', '5512', '--name', 'llama-chat-2']
     );
     expect(result.exitCode).toBe(0);
-    expect(put).toMatchObject({ action: 'update', name: 'llama-chat-2' });
+    expect(put).toMatchObject({
+      action: 'update',
+      detailed_info: { args: Buffer.from('["serve"]').toString('base64') },
+      name: 'llama-chat-2',
+      path: 'weights/'
+    });
     const ced = put?.custom_endpoint_details as Record<string, unknown>;
     expect(ced.container).toMatchObject({
       private_image_details: {
