@@ -232,8 +232,9 @@ export function buildTirVmCommand(runtime: CliRuntime): Command {
       command
         .command('stop <vmId>')
         .description(
-          'Stop an hourly VM. Compute billing stops; the disk is kept. Does not ask.'
-        ),
+          'Stop an hourly VM. Compute billing stops; the disk is kept. Asks first only when local NVMe storage would be erased.'
+        )
+        .option('--force', 'Skip the confirmation prompt.'),
       VM_STOP_WAIT_TIMEOUT,
       'Wait until the VM is stopped.'
     )

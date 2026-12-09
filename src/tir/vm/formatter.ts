@@ -292,7 +292,13 @@ function planLines(item: TirNotebookItem): [string, string][] {
 function diskLines(item: TirNotebookItem): [string, string][] {
   return [
     ['Size', item.disk_size_gb === null ? '' : `${item.disk_size_gb} GB`],
-    ['Included', item.disk_free_gb === null ? '' : `${item.disk_free_gb} GB`]
+    ['Included', item.disk_free_gb === null ? '' : `${item.disk_free_gb} GB`],
+    [
+      'Local NVMe',
+      item.local_storage_gb > 0
+        ? `${item.local_storage_gb} GB at /mnt/local (erased on stop)`
+        : 'none'
+    ]
   ];
 }
 

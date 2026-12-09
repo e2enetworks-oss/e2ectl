@@ -476,6 +476,7 @@ describe('renderVm', () => {
           post_commit_behavior: 'auto-renew'
         },
         internet_blocked: true,
+        local_storage_gb: 500,
         plan: {
           ...PLAN,
           gpu: { count: 1, memory_gb: 80, type: 'H100' },
@@ -497,6 +498,9 @@ describe('renderVm', () => {
     expect(output).toContain('203.0.113.77');
     expect(output).toContain('boot (5)');
     expect(output).toContain('backend (12), Attached');
+    expect(output).toContain(
+      'Local NVMe: 500 GB at /mnt/local (erased on stop)'
+    );
   });
 
   it('prints the empty and fallback values', () => {
@@ -545,6 +549,7 @@ describe('renderVm', () => {
     expect(output).toContain('the project private network');
     expect(output).toContain('SSH keys: none');
     expect(output).toContain('Startup scripts: none');
+    expect(output).toContain('Local NVMe: none');
   });
 
   it('shows the no-address and SSH-off connect states', () => {

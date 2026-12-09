@@ -86,7 +86,9 @@ e2ectl tir vm restart <id> --wait
 ```
 
 - Stopping a VM stops compute billing. The disk is kept, and the part above the free size is
-  still billed. `vm stop` does not ask.
+  still billed. `vm stop` asks first only on a VM with local NVMe storage at `/mnt/local`, whose
+  contents are erased on stop (`vm get` shows it under Disk); pass `--force` to skip the question
+  in a script.
 - Restarting needs a running VM.
 - `vm relaunch` retries a launch that failed or is stuck. It works only for a launch that can
   be retried.

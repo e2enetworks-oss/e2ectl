@@ -361,6 +361,16 @@ export class TirVmService {
       return { ...unchanged('stop', context.raw), cancelled: false };
     }
     assertHourlyForPower(context.raw, context.ref.id);
+    // Only a stop that loses data asks: local NVMe is erased.
+    if (
+      (context.raw.node_local_storage ?? 0) > 0 &&
+      !(await this.confirm(
+        options.force,
+        `Stop VM ${context.ref.id}? Its local NVMe storage at /mnt/local is erased.`
+      ))
+    ) {
+      return { ...unchanged('stop', context.raw), cancelled: true };
+    }
     return {
       ...(await this.runStateAction(
         context,
