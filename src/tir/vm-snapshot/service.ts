@@ -103,7 +103,7 @@ export class TirVmSnapshotService {
     );
     const types = readChoices(options.type, VM_SNAPSHOT_TYPES, '--type');
     const { client } = await this.context(options);
-    const items = (await client.listProjectSnapshots())
+    const items = (await listProject(client))
       .map(toSnapshotItem)
       .filter(
         (item) =>
@@ -606,11 +606,21 @@ export async function getSnapshotLaunchSource(
   };
 }
 
+async function listProject(
+  client: TirVmSnapshotClient
+): Promise<TirVmSnapshotApiItem[]> {
+  try {
+    return await client.listProjectSnapshots();
+  } catch (error: unknown) {
+    throw explainError(error);
+  }
+}
+
 async function findSnapshot(
   client: TirVmSnapshotClient,
   id: number
 ): Promise<TirVmSnapshotItem> {
-  const raw = (await client.listProjectSnapshots()).find(
+  const raw = (await listProject(client)).find(
     (candidate) => candidate.id === id
   );
   if (raw === undefined) {

@@ -280,16 +280,10 @@ export function explainError(
   error: unknown,
   context: ErrorContext = {}
 ): unknown {
-  if (
-    !(error instanceof AppError) ||
-    error.httpStatus === undefined ||
-    error.httpStatus === 401 ||
-    error.httpStatus === 403 ||
-    error.exitCode === EXIT_CODES.network
-  ) {
+  if (!(error instanceof AppError) || !remappable(error)) {
     return error;
   }
-  const status = error.httpStatus;
+  const status = error.httpStatus ?? 0;
   const text = `${tirApiText(error)} ${error.message}`;
   const rule = RULES.find(
     (candidate) => candidate.status(status) && candidate.pattern.test(text)
@@ -300,6 +294,18 @@ export function explainError(
       exitCode: EXIT_CODES.general,
       message: rule.message(context),
       suggestion: rule.suggestion(context)
+    });
+  }
+  // Any other 404 is a project or location this key cannot see.
+  if (status === 404) {
+    return rebuildError(error, {
+      code: 'TIR_NOT_FOUND',
+      details: [],
+      exitCode: EXIT_CODES.general,
+      message: hasInternalName(error.message)
+        ? 'TIR could not find that resource.'
+        : error.message,
+      suggestion: `Run ${cmd('project list')}, then ${cmd('configure')}.`
     });
   }
   if (status === 400 && USAGE_PATTERN.test(text)) {
@@ -331,6 +337,18 @@ export function explainError(
         suggestion: error.suggestion
       })
     : error;
+}
+
+// A 403 is sorted by the shared mapping and a retryable read must stay
+// retryable; everything else with an HTTP status is this product's to name.
+function remappable(error: AppError): boolean {
+  const status = error.httpStatus;
+  return (
+    status !== undefined &&
+    status !== 401 &&
+    status !== 403 &&
+    error.exitCode !== EXIT_CODES.network
+  );
 }
 
 // A create or delete the platform failed to carry out answers 412 with its

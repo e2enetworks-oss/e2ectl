@@ -170,6 +170,23 @@ describe('tir vm snapshot list', () => {
     expect(filtered).not.toContain('VM ');
   });
 
+  it('points a 404 at the project and location', async () => {
+    const harness = await createHarness({
+      client: {
+        listProjectSnapshots: () =>
+          Promise.reject(apiError(404, 'Project not found'))
+      }
+    });
+
+    const error = await failureOf(harness.run(['list']));
+
+    expect(error.code).toBe('TIR_NOT_FOUND');
+    expect(error.exitCode).toBe(1);
+    expect(error.suggestion).toBe(
+      'Run `e2ectl tir project list`, then `e2ectl tir configure`.'
+    );
+  });
+
   it('says how to take one when there are none', async () => {
     const harness = await createHarness({
       client: { listProjectSnapshots: () => Promise.resolve([]) }
