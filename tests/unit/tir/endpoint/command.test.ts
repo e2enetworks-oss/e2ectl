@@ -234,6 +234,23 @@ describe('tir endpoint commands', () => {
       ) as { item: { url: string | null } }
     ).item;
     expect(privateItem.url).toBeNull();
+
+    const internalOutput = await run(
+      ['tir', 'endpoint', 'get', '5512'],
+      baseClient({
+        getEndpoint: () =>
+          Promise.resolve({
+            ...RAW,
+            custom_endpoint_details: {
+              ...RAW.custom_endpoint_details,
+              http_ports: [7000],
+              service_type: 'internal'
+            }
+          })
+      })
+    );
+    expect(internalOutput).toContain('(none: private or internal endpoint)');
+    expect(internalOutput).not.toContain('infer.e2enetworks.net');
   });
 
   it('refuses to stop a committed endpoint', async () => {

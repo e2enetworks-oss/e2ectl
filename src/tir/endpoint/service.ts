@@ -1572,8 +1572,10 @@ export class TirEndpointService {
       running: numberOr(raw.current_replica_state?.running_replicas) ?? 0
     };
     const auto = raw.auto_scale_policy;
+    // A private-cluster or internal-service endpoint has no public address.
     const url =
-      raw.private_cloud_id === undefined || raw.private_cloud_id === null
+      (raw.private_cloud_id === undefined || raw.private_cloud_id === null) &&
+      raw.custom_endpoint_details?.service_type !== 'internal'
         ? buildEndpointUrl(credentials.location, credentials.project_id, raw.id)
             .url
         : null;
