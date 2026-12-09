@@ -474,7 +474,7 @@ describe('tir database lifecycle', () => {
       'create',
       '--name',
       'orders',
-      '--version',
+      '--db-version',
       '16',
       '--plan-id',
       '4102',
@@ -505,7 +505,7 @@ describe('tir database lifecycle', () => {
         'create',
         '--name',
         'orders',
-        '--version',
+        '--db-version',
         '16',
         '--plan-id',
         '4102',
@@ -523,7 +523,7 @@ describe('tir database lifecycle', () => {
         'create',
         '--name',
         'orders',
-        '--version',
+        '--db-version',
         '16',
         '--plan-id',
         '4102',
@@ -723,6 +723,24 @@ describe('tir database edit actions', () => {
     ]);
     expect(confirm).toHaveBeenCalled();
     expect(stdout).toContain('Updated the allowlist');
+  });
+
+  it('leaves an unchanged allowlist alone and reports changed false', async () => {
+    const client = fakeClient();
+    const { run } = fixture({ client });
+    const { stdout } = await run([
+      '--json',
+      'allowlist',
+      'update',
+      '9101',
+      '--cidr',
+      '203.0.113.42/32'
+    ]);
+    expect(JSON.parse(stdout)).toMatchObject({
+      action: 'allowlist-update',
+      changed: false
+    });
+    expect(client.updateAllowlist).not.toHaveBeenCalled();
   });
 
   it('attaches a matching parameter group and warns without --restart', async () => {
@@ -1225,7 +1243,7 @@ describe('tir database write and read failures', () => {
           'create',
           '--name',
           'orders',
-          '--version',
+          '--db-version',
           '16',
           '--plan-id',
           '4102',
@@ -1327,7 +1345,7 @@ describe('tir database write and read failures', () => {
             throw failure();
           })
         },
-        ['allowlist', 'update', '9101', '--cidr', '203.0.113.42/32', '--force']
+        ['allowlist', 'update', '9101', '--cidr', '198.51.100.7/32', '--force']
       ],
       [
         'parameter-group attach',
@@ -1531,7 +1549,7 @@ describe('tir database write and read failures', () => {
       'create',
       '--name',
       'orders',
-      '--version',
+      '--db-version',
       '16',
       '--plan-id',
       '4102',
@@ -1559,7 +1577,7 @@ describe('tir database write and read failures', () => {
       'create',
       '--name',
       'orders',
-      '--version',
+      '--db-version',
       '16',
       '--plan-id',
       '4102',
@@ -1684,7 +1702,7 @@ describe('tir database write and read failures', () => {
       'create',
       '--name',
       'orders',
-      '--version',
+      '--db-version',
       '16',
       '--plan-id',
       '4102',

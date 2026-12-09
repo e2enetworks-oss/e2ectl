@@ -102,7 +102,6 @@ import type {
   TirDatabaseRestartCommandResult,
   TirDatabaseScheduleGetCommandResult,
   TirDatabaseScheduleUpdateCommandResult,
-  TirDatabaseScheduleUpdateItemCommandResult,
   TirDatabaseScheduleUpdateOptions,
   TirDatabaseSnapshotCreateCommandResult,
   TirDatabaseSnapshotCreateOptions,
@@ -271,10 +270,10 @@ export class TirDatabaseService {
         `Pass --engine ${DEFAULT_ENGINE} or leave it out.`
       );
     }
-    const version = options.version.trim();
+    const version = options.dbVersion.trim();
     if (version === '') {
       throw usageError(
-        'Give --version.',
+        'Give --db-version.',
         'Run `database engine list` and pass a listed version.'
       );
     }
@@ -828,6 +827,19 @@ export class TirDatabaseService {
     if (current.status !== 'running') {
       throw notRunningError(id, current.status);
     }
+    const key = (list: { cidr: string; label: string }[]): string =>
+      list
+        .map((entry) => `${entry.cidr} ${entry.label}`)
+        .sort()
+        .join('\n');
+    if (key(entries) === key(current.ip_allowlist)) {
+      return {
+        action: 'allowlist-update',
+        changed: false,
+        database_id: id,
+        items: current.ip_allowlist
+      };
+    }
     const nextCidrs = new Set(entries.map((entry) => entry.cidr));
     const removed = current.ip_allowlist.filter(
       (entry) => !nextCidrs.has(entry.cidr)
@@ -852,7 +864,12 @@ export class TirDatabaseService {
     } catch (error: unknown) {
       throw explainDatabaseError(error, id, 'allowlist');
     }
-    return { action: 'allowlist-update', database_id: id, items };
+    return {
+      action: 'allowlist-update',
+      changed: true,
+      database_id: id,
+      items
+    };
   }
 
   async parameterGroupAttach(
@@ -1399,10 +1416,7 @@ export class TirDatabaseService {
   async scheduleUpdate(
     databaseId: string,
     options: TirDatabaseScheduleUpdateOptions
-  ): Promise<
-    | TirDatabaseScheduleUpdateCommandResult
-    | TirDatabaseScheduleUpdateItemCommandResult
-  > {
+  ): Promise<TirDatabaseScheduleUpdateCommandResult> {
     const id = normalizeDatabaseId(databaseId);
     const { client } = await this.createClient(options);
     const current = await this.readItem(client, id);
@@ -1422,13 +1436,11 @@ export class TirDatabaseService {
       } catch (error: unknown) {
         throw explainScheduleError(error, id);
       }
-      this.dependencies.progress(
-        'Automatic snapshots are off. Existing snapshots are kept.\n'
-      );
       return {
         action: 'snapshot-schedule-update',
+        changed: true,
         database_id: id,
-        enabled: false
+        item: null
       };
     }
     if (options.cron === undefined && options.retention === undefined) {
@@ -1486,6 +1498,7 @@ export class TirDatabaseService {
     }
     return {
       action: 'snapshot-schedule-update',
+      changed: true,
       database_id: id,
       item: toScheduleItem(schedule)
     };
@@ -2349,7 +2362,7 @@ export function explainCreateError(error: unknown): unknown {
     [
       /not an available version|versions\//u,
       'TIR_DATABASE_VERSION_NOT_AVAILABLE',
-      'Run `database engine list` and pass a listed --version.'
+      'Run `database engine list` and pass a listed --db-version.'
     ],
     [
       /sku_item_price/u,

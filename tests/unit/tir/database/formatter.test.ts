@@ -150,6 +150,7 @@ const RESULTS: TirDatabaseCommandResult[] = [
   },
   {
     action: 'allowlist-update',
+    changed: true,
     database_id: 9101,
     items: ITEM.ip_allowlist
   },
@@ -257,9 +258,15 @@ const RESULTS: TirDatabaseCommandResult[] = [
       timezone: 'IST'
     }
   },
-  { action: 'snapshot-schedule-update', database_id: 9101, enabled: false },
   {
     action: 'snapshot-schedule-update',
+    changed: true,
+    database_id: 9101,
+    item: null
+  },
+  {
+    action: 'snapshot-schedule-update',
+    changed: true,
     database_id: 9101,
     item: {
       cron_expression: '0 2 * * *',

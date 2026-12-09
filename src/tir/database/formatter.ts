@@ -55,7 +55,9 @@ export function renderTirDatabaseResult(
     case 'allowlist-list':
       return `${renderAllowlist(result.items)}Public endpoint: ${result.public_endpoint_enabled ? 'on' : 'off'}.\n`;
     case 'allowlist-update':
-      return `Updated the allowlist for database ${result.database_id}.\n${renderAllowlist(result.items)}`;
+      return result.changed
+        ? `Updated the allowlist for database ${result.database_id}.\n${renderAllowlist(result.items)}`
+        : `The allowlist for database ${result.database_id} already matches; nothing changed.\n${renderAllowlist(result.items)}`;
     case 'parameter-group-attach':
       return result.done_ids.length === 0
         ? `Database ${result.database_id} already has that parameter group; nothing changed.\n`
@@ -87,7 +89,7 @@ export function renderTirDatabaseResult(
     case 'snapshot-schedule-get':
       return renderSchedule(result.item);
     case 'snapshot-schedule-update':
-      return 'enabled' in result
+      return result.item === null
         ? 'Automatic snapshots are off. Existing snapshots are kept.\n'
         : renderSchedule(result.item);
     case 'user-list':

@@ -405,6 +405,7 @@ export interface TirDatabaseCreateOptions
   adminPasswordFile?: string;
   adminUsername?: string;
   cidr?: string[];
+  dbVersion: string;
   disk?: string;
   engine?: string;
   extension?: string[];
@@ -414,7 +415,6 @@ export interface TirDatabaseCreateOptions
   parameterGroupId?: string;
   planId: string;
   subnetId?: string;
-  version: string;
   vpcId?: string;
 }
 
@@ -635,6 +635,7 @@ export interface TirDatabaseAllowlistListCommandResult {
 
 export interface TirDatabaseAllowlistUpdateCommandResult {
   action: 'allowlist-update';
+  changed: boolean;
   database_id: number;
   items: TirDatabaseAllowlistEntry[];
 }
@@ -725,14 +726,10 @@ export interface TirDatabaseScheduleGetCommandResult {
 
 export interface TirDatabaseScheduleUpdateCommandResult {
   action: 'snapshot-schedule-update';
+  changed: boolean;
   database_id: number;
-  enabled: false;
-}
-
-export interface TirDatabaseScheduleUpdateItemCommandResult {
-  action: 'snapshot-schedule-update';
-  database_id: number;
-  item: TirDatabaseSchedule;
+  // null after --disable: there is no schedule any more.
+  item: TirDatabaseSchedule | null;
 }
 
 export interface TirDatabaseUserListCommandResult {
@@ -843,7 +840,6 @@ export type TirDatabaseCommandResult =
   | TirDatabaseRestartCommandResult
   | TirDatabaseScheduleGetCommandResult
   | TirDatabaseScheduleUpdateCommandResult
-  | TirDatabaseScheduleUpdateItemCommandResult
   | TirDatabaseSnapshotCreateCommandResult
   | TirDatabaseSnapshotDeleteCommandResult
   | TirDatabaseSnapshotListCommandResult

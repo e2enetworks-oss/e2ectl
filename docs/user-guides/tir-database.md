@@ -20,7 +20,7 @@ priced per GB per month and is not part of the plan.
 ## Create a database
 
 ```bash
-e2ectl tir database create --name orders --version 16 --plan-id 4102 --disk 100 \
+e2ectl tir database create --name orders --db-version 16 --plan-id 4102 --disk 100 \
   --cidr 203.0.113.42 --admin-username admin --admin-password-file - --wait
 ```
 

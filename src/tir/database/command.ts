@@ -153,7 +153,7 @@ export function buildTirDatabaseCommand(runtime: CliRuntime): Command {
       )
       .option('--engine <engine>', 'Engine. Only postgresql.', 'postgresql')
       .requiredOption(
-        '--version <version>',
+        '--db-version <version>',
         `PostgreSQL version (from \`${formatTirCommand('database engine list')}\`).`
       )
       .requiredOption(
@@ -203,7 +203,7 @@ export function buildTirDatabaseCommand(runtime: CliRuntime): Command {
       )
       .addHelpText(
         'after',
-        `\nIt is billed from creation, whether or not the launch succeeds. Leave --admin-password-file out on a terminal to be asked with hidden input.\n\nExample:\n  ${formatTirCommand('database create --name orders --version 16 --plan-id 4102 --disk 100 --cidr 203.0.113.42 --admin-username admin --admin-password-file - --wait')}\n`
+        `\nIt is billed from creation, whether or not the launch succeeds. Leave --admin-password-file out on a terminal to be asked with hidden input.\n\nExample:\n  ${formatTirCommand('database create --name orders --db-version 16 --plan-id 4102 --disk 100 --cidr 203.0.113.42 --admin-username admin --admin-password-file - --wait')}\n`
       )
   ).action(
     async (options: TirDatabaseCreateOptions, commandInstance: Command) => {
