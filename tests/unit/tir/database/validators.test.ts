@@ -76,6 +76,9 @@ describe('tir database validators', () => {
       normalizeAllowlist([`203.0.113.42:${'x'.repeat(64)}`])
     ).toThrow();
     expect(() => normalizeAllowlist(['not-an-ip'])).toThrow();
+    expect(() => normalizeAllowlist(['203.0.113.42/'])).toThrow();
+    expect(() => normalizeAllowlist(['203.0.113.42/:office'])).toThrow();
+    expect(() => normalizeAllowlist(['203.0.113.42/0x10'])).toThrow();
     const many = Array.from({ length: 51 }, (_, index) => `203.0.${index}.1`);
     expect(() => normalizeAllowlist(many)).toThrow();
   });

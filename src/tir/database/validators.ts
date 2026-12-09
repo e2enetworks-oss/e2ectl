@@ -322,13 +322,12 @@ function parseInteger(value: string): number | null {
 function normalizeCidr(value: string): string | undefined {
   const slash = value.indexOf('/');
   const address = slash === -1 ? value : value.slice(0, slash);
-  const prefix = slash === -1 ? 32 : Number(value.slice(slash + 1));
-  if (
-    isIP(address) !== 4 ||
-    !Number.isInteger(prefix) ||
-    prefix < 0 ||
-    prefix > 32
-  ) {
+  const prefixText = value.slice(slash + 1);
+  if (slash !== -1 && !/^\d{1,2}$/u.test(prefixText)) {
+    return undefined;
+  }
+  const prefix = slash === -1 ? 32 : Number(prefixText);
+  if (isIP(address) !== 4 || prefix < 0 || prefix > 32) {
     return undefined;
   }
 
