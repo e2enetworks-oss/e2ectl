@@ -453,7 +453,7 @@ describe('endpoint command wiring', () => {
     let body: Record<string, unknown> | undefined;
     const client = baseClient({
       createEndpoint: (request) => {
-        body = request as Record<string, unknown>;
+        body = request;
         return Promise.resolve(RAW);
       },
       listFrameworks: () =>

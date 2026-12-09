@@ -1817,15 +1817,6 @@ function lastValue(series: ParsedSeries): number | null {
   return values.length === 0 ? null : values[values.length - 1]!;
 }
 
-function asArray(value: unknown): Record<string, unknown>[] {
-  return Array.isArray(value)
-    ? value.filter(
-        (row): row is Record<string, unknown> =>
-          typeof row === 'object' && row !== null && !Array.isArray(row)
-      )
-    : [];
-}
-
 function stringField(value: unknown): string {
   return typeof value === 'string' ? value : '';
 }
