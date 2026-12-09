@@ -19,7 +19,7 @@ export interface TirEndpointFrameworkVersionApi {
   default_commands?: { default?: string | null } | null;
   display_name?: string | null;
   engine_args?: Record<string, unknown> | null;
-  framework_auto_scale_metrics?: TirEndpointAutoScaleMetric[] | null;
+  auto_scale_metrics?: TirEndpointAutoScaleMetric[] | null;
   gpu_image_url?: TirEndpointImageUrls | null;
   id: number;
   is_active?: boolean | null;

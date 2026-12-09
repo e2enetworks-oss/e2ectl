@@ -117,7 +117,7 @@ function toVisibleVersion(
   version: TirEndpointFrameworkVersionApi
 ): TirEndpointFrameworkVersion {
   return {
-    auto_scale_metrics: (version.framework_auto_scale_metrics ?? []).map(
+    auto_scale_metrics: (version.auto_scale_metrics ?? []).map(
       (metric) => metric.metric_key
     ),
     cpu_image_url: version.cpu_image_url ?? null,
@@ -181,6 +181,29 @@ export const ASYNC_DATE_FILTERS: Record<string, string> = {
   '7d': 'last_7_days',
   '30d': 'custom'
 };
+
+// The platform does not check a custom metric name, so a name the framework
+// version does not publish would make a rule that never fires. Only the
+// custom framework takes free text.
+export function assertCustomMetric(
+  framework: string,
+  customMetric: string | undefined,
+  allowed: string[]
+): void {
+  if (
+    customMetric === undefined ||
+    framework === 'custom' ||
+    allowed.includes(customMetric)
+  ) {
+    return;
+  }
+  throw usage(
+    `${framework} does not publish the custom metric "${customMetric}".`,
+    allowed.length === 0
+      ? 'This framework version has no custom metrics; use --metric concurrency or request-rate.'
+      : `Pass one of: ${allowed.join(', ')}.`
+  );
+}
 
 export function usage(message: string, suggestion: string): CliError {
   return new CliError(message, {

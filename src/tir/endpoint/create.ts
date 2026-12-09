@@ -11,6 +11,7 @@ import { formatTirCommand } from '../api.js';
 import { listTirPlans, type TirPlanItem } from '../plan/index.js';
 import {
   assertCreatableFramework,
+  assertCustomMetric,
   ENDPOINT_NAME_MAX_LENGTH,
   ENDPOINT_NAME_PATTERN,
   filterInferencePlans,
@@ -61,7 +62,7 @@ export async function prepareCreate(
   const name = normalizeName(options.name);
   const workers = readWorkers(options);
   const source = readSource(frameworkName, options);
-  const autoscale = readAutoscale(options, workers, frameworkName);
+  const autoscale = readAutoscale(options, workers);
 
   const endpointClient = runtime.createTirEndpointClient(credentials);
   const frameworks = toVisibleFrameworks(await endpointClient.listFrameworks());
@@ -69,6 +70,11 @@ export async function prepareCreate(
     frameworks,
     frameworkName,
     frameworkVersionId
+  );
+  assertCustomMetric(
+    frameworkName,
+    autoscale.customMetric,
+    version.auto_scale_metrics
   );
 
   const planId = normalizePositiveId(options.planId, 'Plan ID', '--plan-id');
@@ -398,8 +404,7 @@ interface Autoscale {
 // eslint-disable-next-line eslint/complexity
 function readAutoscale(
   options: TirEndpointCreateOptions,
-  workers: Workers,
-  framework: string
+  workers: Workers
 ): Autoscale {
   const enabled = workers.max > workers.min;
   const stabilityPeriod = readDefaultedInteger(
@@ -457,7 +462,7 @@ function readAutoscale(
   if (metric === 'custom' && options.customMetric === undefined) {
     throw usage(
       '--metric custom needs --custom-metric.',
-      'Pass the custom metric name from `e2ectl tir endpoint get <id> --json`.'
+      'Pass a custom metric key from `e2ectl tir endpoint framework list --json`.'
     );
   }
   if (metric !== 'custom' && options.customMetric !== undefined) {
@@ -487,10 +492,6 @@ function readAutoscale(
   if (target > 100_000) {
     throw usage('--threshold can be at most 100000.', 'Pass a lower value.');
   }
-  if (framework === 'custom' || metric === 'custom') {
-    // The custom framework accepts a free-text metric; nothing else to check.
-  }
-
   return {
     ...(options.customMetric === undefined
       ? {}

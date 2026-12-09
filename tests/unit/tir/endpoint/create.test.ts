@@ -25,7 +25,7 @@ const FRAMEWORKS = [
           model_selected: 'cpu-sel'
         },
         engine_args: { max_model_len: { default: 4096 } },
-        framework_auto_scale_metrics: [{ metric_key: 'queue_depth' }],
+        auto_scale_metrics: [{ metric_key: 'queue_depth' }],
         gpu_image_url: {
           model_not_selected: 'gpu-img',
           model_selected: 'gpu-sel'
@@ -276,6 +276,15 @@ describe('endpoint create payload', () => {
       'needs --custom-metric'
     ],
     [{ maxWorkers: '3', metric: 'bogus', threshold: '2' }, 'concurrency'],
+    [
+      {
+        customMetric: 'gpu_temp',
+        maxWorkers: '3',
+        metric: 'custom',
+        threshold: '2'
+      },
+      'does not publish the custom metric "gpu_temp"'
+    ],
     [{ billingType: 'committed' }, 'Committed plan ID'],
     [
       { billingType: 'committed', committedPlanId: '9100', minWorkers: '0' },

@@ -1031,6 +1031,55 @@ describe('endpoint service remaining edges', () => {
     ).rejects.toMatchObject({ code: 'USAGE' });
   });
 
+  it('checks a custom autoscale metric against the framework list', async () => {
+    let sent = false;
+    const service = await makeService(
+      client({
+        endpointAction: () => {
+          sent = true;
+          return Promise.resolve({});
+        },
+        getEndpoint: () =>
+          Promise.resolve({
+            ...RAW,
+            framework_auto_scale_metrics: [{ metric_key: 'queue_depth' }]
+          })
+      })
+    );
+    const options = {
+      maxWorkers: '3',
+      metric: 'custom',
+      minWorkers: '1',
+      threshold: '2'
+    };
+    await expect(
+      service.autoscaleUpdate('5512', { ...options, customMetric: 'gpu_temp' })
+    ).rejects.toMatchObject({
+      code: 'USAGE',
+      message: 'vllm does not publish the custom metric "gpu_temp".'
+    });
+    expect(sent).toBe(false);
+    await service.autoscaleUpdate('5512', {
+      ...options,
+      customMetric: 'queue_depth'
+    });
+    expect(sent).toBe(true);
+
+    const custom = await makeService(
+      client({
+        getEndpoint: () => Promise.resolve({ ...RAW, framework: 'custom' })
+      })
+    );
+    expect(
+      (
+        await custom.autoscaleUpdate('5512', {
+          ...options,
+          customMetric: 'anything'
+        })
+      ).changed
+    ).toBe(true);
+  });
+
   it('rejects a bad queue and a clashing rename', async () => {
     const service = await makeService(client());
     await expect(

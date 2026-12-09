@@ -33,6 +33,7 @@ import {
   type UpdateOverride
 } from './update.js';
 import {
+  assertCustomMetric,
   ASYNC_DATE_FILTERS,
   buildEndpointUrl,
   filterInferencePlans,
@@ -678,6 +679,13 @@ export class TirEndpointService {
       );
     }
     const metric = readAutoscaleMetric(options, min);
+    assertCustomMetric(
+      read.raw.framework ?? '',
+      metric.customMetric,
+      (read.raw.framework_auto_scale_metrics ?? []).map(
+        (entry) => entry.metric_key
+      )
+    );
     const target = readTarget(options.threshold);
     const body = {
       action: 'update_auto_scale',
