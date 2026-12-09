@@ -160,7 +160,7 @@ export function buildTirDatabaseCommand(runtime: CliRuntime): Command {
         '--plan-id <id>',
         `Hourly plan id (from \`${formatTirCommand('database plan list')}\`).`
       )
-      .option('--disk <gb>', 'Disk size in GB, 30-2000. Grows only.', '100')
+      .option('--disk <GB>', 'Disk size in GB, 30-2000. Grows only.', '100')
       .option(
         '--cidr <cidr[:label]>',
         'IPv4 address or CIDR allowed to connect. Repeat for more. Required.',
@@ -265,7 +265,7 @@ export function buildTirDatabaseCommand(runtime: CliRuntime): Command {
       command
         .command('resize <databaseId>')
         .description('Grow the disk. Storage never shrinks.')
-        .requiredOption('--disk <gb>', 'New disk size in GB, 30-2000.'),
+        .requiredOption('--disk <GB>', 'New disk size in GB, 30-2000.'),
       DATABASE_RESIZE_WAIT_TIMEOUT
     )
   ).action(

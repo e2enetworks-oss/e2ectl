@@ -195,7 +195,7 @@ export function buildTirVectorDbCommand(runtime: CliRuntime): Command {
         'New node count, 3 to 10 and above the current count. New nodes bill now and cannot be removed. Asks first.'
       )
       .option(
-        '--disk <disk>',
+        '--disk <GB>',
         'New disk size in GB per node, at least the current size and up to 1000. Bills per GB-month, stopped or not.'
       )
       .option('--force', 'Skip the --nodes confirmation prompt.')

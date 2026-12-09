@@ -248,6 +248,17 @@ describe('tir command-tree grammar', () => {
     expect({ missing, unknown }).toEqual({ missing: [], unknown: [] });
   });
 
+  it('spells the --disk value <GB> everywhere', () => {
+    const bad = nodes
+      .map(({ command, path }) => ({
+        disk: findOption(command, '--disk'),
+        path
+      }))
+      .filter(({ disk }) => disk !== undefined && disk.flags !== '--disk <GB>')
+      .map(({ path }) => pathText(path));
+    expect(bad).toEqual([]);
+  });
+
   it('never uses "instance" in a command or flag name', () => {
     const bad: string[] = [];
     for (const { command, path } of nodes) {

@@ -287,7 +287,7 @@ export function buildTirEndpointCommand(runtime: CliRuntime): Command {
             '--env-file <path>',
             'Read KEY=VALUE lines from a file, or - for stdin.'
           )
-          .option('--disk <gb>', 'Worker disk in GB (default 100).')
+          .option('--disk <GB>', 'Worker disk in GB (default 100).')
           .option(
             '--min-workers <n>',
             'Minimum workers (default 1; 0 means scale to zero).',
