@@ -55,7 +55,9 @@ e2ectl tir endpoint create --name llama-chat --framework vllm \
 ```
 
 An hourly create states its rate and does not ask. A gated model needs
-`--hf-integration-id` from `tir integration list --type hugging-face`.
+`--hf-integration-id` from `tir integration list --type hugging-face`. The CLI
+only lists Hugging Face integrations: add one with your Hugging Face token in
+the console first.
 
 ## Deploy from your repository or a container image
 
