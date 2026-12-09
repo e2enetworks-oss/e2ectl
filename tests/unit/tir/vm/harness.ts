@@ -12,6 +12,7 @@ import type { TirPlanApiGroups } from '../../../../src/tir/plan/index.js';
 import type { TirReservedIpClient } from '../../../../src/tir/reserved-ip/index.js';
 import type { TirSecurityGroupClient } from '../../../../src/tir/security-group/index.js';
 import type { TirSshKeyClient } from '../../../../src/tir/ssh-key/index.js';
+import type { TirVmSnapshotClient } from '../../../../src/tir/vm-snapshot/index.js';
 import type { TirVpcClient } from '../../../../src/tir/vpc/index.js';
 import {
   createTestConfigPath,
@@ -293,6 +294,8 @@ export interface HarnessOptions {
   location?: string;
   notebooks?: Partial<Record<keyof TirNotebookClient, unknown>>;
   pollIntervalMs?: number;
+  // The project's snapshots, for vm create --snapshot-id.
+  snapshots?: unknown[];
 }
 
 export async function createHarness(
@@ -419,6 +422,10 @@ export async function createHarness(
         harness.securityGroups as unknown as TirSecurityGroupClient,
       createTirSshKeyClient: () =>
         harness.sshKeys as unknown as TirSshKeyClient,
+      createTirVmSnapshotClient: () =>
+        ({
+          listProjectSnapshots: () => Promise.resolve(options.snapshots ?? [])
+        }) as unknown as TirVmSnapshotClient,
       createTirVpcClient: () => harness.vpc as unknown as TirVpcClient,
       isInteractive: options.interactive ?? false,
       stderr: harness.stderr,
