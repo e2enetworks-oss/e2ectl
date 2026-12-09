@@ -946,7 +946,7 @@ describe('endpoint service edges', () => {
     ]);
   });
 
-  it('upgrades hourly on a running endpoint with a warning', async () => {
+  it('upgrades hourly with a warning and waits for a stopped endpoint to stay stopped', async () => {
     const service = await makeService(client());
     const result = await service.upgrade('5512', {
       billingType: 'hourly',
@@ -954,6 +954,19 @@ describe('endpoint service edges', () => {
       waitTimeout: '1m'
     });
     expect(result.warnings?.[0]).toContain('new rate');
+
+    const stopped = await makeService(
+      client({
+        getEndpoint: () => Promise.resolve({ ...RAW, status: 'Stopped' })
+      })
+    );
+    const waited = await stopped.upgrade('5512', {
+      billingType: 'hourly',
+      planId: '9001',
+      wait: true,
+      waitTimeout: '2s'
+    });
+    expect(waited).toMatchObject({ item: { status: 'stopped' }, waited: true });
   });
 
   it('rejects an alert that is not attached', async () => {

@@ -487,7 +487,8 @@ export class TirEndpointService {
         read.credentials,
         timeoutMs,
         false,
-        'ready'
+        // A stopped endpoint stays stopped after a plan change.
+        stopped ? 'stopped' : 'ready'
       );
     });
     return {
