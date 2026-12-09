@@ -641,7 +641,7 @@ export interface TirDatabaseAllowlistUpdateCommandResult {
 
 export interface TirDatabaseParameterGroupAttachCommandResult {
   action: 'parameter-group-attach';
-  cancelled: false;
+  cancelled: boolean;
   database_id: number;
   done_ids: number[];
   item: TirDatabaseItem;
@@ -651,7 +651,7 @@ export interface TirDatabaseParameterGroupAttachCommandResult {
 
 export interface TirDatabaseParameterGroupDetachCommandResult {
   action: 'parameter-group-detach';
-  cancelled: false;
+  cancelled: boolean;
   database_id: number;
   done_ids: number[];
   item: TirDatabaseItem;
@@ -670,7 +670,7 @@ export interface TirDatabaseExtensionAddCommandResult {
 
 export interface TirDatabaseVpcAttachCommandResult {
   action: 'vpc-attach';
-  cancelled: false;
+  cancelled: boolean;
   database_id: number;
   done_ids: number[];
   item: TirDatabaseItem;
@@ -680,7 +680,7 @@ export interface TirDatabaseVpcAttachCommandResult {
 
 export interface TirDatabaseVpcDetachCommandResult {
   action: 'vpc-detach';
-  cancelled: false;
+  cancelled: boolean;
   database_id: number;
   done_ids: number[];
   item: TirDatabaseItem;

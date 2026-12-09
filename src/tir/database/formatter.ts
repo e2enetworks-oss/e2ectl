@@ -59,20 +59,32 @@ export function renderTirDatabaseResult(
         ? `Updated the allowlist for database ${result.database_id}.\n${renderAllowlist(result.items)}`
         : `The allowlist for database ${result.database_id} already matches; nothing changed.\n${renderAllowlist(result.items)}`;
     case 'parameter-group-attach':
+      if (result.cancelled) {
+        return 'Attachment cancelled.\n';
+      }
       return result.done_ids.length === 0
         ? `Database ${result.database_id} already has that parameter group; nothing changed.\n`
         : `Attached parameter group ${result.parameter_group_ids[0]} to database ${result.database_id}.\n`;
     case 'parameter-group-detach':
+      if (result.cancelled) {
+        return 'Detachment cancelled.\n';
+      }
       return result.done_ids.length === 0
         ? `Database ${result.database_id} has no parameter group; nothing changed.\n`
         : `Detached the parameter group from database ${result.database_id}.\n`;
     case 'extension-add':
       return renderExtensionAdd(result);
     case 'vpc-attach':
+      if (result.cancelled) {
+        return 'Attachment cancelled.\n';
+      }
       return result.done_ids.length === 0
         ? `Database ${result.database_id} is already on that VPC; nothing changed.\n`
         : `Attached database ${result.database_id} to VPC ${result.vpc_ids[0]}.\n`;
     case 'vpc-detach':
+      if (result.cancelled) {
+        return 'Detachment cancelled.\n';
+      }
       return result.done_ids.length === 0
         ? `Database ${result.database_id} has no customer VPC; nothing changed.\n`
         : `Detached the VPC from database ${result.database_id}.\n`;

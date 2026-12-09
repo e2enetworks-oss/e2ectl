@@ -189,6 +189,39 @@ const RESULTS: TirDatabaseCommandResult[] = [
     vpc_ids: [12]
   },
   {
+    action: 'vpc-attach',
+    cancelled: true,
+    database_id: 9101,
+    done_ids: [],
+    item: ITEM,
+    private_ip: null,
+    vpc_ids: []
+  },
+  {
+    action: 'parameter-group-detach',
+    cancelled: true,
+    database_id: 9101,
+    done_ids: [],
+    item: ITEM,
+    parameter_group_ids: []
+  },
+  {
+    action: 'vpc-detach',
+    cancelled: true,
+    database_id: 9101,
+    done_ids: [],
+    item: ITEM,
+    vpc_ids: []
+  },
+  {
+    action: 'parameter-group-attach',
+    cancelled: true,
+    database_id: 9101,
+    done_ids: [],
+    item: ITEM,
+    parameter_group_ids: []
+  },
+  {
     action: 'vpc-detach',
     cancelled: false,
     database_id: 9101,

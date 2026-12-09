@@ -896,6 +896,32 @@ describe('tir database edit actions', () => {
     expect(detach.stdout).toContain('Detached the VPC');
   });
 
+  it('reports a declined vpc or parameter group change as cancelled', async () => {
+    const client = fakeClient();
+    const vpc = await fixture({
+      client,
+      confirm: false,
+      interactive: true
+    }).run(['vpc', 'attach', '9101', '--vpc-id', '12']);
+    expect(vpc.stdout).toBe('Attachment cancelled.\n');
+    expect(client.attachVpc).not.toHaveBeenCalled();
+
+    const group = await fixture({
+      client,
+      confirm: false,
+      interactive: true
+    }).run([
+      'parameter-group',
+      'attach',
+      '9101',
+      '--parameter-group-id',
+      '88',
+      '--restart'
+    ]);
+    expect(group.stdout).toBe('Attachment cancelled.\n');
+    expect(client.attachParameterGroup).not.toHaveBeenCalled();
+  });
+
   it('refuses a vpc detach that names a different VPC', async () => {
     const attached = fakeClient({
       getDatabase: vi.fn(async () => database({ vpc_id: 12 }))

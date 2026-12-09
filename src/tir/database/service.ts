@@ -915,7 +915,7 @@ export class TirDatabaseService {
       if (!confirmed) {
         return {
           action: 'parameter-group-attach',
-          cancelled: false,
+          cancelled: true,
           database_id: id,
           done_ids: [],
           item: current,
@@ -991,7 +991,7 @@ export class TirDatabaseService {
       if (!confirmed) {
         return {
           action: 'parameter-group-detach',
-          cancelled: false,
+          cancelled: true,
           database_id: id,
           done_ids: [],
           item: current,
@@ -1124,7 +1124,7 @@ export class TirDatabaseService {
     if (!confirmed) {
       return {
         action: 'vpc-attach',
-        cancelled: false,
+        cancelled: true,
         database_id: id,
         done_ids: [],
         item: current,
@@ -1200,7 +1200,7 @@ export class TirDatabaseService {
     if (!confirmed) {
       return {
         action: 'vpc-detach',
-        cancelled: false,
+        cancelled: true,
         database_id: id,
         done_ids: [],
         item: current,
