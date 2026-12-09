@@ -1273,21 +1273,6 @@ export class TirEndpointService {
 
   // Exported for tir load-balancer: resolves an endpoint to the target it
   // sends. Refuses unless the endpoint is ready.
-  async getEndpointRef(
-    id: number
-  ): Promise<{ name: string; resource_ref: string }> {
-    const credentials = await this.credentials({});
-    const read = await this.preReadWith(id, credentials);
-    if (normalizedStatus(read.raw) !== 'ready') {
-      throw new CliError(`Model endpoint ${id} is not ready.`, {
-        code: 'TIR_ENDPOINT_NOT_READY',
-        exitCode: EXIT_CODES.general,
-        suggestion: 'Wait for `ready` before adding it to a load balancer.'
-      });
-    }
-    return { name: read.raw.name, resource_ref: String(id) };
-  }
-
   private runtime(): CliRuntime {
     // prepareCreate only needs the client factories. The command builds the
     // dependency object from the runtime; this keeps the public signature

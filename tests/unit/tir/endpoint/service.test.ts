@@ -9,7 +9,10 @@ import type {
   TirEndpointApiItem,
   TirEndpointClient
 } from '../../../../src/tir/endpoint/index.js';
-import { TirEndpointService } from '../../../../src/tir/endpoint/service.js';
+import {
+  getEndpointRef,
+  TirEndpointService
+} from '../../../../src/tir/endpoint/service.js';
 import {
   createTestConfigPath,
   MemoryWriter
@@ -1165,16 +1168,14 @@ describe('endpoint service edges', () => {
 
 describe('endpoint service remaining edges', () => {
   it('resolves an endpoint ref only when ready', async () => {
-    expect(await (await makeService(client())).getEndpointRef(5512)).toEqual({
+    expect(await getEndpointRef(client(), 5512)).toEqual({
       name: 'llama-chat',
       resource_ref: '5512'
     });
     const notReady = client({
       getEndpoint: () => Promise.resolve({ ...RAW, status: 'Stopped' })
     });
-    await expect(
-      (await makeService(notReady)).getEndpointRef(5512)
-    ).rejects.toMatchObject({
+    await expect(getEndpointRef(notReady, 5512)).rejects.toMatchObject({
       code: 'TIR_ENDPOINT_NOT_READY'
     });
   });
