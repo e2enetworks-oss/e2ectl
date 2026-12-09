@@ -123,11 +123,11 @@ export function toLogItems(payload: unknown): TirLoadBalancerLogItem[] {
     return [];
   }
   if (typeof payload === 'string') {
-    return [{ lines: toLines(payload), pod: DEFAULT_POD }];
+    return onePod(payload, DEFAULT_POD);
   }
   if (Array.isArray(payload)) {
     if (payload.every((entry) => typeof entry === 'string')) {
-      return [{ lines: toLines(payload), pod: DEFAULT_POD }];
+      return onePod(payload, DEFAULT_POD);
     }
     return payload.map((entry: unknown, index) => podItem(entry, index));
   }
@@ -139,16 +139,20 @@ export function toLogItems(payload: unknown): TirLoadBalancerLogItem[] {
     return toLogItems(record.logs);
   }
   if (typeof record.logs === 'string') {
-    return [
-      {
-        lines: toLines(record.logs),
-        pod: typeof record.pod === 'string' ? record.pod : DEFAULT_POD
-      }
-    ];
+    return onePod(
+      record.logs,
+      typeof record.pod === 'string' ? record.pod : DEFAULT_POD
+    );
   }
   return Object.entries(record)
     .filter(([, value]) => typeof value === 'string')
     .map(([pod, value]) => ({ lines: toLines(value), pod }));
+}
+
+// One pod's text; an empty reply is no items, so the output says so.
+function onePod(value: unknown, pod: string): TirLoadBalancerLogItem[] {
+  const lines = toLines(value);
+  return lines.length === 0 ? [] : [{ lines, pod }];
 }
 
 function podItem(entry: unknown, index: number): TirLoadBalancerLogItem {

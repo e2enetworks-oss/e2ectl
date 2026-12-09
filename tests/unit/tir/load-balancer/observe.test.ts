@@ -68,6 +68,10 @@ describe('load balancer log shapes', () => {
       { lines: ['a', 'b'], pod: 'lb-0' }
     ]);
     expect(toLogItems(null)).toEqual([]);
+    expect(toLogItems([])).toEqual([]);
+    expect(toLogItems({ logs: [] })).toEqual([]);
+    expect(toLogItems('')).toEqual([]);
+    expect(toLogItems({ logs: '\n' })).toEqual([]);
     expect(toLogItems(5)).toEqual([]);
   });
 
