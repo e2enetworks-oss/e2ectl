@@ -504,7 +504,7 @@ function readAutoscale(
   };
 }
 
-function readDefaultedInteger(
+export function readDefaultedInteger(
   value: string | undefined,
   label: string,
   flag: string,

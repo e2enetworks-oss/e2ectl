@@ -29,7 +29,8 @@ import {
   normalizeEndpointName,
   parseEnvFlags,
   parseEnvLines,
-  prepareCreate
+  prepareCreate,
+  readDefaultedInteger
 } from './create.js';
 import {
   buildContainerConfigBody,
@@ -717,11 +718,13 @@ export class TirEndpointService {
     const body = {
       action: 'update_auto_scale',
       auto_scale_policy: {
-        initial_cooldown_period: readDefaulted(
+        initial_cooldown_period: readDefaultedInteger(
           options.initialCooldown,
-          300,
+          'Initial cooldown (seconds)',
+          '--initial-cooldown',
           30,
-          86_400
+          86_400,
+          300
         ),
         is_hold_queue: metric.metric !== 'custom',
         max_replicas: max,
@@ -736,7 +739,14 @@ export class TirEndpointService {
             value: target
           }
         ],
-        stability_period: readDefaulted(options.stabilityPeriod, 60, 1, 1800)
+        stability_period: readDefaultedInteger(
+          options.stabilityPeriod,
+          'Stability period (seconds)',
+          '--stability-period',
+          1,
+          1800,
+          60
+        )
       }
     };
     await read.client.endpointAction(id, body);
@@ -2033,19 +2043,6 @@ function readTarget(value: string | undefined): number {
     throw usage('--threshold can be at most 100000.', 'Pass a lower value.');
   }
   return target;
-}
-
-function readDefaulted(
-  value: string | undefined,
-  fallback: number,
-  min: number,
-  max: number
-): number {
-  if (value === undefined) {
-    return fallback;
-  }
-  const parsed = normalizeMinimumInteger(value, 'Value', '--value', min);
-  return parsed > max ? max : parsed;
 }
 
 function assertInterval(value: string): string {

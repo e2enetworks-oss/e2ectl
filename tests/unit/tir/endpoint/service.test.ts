@@ -257,6 +257,36 @@ describe('endpoint service flows', () => {
     ).toBe(false);
   });
 
+  it('refuses an autoscale timing past its limit instead of clamping it', async () => {
+    let sent = 0;
+    const service = await makeService(
+      client({
+        endpointAction: () => {
+          sent += 1;
+          return Promise.resolve({});
+        }
+      })
+    );
+    const base = {
+      maxWorkers: '4',
+      metric: 'concurrency',
+      minWorkers: '1',
+      threshold: '2'
+    };
+    await expect(
+      service.autoscaleUpdate('5512', { ...base, initialCooldown: '999999' })
+    ).rejects.toMatchObject({
+      code: 'USAGE',
+      message: 'Initial cooldown (seconds) can be at most 86400.'
+    });
+    await expect(
+      service.autoscaleUpdate('5512', { ...base, stabilityPeriod: '1801' })
+    ).rejects.toMatchObject({
+      suggestion: 'Pass --stability-period 1800 or less.'
+    });
+    expect(sent).toBe(0);
+  });
+
   it('reads logs, replicas and access logs', async () => {
     const service = await makeService(client());
     expect((await service.logList('5512', { pod: 'w' })).lines).toEqual([
