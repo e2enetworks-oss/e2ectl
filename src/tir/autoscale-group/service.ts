@@ -1641,11 +1641,7 @@ function assertSchedulesSaved(
   }
   const lines = failed.map((result) => {
     const name = result.input?.name ?? 'a schedule';
-    const text =
-      typeof result.errors === 'string'
-        ? publicText(result.errors, 'refused')
-        : 'refused';
-    return `${name}: ${text}`;
+    return `${name}: ${scheduleErrorText(result.errors)}`;
   });
   throw new AppError(
     `${NOUN} ${id} was saved, but ${failed.length} schedule(s) failed. The group is billed and will not scale as asked.`,
@@ -1717,6 +1713,38 @@ function sameSchedule(
     (a.name ?? '') === (b.name ?? '') &&
     a.target_min_replicas === b.target_min_replicas
   );
+}
+
+// A per-rule refusal in the CLI's words; the API names its fields.
+const SCHEDULE_ERRORS: [RegExp, (match: RegExpExecArray) => string][] = [
+  [
+    /could not parse cron_expression '([^']*)'/i,
+    (match) => `the cron "${match[1] ?? ''}" is not valid`
+  ],
+  [
+    /target_max_replicas must be greater|target_min_replicas/i,
+    () => 'the count must be below the group maximum'
+  ],
+  [
+    /target_max_replicas cannot exceed/i,
+    () => 'the maximum is above the limit of 60'
+  ],
+  [/duration_seconds/i, () => 'the hold must be from 1m to 30d, or permanent'],
+  [/cron_expression is required/i, () => 'a cron is required'],
+  [/timezone_name/i, () => 'the time zone is not valid']
+];
+
+function scheduleErrorText(errors: unknown): string {
+  if (typeof errors !== 'string') {
+    return 'refused';
+  }
+  for (const [pattern, text] of SCHEDULE_ERRORS) {
+    const match = pattern.exec(errors);
+    if (match !== null) {
+      return text(match);
+    }
+  }
+  return publicText(errors, 'refused') ?? 'refused';
 }
 
 function findSchedule(

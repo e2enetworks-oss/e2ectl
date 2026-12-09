@@ -107,10 +107,9 @@ export function toAutoscaleGroupItem(
       status === 'failed'
         ? {
             kind: nul(raw.failure_kind),
-            reason: publicText(
-              raw.failure_reason,
+            reason:
+              publicText(raw.failure_reason, null) ??
               failureText(raw.failure_kind)
-            )
           }
         : null,
     has_ever_reached_running_state: raw.has_ever_reached_running_state === true,

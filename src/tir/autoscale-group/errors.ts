@@ -261,14 +261,16 @@ const RULES: Rule[] = [
 
 // The status's public sentence, for a reply whose text names an internal
 // part of the platform.
-function publicSentence(status: number): string {
-  if (status === 404) {
+function publicSentence(error: AppError): string {
+  if (error.code === 'TIR_WRITE_UNCERTAIN') {
+    return 'TIR could not finish the request; the change may or may not have gone through.';
+  }
+  if (error.httpStatus === 404) {
     return 'TIR could not find that resource.';
   }
-  if (status >= 500) {
-    return 'TIR could not finish the request.';
-  }
-  return 'TIR refused the request.';
+  return (error.httpStatus ?? 0) >= 500
+    ? 'TIR could not finish the request.'
+    : 'TIR refused the request.';
 }
 
 // Maps a failed call to this product's code and next step. Leaves alone what
@@ -290,7 +292,7 @@ export function explainError(
   );
   const details = error.details.filter((line) => !hasInternalName(line));
   const safeMessage = hasInternalName(error.message)
-    ? publicSentence(status)
+    ? publicSentence(error)
     : error.message;
 
   if (rule === undefined) {
