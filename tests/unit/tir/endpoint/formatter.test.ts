@@ -240,7 +240,7 @@ describe('endpoint formatter', () => {
       render({
         action: 'access-log-list',
         endpoint_id: 1,
-        items: [{ name: 'f', size: 1, updated_at: 't' }]
+        items: [{ name: 'f' }]
       })
     ).toContain('f');
     expect(

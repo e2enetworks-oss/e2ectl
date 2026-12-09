@@ -70,7 +70,7 @@ function client(overrides: Partial<TirEndpointClient> = {}): TirEndpointClient {
     getLogs: () => Promise.resolve(['line']),
     getMonitoring: () => Promise.resolve({}),
     getReplica: () => Promise.resolve({ name: 'w', status: 'Ready' }),
-    listAccessLogFiles: () => Promise.resolve([{ file_name: 'f' }]),
+    listAccessLogFiles: () => Promise.resolve(['f']),
     listAlertAttachments: () => Promise.resolve([{ alert_id: 42, id: 7 }]),
     listAsyncStatus: () => Promise.resolve({ rows: [{ id: 1 }], total: 1 }),
     listEndpoints: () => Promise.resolve([RAW]),
@@ -781,7 +781,7 @@ describe('endpoint service edges', () => {
     const service = await makeService(
       client({
         listAccessLogFiles: () =>
-          Promise.resolve([{ file_name: 'f', size: 2, last_modified: 't' }])
+          Promise.resolve(['2026-12-01-05', '2026-12-01-06'])
       })
     );
     expect(
@@ -796,11 +796,10 @@ describe('endpoint service edges', () => {
     expect(
       (await service.logList('5512', { pod: 'w', seconds: '30' })).lines
     ).toEqual(['line']);
-    expect((await service.accessLogList('5512', {})).items[0]).toEqual({
-      name: 'f',
-      size: 2,
-      updated_at: 't'
-    });
+    expect((await service.accessLogList('5512', {})).items).toEqual([
+      { name: '2026-12-01-05' },
+      { name: '2026-12-01-06' }
+    ]);
   });
 
   it('upgrades hourly on a running endpoint with a warning', async () => {

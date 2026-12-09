@@ -813,13 +813,7 @@ export class TirEndpointService {
     return {
       action: 'access-log-list',
       endpoint_id: id,
-      items: rows.map((row) => ({
-        name: stringField(row.file_name) || stringField(row.name),
-        ...(typeof row.size === 'number' ? { size: row.size } : {}),
-        ...(typeof row.last_modified === 'string'
-          ? { updated_at: row.last_modified }
-          : {})
-      }))
+      items: rows.map((name) => ({ name }))
     };
   }
 

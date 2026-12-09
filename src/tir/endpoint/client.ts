@@ -55,7 +55,7 @@ export interface TirEndpointClient {
     query: { interval: string; replica?: string }
   ): Promise<Record<string, unknown>>;
   getReplica(id: number, podName: string): Promise<Record<string, unknown>>;
-  listAccessLogFiles(id: number): Promise<Record<string, unknown>[]>;
+  listAccessLogFiles(id: number): Promise<string[]>;
   listAlertAttachments(id: number): Promise<Record<string, unknown>[]>;
   listAsyncStatus(
     id: number,
@@ -198,8 +198,11 @@ export class TirEndpointApiClient implements TirEndpointClient {
     );
   }
 
-  async listAccessLogFiles(id: number): Promise<Record<string, unknown>[]> {
-    return await this.readList(id, 'access-logs/list-per-hour/');
+  // The reply is a plain list of hourly file names.
+  async listAccessLogFiles(id: number): Promise<string[]> {
+    return (
+      await this.readList<unknown>(id, 'access-logs/list-per-hour/')
+    ).filter((name): name is string => typeof name === 'string' && name !== '');
   }
 
   async listAlertAttachments(id: number): Promise<Record<string, unknown>[]> {
@@ -340,14 +343,14 @@ export class TirEndpointApiClient implements TirEndpointClient {
     }
   }
 
-  private async readList(
+  private async readList<T = Record<string, unknown>>(
     id: number,
     suffix: string
-  ): Promise<Record<string, unknown>[]> {
+  ): Promise<T[]> {
     try {
-      const response = await this.transport.get<
-        ApiEnvelope<Record<string, unknown>[]>
-      >(`${INFERENCE_PATH}${id}/${suffix}`);
+      const response = await this.transport.get<ApiEnvelope<T[]>>(
+        `${INFERENCE_PATH}${id}/${suffix}`
+      );
       return Array.isArray(response.data) ? response.data : [];
     } catch (error: unknown) {
       throw asUpstreamFailure(error, 'GET', UPSTREAM_PATTERNS);

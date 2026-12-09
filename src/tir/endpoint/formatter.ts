@@ -280,13 +280,9 @@ function formatAttach(
 function formatAccessLogTable(
   result: Extract<TirEndpointCommandResult, { action: 'access-log-list' }>
 ): string {
-  const table = buildTable({ head: ['File', 'Size', 'Updated'] });
+  const table = buildTable({ head: ['File'] });
   for (const item of result.items) {
-    table.push([
-      item.name,
-      item.size === undefined ? '' : String(item.size),
-      item.updated_at ?? ''
-    ]);
+    table.push([item.name]);
   }
   return table.toString();
 }

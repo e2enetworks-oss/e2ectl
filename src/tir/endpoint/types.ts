@@ -260,8 +260,6 @@ export interface TirEndpointLogLineResult {
 
 export interface TirEndpointAccessLogFile {
   name: string;
-  size?: number | null;
-  updated_at?: string | null;
 }
 
 export interface TirEndpointAccessLogListCommandResult {

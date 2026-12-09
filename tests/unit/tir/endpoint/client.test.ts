@@ -130,6 +130,9 @@ describe('endpoint API client', () => {
       if (path.endsWith('/access-logs/')) {
         return Promise.resolve(ok('x\ny'));
       }
+      if (path.endsWith('/list-per-hour/')) {
+        return Promise.resolve(ok(['2026-12-01-05', '', '2026-12-01-06']));
+      }
       if (path.endsWith('/async_config/')) {
         return Promise.resolve(ok({ async_enabled: true }));
       }
@@ -151,7 +154,10 @@ describe('endpoint API client', () => {
     ).toMatchObject({
       cards: []
     });
-    expect(await client.listAccessLogFiles(1)).toEqual([{ name: 'f' }]);
+    expect(await client.listAccessLogFiles(1)).toEqual([
+      '2026-12-01-05',
+      '2026-12-01-06'
+    ]);
     expect(await client.listReplicas(1)).toEqual([{ name: 'f' }]);
     expect(await client.getReplica(1, 'pod')).toEqual([{ name: 'f' }]);
     expect(await client.listSecurityGroups(1)).toEqual([{ name: 'f' }]);
