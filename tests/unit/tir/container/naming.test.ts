@@ -25,7 +25,8 @@ const sourceFiles = collect(join(repoRoot, 'src'), '.ts').filter(
 );
 const docFiles = [
   ...collect(join(repoRoot, 'docs'), '.md'),
-  join(repoRoot, 'README.md')
+  join(repoRoot, 'README.md'),
+  join(repoRoot, 'CONTRIBUTING.md')
 ];
 
 interface Hit {
@@ -100,5 +101,38 @@ describe('the tir container rename has no leftover wording', () => {
       expect(contents).not.toContain('instance_id');
       expect(contents).not.toContain('instanceId');
     }
+  });
+
+  it('uses the container spellings for the internal identifiers', () => {
+    const oldIdentifiers = [
+      /\bInstance(?:Task|Context|Goal)\b/,
+      /\binstanceError\b/,
+      /\blistInstancePlans\b/,
+      /\bnormalizeInstanceName\b/,
+      /\brenderInstance\b/,
+      /\binstanceLines\b/,
+      /\bINSTANCE_POLL_INTERVAL_MS\b/
+    ];
+
+    for (const file of collect(join(repoRoot, 'src/tir/container'), '.ts')) {
+      const contents = readFileSync(file, 'utf8');
+      for (const pattern of oldIdentifiers) {
+        expect(contents, `${relative(repoRoot, file)} ${pattern}`).not.toMatch(
+          pattern
+        );
+      }
+    }
+  });
+
+  it('lists every renamed value in the container guide older-name section', () => {
+    const guide = readFileSync(
+      join(repoRoot, 'docs/user-guides/tir-containers.md'),
+      'utf8'
+    );
+
+    expect(guide).toContain('TIR_IS_CONTAINER');
+    expect(guide).toContain('used_by[].type');
+    expect(guide).toContain('security-group get');
+    expect(guide).toContain('resource_type');
   });
 });

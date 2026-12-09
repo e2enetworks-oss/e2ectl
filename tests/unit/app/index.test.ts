@@ -122,6 +122,18 @@ describe('runCli', () => {
       'Error: Unknown command "dbaas".\n\nNext step: Commands now start with the platform name. Did you mean "e2ectl myaccount dbaas create"?\n'
     ],
     [
+      ['instance', 'list'],
+      'Error: Unknown command "instance".\n\nNext step: Commands now start with the platform name. Did you mean "e2ectl tir container list"?\n'
+    ],
+    [
+      ['instance', 'get', '4821'],
+      'Error: Unknown command "instance".\n\nNext step: Commands now start with the platform name. Did you mean "e2ectl tir container get"?\n'
+    ],
+    [
+      ['plan', 'list'],
+      'Error: Unknown command "plan".\n\nNext step: Run e2ectl --help to see the commands.\n'
+    ],
+    [
       ['ls'],
       'Error: Unknown command "ls".\n\nNext step: Run e2ectl --help to see the commands.\n'
     ],
@@ -214,12 +226,16 @@ describe('runCli', () => {
       'Error: --instance-id is now --container-id.\n\nNext step: Run e2ectl tir reserved-ip reserve --help to see the flag.\n'
     ],
     [
+      ['tir', 'reserved-ip', 'reserve', '--instance-id=5513'],
+      'Error: --instance-id is now --container-id.\n\nNext step: Run e2ectl tir reserved-ip reserve --help to see the flag.\n'
+    ],
+    [
       ['tir', 'alert', 'create', '--resource-type', 'instance'],
-      'Error: --resource-type instance is now --resource-type container.\n\nNext step: Run e2ectl tir alert --help to see the resource types.\n'
+      'Error: --resource-type instance is now --resource-type container.\n\nNext step: Run e2ectl tir alert create --help to see the resource types.\n'
     ],
     [
       ['tir', 'alert', 'list', '--resource-type', 'instance'],
-      'Error: --resource-type instance is now --resource-type container.\n\nNext step: Run e2ectl tir alert --help to see the resource types.\n'
+      'Error: --resource-type instance is now --resource-type container.\n\nNext step: Run e2ectl tir alert list --help to see the resource types.\n'
     ]
   ])('hints the container spelling for %j', async (args, expected) => {
     const { runtime, stderr, stdout } = createRuntimeFixture();
@@ -426,6 +442,68 @@ describe('runCli', () => {
       }
     }
   );
+
+  it('lists container and not instance in tir --help', async () => {
+    const { runtime, stderr } = createRuntimeFixture();
+    const writeSpy = vi
+      .spyOn(process.stdout, 'write')
+      .mockImplementation(() => true);
+
+    try {
+      const exitCode = await runCli(
+        ['node', CLI_COMMAND_NAME, 'tir', '--help'],
+        runtime,
+        stderr
+      );
+
+      const output = writeSpy.mock.calls.map((call) => call[0]).join('');
+      expect(exitCode).toBe(0);
+      expect(stderr.buffer).toBe('');
+      expect(output).toContain('container');
+      expect(output).not.toContain('instance');
+    } finally {
+      writeSpy.mockRestore();
+    }
+  });
+
+  it('prints the moved hint for tir instance --help', async () => {
+    const { runtime, stderr, stdout } = createRuntimeFixture();
+
+    const exitCode = await runCli(
+      ['node', CLI_COMMAND_NAME, 'tir', 'instance', '--help'],
+      runtime,
+      stderr
+    );
+
+    expect(exitCode).toBe(2);
+    expect(stdout.buffer).toBe('');
+    expect(stderr.buffer).toContain(
+      'tir instance is now "e2ectl tir container'
+    );
+  });
+
+  it('runs container help for a child command', async () => {
+    const { runtime, stderr } = createRuntimeFixture();
+    const writeSpy = vi
+      .spyOn(process.stdout, 'write')
+      .mockImplementation(() => true);
+
+    try {
+      const exitCode = await runCli(
+        ['node', CLI_COMMAND_NAME, 'tir', 'container', 'help', 'get'],
+        runtime,
+        stderr
+      );
+
+      expect(exitCode).toBe(0);
+      expect(stderr.buffer).toBe('');
+      expect(writeSpy).toHaveBeenCalledWith(
+        expect.stringContaining('Usage: e2ectl tir container get')
+      );
+    } finally {
+      writeSpy.mockRestore();
+    }
+  });
 
   it('formats invalid node ids through the same CLI contract', async () => {
     const { runtime, stderr, stdout } = createRuntimeFixture();

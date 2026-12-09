@@ -1,5 +1,5 @@
 import {
-  renderInstance,
+  renderContainer,
   renderTirContainerResult
 } from '../../../../src/tir/container/formatter.js';
 import { toTirNotebookItem } from '../../../../src/tir/notebook/index.js';
@@ -410,7 +410,7 @@ describe('renderTirContainerResult', () => {
   });
 });
 
-describe('renderInstance', () => {
+describe('renderContainer', () => {
   it('fills the get view when fields are missing', () => {
     const bare = {
       ...ITEM,
@@ -444,7 +444,7 @@ describe('renderInstance', () => {
       vpc_ips: []
     };
 
-    const output = renderInstance(bare);
+    const output = renderContainer(bare);
     expect(output).toContain('Plan:  (plan id ?)');
     expect(output).toContain('GPU: none');
     expect(output).toContain('Size: ');
@@ -483,7 +483,7 @@ describe('renderInstance', () => {
       vpc_ips: [{ id: 6, ip_address: '198.51.100.8' }]
     };
 
-    const output = renderInstance(full);
+    const output = renderContainer(full);
     expect(output).toContain('Locked: Actions are locked by E2E Networks.');
     expect(output).toContain('An abuse flag blocks it; only stop works.');
     expect(output).toContain('URL: registry.example.com/img:1');
@@ -505,14 +505,14 @@ describe('renderInstance', () => {
       status: 'stopped',
       ssh: { ...ITEM.ssh, command: null, enabled: true }
     };
-    expect(renderInstance(stopped)).toContain('App: when running');
-    expect(renderInstance(stopped)).toContain('SSH: when running');
+    expect(renderContainer(stopped)).toContain('App: when running');
+    expect(renderContainer(stopped)).toContain('SSH: when running');
 
     const noKey = {
       ...ITEM,
       ssh: { ...ITEM.ssh, command: null, enabled: false }
     };
-    expect(renderInstance(noKey)).toContain('SSH: off (no SSH key)');
+    expect(renderContainer(noKey)).toContain('SSH: off (no SSH key)');
   });
 
   it('falls back from an image name to its URL and type', () => {
@@ -520,17 +520,17 @@ describe('renderInstance', () => {
       ...ITEM,
       image: { ...ITEM.image, name: null, url: 'img:1', type: 'custom' }
     };
-    expect(renderInstance(withUrl)).toContain('Image: img:1');
+    expect(renderContainer(withUrl)).toContain('Image: img:1');
 
     const withType = {
       ...ITEM,
       image: { ...ITEM.image, name: null, url: null, type: 'custom' }
     };
-    expect(renderInstance(withType)).toContain('Image: custom');
+    expect(renderContainer(withType)).toContain('Image: custom');
   });
 });
 
-describe('renderInstance optional plan and image text', () => {
+describe('renderContainer optional plan and image text', () => {
   it('shows a spot plan and empty committed fields', () => {
     const item = {
       ...ITEM,
@@ -543,7 +543,7 @@ describe('renderInstance optional plan and image text', () => {
       plan: { ...ITEM.plan, spot: true }
     };
 
-    const output = renderInstance(item);
+    const output = renderContainer(item);
     expect(output).toContain('Billing: hourly (spot)');
     expect(output).toContain('Term ends: \n');
     expect(output).toContain('At term end: \n');

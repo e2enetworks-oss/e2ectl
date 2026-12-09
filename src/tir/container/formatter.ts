@@ -42,7 +42,7 @@ export function renderTirContainerResult(
     case 'list':
       return renderList(result.items);
     case 'get':
-      return renderInstance(result.item);
+      return renderContainer(result.item);
     case 'create':
       return renderCreate(result.items[0], result.waited, result.cancelled);
     case 'delete':
@@ -154,7 +154,7 @@ function renderCreate(
   if (!waited) {
     return `Container ${item.id} (${item.name}) is starting. Check it with ${formatTirCommand(`container get ${item.id}`)}, or wait with --wait.\n`;
   }
-  return `${renderInstance(item)}\nNext: ${formatTirCommand(`container get ${item.id}`)}\n`;
+  return `${renderContainer(item)}\nNext: ${formatTirCommand(`container get ${item.id}`)}\n`;
 }
 
 function renderState(result: TirContainerStateCommandResult): string {
@@ -167,9 +167,9 @@ function renderState(result: TirContainerStateCommandResult): string {
 }
 
 // The get view: one block per topic.
-export function renderInstance(item: TirNotebookItem): string {
+export function renderContainer(item: TirNotebookItem): string {
   const blocks: [string, [string, string][]][] = [
-    ['Container', instanceLines(item)],
+    ['Container', containerLines(item)],
     ['Image', imageLines(item)],
     ['Plan', planLines(item)],
     ['Workspace', workspaceLines(item)],
@@ -185,7 +185,7 @@ export function renderInstance(item: TirNotebookItem): string {
     .join('\n');
 }
 
-function instanceLines(item: TirNotebookItem): [string, string][] {
+function containerLines(item: TirNotebookItem): [string, string][] {
   return [
     ['ID', String(item.id)],
     ['Name', item.name],

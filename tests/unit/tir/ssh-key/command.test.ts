@@ -115,6 +115,14 @@ describe('tir ssh-key', () => {
               project_owner: 'Asha Rao',
               resource_name: 'slurm-a',
               resource_type: 'training_cluster'
+            },
+            {
+              id: 5513,
+              project_id: 91011,
+              project_name: 'research',
+              project_owner: 'Asha Rao',
+              resource_name: 'notebook-vm',
+              resource_type: 'notebook'
             }
           ]
         } as never)
@@ -134,15 +142,17 @@ describe('tir ssh-key', () => {
             project_name: 'research',
             type: 'container'
           },
-          { id: 41, type: 'training-cluster' }
+          { id: 41, type: 'training-cluster' },
+          { id: 5513, type: 'container' }
         ],
-        used_by_count: 2
+        used_by_count: 3
       }
     });
     expect(json.stdout).not.toContain('Asha');
 
     const human = await run(client, ['tir', 'ssh-key', 'get', '7']);
     expect(human.stdout).toContain('container 5512 (trainer)');
+    expect(human.stdout).toContain('container 5513 (notebook-vm)');
     expect(human.stdout).not.toContain('Asha');
   });
 

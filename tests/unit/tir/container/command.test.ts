@@ -1,6 +1,29 @@
+import type { Command } from 'commander';
+
+import { buildTirContainerCommand } from '../../../../src/tir/container/index.js';
+import { createTestRuntime } from '../../../helpers/runtime.js';
 import { createHarness, NOTEBOOK } from './harness.js';
 
 const ID = String(NOTEBOOK.id);
+
+function commandPaths(root: Command, prefix: string[] = []): string[][] {
+  const paths: string[][] = [];
+
+  for (const child of root.commands) {
+    const path = [...prefix, child.name()];
+    paths.push(path, ...commandPaths(child, path));
+  }
+
+  return paths;
+}
+
+function follow(root: Command, path: string[]): Command {
+  return path.reduce(
+    (command, word) =>
+      command.commands.find((child) => child.name() === word) ?? command,
+    root
+  );
+}
 
 const GROUPS = [
   [],
@@ -22,6 +45,23 @@ describe('tir container command groups', () => {
       const harness = await createHarness();
       await expect(harness.run(args, { json: false })).resolves.toBeDefined();
     }
+  });
+
+  it('renders help for every command below container', () => {
+    const root = buildTirContainerCommand(createTestRuntime());
+    const paths = commandPaths(root);
+
+    expect(paths.length).toBeGreaterThan(40);
+    for (const path of paths) {
+      expect(follow(root, path).helpInformation()).toContain('Usage:');
+    }
+  });
+
+  it('does not repeat the noun in the log and event group text', () => {
+    const root = buildTirContainerCommand(createTestRuntime());
+
+    expect(follow(root, ['log']).description()).toBe("A container's output.");
+    expect(follow(root, ['event']).description()).toBe("A container's events.");
   });
 });
 

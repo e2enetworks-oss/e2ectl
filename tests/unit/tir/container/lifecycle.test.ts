@@ -405,6 +405,51 @@ describe('tir container resize', () => {
     expect(harness.notebooks.resizeDisk).toHaveBeenCalledWith(4821, 500);
   });
 
+  it('still names the included size when the reply omits it', async () => {
+    const harness = await createHarness({
+      notebooks: {
+        getNotebook: vi.fn(() =>
+          Promise.resolve({
+            ...NOTEBOOK,
+            free_disk_size_in_gb: null
+          })
+        )
+      }
+    });
+
+    expect(
+      await harness.run(['resize', '4821', '--disk', '500'])
+    ).toMatchObject({
+      warnings: [
+        'The new size can take a few minutes to show inside the container.',
+        'Storage above the 200 GB included with this plan is billed per GB per 720-hour month.'
+      ]
+    });
+  });
+
+  it('uses the generic storage line when the plan specs are missing too', async () => {
+    const harness = await createHarness({
+      notebooks: {
+        getNotebook: vi.fn(() =>
+          Promise.resolve({
+            ...NOTEBOOK,
+            free_disk_size_in_gb: null,
+            sku_details: null
+          })
+        )
+      }
+    });
+
+    expect(
+      await harness.run(['resize', '4821', '--disk', '500'])
+    ).toMatchObject({
+      warnings: [
+        'The new size can take a few minutes to show inside the container.',
+        "Storage above the plan's included size is billed per GB per 720-hour month."
+      ]
+    });
+  });
+
   it('does nothing for the same size', async () => {
     const harness = await createHarness();
 

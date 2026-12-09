@@ -38,21 +38,21 @@ export type TirContainerRuntime = Pick<
 
 // running: create, start, upgrade, a stopped convert. restarted: restart,
 // and an image change or restore on a running container. stopped: stop.
-export type InstanceGoal = 'restarted' | 'running' | 'stopped';
+export type ContainerGoal = 'restarted' | 'running' | 'stopped';
 
-export interface InstanceContext {
+export interface ContainerContext {
   client: TirNotebookClient;
   credentials: ResolvedTirCredentials;
   ref: TirComputeRef;
 }
 
 // One write on one container, after the guard read.
-export interface InstanceTask extends InstanceContext {
+export interface ContainerTask extends ContainerContext {
   confirm(force: boolean | undefined, question: string): Promise<boolean>;
   raw: TirNotebookApiItem;
   runtime: TirContainerRuntime;
   timeoutMs: number | undefined;
-  wait(goal: InstanceGoal): Promise<TirNotebookItem>;
+  wait(goal: ContainerGoal): Promise<TirNotebookItem>;
 }
 
 export interface TirContainerWaitOptions {

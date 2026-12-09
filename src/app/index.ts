@@ -301,6 +301,11 @@ function findMovedProduct(
     return { platform: exact, productName: word };
   }
 
+  const renamed = findRenamedTirProduct(program, word);
+  if (renamed !== undefined) {
+    return renamed;
+  }
+
   if (closestTopLevelName !== undefined) {
     return undefined;
   }
@@ -329,6 +334,35 @@ function findPlatformWithProduct(
       (product) => product.name() === productName && product.commands.length > 0
     )
   );
+}
+
+// A top-level word that is an old TIR product name maps to that product's
+// current name under `tir`. Only a one-word mapping is a renamed product;
+// the other entries are moved subcommands.
+function findRenamedTirProduct(
+  program: Command,
+  word: string
+): { platform: Command; productName: string } | undefined {
+  if (!Object.hasOwn(MOVED_TIR_SUBCOMMANDS, word)) {
+    return undefined;
+  }
+
+  const mapping = MOVED_TIR_SUBCOMMANDS[word];
+  if (mapping === undefined || mapping.length !== 1) {
+    return undefined;
+  }
+
+  const productName = mapping[0] as string;
+  const tir = program.commands.find((command) => command.name() === 'tir');
+  const exists =
+    tir !== undefined &&
+    tir.commands.some(
+      (product) => product.name() === productName && product.commands.length > 0
+    );
+
+  return tir === undefined || !exists
+    ? undefined
+    : { platform: tir, productName };
 }
 
 // The nearest command name close enough to be a typo: none for words of one
@@ -426,7 +460,7 @@ function retiredNameError(
 
   if (
     commandPath === 'tir reserved-ip reserve' &&
-    message.includes("'--instance-id'")
+    /'--instance-id(=[^']*)?'/.test(message)
   ) {
     return new CliError('--instance-id is now --container-id.', {
       code: 'USAGE',
@@ -445,7 +479,7 @@ function retiredNameError(
       {
         code: 'USAGE',
         exitCode: EXIT_CODES.usage,
-        suggestion: 'Run e2ectl tir alert --help to see the resource types.'
+        suggestion: `Run e2ectl ${commandPath} --help to see the resource types.`
       }
     );
   }

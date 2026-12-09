@@ -181,7 +181,9 @@ export function buildTirContainerCommand(runtime: CliRuntime): Command {
 
   addTirContextOptions(buildCreateCommand(command)).action(
     async (options: TirContainerCreateOptions, commandInstance: Command) => {
-      write(await service.create(options), commandInstance);
+      const json =
+        commandInstance.optsWithGlobals<GlobalOptions>().json ?? false;
+      write(await service.create(options, json), commandInstance);
     }
   );
 
@@ -213,7 +215,9 @@ export function buildTirContainerCommand(runtime: CliRuntime): Command {
       options: TirContainerUpgradeOptions,
       commandInstance: Command
     ) => {
-      write(await service.upgrade(containerId, options), commandInstance);
+      const json =
+        commandInstance.optsWithGlobals<GlobalOptions>().json ?? false;
+      write(await service.upgrade(containerId, options, json), commandInstance);
     }
   );
 
@@ -414,7 +418,7 @@ function buildObserveCommands(
   service: TirContainerService,
   write: Write
 ): Command {
-  const log = new Command('log').description("A container's container output.");
+  const log = new Command('log').description("A container's output.");
   addTirContextOptions(
     log
       .command('list <containerId>')
@@ -440,9 +444,7 @@ function buildEventAndMetricCommands(
   service: TirContainerService,
   write: Write
 ): Command[] {
-  const event = new Command('event').description(
-    "A container's container events."
-  );
+  const event = new Command('event').description("A container's events.");
   addTirContextOptions(
     event
       .command('list <containerId>')

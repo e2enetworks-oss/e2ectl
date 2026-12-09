@@ -27,7 +27,7 @@ import {
 import { assertUniqueMountPaths, type TirMount } from '../mount.js';
 import { assertPfsLocation } from '../pfs/index.js';
 import { assertUsableReservedIp } from '../reserved-ip/index.js';
-import { instanceError, usageError } from './checks.js';
+import { containerError, usageError } from './checks.js';
 import type {
   TirContainerAlertAttachResult,
   TirContainerAlertIdsOptions,
@@ -82,7 +82,7 @@ export async function sshKeyAttach(
   assertSshKeyStatus(context.raw);
   const groups = await context.client.listSecurityGroups(context.ref.id);
   if (groups.length === 0) {
-    throw instanceError(
+    throw containerError(
       'TIR_CONTAINER_NO_SECURITY_GROUP',
       `Attach a security group before adding SSH keys to container ${context.ref.id}.`,
       `Run \`${formatTirCommand(`container security-group attach ${context.ref.id} --security-group-id <id>`)}\`.`
@@ -278,7 +278,7 @@ export async function reservedIpDetach(
     (address) => address.id === reservedIpId
   );
   if (!attached) {
-    throw instanceError(
+    throw containerError(
       'TIR_RESERVED_IP_NOT_ATTACHED',
       `Reserved IP ${reservedIpId} is not attached to container ${containerId}.`,
       `Check \`${formatTirCommand(`container get ${containerId}`)}\`.`
@@ -323,7 +323,7 @@ export async function publicIpDetach(
   const { id } = context.ref;
   const address = context.raw.public_ip?.trim() ?? '';
   if (address === '') {
-    throw instanceError(
+    throw containerError(
       'TIR_CONTAINER_NO_PUBLIC_IP',
       `Container ${id} has no floating public IP to give back.`,
       `Check \`${formatTirCommand(`container get ${id}`)}\`.`
@@ -672,7 +672,7 @@ export async function alertAttach(
     }
   }
   if (!isRunning(context.raw)) {
-    throw instanceError(
+    throw containerError(
       'TIR_NOT_RUNNING',
       `Container ${id} must be running.`,
       `Start it with \`${formatTirCommand(`container start ${id} --wait`)}\`, then attach the alert.`
@@ -708,7 +708,7 @@ export async function alertDetach(
   );
   const missing = ids.filter((alertId) => !attachments.has(alertId));
   if (missing.length > 0) {
-    throw instanceError(
+    throw containerError(
       'TIR_NOT_FOUND',
       `Alert ${missing.join(', ')} is not attached to container ${id}.`,
       `Check \`${formatTirCommand(`container alert list ${id}`)}\`.`
@@ -769,7 +769,7 @@ function assertSshKeyStatus(raw: TirNotebookApiItem): void {
   if (status === 'ready' || status === 'stopped') {
     return;
   }
-  throw instanceError(
+  throw containerError(
     'TIR_NOT_RUNNING',
     `SSH keys can change only while container ${raw.id} is running or stopped.`,
     `Wait for it to settle, then try again.`
@@ -858,7 +858,7 @@ async function assertDatasetsMountable(
   for (const id of ids) {
     const dataset = datasets.find((row) => row.id === id);
     if (dataset === undefined) {
-      throw instanceError(
+      throw containerError(
         'TIR_NOT_FOUND',
         `Dataset ${id} was not found in project ${context.ref.projectId} (${context.ref.location}).`,
         `Run \`${formatTirCommand('dataset list')}\`.`
@@ -887,7 +887,7 @@ async function assertPfsExist(
     (mount) => !pfs.some((row) => row.id === mount.id)
   );
   if (missing !== undefined) {
-    throw instanceError(
+    throw containerError(
       'TIR_NOT_FOUND',
       `PFS ${missing.id} was not found in project ${context.ref.projectId} (${context.ref.location}).`,
       `Run \`${formatTirCommand('pfs list')}\`.`

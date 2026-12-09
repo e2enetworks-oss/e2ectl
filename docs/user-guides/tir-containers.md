@@ -353,6 +353,13 @@ Update scripts to `tir container`. The `--json` key is `container_id` (not `inst
 codes are `TIR_CONTAINER_*`, and alert rules use `--resource-type container`. If you scripted
 `reserved-ip reserve --instance-id`, use `--container-id`.
 
+The renamed values a 0.8.0 script may match on:
+
+- `TIR_IS_INSTANCE` is now `TIR_IS_CONTAINER` (`tir vm` emits it too).
+- `tir ssh-key get` `used_by[].type` and the `tir security-group get` attachment `type` value
+  `instance` is now `container`.
+- `tir alert` JSON `resource_type` `instance` is now `container`.
+
 ## Related Guides
 
 - [TIR](./tir.md)

@@ -75,6 +75,48 @@ describe('tir container create', () => {
     expect(harness.notebooks.createNotebook).toHaveBeenCalled();
   });
 
+  it('prints the spot warning before the create is sent', async () => {
+    const harness = await createHarness();
+    const writeSpy = vi.spyOn(harness.stderr, 'write');
+
+    await harness.run([
+      'create',
+      '--name',
+      'spot-1',
+      '--image-version-id',
+      '12',
+      '--plan-id',
+      '1600'
+    ]);
+
+    expect(writeSpy).toHaveBeenCalledWith(
+      expect.stringContaining('is a spot plan')
+    );
+    const warningOrder = writeSpy.mock.invocationCallOrder[0] ?? 0;
+    const createOrder =
+      harness.notebooks.createNotebook.mock.invocationCallOrder[0] ?? 0;
+    expect(warningOrder).toBeLessThan(createOrder);
+  });
+
+  it('does not repeat the spot warning in human output', async () => {
+    const harness = await createHarness();
+
+    await harness.run(
+      [
+        'create',
+        '--name',
+        'spot-1',
+        '--image-version-id',
+        '12',
+        '--plan-id',
+        '1600'
+      ],
+      { json: false }
+    );
+
+    expect(harness.stderr.buffer.match(/is a spot plan/g)).toHaveLength(1);
+  });
+
   it('includes 30 GB on a CPU plan and leaves unset keys out', async () => {
     const harness = await createHarness();
 

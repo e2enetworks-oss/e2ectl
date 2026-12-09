@@ -32,8 +32,9 @@ import {
   assertNotSavingImage,
   describeTirStatus,
   explainWriteError,
-  instanceError,
-  listInstancePlans,
+  containerError,
+  freeDiskForItem,
+  listContainerPlans,
   nameTakenError,
   readDiskLimit,
   usageError
@@ -75,9 +76,9 @@ import {
   upgradePlan
 } from './update.js';
 import type {
-  InstanceContext,
-  InstanceGoal,
-  InstanceTask,
+  ContainerContext,
+  ContainerGoal,
+  ContainerTask,
   TirContainerRuntime,
   TirContainerAlertAttachResult,
   TirContainerAlertIdsOptions,
@@ -134,7 +135,7 @@ import type {
 } from './types.js';
 
 export const CONTAINER_DEFAULT_WAIT_TIMEOUT = '20m';
-const INSTANCE_POLL_INTERVAL_MS = 10_000;
+const CONTAINER_POLL_INTERVAL_MS = 10_000;
 const MIN_TEST_POLL_INTERVAL_MS = 1_000;
 // Test hook: the fake-API tests poll faster than a real container needs.
 const POLL_INTERVAL_ENV_VAR = 'E2ECTL_TEST_TIR_POLL_INTERVAL_MS';
@@ -147,13 +148,13 @@ const RESIZE_WARNING =
   'The new size can take a few minutes to show inside the container.';
 
 function resizeWarnings(raw: TirNotebookApiItem): string[] {
-  const free = raw.free_disk_size_in_gb;
-  return free === null || free === undefined
-    ? [RESIZE_WARNING]
-    : [
-        RESIZE_WARNING,
-        `Storage above the ${free} GB included with this plan is billed per GB per 720-hour month.`
-      ];
+  const free = freeDiskForItem(raw);
+  return [
+    RESIZE_WARNING,
+    free === undefined
+      ? "Storage above the plan's included size is billed per GB per 720-hour month."
+      : `Storage above the ${free} GB included with this plan is billed per GB per 720-hour month.`
+  ];
 }
 // The API sends 30 days as 1mn.
 const METRIC_INTERVALS: Record<string, string> = {
@@ -196,7 +197,7 @@ export class TirContainerService {
     return {
       action: 'plan-list',
       image_version_id: imageVersionId ?? null,
-      items: await listInstancePlans(
+      items: await listContainerPlans(
         this.runtime.createTirPlanClient(credentials),
         imageVersionId
       )
@@ -427,17 +428,29 @@ export class TirContainerService {
   }
 
   async create(
-    options: TirContainerCreateOptions
+    options: TirContainerCreateOptions,
+    json = false
   ): Promise<TirContainerCreateCommandResult> {
     const timeoutMs = readWaitTimeout(options);
     const credentials = await this.credentials(options);
     const prepared = await prepareCreate(this.runtime, credentials, options);
+    if (prepared.spotWarning !== undefined) {
+      this.runtime.stderr.write(`${prepared.spotWarning}\n`);
+    }
+    // The spot sentence was just printed; --json still carries it in the
+    // document, and human output does not repeat it.
+    const warnings =
+      !json && prepared.spotWarning !== undefined
+        ? prepared.warnings.filter(
+            (warning) => warning !== prepared.spotWarning
+          )
+        : prepared.warnings;
     const extras = {
       ...(prepared.billing === undefined ? {} : { billing: prepared.billing }),
       ...(prepared.securityGroupId === undefined
         ? {}
         : { security_group_id: prepared.securityGroupId }),
-      ...(prepared.warnings.length === 0 ? {} : { warnings: prepared.warnings })
+      ...(warnings.length === 0 ? {} : { warnings })
     };
     if (
       prepared.question !== undefined &&
@@ -502,11 +515,12 @@ export class TirContainerService {
 
   async upgrade(
     containerId: string,
-    options: TirContainerUpgradeOptions
+    options: TirContainerUpgradeOptions,
+    json = false
   ): Promise<TirContainerStateCommandResult> {
     const timeoutMs = readWaitTimeout(options);
     const task = await this.task(containerId, options, timeoutMs);
-    return await upgradePlan(task, options);
+    return await upgradePlan(task, options, json);
   }
 
   async resize(
@@ -565,7 +579,7 @@ export class TirContainerService {
       return unchanged('start', context.raw);
     }
     if (status === 'terminating') {
-      throw instanceError(
+      throw containerError(
         'TIR_CONTAINER_STOPPING',
         `Container ${context.ref.id} is stopping.`,
         `Run \`${formatTirCommand(`container stop ${context.ref.id} --wait`)}\`, then start it.`
@@ -616,14 +630,14 @@ export class TirContainerService {
     const timeoutMs = readWaitTimeout(options);
     const context = await this.read(containerId, options, { write: true });
     if (NOT_RUNNING_STATUSES.includes(toTirStatus(context.raw.status))) {
-      throw instanceError(
+      throw containerError(
         'TIR_NOT_RUNNING',
         `Container ${context.ref.id} is not running.`,
         `Start it with \`${formatTirCommand(`container start ${context.ref.id}`)}\`.`
       );
     }
     if (toTirStatus(context.raw.status) === 'queuing') {
-      throw instanceError(
+      throw containerError(
         'TIR_NOT_RUNNING',
         `Container ${context.ref.id} is queuing for capacity.`,
         'Restart it once it is running.'
@@ -808,7 +822,7 @@ export class TirContainerService {
     const image = await findSavedImage(context, sid);
     const status = toTirStatus(image.status);
     if (status !== 'succeeded') {
-      throw instanceError(
+      throw containerError(
         'TIR_CONTAINER_SAVED_IMAGE_NOT_READY',
         `Saved image ${sid} ${describeTirStatus(status)}; restore it once it has succeeded.`,
         `Check \`${formatTirCommand(`container saved-image list ${context.ref.id}`)}\`.`
@@ -862,7 +876,7 @@ export class TirContainerService {
     const image = await findSavedImage(context, sid);
     const status = toTirStatus(image.status);
     if (status === 'building' || status === 'pushing') {
-      throw instanceError(
+      throw containerError(
         'TIR_CONTAINER_SAVED_IMAGE_NOT_READY',
         `Saved image ${sid} is still being saved; delete it when it has finished.`,
         `Check \`${formatTirCommand(`container saved-image list ${context.ref.id}`)}\`.`
@@ -889,8 +903,8 @@ export class TirContainerService {
 
   // Polls the container by id until it reaches the goal.
   async waitFor(
-    context: Pick<InstanceContext, 'client' | 'ref'>,
-    goal: InstanceGoal,
+    context: Pick<ContainerContext, 'client' | 'ref'>,
+    goal: ContainerGoal,
     timeoutMs: number
   ): Promise<TirNotebookItem> {
     const intervalMs = this.pollIntervalMs();
@@ -933,7 +947,7 @@ export class TirContainerService {
       });
     }
     if (result.failed) {
-      throw instanceError(
+      throw containerError(
         'TIR_CONTAINER_FAILED',
         `Container ${id} ${describeTirStatus(result.value.status)}.`,
         `See why with \`${formatTirCommand(`container event list ${id}`)}\`, and check \`${formatTirCommand(`container get ${id}`)}\`.`
@@ -943,7 +957,7 @@ export class TirContainerService {
   }
 
   private async waitForSavedImage(
-    context: InstanceContext,
+    context: ContainerContext,
     sid: number,
     timeoutMs: number
   ): Promise<TirSavedImageItem> {
@@ -977,7 +991,7 @@ export class TirContainerService {
       });
     }
     if (result.failed) {
-      throw instanceError(
+      throw containerError(
         'TIR_CONTAINER_SAVED_IMAGE_FAILED',
         `Saving image ${sid} from container ${id} ${result.value.status === 'failed' ? 'failed' : 'stopped: the image is gone'}.`,
         `${listHint} Try again with a running container.`
@@ -987,7 +1001,7 @@ export class TirContainerService {
   }
 
   private async runStateAction(
-    context: InstanceContext,
+    context: ContainerContext,
     action: Extract<TirNotebookAction, 'restart' | 'start' | 'stop'>,
     isAlready: (status: string) => boolean,
     timeoutMs: number | undefined
@@ -1005,7 +1019,7 @@ export class TirContainerService {
       throw explainWriteError(error, context.ref.id);
     }
 
-    const goal: InstanceGoal =
+    const goal: ContainerGoal =
       action === 'stop'
         ? 'stopped'
         : action === 'start'
@@ -1037,7 +1051,7 @@ export class TirContainerService {
     containerId: string,
     options: TirContainerContextOptions,
     timeoutMs: number | undefined
-  ): Promise<InstanceTask> {
+  ): Promise<ContainerTask> {
     const context = await this.read(containerId, options, { write: true });
     return {
       ...context,
@@ -1055,7 +1069,7 @@ export class TirContainerService {
     containerId: string,
     options: TirContainerContextOptions,
     readOptions: ReadComputeOptions = {}
-  ): Promise<InstanceContext & { raw: TirNotebookApiItem }> {
+  ): Promise<ContainerContext & { raw: TirNotebookApiItem }> {
     const id = normalizePositiveId(
       containerId,
       'Container ID',
@@ -1071,8 +1085,8 @@ export class TirContainerService {
   // After a write went through: wait for the goal, or read the container
   // once. A failure here names the container as done and never exits 5.
   private async settle(
-    context: Pick<InstanceContext, 'client' | 'ref'>,
-    goal: InstanceGoal,
+    context: Pick<ContainerContext, 'client' | 'ref'>,
+    goal: ContainerGoal,
     timeoutMs: number | undefined
   ): Promise<TirNotebookItem> {
     return await afterWrite(context.ref.id, async () =>
@@ -1120,7 +1134,7 @@ function toRef(credentials: ResolvedTirCredentials, id: number): TirComputeRef {
 // wait only after the container was seen running or waiting, or after the
 // third read.
 function isFailedStatus(
-  goal: InstanceGoal,
+  goal: ContainerGoal,
   status: string,
   reads: number,
   sawActive: boolean
@@ -1163,12 +1177,12 @@ function readTestPollIntervalMs(): number {
   const value = Number(process.env[POLL_INTERVAL_ENV_VAR]);
   return Number.isInteger(value) && value > 0
     ? Math.max(value, MIN_TEST_POLL_INTERVAL_MS)
-    : INSTANCE_POLL_INTERVAL_MS;
+    : CONTAINER_POLL_INTERVAL_MS;
 }
 
 function assertHourly(raw: TirNotebookApiItem, id: number): void {
   if (raw.sku_details?.plan?.sku_type === 'committed') {
-    throw instanceError(
+    throw containerError(
       'TIR_CONTAINER_COMMITTED',
       'A committed container cannot be stopped or started; it runs until its term ends.',
       `Choose what happens then with \`${formatTirCommand(`container update ${id} --post-commit-behavior hourly|delete`)}\`.`
@@ -1178,7 +1192,7 @@ function assertHourly(raw: TirNotebookApiItem, id: number): void {
 
 function assertRunning(raw: TirNotebookApiItem, message: string): void {
   if (toTirStatus(raw.status) !== 'ready') {
-    throw instanceError(
+    throw containerError(
       'TIR_NOT_RUNNING',
       message,
       `Start it with \`${formatTirCommand(`container start ${raw.id} --wait`)}\`.`
@@ -1267,7 +1281,7 @@ function checkSavedImageText(
 }
 
 async function findSavedImage(
-  context: InstanceContext,
+  context: ContainerContext,
   sid: number
 ): Promise<TirSavedImageApiItem> {
   const image = (await context.client.listSavedImages(context.ref.id)).find(
@@ -1280,7 +1294,7 @@ async function findSavedImage(
 }
 
 function savedImageNotFound(id: number, sid: number): CliError {
-  return instanceError(
+  return containerError(
     'TIR_NOT_FOUND',
     `Saved image ${sid} was not saved from container ${id}.`,
     'To use it on another container, run create or update with --registry-id and --registry-image.'

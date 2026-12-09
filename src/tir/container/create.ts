@@ -26,12 +26,12 @@ import {
   findCommittedPrice,
   findHourlyPlan,
   freeDiskFor,
-  listInstancePlans,
+  listContainerPlans,
   normalizeAddOns,
   normalizeBilling,
   normalizeDiskSize,
   normalizeImageSource,
-  normalizeInstanceName,
+  normalizeContainerName,
   readDiskLimit,
   requireImageSource,
   resolveImage,
@@ -55,6 +55,9 @@ export interface PreparedCreate {
   question: string | undefined;
   // Set when the project's SSH group was picked for the caller.
   securityGroupId: number | undefined;
+  // The spot-plan sentence, also the last entry of warnings. The service
+  // prints it before the create so the plan is understood before it bills.
+  spotWarning: string | undefined;
   warnings: string[];
 }
 
@@ -129,11 +132,12 @@ export async function prepareCreate(
     securityGroupId: lookups.securityGroup.defaulted
       ? lookups.securityGroup.id
       : undefined,
-    warnings: addSpotWarning(collectWarnings(flags, lookups), plan)
+    spotWarning: spotPlanWarning(plan),
+    warnings: addWarnings(collectWarnings(flags, lookups), plan)
   };
 }
 
-function addSpotWarning(warnings: string[], plan: TirPlanItem): string[] {
+function addWarnings(warnings: string[], plan: TirPlanItem): string[] {
   const spot = spotPlanWarning(plan);
   return spot === undefined ? warnings : [...warnings, spot];
 }
@@ -164,7 +168,7 @@ function readCreateFlags(options: TirContainerCreateOptions): CreateFlags {
     disk:
       options.disk === undefined ? undefined : normalizeDiskSize(options.disk),
     encryptDisk: options.encryptDisk === true,
-    name: normalizeInstanceName(options.name),
+    name: normalizeContainerName(options.name),
     pfsReadOnly: options.pfsReadOnly === true,
     planId: normalizePositiveId(options.planId, 'Plan ID', '--plan-id'),
     reservedIpId: optionalId(
@@ -240,7 +244,7 @@ async function lookUp(
       image: runtime.createTirImageClient(credentials),
       registry: runtime.createTirRegistryClient(credentials)
     }),
-    listInstancePlans(
+    listContainerPlans(
       runtime.createTirPlanClient(credentials),
       flags.source.type === 'pre-built' ? flags.source.versionId : undefined
     ),

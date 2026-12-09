@@ -314,6 +314,7 @@ function connectLines(item: TirNotebookItem): [string, string][] {
 function networkLines(item: TirNotebookItem): [string, string][] {
   return [
     ['Public IP', item.public_ip ?? 'none'],
+    ['Egress IP', item.egress_ip ?? 'none'],
     [
       'Reserved IP',
       item.reserved_ips.length === 0

@@ -465,6 +465,31 @@ describe('tir container upgrade', () => {
     expect(harness.confirm).toHaveBeenCalledWith(
       'Container 4821 moves to plan SPOT.V100-8.120GB and starts, billed on the new plan. Plan SPOT.V100-8.120GB is a spot plan: E2E can stop this container at any time to reclaim capacity, and a reclaimed spot container cannot be started on a spot plan again. Continue?'
     );
+    expect(harness.stderr.buffer).not.toContain('is a spot plan');
+  });
+
+  it('prints the spot warning on stderr when --force skips the question', async () => {
+    const harness = await createHarness({
+      notebooks: { getNotebook: readsOf(STOPPED) }
+    });
+
+    await harness.run(['upgrade', '4821', '--plan-id', '1600', '--force']);
+
+    expect(harness.confirm).not.toHaveBeenCalled();
+    expect(harness.stderr.buffer).toContain('is a spot plan');
+    expect(harness.notebooks.updatePlan).toHaveBeenCalled();
+  });
+
+  it('prints the spot warning on stderr for human output with --force', async () => {
+    const harness = await createHarness({
+      notebooks: { getNotebook: readsOf(STOPPED) }
+    });
+
+    await harness.run(['upgrade', '4821', '--plan-id', '1600', '--force'], {
+      json: false
+    });
+
+    expect(harness.stderr.buffer).toContain('is a spot plan');
   });
 
   it('names the upfront charge when the new plan is committed', async () => {

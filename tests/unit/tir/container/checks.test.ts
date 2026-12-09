@@ -17,7 +17,7 @@ import {
   normalizeBilling,
   normalizeDiskSize,
   normalizeImageSource,
-  normalizeInstanceName,
+  normalizeContainerName,
   readDiskLimit,
   requireImageSource,
   resolveImage
@@ -47,11 +47,11 @@ function plan(overrides: Partial<TirPlanItem> = {}): TirPlanItem {
 
 describe('container name and disk checks', () => {
   it('accepts a good name and refuses bad ones', () => {
-    expect(normalizeInstanceName('train-1')).toBe('train-1');
-    expect(() => normalizeInstanceName('1bad')).toThrow(
+    expect(normalizeContainerName('train-1')).toBe('train-1');
+    expect(() => normalizeContainerName('1bad')).toThrow(
       /Container names start/
     );
-    expect(() => normalizeInstanceName('x'.repeat(60))).toThrow(
+    expect(() => normalizeContainerName('x'.repeat(60))).toThrow(
       /Container names start/
     );
   });

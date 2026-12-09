@@ -47,7 +47,7 @@ const ADD_ONS = ['gradio', 'tensorboard'];
 
 export const IMAGE_LIST_COMMAND = 'container image list';
 
-export function normalizeInstanceName(value: string): string {
+export function normalizeContainerName(value: string): string {
   const name = normalizeRequiredString(value, 'Name', '--name');
   if (name.length > MAX_NAME_LENGTH || !NAME_PATTERN.test(name)) {
     throw usageError(
@@ -269,7 +269,7 @@ async function findImageVersion(client: TirImageClient, versionId: number) {
   return version;
 }
 
-export async function listInstancePlans(
+export async function listContainerPlans(
   client: TirPlanClient,
   imageVersionId: number | undefined
 ): Promise<TirPlanItem[]> {
@@ -435,6 +435,24 @@ export function freeDiskFor(plan: TirPlanItem): number {
     : CPU_FREE_DISK_GB;
 }
 
+// The included workspace for a container read from the API. The reply
+// normally carries free_disk_size_in_gb; older replies are derived from the
+// plan specs the same way freeDiskFor() does.
+export function freeDiskForItem(raw: TirNotebookApiItem): number | undefined {
+  const free = raw.free_disk_size_in_gb;
+  if (free !== null && free !== undefined) {
+    return free;
+  }
+  const specs = raw.sku_details?.specs;
+  if (specs === null || specs === undefined) {
+    return undefined;
+  }
+  const gpus = specs.gpu ?? 0;
+  return gpus > 0 && specs.series !== 'MIG'
+    ? GPU_FREE_DISK_GB
+    : CPU_FREE_DISK_GB;
+}
+
 // The account's largest disk; a role that cannot read datasets gets the
 // platform's own limit and the API decides.
 export async function readDiskLimit(
@@ -461,7 +479,7 @@ export function usageError(message: string, suggestion: string): CliError {
   });
 }
 
-export function instanceError(
+export function containerError(
   code: string,
   message: string,
   suggestion: string
@@ -497,7 +515,7 @@ export function assertNotSavingImage(
   id: number
 ): void {
   if (toTirStatus(raw.status) === 'saving_image') {
-    throw instanceError(
+    throw containerError(
       'TIR_CONTAINER_SAVING_IMAGE',
       `Container ${id} is saving an image; try again when it is done.`,
       `Check \`${formatTirCommand(`container saved-image list ${id}`)}\`.`
