@@ -43,7 +43,7 @@ export function buildTirIntegrationCommand(runtime: CliRuntime): Command {
     command
       .command('list')
       .description(
-        "List the project's integrations: id, name and type. The id is what --hf-integration-id takes. The token is never shown."
+        "List the project's integrations: id, name and type. The id is what --hf-integration-id takes. The token is never shown. Add an integration in the console."
       )
       .addOption(
         new Option('--type <type>', 'Integration type.')
