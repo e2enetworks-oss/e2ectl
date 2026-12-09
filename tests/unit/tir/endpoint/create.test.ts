@@ -155,7 +155,7 @@ describe('endpoint create payload', () => {
     expect(ced.resource_details.env_variables).toEqual([
       { key: 'HF_HOME', value: '/mnt/models/.cache' }
     ]);
-    expect(prepared.rateWarning).toContain('2.4');
+    expect(prepared.warnings[0]).toContain('2.4');
     expect(prepared.billing).toBeUndefined();
   });
 

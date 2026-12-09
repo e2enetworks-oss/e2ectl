@@ -38,8 +38,7 @@ export interface PreparedCreate {
   body: Record<string, unknown>;
   // The committed charge question, when it is a committed create.
   question: string | undefined;
-  // The hourly rate warning, printed before the POST.
-  rateWarning: string | undefined;
+  // An hourly create's rate comes first.
   warnings: string[];
 }
 
@@ -118,14 +117,16 @@ export async function prepareCreate(
     source,
     workers
   });
+  const rate = billing === undefined ? hourlyWarning(plan, workers) : undefined;
 
   return {
     billing: billing?.summary,
     body,
     question: billing === undefined ? undefined : billing.question,
-    rateWarning:
-      billing === undefined ? hourlyWarning(plan, workers) : undefined,
-    warnings: collectWarnings(plan, workers, autoscale)
+    warnings: [
+      ...(rate === undefined ? [] : [rate]),
+      ...collectWarnings(plan, workers, autoscale)
+    ]
   };
 }
 

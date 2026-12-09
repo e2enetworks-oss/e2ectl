@@ -523,6 +523,7 @@ describe('endpoint service extras', () => {
     });
     expect(created.items[0]?.id).toBe(5512);
     expect(created.waited).toBe(true);
+    expect(created.warnings?.[0]).toContain('2.4 USD/hour per worker');
 
     const cancelled = await makeService(client(), { confirm: false });
     await expect(

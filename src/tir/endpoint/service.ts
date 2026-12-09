@@ -214,9 +214,6 @@ export class TirEndpointService {
     const prepared = await prepareCreate(this.runtime(), credentials, options);
     const client = this.dependencies.createTirEndpointClient(credentials);
 
-    if (prepared.rateWarning !== undefined) {
-      this.dependencies.progress(`${prepared.rateWarning}\n`);
-    }
     if (prepared.question !== undefined) {
       const confirmed = await confirmUnlessForced(
         this.dependencies,
