@@ -298,7 +298,7 @@ describe('tir JSON envelopes', () => {
     expect(requiredKeys('group-create')).toEqual(['items']);
     expect(requiredKeys('group-get')).toEqual(['item']);
     expect(requiredKeys('snapshot-delete')).toEqual(['cancelled', 'waited']);
-    expect(requiredKeys('backend-group-update')).toEqual(['changed', 'item']);
+    expect(requiredKeys('backend-group-update')).toEqual(['changed', 'items?']);
     expect(requiredKeys('node-pool-get')).toEqual(['item']);
     expect(requiredKeys('kubeconfig-get')).toEqual([]);
     expect(requiredKeys('metric-get')).toEqual([
@@ -339,8 +339,10 @@ function requiredKeys(value: string): string[] {
   if (verb === 'delete') {
     return ['cancelled', 'waited'];
   }
+  // A state change returns the changed resource; an update that replaces a
+  // whole list (an allowlist, say) returns the new list as items.
   if (STATE_VERBS.has(verb)) {
-    return ['changed', 'item'];
+    return ['changed', 'items?'];
   }
   return [];
 }
