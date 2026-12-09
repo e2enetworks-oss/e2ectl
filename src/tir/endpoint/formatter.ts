@@ -1,0 +1,352 @@
+import { stableStringify, type JsonValue } from '../../core/json.js';
+import { buildTable } from '../../core/table.js';
+import { renderTirPlanTable } from '../plan/index.js';
+import type {
+  TirEndpointCommandResult,
+  TirEndpointItem
+} from './types.js';
+
+// eslint-disable-next-line eslint/complexity
+export function renderTirEndpointResult(
+  result: TirEndpointCommandResult,
+  json: boolean
+): string {
+  if (json) {
+    return `${stableStringify(result as unknown as JsonValue)}\n`;
+  }
+
+  switch (result.action) {
+    case 'list':
+      return result.items.length === 0
+        ? 'No model endpoints in this project and location.\n'
+        : `${formatList(result.items)}\n`;
+    case 'get':
+      return formatDetail(result.item);
+    case 'create':
+      return `Created model endpoint ${result.items[0]!.id}.\n${formatDetail(result.items[0]!)}`;
+    case 'update':
+    case 'upgrade':
+    case 'start':
+    case 'stop':
+    case 'restart':
+    case 'autoscale-update':
+    case 'autoscale-disable':
+      return formatState(result);
+    case 'delete':
+      return result.cancelled
+        ? 'Deletion cancelled.\n'
+        : `Deleted model endpoint ${result.endpoint_id}.\n`;
+    case 'replica-restart':
+      return result.cancelled
+        ? 'Cancelled.\n'
+        : `Restarting worker ${result.pod_name}; a new worker takes its place.\n`;
+    case 'replica-list':
+      return result.items.length === 0
+        ? 'No workers found.\n'
+        : `${formatReplicaTable(result.items)}\n`;
+    case 'replica-get':
+      return formatReplica(result.item);
+    case 'alert-list':
+      return result.items.length === 0
+        ? 'No alerts attached.\n'
+        : `${formatAlertTable(result)}\n`;
+    case 'security-group-list':
+      return result.items.length === 0
+        ? 'No security groups attached.\n'
+        : `${formatSecurityGroupTable(result)}\n`;
+    case 'alert-attach':
+    case 'alert-detach':
+    case 'security-group-attach':
+    case 'security-group-detach':
+      return formatAttach(result);
+    case 'log-list':
+      return result.lines.length === 0
+        ? 'No log lines.\n'
+        : `${result.lines.join('\n')}\n`;
+    case 'access-log-list':
+      return result.items.length === 0
+        ? 'No request-log files yet.\n'
+        : `${formatAccessLogTable(result)}\n`;
+    case 'access-log-get':
+      return result.lines.length === 0
+        ? 'The file is empty.\n'
+        : `${result.lines.join('\n')}\n`;
+    case 'metric-list':
+      return formatMetricList(result);
+    case 'metric-get':
+      return formatMetricGet(result);
+    case 'async-get':
+    case 'async-update':
+      return formatAsync(result);
+    case 'async-request-list':
+      return result.items.length === 0
+        ? 'No async requests in this window.\n'
+        : `${result.items.map((item) => JSON.stringify(item)).join('\n')}\n`;
+    case 'framework-list':
+      return `${formatFrameworks(result.items)}\n`;
+    case 'plan-list':
+      return renderTirPlanTable(result.items);
+  }
+}
+
+function formatList(items: TirEndpointItem[]): string {
+  const table = buildTable({
+    head: [
+      'ID',
+      'Name',
+      'Framework',
+      'Plan',
+      'GPUs',
+      'Updated',
+      'Status',
+      'Async'
+    ]
+  });
+  for (const item of items) {
+    table.push([
+      String(item.id),
+      item.name,
+      item.framework ?? '',
+      formatPlan(item),
+      item.plan.gpu_count === null ? '' : String(item.plan.gpu_count),
+      item.updated_at ?? '',
+      `${item.status ?? ''} (${item.replicas.running}/${item.replicas.desired})`,
+      item.async_enabled ? 'yes' : ''
+    ]);
+  }
+  return table.toString();
+}
+
+// eslint-disable-next-line eslint/complexity
+function formatDetail(item: TirEndpointItem): string {
+  const lines = [
+    `ID: ${item.id}`,
+    `Name: ${item.name}`,
+    `Framework: ${item.framework ?? ''}`,
+    `Status: ${item.status ?? ''}`,
+    `Plan: ${formatPlan(item)}`,
+    item.plan.price_per_hour === null
+      ? ''
+      : `Price: ${item.plan.price_per_hour} ${item.plan.currency ?? ''}/hour per worker`,
+    `Workers: ${item.replicas.desired} desired, ${item.replicas.running} running`,
+    item.replicas.committed > 0
+      ? `Committed workers: ${item.replicas.committed}`
+      : '',
+    `URL: ${item.url ?? '(none: private or internal endpoint)'}`,
+    item.committed === undefined || item.committed === null
+      ? ''
+      : `Committed: until ${item.committed.end_up_to ?? '(unknown)'} (then ${item.committed.renewal ?? 'auto-renew'})`,
+    item.storage === undefined
+      ? ''
+      : `Storage: ${item.storage.type} (${item.storage.disk_size_gb ?? '?'} GB)`,
+    item.async_enabled ? 'Async: enabled' : ''
+  ].filter((line) => line !== '');
+
+  if (item.security_groups !== undefined && item.security_groups.length > 0) {
+    lines.push(
+      `Security groups: ${item.security_groups.map((group) => group.id).join(', ')}`
+    );
+  }
+  if (item.env !== undefined && item.env.length > 0) {
+    lines.push('Environment:');
+    for (const entry of item.env) {
+      lines.push(`  ${entry.key}=***`);
+    }
+  }
+  if (item.url !== null) {
+    lines.push(
+      '',
+      'Sample request:',
+      `  curl ${item.url}/v1/chat/completions -H 'Authorization: Bearer $E2E_AUTH_TOKEN' -H 'Content-Type: application/json' -d '{"model": "default", "messages": [{"role": "user", "content": "Hello"}]}'`
+    );
+  }
+  return `${lines.join('\n')}\n`;
+}
+
+function formatPlan(item: TirEndpointItem): string {
+  const plan = item.plan;
+  const card =
+    plan.gpu === null
+      ? `${plan.cpu ?? '?'} vCPU`
+      : `${plan.gpu} x${plan.gpu_count ?? 1}`;
+  const billing = plan.sku_type === 'committed' ? 'Committed' : 'Hourly';
+  return `${card} ${plan.sku_item_price_id ?? '?'} (${billing})`;
+}
+
+function formatState(
+  result: Extract<
+    TirEndpointCommandResult,
+    {
+      action:
+        | 'update'
+        | 'upgrade'
+        | 'start'
+        | 'stop'
+        | 'restart'
+        | 'autoscale-update'
+        | 'autoscale-disable';
+    }
+  >
+): string {
+  if (!result.changed) {
+    return `Nothing changed for model endpoint ${result.endpoint_id}.\n`;
+  }
+  const verb =
+    result.action === 'autoscale-update' || result.action === 'autoscale-disable'
+      ? 'Updated autoscaling on'
+      : result.action === 'update'
+        ? 'Updated'
+        : result.action === 'upgrade'
+          ? 'Upgraded'
+          : `Performed ${result.action} on`;
+  const head = `${verb} model endpoint ${result.endpoint_id}.\n`;
+  if (result.item === null) {
+    return head;
+  }
+  return `${head}${formatDetail(result.item)}`;
+}
+
+function formatReplicaTable(
+  items: { name: string; node: string | null; status: string | null }[]
+): string {
+  const table = buildTable({ head: ['Worker', 'Status', 'Node'] });
+  for (const item of items) {
+    table.push([item.name, item.status ?? '', item.node ?? '']);
+  }
+  return table.toString();
+}
+
+function formatReplica(item: {
+  events?: unknown[];
+  name: string;
+  node: string | null;
+  status: string | null;
+}): string {
+  const lines = [
+    `Worker: ${item.name}`,
+    `Status: ${item.status ?? ''}`,
+    `Node: ${item.node ?? ''}`
+  ];
+  if (item.events !== undefined && item.events.length > 0) {
+    lines.push('Events:', ...item.events.map((event) => `  ${JSON.stringify(event)}`));
+  }
+  return `${lines.join('\n')}\n`;
+}
+
+function formatAlertTable(
+  result: Extract<TirEndpointCommandResult, { action: 'alert-list' }>
+): string {
+  const table = buildTable({ head: ['Alert ID', 'Attachment ID'] });
+  for (const item of result.items) {
+    table.push([String(item.alert_id), String(item.attachment_id)]);
+  }
+  return table.toString();
+}
+
+function formatSecurityGroupTable(
+  result: Extract<TirEndpointCommandResult, { action: 'security-group-list' }>
+): string {
+  const table = buildTable({ head: ['ID', 'Name'] });
+  for (const item of result.items) {
+    table.push([String(item.id), item.name ?? '']);
+  }
+  return table.toString();
+}
+
+function formatAttach(
+  result: Extract<
+    TirEndpointCommandResult,
+    {
+      action:
+        | 'alert-attach'
+        | 'alert-detach'
+        | 'security-group-attach'
+        | 'security-group-detach';
+    }
+  >
+): string {
+  if (result.cancelled) {
+    return 'Cancelled.\n';
+  }
+  const what =
+    result.alert_ids !== undefined
+      ? `alert${result.alert_ids.length === 1 ? '' : 's'} ${result.alert_ids.join(', ')}`
+      : `security group${(result.security_group_ids ?? []).length === 1 ? '' : 's'} ${(result.security_group_ids ?? []).join(', ')}`;
+  const verb = result.action.endsWith('attach') ? 'Attached' : 'Detached';
+  return `${verb} ${what} on model endpoint ${result.endpoint_id}.\n`;
+}
+
+function formatAccessLogTable(
+  result: Extract<TirEndpointCommandResult, { action: 'access-log-list' }>
+): string {
+  const table = buildTable({ head: ['File', 'Size', 'Updated'] });
+  for (const item of result.items) {
+    table.push([
+      item.name,
+      item.size === undefined ? '' : String(item.size),
+      item.updated_at ?? ''
+    ]);
+  }
+  return table.toString();
+}
+
+function formatMetricList(
+  result: Extract<TirEndpointCommandResult, { action: 'metric-list' }>
+): string {
+  if (result.items.length === 0) {
+    return 'No metrics are available for this window.\n';
+  }
+  const table = buildTable({ head: ['Metric', 'Value', 'Unit'] });
+  for (const item of result.items) {
+    table.push([
+      item.metric,
+      item.value === null ? '' : String(item.value),
+      item.unit ?? ''
+    ]);
+  }
+  return `${table.toString()}\nUse --json for the series.\n`;
+}
+
+function formatMetricGet(
+  result: Extract<TirEndpointCommandResult, { action: 'metric-get' }>
+): string {
+  const lines: string[] = [];
+  for (const series of result.items) {
+    lines.push(`${series.node ?? 'all'}:`);
+    for (const point of series.points) {
+      lines.push(`  ${point.label} ${point.value ?? 'n/a'}`);
+    }
+  }
+  return lines.length === 0
+    ? 'No points in this window.\n'
+    : `${lines.join('\n')}\n`;
+}
+
+function formatAsync(
+  result: Extract<TirEndpointCommandResult, { action: 'async-get' | 'async-update' }>
+): string {
+  const config = result.item;
+  return [
+    `Async: ${config.enabled ? 'enabled' : 'disabled'}`,
+    `Dataset: ${config.dataset_id ?? ''}`,
+    `Concurrent workers: ${config.concurrent_workers ?? ''}`,
+    `Queues: ${config.queues.length === 0 ? 'none' : config.queues.join(', ')}`
+  ].join('\n') + '\n';
+}
+
+function formatFrameworks(
+  items: Extract<TirEndpointCommandResult, { action: 'framework-list' }>['items']
+): string {
+  const table = buildTable({
+    head: ['Framework', 'Display name', 'CLI create', 'Versions']
+  });
+  for (const item of items) {
+    table.push([
+      item.name,
+      item.display_name ?? '',
+      item.creatable ? 'yes' : 'no',
+      item.versions.map((version) => String(version.id)).join(', ')
+    ]);
+  }
+  return table.toString();
+}

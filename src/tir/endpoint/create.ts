@@ -1,0 +1,859 @@
+// Everything endpoint create checks and looks up before it sends the POST.
+import type { ResolvedTirCredentials } from '../../config/index.js';
+import type { CliRuntime } from '../../app/runtime.js';
+import {
+  normalizeMinimumInteger,
+  normalizePositiveId,
+  normalizeRequiredString
+} from '../../core/normalize.js';
+import { readTextInput } from '../../core/text-input.js';
+import { formatTirCommand } from '../api.js';
+import { listTirPlans, type TirPlanItem } from '../plan/index.js';
+import {
+  assertCreatableFramework,
+  ENDPOINT_NAME_MAX_LENGTH,
+  ENDPOINT_NAME_PATTERN,
+  filterInferencePlans,
+  findFrameworkVersion,
+  toVisibleFrameworks,
+  usage
+} from './checks.js';
+import type {
+  TirEndpointBilling,
+  TirEndpointCreateOptions,
+  TirEndpointFrameworkVersion
+} from './types.js';
+
+const DEFAULT_DISK_GB = 100;
+const MIN_DISK_GB = 10;
+const MAX_DISK_GB = 2000;
+const MAX_WORKERS = 64;
+const DEFAULT_STABILITY_PERIOD = 60;
+const DEFAULT_INITIAL_COOLDOWN = 300;
+const DISK_PATH = '/mnt/models';
+
+export interface PreparedCreate {
+  billing: TirEndpointBilling | undefined;
+  body: Record<string, unknown>;
+  // The committed charge question, when it is a committed create.
+  question: string | undefined;
+  // The hourly rate warning, printed before the POST.
+  rateWarning: string | undefined;
+  warnings: string[];
+}
+
+export async function prepareCreate(
+  runtime: CliRuntime,
+  credentials: ResolvedTirCredentials,
+  options: TirEndpointCreateOptions
+): Promise<PreparedCreate> {
+  const frameworkName = normalizeRequiredString(
+    options.framework,
+    'Framework',
+    '--framework'
+  );
+  assertCreatableFramework(frameworkName);
+  const frameworkVersionId = normalizePositiveId(
+    options.frameworkVersionId,
+    'Framework version ID',
+    '--framework-version-id'
+  );
+  const name = normalizeName(options.name);
+  const workers = readWorkers(options);
+  const source = readSource(frameworkName, options);
+  const autoscale = readAutoscale(options, workers, frameworkName);
+
+  const endpointClient = runtime.createTirEndpointClient(credentials);
+  const frameworks = toVisibleFrameworks(await endpointClient.listFrameworks());
+  const { version } = findFrameworkVersion(
+    frameworks,
+    frameworkName,
+    frameworkVersionId
+  );
+
+  const planId = normalizePositiveId(options.planId, 'Plan ID', '--plan-id');
+  const plans = filterInferencePlans(
+    await listTirPlans(
+      runtime.createTirPlanClient(credentials),
+      { framework: frameworkName, service: 'inference_service' },
+      'endpoint framework list'
+    )
+  );
+  const plan = plans.find((candidate) => candidate.hourly?.plan_id === planId);
+  if (plan === undefined) {
+    throw usage(
+      `Plan ${planId} is not a CPU or GPU hourly plan for ${frameworkName}.`,
+      `Run \`${formatTirCommand(`endpoint plan list --framework ${frameworkName}`)}\` and pass one of its hourly plan ids.`
+    );
+  }
+
+  const billing = readBilling(options, plan, workers);
+  const disk = readDisk(options.disk);
+  const env = await readEnv(options, disk);
+  const image = resolveImage(frameworkName, version, plan, source, options);
+  const detailedInfo = buildDetailedInfo(frameworkName, version, source, options);
+  const body = buildBody({
+    autoscale,
+    billing,
+    disk,
+    env,
+    frameworkName,
+    frameworkVersionId,
+    image,
+    detailedInfo,
+    name,
+    options,
+    plan,
+    source,
+    workers
+  });
+
+  return {
+    billing: billing?.summary,
+    body,
+    question: billing === undefined ? undefined : billing.question,
+    rateWarning:
+      billing === undefined
+        ? hourlyWarning(plan, workers)
+        : undefined,
+    warnings: collectWarnings(plan, workers, autoscale)
+  };
+}
+
+interface Workers {
+  max: number;
+  min: number;
+}
+
+function readWorkers(options: TirEndpointCreateOptions): Workers {
+  const min = normalizeMinimumInteger(
+    options.minWorkers,
+    'Minimum workers',
+    '--min-workers',
+    0
+  );
+  const max = normalizeMinimumInteger(
+    options.maxWorkers,
+    'Maximum workers',
+    '--max-workers',
+    1
+  );
+  if (max > MAX_WORKERS) {
+    throw usage(
+      `--max-workers can be at most ${MAX_WORKERS}.`,
+      `Pass --max-workers ${MAX_WORKERS} or less.`
+    );
+  }
+  if (min > max) {
+    throw usage(
+      '--min-workers cannot be greater than --max-workers.',
+      'Lower --min-workers or raise --max-workers.'
+    );
+  }
+  if (options.billingType === 'committed' && min === 0) {
+    throw usage(
+      'A committed endpoint needs at least one worker.',
+      'Pass --min-workers 1 or more.'
+    );
+  }
+  return { max, min };
+}
+
+interface Source {
+  huggingFaceId: string | undefined;
+  image: string | undefined;
+  integrationId: number | undefined;
+  modelId: number | undefined;
+  modelPath: string | undefined;
+  serveType: 'full' | 'peft' | undefined;
+}
+
+// eslint-disable-next-line eslint/complexity
+function readSource(
+  framework: string,
+  options: TirEndpointCreateOptions
+): Source {
+  if (
+    framework !== 'custom' &&
+    (options.command !== undefined ||
+      options.args !== undefined ||
+      options.port !== undefined)
+  ) {
+    throw usage(
+      '--command, --args and --port are only for the custom framework.',
+      'Drop them.'
+    );
+  }
+  const huggingFaceId = optionalText(options.huggingFaceId);
+  const modelId =
+    options.modelId === undefined
+      ? undefined
+      : normalizePositiveId(options.modelId, 'Model ID', '--model-id');
+  const integrationId =
+    options.hfIntegrationId === undefined
+      ? undefined
+      : normalizePositiveId(
+          options.hfIntegrationId,
+          'HF integration ID',
+          '--hf-integration-id'
+        );
+  const serveType = readServeType(options.modelServeType);
+  const modelPath = optionalText(options.modelPath);
+  if (modelPath !== undefined && modelId === undefined) {
+    throw usage('--model-path needs --model-id.', 'Pass --model-id with it.');
+  }
+
+  switch (framework) {
+    case 'vllm':
+    case 'sglang':
+      return readLlmSource({ huggingFaceId, integrationId, modelId, modelPath, serveType });
+    case 'custom':
+      if (huggingFaceId !== undefined) {
+        throw usage(
+          'custom does not take --hugging-face-id.',
+          'Pass --image, or use vllm or sglang for a Hugging Face model.'
+        );
+      }
+      if (integrationId !== undefined) {
+        throw usage(
+          'custom does not take --hf-integration-id.',
+          'Drop it.'
+        );
+      }
+      return {
+        huggingFaceId: undefined,
+        image: optionalText(options.image),
+        integrationId,
+        modelId,
+        modelPath,
+        serveType
+      };
+    default:
+      if (huggingFaceId !== undefined) {
+        throw usage(
+          `${framework} takes a repository (--model-id), not --hugging-face-id.`,
+          'Pass --model-id from `e2ectl tir model list`.'
+        );
+      }
+      if (options.image !== undefined) {
+        throw usage(
+          `--image is only for the custom framework.`,
+          'Drop --image.'
+        );
+      }
+      if (modelId === undefined) {
+        throw usage(
+          `${framework} needs a model repository.`,
+          'Pass --model-id from `e2ectl tir model list`.'
+        );
+      }
+      return { huggingFaceId, image: undefined, integrationId, modelId, modelPath, serveType };
+  }
+}
+
+function readLlmSource(input: {
+  huggingFaceId: string | undefined;
+  integrationId: number | undefined;
+  modelId: number | undefined;
+  modelPath: string | undefined;
+  serveType: 'full' | 'peft' | undefined;
+}): Source {
+  if (input.serveType === 'peft') {
+    if (
+      input.modelId === undefined ||
+      input.huggingFaceId === undefined ||
+      input.integrationId === undefined
+    ) {
+      throw usage(
+        'PEFT needs --model-id, the base --hugging-face-id and --hf-integration-id.',
+        'Pass all three; find the integration id with `e2ectl tir integration list --type hugging-face`.'
+      );
+    }
+    return {
+      huggingFaceId: input.huggingFaceId,
+      image: undefined,
+      integrationId: input.integrationId,
+      modelId: input.modelId,
+      modelPath: input.modelPath,
+      serveType: 'peft'
+    };
+  }
+
+  if ((input.modelId === undefined) === (input.huggingFaceId === undefined)) {
+    throw usage(
+      'Pass exactly one of --hugging-face-id or --model-id.',
+      'A repository uses --model-id; a Hugging Face model uses --hugging-face-id.'
+    );
+  }
+  if (input.modelId !== undefined && input.serveType === undefined) {
+    throw usage(
+      'A repository on vllm or sglang needs --model-serve-type full or peft.',
+      'Pass --model-serve-type full for a complete model.'
+    );
+  }
+  return {
+    huggingFaceId: input.huggingFaceId,
+    image: undefined,
+    integrationId: input.integrationId,
+    modelId: input.modelId,
+    modelPath: input.modelPath,
+    serveType: input.serveType ?? 'full'
+  };
+}
+
+function readServeType(value: string | undefined): 'full' | 'peft' | undefined {
+  if (value === undefined) {
+    return undefined;
+  }
+  if (value !== 'full' && value !== 'peft') {
+    throw usage('--model-serve-type is full or peft.', 'Pass full or peft.');
+  }
+  return value;
+}
+
+interface BillingChoice {
+  question: string;
+  summary: TirEndpointBilling;
+}
+
+function readBilling(
+  options: TirEndpointCreateOptions,
+  plan: TirPlanItem,
+  workers: Workers
+): BillingChoice | undefined {
+  if (options.billingType === 'hourly') {
+    if (options.committedPlanId !== undefined) {
+      throw usage(
+        '--committed-plan-id is for --billing-type committed.',
+        'Add --billing-type committed, or drop --committed-plan-id.'
+      );
+    }
+    if (options.postCommitBehavior !== undefined) {
+      throw usage(
+        '--post-commit-behavior is for --billing-type committed.',
+        'Add --billing-type committed, or drop --post-commit-behavior.'
+      );
+    }
+    return undefined;
+  }
+
+  const committedPlanId = normalizePositiveId(
+    options.committedPlanId ?? '',
+    'Committed plan ID',
+    '--committed-plan-id'
+  );
+  const committed = plan.committed.find(
+    (candidate) => candidate.plan_id === committedPlanId
+  );
+  if (committed === undefined) {
+    throw usage(
+      `Committed plan ${committedPlanId} is not one of plan ${plan.name}'s committed options.`,
+      `Run \`${formatTirCommand('endpoint plan list --json --framework ' + (options.framework ?? ''))}\` to see them.`
+    );
+  }
+
+  const behavior = options.postCommitBehavior ?? 'auto-renew';
+  const total = committed.price === null ? null : committed.price * workers.min;
+  const priceText =
+    total === null
+      ? `the committed plan`
+      : `${total} ${plan.currency ?? ''}`.trim();
+  return {
+    question: `This charges ${priceText} for ${workers.min} worker${workers.min === 1 ? '' : 's'} for ${committed.days ?? '?'} days when the endpoint first becomes ready, and is not refunded. Workers above ${workers.min} bill hourly. Continue?`,
+    summary: {
+      billing_type: 'committed',
+      committed_days: committed.days,
+      committed_plan_id: committedPlanId,
+      committed_replicas: workers.min,
+      currency: plan.currency,
+      post_commit_behavior: behavior,
+      upfront_amount: total
+    }
+  };
+}
+
+interface Autoscale {
+  enabled: boolean;
+  initialCooldown: number;
+  isHoldQueue: boolean;
+  metric?: string;
+  stabilityPeriod: number;
+  target?: number;
+  customMetric?: string;
+}
+
+// eslint-disable-next-line eslint/complexity
+function readAutoscale(
+  options: TirEndpointCreateOptions,
+  workers: Workers,
+  framework: string
+): Autoscale {
+  const enabled = workers.max > workers.min;
+  const stabilityPeriod = readDefaultedInteger(
+    options.stabilityPeriod,
+    'Stability period (seconds)',
+    '--stability-period',
+    1,
+    1800,
+    DEFAULT_STABILITY_PERIOD
+  );
+  const initialCooldown = readDefaultedInteger(
+    options.initialCooldown,
+    'Initial cooldown (seconds)',
+    '--initial-cooldown',
+    30,
+    86_400,
+    DEFAULT_INITIAL_COOLDOWN
+  );
+  if (!enabled) {
+    if (
+      options.metric !== undefined ||
+      options.customMetric !== undefined ||
+      options.threshold !== undefined
+    ) {
+      throw usage(
+        '--metric, --custom-metric and --threshold are for autoscaling.',
+        'Raise --max-workers above --min-workers, or drop them.'
+      );
+    }
+    return {
+      enabled,
+      initialCooldown,
+      isHoldQueue: false,
+      stabilityPeriod
+    };
+  }
+
+  const metric = options.metric;
+  if (metric === undefined) {
+    throw usage(
+      'Autoscaling needs --metric and --threshold.',
+      'Pass --metric concurrency --threshold 2, or fix --max-workers to --min-workers.'
+    );
+  }
+  if (metric !== 'concurrency' && metric !== 'request-rate' && metric !== 'custom') {
+    throw usage(
+      '--metric is concurrency, request-rate or custom.',
+      'Pass one of them.'
+    );
+  }
+  if (metric === 'custom' && options.customMetric === undefined) {
+    throw usage(
+      '--metric custom needs --custom-metric.',
+      'Pass the custom metric name from `e2ectl tir endpoint get <id> --json`.'
+    );
+  }
+  if (metric !== 'custom' && options.customMetric !== undefined) {
+    throw usage(
+      '--custom-metric is only for --metric custom.',
+      'Drop it, or pass --metric custom.'
+    );
+  }
+  if (metric === 'custom' && workers.min === 0) {
+    throw usage(
+      'A custom metric cannot scale to zero workers.',
+      'Pass --min-workers 1 or more.'
+    );
+  }
+  if (options.threshold === undefined) {
+    throw usage(
+      'Autoscaling needs --threshold.',
+      'Pass the average metric value that adds a worker.'
+    );
+  }
+  const target = normalizeMinimumInteger(
+    options.threshold,
+    'Threshold',
+    '--threshold',
+    1
+  );
+  if (target > 100_000) {
+    throw usage('--threshold can be at most 100000.', 'Pass a lower value.');
+  }
+  if (framework === 'custom' || metric === 'custom') {
+    // The custom framework accepts a free-text metric; nothing else to check.
+  }
+
+  return {
+    ...(options.customMetric === undefined
+      ? {}
+      : { customMetric: options.customMetric }),
+    enabled,
+    initialCooldown,
+    isHoldQueue: metric !== 'custom',
+    metric: metric === 'request-rate' ? 'requestRate' : metric,
+    stabilityPeriod,
+    target
+  };
+}
+
+function readDefaultedInteger(
+  value: string | undefined,
+  label: string,
+  flag: string,
+  min: number,
+  max: number,
+  fallback: number
+): number {
+  if (value === undefined) {
+    return fallback;
+  }
+  const parsed = normalizeMinimumInteger(value, label, flag, min);
+  if (parsed > max) {
+    throw usage(`${label} can be at most ${max}.`, `Pass ${flag} ${max} or less.`);
+  }
+  return parsed;
+}
+
+function readDisk(value: string | undefined): number {
+  if (value === undefined) {
+    return DEFAULT_DISK_GB;
+  }
+  const disk = normalizeMinimumInteger(value, 'Disk size (GB)', '--disk', MIN_DISK_GB);
+  if (disk > MAX_DISK_GB) {
+    throw usage(`--disk can be at most ${MAX_DISK_GB} GB.`, `Pass ${MAX_DISK_GB} or less.`);
+  }
+  return disk;
+}
+
+interface EnvVar {
+  key: string;
+  value: string;
+}
+
+async function readEnv(
+  options: TirEndpointCreateOptions,
+  _disk: number
+): Promise<EnvVar[]> {
+  const env = parseEnvFlags(options.env ?? []);
+  if (options.envFile !== undefined) {
+    const text = await readTextInput(options.envFile, '--env-file');
+    env.push(...parseEnvLines(text));
+  }
+  const hasHfHome = env.some((entry) => entry.key === 'HF_HOME');
+  return hasHfHome
+    ? env
+    : [{ key: 'HF_HOME', value: `${DISK_PATH}/.cache` }, ...env];
+}
+
+export function parseEnvFlags(values: string[]): EnvVar[] {
+  return values.map((value) => {
+    const index = value.indexOf('=');
+    if (index <= 0) {
+      throw usage(
+        `--env ${value} is not KEY=VALUE.`,
+        'Pass each value as KEY=VALUE.'
+      );
+    }
+    return { key: value.slice(0, index), value: value.slice(index + 1) };
+  });
+}
+
+function parseEnvLines(text: string): EnvVar[] {
+  return text
+    .split('\n')
+    .map((line) => line.trim())
+    .filter((line) => line !== '' && !line.startsWith('#'))
+    .map((line) => {
+      const index = line.indexOf('=');
+      if (index <= 0) {
+        throw usage(
+          `Environment line "${line}" is not KEY=VALUE.`,
+          'Fix the --env-file.'
+        );
+      }
+      return { key: line.slice(0, index), value: line.slice(index + 1) };
+    });
+}
+
+function resolveImage(
+  framework: string,
+  version: TirEndpointFrameworkVersion,
+  plan: TirPlanItem,
+  source: Source,
+  options: TirEndpointCreateOptions
+): string {
+  if (framework === 'custom') {
+    const image = optionalText(options.image);
+    if (image === undefined) {
+      throw usage(
+        'custom needs --image.',
+        'Pass a public image reference such as ghcr.io/acme/reranker:1.2.'
+      );
+    }
+    return image;
+  }
+  if (options.image !== undefined) {
+    throw usage(
+      '--image is only for the custom framework.',
+      'The framework image is set from --framework-version-id.'
+    );
+  }
+  return frameworkImage(version, plan.gpu === null, source.modelId !== undefined);
+}
+
+function frameworkImage(
+  version: TirEndpointFrameworkVersion,
+  cpu: boolean,
+  modelSelected: boolean
+): string {
+  const urls = cpu ? version.cpu_image_url : version.gpu_image_url;
+  const key = modelSelected ? 'model_selected' : 'model_not_selected';
+  const image = urls?.[key];
+  if (image === undefined || image === null || image === '') {
+    throw usage(
+      'TIR did not give an image for this framework version.',
+      'Pick another version with `e2ectl tir endpoint framework list`.'
+    );
+  }
+  return image;
+}
+
+// eslint-disable-next-line eslint/complexity
+function buildDetailedInfo(
+  framework: string,
+  version: TirEndpointFrameworkVersion,
+  source: Source,
+  options: TirEndpointCreateOptions
+): Record<string, unknown> {
+  const info: Record<string, unknown> = {};
+  if (source.huggingFaceId !== undefined) {
+    info.hugging_face_id = source.huggingFaceId;
+  }
+  if (source.serveType !== undefined) {
+    info.model_serve_type =
+      source.serveType === 'peft' ? 'peft-model' : 'full-model';
+  }
+  if (options.command !== undefined) {
+    info.commands = encodeList(options.command);
+  }
+  if (options.args !== undefined) {
+    info.args = encodeList(options.args);
+  }
+  if (framework === 'triton' || framework === 'pytorch' || framework === 'tensorrt') {
+    info.args =
+      version.default_commands === null
+        ? ''
+        : Buffer.from(version.default_commands.default).toString('base64');
+  }
+  if (framework === 'nemo') {
+    info.commands =
+      version.default_commands === null
+        ? ''
+        : Buffer.from(version.default_commands.default).toString('base64');
+  }
+  if (framework === 'vllm' || framework === 'sglang') {
+    const engineArgs = readEngineArgs(options.engineArg ?? [], version);
+    if (Object.keys(engineArgs).length > 0) {
+      info.engine_args = engineArgs;
+    }
+  } else if ((options.engineArg ?? []).length > 0) {
+    throw usage(
+      '--engine-arg is only for vllm and sglang.',
+      'Drop it.'
+    );
+  }
+  return info;
+}
+
+function readEngineArgs(
+  values: string[],
+  version: TirEndpointFrameworkVersion
+): Record<string, string> {
+  const args: Record<string, string> = {};
+  for (const value of values) {
+    const index = value.indexOf('=');
+    if (index <= 0) {
+      throw usage(`--engine-arg ${value} is not KEY=VALUE.`, 'Pass KEY=VALUE.');
+    }
+    const key = value.slice(0, index);
+    if (!Object.hasOwn(version.engine_args, key)) {
+      throw usage(
+        `Unknown engine arg "${key}" for this version.`,
+        `Allowed: ${Object.keys(version.engine_args).join(', ') || '(none)'}.`
+      );
+    }
+    args[key] = value.slice(index + 1);
+  }
+  return args;
+}
+
+function encodeList(text: string): string {
+  let value: unknown;
+  try {
+    value = JSON.parse(text);
+  } catch {
+    value = [text];
+  }
+  const list = Array.isArray(value) ? value.map(String) : [String(value)];
+  return Buffer.from(JSON.stringify(list)).toString('base64');
+}
+
+interface BodyInput {
+  autoscale: Autoscale;
+  billing: BillingChoice | undefined;
+  disk: number;
+  env: EnvVar[];
+  frameworkName: string;
+  frameworkVersionId: number;
+  image: string;
+  detailedInfo: Record<string, unknown>;
+  name: string;
+  options: TirEndpointCreateOptions;
+  plan: TirPlanItem;
+  source: Source;
+  workers: Workers;
+}
+
+function buildBody(input: BodyInput): Record<string, unknown> {
+  const {
+    autoscale,
+    billing,
+    detailedInfo,
+    disk,
+    env,
+    frameworkName,
+    frameworkVersionId,
+    image,
+    name,
+    options,
+    plan,
+    source,
+    workers
+  } = input;
+  const committed = billing === undefined ? undefined : billing.summary;
+  return {
+    ...(committed === undefined
+      ? { sku_item_price_id: plan.hourly?.plan_id ?? 0 }
+      : {
+          committed_instance_policy: committedPolicy(committed.post_commit_behavior),
+          committed_replicas: workers.min,
+          next_sku_item_price_id: nextPlanId(
+            committed.post_commit_behavior,
+            committed.committed_plan_id,
+            plan.hourly?.plan_id ?? null
+          ),
+          sku_item_price_id: committed.committed_plan_id
+        }),
+    auto_scale_policy: {
+      initial_cooldown_period: autoscale.initialCooldown,
+      is_hold_queue: autoscale.isHoldQueue,
+      max_replicas: workers.max,
+      min_replicas: workers.min,
+      rules:
+        autoscale.target === undefined
+          ? []
+          : [
+              {
+                condition_type: 'limit',
+                ...(autoscale.customMetric === undefined
+                  ? {}
+                  : { custom_metric_name: autoscale.customMetric }),
+                metric: autoscale.metric,
+                value: autoscale.target
+              }
+            ],
+      stability_period: autoscale.stabilityPeriod
+    },
+    cluster_type: 'tir-cluster',
+    custom_endpoint_details: {
+      container: { container_name: image, container_type: 'public' },
+      grpc_enabled: false,
+      http_ports: options.port === undefined ? [] : [readPort(options.port)],
+      resource_details: {
+        disk_size: disk,
+        mount_path: DISK_PATH,
+        env_variables: env
+      },
+      service_type: 'external'
+    },
+    detailed_info: detailedInfo,
+    disk_path: DISK_PATH,
+    framework: frameworkName,
+    framework_version_id: frameworkVersionId,
+    is_auto_scale_enabled: autoscale.enabled,
+    name,
+    ...(options.hfIntegrationId === undefined
+      ? {}
+      : { model_load_integration_id: source.integrationId }),
+    ...(source.modelId === undefined
+      ? {}
+      : { model_id: source.modelId, ...(source.modelPath === undefined ? {} : { path: source.modelPath }) }),
+    replica: workers.min,
+    service_type: 'external',
+    storage_type: 'disk'
+  };
+}
+
+function readPort(value: string): number {
+  const port = normalizeMinimumInteger(value, 'Port', '--port', 1);
+  if (port > 65_535 || port === 80 || port === 8082) {
+    throw usage(
+      `Port ${port} is not allowed.`,
+      'Use a port from 1-65535 other than 80 and 8082.'
+    );
+  }
+  return port;
+}
+
+function committedPolicy(behavior: string): string {
+  switch (behavior) {
+    case 'hourly':
+      return 'convert_to_hourly_billing';
+    case 'delete':
+      return 'auto_terminate';
+    default:
+      return 'auto_renew';
+  }
+}
+
+function nextPlanId(
+  behavior: string,
+  committedPlanId: number,
+  hourlyPlanId: number | null
+): number | null {
+  if (behavior === 'auto-renew') {
+    return committedPlanId;
+  }
+  if (behavior === 'hourly') {
+    return hourlyPlanId;
+  }
+  return null;
+}
+
+function normalizeName(value: string): string {
+  const name = normalizeRequiredString(value, 'Name', '--name');
+  if (name.length > ENDPOINT_NAME_MAX_LENGTH || !ENDPOINT_NAME_PATTERN.test(name)) {
+    throw usage(
+      `Model endpoint name "${name}" is not allowed.`,
+      `Use 1-${ENDPOINT_NAME_MAX_LENGTH} lowercase letters, digits and single dashes, starting and ending with a letter or digit.`
+    );
+  }
+  return name;
+}
+
+function optionalText(value: string | undefined): string | undefined {
+  const text = value?.trim();
+  return text === undefined || text === '' ? undefined : text;
+}
+
+function hourlyWarning(plan: TirPlanItem, workers: Workers): string | undefined {
+  if (plan.hourly === null || plan.hourly.price === null) {
+    return undefined;
+  }
+  return `This starts ${workers.min} worker${workers.min === 1 ? '' : 's'} at ${plan.hourly.price} ${plan.currency ?? ''}/hour per worker; billing begins at deploy and includes model load.`.trim();
+}
+
+function collectWarnings(
+  plan: TirPlanItem,
+  _workers: Workers,
+  _autoscale: Autoscale
+): string[] {
+  const warnings: string[] = [];
+  if (!plan.available) {
+    warnings.push(
+      `${plan.name} has no free inventory right now; the create may fail until capacity frees up.`
+    );
+  }
+  return warnings;
+}

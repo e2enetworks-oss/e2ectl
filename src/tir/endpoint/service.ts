@@ -1,0 +1,2071 @@
+import {
+  resolveStoredTirCredentials,
+  type CredentialResolutionStore,
+  type ResolvedTirCredentials
+} from '../../config/index.js';
+import type { CliRuntime } from '../../app/runtime.js';
+import { confirmUnlessForced } from '../../core/confirm.js';
+import { AppError, CliError, EXIT_CODES } from '../../core/errors.js';
+import {
+  normalizeListFilter,
+  normalizeMinimumInteger,
+  normalizePositiveId,
+  normalizePositiveIds,
+  normalizeRequiredString
+} from '../../core/normalize.js';
+import { parseWaitTimeout, waitForStatus } from '../../core/waiter.js';
+import {
+  afterWrite,
+  formatTirCommand,
+  tirApiText,
+  tirWaitTimeoutError,
+  toTirStatus
+} from '../api.js';
+import type { TirPlanItem } from '../plan/index.js';
+import type { TirDatasetClient } from '../dataset/index.js';
+import { listTirPlans, type TirPlanClient } from '../plan/index.js';
+import { parseEnvFlags, prepareCreate } from './create.js';
+import {
+  buildContainerConfigBody,
+  buildFullReplaceBody,
+  buildPolicyBody,
+  buildUpgradeBody,
+  type UpdateOverride
+} from './update.js';
+import {
+  ASYNC_DATE_FILTERS,
+  buildEndpointUrl,
+  filterInferencePlans,
+  isRunningStatus,
+  METRIC_INTERVALS,
+  toRawStatus,
+  toVisibleFrameworks,
+  usage
+} from './checks.js';
+import type { TirEndpointClient } from './client.js';
+import type {
+  TirEndpointAccessLogGetCommandResult,
+  TirEndpointAccessLogListCommandResult,
+  TirEndpointAlertAttachOptions,
+  TirEndpointAlertAttachment,
+  TirEndpointAlertDetachOptions,
+  TirEndpointAlertListCommandResult,
+  TirEndpointApiItem,
+  TirEndpointAsyncConfig,
+  TirEndpointAsyncConfigCommandResult,
+  TirEndpointAsyncRequestListCommandResult,
+  TirEndpointAsyncRequestListOptions,
+  TirEndpointAsyncUpdateCommandResult,
+  TirEndpointAsyncUpdateOptions,
+  TirEndpointAttachCommandResult,
+  TirEndpointAutoscaleDisableOptions,
+  TirEndpointAutoscaleUpdateOptions,
+  TirEndpointBilling,
+  TirEndpointCommitted,
+  TirEndpointContextOptions,
+  TirEndpointCreateCommandResult,
+  TirEndpointCreateOptions,
+  TirEndpointDeleteCommandResult,
+  TirEndpointDeleteOptions,
+  TirEndpointFrameworkListOptions,
+  TirEndpointFrameworkListCommandResult,
+  TirEndpointGetCommandResult,
+  TirEndpointGetOptions,
+  TirEndpointItem,
+  TirEndpointListCommandResult,
+  TirEndpointListOptions,
+  TirEndpointLogLineResult,
+  TirEndpointLogListOptions,
+  TirEndpointMetricGetCommandResult,
+  TirEndpointMetricListCommandResult,
+  TirEndpointMetricOptions,
+  TirEndpointMetricPoint,
+  TirEndpointMetricValue,
+  TirEndpointPlan,
+  TirEndpointPlanListCommandResult,
+  TirEndpointPlanListOptions,
+  TirEndpointReplicaGetCommandResult,
+  TirEndpointReplicaListCommandResult,
+  TirEndpointReplicaRestartCommandResult,
+  TirEndpointReplicaRestartOptions,
+  TirEndpointSecurityGroup,
+  TirEndpointSecurityGroupAttachOptions,
+  TirEndpointSecurityGroupDetachOptions,
+  TirEndpointSecurityGroupListCommandResult,
+  TirEndpointStateCommandResult,
+  TirEndpointStateOptions,
+  TirEndpointUpdateOptions,
+  TirEndpointUpgradeOptions
+} from './types.js';
+
+const ENDPOINT_POLL_INTERVAL_MS = 20_000;
+const WAIT_TIMEOUTS = {
+  create: '30m',
+  restart: '10m',
+  start: '20m',
+  stop: '15m',
+  update: '20m',
+  upgrade: '30m'
+} as const;
+
+export interface TirEndpointServiceDependencies {
+  confirm(message: string): Promise<boolean>;
+  createTirDatasetClient?(
+    credentials: ResolvedTirCredentials
+  ): TirDatasetClient | undefined;
+  createTirEndpointClient(
+    credentials: ResolvedTirCredentials
+  ): TirEndpointClient;
+  createTirPlanClient(credentials: ResolvedTirCredentials): TirPlanClient;
+  isInteractive: boolean;
+  now?: () => Date;
+  pollIntervalMs?: number;
+  progress(line: string): void;
+  store: CredentialResolutionStore;
+}
+
+interface ReadEndpoint {
+  client: TirEndpointClient;
+  credentials: ResolvedTirCredentials;
+  raw: TirEndpointApiItem;
+}
+
+export class TirEndpointService {
+  constructor(private readonly dependencies: TirEndpointServiceDependencies) {}
+
+  async frameworkList(
+    options: TirEndpointFrameworkListOptions
+  ): Promise<TirEndpointFrameworkListCommandResult> {
+    const client = await this.plainClient(options);
+    const rows = await client.listFrameworks();
+    return { action: 'framework-list', items: toVisibleFrameworks(rows) };
+  }
+
+  async planList(
+    options: TirEndpointPlanListOptions
+  ): Promise<TirEndpointPlanListCommandResult> {
+    const credentials = await this.credentials(options);
+    const framework = normalizeRequiredString(
+      options.framework,
+      'Framework',
+      '--framework'
+    );
+    const items = filterInferencePlans(
+      await listTirPlans(
+        this.dependencies.createTirPlanClient(credentials),
+        { framework, service: 'inference_service' },
+        'endpoint framework list'
+      )
+    );
+    return { action: 'plan-list', items };
+  }
+
+  async list(options: TirEndpointListOptions): Promise<TirEndpointListCommandResult> {
+    const credentials = await this.credentials(options);
+    const client = this.dependencies.createTirEndpointClient(credentials);
+    const names = readFilter(options.name);
+    const statuses = readFilter(options.status)?.map(toRawStatus);
+    const frameworks = readFilter(options.framework);
+    let orderBy: string | undefined;
+    if (options.sort !== undefined) {
+      const field = options.sort;
+      const descending = options.order === 'desc';
+      orderBy = descending ? `-${field}` : field;
+    }
+
+    const rows = await client.listEndpoints({
+      ...(statuses === undefined ? {} : { status: statuses.join(',') }),
+      ...(frameworks === undefined ? {} : { framework: frameworks.join(',') }),
+      ...(orderBy === undefined ? {} : { orderBy })
+    });
+    const items = rows
+      .filter(
+        (row) =>
+          names === undefined ||
+          names.some((name) => row.name.includes(name))
+      )
+      .map((row) => this.toItem(row, credentials, false));
+
+    return { action: 'list', items };
+  }
+
+  async get(
+    endpointId: string,
+    options: TirEndpointGetOptions
+  ): Promise<TirEndpointGetCommandResult> {
+    const id = assertEndpointId(endpointId);
+    const read = await this.preRead(id, options);
+    const item = this.toItem(read.raw, read.credentials, true, options.showEnv === true);
+    item.security_groups = await this.readSecurityGroups(read.client, id);
+    return { action: 'get', item };
+  }
+
+  async create(
+    options: TirEndpointCreateOptions
+  ): Promise<TirEndpointCreateCommandResult> {
+    const credentials = await this.credentials(options);
+    const prepared = await prepareCreate(
+      this.runtime(),
+      credentials,
+      options
+    );
+    const client = this.dependencies.createTirEndpointClient(credentials);
+
+    if (prepared.rateWarning !== undefined) {
+      this.dependencies.progress(`${prepared.rateWarning}\n`);
+    }
+    if (prepared.question !== undefined) {
+      const confirmed = await confirmUnlessForced(
+        this.dependencies,
+        false,
+        prepared.question
+      );
+      if (!confirmed) {
+        throw new CliError('Cancelled.', {
+          code: 'CANCELLED',
+          exitCode: EXIT_CODES.general
+        });
+      }
+    }
+
+    let created: TirEndpointApiItem;
+    try {
+      created = await client.createEndpoint(prepared.body);
+    } catch (error: unknown) {
+      throw explainCreateError(error);
+    }
+
+    const timeoutMs =
+      options.wait === true
+        ? parseWaitTimeout(options.waitTimeout || WAIT_TIMEOUTS.create)
+        : undefined;
+    if (timeoutMs === undefined) {
+      return {
+        action: 'create',
+        ...(prepared.billing === undefined ? {} : { billing: prepared.billing }),
+        items: [this.toItem(created, credentials, true)],
+        waited: false,
+        ...(prepared.warnings.length === 0 ? {} : { warnings: prepared.warnings })
+      };
+    }
+
+    const ready = await afterWrite(created.id, () =>
+      this.waitForEndpoint(
+        client,
+        created.id,
+        credentials,
+        timeoutMs,
+        options.minWorkers === '0'
+      )
+    );
+    return {
+      action: 'create',
+      ...(prepared.billing === undefined ? {} : { billing: prepared.billing }),
+      items: [ready],
+      waited: true,
+      ...(prepared.warnings.length === 0 ? {} : { warnings: prepared.warnings })
+    };
+  }
+
+  // eslint-disable-next-line eslint/complexity
+  async update(
+    endpointId: string,
+    options: TirEndpointUpdateOptions
+  ): Promise<TirEndpointStateCommandResult> {
+    const id = assertEndpointId(endpointId);
+    const read = await this.preRead(id, options);
+    const stopped = normalizedStatus(read.raw) === 'stopped';
+    const override: UpdateOverride = {
+      ...(options.name === undefined ? {} : { name: normalizeRequiredString(options.name, 'Name', '--name') }),
+      ...(options.image === undefined ? {} : { image: options.image }),
+      ...(options.command === undefined ? {} : { command: options.command }),
+      ...(options.args === undefined ? {} : { args: options.args }),
+      ...(options.env === undefined && options.envFile === undefined
+        ? {}
+        : { env: parseEnvFlags(options.env ?? []) })
+    };
+    if (override.env !== undefined && options.envFile !== undefined) {
+      override.env = [
+        ...override.env,
+        ...(await readEnvFileFrom(options.envFile))
+      ];
+    }
+
+    const customContainerChange =
+      read.raw.framework === 'custom' &&
+      (options.image !== undefined ||
+        options.command !== undefined ||
+        options.args !== undefined ||
+        override.env !== undefined);
+
+    if (options.postCommitBehavior !== undefined) {
+      if (
+        options.name !== undefined ||
+        options.image !== undefined ||
+        options.command !== undefined ||
+        options.args !== undefined ||
+        override.env !== undefined
+      ) {
+        throw usage(
+          '--post-commit-behavior cannot be combined with another update flag.',
+          'Run it on its own.'
+        );
+      }
+      await read.client.endpointAction(id, buildPolicyBody(read.raw, options.postCommitBehavior));
+      return {
+        action: 'update',
+        changed: true,
+        endpoint_id: id,
+        item: this.toItem(read.raw, read.credentials, true),
+        waited: false,
+        warnings: ['Saved the end-of-term policy; the endpoint was not restarted.']
+      };
+    }
+
+    assertNoForbiddenUpdate(read.raw, options);
+    if (options.name !== undefined && options.name !== read.raw.name) {
+      await this.assertNameFree(read.client, options.name, id);
+    }
+
+    const body = customContainerChange
+      ? buildContainerConfigBody(read.raw, override)
+      : buildFullReplaceBody(
+          read.raw,
+          stopped ? 'update' : 'patch',
+          override,
+          stopped
+        );
+    if (sameUpdateBody(read.raw, override, customContainerChange)) {
+      return {
+        action: 'update',
+        changed: false,
+        endpoint_id: id,
+        item: this.toItem(read.raw, read.credentials, true),
+        waited: false
+      };
+    }
+
+    if (!stopped) {
+      await this.ask('This restarts the endpoint.', options.force);
+    }
+    await read.client.endpointAction(
+      id,
+      body,
+      customContainerChange
+        ? `/serving/inference/${id}/update_container_config/`
+        : undefined
+    );
+    const timeoutMs =
+      options.wait === true
+        ? parseWaitTimeout(options.waitTimeout || WAIT_TIMEOUTS.update)
+        : undefined;
+    const item = await afterWrite(id, async () => {
+      if (timeoutMs === undefined) {
+        return this.toItem(await read.client.getEndpoint(id), read.credentials, true);
+      }
+      return await this.waitForEndpoint(
+        read.client,
+        id,
+        read.credentials,
+        timeoutMs,
+        false,
+        stopped ? 'stopped' : 'ready'
+      );
+    });
+    return {
+      action: 'update',
+      changed: true,
+      endpoint_id: id,
+      item,
+      waited: timeoutMs !== undefined
+    };
+  }
+
+  // eslint-disable-next-line eslint/complexity
+  async upgrade(
+    endpointId: string,
+    options: TirEndpointUpgradeOptions
+  ): Promise<TirEndpointStateCommandResult> {
+    const id = assertEndpointId(endpointId);
+    const read = await this.preRead(id, options);
+    if (read.raw.committed_info !== undefined && read.raw.committed_info !== null) {
+      throw usage(
+        'Committed endpoints keep their plan until the term ends.',
+        'Use `e2ectl tir endpoint update --post-commit-behavior`, or delete it.'
+      );
+    }
+    const stopped = normalizedStatus(read.raw) === 'stopped';
+    const planId = normalizePositiveId(options.planId, 'Plan ID', '--plan-id');
+    const plans = filterInferencePlans(
+      await listTirPlans(
+        this.dependencies.createTirPlanClient(read.credentials),
+        { service: 'inference_service', framework: read.raw.framework ?? undefined },
+        'endpoint framework list'
+      )
+    );
+    const target = plans.find((plan) => plan.hourly?.plan_id === planId);
+    if (target === undefined) {
+      throw usage(
+        `Plan ${planId} is not a CPU or GPU hourly plan for this endpoint.`,
+        'Run `e2ectl tir endpoint plan list` and pass one of its hourly plan ids.'
+      );
+    }
+    const currentSeries = read.raw.sku_details?.specs?.gpu === null ? 'CPU' : 'GPU';
+    const targetSeries = target.gpu === null ? 'CPU' : 'GPU';
+    if (stopped && currentSeries !== targetSeries) {
+      throw usage(
+        'It is stopped; a change across series starts it and begins billing.',
+        'Start it first, or change the plan within the same series.'
+      );
+    }
+
+    const committed = readUpgradeBilling(options, target, currentMin(read.raw));
+    if (committed !== undefined) {
+      await this.ask(committed.question, options.force);
+    }
+    if (!stopped) {
+      await this.ask(
+        `This restarts model endpoint ${read.raw.name} on the new plan at ${target.hourly?.price ?? '?'} ${target.currency ?? ''}/hour per worker.`,
+        options.force
+      );
+    }
+
+    const body = buildUpgradeBody(
+      read.raw,
+      stopped ? 'update' : 'patch',
+      planId,
+      target.sku_id ?? undefined,
+      stopped,
+      committed?.choice
+    );
+    await read.client.endpointAction(id, body);
+    const timeoutMs =
+      options.wait === true
+        ? parseWaitTimeout(options.waitTimeout || WAIT_TIMEOUTS.upgrade)
+        : undefined;
+    const item = await afterWrite(id, async () => {
+      if (timeoutMs === undefined) {
+        return this.toItem(await read.client.getEndpoint(id), read.credentials, true);
+      }
+      return await this.waitForEndpoint(
+        read.client,
+        id,
+        read.credentials,
+        timeoutMs,
+        false,
+        'ready'
+      );
+    });
+    return {
+      action: 'upgrade',
+      ...(committed === undefined ? {} : { billing: committed.summary }),
+      changed: true,
+      endpoint_id: id,
+      item,
+      waited: timeoutMs !== undefined,
+      ...(committed === undefined && target.hourly?.price != null
+        ? {
+            warnings: [
+              `The new rate is ${target.hourly?.price} ${target.currency ?? ''}/hour per worker.`.trim()
+            ]
+          }
+        : {})
+    };
+  }
+
+  async delete(
+    endpointId: string,
+    options: TirEndpointDeleteOptions
+  ): Promise<TirEndpointDeleteCommandResult> {
+    const id = assertEndpointId(endpointId);
+    const read = await this.preRead(id, options);
+    const committed =
+      read.raw.committed_info !== undefined && read.raw.committed_info !== null;
+    const question = [
+      `Delete model endpoint ${read.raw.name}? Its workers stop and its address is released.`,
+      ...(committed ? ['The committed charge is not refunded.'] : [])
+    ].join(' ');
+    const confirmed = await confirmUnlessForced(
+      this.dependencies,
+      options.force,
+      question
+    );
+    if (!confirmed) {
+      return {
+        action: 'delete',
+        cancelled: true,
+        committed,
+        endpoint_id: id,
+        waited: false
+      };
+    }
+    try {
+      await read.client.deleteEndpoint(id);
+    } catch (error: unknown) {
+      throw explainDeleteError(error, id);
+    }
+    return {
+      action: 'delete',
+      cancelled: false,
+      committed,
+      endpoint_id: id,
+      waited: false
+    };
+  }
+
+  async stop(
+    endpointId: string,
+    options: TirEndpointStateOptions
+  ): Promise<TirEndpointStateCommandResult> {
+    const id = assertEndpointId(endpointId);
+    const read = await this.preRead(id, options);
+    const status = normalizedStatus(read.raw);
+    if (read.raw.committed_info !== undefined && read.raw.committed_info !== null) {
+      throw new CliError('Committed model endpoints cannot be stopped.', {
+        code: 'TIR_ENDPOINT_COMMITTED',
+        exitCode: EXIT_CODES.general,
+        suggestion: 'Delete it with `e2ectl tir endpoint delete <id>` to end it; there is no refund.'
+      });
+    }
+    if (status === 'stopped' || status === 'terminating') {
+      return this.noop('stop', id, read.raw, read.credentials);
+    }
+    return await this.runAction('stop', id, read, options, {
+      body: { action: 'stop' },
+      target: 'stopped'
+    });
+  }
+
+  async start(
+    endpointId: string,
+    options: TirEndpointStateOptions
+  ): Promise<TirEndpointStateCommandResult> {
+    const id = assertEndpointId(endpointId);
+    const read = await this.preRead(id, options);
+    const status = normalizedStatus(read.raw);
+    if (status === 'stopped') {
+      return await this.runAction('start', id, read, options, {
+        body: { action: 'start' },
+        target: 'ready'
+      });
+    }
+    if (isRunningStatus(status)) {
+      return this.noop('start', id, read.raw, read.credentials);
+    }
+    throw new CliError(
+      `It is ${status}; it can be started only when stopped.`,
+      {
+        code: 'TIR_ENDPOINT_NOT_STOPPED',
+        exitCode: EXIT_CODES.general,
+        suggestion: `Wait for the endpoint to reach a state you can start from, then retry \`${formatTirCommand(`endpoint start ${id}`)}\`.`
+      }
+    );
+  }
+
+  async restart(
+    endpointId: string,
+    options: TirEndpointStateOptions
+  ): Promise<TirEndpointStateCommandResult> {
+    const id = assertEndpointId(endpointId);
+    const read = await this.preRead(id, options);
+    const status = normalizedStatus(read.raw);
+    if (status !== 'ready') {
+      throw new CliError(
+        `Model endpoint ${id} cannot be restarted while it is ${status}.`,
+        {
+          code: 'TIR_ENDPOINT_NOT_READY',
+          exitCode: EXIT_CODES.general,
+          suggestion: 'Wait for `ready`, then retry.'
+        }
+      );
+    }
+    await this.ask(
+      `Restart model endpoint ${read.raw.name}? Its workers are replaced.`,
+      options.force
+    );
+    return await this.runAction('restart', id, read, options, {
+      body: { action: 'restart' },
+      target: 'ready'
+    });
+  }
+
+  async autoscaleUpdate(
+    endpointId: string,
+    options: TirEndpointAutoscaleUpdateOptions
+  ): Promise<TirEndpointStateCommandResult> {
+    const id = assertEndpointId(endpointId);
+    const read = await this.preRead(id, options);
+    if (normalizedStatus(read.raw) === 'stopped') {
+      throw new CliError('Autoscaling cannot change while the endpoint is stopped.', {
+        code: 'TIR_ENDPOINT_NOT_RUNNING',
+        exitCode: EXIT_CODES.general,
+        suggestion: 'Start the endpoint first.'
+      });
+    }
+    if (read.raw.framework === 'vllm_pd') {
+      throw usage('Autoscaling is not supported for this framework.', 'Change it in the console.');
+    }
+    const min = normalizeMinimumInteger(
+      options.minWorkers,
+      'Minimum workers',
+      '--min-workers',
+      0
+    );
+    const max = normalizeMinimumInteger(
+      options.maxWorkers,
+      'Maximum workers',
+      '--max-workers',
+      1
+    );
+    if (min > max) {
+      throw usage('--min-workers cannot be greater than --max-workers.', 'Lower one.');
+    }
+    const committed = numberOr(read.raw.current_replica_state?.committed) ?? 0;
+    if (min < committed) {
+      throw new CliError(
+        `Cannot downscale below the committed worker count of ${committed}.`,
+        {
+          code: 'TIR_ENDPOINT_COMMITTED',
+          exitCode: EXIT_CODES.general,
+          suggestion: 'Keep --min-workers at or above the committed count.'
+        }
+      );
+    }
+    const metric = readAutoscaleMetric(options, min);
+    const target = readTarget(options.threshold);
+    const body = {
+      action: 'update_auto_scale',
+      auto_scale_policy: {
+        initial_cooldown_period: readDefaulted(options.initialCooldown, 300, 30, 86_400),
+        is_hold_queue: metric.metric !== 'custom',
+        max_replicas: max,
+        min_replicas: min,
+        rules: [
+          {
+            condition_type: 'limit',
+            ...(metric.customMetric === undefined
+              ? {}
+              : { custom_metric_name: metric.customMetric }),
+            metric: metric.metric,
+            value: target
+          }
+        ],
+        stability_period: readDefaulted(options.stabilityPeriod, 60, 1, 1800)
+      }
+    };
+    const item = await afterWrite(id, async () => {
+      await read.client.endpointAction(id, body);
+      return this.toItem(await read.client.getEndpoint(id), read.credentials, true);
+    });
+    return {
+      action: 'autoscale-update',
+      auto_scale: { enabled: true, max, min },
+      changed: true,
+      endpoint_id: id,
+      item,
+      waited: false,
+      warnings:
+        min > currentMin(read.raw)
+          ? ['Raising the minimum reserves capacity and may add billing.']
+          : []
+    };
+  }
+
+  async autoscaleDisable(
+    endpointId: string,
+    options: TirEndpointAutoscaleDisableOptions
+  ): Promise<TirEndpointStateCommandResult> {
+    const id = assertEndpointId(endpointId);
+    const read = await this.preRead(id, options);
+    const workers = normalizeMinimumInteger(options.workers, 'Workers', '--workers', 1);
+    const confirmed = await confirmUnlessForced(
+      this.dependencies,
+      options.force,
+      `Set the active worker count to ${workers} and turn autoscaling off? Workers bill hourly.`
+    );
+    if (!confirmed) {
+      return {
+        action: 'autoscale-disable',
+        auto_scale: { enabled: false, max: workers, min: workers },
+        changed: false,
+        endpoint_id: id,
+        item: null,
+        waited: false
+      };
+    }
+    const item = await afterWrite(id, async () => {
+      await read.client.endpointAction(id, {
+        action: 'disable_auto_scale',
+        replicas: workers
+      });
+      return this.toItem(await read.client.getEndpoint(id), read.credentials, true);
+    });
+    return {
+      action: 'autoscale-disable',
+      auto_scale: { enabled: false, max: workers, min: workers },
+      changed: true,
+      endpoint_id: id,
+      item,
+      waited: false
+    };
+  }
+
+  async logList(
+    endpointId: string,
+    options: TirEndpointLogListOptions
+  ): Promise<TirEndpointLogLineResult> {
+    const id = assertEndpointId(endpointId);
+    const read = await this.preRead(id, options);
+    const pod = normalizeRequiredString(options.pod, 'Pod name', '--pod');
+    if (options.lines !== undefined && options.seconds !== undefined) {
+      throw usage('Pass --lines or --seconds, not both.', 'Drop one.');
+    }
+    const lines =
+      options.lines === undefined && options.seconds === undefined
+        ? 100
+        : undefined;
+    const query =
+      options.seconds !== undefined
+        ? { seconds: normalizeMinimumInteger(options.seconds, 'Seconds', '--seconds', 1) }
+        : { lines: lines ?? normalizeMinimumInteger(options.lines!, 'Lines', '--lines', 1) };
+    return {
+      action: 'log-list',
+      endpoint_id: id,
+      lines: await read.client.getLogs(id, pod, query),
+      pod_name: pod
+    };
+  }
+
+  async accessLogList(
+    endpointId: string,
+    options: TirEndpointContextOptions
+  ): Promise<TirEndpointAccessLogListCommandResult> {
+    const id = assertEndpointId(endpointId);
+    const read = await this.preRead(id, options);
+    const rows = await read.client.listAccessLogFiles(id);
+    return {
+      action: 'access-log-list',
+      endpoint_id: id,
+      items: rows.map((row) => ({
+        name: stringField(row.file_name) || stringField(row.name),
+        ...(typeof row.size === 'number' ? { size: row.size } : {}),
+        ...(typeof row.last_modified === 'string' ? { updated_at: row.last_modified } : {})
+      }))
+    };
+  }
+
+  async accessLogGet(
+    endpointId: string,
+    options: { file: string } & TirEndpointContextOptions
+  ): Promise<TirEndpointAccessLogGetCommandResult> {
+    const id = assertEndpointId(endpointId);
+    const read = await this.preRead(id, options);
+    const file = normalizeRequiredString(options.file, 'File name', '--file');
+    return {
+      action: 'access-log-get',
+      endpoint_id: id,
+      file_name: file,
+      lines: await read.client.getAccessLog(id, file)
+    };
+  }
+
+  async replicaList(
+    endpointId: string,
+    options: TirEndpointContextOptions
+  ): Promise<TirEndpointReplicaListCommandResult> {
+    const id = assertEndpointId(endpointId);
+    const read = await this.preRead(id, options);
+    const rows = await read.client.listReplicas(id);
+    return {
+      action: 'replica-list',
+      endpoint_id: id,
+      items: rows.map(toReplica)
+    };
+  }
+
+  async replicaGet(
+    endpointId: string,
+    podName: string,
+    options: TirEndpointContextOptions
+  ): Promise<TirEndpointReplicaGetCommandResult> {
+    const id = assertEndpointId(endpointId);
+    const pod = normalizeRequiredString(podName, 'Pod name', '<pod-name>');
+    const read = await this.preRead(id, options);
+    return {
+      action: 'replica-get',
+      endpoint_id: id,
+      item: toReplica(await read.client.getReplica(id, pod))
+    };
+  }
+
+  async replicaRestart(
+    endpointId: string,
+    podName: string,
+    options: TirEndpointReplicaRestartOptions
+  ): Promise<TirEndpointReplicaRestartCommandResult> {
+    const id = assertEndpointId(endpointId);
+    const pod = normalizeRequiredString(podName, 'Pod name', '<pod-name>');
+    // The project-scoped pre-read is mandatory, especially before this DELETE.
+    const read = await this.preRead(id, options);
+    const confirmed = await confirmUnlessForced(
+      this.dependencies,
+      options.force,
+      `Restart worker ${pod}? A new worker takes its place.`
+    );
+    if (!confirmed) {
+      return {
+        action: 'replica-restart',
+        cancelled: true,
+        endpoint_id: id,
+        pod_name: pod
+      };
+    }
+    await read.client.deleteReplica(id, pod);
+    return {
+      action: 'replica-restart',
+      cancelled: false,
+      endpoint_id: id,
+      pod_name: pod
+    };
+  }
+
+  async metricList(
+    endpointId: string,
+    options: TirEndpointMetricOptions
+  ): Promise<TirEndpointMetricListCommandResult> {
+    const id = assertEndpointId(endpointId);
+    const read = await this.preRead(id, options);
+    assertMetricsAvailable(id, read.raw);
+    const interval = assertInterval(options.interval);
+    assertReplica(options.replica, id);
+    const data = await read.client.getMonitoring(id, options.section, {
+      interval,
+      ...(options.replica === undefined ? {} : { replica: options.replica })
+    });
+    const charts = parseCharts(data);
+    const items: TirEndpointMetricValue[] = [];
+    for (const [metric, series] of charts) {
+      const last = lastValue(series);
+      items.push({
+        label: series.label ?? null,
+        metric,
+        unit: series.unit ?? null,
+        value: last
+      });
+    }
+    for (const card of asArray(data.cards)) {
+      const metric = stringField(card.metric) || stringField(card.key);
+      if (metric !== '') {
+        items.push({
+          label: typeof card.label === 'string' ? card.label : null,
+          metric,
+          unit: typeof card.unit === 'string' ? card.unit : null,
+          value: numberOr(card.value) ?? null
+        });
+      }
+    }
+    return {
+      action: 'metric-list',
+      endpoint_id: id,
+      interval,
+      items,
+      section: options.section
+    };
+  }
+
+  async metricGet(
+    endpointId: string,
+    options: TirEndpointMetricOptions
+  ): Promise<TirEndpointMetricGetCommandResult> {
+    const id = assertEndpointId(endpointId);
+    const metric = normalizeRequiredString(options.metric ?? '', 'Metric', '--metric');
+    const read = await this.preRead(id, options);
+    assertMetricsAvailable(id, read.raw);
+    const interval = assertInterval(options.interval);
+    assertReplica(options.replica, id);
+    const data = await read.client.getMonitoring(id, options.section, {
+      interval,
+      ...(options.replica === undefined ? {} : { replica: options.replica })
+    });
+    const charts = parseCharts(data);
+    const series = charts.get(metric);
+    if (series === undefined) {
+      throw usage(
+        `Unknown metric "${metric}".`,
+        `Run \`${formatTirCommand(`endpoint metric list ${id} --json`)}\` to see the metric keys.`
+      );
+    }
+    return {
+      action: 'metric-get',
+      endpoint_id: id,
+      interval,
+      items: series.points.map((entry) => ({
+        node: entry.node,
+        points: entry.points
+      })),
+      metric,
+      unit: series.unit ?? null
+    };
+  }
+
+  async alertList(
+    endpointId: string,
+    options: TirEndpointContextOptions
+  ): Promise<TirEndpointAlertListCommandResult> {
+    const id = assertEndpointId(endpointId);
+    const read = await this.preRead(id, options);
+    const rows = await read.client.listAlertAttachments(id);
+    return {
+      action: 'alert-list',
+      endpoint_id: id,
+      items: rows.map(toAlertAttachment)
+    };
+  }
+
+  async alertAttach(
+    endpointId: string,
+    options: TirEndpointAlertAttachOptions
+  ): Promise<TirEndpointAttachCommandResult> {
+    const id = assertEndpointId(endpointId);
+    const ids = normalizePositiveIds(options.alertId, 'Alert ID', '--alert-id');
+    const read = await this.preRead(id, options);
+    if (normalizedStatus(read.raw) !== 'ready') {
+      throw new CliError(
+        `Model endpoint ${id} is ${normalizedStatus(read.raw)}; an alert can be attached only when it is ready.`,
+        {
+          code: 'TIR_ENDPOINT_NOT_RUNNING',
+          exitCode: EXIT_CODES.general,
+          suggestion: 'Wait for `ready`, then retry.'
+        }
+      );
+    }
+    return await this.loopAttach('alert-attach', id, ids, (alertId) =>
+      read.client.attachAlert(id, alertId)
+    );
+  }
+
+  async alertDetach(
+    endpointId: string,
+    options: TirEndpointAlertDetachOptions
+  ): Promise<TirEndpointAttachCommandResult> {
+    const id = assertEndpointId(endpointId);
+    const ids = normalizePositiveIds(options.alertId, 'Alert ID', '--alert-id');
+    const read = await this.preRead(id, options);
+    const confirmed = await confirmUnlessForced(
+      this.dependencies,
+      options.force,
+      `Detach ${ids.length} alert${ids.length === 1 ? '' : 's'} from ${read.raw.name}?`
+    );
+    if (!confirmed) {
+      return {
+        action: 'alert-detach',
+        alert_ids: ids,
+        cancelled: true,
+        done_ids: [],
+        endpoint_id: id
+      };
+    }
+    const attachments = (await read.client.listAlertAttachments(id)).map(
+      toAlertAttachment
+    );
+    const done: number[] = [];
+    for (const alertId of ids) {
+      const attachment = attachments.find((row) => row.alert_id === alertId);
+      if (attachment === undefined) {
+        throw new CliError(`Alert ${alertId} is not attached to endpoint ${id}.`, {
+          code: 'TIR_ENDPOINT_ALERT_NOT_ATTACHED',
+          doneIds: done,
+          exitCode: EXIT_CODES.general,
+          suggestion: `Run \`${formatTirCommand(`endpoint alert list ${id}`)}\`.`
+        });
+      }
+      await read.client.detachAlert(id, attachment.attachment_id);
+      done.push(alertId);
+    }
+    return {
+      action: 'alert-detach',
+      alert_ids: ids,
+      cancelled: false,
+      done_ids: done,
+      endpoint_id: id
+    };
+  }
+
+  async securityGroupList(
+    endpointId: string,
+    options: TirEndpointContextOptions
+  ): Promise<TirEndpointSecurityGroupListCommandResult> {
+    const id = assertEndpointId(endpointId);
+    const read = await this.preRead(id, options);
+    return {
+      action: 'security-group-list',
+      endpoint_id: id,
+      items: await this.readSecurityGroups(read.client, id)
+    };
+  }
+
+  async securityGroupAttach(
+    endpointId: string,
+    options: TirEndpointSecurityGroupAttachOptions
+  ): Promise<TirEndpointAttachCommandResult> {
+    const id = assertEndpointId(endpointId);
+    const ids = normalizePositiveIds(
+      options.securityGroupId,
+      'Security group ID',
+      '--security-group-id'
+    );
+    const read = await this.preRead(id, options);
+    return await this.loopAttach('security-group-attach', id, ids, (groupId) =>
+      read.client.attachSecurityGroup(id, groupId)
+    );
+  }
+
+  async securityGroupDetach(
+    endpointId: string,
+    options: TirEndpointSecurityGroupDetachOptions
+  ): Promise<TirEndpointAttachCommandResult> {
+    const id = assertEndpointId(endpointId);
+    const ids = normalizePositiveIds(
+      options.securityGroupId,
+      'Security group ID',
+      '--security-group-id'
+    );
+    const read = await this.preRead(id, options);
+    const confirmed = await confirmUnlessForced(
+      this.dependencies,
+      options.force,
+      `Detach ${ids.length} security group${ids.length === 1 ? '' : 's'} from ${read.raw.name}?`
+    );
+    if (!confirmed) {
+      return {
+        action: 'security-group-detach',
+        cancelled: true,
+        done_ids: [],
+        endpoint_id: id,
+        security_group_ids: ids
+      };
+    }
+    const done: number[] = [];
+    for (const groupId of ids) {
+      await read.client.detachSecurityGroup(id, groupId);
+      done.push(groupId);
+    }
+    return {
+      action: 'security-group-detach',
+      cancelled: false,
+      done_ids: done,
+      endpoint_id: id,
+      security_group_ids: ids
+    };
+  }
+
+  async asyncGet(
+    endpointId: string,
+    options: TirEndpointContextOptions
+  ): Promise<TirEndpointAsyncConfigCommandResult> {
+    const id = assertEndpointId(endpointId);
+    const read = await this.preRead(id, options);
+    return {
+      action: 'async-get',
+      endpoint_id: id,
+      item: toAsyncConfig(await read.client.getAsyncConfig(id))
+    };
+  }
+
+  async asyncUpdate(
+    endpointId: string,
+    options: TirEndpointAsyncUpdateOptions
+  ): Promise<TirEndpointAsyncUpdateCommandResult> {
+    const id = assertEndpointId(endpointId);
+    const read = await this.preRead(id, options);
+    const enabled = readBoolean(options.enabled);
+    const datasetId =
+      options.datasetId === undefined
+        ? undefined
+        : normalizePositiveId(options.datasetId, 'Dataset ID', '--dataset-id');
+    if (enabled && datasetId === undefined) {
+      throw usage('Enabling async needs --dataset-id.', 'Pass a dataset id.');
+    }
+    if (datasetId !== undefined) {
+      await this.assertDataset(read.credentials, datasetId);
+    }
+    const queues = (options.queue ?? []).map(parseQueue);
+    const body = {
+      action: 'update_async_configuration',
+      async_concurrent_workers:
+        options.concurrentWorkers === undefined
+          ? undefined
+          : normalizeMinimumInteger(
+              options.concurrentWorkers,
+              'Concurrent workers',
+              '--concurrent-workers',
+              0
+            ),
+      async_dataset_id: datasetId ?? null,
+      async_destination_type: 'dataset',
+      async_enabled: enabled,
+      async_target_routes: queues,
+      framework: read.raw.framework
+    };
+    const item = await afterWrite(id, async () => {
+      await read.client.endpointAction(id, body);
+      return toAsyncConfig(await read.client.getAsyncConfig(id));
+    });
+    return {
+      action: 'async-update',
+      changed: true,
+      endpoint_id: id,
+      item
+    };
+  }
+
+  async asyncRequestList(
+    endpointId: string,
+    options: TirEndpointAsyncRequestListOptions
+  ): Promise<TirEndpointAsyncRequestListCommandResult> {
+    const id = assertEndpointId(endpointId);
+    const read = await this.preRead(id, options);
+    const limit = normalizeMinimumInteger(options.limit, 'Limit', '--limit', 0);
+    const filter = ASYNC_DATE_FILTERS[options.interval] ?? 'last_hour';
+    const query: Record<string, string> = { date_filter: filter };
+    if (options.request !== undefined && options.request.trim() !== '') {
+      query.request_id = options.request.trim();
+    }
+    if (options.interval === '30d') {
+      const today = (this.dependencies.now?.() ?? new Date());
+      const start = new Date(today.getTime() - 30 * 24 * 60 * 60 * 1000);
+      query.start_date = formatDdMmYyyy(start);
+      query.end_date = formatDdMmYyyy(today);
+    }
+    const { rows } = await read.client.listAsyncStatus(id, query);
+    const truncated = limit !== 0 && rows.length > limit;
+    return {
+      action: 'async-request-list',
+      endpoint_id: id,
+      items: limit === 0 ? rows : rows.slice(0, limit),
+      limit,
+      truncated
+    };
+  }
+
+  // Exported for tir load-balancer: resolves an endpoint to the target it
+  // sends. Refuses unless the endpoint is ready.
+  async getEndpointRef(id: number): Promise<{ name: string; resource_ref: string }> {
+    const credentials = await this.credentials({});
+    const read = await this.preReadWith(id, credentials);
+    if (normalizedStatus(read.raw) !== 'ready') {
+      throw new CliError(`Model endpoint ${id} is not ready.`, {
+        code: 'TIR_ENDPOINT_NOT_READY',
+        exitCode: EXIT_CODES.general,
+        suggestion: 'Wait for `ready` before adding it to a load balancer.'
+      });
+    }
+    return { name: read.raw.name, resource_ref: String(id) };
+  }
+
+  private runtime(): CliRuntime {
+    // prepareCreate only needs the client factories. The command builds the
+    // dependency object from the runtime; this keeps the public signature
+    // small for tests.
+    return this.dependencies as unknown as CliRuntime;
+  }
+
+  private async plainClient(
+    options: TirEndpointContextOptions
+  ): Promise<TirEndpointClient> {
+    return this.dependencies.createTirEndpointClient(
+      await this.credentials(options)
+    );
+  }
+
+  private async credentials(
+    options: TirEndpointContextOptions
+  ): Promise<ResolvedTirCredentials> {
+    return await resolveStoredTirCredentials(
+      this.dependencies.store,
+      options,
+      'project'
+    );
+  }
+
+  private async preRead(
+    id: number,
+    options: TirEndpointContextOptions
+  ): Promise<ReadEndpoint> {
+    return await this.preReadWith(id, await this.credentials(options));
+  }
+
+  private async preReadWith(
+    id: number,
+    credentials: ResolvedTirCredentials
+  ): Promise<ReadEndpoint> {
+    const client = this.dependencies.createTirEndpointClient(credentials);
+    let raw: TirEndpointApiItem;
+    try {
+      raw = await client.getEndpoint(id);
+    } catch (error: unknown) {
+      throw explainReadError(error, id);
+    }
+    return { client, credentials, raw };
+  }
+
+  private async runAction(
+    action: 'restart' | 'start' | 'stop',
+    id: number,
+    read: ReadEndpoint,
+    options: TirEndpointStateOptions,
+    input: { body: Record<string, unknown>; target: 'ready' | 'stopped' }
+  ): Promise<TirEndpointStateCommandResult> {
+    const idleWhenZero = action === 'start';
+    await read.client.endpointAction(id, input.body);
+    const timeoutMs =
+      options.wait === true
+        ? parseWaitTimeout(options.waitTimeout || WAIT_TIMEOUTS[action])
+        : undefined;
+    const item = await afterWrite(id, async () => {
+      if (timeoutMs === undefined) {
+        return this.toItem(await read.client.getEndpoint(id), read.credentials, true);
+      }
+      return await this.waitForEndpoint(
+        read.client,
+        id,
+        read.credentials,
+        timeoutMs,
+        idleWhenZero,
+        input.target
+      );
+    });
+    return {
+      action,
+      changed: true,
+      endpoint_id: id,
+      item,
+      waited: timeoutMs !== undefined,
+      ...(action === 'start'
+        ? { warnings: ['Workers resume and billing restarts.'] }
+        : {})
+    };
+  }
+
+  private noop(
+    action: 'start' | 'stop',
+    id: number,
+    raw: TirEndpointApiItem,
+    credentials: ResolvedTirCredentials
+  ): TirEndpointStateCommandResult {
+    return {
+      action,
+      changed: false,
+      endpoint_id: id,
+      item: this.toItem(raw, credentials, true),
+      waited: false
+    };
+  }
+
+  private async loopAttach(
+    action: 'alert-attach' | 'security-group-attach',
+    id: number,
+    ids: number[],
+    send: (id: number) => Promise<unknown>
+  ): Promise<TirEndpointAttachCommandResult> {
+    const done: number[] = [];
+    for (const item of ids) {
+      try {
+        await send(item);
+        done.push(item);
+      } catch (error: unknown) {
+        throw attachFailure(action, id, ids, done, error);
+      }
+    }
+    return action === 'alert-attach'
+      ? { action, alert_ids: ids, cancelled: false, done_ids: done, endpoint_id: id }
+      : {
+          action,
+          cancelled: false,
+          done_ids: done,
+          endpoint_id: id,
+          security_group_ids: ids
+        };
+  }
+
+  private async readSecurityGroups(
+    client: TirEndpointClient,
+    id: number
+  ): Promise<TirEndpointSecurityGroup[]> {
+    const rows = await client.listSecurityGroups(id);
+    return rows.map((row) => ({
+      id: numberOr(row.id) ?? 0,
+      name: typeof row.name === 'string' ? row.name : null
+    }));
+  }
+
+  private async assertDataset(
+    credentials: ResolvedTirCredentials,
+    id: number
+  ): Promise<void> {
+    const client = this.dependencies.createTirDatasetClient?.(credentials);
+    if (client === undefined) {
+      return;
+    }
+    const datasets = await client.listDatasets();
+    if (!datasets.some((dataset) => dataset.id === id)) {
+      throw usage(
+        `Dataset ${id} is not in this project and location.`,
+        `Run \`${formatTirCommand('dataset list')}\`.`
+      );
+    }
+  }
+
+  private async assertNameFree(
+    client: TirEndpointClient,
+    name: string,
+    id: number
+  ): Promise<void> {
+    const rows = await client.listEndpoints({});
+    if (rows.some((row) => row.id !== id && row.name === name)) {
+      throw new CliError(`A model endpoint named "${name}" already exists here.`, {
+        code: 'API_REQUEST_FAILED',
+        exitCode: EXIT_CODES.general,
+        suggestion: 'Pick another --name. Endpoint names are unique per region.'
+      });
+    }
+  }
+
+  private async ask(question: string, force?: boolean): Promise<void> {
+    const confirmed = await confirmUnlessForced(
+      this.dependencies,
+      force,
+      question
+    );
+    if (!confirmed) {
+      throw new CliError('Cancelled.', {
+        code: 'CANCELLED',
+        exitCode: EXIT_CODES.general
+      });
+    }
+  }
+
+  private async waitForEndpoint(
+    client: TirEndpointClient,
+    id: number,
+    credentials: ResolvedTirCredentials,
+    timeoutMs: number,
+    idleWhenZero: boolean,
+    target: 'ready' | 'stopped' = 'ready'
+  ): Promise<TirEndpointItem> {
+    const result = await waitForStatus<TirEndpointItem>({
+      describe: (item) => item.status ?? 'unknown',
+      isDone: (item) =>
+        target === 'stopped'
+          ? item.status === 'stopped'
+          : item.status === 'ready' ||
+            (idleWhenZero && item.status === 'idle'),
+      isFailed: (item) =>
+        item.status === 'error' ||
+        item.status === 'failed' ||
+        item.status === 'unavailable',
+      label: `Model endpoint ${id}`,
+      poll: {
+        intervalMs: this.pollInterval(),
+        timeoutMs
+      },
+      progress: (line) => {
+        this.dependencies.progress(line);
+      },
+      read: async () =>
+        this.toItem(await client.getEndpoint(id), credentials, true)
+    });
+    if (result === undefined) {
+      throw tirWaitTimeoutError({
+        id,
+        noun: 'Model endpoint',
+        note:
+          'A large model can take many minutes to download and load; `endpoint get` shows its status.',
+        product: 'endpoint'
+      });
+    }
+    if (result.failed) {
+      throw new CliError(
+        `Model endpoint ${id} failed (status ${result.value.status ?? 'unknown'}).`,
+        {
+          code: 'TIR_ENDPOINT_FAILED',
+          exitCode: EXIT_CODES.general,
+          suggestion: `Run \`${formatTirCommand(`endpoint log list ${id} --pod <pod>`)}\` to see why.`
+        }
+      );
+    }
+    return result.value;
+  }
+
+  private pollInterval(): number {
+    const override = process.env.E2ECTL_TEST_TIR_POLL_INTERVAL_MS;
+    if (override !== undefined) {
+      const parsed = Number(override);
+      if (Number.isFinite(parsed) && parsed >= 1000) {
+        return parsed;
+      }
+    }
+    return this.dependencies.pollIntervalMs ?? ENDPOINT_POLL_INTERVAL_MS;
+  }
+
+  // eslint-disable-next-line eslint/complexity
+  private toItem(
+    raw: TirEndpointApiItem,
+    credentials: ResolvedTirCredentials,
+    detail: boolean,
+    showEnv = false
+  ): TirEndpointItem {
+    const plan = toPlan(raw);
+    const replicas = {
+      committed: numberOr(raw.current_replica_state?.committed) ?? 0,
+      desired:
+        numberOr(raw.current_replica_state?.desired) ??
+        numberOr(raw.replica) ??
+        0,
+      running: numberOr(raw.current_replica_state?.running) ?? 0
+    };
+    const auto = raw.auto_scale_policy;
+    const url = raw.private_cloud_id === undefined || raw.private_cloud_id === null
+      ? buildEndpointUrl(
+          credentials.location,
+          credentials.project_id,
+          raw.id
+        ).url
+      : null;
+    const base: TirEndpointItem = {
+      async_enabled: raw.async_enabled === true,
+      auto_scale: {
+        enabled: raw.is_auto_scale_enabled === true,
+        max: numberOr(auto?.max_replicas) ?? replicas.desired,
+        min: numberOr(auto?.min_replicas) ?? replicas.desired
+      },
+      framework: raw.framework ?? null,
+      id: raw.id,
+      message: raw.message ?? null,
+      name: raw.name,
+      plan,
+      replicas,
+      status: normalizedStatus(raw) || null,
+      url
+    };
+    if (detail) {
+      return {
+        ...base,
+        committed: toCommitted(raw),
+        created_at: raw.created_at ?? null,
+        curl_examples: raw.curl_examples ?? [],
+        env: readEnv(raw, showEnv),
+        storage: toStorage(raw),
+        updated_at: raw.updated_at ?? null
+      };
+    }
+    return base;
+  }
+}
+
+// Resolves an endpoint to the target a load balancer must send. It uses the
+// same project-scoped pre-read every endpoint command uses, so a wrong id or
+// project fails before anything is sent, and refuses a non-ready endpoint.
+export async function getEndpointRef(
+  client: TirEndpointClient,
+  id: number
+): Promise<{ name: string; resource_ref: string }> {
+  let raw: TirEndpointApiItem;
+  try {
+    raw = await client.getEndpoint(id);
+  } catch (error: unknown) {
+    throw explainReadError(error, id);
+  }
+  if (normalizedStatus(raw) !== 'ready') {
+    throw new CliError(`Model endpoint ${id} is not ready.`, {
+      code: 'TIR_ENDPOINT_NOT_READY',
+      exitCode: EXIT_CODES.general,
+      suggestion: 'Wait for `ready` before adding it to a load balancer.'
+    });
+  }
+  return { name: raw.name, resource_ref: String(id) };
+}
+
+// --- helpers ---------------------------------------------------------------
+
+function readFilter(values: string[] | undefined): string[] | undefined {
+  return values === undefined || values.length === 0
+    ? undefined
+    : normalizeListFilter(values);
+}
+
+function normalizedStatus(raw: TirEndpointApiItem): string {
+  return typeof raw.status === 'string' ? toTirStatus(raw.status) : '';
+}
+
+function assertEndpointId(value: string): number {
+  return normalizePositiveId(value, 'Model endpoint ID', '<endpoint-id>');
+}
+
+// eslint-disable-next-line eslint/complexity
+function toPlan(raw: TirEndpointApiItem): TirEndpointPlan {
+  const plan = raw.sku_details?.plan;
+  const specs = raw.sku_details?.specs;
+  return {
+    cpu: numberOr(specs?.cpu) ?? null,
+    currency: plan?.currency ?? null,
+    gpu: specs?.gpu ?? null,
+    gpu_count: numberOr(specs?.gpu_count) ?? null,
+    memory_gb: numberOr(specs?.memory) ?? null,
+    price_per_hour: numberOr(plan?.unit_price) ?? null,
+    sku_item_price_id: numberOr(plan?.sku_item_price_id) ?? null,
+    sku_type: plan?.sku_type ?? null
+  };
+}
+
+function toCommitted(raw: TirEndpointApiItem): TirEndpointCommitted | null {
+  const info = raw.committed_info;
+  if (info === undefined || info === null) {
+    return null;
+  }
+  return {
+    end_up_to: info.end_date ?? null,
+    renewal: policyToCli(info.updation_policy)
+  };
+}
+
+function policyToCli(value: string | null | undefined): string | null {
+  switch (value) {
+    case 'auto_terminate':
+      return 'delete';
+    case 'convert_to_hourly_billing':
+      return 'hourly';
+    case 'auto_renew':
+      return 'auto-renew';
+    default:
+      return value ?? null;
+  }
+}
+
+function toStorage(raw: TirEndpointApiItem): { disk_size_gb: number | null; type: string } {
+  const resourceDetails = raw.custom_endpoint_details?.resource_details;
+  const disk =
+    typeof resourceDetails === 'object' && resourceDetails !== null
+      ? numberOr((resourceDetails as Record<string, unknown>).disk_size)
+      : undefined;
+  return {
+    disk_size_gb: disk ?? numberOr(raw.disk_size) ?? null,
+    type: raw.storage_type ?? ''
+  };
+}
+
+function readEnv(
+  raw: TirEndpointApiItem,
+  showEnv: boolean
+): { key: string; value: string | null }[] {
+  const resourceDetails = raw.custom_endpoint_details?.resource_details;
+  const list =
+    typeof resourceDetails === 'object' && resourceDetails !== null
+      ? (resourceDetails as Record<string, unknown>).env_variables
+      : undefined;
+  if (!Array.isArray(list)) {
+    return [];
+  }
+  return list
+    .filter(
+      (entry): entry is { key: string; value?: unknown } =>
+        typeof entry === 'object' &&
+        entry !== null &&
+        typeof (entry as Record<string, unknown>).key === 'string' &&
+        (entry as Record<string, unknown>).key !== 'E2E_TIR_AUTH_TOKEN' &&
+        (entry as Record<string, unknown>).key !== 'E2E_TIR_API_KEY'
+    )
+    .map((entry) => ({
+      key: entry.key,
+      value: showEnv && typeof entry.value === 'string' ? entry.value : null
+    }));
+}
+
+function toAlertAttachment(row: Record<string, unknown>): TirEndpointAlertAttachment {
+  const alert = (row.alert ?? {}) as Record<string, unknown>;
+  return {
+    alert_id: numberOr(row.alert_id) ?? numberOr(alert.id) ?? 0,
+    attachment_id: numberOr(row.id) ?? 0,
+    ...(typeof row.alias === 'string' ? { alias: row.alias } : {})
+  };
+}
+
+function toReplica(row: Record<string, unknown>): {
+  events?: unknown[];
+  name: string;
+  node: string | null;
+  status: string | null;
+} {
+  return {
+    ...(Array.isArray(row.events) ? { events: row.events } : {}),
+    name: stringField(row.name) || stringField(row.pod_name),
+    node: typeof row.node === 'string' ? row.node : null,
+    status: typeof row.status === 'string' ? toTirStatus(row.status) : null
+  };
+}
+
+function toAsyncConfig(row: Record<string, unknown>): TirEndpointAsyncConfig {
+  const routes = Array.isArray(row.async_target_routes)
+    ? (row.async_target_routes as unknown[]).map((route) => String(route))
+    : [];
+  return {
+    concurrent_workers: numberOr(row.async_concurrent_workers) ?? null,
+    dataset_id: numberOr(row.async_dataset_id) ?? null,
+    enabled: row.async_enabled === true,
+    queues: routes
+  };
+}
+
+interface ParsedSeries {
+  label?: string;
+  points: { node: string | null; points: TirEndpointMetricPoint[] }[];
+  unit?: string;
+}
+
+// The monitoring reply nests charts in a few different places across the
+// overview and GPU-compute dashboards; read them all.
+function parseCharts(data: Record<string, unknown>): Map<string, ParsedSeries> {
+  const result = new Map<string, ParsedSeries>();
+  collectChartObject(result, data.charts, null);
+  collectChartObject(result, data.per_gpu_charts, null);
+  for (const row of asArray(data.replicas)) {
+    const node = typeof row.pod_name === 'string' ? row.pod_name : null;
+    collectChartObject(result, row.charts, node);
+  }
+  for (const row of asArray(data.gpu_replicas)) {
+    const node = typeof row.pod_name === 'string' ? row.pod_name : null;
+    collectChartObject(result, row.charts, node);
+  }
+  return result;
+}
+
+function collectChartObject(
+  out: Map<string, ParsedSeries>,
+  value: unknown,
+  node: string | null
+): void {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) {
+    return;
+  }
+  for (const [metric, series] of Object.entries(value)) {
+    const points = parsePoints(series);
+    if (points.length === 0) {
+      continue;
+    }
+    const existing = out.get(metric);
+    if (existing === undefined) {
+      out.set(metric, { points: [{ node, points }] });
+    } else {
+      existing.points.push({ node, points });
+    }
+  }
+}
+
+function parsePoints(value: unknown): TirEndpointMetricPoint[] {
+  const rows = Array.isArray(value)
+    ? value
+    : typeof value === 'object' && value !== null
+      ? asArray((value as Record<string, unknown>).points)
+      : [];
+  return rows.map((row) => {
+    const point = (row ?? {}) as Record<string, unknown>;
+    const time = isoTime(point.time ?? point.timestamp);
+    return {
+      label:
+        typeof point.label === 'string'
+          ? point.label
+          : time === null
+            ? ''
+            : time.slice(11, 16),
+      time,
+      value: numberOr(point.value) ?? null
+    };
+  });
+}
+
+function isoTime(value: unknown): string | null {
+  if (typeof value === 'number' && Number.isFinite(value)) {
+    const ms = value < 1_000_000_000_000 ? value * 1000 : value;
+    return new Date(ms).toISOString();
+  }
+  if (typeof value === 'string') {
+    const parsed = Date.parse(value);
+    return Number.isNaN(parsed) ? null : new Date(parsed).toISOString();
+  }
+  return null;
+}
+
+function lastValue(series: ParsedSeries): number | null {
+  const all = series.points.flatMap((node) => node.points);
+  const values = all
+    .map((point) => point.value)
+    .filter((value): value is number => value !== null);
+  return values.length === 0 ? null : values[values.length - 1]!;
+}
+
+function asArray(value: unknown): Record<string, unknown>[] {
+  return Array.isArray(value)
+    ? value.filter(
+        (row): row is Record<string, unknown> =>
+          typeof row === 'object' && row !== null && !Array.isArray(row)
+      )
+    : [];
+}
+
+function stringField(value: unknown): string {
+  return typeof value === 'string' ? value : '';
+}
+
+function numberOr(value: unknown): number | undefined {
+  if (typeof value === 'number' && Number.isFinite(value)) {
+    return value;
+  }
+  if (typeof value === 'string' && value.trim() !== '') {
+    const parsed = Number(value);
+    return Number.isFinite(parsed) ? parsed : undefined;
+  }
+  return undefined;
+}
+
+function currentMin(raw: TirEndpointApiItem): number {
+  return (
+    numberOr(raw.auto_scale_policy?.min_replicas) ??
+    numberOr(raw.current_replica_state?.desired) ??
+    numberOr(raw.replica) ??
+    0
+  );
+}
+
+// eslint-disable-next-line eslint/complexity
+function readUpgradeBilling(
+  options: TirEndpointUpgradeOptions,
+  plan: TirPlanItem,
+  workers: number
+): {
+  choice: {
+    committed_replicas: number;
+    next_sku_item_price_id: number | null;
+    policy: string;
+  };
+  question: string;
+  summary: TirEndpointBilling;
+} | undefined {
+  if (options.billingType === 'hourly') {
+    if (
+      options.committedPlanId !== undefined ||
+      options.postCommitBehavior !== undefined
+    ) {
+      throw usage(
+        '--committed-plan-id and --post-commit-behavior are for a committed upgrade.',
+        'Add --billing-type committed, or drop them.'
+      );
+    }
+    return undefined;
+  }
+  const committedPlanId = normalizePositiveId(
+    options.committedPlanId ?? '',
+    'Committed plan ID',
+    '--committed-plan-id'
+  );
+  const committed = plan.committed.find(
+    (candidate) => candidate.plan_id === committedPlanId
+  );
+  if (committed === undefined) {
+    throw usage(
+      `Committed plan ${committedPlanId} is not one of ${plan.name}'s committed options.`,
+      'Run `e2ectl tir endpoint plan list --json` to see them.'
+    );
+  }
+  if (workers < 1) {
+    throw usage('A committed upgrade needs at least one worker.', 'Start with one.');
+  }
+  const behavior = options.postCommitBehavior ?? 'auto-renew';
+  const policy =
+    behavior === 'hourly'
+      ? 'convert_to_hourly_billing'
+      : behavior === 'delete'
+        ? 'auto_terminate'
+        : 'auto_renew';
+  const next =
+    behavior === 'auto-renew'
+      ? committedPlanId
+      : behavior === 'hourly'
+        ? (plan.hourly?.plan_id ?? null)
+        : null;
+  const total = committed.price === null ? null : committed.price * workers;
+  return {
+    choice: {
+      committed_replicas: workers,
+      next_sku_item_price_id: next,
+      policy
+    },
+    question: `This charges ${total ?? '?'} ${plan.currency ?? ''} for ${workers} worker${workers === 1 ? '' : 's'} for ${committed.days ?? '?'} days now and is not refunded. Continue?`.trim(),
+    summary: {
+      billing_type: 'committed',
+      committed_days: committed.days,
+      committed_plan_id: committedPlanId,
+      committed_replicas: workers,
+      currency: plan.currency,
+      post_commit_behavior: behavior,
+      upfront_amount: total
+    }
+  };
+}
+
+function readAutoscaleMetric(
+  options: TirEndpointAutoscaleUpdateOptions,
+  min: number
+): { customMetric?: string; metric: string } {
+  const metric = options.metric;
+  if (metric === undefined) {
+    throw usage('Autoscaling needs --metric.', 'Pass concurrency, request-rate or custom.');
+  }
+  if (metric !== 'concurrency' && metric !== 'request-rate' && metric !== 'custom') {
+    throw usage('--metric is concurrency, request-rate or custom.', 'Pass one of them.');
+  }
+  if (metric === 'custom') {
+    if (options.customMetric === undefined) {
+      throw usage('--metric custom needs --custom-metric.', 'Pass the custom metric name.');
+    }
+    if (min === 0) {
+      throw usage('A custom metric cannot scale to zero workers.', 'Pass --min-workers 1 or more.');
+    }
+    return { customMetric: options.customMetric, metric: 'custom' };
+  }
+  if (options.customMetric !== undefined) {
+    throw usage('--custom-metric is only for --metric custom.', 'Drop it.');
+  }
+  return { metric: metric === 'request-rate' ? 'requestRate' : metric };
+}
+
+function readTarget(value: string | undefined): number {
+  if (value === undefined) {
+    throw usage('Autoscaling needs --threshold.', 'Pass the average metric value.');
+  }
+  const target = normalizeMinimumInteger(value, 'Threshold', '--threshold', 1);
+  if (target > 100_000) {
+    throw usage('--threshold can be at most 100000.', 'Pass a lower value.');
+  }
+  return target;
+}
+
+function readDefaulted(
+  value: string | undefined,
+  fallback: number,
+  min: number,
+  max: number
+): number {
+  if (value === undefined) {
+    return fallback;
+  }
+  const parsed = normalizeMinimumInteger(value, 'Value', '--value', min);
+  return parsed > max ? max : parsed;
+}
+
+function assertInterval(value: string): string {
+  if (!(METRIC_INTERVALS as readonly string[]).includes(value)) {
+    throw usage(
+      `--interval ${value} is not supported.`,
+      `Use one of ${METRIC_INTERVALS.join(', ')}.`
+    );
+  }
+  return value;
+}
+
+function assertReplica(replica: string | undefined, id: number): void {
+  if (replica === undefined || replica === 'all') {
+    return;
+  }
+  if (!replica.startsWith(`is-${id}-`)) {
+    throw usage(
+      `--replica ${replica} does not belong to endpoint ${id}.`,
+      `Pass --replica is-${id}-... or leave it out for all workers.`
+    );
+  }
+}
+
+function assertMetricsAvailable(id: number, raw: TirEndpointApiItem): void {
+  const status = normalizedStatus(raw);
+  if (['stopped', 'terminating', 'error', 'idle'].includes(status)) {
+    throw new CliError(
+      `Metrics are not available while model endpoint ${id} is ${status}.`,
+      {
+        code: 'TIR_ENDPOINT_NOT_RUNNING',
+        exitCode: EXIT_CODES.general,
+        suggestion: 'Start the endpoint and wait for `ready`, then retry.'
+      }
+    );
+  }
+}
+
+function parseQueue(value: string): string {
+  if (!/^[^:]+:.+$/.test(value)) {
+    throw usage(
+      `--queue ${value} is not NAME:ROUTE.`,
+      'Pass a queue name and route, such as QUEUE_1:/infer.'
+    );
+  }
+  return value;
+}
+
+function readBoolean(value: string): boolean {
+  if (value === 'true') {
+    return true;
+  }
+  if (value === 'false') {
+    return false;
+  }
+  throw usage('--enabled is true or false.', 'Pass true or false.');
+}
+
+function formatDdMmYyyy(date: Date): string {
+  const day = String(date.getUTCDate()).padStart(2, '0');
+  const month = String(date.getUTCMonth() + 1).padStart(2, '0');
+  return `${day}-${month}-${date.getUTCFullYear()}`;
+}
+
+function sameUpdateBody(
+  raw: TirEndpointApiItem,
+  override: UpdateOverride,
+  custom: boolean
+): boolean {
+  return (
+    (override.name === undefined || override.name === raw.name) &&
+    override.command === undefined &&
+    override.args === undefined &&
+    override.env === undefined &&
+    override.image === undefined &&
+    !custom
+  );
+}
+
+function assertNoForbiddenUpdate(
+  raw: TirEndpointApiItem,
+  options: TirEndpointUpdateOptions
+): void {
+  if (
+    (options.image !== undefined ||
+      options.command !== undefined ||
+      options.args !== undefined) &&
+    raw.framework !== 'custom'
+  ) {
+    throw usage(
+      '--image, --command and --args are only for the custom framework.',
+      'Drop them.'
+    );
+  }
+  if (raw.framework === 'dynamo' || raw.framework === 'tir_optimised_framework') {
+    throw usage(
+      `This endpoint cannot be updated.`,
+      'Change it in the console.'
+    );
+  }
+}
+
+async function readEnvFileFrom(path: string): Promise<{ key: string; value: string }[]> {
+  const { readTextInput } = await import('../../core/text-input.js');
+  const text = await readTextInput(path, '--env-file');
+  return text
+    .split('\n')
+    .map((line) => line.trim())
+    .filter((line) => line !== '' && !line.startsWith('#'))
+    .map((line) => {
+      const index = line.indexOf('=');
+      if (index <= 0) {
+        throw usage(`Environment line "${line}" is not KEY=VALUE.`, 'Fix --env-file.');
+      }
+      return { key: line.slice(0, index), value: line.slice(index + 1) };
+    });
+}
+
+function explainReadError(error: unknown, id: number): unknown {
+  if (!(error instanceof AppError)) {
+    return error;
+  }
+  const text = tirApiText(error);
+  if (error.httpStatus === 404 || (error.httpStatus === 401 && /inference not found/i.test(text))) {
+    return new CliError(`Model endpoint ${id} was not found.`, {
+      cause: error,
+      code: 'TIR_NOT_FOUND',
+      exitCode: EXIT_CODES.general,
+      suggestion: `Run \`${formatTirCommand('endpoint list')}\` to see the endpoints in this project and location.`
+    });
+  }
+  return error;
+}
+
+function explainCreateError(error: unknown): unknown {
+  if (!(error instanceof AppError)) {
+    return error;
+  }
+  const text = tirApiText(error);
+  if (/same name already exists/i.test(text)) {
+    return new CliError('A model endpoint with that name already exists in this region.', {
+      cause: error,
+      code: 'API_REQUEST_FAILED',
+      exitCode: EXIT_CODES.general,
+      suggestion: 'Pick another --name. Names are unique per region, across all TIR accounts.'
+    });
+  }
+  if (/inventory|capacity/i.test(text) && error.httpStatus === 412) {
+    return new CliError('There is no capacity for this plan right now.', {
+      cause: error,
+      code: 'TIR_NO_CAPACITY',
+      exitCode: EXIT_CODES.general,
+      suggestion: 'Try another plan, or retry later.'
+    });
+  }
+  if (/Insufficient Credits/i.test(text) && error.httpStatus === 412) {
+    return new CliError('The account has insufficient credits.', {
+      cause: error,
+      code: 'TIR_INSUFFICIENT_CREDIT',
+      exitCode: EXIT_CODES.general,
+      suggestion: 'Add credit in the console, then retry.'
+    });
+  }
+  return error;
+}
+
+function explainDeleteError(error: unknown, id: number): unknown {
+  if (!(error instanceof AppError)) {
+    return error;
+  }
+  if (error.httpStatus === 404) {
+    return explainReadError(error, id);
+  }
+  if (/dynamo/i.test(tirApiText(error)) && error.httpStatus === 412) {
+    return new CliError(
+      'The endpoint may still exist.',
+      {
+        cause: error,
+        code: 'TIR_WRITE_UNCERTAIN',
+        exitCode: EXIT_CODES.general,
+        suggestion: `Check \`${formatTirCommand(`endpoint get ${id}`)}\` and retry the delete.`
+      }
+    );
+  }
+  return error;
+}
+
+function attachFailure(
+  action: 'alert-attach' | 'security-group-attach',
+  id: number,
+  ids: number[],
+  done: number[],
+  error: unknown
+): unknown {
+  if (!(error instanceof AppError)) {
+    return error;
+  }
+  const noun = action === 'alert-attach' ? 'Alert' : 'Security group';
+  return new CliError(
+    `${noun} ${ids[done.length] ?? ''} could not be attached to model endpoint ${id}.`,
+    {
+      cause: error,
+      code: error.code,
+      doneIds: done,
+      exitCode: error.exitCode,
+      ...(error.suggestion === undefined ? {} : { suggestion: error.suggestion })
+    }
+  );
+}

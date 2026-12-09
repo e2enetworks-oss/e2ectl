@@ -114,6 +114,19 @@ import {
   TirDatabaseApiClient,
   type TirDatabaseClient
 } from '../tir/database/index.js';
+import {
+  TirModelLibraryApiClient,
+  type TirModelLibraryClient
+} from '../tir/model-library/index.js';
+import { TirModelApiClient, type TirModelClient } from '../tir/model/index.js';
+import {
+  TirIntegrationApiClient,
+  type TirIntegrationClient
+} from '../tir/integration/index.js';
+import {
+  TirEndpointApiClient,
+  type TirEndpointClient
+} from '../tir/endpoint/index.js';
 
 export interface OutputWriter {
   write(chunk: string): void;
@@ -184,6 +197,16 @@ export interface CliRuntime {
   createTirDatabaseClient(
     credentials: ResolvedTirCredentials
   ): TirDatabaseClient;
+  createTirModelLibraryClient(
+    credentials: ResolvedTirCredentials
+  ): TirModelLibraryClient;
+  createTirModelClient(credentials: ResolvedTirCredentials): TirModelClient;
+  createTirIntegrationClient(
+    credentials: ResolvedTirCredentials
+  ): TirIntegrationClient;
+  createTirEndpointClient(
+    credentials: ResolvedTirCredentials
+  ): TirEndpointClient;
   credentialValidator: CredentialValidator;
   isInteractive: boolean;
   prompt(message: string): Promise<string>;
@@ -330,6 +353,22 @@ export function createRuntime(): CliRuntime {
       ),
     createTirDatabaseClient: (credentials) =>
       new TirDatabaseApiClient(
+        createTirTransport(credentials, tirApiClientOptions)
+      ),
+    createTirModelLibraryClient: (credentials) =>
+      new TirModelLibraryApiClient(
+        createTirTransport(credentials, tirApiClientOptions)
+      ),
+    createTirModelClient: (credentials) =>
+      new TirModelApiClient(
+        createTirTransport(credentials, tirApiClientOptions)
+      ),
+    createTirIntegrationClient: (credentials) =>
+      new TirIntegrationApiClient(
+        createTirTransport(credentials, tirApiClientOptions)
+      ),
+    createTirEndpointClient: (credentials) =>
+      new TirEndpointApiClient(
         createTirTransport(credentials, tirApiClientOptions)
       ),
     credentialValidator: new ApiCredentialValidator((credentials) =>
