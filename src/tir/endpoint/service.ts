@@ -1685,9 +1685,22 @@ function toReplica(row: Record<string, unknown>): {
   return {
     ...(Array.isArray(row.events) ? { events: row.events } : {}),
     name: stringField(row.name) || stringField(row.pod_name),
-    node: typeof row.node === 'string' ? row.node : null,
-    status: typeof row.status === 'string' ? toTirStatus(row.status) : null
+    node: stringField(row.node_name) || null,
+    status: replicaPhase(row)
   };
+}
+
+// A worker's status is an object whose phase is the state to show; the
+// node name is returned only for a private cluster.
+function replicaPhase(row: Record<string, unknown>): string | null {
+  const status = row.status;
+  const phase =
+    typeof status === 'string'
+      ? status
+      : typeof status === 'object' && status !== null
+        ? stringField((status as Record<string, unknown>).phase)
+        : stringField(row.phase);
+  return phase === '' ? null : toTirStatus(phase);
 }
 
 function toAsyncConfig(row: Record<string, unknown>): TirEndpointAsyncConfig {

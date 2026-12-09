@@ -69,7 +69,13 @@ function client(overrides: Partial<TirEndpointClient> = {}): TirEndpointClient {
     getEndpoint: () => Promise.resolve(RAW),
     getLogs: () => Promise.resolve(['line']),
     getMonitoring: () => Promise.resolve({}),
-    getReplica: () => Promise.resolve({ name: 'w', status: 'Ready' }),
+    getReplica: () =>
+      Promise.resolve({
+        name: 'w',
+        node_name: 'node-a',
+        phase: 'Running',
+        status: { message: '', phase: 'Ready', state: 'running' }
+      }),
     listAccessLogFiles: () => Promise.resolve(['f']),
     listAlertAttachments: () => Promise.resolve([{ alert_id: 42, id: 7 }]),
     listAsyncStatus: () => Promise.resolve({ rows: [{ id: 1 }], total: 1 }),
@@ -89,7 +95,15 @@ function client(overrides: Partial<TirEndpointClient> = {}): TirEndpointClient {
           ]
         }
       ] as never),
-    listReplicas: () => Promise.resolve([{ name: 'w', status: 'Ready' }]),
+    listReplicas: () =>
+      Promise.resolve([
+        {
+          name: 'w',
+          phase: 'Running',
+          status: { message: '', phase: 'Ready', state: 'running' }
+        },
+        { name: 'x', phase: 'Pending' }
+      ]),
     listSecurityGroups: () => Promise.resolve([{ id: 3, name: 'g' }]),
     updateEndpoint: () => Promise.resolve({}),
     ...overrides
@@ -248,12 +262,14 @@ describe('endpoint service flows', () => {
     expect(
       (await service.accessLogGet('5512', { file: 'f' })).item.lines
     ).toEqual(['line']);
-    expect((await service.replicaList('5512', {})).items[0]).toMatchObject({
-      name: 'w'
+    expect((await service.replicaList('5512', {})).items).toEqual([
+      { name: 'w', node: null, status: 'ready' },
+      { name: 'x', node: null, status: 'pending' }
+    ]);
+    expect((await service.replicaGet('5512', 'w', {})).item).toMatchObject({
+      node: 'node-a',
+      status: 'ready'
     });
-    expect((await service.replicaGet('5512', 'w', {})).item.status).toBe(
-      'ready'
-    );
   });
 
   it('lists metrics and one series', async () => {
