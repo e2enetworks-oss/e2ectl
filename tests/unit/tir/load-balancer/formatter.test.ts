@@ -123,7 +123,7 @@ describe('load balancer human output', () => {
       { action: 'get', item: legacy },
       false
     );
-    expect(output).toContain('Legacy gateway');
+    expect(output).toMatch(/Type: +Legacy\n/);
     expect(output).toContain('HTTP, HTTPS (HTTP redirects to HTTPS)');
     const tcp = await item({ lb_type: 'L4' });
     expect(

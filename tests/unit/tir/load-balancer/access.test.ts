@@ -413,6 +413,9 @@ describe('tir load-balancer alert', () => {
       ]) {
         const error = await failureOf(harness.run(args));
         expect(error.code, args[1]).toBe('TIR_LOAD_BALANCER_NOT_SUPPORTED');
+        expect(error.message).toBe(
+          'Load balancer 9001 is a legacy or network (TCP) load balancer; this command supports web load balancers only.'
+        );
       }
       expect(harness.client.detachAlert).not.toHaveBeenCalled();
     }

@@ -226,5 +226,5 @@ reaches `running` first, so check `get` and your usage.
 - `TIR_LOAD_BALANCER_DOMAIN_TAKEN`: another load balancer serves that domain.
 - `TIR_LOAD_BALANCER_CERT_IN_USE`: remove the custom domain that uses the certificate first.
 - `TIR_WAIT_TIMEOUT`: the load balancer is still starting or deleting; check it with `get`.
-- `TIR_LOAD_BALANCER_NOT_SUPPORTED`: the row is a legacy gateway or a network (TCP) load balancer,
+- `TIR_LOAD_BALANCER_NOT_SUPPORTED`: the row is a legacy load balancer or a network (TCP) load balancer,
   which these commands only read.

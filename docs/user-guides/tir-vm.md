@@ -232,7 +232,7 @@ With `--json`, each command prints exactly one JSON document on stdout:
 - `{"action":"dataset-attach","vm_id":4102,"dataset_ids":[65],"done_ids":[65],
 "cancelled":false}` for datasets and alerts, with `warnings` when a restart is implied
 
-A VM item is the shared notebook item. The keys that matter to scripts are `id`, `name`,
+A VM item has the same shape as a container item. The keys that matter to scripts are `id`, `name`,
 `status`, `ssh.command`, `public_ip`, `private_ip`, `vpc`, `progress`, `plan`, `image`,
 `committed`, `reserved_ips`, `vpc_ips`, `ssh_keys`, `startup_scripts`, `actions_locked`,
 `internet_blocked`, `recovery_mode`, `launch_flow` and `local_storage_gb`. `ssh.command` is

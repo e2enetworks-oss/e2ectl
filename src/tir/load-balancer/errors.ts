@@ -344,7 +344,7 @@ function remappable(error: AppError): boolean {
 }
 
 export function notSupportedMessage(id: number | string): string {
-  return `Load balancer ${id} is a legacy gateway or an L4 balancer; this command supports web load balancers only.`;
+  return `Load balancer ${id} is a legacy or network (TCP) load balancer; this command supports web load balancers only.`;
 }
 
 export function usageError(message: string, suggestion: string): CliError {

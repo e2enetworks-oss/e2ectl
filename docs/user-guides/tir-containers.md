@@ -293,7 +293,7 @@ e2ectl --json tir container create --name train-1 --image-version-id 12 --plan-i
 }
 ```
 
-A container item is the same shared notebook object as a VM item, so it also carries the
+A container item has the same shape as a VM item, so it also carries the
 VM-only keys `launch_flow`, `private_ip`, `progress`, `recovery_mode` and `vpc`; for a
 container they are usually `null` or `false`. One normalizer keeps container and VM scripts
 uniform, so ignore these keys on a container.

@@ -412,7 +412,7 @@ function renderChange(
 
 function typeLabel(item: TirLoadBalancerItem): string {
   if (item.billing.plan_id === null) {
-    return 'Legacy gateway';
+    return 'Legacy';
   }
   return item.type === 'l4'
     ? 'Network Traffic (TCP)'

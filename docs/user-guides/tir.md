@@ -78,7 +78,7 @@ Each `tir container image list --json` item looks like this:
 }
 ```
 
-`version_id` is what `--image-version-id` takes; `app` is `jupyter_labs` for notebook images and
+`version_id` is what `--image-version-id` takes; `app` is `jupyter_labs` for container images and
 `vm` for VM images.
 
 Running containers is covered in [TIR containers](./tir-containers.md), full virtual machines
