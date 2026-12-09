@@ -98,6 +98,10 @@ import {
   TirKubernetesApiClient,
   type TirKubernetesClient
 } from '../tir/kubernetes/index.js';
+import {
+  TirTokenFactoryApiClient,
+  type TirTokenFactoryClient
+} from '../tir/token-factory/index.js';
 
 export interface OutputWriter {
   write(chunk: string): void;
@@ -156,6 +160,9 @@ export interface CliRuntime {
   createTirKubernetesClient(
     credentials: ResolvedTirCredentials
   ): TirKubernetesClient;
+  createTirTokenFactoryClient(
+    credentials: ResolvedTirCredentials
+  ): TirTokenFactoryClient;
   credentialValidator: CredentialValidator;
   isInteractive: boolean;
   prompt(message: string): Promise<string>;
@@ -286,6 +293,10 @@ export function createRuntime(): CliRuntime {
       ),
     createTirKubernetesClient: (credentials) =>
       new TirKubernetesApiClient(
+        createTirTransport(credentials, tirApiClientOptions)
+      ),
+    createTirTokenFactoryClient: (credentials) =>
+      new TirTokenFactoryApiClient(
         createTirTransport(credentials, tirApiClientOptions)
       ),
     credentialValidator: new ApiCredentialValidator((credentials) =>
