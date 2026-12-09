@@ -321,3 +321,11 @@ export type TirVmCommandResult =
   | TirVmSshKeyChangeCommandResult
   | TirVmStateCommandResult
   | TirVmVpcChangeCommandResult;
+
+// What a load balancer needs to address a VM backend.
+export interface TirVmRef {
+  id: number;
+  name: string;
+  slug_name: string | null;
+  status: string;
+}

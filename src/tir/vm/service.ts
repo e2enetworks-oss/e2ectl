@@ -25,6 +25,7 @@ import {
   type TirComputeRef,
   type TirNotebookApiItem,
   type TirNotebookBatchCreateApiItem,
+  type TirNotebookClient,
   type TirNotebookItem
 } from '../notebook/index.js';
 import type { TirPlanItem } from '../plan/index.js';
@@ -88,6 +89,7 @@ import type {
   TirVmPlanListCommandResult,
   TirVmPlanListOptions,
   TirVmPublicIpDetachCommandResult,
+  TirVmRef,
   TirVmReservedIpChangeCommandResult,
   TirVmReservedIpOptions,
   TirVmResizeOptions,
@@ -1636,4 +1638,31 @@ function explainVpcChangeError(
     });
   }
   return error;
+}
+
+// For load balancer targets: a VM's name, the name the load balancer
+// addresses it by, and its status. The caller checks the status.
+export async function getVmRef(
+  client: TirNotebookClient,
+  ref: { id: number; location: string; projectId: string }
+): Promise<TirVmRef> {
+  return toVmRef(await readCompute(client, { ...ref, kind: 'vm' }));
+}
+
+// Every VM's reference, to show which VM a load balancer target is.
+export async function listVmRefs(
+  client: TirNotebookClient
+): Promise<TirVmRef[]> {
+  return (await client.listNotebooks('vm')).map(toVmRef);
+}
+
+function toVmRef(
+  raw: TirNotebookApiItem & { slug_name?: string | null }
+): TirVmRef {
+  return {
+    id: raw.id,
+    name: raw.name,
+    slug_name: raw.slug_name ?? null,
+    status: toTirStatus(raw.status)
+  };
 }

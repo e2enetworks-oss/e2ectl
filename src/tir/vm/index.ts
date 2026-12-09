@@ -1,5 +1,7 @@
 export { buildTirVmCommand } from './command.js';
 export {
+  getVmRef,
+  listVmRefs,
   TirVmService,
   VM_DEFAULT_WAIT_TIMEOUT,
   VM_DELETE_WAIT_TIMEOUT,
@@ -12,6 +14,7 @@ export type {
   TirVmCreateOptions,
   TirVmDeleteOptions,
   TirVmPlanListOptions,
+  TirVmRef,
   TirVmRuntime,
   TirVmStateOptions,
   TirVmUpdateOptions,
