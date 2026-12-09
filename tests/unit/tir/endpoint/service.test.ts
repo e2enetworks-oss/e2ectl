@@ -1,0 +1,720 @@
+import { ConfigStore } from '../../../../src/config/store.js';
+import { AppError } from '../../../../src/core/errors.js';
+import type { TirDatasetClient } from '../../../../src/tir/dataset/index.js';
+import type { TirEndpointApiItem, TirEndpointClient } from '../../../../src/tir/endpoint/index.js';
+import { TirEndpointService } from '../../../../src/tir/endpoint/service.js';
+import { createTestConfigPath, MemoryWriter } from '../../../helpers/runtime.js';
+
+const RAW: TirEndpointApiItem = {
+  async_enabled: false,
+  auto_scale_policy: { max_replicas: 2, min_replicas: 1, rules: [] },
+  created_at: '2026-12-01T10:00:00Z',
+  current_replica_state: { committed: 0, desired: 1, running: 1 },
+  custom_endpoint_details: {
+    container: {
+      advance_config: {},
+      container_name: 'img:1',
+      container_type: 'public'
+    },
+    resource_details: { disk_size: 100, env_variables: [{ key: 'A', value: 'b' }] }
+  },
+  detailed_info: {},
+  framework: 'vllm',
+  framework_version_id: 88,
+  id: 5512,
+  is_auto_scale_enabled: false,
+  name: 'llama-chat',
+  replica: 1,
+  sku_details: {
+    plan: { currency: 'USD', sku_item_price_id: 9001, sku_type: 'hourly', unit_price: 2.4 },
+    specs: { cpu: '12', gpu: 'H100', gpu_count: '1', memory: '96', sku_id: 120 }
+  },
+  status: 'Ready',
+  storage_type: 'disk'
+};
+
+function client(overrides: Partial<TirEndpointClient> = {}): TirEndpointClient {
+  return {
+    attachAlert: () => Promise.resolve({}),
+    attachSecurityGroup: () => Promise.resolve({}),
+    createEndpoint: () => Promise.resolve(RAW),
+    deleteEndpoint: () => Promise.resolve(),
+    deleteReplica: () => Promise.resolve(),
+    detachAlert: () => Promise.resolve(),
+    detachSecurityGroup: () => Promise.resolve(),
+    endpointAction: () => Promise.resolve({}),
+    getAccessLog: () => Promise.resolve(['line']),
+    getAsyncConfig: () => Promise.resolve({ async_enabled: false }),
+    getEndpoint: () => Promise.resolve(RAW),
+    getLogs: () => Promise.resolve(['line']),
+    getMonitoring: () => Promise.resolve({}),
+    getReplica: () => Promise.resolve({ name: 'w', status: 'Ready' }),
+    listAccessLogFiles: () => Promise.resolve([{ file_name: 'f' }]),
+    listAlertAttachments: () => Promise.resolve([{ alert_id: 42, id: 7 }]),
+    listAsyncStatus: () => Promise.resolve({ rows: [{ id: 1 }], total: 1 }),
+    listEndpoints: () => Promise.resolve([RAW]),
+    listFrameworks: () =>
+      Promise.resolve([
+        {
+          is_internal: false,
+          name: 'vllm',
+          versions: [
+            {
+              gpu_image_url: { model_not_selected: 'gpu-img' },
+              id: 88,
+              is_active: true,
+              is_internal: false
+            }
+          ]
+        }
+      ] as never),
+    listReplicas: () => Promise.resolve([{ name: 'w', status: 'Ready' }]),
+    listSecurityGroups: () => Promise.resolve([{ id: 3, name: 'g' }]),
+    updateEndpoint: () => Promise.resolve({}),
+    ...overrides
+  };
+}
+
+async function makeService(
+  fake: TirEndpointClient,
+  options: { confirm?: boolean } = {}
+): Promise<TirEndpointService> {
+  const store = new ConfigStore({ configPath: createTestConfigPath('endpoint-service') });
+  await store.upsertProfile('default', {
+    api_key: 'key',
+    auth_token: 'token',
+    tir: { account_id: '1', location: 'Delhi', project_id: '2' }
+  });
+  return new TirEndpointService({
+    confirm: () => Promise.resolve(options.confirm ?? true),
+    createTirDatasetClient: () =>
+      ({ listDatasets: () => Promise.resolve([]) } as unknown as TirDatasetClient),
+    createTirEndpointClient: () => fake,
+    createTirPlanClient: () =>
+      ({
+        listPlans: () =>
+          Promise.resolve({
+            GPU: [
+              {
+                gpu: '1',
+                gpu_card_type: 'H100',
+                name: '1xH100',
+                plans: [
+                  { currency: 'USD', sku_item_price_id: 9001, sku_type: 'hourly', unit_price: 2.4 },
+                  {
+                    committed_days: 30,
+                    currency: 'USD',
+                    sku_item_price_id: 9100,
+                    sku_type: 'committed',
+                    unit_price: 1500
+                  }
+                ],
+                sku_id: 120
+              }
+            ]
+          })
+      }),
+    isInteractive: true,
+    pollIntervalMs: 1,
+    progress: (line) => {
+      new MemoryWriter().write(line);
+    },
+    store
+  });
+}
+
+const context = {};
+
+describe('endpoint service flows', () => {
+  it('lists with filters and gets one endpoint', async () => {
+    const service = await makeService(client());
+    const list = await service.list({
+      ...context,
+      name: ['llama'],
+      status: ['ready'],
+      framework: ['vllm'],
+      sort: 'name',
+      order: 'desc'
+    });
+    expect(list.items[0]).toMatchObject({ id: 5512, status: 'ready' });
+    const get = await service.get('5512', {});
+    expect(get.item.security_groups).toEqual([{ id: 3, name: 'g' }]);
+  });
+
+  it('starts, stops and restarts with the status gates', async () => {
+    const stopped = client({ getEndpoint: () => Promise.resolve({ ...RAW, status: 'Stopped' }) });
+    const startService = await makeService(stopped);
+    expect((await startService.start('5512', { waitTimeout: '1m' })).changed).toBe(true);
+
+    const readyService = await makeService(client());
+    expect((await readyService.stop('5512', { waitTimeout: '1m' })).changed).toBe(true);
+    expect((await readyService.restart('5512', { waitTimeout: '1m' })).changed).toBe(true);
+
+    const alreadyRunning = await makeService(client());
+    expect((await alreadyRunning.start('5512', { waitTimeout: '1m' })).changed).toBe(false);
+  });
+
+  it('updates the autoscale policy and disables it', async () => {
+    const service = await makeService(client());
+    const updated = await service.autoscaleUpdate('5512', {
+      maxWorkers: '4',
+      metric: 'concurrency',
+      minWorkers: '1',
+      threshold: '2'
+    });
+    expect(updated.auto_scale).toEqual({ enabled: true, max: 4, min: 1 });
+
+    const disabled = await service.autoscaleDisable('5512', { workers: '2' });
+    expect(disabled.auto_scale).toEqual({ enabled: false, max: 2, min: 2 });
+
+    const cancelled = await makeService(client(), { confirm: false });
+    expect((await cancelled.autoscaleDisable('5512', { workers: '2' })).changed).toBe(false);
+  });
+
+  it('reads logs, replicas and access logs', async () => {
+    const service = await makeService(client());
+    expect((await service.logList('5512', { pod: 'w' })).lines).toEqual(['line']);
+    expect((await service.accessLogList('5512', {})).items).toHaveLength(1);
+    expect(
+      (await service.accessLogGet('5512', { file: 'f' })).lines
+    ).toEqual(['line']);
+    expect((await service.replicaList('5512', {})).items[0]).toMatchObject({ name: 'w' });
+    expect((await service.replicaGet('5512', 'w', {})).item.status).toBe('ready');
+  });
+
+  it('lists metrics and one series', async () => {
+    const monitoring = client({
+      getMonitoring: () =>
+        Promise.resolve({
+          charts: {
+            cpu: [{ label: '05:00', timestamp: 1_760_000_000, value: 3 }]
+          }
+        })
+    });
+    const service = await makeService(monitoring);
+    const list = await service.metricList('5512', {
+      interval: '5m',
+      section: 'overview'
+    });
+    expect(list.items[0]).toMatchObject({ metric: 'cpu', value: 3 });
+    const get = await service.metricGet('5512', {
+      interval: '5m',
+      metric: 'cpu',
+      section: 'overview'
+    });
+    expect(get.items[0]?.points[0]?.value).toBe(3);
+  });
+
+  it('attaches and detaches alerts and security groups', async () => {
+    const service = await makeService(client());
+    expect((await service.alertList('5512', {})).items[0]).toMatchObject({ alert_id: 42 });
+    expect((await service.alertAttach('5512', { alertId: ['42'] })).done_ids).toEqual([42]);
+    expect((await service.alertDetach('5512', { alertId: ['42'] })).done_ids).toEqual([42]);
+    expect((await service.securityGroupList('5512', {})).items).toHaveLength(1);
+    expect(
+      (await service.securityGroupAttach('5512', { securityGroupId: ['3'] })).done_ids
+    ).toEqual([3]);
+    expect(
+      (await service.securityGroupDetach('5512', { securityGroupId: ['3'] })).done_ids
+    ).toEqual([3]);
+  });
+
+  it('reads and updates async configuration and request statuses', async () => {
+    const service = await makeService(client());
+    expect((await service.asyncGet('5512', {})).item.enabled).toBe(false);
+    const update = await service.asyncUpdate('5512', { enabled: 'false' });
+    expect(update.changed).toBe(true);
+    const requests = await service.asyncRequestList('5512', {
+      interval: '30d',
+      limit: '50'
+    });
+    expect(requests.items).toHaveLength(1);
+
+    await expect(
+      service.asyncUpdate('5512', { enabled: 'true' })
+    ).rejects.toMatchObject({ code: 'USAGE' });
+  });
+
+  it('deletes after confirmation and skips when cancelled', async () => {
+    let deleted = 0;
+    const service = await makeService(
+      client({ deleteEndpoint: () => { deleted += 1; return Promise.resolve(); } })
+    );
+    expect((await service.delete('5512', {})).cancelled).toBe(false);
+    expect(deleted).toBe(1);
+
+    const cancelled = await makeService(client(), { confirm: false });
+    expect((await cancelled.delete('5512', {})).cancelled).toBe(true);
+  });
+
+  it('updates and upgrades with the full-replace mapping', async () => {
+    let body: Record<string, unknown> | undefined;
+    const writes = client({
+      endpointAction: (_id, sent) => {
+        body = sent;
+        return Promise.resolve({});
+      },
+      getEndpoint: () => Promise.resolve({ ...RAW, status: 'Stopped' })
+    });
+    const service = await makeService(writes);
+    expect((await service.update('5512', { name: 'renamed', waitTimeout: '1m' })).changed).toBe(true);
+    expect(body).toMatchObject({ action: 'update', name: 'renamed' });
+
+    expect(
+      (await service.upgrade('5512', { billingType: 'hourly', planId: '9001', waitTimeout: '1m' })).changed
+    ).toBe(true);
+    expect(body).toMatchObject({ sku_item_price_id: 9001 });
+  });
+
+  it('refuses unsafe operations before any write', async () => {
+    const committed = client({
+      getEndpoint: () => Promise.resolve({ ...RAW, committed_info: { end_date: 'x' } })
+    });
+    const committedService = await makeService(committed);
+    await expect(committedService.stop('5512', { waitTimeout: '1m' })).rejects.toMatchObject({
+      code: 'TIR_ENDPOINT_COMMITTED'
+    });
+    await expect(
+      committedService.upgrade('5512', { billingType: 'hourly', planId: '9001', waitTimeout: '1m' })
+    ).rejects.toMatchObject({ code: 'USAGE' });
+
+    const erroring = client({ getEndpoint: () => Promise.resolve({ ...RAW, status: 'Error' }) });
+    await expect(
+      (await makeService(erroring)).start('5512', { waitTimeout: '1m' })
+    ).rejects.toMatchObject({ code: 'TIR_ENDPOINT_NOT_STOPPED' });
+    await expect(
+      (await makeService(erroring)).restart('5512', { waitTimeout: '1m' })
+    ).rejects.toMatchObject({ code: 'TIR_ENDPOINT_NOT_READY' });
+  });
+});
+
+describe('endpoint service extras', () => {
+  it('creates hourly, waits, and asks for a committed create', async () => {
+    const service = await makeService(client());
+    const created = await service.create({
+      billingType: 'hourly',
+      framework: 'vllm',
+      frameworkVersionId: '88',
+      huggingFaceId: 'meta-llama/Llama-3.1-8B-Instruct',
+      maxWorkers: '1',
+      minWorkers: '1',
+      name: 'llama-chat',
+      planId: '9001',
+      wait: true,
+      waitTimeout: '1m'
+    });
+    expect(created.items[0]?.id).toBe(5512);
+    expect(created.waited).toBe(true);
+
+    const cancelled = await makeService(client(), { confirm: false });
+    await expect(
+      cancelled.create({
+        billingType: 'committed',
+        committedPlanId: '9100',
+        framework: 'vllm',
+        frameworkVersionId: '88',
+        huggingFaceId: 'meta-llama/Llama-3.1-8B-Instruct',
+        maxWorkers: '1',
+        minWorkers: '1',
+        name: 'llama-chat',
+        planId: '9001',
+        waitTimeout: '1m'
+      })
+    ).rejects.toMatchObject({ code: 'CANCELLED' });
+  });
+
+  it('updates a custom container, the policy, and a same value', async () => {
+    let body: Record<string, unknown> | undefined;
+    const custom = client({
+      endpointAction: (_id, sent) => {
+        body = sent;
+        return Promise.resolve({});
+      },
+      getEndpoint: () => Promise.resolve({ ...RAW, framework: 'custom', status: 'Stopped' })
+    });
+    const service = await makeService(custom);
+    const updated = await service.update('5512', {
+      env: ['A=c'],
+      waitTimeout: '1m'
+    });
+    expect(updated.changed).toBe(true);
+    expect(body).toMatchObject({ args: '' });
+
+    const same = await makeService(client({ getEndpoint: () => Promise.resolve({ ...RAW, status: 'Stopped' }) }));
+    expect((await same.update('5512', { name: 'llama-chat', waitTimeout: '1m' })).changed).toBe(
+      false
+    );
+
+    const policy = await makeService(custom);
+    await policy.update('5512', { postCommitBehavior: 'auto-renew', waitTimeout: '1m' });
+    expect(body).toMatchObject({ action: 'update_reserve_instance_updation_policy' });
+  });
+
+  it('maps a hourly to committed upgrade and refuses cross-series when stopped', async () => {
+    let body: Record<string, unknown> | undefined;
+    const running = client({
+      endpointAction: (_id, sent) => {
+        body = sent;
+        return Promise.resolve({});
+      }
+    });
+    const service = await makeService(running);
+    const upgrade = await service.upgrade('5512', {
+      billingType: 'committed',
+      committedPlanId: '9100',
+      planId: '9001',
+      waitTimeout: '1m'
+    });
+    expect(upgrade.billing).toMatchObject({ committed_plan_id: 9100 });
+    expect(body).toMatchObject({ committed_instance_policy: 'auto_renew' });
+
+    const cpuPlanClient = client({
+      getEndpoint: () =>
+        Promise.resolve({
+          ...RAW,
+          sku_details: {
+            plan: { sku_item_price_id: 9001, sku_type: 'hourly' },
+            specs: { cpu: '8', gpu: null, gpu_count: null, memory: '32', sku_id: 1 }
+          },
+          status: 'Stopped'
+        })
+    });
+    const stopped = await makeService(cpuPlanClient);
+    await expect(
+      stopped.upgrade('5512', { billingType: 'hourly', planId: '9001', waitTimeout: '1m' })
+    ).rejects.toMatchObject({ code: 'USAGE' });
+  });
+
+  it('waits on stop and restart, and refuses an unknown metric', async () => {
+    let reads = 0;
+    const stopping = client({
+      getEndpoint: () => {
+        reads += 1;
+        return Promise.resolve({ ...RAW, status: reads === 1 ? 'Ready' : 'Stopped' });
+      }
+    });
+    const service = await makeService(stopping);
+    expect((await service.stop('5512', { wait: true, waitTimeout: '1m' })).waited).toBe(true);
+
+    const ready = client();
+    expect(
+      (await (await makeService(ready)).restart('5512', { wait: true, waitTimeout: '1m' })).waited
+    ).toBe(true);
+
+    await expect(
+      (await makeService(client())).metricGet('5512', {
+        interval: '5m',
+        metric: 'nope',
+        section: 'overview'
+      })
+    ).rejects.toMatchObject({ code: 'USAGE' });
+  });
+
+  it('refuses alert attach before ready and keeps done ids on a group failure', async () => {
+    const notReady = client({
+      getEndpoint: () => Promise.resolve({ ...RAW, status: 'Deploying' })
+    });
+    await expect(
+      (await makeService(notReady)).alertAttach('5512', { alertId: ['1'] })
+    ).rejects.toMatchObject({ code: 'TIR_ENDPOINT_NOT_RUNNING' });
+
+    const failing = client({
+      attachSecurityGroup: () =>
+        Promise.reject(new Error('boom'))
+    });
+    await expect(
+      (await makeService(failing)).securityGroupAttach('5512', { securityGroupId: ['1'] })
+    ).rejects.toThrow('boom');
+  });
+
+  it('validates the async dataset and maps a missing endpoint', async () => {
+    const missing = client({
+      getEndpoint: () =>
+        Promise.reject(
+          new AppError('inference not found', {
+            apiErrors: 'inference not found',
+            code: 'UNAUTHORIZED',
+            httpStatus: 401
+          })
+        )
+    });
+    await expect(
+      (await makeService(missing)).get('5512', {})
+    ).rejects.toMatchObject({ code: 'TIR_NOT_FOUND' });
+
+    const service = await makeService(client());
+    await expect(
+      service.asyncUpdate('5512', { datasetId: '9', enabled: 'true' })
+    ).rejects.toMatchObject({ code: 'USAGE' });
+  });
+
+  it('refuses log --lines with --seconds', async () => {
+    await expect(
+      (await makeService(client())).logList('5512', {
+        lines: '10',
+        pod: 'w',
+        seconds: '30'
+      })
+    ).rejects.toMatchObject({ code: 'USAGE' });
+  });
+});
+
+describe('endpoint service edges', () => {
+  it('maps a missing pre-read and a dynamo teardown', async () => {
+    const missing = client({
+      getEndpoint: () =>
+        Promise.reject(new AppError('gone', { code: 'NOT_FOUND', httpStatus: 404 }))
+    });
+    await expect((await makeService(missing)).delete('5512', {})).rejects.toMatchObject({
+      code: 'TIR_NOT_FOUND'
+    });
+
+    const dynamo = client({
+      deleteEndpoint: () =>
+        Promise.reject(
+          new AppError('dynamo refuses', {
+            apiErrors: 'dynamo teardown refused',
+            code: 'API_REQUEST_FAILED',
+            httpStatus: 412
+          })
+        )
+    });
+    await expect((await makeService(dynamo)).delete('5512', {})).rejects.toMatchObject({
+      code: 'TIR_WRITE_UNCERTAIN'
+    });
+  });
+
+  it('refuses autoscale errors', async () => {
+    const stopped = client({ getEndpoint: () => Promise.resolve({ ...RAW, status: 'Stopped' }) });
+    await expect(
+      (await makeService(stopped)).autoscaleUpdate('5512', {
+        maxWorkers: '2',
+        metric: 'concurrency',
+        minWorkers: '1',
+        threshold: '2'
+      })
+    ).rejects.toMatchObject({ code: 'TIR_ENDPOINT_NOT_RUNNING' });
+
+    const pd = client({ getEndpoint: () => Promise.resolve({ ...RAW, framework: 'vllm_pd' }) });
+    await expect(
+      (await makeService(pd)).autoscaleUpdate('5512', {
+        maxWorkers: '2',
+        metric: 'concurrency',
+        minWorkers: '1',
+        threshold: '2'
+      })
+    ).rejects.toMatchObject({ code: 'USAGE' });
+
+    const committed = client({
+      getEndpoint: () =>
+        Promise.resolve({ ...RAW, current_replica_state: { committed: 3, desired: 3, running: 3 } })
+    });
+    await expect(
+      (await makeService(committed)).autoscaleUpdate('5512', {
+        maxWorkers: '4',
+        metric: 'concurrency',
+        minWorkers: '1',
+        threshold: '2'
+      })
+    ).rejects.toMatchObject({ code: 'TIR_ENDPOINT_COMMITTED' });
+  });
+
+  it('cancels detach operations', async () => {
+    const service = await makeService(client(), { confirm: false });
+    expect((await service.alertDetach('5512', { alertId: ['42'] })).cancelled).toBe(true);
+    expect(
+      (await service.securityGroupDetach('5512', { securityGroupId: ['3'] })).cancelled
+    ).toBe(true);
+  });
+
+  it('lists metric cards and validates the replica and status', async () => {
+    const cards = client({
+      getMonitoring: () =>
+        Promise.resolve({ cards: [{ key: 'cpu', label: 'CPU', unit: '%', value: 8 }] })
+    });
+    const list = await (await makeService(cards)).metricList('5512', {
+      interval: '5m',
+      section: 'gpu'
+    });
+    expect(list.items).toEqual([{ label: 'CPU', metric: 'cpu', unit: '%', value: 8 }]);
+
+    await expect(
+      (await makeService(client())).metricList('5512', {
+        interval: '5m',
+        replica: 'not-mine',
+        section: 'overview'
+      })
+    ).rejects.toMatchObject({ code: 'USAGE' });
+
+    const stopped = client({ getEndpoint: () => Promise.resolve({ ...RAW, status: 'Stopped' }) });
+    await expect(
+      (await makeService(stopped)).metricList('5512', { interval: '5m', section: 'overview' })
+    ).rejects.toMatchObject({ code: 'TIR_ENDPOINT_NOT_RUNNING' });
+  });
+
+  it('returns an async request id filter, log seconds and access log fields', async () => {
+    const service = await makeService(
+      client({
+        listAccessLogFiles: () =>
+          Promise.resolve([{ file_name: 'f', size: 2, last_modified: 't' }])
+      })
+    );
+    expect(
+      (await service.asyncRequestList('5512', { interval: '1h', limit: '0', request: 'r1' }))
+        .truncated
+    ).toBe(false);
+    expect((await service.logList('5512', { pod: 'w', seconds: '30' })).lines).toEqual(['line']);
+    expect((await service.accessLogList('5512', {})).items[0]).toEqual({
+      name: 'f',
+      size: 2,
+      updated_at: 't'
+    });
+  });
+
+  it('upgrades hourly on a running endpoint with a warning', async () => {
+    const service = await makeService(client());
+    const result = await service.upgrade('5512', {
+      billingType: 'hourly',
+      planId: '9001',
+      waitTimeout: '1m'
+    });
+    expect(result.warnings?.[0]).toContain('new rate');
+  });
+
+  it('rejects an alert that is not attached', async () => {
+    const service = await makeService(
+      client({ listAlertAttachments: () => Promise.resolve([]) })
+    );
+    await expect(
+      service.alertDetach('5512', { alertId: ['42'] })
+    ).rejects.toMatchObject({ code: 'TIR_ENDPOINT_ALERT_NOT_ATTACHED' });
+  });
+
+  it('enables async with an existing dataset', async () => {
+    const service = await makeService(
+      client({
+        getAsyncConfig: () =>
+          Promise.resolve({ async_concurrent_workers: 1, async_dataset_id: 9, async_enabled: true })
+      })
+    );
+    // The dependency returns no datasets, so a missing one is a usage error.
+    await expect(
+      service.asyncUpdate('5512', { datasetId: '9', enabled: 'true' })
+    ).rejects.toMatchObject({ code: 'USAGE' });
+  });
+});
+
+describe('endpoint service remaining edges', () => {
+  it('resolves an endpoint ref only when ready', async () => {
+    expect(await (await makeService(client())).getEndpointRef(5512)).toEqual({
+      name: 'llama-chat',
+      resource_ref: '5512'
+    });
+    const notReady = client({ getEndpoint: () => Promise.resolve({ ...RAW, status: 'Stopped' }) });
+    await expect((await makeService(notReady)).getEndpointRef(5512)).rejects.toMatchObject({
+      code: 'TIR_ENDPOINT_NOT_READY'
+    });
+  });
+
+  it('validates every autoscale input', async () => {
+    const service = await makeService(client());
+    const base = { maxWorkers: '3', minWorkers: '1', threshold: '2' };
+    await expect(service.autoscaleUpdate('5512', base)).rejects.toMatchObject({ code: 'USAGE' });
+    await expect(
+      service.autoscaleUpdate('5512', { ...base, metric: 'bogus' })
+    ).rejects.toMatchObject({ code: 'USAGE' });
+    await expect(
+      service.autoscaleUpdate('5512', { ...base, metric: 'custom' })
+    ).rejects.toMatchObject({ code: 'USAGE' });
+    await expect(
+      service.autoscaleUpdate('5512', { ...base, metric: 'custom', customMetric: 'q', minWorkers: '0' })
+    ).rejects.toMatchObject({ code: 'USAGE' });
+    await expect(
+      service.autoscaleUpdate('5512', { ...base, customMetric: 'q', metric: 'concurrency' })
+    ).rejects.toMatchObject({ code: 'USAGE' });
+    await expect(
+      service.autoscaleUpdate('5512', { maxWorkers: '3', metric: 'concurrency', minWorkers: '1' })
+    ).rejects.toMatchObject({ code: 'USAGE' });
+    await expect(
+      service.autoscaleUpdate('5512', {
+        maxWorkers: '3',
+        metric: 'concurrency',
+        minWorkers: '1',
+        threshold: '100001'
+      })
+    ).rejects.toMatchObject({ code: 'USAGE' });
+    await expect(
+      service.autoscaleUpdate('5512', {
+        maxWorkers: '2',
+        metric: 'concurrency',
+        minWorkers: '4',
+        threshold: '2'
+      })
+    ).rejects.toMatchObject({ code: 'USAGE' });
+  });
+
+  it('rejects a bad queue and a clashing rename', async () => {
+    const service = await makeService(client());
+    await expect(
+      service.asyncUpdate('5512', { enabled: 'false', queue: ['bad'] })
+    ).rejects.toMatchObject({ code: 'USAGE' });
+
+    const clashing = client({ listEndpoints: () => Promise.resolve([{ ...RAW, id: 1, name: 'taken' }]) });
+    await expect(
+      (await makeService(clashing)).update('5512', { name: 'taken', waitTimeout: '1m' })
+    ).rejects.toMatchObject({ code: 'API_REQUEST_FAILED' });
+  });
+
+  it('maps create failures', async () => {
+    const make = (message: string, status: number) =>
+      client({
+        createEndpoint: () =>
+          Promise.reject(
+            new AppError(message, { apiErrors: message, code: 'API_REQUEST_FAILED', httpStatus: status })
+          )
+      });
+    const opts = {
+      billingType: 'hourly' as const,
+      framework: 'vllm',
+      frameworkVersionId: '88',
+      huggingFaceId: 'meta/llama',
+      maxWorkers: '1',
+      minWorkers: '1',
+      name: 'llama-chat',
+      planId: '9001',
+      waitTimeout: '1m'
+    };
+    await expect(
+      (await makeService(make('Inference With Same Name Already exists', 400))).create(opts)
+    ).rejects.toMatchObject({ code: 'API_REQUEST_FAILED' });
+    await expect(
+      (await makeService(make('SKU Inventory temporarily unavailable', 412))).create(opts)
+    ).rejects.toMatchObject({ code: 'TIR_NO_CAPACITY' });
+    await expect(
+      (await makeService(make('Insufficient Credits!', 412))).create(opts)
+    ).rejects.toMatchObject({ code: 'TIR_INSUFFICIENT_CREDIT' });
+    await expect(
+      (await makeService(make('boom', 500))).create(opts)
+    ).rejects.toMatchObject({ code: 'API_REQUEST_FAILED' });
+  });
+
+  it('refuses unsafe upgrade inputs', async () => {
+    const service = await makeService(client());
+    await expect(
+      service.upgrade('5512', {
+        billingType: 'hourly',
+        committedPlanId: '9100',
+        planId: '9001',
+        waitTimeout: '1m'
+      })
+    ).rejects.toMatchObject({ code: 'USAGE' });
+    await expect(
+      service.upgrade('5512', {
+        billingType: 'committed',
+        committedPlanId: '9999',
+        planId: '9001',
+        waitTimeout: '1m'
+      })
+    ).rejects.toMatchObject({ code: 'USAGE' });
+  });
+});

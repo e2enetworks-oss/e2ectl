@@ -1,0 +1,172 @@
+import type { TirEndpointApiItem } from '../../../../src/tir/endpoint/types.js';
+import {
+  buildContainerConfigBody,
+  buildFullReplaceBody,
+  buildPolicyBody,
+  buildUpgradeBody,
+  getModelPath,
+  mergedEnv
+} from '../../../../src/tir/endpoint/update.js';
+
+const RAW: TirEndpointApiItem = {
+  affinity_in: [1],
+  affinity_not_in: [2],
+  auto_scale_policy: { max_replicas: 2, min_replicas: 1, rules: [{ metric: 'concurrency' }] },
+  committed_info: {
+    next_sku_item_price: { plan: { sku_item_price_id: 9100 } },
+    updation_policy: 'auto_renew'
+  },
+  custom_endpoint_details: {
+    container: {
+      advance_config: { is_liveness_probe_enabled: false },
+      container_name: 'img:1',
+      container_type: 'private',
+      private_image_details: { registry_namespace_id: 5 }
+    },
+    grpc_enabled: true,
+    http_ports: [8080],
+    metric_port: 9090,
+    resource_details: {
+      disk_size: 100,
+      env_variables: [
+        { key: 'HF_HOME', value: '/mnt/models/.cache' },
+        { key: 'API_TOKEN', value: 'old' }
+      ]
+    },
+    service_port: true,
+    service_type: 'external'
+  },
+  dataset: { id: 11 },
+  dataset_path: '/data',
+  detailed_info: { args: 'YXJncw==', commands: 'Y21kcw==' },
+  disk_path: '/mnt/models',
+  framework: 'custom',
+  framework_version_id: 90,
+  id: 5512,
+  is_auto_scale_enabled: true,
+  model: { id: 77 },
+  model_load_integration_id: 4,
+  name: 'endpoint',
+  private_cloud_id: 9,
+  replica: 2,
+  sfs_id: null,
+  sfs_path: null,
+  sku_details: {
+    plan: { currency: 'USD', sku_item_price_id: 9001, sku_type: 'hourly' },
+    specs: { cpu: '12', gpu: 'H100', gpu_count: '1', memory: '96', sku_id: 120 }
+  },
+  storage_type: 'disk',
+  version: '1'
+};
+
+describe('endpoint update mapping', () => {
+  it('rebuilds a full body from the raw record', () => {
+    const body = buildFullReplaceBody(RAW, 'patch', { name: 'renamed' }, false);
+    expect(body).toMatchObject({
+      action: 'patch',
+      cluster_type: 'private-cluster',
+      committed_instance_policy: 'auto_renew',
+      dataset_id: 11,
+      dataset_path: '/data',
+      framework: 'custom',
+      is_auto_scale_enabled: true,
+      model_id: 77,
+      model_load_integration_id: 4,
+      name: 'renamed',
+      next_sku_item_price_id: 9100,
+      replica: 2,
+      sku_id: 120,
+      sku_item_price_id: 9001
+    });
+    expect(body.auto_scale_policy).toMatchObject({ rules: [{ metric: 'concurrency' }] });
+    expect(getModelPath(RAW)).toBeUndefined();
+  });
+
+  it('zeroes the replica for a stopped endpoint and keeps private config', () => {
+    const body = buildFullReplaceBody(RAW, 'update', {}, true);
+    expect(body.replica).toBe(0);
+    const ced = body.custom_endpoint_details as Record<string, unknown>;
+    expect(ced.container).toMatchObject({
+      private_image_details: { registry_namespace_id: 5 }
+    });
+    expect(ced.metrics_port).toBe(9090);
+    expect(ced.service_port).toBe(true);
+  });
+
+  it('merges a user env set while keeping HF_HOME and platform keys', () => {
+    expect(
+      mergedEnv(
+        [
+          { key: 'HF_HOME', value: '/mnt/models/.cache' },
+          { key: 'E2E_TIR_API_KEY', value: 'platform' },
+          { key: 'OLD', value: 'x' }
+        ],
+        [{ key: 'NEW', value: 'y' }]
+      )
+    ).toEqual([
+      { key: 'HF_HOME', value: '/mnt/models/.cache' },
+      { key: 'E2E_TIR_API_KEY', value: 'platform' },
+      { key: 'NEW', value: 'y' }
+    ]);
+    expect(mergedEnv([], undefined)).toBeUndefined();
+  });
+
+  it('builds the full update_container_config block from the raw record', () => {
+    const body = buildContainerConfigBody(RAW, { env: [{ key: 'API_TOKEN', value: 'new' }] });
+    expect(body).toMatchObject({
+      grpc_enabled: true,
+      http_ports: [8080],
+      metrics_port: 9090,
+      service_type: 'external'
+    });
+    const resource = body.resource_details as { env_variables: unknown[] };
+    expect(resource.env_variables).toEqual([
+      { key: 'HF_HOME', value: '/mnt/models/.cache' },
+      { key: 'API_TOKEN', value: 'new' }
+    ]);
+  });
+
+  it('refuses a body without the required plan or container data', () => {
+    expect(() =>
+      buildFullReplaceBody({ ...RAW, sku_details: null }, 'patch', {}, false)
+    ).toThrow('cannot be updated safely');
+    expect(() =>
+      buildContainerConfigBody({ ...RAW, custom_endpoint_details: {} }, {})
+    ).toThrow('cannot be updated safely');
+  });
+
+  it('builds the policy and upgrade bodies', () => {
+    expect(buildPolicyBody(RAW, 'hourly')).toMatchObject({
+      action: 'update_reserve_instance_updation_policy',
+      committed_instance_policy: 'convert_to_hourly_billing',
+      next_sku_item_price_id: 9100
+    });
+    expect(buildPolicyBody(RAW, 'auto-renew').next_sku_item_price_id).toBe(9100);
+    const upgrade = buildUpgradeBody(RAW, 'patch', 9002, 130, false, {
+      committed_replicas: 2,
+      next_sku_item_price_id: 9100,
+      policy: 'auto_renew'
+    });
+    expect(upgrade).toMatchObject({
+      committed_instance_policy: 'auto_renew',
+      committed_replicas: 2,
+      next_sku_item_price_id: 9100,
+      sku_id: 130,
+      sku_item_price_id: 9002
+    });
+  });
+});
+
+describe('endpoint update edges', () => {
+  it('reads the model path and applies an image override', () => {
+    expect(getModelPath({ ...RAW, path: 'weights/' })).toBe('weights/');
+    const body = buildContainerConfigBody(RAW, { image: 'img:2' });
+    expect((body.container as { container_name: string }).container_name).toBe('img:2');
+  });
+
+  it('lets a user value replace a kept key', () => {
+    expect(
+      mergedEnv([{ key: 'HF_HOME', value: 'old' }], [{ key: 'HF_HOME', value: 'new' }])
+    ).toEqual([{ key: 'HF_HOME', value: 'new' }]);
+  });
+});

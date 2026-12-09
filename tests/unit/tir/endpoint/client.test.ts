@@ -1,0 +1,162 @@
+import { AppError } from '../../../../src/core/errors.js';
+import type { ApiTransport } from '../../../../src/http/index.js';
+import { TirEndpointApiClient } from '../../../../src/tir/endpoint/client.js';
+
+function ok(data: unknown, extra: Record<string, unknown> = {}) {
+  return { code: 200, data, errors: {}, message: 'OK', ...extra };
+}
+
+function transport(
+  overrides: Partial<Record<keyof ApiTransport, unknown>> = {}
+): ApiTransport {
+  const base = {
+    delete: vi.fn(() => Promise.resolve(ok({}))),
+    get: vi.fn(() => Promise.resolve(ok([]))),
+    post: vi.fn(() => Promise.resolve(ok({}))),
+    request: vi.fn(() => Promise.resolve(ok({})))
+  };
+  return { ...base, ...overrides } as unknown as ApiTransport;
+}
+
+describe('endpoint API client', () => {
+  it('fetches one endpoint and remaps a wrapped 412 on a read', async () => {
+    const client = new TirEndpointApiClient(
+      transport({ get: vi.fn(() => Promise.resolve(ok({ id: 1, name: 'e' }))) })
+    );
+    await expect(client.getEndpoint(1)).resolves.toMatchObject({ id: 1 });
+
+    const failing = new TirEndpointApiClient(
+      transport({
+        get: vi.fn(() =>
+          Promise.reject(
+            new AppError('UPDATION_FAILED', {
+              apiErrors: 'UPDATION_FAILED',
+              code: 'API_REQUEST_FAILED',
+              httpStatus: 412
+            })
+          )
+        )
+      })
+    );
+    await expect(failing.getEndpoint(1)).rejects.toMatchObject({
+      code: 'API_REQUEST_FAILED',
+      exitCode: 5
+    });
+  });
+
+  it('lists every page and sends the filters', async () => {
+    const page = Array.from({ length: 100 }, (_, index) => ({
+      id: index + 1,
+      name: `n${index + 1}`
+    }));
+    const get = vi
+      .fn()
+      .mockResolvedValueOnce(ok(page, { total_count: 101 }))
+      .mockResolvedValueOnce(ok([{ id: 101, name: 'last' }], { total_count: 101 }));
+    const client = new TirEndpointApiClient(transport({ get }));
+    const rows = await client.listEndpoints({
+      framework: 'vllm',
+      orderBy: '-name',
+      status: 'ready'
+    });
+    expect(rows).toHaveLength(101);
+    expect(rows[100]?.id).toBe(101);
+    expect(get.mock.calls[0]?.[1]).toMatchObject({
+      query: expect.objectContaining({
+        framework: 'vllm',
+        is_advanced_search: 'true',
+        order_by: '-name',
+        status: 'ready'
+      })
+    });
+  });
+
+  it('lists without advanced search when there is no filter', async () => {
+    const get = vi.fn((_path: string, _options?: unknown) =>
+      Promise.resolve(ok([{ id: 1, name: 'a' }]))
+    );
+    const client = new TirEndpointApiClient(transport({ get }));
+    await client.listEndpoints({});
+    expect(get.mock.calls[0]?.[1]).toMatchObject({
+      query: expect.not.objectContaining({ is_advanced_search: 'true' })
+    });
+  });
+
+  it('wraps every write and action', async () => {
+    const post = vi.fn(() => Promise.resolve(ok({ id: 1 })));
+    const del = vi.fn(() => Promise.resolve(undefined));
+    const request = vi.fn(() => Promise.resolve(ok({})));
+    const client = new TirEndpointApiClient(transport({ delete: del, post, request }));
+
+    await client.createEndpoint({ name: 'e' });
+    await client.attachAlert(1, 2);
+    await client.attachSecurityGroup(1, 3);
+    await client.deleteEndpoint(1);
+    await client.deleteReplica(1, 'pod');
+    await client.detachAlert(1, 2);
+    await client.detachSecurityGroup(1, 3);
+    await client.endpointAction(1, { action: 'start' });
+    await client.endpointAction(1, { action: 'x' }, '/custom/');
+    await client.updateEndpoint(1, { name: 'n' });
+
+    expect(post).toHaveBeenCalledWith('/serving/inference/1/alerts/', { body: { alert_id: 2 } });
+    expect(post).toHaveBeenCalledWith('/serving/inference/1/security-groups/3/');
+    expect(request).toHaveBeenCalledWith({ body: { action: 'x' }, method: 'PUT', path: '/custom/' });
+  });
+
+  it('reads logs, monitoring and objects, normalising lines', async () => {
+    const get = vi.fn((path: string) => {
+      if (path.endsWith('/logs/pod/')) {
+        return Promise.resolve(ok('a\nb\n'));
+      }
+      if (path.includes('monitoring/gpu-compute')) {
+        return Promise.resolve(ok({ charts: { cpu: [] } }));
+      }
+      if (path.includes('monitoring/overview')) {
+        return Promise.resolve(ok({ cards: [] }));
+      }
+      if (path.endsWith('/access-logs/')) {
+        return Promise.resolve(ok('x\ny'));
+      }
+      if (path.endsWith('/async_config/')) {
+        return Promise.resolve(ok({ async_enabled: true }));
+      }
+      return Promise.resolve(ok([{ name: 'f' }]));
+    });
+    const client = new TirEndpointApiClient(transport({ get }));
+    expect(await client.getLogs(1, 'pod', { lines: 10 })).toEqual(['a', 'b']);
+    expect(await client.getLogs(1, 'pod', { seconds: 30 })).toEqual(['a', 'b']);
+    expect(await client.getMonitoring(1, 'gpu', { interval: '1h' })).toMatchObject({
+      charts: {}
+    });
+    expect(await client.getMonitoring(1, 'overview', { interval: '1h', replica: 'p' })).toMatchObject({
+      cards: []
+    });
+    expect(await client.listAccessLogFiles(1)).toEqual([{ name: 'f' }]);
+    expect(await client.listReplicas(1)).toEqual([{ name: 'f' }]);
+    expect(await client.getReplica(1, 'pod')).toEqual([{ name: 'f' }]);
+    expect(await client.listSecurityGroups(1)).toEqual([{ name: 'f' }]);
+    expect(await client.listAlertAttachments(1)).toEqual([{ name: 'f' }]);
+    expect(await client.getAccessLog(1, 'file')).toEqual(['x', 'y']);
+    expect(await client.getAsyncConfig(1)).toMatchObject({ async_enabled: true });
+  });
+
+  it('pages async statuses', async () => {
+    const page = Array.from({ length: 100 }, (_, index) => ({ id: index + 1 }));
+    const get = vi
+      .fn()
+      .mockResolvedValueOnce(ok(page, { total_count: 101 }))
+      .mockResolvedValueOnce(ok([{ id: 101 }], { total_count: 101 }));
+    const client = new TirEndpointApiClient(transport({ get }));
+    const result = await client.listAsyncStatus(1, { date_filter: 'last_hour' });
+    expect(result.rows).toHaveLength(101);
+    expect(result.total).toBe(101);
+  });
+
+  it('lists frameworks and tolerates a non-array reply', async () => {
+    const get = vi.fn(() => Promise.resolve(ok(null)));
+    const client = new TirEndpointApiClient(transport({ get }));
+    expect(await client.listFrameworks()).toEqual([]);
+    expect(await client.listEndpoints({})).toEqual([]);
+  });
+});

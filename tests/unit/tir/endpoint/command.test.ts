@@ -1,0 +1,422 @@
+import { AppError } from '../../../../src/core/errors.js';
+import { createProgram } from '../../../../src/app/program.js';
+import { ConfigStore } from '../../../../src/config/store.js';
+import type {
+  TirEndpointApiItem,
+  TirEndpointClient
+} from '../../../../src/tir/endpoint/index.js';
+import type { TirPlanClient } from '../../../../src/tir/plan/index.js';
+import {
+  createTestConfigPath,
+  createTestRuntime,
+  MemoryWriter
+} from '../../../helpers/runtime.js';
+
+const SECRET = 'private-registry-secret';
+
+const RAW: TirEndpointApiItem = {
+  auto_scale_policy: { max_replicas: 2, min_replicas: 1, rules: [] },
+  created_at: '2026-12-01T10:00:00Z',
+  custom_endpoint_details: {
+    container: {
+      advance_config: { is_liveness_probe_enabled: false },
+      container_name: 'ghcr.io/acme/llm:1',
+      container_type: 'public',
+      private_image_details: {
+        docker_config: { code: SECRET },
+        password_auth_details: { password: SECRET }
+      }
+    },
+    resource_details: {
+      disk_size: 100,
+      env_variables: [
+        { key: 'API_TOKEN', value: 'customer-secret' },
+        { key: 'E2E_TIR_API_KEY', value: 'platform-secret' }
+      ]
+    }
+  },
+  detailed_info: { commands: '', args: '' },
+  framework: 'vllm',
+  framework_version_id: 88,
+  id: 5512,
+  is_auto_scale_enabled: false,
+  name: 'llama-chat',
+  replica: 1,
+  sku_details: {
+    plan: {
+      currency: 'USD',
+      sku_item_price_id: 9001,
+      sku_type: 'hourly',
+      unit_price: 2.4
+    },
+    specs: { cpu: '12', gpu: 'H100', gpu_count: '1', memory: '96', sku_id: 120 }
+  },
+  status: 'ready',
+  storage_type: 'disk',
+  updated_at: '2026-12-02T10:00:00Z'
+};
+
+function baseClient(
+  overrides: Partial<TirEndpointClient> = {}
+): TirEndpointClient {
+  return {
+    attachAlert: () => Promise.resolve({}),
+    attachSecurityGroup: () => Promise.resolve({}),
+    createEndpoint: () => Promise.resolve(RAW),
+    deleteEndpoint: () => Promise.resolve(),
+    deleteReplica: () => Promise.resolve(),
+    detachAlert: () => Promise.resolve(),
+    detachSecurityGroup: () => Promise.resolve(),
+    endpointAction: () => Promise.resolve({}),
+    getAccessLog: () => Promise.resolve([]),
+    getAsyncConfig: () => Promise.resolve({}),
+    getEndpoint: () => Promise.resolve(RAW),
+    getLogs: () => Promise.resolve([]),
+    getMonitoring: () => Promise.resolve({}),
+    getReplica: () => Promise.resolve({}),
+    listAccessLogFiles: () => Promise.resolve([]),
+    listAlertAttachments: () => Promise.resolve([]),
+    listAsyncStatus: () => Promise.resolve({ rows: [], total: 0 }),
+    listEndpoints: () => Promise.resolve([RAW]),
+    listFrameworks: () => Promise.resolve([]),
+    listReplicas: () => Promise.resolve([]),
+    listSecurityGroups: () => Promise.resolve([]),
+    updateEndpoint: () => Promise.resolve({}),
+    ...overrides
+  };
+}
+
+async function run(
+  args: string[],
+  client: TirEndpointClient = baseClient(),
+  planClient?: TirPlanClient
+): Promise<string> {
+  const store = new ConfigStore({
+    configPath: createTestConfigPath('tir-endpoint-test')
+  });
+  await store.upsertProfile('default', {
+    api_key: 'key',
+    auth_token: 'token',
+    tir: { account_id: '1', location: 'Delhi', project_id: '2' }
+  });
+  const stdout = new MemoryWriter();
+  const program = createProgram(
+    createTestRuntime({
+      createTirEndpointClient: () => client,
+      ...(planClient === undefined ? {} : { createTirPlanClient: () => planClient }),
+      stdout,
+      store
+    })
+  );
+  await program.parseAsync(['node', 'e2ectl', ...args]);
+  return stdout.buffer;
+}
+
+describe('tir endpoint commands', () => {
+  it('lists only visible frameworks and versions, marking creatable ones', async () => {
+    const output = await run(
+      ['--json', 'tir', 'endpoint', 'framework', 'list'],
+      baseClient({
+        listFrameworks: () =>
+          Promise.resolve([
+            {
+              framework: undefined,
+              is_internal: false,
+              name: 'vllm',
+              versions: [
+                { id: 88, is_active: true, is_internal: false },
+                { id: 89, is_active: true, is_internal: true }
+              ]
+            } as never,
+            { is_internal: true, name: 'tir_optimised_framework', versions: [] }
+          ])
+      })
+    );
+    const parsed = JSON.parse(output) as {
+      items: Array<Record<string, unknown> & { versions: Array<{ id: number }> }>;
+    };
+    expect(parsed.items).toHaveLength(1);
+    expect(parsed.items[0]!).toMatchObject({ creatable: true, name: 'vllm' });
+    expect(parsed.items[0]!.versions.map((version: { id: number }) => version.id)).toEqual([
+      88
+    ]);
+  });
+
+  it('lists only CPU and GPU plans and passes the framework', async () => {
+    let query: unknown;
+    const output = await run(
+      ['--json', 'tir', 'endpoint', 'plan', 'list', '--framework', 'vllm'],
+      baseClient(),
+      {
+        listPlans: (sent) => {
+          query = sent;
+          return Promise.resolve({
+            CPU: [{ name: 'c1', plans: [{ sku_item_price_id: 1, sku_type: 'hourly' }] }],
+            GPU: [{ name: 'g1', plans: [{ sku_item_price_id: 2, sku_type: 'hourly' }] }],
+            SPOT_INSTANCE: [{ name: 's1', plans: [{ sku_item_price_id: 3, sku_type: 'hourly' }] }]
+          } as never);
+        }
+      }
+    );
+    expect(query).toMatchObject({ framework: 'vllm', service: 'inference_service' });
+    const planOutput = JSON.parse(output) as { items: Array<{ name: string }> };
+    expect(planOutput.items.map((plan) => plan.name)).toEqual(['c1', 'g1']);
+  });
+
+  it('never prints private-image secrets or env values without --show-env', async () => {
+    const plain = await run(['--json', 'tir', 'endpoint', 'get', '5512']);
+    expect(plain).not.toContain(SECRET);
+    expect(plain).not.toContain('customer-secret');
+    expect(plain).not.toContain('platform-secret');
+    const env = (JSON.parse(plain) as { item: { env: unknown[] } }).item.env;
+    expect(env).toEqual([{ key: 'API_TOKEN', value: null }]);
+
+    const shown = await run(['--json', 'tir', 'endpoint', 'get', '5512', '--show-env']);
+    expect(shown).toContain('customer-secret');
+    expect(shown).not.toContain('platform-secret');
+    expect(shown).not.toContain(SECRET);
+  });
+
+  it('builds the URL for Delhi and null for a private endpoint', async () => {
+    const publicItem = (
+      JSON.parse(await run(['--json', 'tir', 'endpoint', 'get', '5512'])) as {
+        item: { url: string | null };
+      }
+    ).item;
+    expect(publicItem.url).toBe(
+      'https://infer.e2enetworks.net/project/p-2/endpoint/is-5512'
+    );
+
+    const privateItem = (
+      JSON.parse(
+        await run(
+          ['--json', 'tir', 'endpoint', 'get', '5512'],
+          baseClient({
+            getEndpoint: () => Promise.resolve({ ...RAW, private_cloud_id: 9 })
+          })
+        )
+      ) as { item: { url: string | null } }
+    ).item;
+    expect(privateItem.url).toBeNull();
+  });
+
+  it('refuses to stop a committed endpoint', async () => {
+    const client = baseClient({
+      getEndpoint: () =>
+        Promise.resolve({ ...RAW, committed_info: { end_date: '2027-01-01' } })
+    });
+    await expect(
+      run(['tir', 'endpoint', 'stop', '5512'], client)
+    ).rejects.toMatchObject({ code: 'TIR_ENDPOINT_COMMITTED' });
+  });
+
+  it('refuses to start an erroring endpoint as not stopped', async () => {
+    const client = baseClient({
+      getEndpoint: () => Promise.resolve({ ...RAW, status: 'error' })
+    });
+    await expect(
+      run(['tir', 'endpoint', 'start', '5512'], client)
+    ).rejects.toMatchObject({ code: 'TIR_ENDPOINT_NOT_STOPPED' });
+  });
+
+  it('makes stop on an already-stopped endpoint a no-op', async () => {
+    let writes = 0;
+    const client = baseClient({
+      endpointAction: () => {
+        writes += 1;
+        return Promise.resolve({});
+      },
+      getEndpoint: () => Promise.resolve({ ...RAW, status: 'stopped' })
+    });
+    const output = await run(['--json', 'tir', 'endpoint', 'stop', '5512'], client);
+    expect(writes).toBe(0);
+    expect(JSON.parse(output)).toMatchObject({ changed: false, action: 'stop' });
+  });
+
+  it('requires the project-scoped pre-read before a replica restart', async () => {
+    let preRead = 0;
+    let deleted = 0;
+    const client = baseClient({
+      deleteReplica: () => {
+        deleted += 1;
+        return Promise.resolve();
+      },
+      getEndpoint: () => {
+        preRead += 1;
+        return Promise.reject(
+          new AppError('inference not found', {
+            apiErrors: 'inference not found',
+            code: 'UNAUTHORIZED',
+            httpStatus: 401
+          })
+        );
+      }
+    });
+    await expect(
+      run(['tir', 'endpoint', 'replica', 'restart', '5512', 'is-5512-a', '--force'], client)
+    ).rejects.toMatchObject({ code: 'TIR_NOT_FOUND' });
+    expect(preRead).toBe(1);
+    expect(deleted).toBe(0);
+  });
+
+  it('sends the policy-only update action and refuses mixing flags', async () => {
+    let body: Record<string, unknown> | undefined;
+    const client = baseClient({
+      endpointAction: (_id, sent) => {
+        body = sent;
+        return Promise.resolve({});
+      }
+    });
+    const output = await run(
+      [
+        '--json',
+        'tir',
+        'endpoint',
+        'update',
+        '5512',
+        '--post-commit-behavior',
+        'delete'
+      ],
+      client
+    );
+    expect(body).toMatchObject({
+      action: 'update_reserve_instance_updation_policy',
+      committed_instance_policy: 'auto_terminate',
+      next_sku_item_price_id: null
+    });
+    expect((JSON.parse(output) as { action: string }).action).toBe('update');
+
+    await expect(
+      run(
+        [
+          'tir',
+          'endpoint',
+          'update',
+          '5512',
+          '--post-commit-behavior',
+          'delete',
+          '--name',
+          'new-name'
+        ],
+        client
+      )
+    ).rejects.toMatchObject({ code: 'USAGE' });
+  });
+});
+
+describe('endpoint command wiring', () => {
+  it('runs the read commands', async () => {
+    for (const args of [
+      ['tir', 'endpoint', 'framework', 'list'],
+      ['tir', 'endpoint', 'list'],
+      ['tir', 'endpoint', 'get', '5512'],
+      ['tir', 'endpoint', 'replica', 'list', '5512'],
+      ['tir', 'endpoint', 'replica', 'get', '5512', 'w'],
+      ['tir', 'endpoint', 'alert', 'list', '5512'],
+      ['tir', 'endpoint', 'security-group', 'list', '5512'],
+      ['tir', 'endpoint', 'access-log', 'list', '5512'],
+      ['tir', 'endpoint', 'access-log', 'get', '5512', '--file', 'f'],
+      ['tir', 'endpoint', 'log', 'list', '5512', '--pod', 'w'],
+      ['tir', 'endpoint', 'metric', 'list', '5512'],
+      ['tir', 'endpoint', 'async', 'get', '5512'],
+      ['tir', 'endpoint', 'async', 'request', 'list', '5512']
+    ]) {
+      const output = await run(args);
+      expect(output.length).toBeGreaterThan(0);
+    }
+  });
+
+  it('runs the write commands', async () => {
+    const withAlert = baseClient({
+      listAlertAttachments: () => Promise.resolve([{ alert_id: 42, id: 7 }])
+    });
+    for (const args of [
+      ['tir', 'endpoint', 'start', '5512'],
+      ['tir', 'endpoint', 'restart', '5512', '--force'],
+      ['tir', 'endpoint', 'delete', '5512', '--force'],
+      ['tir', 'endpoint', 'autoscale', 'disable', '5512', '--workers', '1', '--force'],
+      [
+        'tir',
+        'endpoint',
+        'autoscale',
+        'update',
+        '5512',
+        '--min-workers',
+        '1',
+        '--max-workers',
+        '2',
+        '--metric',
+        'concurrency',
+        '--threshold',
+        '2'
+      ],
+      ['tir', 'endpoint', 'alert', 'attach', '5512', '--alert-id', '1'],
+      ['tir', 'endpoint', 'alert', 'detach', '5512', '--alert-id', '42', '--force'],
+      ['tir', 'endpoint', 'security-group', 'attach', '5512', '--security-group-id', '3'],
+      ['tir', 'endpoint', 'security-group', 'detach', '5512', '--security-group-id', '3', '--force'],
+      ['tir', 'endpoint', 'async', 'update', '5512', '--enabled', 'false']
+    ]) {
+      const output = await run(args, withAlert);
+      expect(output.length).toBeGreaterThan(0);
+    }
+  });
+
+  it('runs create, update and upgrade', async () => {
+    const frameworksAndPlans = baseClient({
+      listFrameworks: () =>
+        Promise.resolve([
+          {
+            is_internal: false,
+            name: 'vllm',
+            versions: [{ gpu_image_url: { model_not_selected: 'img' }, id: 88 }]
+          }
+        ] as never),
+      getEndpoint: () => Promise.resolve({ ...RAW, status: 'Stopped' })
+    });
+    const plans: TirPlanClient = {
+      listPlans: () =>
+        Promise.resolve({
+          GPU: [
+            {
+              gpu: '1',
+              gpu_card_type: 'H100',
+              name: '1xH100',
+              plans: [
+                { currency: 'USD', sku_item_price_id: 9001, sku_type: 'hourly', unit_price: 2.4 }
+              ],
+              sku_id: 120
+            }
+          ]
+        } as never)
+    };
+    const created = await run(
+      [
+        'tir',
+        'endpoint',
+        'create',
+        '--name',
+        'llama-chat',
+        '--framework',
+        'vllm',
+        '--framework-version-id',
+        '88',
+        '--hugging-face-id',
+        'meta/llama',
+        '--plan-id',
+        '9001'
+      ],
+      frameworksAndPlans,
+      plans
+    );
+    expect(created.length).toBeGreaterThan(0);
+
+    expect(
+      (await run(['tir', 'endpoint', 'update', '5512', '--name', 'x', '--force'], frameworksAndPlans))
+        .length
+    ).toBeGreaterThan(0);
+    expect(
+      (await run(['tir', 'endpoint', 'upgrade', '5512', '--plan-id', '9001', '--force'], frameworksAndPlans, plans))
+        .length
+    ).toBeGreaterThan(0);
+  });
+});

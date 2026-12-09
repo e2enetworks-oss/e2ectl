@@ -1,0 +1,210 @@
+import { renderTirEndpointResult } from '../../../../src/tir/endpoint/formatter.js';
+import type {
+  TirEndpointCommandResult,
+  TirEndpointItem
+} from '../../../../src/tir/endpoint/types.js';
+
+const ITEM: TirEndpointItem = {
+  async_enabled: true,
+  auto_scale: { enabled: false, max: 1, min: 1 },
+  committed: { end_up_to: '2027-01-01', renewal: 'auto-renew' },
+  created_at: '2026-12-01T10:00:00Z',
+  curl_examples: ['curl example'],
+  env: [{ key: 'API_TOKEN', value: null }],
+  framework: 'vllm',
+  id: 5512,
+  message: 'ok',
+  name: 'llama-chat',
+  plan: {
+    cpu: 12,
+    currency: 'USD',
+    gpu: 'H100',
+    gpu_count: 1,
+    memory_gb: 96,
+    price_per_hour: 2.4,
+    sku_item_price_id: 9001,
+    sku_type: 'hourly'
+  },
+  replicas: { committed: 2, desired: 1, running: 1 },
+  security_groups: [{ id: 3, name: 'default' }],
+  status: 'ready',
+  storage: { disk_size_gb: 100, type: 'disk' },
+  updated_at: '2026-12-02T10:00:00Z',
+  url: 'https://infer.e2enetworks.net/project/p-2/endpoint/is-5512'
+};
+
+function render(result: unknown, json = false): string {
+  return renderTirEndpointResult(result as TirEndpointCommandResult, json);
+}
+
+describe('endpoint formatter', () => {
+  it('renders every list and detail shape', () => {
+    expect(render({ action: 'list', items: [] })).toContain('No model endpoints');
+    expect(render({ action: 'list', items: [ITEM] })).toContain('llama-chat');
+    expect(render({ action: 'get', item: ITEM })).toContain('Sample request');
+    expect(render({ action: 'get', item: { ...ITEM, url: null } })).toContain('private');
+    expect(render({ action: 'create', items: [ITEM] })).toContain('Created model endpoint');
+    expect(render({ action: 'list', items: [ITEM] }, true)).toContain('"action": "list"');
+  });
+
+  it('renders state results, changed and unchanged', () => {
+    expect(
+      render({ action: 'start', changed: false, endpoint_id: 5512, item: ITEM, waited: false })
+    ).toContain('Nothing changed');
+    expect(
+      render({ action: 'upgrade', changed: true, endpoint_id: 5512, item: ITEM, waited: true })
+    ).toContain('Upgraded');
+    expect(
+      render({
+        action: 'autoscale-update',
+        changed: true,
+        endpoint_id: 5512,
+        item: null,
+        waited: false
+      })
+    ).toContain('Updated autoscaling');
+    expect(
+      render({ action: 'update', changed: true, endpoint_id: 5512, item: ITEM, waited: true })
+    ).toContain('Updated');
+  });
+
+  it('renders delete, replicas and attaches', () => {
+    expect(render({ action: 'delete', cancelled: true, endpoint_id: 1 })).toContain('cancelled');
+    expect(
+      render({ action: 'delete', cancelled: false, committed: false, endpoint_id: 1 })
+    ).toContain('Deleted');
+    expect(render({ action: 'replica-restart', cancelled: true })).toContain('Cancelled');
+    expect(render({ action: 'replica-restart', cancelled: false, pod_name: 'p' })).toContain('p');
+    expect(render({ action: 'replica-list', endpoint_id: 1, items: [] })).toContain('No workers');
+    expect(
+      render({
+        action: 'replica-list',
+        endpoint_id: 1,
+        items: [{ name: 'w', node: 'n', status: 'ready' }]
+      })
+    ).toContain('w');
+    expect(
+      render({ action: 'replica-get', endpoint_id: 1, item: { events: [{ a: 1 }], name: 'w', node: null, status: 'ready' } })
+    ).toContain('Events');
+    expect(
+      render({ action: 'replica-get', endpoint_id: 1, item: { name: 'w', node: null, status: null } })
+    ).toContain('Worker');
+  });
+
+  it('renders links and async results', () => {
+    expect(render({ action: 'alert-list', endpoint_id: 1, items: [] })).toContain('No alerts');
+    expect(
+      render({ action: 'alert-list', endpoint_id: 1, items: [{ alert_id: 1, attachment_id: 2 }] })
+    ).toContain('2');
+    expect(render({ action: 'security-group-list', endpoint_id: 1, items: [] })).toContain(
+      'No security groups'
+    );
+    expect(
+      render({ action: 'security-group-list', endpoint_id: 1, items: [{ id: 1, name: 'g' }] })
+    ).toContain('g');
+    expect(
+      render({ action: 'alert-attach', alert_ids: [1], cancelled: true, done_ids: [], endpoint_id: 1 })
+    ).toContain('Cancelled');
+    expect(
+      render({ action: 'alert-attach', alert_ids: [1], cancelled: false, done_ids: [1], endpoint_id: 1 })
+    ).toContain('Attached');
+    expect(
+      render({
+        action: 'security-group-detach',
+        cancelled: false,
+        done_ids: [],
+        endpoint_id: 1,
+        security_group_ids: [2]
+      })
+    ).toContain('Detached');
+    expect(
+      render({ action: 'async-get', endpoint_id: 1, item: { concurrent_workers: 1, dataset_id: 2, enabled: true, queues: ['a'] } })
+    ).toContain('Async: enabled');
+    expect(
+      render({ action: 'async-get', endpoint_id: 1, item: { concurrent_workers: null, dataset_id: null, enabled: false, queues: [] } })
+    ).toContain('Async: disabled');
+    expect(render({ action: 'async-request-list', endpoint_id: 1, items: [] })).toContain('No async');
+    expect(
+      render({ action: 'async-request-list', endpoint_id: 1, items: [{ id: 1 }] })
+    ).toContain('"id":1');
+  });
+
+  it('renders logs, access logs and metrics', () => {
+    expect(render({ action: 'log-list', endpoint_id: 1, lines: [] })).toContain('No log lines');
+    expect(render({ action: 'log-list', endpoint_id: 1, lines: ['a', 'b'] })).toContain('a\nb');
+    expect(render({ action: 'access-log-list', endpoint_id: 1, items: [] })).toContain('No request-log');
+    expect(
+      render({
+        action: 'access-log-list',
+        endpoint_id: 1,
+        items: [{ name: 'f', size: 1, updated_at: 't' }]
+      })
+    ).toContain('f');
+    expect(
+      render({ action: 'access-log-get', endpoint_id: 1, file_name: 'f', lines: [] })
+    ).toContain('empty');
+    expect(
+      render({ action: 'access-log-get', endpoint_id: 1, file_name: 'f', lines: ['x'] })
+    ).toContain('x');
+    expect(
+      render({ action: 'metric-list', endpoint_id: 1, interval: '5m', items: [], section: 'overview' })
+    ).toContain('No metrics');
+    expect(
+      render({
+        action: 'metric-list',
+        endpoint_id: 1,
+        interval: '5m',
+        items: [{ label: 'l', metric: 'cpu', unit: '%', value: 4 }],
+        section: 'overview'
+      })
+    ).toContain('cpu');
+    expect(
+      render({
+        action: 'metric-get',
+        endpoint_id: 1,
+        interval: '5m',
+        items: [],
+        metric: 'cpu',
+        unit: null
+      })
+    ).toContain('No points');
+    expect(
+      render({
+        action: 'metric-get',
+        endpoint_id: 1,
+        interval: '5m',
+        items: [{ node: 'w', points: [{ label: '05:00', time: null, value: 4 }] }],
+        metric: 'cpu',
+        unit: null
+      })
+    ).toContain('05:00');
+  });
+
+  it('renders discovery results', () => {
+    expect(
+      render({
+        action: 'framework-list',
+        items: [
+          {
+            creatable: true,
+            description: null,
+            display_name: 'vLLM',
+            name: 'vllm',
+            versions: [
+              {
+                auto_scale_metrics: [],
+                default_commands: null,
+                display_name: null,
+                engine_args: {},
+                id: 88,
+                is_managed_args: false,
+                name: null
+              }
+            ]
+          }
+        ]
+      })
+    ).toContain('vLLM');
+    expect(render({ action: 'plan-list', items: [] })).toContain('No TIR plans');
+  });
+});

@@ -1,0 +1,358 @@
+import { mkdtemp, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+import type { CliRuntime } from '../../../../src/app/runtime.js';
+import type { ResolvedTirCredentials } from '../../../../src/config/index.js';
+import { prepareCreate } from '../../../../src/tir/endpoint/create.js';
+import type { TirEndpointCreateOptions } from '../../../../src/tir/endpoint/types.js';
+
+const credentials: ResolvedTirCredentials = {
+  api_key: 'key',
+  auth_token: 'token',
+  location: 'Delhi',
+  project_id: '2'
+};
+
+const FRAMEWORKS = [
+  {
+    is_internal: false,
+    name: 'vllm',
+    versions: [
+      {
+        cpu_image_url: { model_not_selected: 'cpu-img', model_selected: 'cpu-sel' },
+        engine_args: { max_model_len: { default: 4096 } },
+        framework_auto_scale_metrics: [{ metric_key: 'queue_depth' }],
+        gpu_image_url: { model_not_selected: 'gpu-img', model_selected: 'gpu-sel' },
+        id: 88,
+        is_active: true,
+        is_internal: false
+      }
+    ]
+  },
+  {
+    is_internal: false,
+    name: 'custom',
+    versions: [{ id: 90, is_active: true, is_internal: false }]
+  },
+  {
+    is_internal: false,
+    name: 'triton',
+    versions: [
+      {
+        default_commands: { default: '["python","server.py"]' },
+        gpu_image_url: { model_selected: 'triton-img' },
+        id: 91,
+        is_active: true,
+        is_internal: false
+      }
+    ]
+  }
+];
+
+const PLANS = {
+  GPU: [
+    {
+      gpu: '1',
+      gpu_card_type: 'H100',
+      name: '1xH100',
+      plans: [
+        {
+          currency: 'USD',
+          sku_item_price_id: 9001,
+          sku_type: 'hourly',
+          unit_price: 2.4
+        },
+        {
+          committed_days: 30,
+          currency: 'USD',
+          sku_item_price_id: 9100,
+          sku_type: 'committed',
+          unit_price: 1500
+        }
+      ],
+      sku_id: 120
+    }
+  ],
+  SPOT_INSTANCE: [
+    {
+      name: 'spot',
+      plans: [{ sku_item_price_id: 3, sku_type: 'hourly', unit_price: 1 }],
+      sku_id: 9
+    }
+  ]
+};
+
+function runtime(
+  frameworks: unknown = FRAMEWORKS,
+  plans: unknown = PLANS
+): CliRuntime {
+  return {
+    createTirEndpointClient: () => ({
+      listFrameworks: () => Promise.resolve(frameworks as never)
+    }),
+    createTirPlanClient: () => ({
+      listPlans: () => Promise.resolve(plans as never)
+    })
+  } as unknown as CliRuntime;
+}
+
+function options(
+  overrides: Partial<TirEndpointCreateOptions> = {}
+): TirEndpointCreateOptions {
+  return {
+    billingType: 'hourly',
+    framework: 'vllm',
+    frameworkVersionId: '88',
+    huggingFaceId: 'meta-llama/Llama-3.1-8B-Instruct',
+    maxWorkers: '1',
+    minWorkers: '1',
+    name: 'llama-chat',
+    planId: '9001',
+    waitTimeout: '30m',
+    ...overrides
+  };
+}
+
+async function build(
+  overrides: Partial<TirEndpointCreateOptions> = {},
+  rt: CliRuntime = runtime()
+) {
+  return await prepareCreate(rt, credentials, options(overrides));
+}
+
+describe('endpoint create payload', () => {
+  it('builds a framework-mode body with the model image and HF_HOME', async () => {
+    const prepared = await build({ engineArg: ['max_model_len=8192'] });
+    expect(prepared.body).toMatchObject({
+      cluster_type: 'tir-cluster',
+      disk_path: '/mnt/models',
+      framework: 'vllm',
+      framework_version_id: 88,
+      is_auto_scale_enabled: false,
+      name: 'llama-chat',
+      replica: 1,
+      service_type: 'external',
+      sku_item_price_id: 9001,
+      storage_type: 'disk'
+    });
+    expect(prepared.body.detailed_info).toMatchObject({
+      engine_args: { max_model_len: '8192' },
+      hugging_face_id: 'meta-llama/Llama-3.1-8B-Instruct',
+      model_serve_type: 'full-model'
+    });
+    const ced = prepared.body.custom_endpoint_details as {
+      container: { container_name: string };
+      resource_details: { env_variables: unknown[] };
+    };
+    expect(ced.container.container_name).toBe('gpu-img');
+    expect(ced.resource_details.env_variables).toEqual([
+      { key: 'HF_HOME', value: '/mnt/models/.cache' }
+    ]);
+    expect(prepared.rateWarning).toContain('2.4');
+    expect(prepared.billing).toBeUndefined();
+  });
+
+  it('uses the selected and CPU images and default commands', async () => {
+    const withRepo = await build({ huggingFaceId: '', modelId: '77', modelServeType: 'full' });
+    expect(
+      (withRepo.body.custom_endpoint_details as { container: { container_name: string } })
+        .container.container_name
+    ).toBe('gpu-sel');
+
+    const cpuPlan = {
+      CPU: [
+        {
+          cpu: '8',
+          name: '8 vCPU',
+          plans: [{ currency: 'USD', sku_item_price_id: 9001, sku_type: 'hourly', unit_price: 0.2 }],
+          sku_id: 1
+        }
+      ]
+    };
+    const cpu = await build({}, runtime(FRAMEWORKS, cpuPlan));
+    expect(
+      (cpu.body.custom_endpoint_details as { container: { container_name: string } })
+        .container.container_name
+    ).toBe('cpu-img');
+
+    const triton = await build(
+      { framework: 'triton', frameworkVersionId: '91', huggingFaceId: '', modelId: '77' },
+      runtime()
+    );
+    expect((triton.body.detailed_info as { args: string }).args).toBe(
+      Buffer.from('["python","server.py"]').toString('base64')
+    );
+  });
+
+  it('adds autoscale rules and requestRate', async () => {
+    const prepared = await build({
+      maxWorkers: '4',
+      minWorkers: '0',
+      metric: 'request-rate',
+      threshold: '5'
+    });
+    expect(prepared.body.is_auto_scale_enabled).toBe(true);
+    expect(prepared.body.auto_scale_policy).toMatchObject({
+      is_hold_queue: true,
+      max_replicas: 4,
+      min_replicas: 0,
+      rules: [{ condition_type: 'limit', metric: 'requestRate', value: 5 }]
+    });
+  });
+
+  it('maps a committed create and asks with the amount', async () => {
+    const prepared = await build({
+      billingType: 'committed',
+      committedPlanId: '9100',
+      postCommitBehavior: 'delete'
+    });
+    expect(prepared.body).toMatchObject({
+      committed_instance_policy: 'auto_terminate',
+      committed_replicas: 1,
+      next_sku_item_price_id: null,
+      sku_item_price_id: 9100
+    });
+    expect(prepared.billing).toMatchObject({ committed_plan_id: 9100, upfront_amount: 1500 });
+    expect(prepared.question).toContain('Continue?');
+  });
+
+  it.each([
+    [{ framework: 'riva' }, 'cannot deploy'],
+    [{ name: 'Bad_Name' }, 'not allowed'],
+    [{ minWorkers: '3', maxWorkers: '2' }, 'greater than'],
+    [{ maxWorkers: '65' }, 'at most'],
+    [{ huggingFaceId: '' }, 'exactly one'],
+    [{ modelId: '77' }, 'exactly one'],
+    [{ huggingFaceId: '', modelId: '77' }, 'model-serve-type'],
+    [{ modelServeType: 'peft' }, 'PEFT'],
+    [{ framework: 'custom', huggingFaceId: 'x', image: 'i' }, 'does not take'],
+    [{ framework: 'triton', frameworkVersionId: '91', huggingFaceId: 'x', modelId: '77' }, 'takes a repository'],
+    [{ engineArg: ['nope=1'] }, 'Unknown engine arg'],
+    [{ disk: '5' }, 'at least'],
+    [{ maxWorkers: '3', metric: 'concurrency' }, 'needs --threshold'],
+    [{ maxWorkers: '3', threshold: '2' }, 'needs --metric'],
+    [{ maxWorkers: '3', metric: 'custom', threshold: '2' }, 'needs --custom-metric'],
+    [{ maxWorkers: '3', metric: 'bogus', threshold: '2' }, 'concurrency'],
+    [{ billingType: 'committed' }, 'Committed plan ID'],
+    [{ billingType: 'committed', committedPlanId: '9100', minWorkers: '0' }, 'at least one worker'],
+    [{ planId: '3' }, 'not a CPU or GPU'],
+    [{ frameworkVersionId: '999' }, 'no visible version']
+  ])('refuses %j', async (overrides, message) => {
+    await expect(build(overrides as Partial<TirEndpointCreateOptions>)).rejects.toThrow(
+      message
+    );
+  });
+});
+
+describe('endpoint create extras', () => {
+  it('builds a custom container body with command, args, port and env', async () => {
+    const prepared = await build({
+      args: '["--port","8080"]',
+      command: '["serve"]',
+      env: ['API_KEY=abc', 'HF_HOME=/custom'],
+      framework: 'custom',
+      frameworkVersionId: '90',
+      huggingFaceId: '',
+      image: 'ghcr.io/acme/x:1',
+      port: '9000'
+    });
+    const ced = prepared.body.custom_endpoint_details as {
+      container: { container_name: string; container_type: string };
+      http_ports: number[];
+      resource_details: { env_variables: unknown[] };
+    };
+    expect(ced.container).toEqual({
+      container_name: 'ghcr.io/acme/x:1',
+      container_type: 'public'
+    });
+    expect(ced.http_ports).toEqual([9000]);
+    expect(ced.resource_details.env_variables).toEqual([
+      { key: 'API_KEY', value: 'abc' },
+      { key: 'HF_HOME', value: '/custom' }
+    ]);
+    expect((prepared.body.detailed_info as { commands: string }).commands).toBe(
+      Buffer.from('["serve"]').toString('base64')
+    );
+  });
+
+  it('reads --env-file and adds a custom metric rule', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'e2ectl-env-'));
+    const file = join(dir, 'env');
+    await writeFile(file, '# comment\nTOKEN=xyz\n', 'utf8');
+
+    const prepared = await build({
+      customMetric: 'queue_depth',
+      envFile: file,
+      maxWorkers: '3',
+      metric: 'custom',
+      threshold: '4'
+    });
+    expect(prepared.body.auto_scale_policy).toMatchObject({
+      is_hold_queue: false,
+      rules: [
+        {
+          condition_type: 'limit',
+          custom_metric_name: 'queue_depth',
+          metric: 'custom',
+          value: 4
+        }
+      ]
+    });
+    expect(
+      (prepared.body.custom_endpoint_details as { resource_details: { env_variables: unknown[] } })
+        .resource_details.env_variables
+    ).toEqual([
+      { key: 'HF_HOME', value: '/mnt/models/.cache' },
+      { key: 'TOKEN', value: 'xyz' }
+    ]);
+  });
+
+  it('maps hourly and delete committed fallbacks', async () => {
+    const hourly = await build({
+      billingType: 'committed',
+      committedPlanId: '9100',
+      postCommitBehavior: 'hourly'
+    });
+    expect(hourly.body).toMatchObject({
+      committed_instance_policy: 'convert_to_hourly_billing',
+      next_sku_item_price_id: 9001
+    });
+    const renew = await build({
+      billingType: 'committed',
+      committedPlanId: '9100',
+      postCommitBehavior: 'auto-renew'
+    });
+    expect(renew.body.next_sku_item_price_id).toBe(9100);
+  });
+
+  it('uses nemo default commands and warns when the plan has no inventory', async () => {
+    const nonAvailable = {
+      GPU: [
+        {
+          gpu: '1',
+          gpu_card_type: 'H100',
+          is_inventory_available: false,
+          name: '1xH100',
+          plans: [{ currency: 'USD', sku_item_price_id: 9001, sku_type: 'hourly', unit_price: 2.4 }],
+          sku_id: 120
+        }
+      ]
+    };
+    const prepared = await build({}, runtime(FRAMEWORKS, nonAvailable));
+    expect(prepared.warnings.join(' ')).toContain('no free inventory');
+  });
+
+  it.each([
+    [{ framework: 'custom', frameworkVersionId: '90', huggingFaceId: '', image: 'i', port: '80' }, 'not allowed'],
+    [{ env: ['nope'] }, 'KEY=VALUE'],
+    [{ envFile: '/does/not/exist' }, 'Could not read'],
+    [{ command: '["x"]' }, 'only for the custom'],
+    [{ modelServeType: 'peft', modelId: '77' }, 'PEFT'],
+    [{ engineArg: ['nope=1'], maxWorkers: '3', metric: 'concurrency', threshold: '2' }, 'Unknown engine arg']
+  ])('refuses %j', async (overrides, message) => {
+    await expect(build(overrides as Partial<TirEndpointCreateOptions>)).rejects.toThrow(
+      message
+    );
+  });
+});
