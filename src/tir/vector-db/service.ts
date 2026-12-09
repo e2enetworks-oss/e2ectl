@@ -869,7 +869,7 @@ export class TirVectorDbService {
     const confirmed = await confirmUnlessForced(
       this.dependencies,
       force,
-      nodeQuestion(id, nodes, current)
+      nodeQuestion(id, nodes, currentNodes, current)
     );
     if (!confirmed) {
       return {
@@ -1508,13 +1508,18 @@ function readTestPollIntervalMs(): number | undefined {
 function nodeQuestion(
   id: number,
   nodes: number,
+  currentNodes: number | null,
   current: TirVectorDbDetailItem
 ): string {
   const price =
     current.plan?.unit_price === null || current.plan?.unit_price === undefined
       ? ''
-      : ` ${nodes} x ${current.plan.unit_price}/hr.`;
-  return `Adding ${nodes} node(s) to vector database ${id} starts billing for them now, and nodes cannot be removed later. New nodes start empty; existing data is not moved to them.${price} Continue?`;
+      : ` The new hourly total is ${nodes} x ${current.plan.unit_price}/hr.`;
+  const change =
+    currentNodes === null
+      ? `Growing vector database ${id} to ${nodes} node(s)`
+      : `Adding ${nodes - currentNodes} node(s) to vector database ${id} (${currentNodes} -> ${nodes})`;
+  return `${change} starts billing for them now, and nodes cannot be removed later. New nodes start empty; existing data is not moved to them.${price} Continue?`;
 }
 
 function diskWarning(currentDisk: number | null, newDisk: number): string {

@@ -225,6 +225,7 @@ export interface HarnessOptions {
 
 export interface Harness {
   client: FakeVectorDbClient;
+  confirm: Mock<(message: string) => Promise<boolean>>;
   run(args: string[]): Promise<{ stderr: string; stdout: string }>;
   stderr: MemoryWriter;
   stdout: MemoryWriter;
@@ -248,9 +249,12 @@ export async function createHarness(
   };
   const stdout = new MemoryWriter();
   const stderr = new MemoryWriter();
+  const confirm = vi.fn((_message: string) =>
+    Promise.resolve(options.confirm ?? true)
+  );
   const runtime: CliRuntime & { pollIntervalMs: number } = {
     ...createTestRuntime({
-      confirm: vi.fn(() => Promise.resolve(options.confirm ?? true)),
+      confirm,
       createTirPlanClient: () => plan,
       createTirVectorDbClient: () => client,
       isInteractive: options.interactive ?? true,
@@ -264,6 +268,7 @@ export async function createHarness(
 
   return {
     client,
+    confirm,
     stderr,
     stdout,
     async run(args: string[]) {

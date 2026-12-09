@@ -66,8 +66,9 @@ dashboard URL.
 
 ## Collections
 
-The create command makes one default collection. Add and manage further collections with the Qdrant
-client at the endpoint.
+The create command asks for one default collection, which is made just after the database starts
+running. If it is missing, create it with the Qdrant client at the endpoint; add and manage further
+collections the same way.
 
 ## Start and stop
 
