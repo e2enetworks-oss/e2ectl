@@ -65,6 +65,7 @@ const REFERENCE_ID_FLAGS = new Set([
   '--plan-id',
   '--project-id',
   '--registry-id',
+  '--request-id',
   '--reserved-ip-id',
   '--security-group-id',
   '--sfs-id',
