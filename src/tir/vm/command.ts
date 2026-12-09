@@ -4,6 +4,7 @@ import { addTirContextOptions } from '../../app/context-options.js';
 import type { CliRuntime } from '../../app/runtime.js';
 import { formatTirCommand } from '../api.js';
 import { tirNotebookStatusLabel } from '../notebook/index.js';
+import { buildTirVmSnapshotCommand } from '../vm-snapshot/index.js';
 import { renderTirVmResult } from './formatter.js';
 import {
   TirVmService,
@@ -312,6 +313,7 @@ export function buildTirVmCommand(runtime: CliRuntime): Command {
     buildStorageCommand(service, write, 'pfs', 'PFS (Delhi only)')
   );
   command.addCommand(buildAlertCommand(service, write));
+  command.addCommand(buildTirVmSnapshotCommand(runtime));
 
   command.action(() => {
     command.outputHelp();

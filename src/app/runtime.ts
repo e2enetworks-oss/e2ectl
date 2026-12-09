@@ -131,6 +131,10 @@ import {
   TirAutoscaleGroupApiClient,
   type TirAutoscaleGroupClient
 } from '../tir/autoscale-group/index.js';
+import {
+  TirVmSnapshotApiClient,
+  type TirVmSnapshotClient
+} from '../tir/vm-snapshot/index.js';
 
 export interface OutputWriter {
   write(chunk: string): void;
@@ -214,6 +218,9 @@ export interface CliRuntime {
   createTirAutoscaleGroupClient(
     credentials: ResolvedTirCredentials
   ): TirAutoscaleGroupClient;
+  createTirVmSnapshotClient(
+    credentials: ResolvedTirCredentials
+  ): TirVmSnapshotClient;
   credentialValidator: CredentialValidator;
   isInteractive: boolean;
   prompt(message: string): Promise<string>;
@@ -380,6 +387,10 @@ export function createRuntime(): CliRuntime {
       ),
     createTirAutoscaleGroupClient: (credentials) =>
       new TirAutoscaleGroupApiClient(
+        createTirTransport(credentials, tirApiClientOptions)
+      ),
+    createTirVmSnapshotClient: (credentials) =>
+      new TirVmSnapshotApiClient(
         createTirTransport(credentials, tirApiClientOptions)
       ),
     credentialValidator: new ApiCredentialValidator((credentials) =>

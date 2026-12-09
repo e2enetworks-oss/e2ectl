@@ -64,6 +64,7 @@ export function createTestRuntime(
     createTirIntegrationClient: unexpectedClient('TirIntegration'),
     createTirEndpointClient: unexpectedClient('TirEndpoint'),
     createTirAutoscaleGroupClient: unexpectedClient('TirAutoscaleGroup'),
+    createTirVmSnapshotClient: unexpectedClient('TirVmSnapshot'),
     credentialValidator: { validate: vi.fn() },
     isInteractive: false,
     prompt: vi.fn(() => Promise.resolve('')),
