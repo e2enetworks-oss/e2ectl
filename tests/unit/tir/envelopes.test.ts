@@ -36,9 +36,10 @@ const BATCH2_COMMANDS = [
 ] as const;
 
 // A product folder normally names a top-level `tir` command. vm-snapshot is
-// nested: the folder is `vm-snapshot` but the command is `tir vm snapshot`.
+// mounted under `tir vm`, so its actions name the path below vm, as other
+// sub-nouns do: `snapshot-list` is `tir vm snapshot list`.
 const PRODUCT_COMMAND_PATHS: Record<string, string[]> = {
-  'vm-snapshot': ['vm', 'snapshot']
+  'vm-snapshot': ['vm']
 };
 
 interface ActionLiteral {
@@ -290,7 +291,7 @@ describe('tir JSON envelopes', () => {
   });
 
   it('maps a nested product folder to its command path', () => {
-    expect(commandPathFor('vm-snapshot')).toEqual(['vm', 'snapshot']);
+    expect(commandPathFor('vm-snapshot')).toEqual(['vm']);
     expect(commandPathFor('alert')).toEqual(['alert']);
   });
 
