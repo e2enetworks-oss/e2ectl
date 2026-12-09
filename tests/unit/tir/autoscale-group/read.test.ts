@@ -419,7 +419,7 @@ describe('tir autoscale-group reads', () => {
               },
               created_at: '2026-12-08T09:00:00Z',
               firing_since: null,
-              grafana_rule_uid: 'internal',
+              rule_uid: 'internal',
               group_name: 'web-pool',
               id: 77,
               is_firing: false
@@ -466,7 +466,7 @@ describe('tir autoscale-group reads', () => {
       action: 'alert-list',
       items: [{ alert: { id: 61, name: 'cpu-high' }, id: 77, is_firing: false }]
     });
-    expect(JSON.stringify(alerts)).not.toMatch(/grafana|someone@|group_name/);
+    expect(JSON.stringify(alerts)).not.toMatch(/rule_uid|someone@|group_name/);
   });
 
   it('finds the load balancers by the pool name', async () => {
