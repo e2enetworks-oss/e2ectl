@@ -323,6 +323,27 @@ describe('endpoint service flows', () => {
     ).rejects.toMatchObject({ code: 'USAGE' });
   });
 
+  it('sends async queues as route objects and reads them back', async () => {
+    let body: Record<string, unknown> | undefined;
+    const routes = [{ route_name: 'QUEUE_1', route_value: 'v1/completions' }];
+    const service = await makeService(
+      client({
+        endpointAction: (_id, request) => {
+          body = request;
+          return Promise.resolve({});
+        },
+        getAsyncConfig: () =>
+          Promise.resolve({ async_enabled: false, async_target_routes: routes })
+      })
+    );
+    const update = await service.asyncUpdate('5512', {
+      enabled: 'false',
+      queue: ['QUEUE_1:v1/completions']
+    });
+    expect(body?.async_target_routes).toEqual(routes);
+    expect(update.item.queues).toEqual(['QUEUE_1:v1/completions']);
+  });
+
   it('deletes after confirmation and skips when cancelled', async () => {
     let deleted = 0;
     const service = await makeService(

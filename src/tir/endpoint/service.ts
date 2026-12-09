@@ -1693,7 +1693,10 @@ function toReplica(row: Record<string, unknown>): {
 
 function toAsyncConfig(row: Record<string, unknown>): TirEndpointAsyncConfig {
   const routes = Array.isArray(row.async_target_routes)
-    ? (row.async_target_routes as unknown[]).map((route) => String(route))
+    ? (row.async_target_routes as Record<string, unknown>[]).map(
+        (route) =>
+          `${stringField(route.route_name)}:${stringField(route.route_value)}`
+      )
     : [];
   return {
     concurrent_workers: numberOr(row.async_concurrent_workers) ?? null,
@@ -2005,14 +2008,18 @@ function assertMetricsAvailable(id: number, raw: TirEndpointApiItem): void {
   }
 }
 
-function parseQueue(value: string): string {
-  if (!/^[^:]+:.+$/.test(value)) {
+function parseQueue(value: string): {
+  route_name: string;
+  route_value: string;
+} {
+  const match = /^([^:]+):(.+)$/.exec(value);
+  if (match === null) {
     throw usage(
       `--queue ${value} is not NAME:ROUTE.`,
       'Pass a queue name and route, such as QUEUE_1:/infer.'
     );
   }
-  return value;
+  return { route_name: match[1]!, route_value: match[2]! };
 }
 
 function readBoolean(value: string): boolean {
