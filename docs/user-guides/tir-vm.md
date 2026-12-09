@@ -46,6 +46,10 @@ e2ectl tir vm create --name web-1 --image-version-id 98 --plan-id <plan-id> \
 
 - `--disk` is the disk size in GB, 30 to 2000. The plan includes 30 GB (CPU and MIG plans) or
   200 GB (whole-GPU plans), which is also the default; only the rest is billed.
+- `--snapshot-id` launches the VM from a ready snapshot instead: its disk is cloned from the
+  snapshot, also one whose VM was deleted. The image version comes from the snapshot, so
+  `--image-version-id` can be left out, and the disk is at least the snapshot's size. See
+  [TIR VM snapshots](./tir-vm-snapshots.md).
 - `--vpc-id` joins a TIR VPC at boot. Without it the VM joins the project's private network.
 - `--dataset-id` attaches a Block disk dataset at boot. Attach object storage after the VM is
   running with `vm dataset attach`; see below.
@@ -204,7 +208,8 @@ e2ectl tir vm delete <id> --wait
 ```
 
 Delete removes the VM and its disk. It asks first, and the disk cannot be recovered. Billing
-closes when the delete starts. `--wait` returns when the VM is gone. To keep the public
+closes when the delete starts. The VM's snapshots are kept and still billed; delete them with
+`e2ectl tir vm snapshot delete <snapshot-id>`. `--wait` returns when the VM is gone. To keep the public
 address, add `--reserve-public-ip`. If the VM is already being deleted, the command notes that
 on stderr and exits 0. If `--wait` runs out, the VM is still being deleted; billing stopped
 when the delete began. Check `e2ectl tir vm get <id>`.
@@ -269,3 +274,4 @@ command that needs confirmation exits 2 and asks for `--force`.
 - [TIR access](./tir-access.md): SSH keys, security groups, reserved IPs, startup scripts
 - [TIR storage](./tir-storage.md): datasets, SFS and PFS
 - [TIR alerts](./tir-alerts.md)
+- [TIR VM snapshots](./tir-vm-snapshots.md)
