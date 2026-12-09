@@ -24,20 +24,6 @@ For prerelease builds:
 npm install -g @e2enetworks-oss/e2ectl@next
 ```
 
-## Upgrading from 0.8.0
-
-The TIR container product is now `tir container`; the old `tir instance` spelling prints a hint
-naming the new command and exits 2. There is no alias. The renamed surfaces are:
-
-- command: `tir instance ...` → `tir container ...`.
-- JSON key: `instance_id` → `container_id` in every result envelope.
-- error codes: every `TIR_INSTANCE_*` → `TIR_CONTAINER_*`, and `TIR_IS_INSTANCE` →
-  `TIR_IS_CONTAINER`.
-- flag: `tir reserved-ip reserve --instance-id` → `--container-id`.
-- alert, SSH-key and security-group JSON `type`/`resource_type` value `instance` → `container`;
-  `tir alert create|list --resource-type instance` → `--resource-type container`.
-- docs: the TIR instances guide is now [TIR containers](./docs/user-guides/tir-containers.md).
-
 ## Quickstart
 
 1. Create an API key and token in TIR under Platform Services > Personal Access Tokens, or in
