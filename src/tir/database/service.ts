@@ -2423,10 +2423,11 @@ export function explainCreateError(error: unknown): unknown {
       suggestion: 'Add credit in the console.'
     });
   }
+  // Besides the sentence, the API sends an upper-case code such as
+  // "CONFIG_SAVE_FAILED: ..." for a step of the create that failed.
   if (
     text.includes('creation failed') ||
-    text.includes('config_save_failed') ||
-    text.includes('groot_create_failed')
+    /\b[a-z]+(?:_[a-z]+)*_(?:create|save)_failed\b/u.test(text)
   ) {
     return new CliError(
       'The database could not be created; nothing was kept.',

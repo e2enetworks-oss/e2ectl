@@ -209,7 +209,8 @@ describe('tir database error explanations', () => {
         'TIR_INSUFFICIENT_CREDIT'
       ],
       ['Managed Database creation failed', 412, 'TIR_DATABASE_CREATE_FAILED'],
-      ['CONFIG_SAVE_FAILED: boom', 412, 'TIR_DATABASE_CREATE_FAILED']
+      ['CONFIG_SAVE_FAILED: boom', 412, 'TIR_DATABASE_CREATE_FAILED'],
+      ['SERVICE_CREATE_FAILED [500]: boom', 412, 'TIR_DATABASE_CREATE_FAILED']
     ];
     for (const [message, status, code] of cases) {
       expect(codeOf(explainCreateError(failed(message, status)))).toBe(code);
