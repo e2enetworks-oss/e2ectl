@@ -73,7 +73,7 @@ export function buildFullReplaceBody(
     ...(numberOrUndefined(raw.committed_replicas) === undefined
       ? {}
       : { committed_replicas: numberOrUndefined(raw.committed_replicas) }),
-    custom_endpoint_details: withEnv(ced, override.env),
+    custom_endpoint_details: withEncodedProbes(withEnv(ced, override.env)),
     dataset_id: numberOrUndefined(dataset?.id) ?? null,
     dataset_path: stringOr(raw.dataset_path) ?? '',
     detailed_info: {
@@ -123,11 +123,11 @@ export function buildContainerConfigBody(
   const detailed = obj(raw.detailed_info) ?? {};
   const containerOut =
     override.image === undefined
-      ? { ...container, advance_config: advance }
+      ? { ...container, advance_config: encodeProbes(advance) }
       : {
           ...container,
           container_name: override.image,
-          advance_config: advance
+          advance_config: encodeProbes(advance)
         };
   const body: Record<string, unknown> = {
     args:
@@ -250,6 +250,39 @@ function withEnv(
       : { service_port: Boolean(ced.service_port) }),
     grpc_enabled: ced.grpc_enabled ?? false
   };
+}
+
+// The record holds probe commands as a decoded list, but every write decodes
+// them from base64 again, so a list must be re-encoded before it is sent.
+function encodeProbes(
+  advance: Record<string, unknown>
+): Record<string, unknown> {
+  const out = { ...advance };
+  for (const key of ['readiness_probe', 'liveness_probe']) {
+    const probe = obj(advance[key]);
+    if (Array.isArray(probe?.commands) && probe.commands.length > 0) {
+      out[key] = {
+        ...probe,
+        commands: Buffer.from(
+          JSON.stringify(probe.commands.map(String))
+        ).toString('base64')
+      };
+    }
+  }
+  return out;
+}
+
+function withEncodedProbes(
+  ced: Record<string, unknown>
+): Record<string, unknown> {
+  const container = obj(ced.container);
+  const advance = obj(container?.advance_config);
+  return container === undefined || advance === undefined
+    ? ced
+    : {
+        ...ced,
+        container: { ...container, advance_config: encodeProbes(advance) }
+      };
 }
 
 function encodeList(text: string): string {

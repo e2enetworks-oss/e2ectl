@@ -124,6 +124,42 @@ describe('endpoint update mapping', () => {
     expect(mergedEnv([], undefined)).toBeUndefined();
   });
 
+  it('re-encodes exec probe commands the record holds as a list', () => {
+    const encoded = Buffer.from('["cat","/tmp/ready"]').toString('base64');
+    const raw: TirEndpointApiItem = {
+      ...RAW,
+      custom_endpoint_details: {
+        ...RAW.custom_endpoint_details,
+        container: {
+          advance_config: {
+            is_liveness_probe_enabled: false,
+            is_readiness_probe_enabled: true,
+            liveness_probe: {},
+            readiness_probe: {
+              commands: ['cat', '/tmp/ready'],
+              protocol: 'exec'
+            }
+          },
+          container_name: 'img:1'
+        }
+      }
+    };
+    const full = buildFullReplaceBody(raw, 'patch', {}, false);
+    const fullCed = full.custom_endpoint_details as {
+      container: { advance_config: Record<string, unknown> };
+    };
+    expect(fullCed.container.advance_config).toMatchObject({
+      liveness_probe: {},
+      readiness_probe: { commands: encoded, protocol: 'exec' }
+    });
+    const container = buildContainerConfigBody(raw, {}).container as {
+      advance_config: Record<string, unknown>;
+    };
+    expect(container.advance_config).toMatchObject({
+      readiness_probe: { commands: encoded, protocol: 'exec' }
+    });
+  });
+
   it('builds the full update_container_config block from the raw record', () => {
     const body = buildContainerConfigBody(RAW, {
       env: [{ key: 'API_TOKEN', value: 'new' }]
