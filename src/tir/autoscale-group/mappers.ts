@@ -36,12 +36,14 @@ import type {
 const BYTES_PER_MB = 1_000_000;
 
 // Words the API sometimes uses for parts of the platform customers never
-// see. A sentence carrying one is replaced whole, never edited in place.
+// see, and code identifiers (snake_case fields, CamelCase class names). A
+// sentence carrying one is replaced whole, never edited in place.
 const INTERNAL_NAME =
-  /\b(?:vm ?pools?|scaledobjects?|kubevirt|groot|clusters?|kubernetes|k8s|keda|hpa|prometheus|temporal|workflows?|replica_tracking|tracking rows?|sku_item_price_id|backup_snapshot_id|min_replicas|max_replicas|desired_replicas|scale_mode|policy_type|autoscale_group_service|autoscalegroupservice|namespaces?|vmpool_name)\b/i;
+  /\b(?:vm ?pools?|kubevirt|kubernetes|k8s|keda|hpa|prometheus|temporal|workflows?|clusters?|namespaces?|tracking rows?)\b|\b[a-z0-9]+(?:_[a-z0-9]+)+\b/i;
+const CAMEL_CASE = /\b[A-Z][a-z0-9]+(?:[A-Z][a-z0-9]+)+\b/;
 
 export function hasInternalName(text: string): boolean {
-  return INTERNAL_NAME.test(text);
+  return INTERNAL_NAME.test(text) || CAMEL_CASE.test(text);
 }
 
 // The API's sentence when it is safe to show, else the fallback.

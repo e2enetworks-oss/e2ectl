@@ -82,12 +82,12 @@ describe('tir autoscale-group errors and mapping', () => {
 
   it('replaces a sentence naming an internal part, and its details', () => {
     const mapped = explainError(
-      apiError(400, 'Groot rejected the VMPool patch'),
+      apiError(400, 'PoolManager rejected the VMPool patch'),
       { id: 501 }
     ) as AppError;
 
     expect(mapped.message).toBe('TIR refused the request.');
-    expect(mapped.details.join(' ')).not.toMatch(/VMPool|Groot/);
+    expect(mapped.details.join(' ')).not.toMatch(/VMPool|PoolManager/);
 
     const missing = explainError(
       apiError(404, 'Notebook namespace gone')
@@ -141,7 +141,7 @@ describe('tir autoscale-group errors and mapping', () => {
           }
         ],
         stage: 'failed',
-        stage_message: 'Groot 500',
+        stage_message: 'PoolManager 500',
         status: 'Failed'
       })
     );
@@ -158,7 +158,9 @@ describe('tir autoscale-group errors and mapping', () => {
         { message: null, status: 'pending' }
       ]
     });
-    expect(JSON.stringify(item)).not.toMatch(/KubeVirt|Groot|VMPool create/);
+    expect(JSON.stringify(item)).not.toMatch(
+      /KubeVirt|PoolManager|VMPool create/
+    );
   });
 
   it('turns samples into UTC points and skips a bad sample', () => {

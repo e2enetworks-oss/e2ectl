@@ -552,7 +552,7 @@ describe('tir autoscale-group create', () => {
           Promise.resolve(
             group({
               failure_kind: 'credit',
-              failure_reason: 'GrootError: VMPool web-pool-7f3a9c rejected',
+              failure_reason: 'ManagerError: VMPool web-pool-7f3a9c rejected',
               status: 'Failed'
             })
           )
