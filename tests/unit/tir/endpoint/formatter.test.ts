@@ -38,6 +38,20 @@ function render(result: unknown, json = false): string {
 }
 
 describe('endpoint formatter', () => {
+  it('prints total GPUs across workers, none while stopped', () => {
+    const two = { ...ITEM, replicas: { committed: 0, desired: 2, running: 2 } };
+    const rows = render({
+      action: 'list',
+      items: [
+        { ...two, plan: { ...ITEM.plan, gpu_count: 4 } },
+        { ...two, id: 5513, status: 'stopped' }
+      ]
+    });
+    expect(rows).toContain('Total GPUs');
+    expect(rows).toMatch(/5512.*│ 8 /);
+    expect(rows).toMatch(/5513.*│ 0 /);
+  });
+
   it('renders every list and detail shape', () => {
     expect(render({ action: 'list', items: [] })).toContain(
       'No model endpoints'

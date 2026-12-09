@@ -93,7 +93,7 @@ function formatList(items: TirEndpointItem[]): string {
       'Name',
       'Framework',
       'Plan',
-      'GPUs',
+      'Total GPUs',
       'Updated',
       'Status',
       'Async'
@@ -105,13 +105,24 @@ function formatList(items: TirEndpointItem[]): string {
       item.name,
       item.framework ?? '',
       formatPlan(item),
-      item.plan.gpu_count === null ? '' : String(item.plan.gpu_count),
+      totalGpus(item),
       item.updated_at ?? '',
       `${item.status ?? ''} (${item.replicas.running}/${item.replicas.desired})`,
       item.async_enabled ? 'yes' : ''
     ]);
   }
   return table.toString();
+}
+
+// GPUs per worker times workers, and none while stopped or idle (the
+// console's Total GPUs).
+function totalGpus(item: TirEndpointItem): string {
+  if (item.plan.gpu_count === null) {
+    return '';
+  }
+  return item.status === 'stopped' || item.status === 'idle'
+    ? '0'
+    : String(item.plan.gpu_count * item.replicas.desired);
 }
 
 // eslint-disable-next-line eslint/complexity
