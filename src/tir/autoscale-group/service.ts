@@ -504,7 +504,7 @@ export class TirAutoscaleGroupService {
     try {
       resized = await group.client.resizeGroup(id, nodes);
     } catch (error: unknown) {
-      throw withDoneIds(explainError(error, { id }), [id]);
+      throw uncertainWrite(explainError(error, { id }), id);
     }
     const warnings = [
       `This holds ${nodes} VMs for a few minutes, then the group scales on its own again. To keep ${nodes}, run \`${formatTirCommand(`${PRODUCT} update ${id} --min-replicas ${nodes}`)}\`.`
@@ -1198,7 +1198,7 @@ export class TirAutoscaleGroupService {
     try {
       written = await write();
     } catch (error: unknown) {
-      throw withDoneIds(explainError(error, { id: group.id }), [group.id]);
+      throw uncertainWrite(explainError(error, { id: group.id }), group.id);
     }
     const item =
       timeoutMs === undefined
@@ -1800,6 +1800,13 @@ function securityGroupIds(values: string[]): number[] {
     );
   }
   return ids;
+}
+
+// A write that may have run names the group it was for; a refusal does not.
+function uncertainWrite(error: unknown, id: number): unknown {
+  return error instanceof AppError && error.code === 'TIR_WRITE_UNCERTAIN'
+    ? withDoneIds(error, [id])
+    : error;
 }
 
 function sshError(error: unknown, id: number): unknown {

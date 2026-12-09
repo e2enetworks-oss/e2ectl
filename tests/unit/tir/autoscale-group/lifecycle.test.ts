@@ -216,6 +216,26 @@ describe('tir autoscale-group lifecycle', () => {
     expect(harness.client.resizeGroup).not.toHaveBeenCalled();
   });
 
+  it('gives a refused write no done ids', async () => {
+    const harness = await createHarness({
+      client: {
+        stopGroup: vi.fn(() =>
+          Promise.reject(
+            apiError(
+              400,
+              'Only Running groups can be stopped. Current status: Stopping.'
+            )
+          )
+        )
+      }
+    });
+
+    const error = await failureOf(harness.run(['stop', '501']));
+
+    expect(error.code).toBe('TIR_AUTOSCALE_GROUP_STATE');
+    expect(error.doneIds).toBeUndefined();
+  });
+
   it('reports a failed resize as uncertain with the group id', async () => {
     const harness = await createHarness({
       client: {
