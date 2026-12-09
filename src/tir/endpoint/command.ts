@@ -431,7 +431,10 @@ export function buildTirEndpointCommand(runtime: CliRuntime): Command {
         .description(
           'Rename, change env vars, or change the custom container. A running endpoint asks because it restarts.'
         )
-        .option('--name <name>', 'New name.')
+        .option(
+          '--name <name>',
+          'New name; on a custom endpoint, not with container or env changes.'
+        )
         .option('--image <ref>', 'New image; custom only.')
         .option('--command <cmd>', 'New command; custom only.')
         .option('--args <text>', 'New args; custom only.')

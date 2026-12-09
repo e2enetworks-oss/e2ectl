@@ -567,6 +567,14 @@ describe('endpoint service extras', () => {
       commands: Buffer.from('[]').toString('base64')
     });
 
+    await expect(
+      service.update('5512', {
+        env: ['A=c'],
+        name: 'renamed',
+        waitTimeout: '1m'
+      })
+    ).rejects.toMatchObject({ code: 'USAGE' });
+
     const same = await makeService(
       client({
         getEndpoint: () => Promise.resolve({ ...RAW, status: 'Stopped' })

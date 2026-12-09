@@ -336,6 +336,14 @@ export class TirEndpointService {
       };
     }
 
+    // The container-config write has no name field, so a rename would be
+    // dropped silently.
+    if (customContainerChange && options.name !== undefined) {
+      throw usage(
+        '--name cannot be combined with --image, --command, --args or --env on a custom endpoint.',
+        'Rename it in a separate update.'
+      );
+    }
     assertNoForbiddenUpdate(read.raw, options);
     if (options.name !== undefined && options.name !== read.raw.name) {
       await this.assertNameFree(read.client, options.name, id);
