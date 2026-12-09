@@ -113,7 +113,7 @@ export class TirVmSnapshotService {
           (types === undefined || types.includes(item.snapshot_type ?? ''))
       );
     return {
-      action: 'list',
+      action: 'snapshot-list',
       items,
       ...(vmId === undefined ? {} : { vm_id: vmId })
     };
@@ -152,12 +152,12 @@ export class TirVmSnapshotService {
 
     const item = toSnapshotItem(raw);
     if (timeoutMs === undefined) {
-      return { action: 'create', items: [item], waited: false };
+      return { action: 'snapshot-create', items: [item], waited: false };
     }
     const ready = await afterWrite(item.id, () =>
       this.waitForSnapshot(context.client, vmId, item.id, timeoutMs)
     );
-    return { action: 'create', items: [ready], waited: true };
+    return { action: 'snapshot-create', items: [ready], waited: true };
   }
 
   async update(
@@ -180,7 +180,7 @@ export class TirVmSnapshotService {
       );
     }
     const result = {
-      action: 'update' as const,
+      action: 'snapshot-update' as const,
       snapshot_id: id,
       waited: false
     };
@@ -216,7 +216,7 @@ export class TirVmSnapshotService {
       'Continue?'
     ].join(' ');
     const result = {
-      action: 'delete' as const,
+      action: 'snapshot-delete' as const,
       snapshot_id: id,
       waited: false,
       ...(warnings.length === 0 ? {} : { warnings })
@@ -292,7 +292,7 @@ export class TirVmSnapshotService {
       'Continue?'
     ].join(' ');
     const result = {
-      action: 'restore' as const,
+      action: 'snapshot-restore' as const,
       item: null,
       snapshot_id: id,
       vm_id: vmId,
@@ -332,7 +332,7 @@ export class TirVmSnapshotService {
     const context = await this.context(options);
     await this.readVm(context.credentials, vmId, {});
     return {
-      action: 'schedule-get',
+      action: 'snapshot-schedule-get',
       item: await readSchedule(context.client, vmId),
       vm_id: vmId
     };
@@ -354,7 +354,7 @@ export class TirVmSnapshotService {
       item: TirVmSnapshotScheduleItem,
       cancelled = false
     ): TirVmSnapshotScheduleUpdateCommandResult => ({
-      action: 'schedule-update',
+      action: 'snapshot-schedule-update',
       cancelled,
       changed,
       item,

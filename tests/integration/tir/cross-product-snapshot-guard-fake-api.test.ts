@@ -117,7 +117,7 @@ describe('snapshot delete guard across products', () => {
       ]);
       expect(json.exitCode).toBe(0);
       expect(JSON.parse(json.stdout)).toEqual({
-        action: 'delete',
+        action: 'snapshot-delete',
         cancelled: false,
         message: 'Snapshot deleted',
         snapshot_id: 9001,

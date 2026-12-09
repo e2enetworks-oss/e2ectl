@@ -27,26 +27,26 @@ export function renderTirVmSnapshotResult(
     return `${stableStringify(result as unknown as JsonValue)}\n`;
   }
   switch (result.action) {
-    case 'list':
+    case 'snapshot-list':
       return renderList(result);
-    case 'create':
+    case 'snapshot-create':
       return renderCreate(result.items[0], result.waited);
-    case 'update':
+    case 'snapshot-update':
       return result.changed
         ? `Renamed snapshot ${result.snapshot_id} to ${result.item.name}.\n`
         : `Snapshot ${result.snapshot_id} is already named ${result.item.name}; nothing changed.\n`;
-    case 'delete':
+    case 'snapshot-delete':
       if (result.cancelled) {
         return 'Deletion cancelled.\n';
       }
       return /no longer exists/i.test(result.message ?? '')
         ? `Deleted snapshot ${result.snapshot_id} (its VM no longer exists).\n`
         : `Deleted snapshot ${result.snapshot_id}.\n`;
-    case 'restore':
+    case 'snapshot-restore':
       return renderRestore(result);
-    case 'schedule-get':
+    case 'snapshot-schedule-get':
       return renderSchedule(result.item);
-    case 'schedule-update':
+    case 'snapshot-schedule-update':
       return renderScheduleUpdate(result);
   }
 }

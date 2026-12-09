@@ -15,7 +15,7 @@ describe('tir vm snapshot list', () => {
 
     expect(harness.client.listProjectSnapshots).toHaveBeenCalledTimes(1);
     expect(document).toEqual({
-      action: 'list',
+      action: 'snapshot-list',
       items: [
         {
           consistency: 'filesystem',
@@ -215,7 +215,7 @@ describe('tir vm snapshot create', () => {
       snapshot_name: 'pre-upgrade'
     });
     expect(document).toMatchObject({
-      action: 'create',
+      action: 'snapshot-create',
       items: [{ id: 9001, status: 'pending', stored_bytes: null }],
       waited: false
     });
@@ -401,7 +401,7 @@ describe('tir vm snapshot create', () => {
     const document = await harness.run(['create', '4102', '--wait']);
 
     expect(document).toMatchObject({
-      action: 'create',
+      action: 'snapshot-create',
       items: [{ id: 9001, status: 'ready' }],
       waited: true
     });

@@ -290,7 +290,7 @@ describe('tir vm snapshot against a fake TIR API', () => {
       ]);
       expect(created.exitCode).toBe(0);
       expect(json(created.stdout)).toMatchObject({
-        action: 'create',
+        action: 'snapshot-create',
         items: [{ id: 9001, status: 'ready' }],
         waited: true
       });
@@ -306,7 +306,7 @@ describe('tir vm snapshot against a fake TIR API', () => {
         '4102'
       ]);
       expect(json(listed.stdout)).toMatchObject({
-        action: 'list',
+        action: 'snapshot-list',
         items: [{ id: 9001 }],
         vm_id: 4102
       });
@@ -324,7 +324,7 @@ describe('tir vm snapshot against a fake TIR API', () => {
       ]);
       expect(restore.exitCode).toBe(0);
       expect(json(restore.stdout)).toMatchObject({
-        action: 'restore',
+        action: 'snapshot-restore',
         item: { restore_id: 7001, status: 'restored' },
         restore_id: 7001,
         waited: true
@@ -380,7 +380,7 @@ describe('tir vm snapshot against a fake TIR API', () => {
         '--force'
       ]);
       expect(json(deleted.stdout)).toEqual({
-        action: 'delete',
+        action: 'snapshot-delete',
         cancelled: false,
         message: 'Snapshot deleted',
         snapshot_id: 9001,

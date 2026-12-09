@@ -77,7 +77,7 @@ describe('tir vm snapshot restore', () => {
     const harness = await createHarness();
 
     expect(await harness.run(['restore', '9001', '--force'])).toEqual({
-      action: 'restore',
+      action: 'snapshot-restore',
       cancelled: false,
       item: null,
       restore_id: 7001,
@@ -249,7 +249,7 @@ describe('tir vm snapshot restore', () => {
     ]);
 
     expect(document).toEqual({
-      action: 'restore',
+      action: 'snapshot-restore',
       cancelled: false,
       item: {
         error: null,
@@ -368,7 +368,7 @@ describe('tir vm snapshot schedule get', () => {
     const harness = await createHarness();
 
     expect(await harness.run(['schedule', 'get', '4102'])).toEqual({
-      action: 'schedule-get',
+      action: 'snapshot-schedule-get',
       item: {
         cron: '0 */6 * * *',
         enabled: false,
@@ -468,7 +468,7 @@ describe('tir vm snapshot schedule update', () => {
       snapshot_schedule_cron: '0 3 * * *'
     });
     expect(document).toMatchObject({
-      action: 'schedule-update',
+      action: 'snapshot-schedule-update',
       cancelled: false,
       changed: true,
       item: {

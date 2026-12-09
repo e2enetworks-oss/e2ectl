@@ -254,20 +254,20 @@ export type TirVmSnapshotRuntime = Pick<
 // Results. Actions are the command path below `tir vm snapshot`.
 
 export interface TirVmSnapshotListCommandResult {
-  action: 'list';
+  action: 'snapshot-list';
   items: TirVmSnapshotItem[];
   // The VM given with --vm-id.
   vm_id?: number;
 }
 
 export interface TirVmSnapshotCreateCommandResult {
-  action: 'create';
+  action: 'snapshot-create';
   items: TirVmSnapshotItem[];
   waited: boolean;
 }
 
 export interface TirVmSnapshotUpdateCommandResult {
-  action: 'update';
+  action: 'snapshot-update';
   changed: boolean;
   item: TirVmSnapshotItem;
   snapshot_id: number;
@@ -275,7 +275,7 @@ export interface TirVmSnapshotUpdateCommandResult {
 }
 
 export interface TirVmSnapshotDeleteCommandResult {
-  action: 'delete';
+  action: 'snapshot-delete';
   cancelled: boolean;
   // The API's own words, such as "Snapshot deleted"; null when cancelled.
   message: string | null;
@@ -285,7 +285,7 @@ export interface TirVmSnapshotDeleteCommandResult {
 }
 
 export interface TirVmSnapshotRestoreCommandResult {
-  action: 'restore';
+  action: 'snapshot-restore';
   cancelled: boolean;
   // The final restore read with --wait, else null: nothing is read.
   item: TirVmSnapshotRestoreItem | null;
@@ -296,13 +296,13 @@ export interface TirVmSnapshotRestoreCommandResult {
 }
 
 export interface TirVmSnapshotScheduleGetCommandResult {
-  action: 'schedule-get';
+  action: 'snapshot-schedule-get';
   item: TirVmSnapshotScheduleItem;
   vm_id: number;
 }
 
 export interface TirVmSnapshotScheduleUpdateCommandResult {
-  action: 'schedule-update';
+  action: 'snapshot-schedule-update';
   cancelled: boolean;
   changed: boolean;
   item: TirVmSnapshotScheduleItem;

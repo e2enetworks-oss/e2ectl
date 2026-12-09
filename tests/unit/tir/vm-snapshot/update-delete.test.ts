@@ -24,7 +24,7 @@ describe('tir vm snapshot update', () => {
       'before-db'
     );
     expect(document).toMatchObject({
-      action: 'update',
+      action: 'snapshot-update',
       changed: true,
       item: { id: 9001, name: 'before-db' },
       snapshot_id: 9001,
@@ -151,7 +151,7 @@ describe('tir vm snapshot delete', () => {
     });
 
     expect(await harness.run(['delete', '9001', '--force'])).toEqual({
-      action: 'delete',
+      action: 'snapshot-delete',
       cancelled: false,
       message: 'Snapshot record deleted (source VM no longer exists)',
       snapshot_id: 9001,
