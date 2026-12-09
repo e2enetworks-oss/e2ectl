@@ -625,6 +625,47 @@ describe('endpoint service extras', () => {
     ).rejects.toThrow('boom');
   });
 
+  it('keeps the done ids when a later detach fails', async () => {
+    const failOnSecond = (): (() => Promise<void>) => {
+      let calls = 0;
+      return () => {
+        calls += 1;
+        return calls === 1
+          ? Promise.resolve()
+          : Promise.reject(
+              new AppError('Bad request.', {
+                code: 'API_REQUEST_FAILED',
+                exitCode: 1
+              })
+            );
+      };
+    };
+    const service = await makeService(
+      client({
+        detachAlert: failOnSecond(),
+        detachSecurityGroup: failOnSecond(),
+        listAlertAttachments: () =>
+          Promise.resolve([
+            { alert_id: 42, id: 7 },
+            { alert_id: 43, id: 8 }
+          ])
+      })
+    );
+    await expect(
+      service.alertDetach('5512', { alertId: ['42', '43'], force: true })
+    ).rejects.toMatchObject({
+      code: 'API_REQUEST_FAILED',
+      doneIds: [42],
+      message: 'Alert 43 could not be detached from model endpoint 5512.'
+    });
+    await expect(
+      service.securityGroupDetach('5512', {
+        force: true,
+        securityGroupId: ['3', '4']
+      })
+    ).rejects.toMatchObject({ code: 'API_REQUEST_FAILED', doneIds: [3] });
+  });
+
   it('validates the async dataset and maps a missing endpoint', async () => {
     const missing = client({
       getEndpoint: () =>

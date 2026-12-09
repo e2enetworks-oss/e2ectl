@@ -1040,7 +1040,11 @@ export class TirEndpointService {
           }
         );
       }
-      await read.client.detachAlert(id, attachment.attachment_id);
+      try {
+        await read.client.detachAlert(id, attachment.attachment_id);
+      } catch (error: unknown) {
+        throw attachFailure('alert-detach', id, ids, done, error);
+      }
       done.push(alertId);
     }
     return {
@@ -1108,7 +1112,11 @@ export class TirEndpointService {
     }
     const done: number[] = [];
     for (const groupId of ids) {
-      await read.client.detachSecurityGroup(id, groupId);
+      try {
+        await read.client.detachSecurityGroup(id, groupId);
+      } catch (error: unknown) {
+        throw attachFailure('security-group-detach', id, ids, done, error);
+      }
       done.push(groupId);
     }
     return {
@@ -2162,7 +2170,11 @@ function explainDeleteError(error: unknown, id: number): unknown {
 }
 
 function attachFailure(
-  action: 'alert-attach' | 'security-group-attach',
+  action:
+    | 'alert-attach'
+    | 'alert-detach'
+    | 'security-group-attach'
+    | 'security-group-detach',
   id: number,
   ids: number[],
   done: number[],
@@ -2171,9 +2183,10 @@ function attachFailure(
   if (!(error instanceof AppError)) {
     return error;
   }
-  const noun = action === 'alert-attach' ? 'Alert' : 'Security group';
+  const noun = action.startsWith('alert') ? 'Alert' : 'Security group';
+  const verb = action.endsWith('detach') ? 'detached from' : 'attached to';
   return new CliError(
-    `${noun} ${ids[done.length] ?? ''} could not be attached to model endpoint ${id}.`,
+    `${noun} ${ids[done.length] ?? ''} could not be ${verb} model endpoint ${id}.`,
     {
       cause: error,
       code: error.code,
