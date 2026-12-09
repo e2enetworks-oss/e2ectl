@@ -107,7 +107,7 @@ export interface TirTokenFactoryModel {
 }
 
 // A key as every command prints it. The creator is personal data and is
-// never read (contract §3.6). The id is the 64-hex digest, a string.
+// never read. The id is the 64-hex digest, a string.
 export interface TirTokenFactoryKey {
   block_reason: string;
   blocked_by: 'project' | 'support' | null;

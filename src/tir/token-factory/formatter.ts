@@ -308,7 +308,9 @@ function priceLine(model: TirTokenFactoryModel, name: string): string {
   if (entry === undefined || cost === undefined) {
     return '-';
   }
-  return `${formatUnitPrice(entry)} / ${blockSize(entry.pricing)} tokens`;
+  // formatUnitPrice names any block other than 1M itself.
+  const price = formatUnitPrice(entry);
+  return blockSize(entry.pricing) === '1M' ? `${price} / 1M tokens` : price;
 }
 
 function formatUnitPrice(

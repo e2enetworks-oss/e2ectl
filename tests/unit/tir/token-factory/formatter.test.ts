@@ -201,7 +201,7 @@ describe('renderTirTokenFactoryResult', () => {
     expect(output).toContain('Display name:      -');
     expect(output).toContain('Capabilities:      -');
     expect(output).toContain('Serving precision: -');
-    expect(output).toContain('Input:             0.30 USD / 1K tokens');
+    expect(output).toMatch(/^Input: +0.30 USD \/ 1K tokens$/m);
     expect(output).toContain('Cached input:      -');
     expect(output).toContain('API base URL:      -');
 
