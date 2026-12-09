@@ -102,6 +102,10 @@ import {
   TirTokenFactoryApiClient,
   type TirTokenFactoryClient
 } from '../tir/token-factory/index.js';
+import {
+  TirVectorDbApiClient,
+  type TirVectorDbClient
+} from '../tir/vector-db/index.js';
 
 export interface OutputWriter {
   write(chunk: string): void;
@@ -163,6 +167,9 @@ export interface CliRuntime {
   createTirTokenFactoryClient(
     credentials: ResolvedTirCredentials
   ): TirTokenFactoryClient;
+  createTirVectorDbClient(
+    credentials: ResolvedTirCredentials
+  ): TirVectorDbClient;
   credentialValidator: CredentialValidator;
   isInteractive: boolean;
   prompt(message: string): Promise<string>;
@@ -297,6 +304,10 @@ export function createRuntime(): CliRuntime {
       ),
     createTirTokenFactoryClient: (credentials) =>
       new TirTokenFactoryApiClient(
+        createTirTransport(credentials, tirApiClientOptions)
+      ),
+    createTirVectorDbClient: (credentials) =>
+      new TirVectorDbApiClient(
         createTirTransport(credentials, tirApiClientOptions)
       ),
     credentialValidator: new ApiCredentialValidator((credentials) =>

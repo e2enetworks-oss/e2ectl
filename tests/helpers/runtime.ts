@@ -56,6 +56,7 @@ export function createTestRuntime(
     createTirTokenClient: unexpectedClient('TirToken'),
     createTirKubernetesClient: unexpectedClient('TirKubernetes'),
     createTirTokenFactoryClient: unexpectedClient('TirTokenFactory'),
+    createTirVectorDbClient: unexpectedClient('TirVectorDb'),
     credentialValidator: { validate: vi.fn() },
     isInteractive: false,
     prompt: vi.fn(() => Promise.resolve('')),

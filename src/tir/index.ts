@@ -22,6 +22,7 @@ import { buildTirAlertCommand } from './alert/index.js';
 import { buildTirTokenCommand } from './token/index.js';
 import { buildTirKubernetesCommand } from './kubernetes/index.js';
 import { buildTirTokenFactoryCommand } from './token-factory/index.js';
+import { buildTirVectorDbCommand } from './vector-db/index.js';
 
 export function buildTirCommand(runtime: CliRuntime): Command {
   const command = new Command('tir').description(
@@ -49,6 +50,7 @@ export function buildTirCommand(runtime: CliRuntime): Command {
   command.addCommand(buildTirTokenCommand(runtime));
   command.addCommand(buildTirKubernetesCommand(runtime));
   command.addCommand(buildTirTokenFactoryCommand(runtime));
+  command.addCommand(buildTirVectorDbCommand(runtime));
 
   command.action(() => {
     command.outputHelp();
