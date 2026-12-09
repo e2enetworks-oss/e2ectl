@@ -152,24 +152,29 @@ export function buildContainerConfigBody(
 }
 
 // A --post-commit-behavior change alone: saves the reserve policy, no restart.
+// The next plan follows the new behavior, never the one saved before:
+// auto-renew renews the current committed plan, hourly moves to the same
+// SKU's hourly plan, delete has none.
 export function buildPolicyBody(
   raw: TirEndpointApiItem,
-  behavior: TirPostCommitBehavior
+  behavior: TirPostCommitBehavior,
+  hourlyPlanId: number | null
 ): Record<string, unknown> {
-  const committedInfo = obj(raw.committed_info);
-  const nextPlan = obj(obj(committedInfo?.next_sku_item_price)?.plan);
-  const currentSku = numberOrUndefined(
+  const currentPlanId = numberOrUndefined(
     obj(obj(raw.sku_details)?.plan)?.sku_item_price_id
   );
-  const nextId =
-    behavior === 'delete'
-      ? null
-      : (numberOrUndefined(nextPlan?.sku_item_price_id) ??
-        (behavior === 'auto-renew' ? (currentSku ?? null) : null));
+  if (behavior === 'auto-renew' && currentPlanId === undefined) {
+    throw refreshRefusal('the plan details');
+  }
   return {
     action: 'update_reserve_instance_updation_policy',
     committed_instance_policy: committedPolicy(behavior),
-    next_sku_item_price_id: nextId
+    next_sku_item_price_id:
+      behavior === 'auto-renew'
+        ? currentPlanId
+        : behavior === 'hourly'
+          ? hourlyPlanId
+          : null
   };
 }
 

@@ -317,9 +317,24 @@ export class TirEndpointService {
           'Run it on its own.'
         );
       }
+      // The backend reads the endpoint's committed term without checking
+      // that one exists.
+      if (
+        read.raw.committed_info === undefined ||
+        read.raw.committed_info === null
+      ) {
+        throw usage(
+          '--post-commit-behavior is only for a committed endpoint.',
+          'Use `e2ectl tir endpoint upgrade --billing-type committed` to start a committed term.'
+        );
+      }
+      const hourlyPlanId =
+        options.postCommitBehavior === 'hourly'
+          ? await this.hourlyPlanFor(read.raw, read.credentials)
+          : null;
       await read.client.endpointAction(
         id,
-        buildPolicyBody(read.raw, options.postCommitBehavior)
+        buildPolicyBody(read.raw, options.postCommitBehavior, hourlyPlanId)
       );
       return {
         action: 'update',
@@ -1437,6 +1452,31 @@ export class TirEndpointService {
         }
       );
     }
+  }
+
+  // The hourly plan of the endpoint's own SKU, which the backend requires
+  // for a term that ends on hourly billing.
+  private async hourlyPlanFor(
+    raw: TirEndpointApiItem,
+    credentials: ResolvedTirCredentials
+  ): Promise<number> {
+    const skuId = raw.sku_details?.specs?.sku_id;
+    const plans = await listTirPlans(
+      this.dependencies.createTirPlanClient(credentials),
+      { framework: raw.framework ?? undefined, service: 'inference_service' },
+      'endpoint framework list'
+    );
+    const hourly =
+      typeof skuId === 'number'
+        ? plans.find((plan) => plan.sku_id === skuId)?.hourly
+        : undefined;
+    if (hourly === undefined || hourly === null) {
+      throw usage(
+        "This endpoint's plan has no hourly plan to continue on.",
+        'Use --post-commit-behavior auto-renew or delete.'
+      );
+    }
+    return hourly.plan_id;
   }
 
   private async ask(question: string, force?: boolean): Promise<void> {

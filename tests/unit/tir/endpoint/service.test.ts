@@ -585,15 +585,97 @@ describe('endpoint service extras', () => {
       (await same.update('5512', { name: 'llama-chat', waitTimeout: '1m' }))
         .changed
     ).toBe(false);
+  });
 
-    const policy = await makeService(custom);
-    await policy.update('5512', {
-      postCommitBehavior: 'auto-renew',
-      waitTimeout: '1m'
+  it('sends the next plan the new post-commit behavior needs', async () => {
+    let body: Record<string, unknown> | undefined;
+    let sent = 0;
+    const committed = (
+      policy: string,
+      next: number,
+      skuId = 120
+    ): TirEndpointClient =>
+      client({
+        endpointAction: (_id, payload) => {
+          body = payload;
+          sent += 1;
+          return Promise.resolve({});
+        },
+        getEndpoint: () =>
+          Promise.resolve({
+            ...RAW,
+            committed_info: {
+              next_sku_item_price: { plan: { sku_item_price_id: next } },
+              updation_policy: policy
+            },
+            sku_details: {
+              plan: {
+                currency: 'USD',
+                sku_item_price_id: 9100,
+                sku_type: 'committed'
+              },
+              specs: { ...RAW.sku_details?.specs, sku_id: skuId }
+            }
+          })
+      });
+
+    // hourly -> auto-renew renews the committed plan, not the saved hourly one
+    await (
+      await makeService(committed('convert_to_hourly_billing', 9001))
+    ).update('5512', { postCommitBehavior: 'auto-renew', waitTimeout: '1m' });
+    expect(body).toEqual({
+      action: 'update_reserve_instance_updation_policy',
+      committed_instance_policy: 'auto_renew',
+      next_sku_item_price_id: 9100
     });
+
+    // auto-renew -> hourly moves to the same SKU's hourly plan
+    await (
+      await makeService(committed('auto_renew', 9100))
+    ).update('5512', { postCommitBehavior: 'hourly', waitTimeout: '1m' });
     expect(body).toMatchObject({
-      action: 'update_reserve_instance_updation_policy'
+      committed_instance_policy: 'convert_to_hourly_billing',
+      next_sku_item_price_id: 9001
     });
+
+    await (
+      await makeService(committed('auto_renew', 9100))
+    ).update('5512', { postCommitBehavior: 'delete', waitTimeout: '1m' });
+    expect(body).toMatchObject({
+      committed_instance_policy: 'auto_terminate',
+      next_sku_item_price_id: null
+    });
+
+    sent = 0;
+    await expect(
+      (await makeService(committed('auto_renew', 9100, 999))).update('5512', {
+        postCommitBehavior: 'hourly',
+        waitTimeout: '1m'
+      })
+    ).rejects.toMatchObject({ code: 'USAGE' });
+    expect(sent).toBe(0);
+  });
+
+  it('refuses a post-commit behavior on an hourly endpoint', async () => {
+    let sent = 0;
+    const service = await makeService(
+      client({
+        endpointAction: () => {
+          sent += 1;
+          return Promise.resolve({});
+        }
+      })
+    );
+    await expect(
+      service.update('5512', {
+        postCommitBehavior: 'auto-renew',
+        waitTimeout: '1m'
+      })
+    ).rejects.toMatchObject({
+      code: 'USAGE',
+      message: '--post-commit-behavior is only for a committed endpoint.'
+    });
+    expect(sent).toBe(0);
   });
 
   it('maps a hourly to committed upgrade and refuses cross-series when stopped', async () => {

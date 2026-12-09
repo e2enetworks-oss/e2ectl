@@ -219,14 +219,17 @@ describe('endpoint update mapping', () => {
   });
 
   it('builds the policy and upgrade bodies', () => {
-    expect(buildPolicyBody(RAW, 'hourly')).toMatchObject({
+    expect(buildPolicyBody(RAW, 'hourly', 9001)).toMatchObject({
       action: 'update_reserve_instance_updation_policy',
       committed_instance_policy: 'convert_to_hourly_billing',
-      next_sku_item_price_id: 9100
+      next_sku_item_price_id: 9001
     });
-    expect(buildPolicyBody(RAW, 'auto-renew').next_sku_item_price_id).toBe(
-      9100
-    );
+    expect(
+      buildPolicyBody(RAW, 'auto-renew', null).next_sku_item_price_id
+    ).toBe(9001);
+    expect(() =>
+      buildPolicyBody({ ...RAW, sku_details: null }, 'auto-renew', null)
+    ).toThrow('cannot be updated safely');
     const upgrade = buildUpgradeBody(RAW, 'patch', 9002, 130, false, {
       committed_replicas: 2,
       next_sku_item_price_id: 9100,

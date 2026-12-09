@@ -318,7 +318,9 @@ describe('tir endpoint commands', () => {
       endpointAction: (_id, sent) => {
         body = sent;
         return Promise.resolve({});
-      }
+      },
+      getEndpoint: () =>
+        Promise.resolve({ ...RAW, committed_info: { end_date: '2027-01-01' } })
     });
     const output = await run(
       [

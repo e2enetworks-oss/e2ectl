@@ -449,7 +449,7 @@ export function buildTirEndpointCommand(runtime: CliRuntime): Command {
         .addOption(
           new Option(
             '--post-commit-behavior <behavior>',
-            'Change only the end-of-term policy.'
+            'Change only the end-of-term policy of a committed endpoint.'
           ).choices(POST_COMMIT_CHOICES)
         )
         .option('--force', 'Skip the confirmation prompt.')
