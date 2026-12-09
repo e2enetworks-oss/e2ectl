@@ -104,6 +104,26 @@ function actionLiterals(source: string, file: string): ActionLiteral[] {
   return actions;
 }
 
+// A result type may name its action through a union alias, such as
+// `action: TirEndpointStateAction;`. Each member counts as an action at that
+// place, so the alias's interface is checked like a literal one.
+function typedActions(source: string, file: string): ActionLiteral[] {
+  const actions = actionLiterals(source, file);
+  for (const match of source.matchAll(/\baction\s*:\s*([A-Z]\w*)\s*;/gu)) {
+    const alias = new RegExp(`type\\s+${match[1]}\\s*=([^;]*);`, 'u').exec(
+      source
+    );
+    for (const member of alias?.[1]?.matchAll(/'([^']+)'/gu) ?? []) {
+      actions.push({
+        file,
+        index: match.index ?? 0,
+        value: member[1] ?? ''
+      });
+    }
+  }
+  return actions;
+}
+
 function productSources(): ProductSource[] {
   return productDirectories().map((dir) => {
     const files = typescriptFiles(join(TIR_ROOT, dir));
@@ -224,7 +244,7 @@ describe('tir JSON envelopes', () => {
         }
         const contents = readFileSync(file, 'utf8');
         const pairs = bracePairs(contents);
-        for (const action of actionLiterals(contents, file)) {
+        for (const action of typedActions(contents, file)) {
           const required = requiredKeys(action.value);
           if (required.length === 0) {
             continue;
@@ -262,10 +282,11 @@ describe('tir JSON envelopes', () => {
           if (object === undefined) {
             continue;
           }
-          const body = contents.slice(object.start, object.end + 1);
-          const actions = [...body.matchAll(/\baction\s*:\s*'([^']+)'/gu)].map(
-            (action) => action[1] ?? ''
-          );
+          const actions = typedActions(contents, file)
+            .filter(
+              (action) => enclosingObject(pairs, action.index + 1) === object
+            )
+            .map((action) => action.value);
           // A request or helper has no action literal; the product owns it.
           if (actions.length === 0) {
             continue;
@@ -276,7 +297,11 @@ describe('tir JSON envelopes', () => {
           const resultIsCreate = actions.every(
             (action) => action.split('-').slice(-1)[0] === 'create'
           );
-          if (!resultIsCreate) {
+          // The endpoint's state result is shared by its state verbs; it
+          // carries billing for a committed upgrade.
+          const committedUpgrade =
+            source.dir === 'endpoint' && actions.includes('upgrade');
+          if (!resultIsCreate && !committedUpgrade) {
             failures.push(
               `${source.dir}: billing on a ${actions.join('/')} result`
             );
@@ -302,6 +327,8 @@ describe('tir JSON envelopes', () => {
     expect(requiredKeys('backend-group-update')).toEqual(['changed', 'items?']);
     expect(requiredKeys('node-pool-get')).toEqual(['item']);
     expect(requiredKeys('kubeconfig-get')).toEqual([]);
+    expect(requiredKeys('list')).toEqual(['items']);
+    expect(requiredKeys('log-list')).toEqual([]);
     expect(requiredKeys('metric-get')).toEqual([
       'metric',
       'interval',
@@ -329,6 +356,10 @@ function requiredKeys(value: string): string[] {
   }
   if (value === 'metric-get') {
     return SERIES_KEYS;
+  }
+  // A product's own list returns its rows as items.
+  if (value === 'list') {
+    return ['items'];
   }
   const verb = value.split('-').slice(-1)[0] ?? value;
   if (verb === 'get') {
