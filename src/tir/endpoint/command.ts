@@ -231,6 +231,10 @@ export function buildTirEndpointCommand(runtime: CliRuntime): Command {
           .description(
             'Create a framework-mode model endpoint. Hourly create states its rate; committed create asks before the charge.'
           )
+          .addHelpText(
+            'after',
+            `\nExamples:\n  ${formatTirCommand('endpoint create --name llama-chat --framework vllm --framework-version-id 88 --hugging-face-id meta-llama/Llama-3.1-8B-Instruct --plan-id 9001 --min-workers 1 --max-workers 1 --wait')}\n  ${formatTirCommand('endpoint create --name reranker --framework custom --framework-version-id 90 --image ghcr.io/acme/reranker:1.2 --plan-id 9001 --wait')}\n`
+          )
           .requiredOption(
             '--name <name>',
             'Endpoint name: lowercase letters, digits and single dashes, up to 50.'

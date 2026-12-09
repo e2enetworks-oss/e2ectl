@@ -133,6 +133,10 @@ export function buildTirVectorDbCommand(runtime: CliRuntime): Command {
         .description(
           'Create a vector database with one default collection and a 30 GB disk per node. Compute bills from success, even while it deploys.'
         )
+        .addHelpText(
+          'after',
+          `\nExample:\n  ${formatTirCommand('vector-db create --name qdrant-search --plan-id 4101 --nodes 3 --wait')}\n`
+        )
         .requiredOption(
           '--name <name>',
           'Name: lowercase letters, digits and hyphens, starting and ending with a letter or digit, up to 50 characters.'

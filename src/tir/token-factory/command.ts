@@ -2,6 +2,7 @@ import { Command, Option } from 'commander';
 
 import { addTirContextOptions } from '../../app/context-options.js';
 import type { CliRuntime } from '../../app/runtime.js';
+import { formatTirCommand } from '../api.js';
 import { renderTirTokenFactoryResult } from './formatter.js';
 import { TirTokenFactoryService } from './service.js';
 import type {
@@ -196,6 +197,10 @@ function buildApiKeyCommand(
       .command('create')
       .description(
         'Create an API key for this project. Creating it is free; requests made with it are billed per token to the account that owns the project until the key is revoked. The full key is shown once.'
+      )
+      .addHelpText(
+        'after',
+        `\nExample:\n  ${formatTirCommand('token-factory api-key create --name production --expires-in 90d')}\n`
       )
       .requiredOption('--name <name>', 'Key name: 1-100 characters.')
       .addOption(

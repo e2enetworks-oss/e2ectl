@@ -168,6 +168,10 @@ function pathText(path: string[]): string {
   return path.join(' ');
 }
 
+const ROOT_FLAGS = createProgram(createTestRuntime()).options.map(
+  (option) => option.long ?? ''
+);
+
 describe('tir command-tree grammar', () => {
   const nodes = walk(tirTree());
 
@@ -200,6 +204,48 @@ describe('tir command-tree grammar', () => {
       )
       .map(({ path }) => pathText(path));
     expect(bad).toEqual([]);
+  });
+
+  it('gives every create with many flags a help example of its own flags', () => {
+    const missing: string[] = [];
+    const unknown: string[] = [];
+    for (const { command, path } of nodes) {
+      if (!isLeaf(command)) {
+        continue;
+      }
+      let text = '';
+      command.configureOutput({
+        writeOut: (chunk) => {
+          text += chunk;
+        }
+      });
+      command.outputHelp();
+      const named = [
+        ['tir', 'endpoint', 'create'],
+        ['tir', 'token-factory', 'api-key', 'create'],
+        ['tir', 'vector-db', 'create']
+      ].some((wanted) => pathText(wanted) === pathText(path));
+      if (named && !/Examples?:/u.test(text)) {
+        missing.push(pathText(path));
+      }
+      for (const line of text.split('\n')) {
+        if (!line.trim().startsWith(`e2ectl ${pathText(path)} `)) {
+          continue;
+        }
+        // Only this command's part of a pipeline; root flags such as --json
+        // belong to the program.
+        const own = line.split('|')[0] ?? '';
+        for (const flag of own.match(/--[a-z][a-z-]*/gu) ?? []) {
+          if (
+            findOption(command, flag) === undefined &&
+            ROOT_FLAGS.every((root) => root !== flag)
+          ) {
+            unknown.push(`${pathText(path)} ${flag}`);
+          }
+        }
+      }
+    }
+    expect({ missing, unknown }).toEqual({ missing: [], unknown: [] });
   });
 
   it('never uses "instance" in a command or flag name', () => {
