@@ -114,6 +114,7 @@ export interface MemberFlag {
 export interface MemberFlags {
   flag: string;
   kind: MemberKind;
+  label: string;
   members: MemberFlag[];
 }
 
@@ -158,18 +159,26 @@ export function parseMembers(
   }
   const values = options[entry.key] as string[];
   const members = values.map((value) => parseMember(value, entry));
+  return { flag: entry.flag, kind: entry.kind, label: entry.label, members };
+}
+
+// A member with no port uses the group port, so 501 and 501:<group port>
+// are the same backend; the API refuses a backend twice on one port.
+export function assertDistinctMembers(
+  given: MemberFlags,
+  groupPort: number
+): void {
   const seen = new Set<string>();
-  for (const member of members) {
-    const key = `${member.id}:${member.port ?? ''}`;
+  for (const member of given.members) {
+    const key = `${member.id}:${member.port ?? groupPort}`;
     if (seen.has(key)) {
       throw usageError(
-        `${entry.label} ${member.id} is given more than once on the same port.`,
-        `Pass each ${entry.flag} once per port.`
+        `${given.label} ${member.id} is given more than once on the same port.`,
+        `Pass each ${given.flag} once per port.`
       );
     }
     seen.add(key);
   }
-  return { flag: entry.flag, kind: entry.kind, members };
 }
 
 function parseMember(

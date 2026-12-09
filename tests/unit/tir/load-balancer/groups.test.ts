@@ -196,6 +196,7 @@ describe('tir load-balancer backend-group create', () => {
       ['--name', 'p'],
       ['--name', 'p', '--vm-id', '501', '--endpoint-id', '61'],
       ['--name', 'p', '--vm-id', '501:8080', '--vm-id', '501:8080'],
+      ['--name', 'p', '--port', '80', '--vm-id', '501', '--vm-id', '501:80'],
       ['--name', 'p', '--vm-id', '501:70000'],
       ['--name', 'p', '--vm-id', '501:80:x'],
       ['--name', 'p', '--vm-id', '501:80:1:2'],
@@ -401,6 +402,25 @@ describe('tir load-balancer backend-group update', () => {
     );
     expect(grpc.exitCode).toBe(2);
     expect(grpc.message).toContain('checked with tcp or grpc');
+  });
+
+  it('refuses a member given twice on the group port, before the write', async () => {
+    const harness = await createHarness();
+    const error = await failureOf(
+      harness.run([
+        'backend-group',
+        'update',
+        '9001',
+        '7001',
+        '--vm-id',
+        '501',
+        '--vm-id',
+        '501:8080'
+      ])
+    );
+    expect(error.exitCode).toBe(2);
+    expect(error.message).toContain('VM ID 501 is given more than once');
+    expect(harness.client.updateGroup).not.toHaveBeenCalled();
   });
 
   it('refuses another member kind and changes nothing when nothing differs', async () => {

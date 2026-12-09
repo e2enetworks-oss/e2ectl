@@ -61,6 +61,7 @@ import {
 } from './observe.js';
 import {
   algorithm,
+  assertDistinctMembers,
   buildHealthCheck,
   buildMatch,
   GROUP_DEFAULTS,
@@ -696,6 +697,7 @@ export class TirLoadBalancerService {
         'Pass --vm-id, --endpoint-id or --autoscale-group-id.'
       );
     }
+    assertDistinctMembers(members, port);
     const body: Record<string, unknown> = {
       algorithm: algorithm(options.algorithm) ?? 'ROUND_ROBIN',
       health_check_config: buildHealthCheck(options, protocol, undefined),
@@ -837,6 +839,10 @@ export class TirLoadBalancerService {
           `Pass ${memberFlagFor(type)}, or create another backend group.`
         );
       }
+      assertDistinctMembers(
+        members,
+        port ?? current.port ?? GROUP_DEFAULTS.port
+      );
       body.backend_type = members.kind;
       body.targets = toTargets(await this.resolveMembers(balancer, members));
     } else if (body.port !== undefined && currentTargets.length > 0) {
