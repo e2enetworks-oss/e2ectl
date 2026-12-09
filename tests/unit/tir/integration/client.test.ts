@@ -16,11 +16,16 @@ function transport(get: unknown): ApiTransport {
 
 describe('integration API client', () => {
   it('pages every integration and sends the type', async () => {
-    const page = Array.from({ length: 100 }, (_, index) => ({ id: index + 1, name: 'n' }));
+    const page = Array.from({ length: 100 }, (_, index) => ({
+      id: index + 1,
+      name: 'n'
+    }));
     const get = vi
       .fn()
       .mockResolvedValueOnce(ok(page, { total_count: 101 }))
-      .mockResolvedValueOnce(ok([{ id: 101, name: 'last' }], { total_count: 101 }));
+      .mockResolvedValueOnce(
+        ok([{ id: 101, name: 'last' }], { total_count: 101 })
+      );
     const client = new TirIntegrationApiClient(transport(get));
     const rows = await client.listIntegrations('hugging_face');
     expect(rows).toHaveLength(101);
@@ -32,7 +37,9 @@ describe('integration API client', () => {
   it('stops at a short page', async () => {
     const get = vi.fn(() => Promise.resolve(ok([{ id: 1, name: 'x' }])));
     const client = new TirIntegrationApiClient(transport(get));
-    expect(await client.listIntegrations('hugging_face')).toEqual([{ id: 1, name: 'x' }]);
+    expect(await client.listIntegrations('hugging_face')).toEqual([
+      { id: 1, name: 'x' }
+    ]);
     expect(get).toHaveBeenCalledTimes(1);
   });
 });
@@ -44,7 +51,10 @@ describe('integration client extras', () => {
     );
     expect(await nullClient.listIntegrations('hugging_face')).toEqual([]);
 
-    const hundred = Array.from({ length: 100 }, (_, index) => ({ id: index, name: 'n' }));
+    const hundred = Array.from({ length: 100 }, (_, index) => ({
+      id: index,
+      name: 'n'
+    }));
     const get = vi.fn(() => Promise.resolve(ok(hundred, { total_count: 100 })));
     const client = new TirIntegrationApiClient(transport(get));
     expect(await client.listIntegrations('hugging_face')).toHaveLength(100);

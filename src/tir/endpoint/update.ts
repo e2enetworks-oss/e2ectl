@@ -121,9 +121,14 @@ export function buildContainerConfigBody(
     throw refreshRefusal('the container configuration');
   }
   const detailed = obj(raw.detailed_info) ?? {};
-  const containerOut = override.image === undefined
-    ? { ...container, advance_config: advance }
-    : { ...container, container_name: override.image, advance_config: advance };
+  const containerOut =
+    override.image === undefined
+      ? { ...container, advance_config: advance }
+      : {
+          ...container,
+          container_name: override.image,
+          advance_config: advance
+        };
   const body: Record<string, unknown> = {
     args:
       override.args === undefined
@@ -159,8 +164,8 @@ export function buildPolicyBody(
   const nextId =
     behavior === 'delete'
       ? null
-      : numberOrUndefined(nextPlan?.sku_item_price_id) ??
-        (behavior === 'auto-renew' ? (currentSku ?? null) : null);
+      : (numberOrUndefined(nextPlan?.sku_item_price_id) ??
+        (behavior === 'auto-renew' ? (currentSku ?? null) : null));
   return {
     action: 'update_reserve_instance_updation_policy',
     committed_instance_policy: committedPolicy(behavior),
@@ -291,5 +296,7 @@ function stringOr(value: unknown): string | undefined {
 }
 
 function numberOrUndefined(value: unknown): number | undefined {
-  return typeof value === 'number' && Number.isFinite(value) ? value : undefined;
+  return typeof value === 'number' && Number.isFinite(value)
+    ? value
+    : undefined;
 }

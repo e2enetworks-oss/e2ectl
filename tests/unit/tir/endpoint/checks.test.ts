@@ -27,18 +27,29 @@ function plan(series: string): TirPlanItem {
 
 describe('endpoint checks', () => {
   it('builds URLs and warns on an unknown location', () => {
-    expect(buildEndpointUrl('Delhi', '2', 5).url).toContain('infer.e2enetworks.net');
-    expect(buildEndpointUrl('Chennai', '2', 5).url).toContain('in-south1-infer');
+    expect(buildEndpointUrl('Delhi', '2', 5).url).toContain(
+      'infer.e2enetworks.net'
+    );
+    expect(buildEndpointUrl('Chennai', '2', 5).url).toContain(
+      'in-south1-infer'
+    );
     expect(buildEndpointUrl(undefined, '2', 5).url).toBeNull();
     expect(buildEndpointUrl('Delhi', undefined, 5).url).toBeNull();
-    expect(buildEndpointUrl('Mumbai', '2', 5).warning).toContain('No model endpoint URL');
+    expect(buildEndpointUrl('Mumbai', '2', 5).warning).toContain(
+      'No model endpoint URL'
+    );
   });
 
   it('filters series, statuses and visibility', () => {
-    expect(['CPU', 'GPU', 'SPOT_INSTANCE'].filter(isCpuOrGpuSeries)).toEqual(['CPU', 'GPU']);
-    expect(filterInferencePlans([plan('CPU'), plan('SPOT_INSTANCE')]).map((p) => p.name)).toEqual([
-      'CPU'
+    expect(['CPU', 'GPU', 'SPOT_INSTANCE'].filter(isCpuOrGpuSeries)).toEqual([
+      'CPU',
+      'GPU'
     ]);
+    expect(
+      filterInferencePlans([plan('CPU'), plan('SPOT_INSTANCE')]).map(
+        (p) => p.name
+      )
+    ).toEqual(['CPU']);
     expect(toRawStatus('done')).toBe('Done');
     expect(toRawStatus('ready')).toBe('ready');
     expect(isRunningStatus('ready')).toBe(true);

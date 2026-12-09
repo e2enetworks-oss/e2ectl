@@ -1,10 +1,7 @@
 import { stableStringify, type JsonValue } from '../../core/json.js';
 import { buildTable } from '../../core/table.js';
 import { renderTirPlanTable } from '../plan/index.js';
-import type {
-  TirEndpointCommandResult,
-  TirEndpointItem
-} from './types.js';
+import type { TirEndpointCommandResult, TirEndpointItem } from './types.js';
 
 // eslint-disable-next-line eslint/complexity
 export function renderTirEndpointResult(
@@ -39,7 +36,7 @@ export function renderTirEndpointResult(
     case 'replica-restart':
       return result.cancelled
         ? 'Cancelled.\n'
-        : `Restarting worker ${result.pod_name}; a new worker takes its place.\n`;
+        : `Restarting worker ${result.item.pod_name}; a new worker takes its place.\n`;
     case 'replica-list':
       return result.items.length === 0
         ? 'No workers found.\n'
@@ -68,9 +65,9 @@ export function renderTirEndpointResult(
         ? 'No request-log files yet.\n'
         : `${formatAccessLogTable(result)}\n`;
     case 'access-log-get':
-      return result.lines.length === 0
+      return result.item.lines.length === 0
         ? 'The file is empty.\n'
-        : `${result.lines.join('\n')}\n`;
+        : `${result.item.lines.join('\n')}\n`;
     case 'metric-list':
       return formatMetricList(result);
     case 'metric-get':
@@ -192,7 +189,8 @@ function formatState(
     return `Nothing changed for model endpoint ${result.endpoint_id}.\n`;
   }
   const verb =
-    result.action === 'autoscale-update' || result.action === 'autoscale-disable'
+    result.action === 'autoscale-update' ||
+    result.action === 'autoscale-disable'
       ? 'Updated autoscaling on'
       : result.action === 'update'
         ? 'Updated'
@@ -228,7 +226,10 @@ function formatReplica(item: {
     `Node: ${item.node ?? ''}`
   ];
   if (item.events !== undefined && item.events.length > 0) {
-    lines.push('Events:', ...item.events.map((event) => `  ${JSON.stringify(event)}`));
+    lines.push(
+      'Events:',
+      ...item.events.map((event) => `  ${JSON.stringify(event)}`)
+    );
   }
   return `${lines.join('\n')}\n`;
 }
@@ -323,19 +324,27 @@ function formatMetricGet(
 }
 
 function formatAsync(
-  result: Extract<TirEndpointCommandResult, { action: 'async-get' | 'async-update' }>
+  result: Extract<
+    TirEndpointCommandResult,
+    { action: 'async-get' | 'async-update' }
+  >
 ): string {
   const config = result.item;
-  return [
-    `Async: ${config.enabled ? 'enabled' : 'disabled'}`,
-    `Dataset: ${config.dataset_id ?? ''}`,
-    `Concurrent workers: ${config.concurrent_workers ?? ''}`,
-    `Queues: ${config.queues.length === 0 ? 'none' : config.queues.join(', ')}`
-  ].join('\n') + '\n';
+  return (
+    [
+      `Async: ${config.enabled ? 'enabled' : 'disabled'}`,
+      `Dataset: ${config.dataset_id ?? ''}`,
+      `Concurrent workers: ${config.concurrent_workers ?? ''}`,
+      `Queues: ${config.queues.length === 0 ? 'none' : config.queues.join(', ')}`
+    ].join('\n') + '\n'
+  );
 }
 
 function formatFrameworks(
-  items: Extract<TirEndpointCommandResult, { action: 'framework-list' }>['items']
+  items: Extract<
+    TirEndpointCommandResult,
+    { action: 'framework-list' }
+  >['items']
 ): string {
   const table = buildTable({
     head: ['Framework', 'Display name', 'CLI create', 'Versions']

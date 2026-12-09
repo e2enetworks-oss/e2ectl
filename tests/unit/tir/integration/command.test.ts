@@ -21,7 +21,11 @@ async function runList(
   });
   const stdout = new MemoryWriter();
   const program = createProgram(
-    createTestRuntime({ createTirIntegrationClient: () => client, stdout, store })
+    createTestRuntime({
+      createTirIntegrationClient: () => client,
+      stdout,
+      store
+    })
   );
 
   await program.parseAsync([
@@ -63,12 +67,18 @@ describe('tir integration commands', () => {
   });
 
   it('prints a table and an empty message', async () => {
-    const rows = [{ id: 7, name: 'gated-models', integration_type: 'hugging_face' }];
-    const table = await runList({ listIntegrations: () => Promise.resolve(rows) });
+    const rows = [
+      { id: 7, name: 'gated-models', integration_type: 'hugging_face' }
+    ];
+    const table = await runList({
+      listIntegrations: () => Promise.resolve(rows)
+    });
     expect(table).toContain('gated-models');
     expect(table).toContain('hugging-face');
 
-    const empty = await runList({ listIntegrations: () => Promise.resolve([]) });
+    const empty = await runList({
+      listIntegrations: () => Promise.resolve([])
+    });
     expect(empty).toContain('No Hugging Face integrations');
   });
 

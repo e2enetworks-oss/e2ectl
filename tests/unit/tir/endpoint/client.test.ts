@@ -52,7 +52,9 @@ describe('endpoint API client', () => {
     const get = vi
       .fn()
       .mockResolvedValueOnce(ok(page, { total_count: 101 }))
-      .mockResolvedValueOnce(ok([{ id: 101, name: 'last' }], { total_count: 101 }));
+      .mockResolvedValueOnce(
+        ok([{ id: 101, name: 'last' }], { total_count: 101 })
+      );
     const client = new TirEndpointApiClient(transport({ get }));
     const rows = await client.listEndpoints({
       framework: 'vllm',
@@ -86,7 +88,9 @@ describe('endpoint API client', () => {
     const post = vi.fn(() => Promise.resolve(ok({ id: 1 })));
     const del = vi.fn(() => Promise.resolve(undefined));
     const request = vi.fn(() => Promise.resolve(ok({})));
-    const client = new TirEndpointApiClient(transport({ delete: del, post, request }));
+    const client = new TirEndpointApiClient(
+      transport({ delete: del, post, request })
+    );
 
     await client.createEndpoint({ name: 'e' });
     await client.attachAlert(1, 2);
@@ -99,9 +103,17 @@ describe('endpoint API client', () => {
     await client.endpointAction(1, { action: 'x' }, '/custom/');
     await client.updateEndpoint(1, { name: 'n' });
 
-    expect(post).toHaveBeenCalledWith('/serving/inference/1/alerts/', { body: { alert_id: 2 } });
-    expect(post).toHaveBeenCalledWith('/serving/inference/1/security-groups/3/');
-    expect(request).toHaveBeenCalledWith({ body: { action: 'x' }, method: 'PUT', path: '/custom/' });
+    expect(post).toHaveBeenCalledWith('/serving/inference/1/alerts/', {
+      body: { alert_id: 2 }
+    });
+    expect(post).toHaveBeenCalledWith(
+      '/serving/inference/1/security-groups/3/'
+    );
+    expect(request).toHaveBeenCalledWith({
+      body: { action: 'x' },
+      method: 'PUT',
+      path: '/custom/'
+    });
   });
 
   it('reads logs, monitoring and objects, normalising lines', async () => {
@@ -126,10 +138,17 @@ describe('endpoint API client', () => {
     const client = new TirEndpointApiClient(transport({ get }));
     expect(await client.getLogs(1, 'pod', { lines: 10 })).toEqual(['a', 'b']);
     expect(await client.getLogs(1, 'pod', { seconds: 30 })).toEqual(['a', 'b']);
-    expect(await client.getMonitoring(1, 'gpu', { interval: '1h' })).toMatchObject({
+    expect(
+      await client.getMonitoring(1, 'gpu', { interval: '1h' })
+    ).toMatchObject({
       charts: {}
     });
-    expect(await client.getMonitoring(1, 'overview', { interval: '1h', replica: 'p' })).toMatchObject({
+    expect(
+      await client.getMonitoring(1, 'overview', {
+        interval: '1h',
+        replica: 'p'
+      })
+    ).toMatchObject({
       cards: []
     });
     expect(await client.listAccessLogFiles(1)).toEqual([{ name: 'f' }]);
@@ -138,7 +157,9 @@ describe('endpoint API client', () => {
     expect(await client.listSecurityGroups(1)).toEqual([{ name: 'f' }]);
     expect(await client.listAlertAttachments(1)).toEqual([{ name: 'f' }]);
     expect(await client.getAccessLog(1, 'file')).toEqual(['x', 'y']);
-    expect(await client.getAsyncConfig(1)).toMatchObject({ async_enabled: true });
+    expect(await client.getAsyncConfig(1)).toMatchObject({
+      async_enabled: true
+    });
   });
 
   it('pages async statuses', async () => {
@@ -148,7 +169,9 @@ describe('endpoint API client', () => {
       .mockResolvedValueOnce(ok(page, { total_count: 101 }))
       .mockResolvedValueOnce(ok([{ id: 101 }], { total_count: 101 }));
     const client = new TirEndpointApiClient(transport({ get }));
-    const result = await client.listAsyncStatus(1, { date_filter: 'last_hour' });
+    const result = await client.listAsyncStatus(1, {
+      date_filter: 'last_hour'
+    });
     expect(result.rows).toHaveLength(101);
     expect(result.total).toBe(101);
   });

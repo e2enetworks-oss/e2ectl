@@ -43,7 +43,9 @@ export function renderTirModelResult(
 }
 
 function renderTable(items: TirModelItem[]): string {
-  const table = buildTable({ head: ['ID', 'Name', 'Model Type', 'Score', 'Updated'] });
+  const table = buildTable({
+    head: ['ID', 'Name', 'Model Type', 'Score', 'Updated']
+  });
   for (const item of items) {
     table.push([
       String(item.id),
@@ -69,7 +71,9 @@ function renderDetail(item: TirModelItem): string {
     `Updated: ${item.updated_at ?? ''}`
   ];
   if (item.credential_hint !== undefined) {
-    lines.push(`Credentials: \`${formatTirCommand(`model credential get ${item.id}`)}\``);
+    lines.push(
+      `Credentials: \`${formatTirCommand(`model credential get ${item.id}`)}\``
+    );
   }
   return `${lines.join('\n')}\n`;
 }

@@ -8,10 +8,7 @@
 // - The monitoring window is capped at 7d by the backend.
 import type { ApiEnvelope, ApiTransport } from '../../http/index.js';
 import { asUpstreamFailure } from '../api.js';
-import type {
-  TirEndpointApiItem,
-  TirEndpointFrameworkApi
-} from './types.js';
+import type { TirEndpointApiItem, TirEndpointFrameworkApi } from './types.js';
 
 const INFERENCE_PATH = '/serving/inference/';
 const PAGE_SIZE = 100;
@@ -142,9 +139,9 @@ export class TirEndpointApiClient implements TirEndpointClient {
 
   async getEndpoint(id: number): Promise<TirEndpointApiItem> {
     try {
-      const response = await this.transport.get<ApiEnvelope<TirEndpointApiItem>>(
-        `${INFERENCE_PATH}${id}/`
-      );
+      const response = await this.transport.get<
+        ApiEnvelope<TirEndpointApiItem>
+      >(`${INFERENCE_PATH}${id}/`);
       return response.data;
     } catch (error: unknown) {
       throw asUpstreamFailure(error, 'GET', UPSTREAM_PATTERNS);
@@ -220,7 +217,11 @@ export class TirEndpointApiClient implements TirEndpointClient {
         const response = await this.transport.get<
           ApiEnvelope<Record<string, unknown>[]> & { total_count?: number }
         >(`${INFERENCE_PATH}${id}/async_status/`, {
-          query: { ...query, page_no: String(page), per_page: String(PAGE_SIZE) }
+          query: {
+            ...query,
+            page_no: String(page),
+            per_page: String(PAGE_SIZE)
+          }
         });
         const data = Array.isArray(response.data) ? response.data : [];
         rows.push(...data);

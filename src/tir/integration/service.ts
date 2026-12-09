@@ -3,10 +3,7 @@ import {
   type CredentialResolutionStore,
   type ResolvedTirCredentials
 } from '../../config/index.js';
-import {
-  toApiIntegrationType,
-  type TirIntegrationClient
-} from './client.js';
+import { toApiIntegrationType, type TirIntegrationClient } from './client.js';
 import type {
   TirIntegrationApiItem,
   TirIntegrationItem,
@@ -22,7 +19,9 @@ export interface TirIntegrationServiceDependencies {
 }
 
 export class TirIntegrationService {
-  constructor(private readonly dependencies: TirIntegrationServiceDependencies) {}
+  constructor(
+    private readonly dependencies: TirIntegrationServiceDependencies
+  ) {}
 
   async list(
     options: TirIntegrationListOptions
@@ -46,9 +45,7 @@ export class TirIntegrationService {
 
 // Only the three fields the caller needs. created_by and
 // integration_details (and any token inside them) never reach output.
-function toTirIntegrationItem(
-  row: TirIntegrationApiItem
-): TirIntegrationItem {
+function toTirIntegrationItem(row: TirIntegrationApiItem): TirIntegrationItem {
   return {
     id: row.id,
     name: row.name,

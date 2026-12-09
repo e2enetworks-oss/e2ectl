@@ -42,7 +42,10 @@ export class TirIntegrationApiClient implements TirIntegrationClient {
       if (rows.length < PAGE_SIZE) {
         break;
       }
-      if (response.total_count !== undefined && items.length >= response.total_count) {
+      if (
+        response.total_count !== undefined &&
+        items.length >= response.total_count
+      ) {
         break;
       }
     }

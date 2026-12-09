@@ -20,10 +20,16 @@ const FRAMEWORKS = [
     name: 'vllm',
     versions: [
       {
-        cpu_image_url: { model_not_selected: 'cpu-img', model_selected: 'cpu-sel' },
+        cpu_image_url: {
+          model_not_selected: 'cpu-img',
+          model_selected: 'cpu-sel'
+        },
         engine_args: { max_model_len: { default: 4096 } },
         framework_auto_scale_metrics: [{ metric_key: 'queue_depth' }],
-        gpu_image_url: { model_not_selected: 'gpu-img', model_selected: 'gpu-sel' },
+        gpu_image_url: {
+          model_not_selected: 'gpu-img',
+          model_selected: 'gpu-sel'
+        },
         id: 88,
         is_active: true,
         is_internal: false
@@ -154,10 +160,17 @@ describe('endpoint create payload', () => {
   });
 
   it('uses the selected and CPU images and default commands', async () => {
-    const withRepo = await build({ huggingFaceId: '', modelId: '77', modelServeType: 'full' });
+    const withRepo = await build({
+      huggingFaceId: '',
+      modelId: '77',
+      modelServeType: 'full'
+    });
     expect(
-      (withRepo.body.custom_endpoint_details as { container: { container_name: string } })
-        .container.container_name
+      (
+        withRepo.body.custom_endpoint_details as {
+          container: { container_name: string };
+        }
+      ).container.container_name
     ).toBe('gpu-sel');
 
     const cpuPlan = {
@@ -165,19 +178,34 @@ describe('endpoint create payload', () => {
         {
           cpu: '8',
           name: '8 vCPU',
-          plans: [{ currency: 'USD', sku_item_price_id: 9001, sku_type: 'hourly', unit_price: 0.2 }],
+          plans: [
+            {
+              currency: 'USD',
+              sku_item_price_id: 9001,
+              sku_type: 'hourly',
+              unit_price: 0.2
+            }
+          ],
           sku_id: 1
         }
       ]
     };
     const cpu = await build({}, runtime(FRAMEWORKS, cpuPlan));
     expect(
-      (cpu.body.custom_endpoint_details as { container: { container_name: string } })
-        .container.container_name
+      (
+        cpu.body.custom_endpoint_details as {
+          container: { container_name: string };
+        }
+      ).container.container_name
     ).toBe('cpu-img');
 
     const triton = await build(
-      { framework: 'triton', frameworkVersionId: '91', huggingFaceId: '', modelId: '77' },
+      {
+        framework: 'triton',
+        frameworkVersionId: '91',
+        huggingFaceId: '',
+        modelId: '77'
+      },
       runtime()
     );
     expect((triton.body.detailed_info as { args: string }).args).toBe(
@@ -213,7 +241,10 @@ describe('endpoint create payload', () => {
       next_sku_item_price_id: null,
       sku_item_price_id: 9100
     });
-    expect(prepared.billing).toMatchObject({ committed_plan_id: 9100, upfront_amount: 1500 });
+    expect(prepared.billing).toMatchObject({
+      committed_plan_id: 9100,
+      upfront_amount: 1500
+    });
     expect(prepared.question).toContain('Continue?');
   });
 
@@ -227,21 +258,35 @@ describe('endpoint create payload', () => {
     [{ huggingFaceId: '', modelId: '77' }, 'model-serve-type'],
     [{ modelServeType: 'peft' }, 'PEFT'],
     [{ framework: 'custom', huggingFaceId: 'x', image: 'i' }, 'does not take'],
-    [{ framework: 'triton', frameworkVersionId: '91', huggingFaceId: 'x', modelId: '77' }, 'takes a repository'],
+    [
+      {
+        framework: 'triton',
+        frameworkVersionId: '91',
+        huggingFaceId: 'x',
+        modelId: '77'
+      },
+      'takes a repository'
+    ],
     [{ engineArg: ['nope=1'] }, 'Unknown engine arg'],
     [{ disk: '5' }, 'at least'],
     [{ maxWorkers: '3', metric: 'concurrency' }, 'needs --threshold'],
     [{ maxWorkers: '3', threshold: '2' }, 'needs --metric'],
-    [{ maxWorkers: '3', metric: 'custom', threshold: '2' }, 'needs --custom-metric'],
+    [
+      { maxWorkers: '3', metric: 'custom', threshold: '2' },
+      'needs --custom-metric'
+    ],
     [{ maxWorkers: '3', metric: 'bogus', threshold: '2' }, 'concurrency'],
     [{ billingType: 'committed' }, 'Committed plan ID'],
-    [{ billingType: 'committed', committedPlanId: '9100', minWorkers: '0' }, 'at least one worker'],
+    [
+      { billingType: 'committed', committedPlanId: '9100', minWorkers: '0' },
+      'at least one worker'
+    ],
     [{ planId: '3' }, 'not a CPU or GPU'],
     [{ frameworkVersionId: '999' }, 'no visible version']
   ])('refuses %j', async (overrides, message) => {
-    await expect(build(overrides as Partial<TirEndpointCreateOptions>)).rejects.toThrow(
-      message
-    );
+    await expect(
+      build(overrides as Partial<TirEndpointCreateOptions>)
+    ).rejects.toThrow(message);
   });
 });
 
@@ -300,8 +345,11 @@ describe('endpoint create extras', () => {
       ]
     });
     expect(
-      (prepared.body.custom_endpoint_details as { resource_details: { env_variables: unknown[] } })
-        .resource_details.env_variables
+      (
+        prepared.body.custom_endpoint_details as {
+          resource_details: { env_variables: unknown[] };
+        }
+      ).resource_details.env_variables
     ).toEqual([
       { key: 'HF_HOME', value: '/mnt/models/.cache' },
       { key: 'TOKEN', value: 'xyz' }
@@ -334,7 +382,14 @@ describe('endpoint create extras', () => {
           gpu_card_type: 'H100',
           is_inventory_available: false,
           name: '1xH100',
-          plans: [{ currency: 'USD', sku_item_price_id: 9001, sku_type: 'hourly', unit_price: 2.4 }],
+          plans: [
+            {
+              currency: 'USD',
+              sku_item_price_id: 9001,
+              sku_type: 'hourly',
+              unit_price: 2.4
+            }
+          ],
           sku_id: 120
         }
       ]
@@ -344,15 +399,32 @@ describe('endpoint create extras', () => {
   });
 
   it.each([
-    [{ framework: 'custom', frameworkVersionId: '90', huggingFaceId: '', image: 'i', port: '80' }, 'not allowed'],
+    [
+      {
+        framework: 'custom',
+        frameworkVersionId: '90',
+        huggingFaceId: '',
+        image: 'i',
+        port: '80'
+      },
+      'not allowed'
+    ],
     [{ env: ['nope'] }, 'KEY=VALUE'],
     [{ envFile: '/does/not/exist' }, 'Could not read'],
     [{ command: '["x"]' }, 'only for the custom'],
     [{ modelServeType: 'peft', modelId: '77' }, 'PEFT'],
-    [{ engineArg: ['nope=1'], maxWorkers: '3', metric: 'concurrency', threshold: '2' }, 'Unknown engine arg']
+    [
+      {
+        engineArg: ['nope=1'],
+        maxWorkers: '3',
+        metric: 'concurrency',
+        threshold: '2'
+      },
+      'Unknown engine arg'
+    ]
   ])('refuses %j', async (overrides, message) => {
-    await expect(build(overrides as Partial<TirEndpointCreateOptions>)).rejects.toThrow(
-      message
-    );
+    await expect(
+      build(overrides as Partial<TirEndpointCreateOptions>)
+    ).rejects.toThrow(message);
   });
 });

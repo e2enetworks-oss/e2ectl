@@ -24,7 +24,9 @@ describe('model-library API client', () => {
     const client = new TirModelLibraryApiClient(transport(get));
     expect(await client.listModels()).toEqual([{ slug: 'a' }]);
     expect(await client.getModel('a b')).toEqual({ slug: 'a b' });
-    expect(get.mock.calls[1]?.[0]).toBe('/serving/inference/model-library/a%20b/');
+    expect(get.mock.calls[1]?.[0]).toBe(
+      '/serving/inference/model-library/a%20b/'
+    );
   });
 
   it('maps a wrapped 412 to exit 5 and keeps a 404', async () => {
@@ -46,17 +48,23 @@ describe('model-library API client', () => {
     const notFound = new TirModelLibraryApiClient(
       transport(
         vi.fn(() =>
-          Promise.reject(new AppError('missing', { code: 'NOT_FOUND', httpStatus: 404 }))
+          Promise.reject(
+            new AppError('missing', { code: 'NOT_FOUND', httpStatus: 404 })
+          )
         )
       )
     );
-    await expect(notFound.getModel('x')).rejects.toMatchObject({ code: 'NOT_FOUND' });
+    await expect(notFound.getModel('x')).rejects.toMatchObject({
+      code: 'NOT_FOUND'
+    });
   });
 });
 
 describe('model-library client extras', () => {
   it('returns an empty list for a non-array reply', async () => {
-    const client = new TirModelLibraryApiClient(transport(vi.fn(() => Promise.resolve(ok(null)))));
+    const client = new TirModelLibraryApiClient(
+      transport(vi.fn(() => Promise.resolve(ok(null))))
+    );
     expect(await client.listModels()).toEqual([]);
   });
 });

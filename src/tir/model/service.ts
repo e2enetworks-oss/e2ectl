@@ -173,10 +173,9 @@ export class TirModelService {
     const id = normalizeModelId(modelId);
     const prefix = options.prefix?.trim();
     const client = await this.createClient(options);
-    const rows = await this.runRead(
-      () => client.listObjects(id, prefix),
-      { id }
-    );
+    const rows = await this.runRead(() => client.listObjects(id, prefix), {
+      id
+    });
 
     return {
       action: 'object-list',
@@ -237,7 +236,10 @@ export class TirModelService {
         rejectUnusedBucketFlags(options);
         return { model_type: 'custom', name, storage_type: 'managed' };
       case 'existing':
-        if (options.accessKey !== undefined || options.secretKeyFile !== undefined) {
+        if (
+          options.accessKey !== undefined ||
+          options.secretKeyFile !== undefined
+        ) {
           throw usage(
             'An existing EOS bucket does not need keys.',
             'Drop --access-key and --secret-key-file.'
@@ -273,7 +275,11 @@ export class TirModelService {
   ): Promise<string> {
     if (secretKeyFile !== undefined) {
       const text = await this.dependencies.readText(
-        normalizeRequiredString(secretKeyFile, 'Secret key file', '--secret-key-file'),
+        normalizeRequiredString(
+          secretKeyFile,
+          'Secret key file',
+          '--secret-key-file'
+        ),
         '--secret-key-file'
       );
       const value = text.trim();
@@ -293,9 +299,14 @@ export class TirModelService {
       );
     }
 
-    const value = (await this.dependencies.promptSecret('Bucket secret key: ')).trim();
+    const value = (
+      await this.dependencies.promptSecret('Bucket secret key: ')
+    ).trim();
     if (value === '') {
-      throw usage('The secret key cannot be empty.', 'Type the bucket secret key.');
+      throw usage(
+        'The secret key cannot be empty.',
+        'Type the bucket secret key.'
+      );
     }
     return value;
   }
@@ -420,10 +431,7 @@ function usage(message: string, suggestion: string): CliError {
   });
 }
 
-function explainReadError(
-  error: unknown,
-  context: { id?: number }
-): unknown {
+function explainReadError(error: unknown, context: { id?: number }): unknown {
   if (!(error instanceof AppError)) {
     return error;
   }
@@ -464,16 +472,13 @@ function explainDeleteError(error: unknown, id: number): unknown {
   }
   const text = tirApiText(error);
   if (/delete inference service before deleting the model/i.test(text)) {
-    return new CliError(
-      `Model repository ${id} is used by a model endpoint.`,
-      {
-        cause: error,
-        code: 'TIR_MODEL_IN_USE',
-        exitCode: EXIT_CODES.general,
-        suggestion:
-          'Delete the endpoint that uses it with `e2ectl tir endpoint delete <id>`, then retry.'
-      }
-    );
+    return new CliError(`Model repository ${id} is used by a model endpoint.`, {
+      cause: error,
+      code: 'TIR_MODEL_IN_USE',
+      exitCode: EXIT_CODES.general,
+      suggestion:
+        'Delete the endpoint that uses it with `e2ectl tir endpoint delete <id>`, then retry.'
+    });
   }
   if (error.httpStatus === 404) {
     return explainReadError(error, { id });
@@ -481,10 +486,7 @@ function explainDeleteError(error: unknown, id: number): unknown {
   return error;
 }
 
-function explainObjectDeleteError(
-  error: unknown,
-  objectName: string
-): unknown {
+function explainObjectDeleteError(error: unknown, objectName: string): unknown {
   if (!(error instanceof AppError)) {
     return error;
   }

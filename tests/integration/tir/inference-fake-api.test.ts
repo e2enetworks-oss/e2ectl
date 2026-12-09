@@ -157,7 +157,9 @@ describe('tir inference against a fake TIR API', () => {
       { id: 5, name: 'gated', type: 'hugging-face' }
     ]);
     expect(result.stdout).not.toContain('hf-token');
-    expect(result.requests[0]?.query).toMatchObject({ integration_type: 'hugging_face' });
+    expect(result.requests[0]?.query).toMatchObject({
+      integration_type: 'hugging_face'
+    });
   });
 
   it('builds the endpoint URL and hides every secret', async () => {
@@ -169,9 +171,11 @@ describe('tir inference against a fake TIR API', () => {
       ['--json', 'tir', 'endpoint', 'get', '5512']
     );
     expect(result.exitCode).toBe(0);
-    const item = (JSON.parse(result.stdout) as {
-      item: { env: unknown[]; url: string };
-    }).item;
+    const item = (
+      JSON.parse(result.stdout) as {
+        item: { env: unknown[]; url: string };
+      }
+    ).item;
     expect(item.url).toBe(
       'https://infer.e2enetworks.net/project/p-91011/endpoint/is-5512'
     );
@@ -203,9 +207,9 @@ describe('tir inference against a fake TIR API', () => {
       ['--json', 'tir', 'endpoint', 'stop', '5512']
     );
     expect(result.exitCode).toBe(1);
-    expect((JSON.parse(result.stderr) as { error: { code: string } }).error.code).toBe(
-      'TIR_ENDPOINT_COMMITTED'
-    );
+    expect(
+      (JSON.parse(result.stderr) as { error: { code: string } }).error.code
+    ).toBe('TIR_ENDPOINT_COMMITTED');
   });
 
   it('sends is_advanced_search and the raw status filter', async () => {
@@ -232,7 +236,12 @@ describe('tir inference against a fake TIR API', () => {
                 gpu: '1',
                 name: '1xH100',
                 plans: [
-                  { currency: 'USD', sku_item_price_id: 9001, sku_type: 'hourly', unit_price: 2.4 }
+                  {
+                    currency: 'USD',
+                    sku_item_price_id: 9001,
+                    sku_type: 'hourly',
+                    unit_price: 2.4
+                  }
                 ],
                 sku_id: 120
               }
@@ -288,8 +297,9 @@ describe('tir inference against a fake TIR API', () => {
       storage_type: 'disk'
     });
     expect(posted?.auto_scale_policy).toMatchObject({ rules: [] });
-    const created = (JSON.parse(result.stdout) as { items: Array<{ url: string }> })
-      .items[0];
+    const created = (
+      JSON.parse(result.stdout) as { items: Array<{ url: string }> }
+    ).items[0];
     expect(created?.url).toContain('/endpoint/is-5512');
   });
 
@@ -304,7 +314,16 @@ describe('tir inference against a fake TIR API', () => {
           return ok(MODEL, 201);
         }
       },
-      ['--json', 'tir', 'model', 'create', '--name', 'support-bot', '--storage-type', 'new']
+      [
+        '--json',
+        'tir',
+        'model',
+        'create',
+        '--name',
+        'support-bot',
+        '--storage-type',
+        'new'
+      ]
     );
     expect(result.exitCode).toBe(0);
     expect(created).toEqual({
@@ -331,7 +350,8 @@ describe('tir inference against a fake TIR API', () => {
       {
         'GET /gpu/serving/inference/5512/': () =>
           ok({ ...ENDPOINT, status: 'Stopped' }),
-        'GET /gpu/serving/inference/': () => ok([{ ...ENDPOINT, id: 1, name: 'other' }]),
+        'GET /gpu/serving/inference/': () =>
+          ok([{ ...ENDPOINT, id: 1, name: 'other' }]),
         'PUT /gpu/serving/inference/5512/': (request) => {
           put = JSON.parse(request.body) as Record<string, unknown>;
           return ok(ENDPOINT);

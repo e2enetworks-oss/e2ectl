@@ -56,5 +56,4 @@ export interface TirModelLibraryGetCommandResult {
 }
 
 export type TirModelLibraryCommandResult =
-  | TirModelLibraryGetCommandResult
-  | TirModelLibraryListCommandResult;
+  TirModelLibraryGetCommandResult | TirModelLibraryListCommandResult;

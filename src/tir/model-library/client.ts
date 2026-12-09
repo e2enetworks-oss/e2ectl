@@ -39,9 +39,10 @@ export class TirModelLibraryApiClient implements TirModelLibraryClient {
 
   async listModels(): Promise<TirModelLibraryApiItem[]> {
     try {
-      const response = await this.transport.get<
-        ApiEnvelope<TirModelLibraryApiItem[]>
-      >(MODEL_LIBRARY_PATH);
+      const response =
+        await this.transport.get<ApiEnvelope<TirModelLibraryApiItem[]>>(
+          MODEL_LIBRARY_PATH
+        );
       return Array.isArray(response.data) ? response.data : [];
     } catch (error: unknown) {
       throw asUpstreamFailure(error, 'GET', UPSTREAM_PATTERNS);

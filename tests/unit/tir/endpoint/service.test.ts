@@ -1,9 +1,15 @@
 import { ConfigStore } from '../../../../src/config/store.js';
 import { AppError } from '../../../../src/core/errors.js';
 import type { TirDatasetClient } from '../../../../src/tir/dataset/index.js';
-import type { TirEndpointApiItem, TirEndpointClient } from '../../../../src/tir/endpoint/index.js';
+import type {
+  TirEndpointApiItem,
+  TirEndpointClient
+} from '../../../../src/tir/endpoint/index.js';
 import { TirEndpointService } from '../../../../src/tir/endpoint/service.js';
-import { createTestConfigPath, MemoryWriter } from '../../../helpers/runtime.js';
+import {
+  createTestConfigPath,
+  MemoryWriter
+} from '../../../helpers/runtime.js';
 
 const RAW: TirEndpointApiItem = {
   async_enabled: false,
@@ -16,7 +22,10 @@ const RAW: TirEndpointApiItem = {
       container_name: 'img:1',
       container_type: 'public'
     },
-    resource_details: { disk_size: 100, env_variables: [{ key: 'A', value: 'b' }] }
+    resource_details: {
+      disk_size: 100,
+      env_variables: [{ key: 'A', value: 'b' }]
+    }
   },
   detailed_info: {},
   framework: 'vllm',
@@ -26,7 +35,12 @@ const RAW: TirEndpointApiItem = {
   name: 'llama-chat',
   replica: 1,
   sku_details: {
-    plan: { currency: 'USD', sku_item_price_id: 9001, sku_type: 'hourly', unit_price: 2.4 },
+    plan: {
+      currency: 'USD',
+      sku_item_price_id: 9001,
+      sku_type: 'hourly',
+      unit_price: 2.4
+    },
     specs: { cpu: '12', gpu: 'H100', gpu_count: '1', memory: '96', sku_id: 120 }
   },
   status: 'Ready',
@@ -79,7 +93,9 @@ async function makeService(
   fake: TirEndpointClient,
   options: { confirm?: boolean } = {}
 ): Promise<TirEndpointService> {
-  const store = new ConfigStore({ configPath: createTestConfigPath('endpoint-service') });
+  const store = new ConfigStore({
+    configPath: createTestConfigPath('endpoint-service')
+  });
   await store.upsertProfile('default', {
     api_key: 'key',
     auth_token: 'token',
@@ -88,32 +104,38 @@ async function makeService(
   return new TirEndpointService({
     confirm: () => Promise.resolve(options.confirm ?? true),
     createTirDatasetClient: () =>
-      ({ listDatasets: () => Promise.resolve([]) } as unknown as TirDatasetClient),
-    createTirEndpointClient: () => fake,
-    createTirPlanClient: () =>
       ({
-        listPlans: () =>
-          Promise.resolve({
-            GPU: [
-              {
-                gpu: '1',
-                gpu_card_type: 'H100',
-                name: '1xH100',
-                plans: [
-                  { currency: 'USD', sku_item_price_id: 9001, sku_type: 'hourly', unit_price: 2.4 },
-                  {
-                    committed_days: 30,
-                    currency: 'USD',
-                    sku_item_price_id: 9100,
-                    sku_type: 'committed',
-                    unit_price: 1500
-                  }
-                ],
-                sku_id: 120
-              }
-            ]
-          })
-      }),
+        listDatasets: () => Promise.resolve([])
+      }) as unknown as TirDatasetClient,
+    createTirEndpointClient: () => fake,
+    createTirPlanClient: () => ({
+      listPlans: () =>
+        Promise.resolve({
+          GPU: [
+            {
+              gpu: '1',
+              gpu_card_type: 'H100',
+              name: '1xH100',
+              plans: [
+                {
+                  currency: 'USD',
+                  sku_item_price_id: 9001,
+                  sku_type: 'hourly',
+                  unit_price: 2.4
+                },
+                {
+                  committed_days: 30,
+                  currency: 'USD',
+                  sku_item_price_id: 9100,
+                  sku_type: 'committed',
+                  unit_price: 1500
+                }
+              ],
+              sku_id: 120
+            }
+          ]
+        })
+    }),
     isInteractive: true,
     pollIntervalMs: 1,
     progress: (line) => {
@@ -142,16 +164,26 @@ describe('endpoint service flows', () => {
   });
 
   it('starts, stops and restarts with the status gates', async () => {
-    const stopped = client({ getEndpoint: () => Promise.resolve({ ...RAW, status: 'Stopped' }) });
+    const stopped = client({
+      getEndpoint: () => Promise.resolve({ ...RAW, status: 'Stopped' })
+    });
     const startService = await makeService(stopped);
-    expect((await startService.start('5512', { waitTimeout: '1m' })).changed).toBe(true);
+    expect(
+      (await startService.start('5512', { waitTimeout: '1m' })).changed
+    ).toBe(true);
 
     const readyService = await makeService(client());
-    expect((await readyService.stop('5512', { waitTimeout: '1m' })).changed).toBe(true);
-    expect((await readyService.restart('5512', { waitTimeout: '1m' })).changed).toBe(true);
+    expect(
+      (await readyService.stop('5512', { waitTimeout: '1m' })).changed
+    ).toBe(true);
+    expect(
+      (await readyService.restart('5512', { waitTimeout: '1m' })).changed
+    ).toBe(true);
 
     const alreadyRunning = await makeService(client());
-    expect((await alreadyRunning.start('5512', { waitTimeout: '1m' })).changed).toBe(false);
+    expect(
+      (await alreadyRunning.start('5512', { waitTimeout: '1m' })).changed
+    ).toBe(false);
   });
 
   it('updates the autoscale policy and disables it', async () => {
@@ -168,18 +200,26 @@ describe('endpoint service flows', () => {
     expect(disabled.auto_scale).toEqual({ enabled: false, max: 2, min: 2 });
 
     const cancelled = await makeService(client(), { confirm: false });
-    expect((await cancelled.autoscaleDisable('5512', { workers: '2' })).changed).toBe(false);
+    expect(
+      (await cancelled.autoscaleDisable('5512', { workers: '2' })).changed
+    ).toBe(false);
   });
 
   it('reads logs, replicas and access logs', async () => {
     const service = await makeService(client());
-    expect((await service.logList('5512', { pod: 'w' })).lines).toEqual(['line']);
+    expect((await service.logList('5512', { pod: 'w' })).lines).toEqual([
+      'line'
+    ]);
     expect((await service.accessLogList('5512', {})).items).toHaveLength(1);
     expect(
-      (await service.accessLogGet('5512', { file: 'f' })).lines
+      (await service.accessLogGet('5512', { file: 'f' })).item.lines
     ).toEqual(['line']);
-    expect((await service.replicaList('5512', {})).items[0]).toMatchObject({ name: 'w' });
-    expect((await service.replicaGet('5512', 'w', {})).item.status).toBe('ready');
+    expect((await service.replicaList('5512', {})).items[0]).toMatchObject({
+      name: 'w'
+    });
+    expect((await service.replicaGet('5512', 'w', {})).item.status).toBe(
+      'ready'
+    );
   });
 
   it('lists metrics and one series', async () => {
@@ -207,15 +247,23 @@ describe('endpoint service flows', () => {
 
   it('attaches and detaches alerts and security groups', async () => {
     const service = await makeService(client());
-    expect((await service.alertList('5512', {})).items[0]).toMatchObject({ alert_id: 42 });
-    expect((await service.alertAttach('5512', { alertId: ['42'] })).done_ids).toEqual([42]);
-    expect((await service.alertDetach('5512', { alertId: ['42'] })).done_ids).toEqual([42]);
+    expect((await service.alertList('5512', {})).items[0]).toMatchObject({
+      alert_id: 42
+    });
+    expect(
+      (await service.alertAttach('5512', { alertId: ['42'] })).done_ids
+    ).toEqual([42]);
+    expect(
+      (await service.alertDetach('5512', { alertId: ['42'] })).done_ids
+    ).toEqual([42]);
     expect((await service.securityGroupList('5512', {})).items).toHaveLength(1);
     expect(
-      (await service.securityGroupAttach('5512', { securityGroupId: ['3'] })).done_ids
+      (await service.securityGroupAttach('5512', { securityGroupId: ['3'] }))
+        .done_ids
     ).toEqual([3]);
     expect(
-      (await service.securityGroupDetach('5512', { securityGroupId: ['3'] })).done_ids
+      (await service.securityGroupDetach('5512', { securityGroupId: ['3'] }))
+        .done_ids
     ).toEqual([3]);
   });
 
@@ -238,7 +286,12 @@ describe('endpoint service flows', () => {
   it('deletes after confirmation and skips when cancelled', async () => {
     let deleted = 0;
     const service = await makeService(
-      client({ deleteEndpoint: () => { deleted += 1; return Promise.resolve(); } })
+      client({
+        deleteEndpoint: () => {
+          deleted += 1;
+          return Promise.resolve();
+        }
+      })
     );
     expect((await service.delete('5512', {})).cancelled).toBe(false);
     expect(deleted).toBe(1);
@@ -257,28 +310,46 @@ describe('endpoint service flows', () => {
       getEndpoint: () => Promise.resolve({ ...RAW, status: 'Stopped' })
     });
     const service = await makeService(writes);
-    expect((await service.update('5512', { name: 'renamed', waitTimeout: '1m' })).changed).toBe(true);
+    expect(
+      (await service.update('5512', { name: 'renamed', waitTimeout: '1m' }))
+        .changed
+    ).toBe(true);
     expect(body).toMatchObject({ action: 'update', name: 'renamed' });
 
     expect(
-      (await service.upgrade('5512', { billingType: 'hourly', planId: '9001', waitTimeout: '1m' })).changed
+      (
+        await service.upgrade('5512', {
+          billingType: 'hourly',
+          planId: '9001',
+          waitTimeout: '1m'
+        })
+      ).changed
     ).toBe(true);
     expect(body).toMatchObject({ sku_item_price_id: 9001 });
   });
 
   it('refuses unsafe operations before any write', async () => {
     const committed = client({
-      getEndpoint: () => Promise.resolve({ ...RAW, committed_info: { end_date: 'x' } })
+      getEndpoint: () =>
+        Promise.resolve({ ...RAW, committed_info: { end_date: 'x' } })
     });
     const committedService = await makeService(committed);
-    await expect(committedService.stop('5512', { waitTimeout: '1m' })).rejects.toMatchObject({
+    await expect(
+      committedService.stop('5512', { waitTimeout: '1m' })
+    ).rejects.toMatchObject({
       code: 'TIR_ENDPOINT_COMMITTED'
     });
     await expect(
-      committedService.upgrade('5512', { billingType: 'hourly', planId: '9001', waitTimeout: '1m' })
+      committedService.upgrade('5512', {
+        billingType: 'hourly',
+        planId: '9001',
+        waitTimeout: '1m'
+      })
     ).rejects.toMatchObject({ code: 'USAGE' });
 
-    const erroring = client({ getEndpoint: () => Promise.resolve({ ...RAW, status: 'Error' }) });
+    const erroring = client({
+      getEndpoint: () => Promise.resolve({ ...RAW, status: 'Error' })
+    });
     await expect(
       (await makeService(erroring)).start('5512', { waitTimeout: '1m' })
     ).rejects.toMatchObject({ code: 'TIR_ENDPOINT_NOT_STOPPED' });
@@ -330,7 +401,8 @@ describe('endpoint service extras', () => {
         body = sent;
         return Promise.resolve({});
       },
-      getEndpoint: () => Promise.resolve({ ...RAW, framework: 'custom', status: 'Stopped' })
+      getEndpoint: () =>
+        Promise.resolve({ ...RAW, framework: 'custom', status: 'Stopped' })
     });
     const service = await makeService(custom);
     const updated = await service.update('5512', {
@@ -340,14 +412,24 @@ describe('endpoint service extras', () => {
     expect(updated.changed).toBe(true);
     expect(body).toMatchObject({ args: '' });
 
-    const same = await makeService(client({ getEndpoint: () => Promise.resolve({ ...RAW, status: 'Stopped' }) }));
-    expect((await same.update('5512', { name: 'llama-chat', waitTimeout: '1m' })).changed).toBe(
-      false
+    const same = await makeService(
+      client({
+        getEndpoint: () => Promise.resolve({ ...RAW, status: 'Stopped' })
+      })
     );
+    expect(
+      (await same.update('5512', { name: 'llama-chat', waitTimeout: '1m' }))
+        .changed
+    ).toBe(false);
 
     const policy = await makeService(custom);
-    await policy.update('5512', { postCommitBehavior: 'auto-renew', waitTimeout: '1m' });
-    expect(body).toMatchObject({ action: 'update_reserve_instance_updation_policy' });
+    await policy.update('5512', {
+      postCommitBehavior: 'auto-renew',
+      waitTimeout: '1m'
+    });
+    expect(body).toMatchObject({
+      action: 'update_reserve_instance_updation_policy'
+    });
   });
 
   it('maps a hourly to committed upgrade and refuses cross-series when stopped', async () => {
@@ -374,14 +456,24 @@ describe('endpoint service extras', () => {
           ...RAW,
           sku_details: {
             plan: { sku_item_price_id: 9001, sku_type: 'hourly' },
-            specs: { cpu: '8', gpu: null, gpu_count: null, memory: '32', sku_id: 1 }
+            specs: {
+              cpu: '8',
+              gpu: null,
+              gpu_count: null,
+              memory: '32',
+              sku_id: 1
+            }
           },
           status: 'Stopped'
         })
     });
     const stopped = await makeService(cpuPlanClient);
     await expect(
-      stopped.upgrade('5512', { billingType: 'hourly', planId: '9001', waitTimeout: '1m' })
+      stopped.upgrade('5512', {
+        billingType: 'hourly',
+        planId: '9001',
+        waitTimeout: '1m'
+      })
     ).rejects.toMatchObject({ code: 'USAGE' });
   });
 
@@ -390,15 +482,24 @@ describe('endpoint service extras', () => {
     const stopping = client({
       getEndpoint: () => {
         reads += 1;
-        return Promise.resolve({ ...RAW, status: reads === 1 ? 'Ready' : 'Stopped' });
+        return Promise.resolve({
+          ...RAW,
+          status: reads === 1 ? 'Ready' : 'Stopped'
+        });
       }
     });
     const service = await makeService(stopping);
-    expect((await service.stop('5512', { wait: true, waitTimeout: '1m' })).waited).toBe(true);
+    expect(
+      (await service.stop('5512', { wait: true, waitTimeout: '1m' })).waited
+    ).toBe(true);
 
     const ready = client();
     expect(
-      (await (await makeService(ready)).restart('5512', { wait: true, waitTimeout: '1m' })).waited
+      (
+        await (
+          await makeService(ready)
+        ).restart('5512', { wait: true, waitTimeout: '1m' })
+      ).waited
     ).toBe(true);
 
     await expect(
@@ -419,11 +520,12 @@ describe('endpoint service extras', () => {
     ).rejects.toMatchObject({ code: 'TIR_ENDPOINT_NOT_RUNNING' });
 
     const failing = client({
-      attachSecurityGroup: () =>
-        Promise.reject(new Error('boom'))
+      attachSecurityGroup: () => Promise.reject(new Error('boom'))
     });
     await expect(
-      (await makeService(failing)).securityGroupAttach('5512', { securityGroupId: ['1'] })
+      (await makeService(failing)).securityGroupAttach('5512', {
+        securityGroupId: ['1']
+      })
     ).rejects.toThrow('boom');
   });
 
@@ -463,9 +565,13 @@ describe('endpoint service edges', () => {
   it('maps a missing pre-read and a dynamo teardown', async () => {
     const missing = client({
       getEndpoint: () =>
-        Promise.reject(new AppError('gone', { code: 'NOT_FOUND', httpStatus: 404 }))
+        Promise.reject(
+          new AppError('gone', { code: 'NOT_FOUND', httpStatus: 404 })
+        )
     });
-    await expect((await makeService(missing)).delete('5512', {})).rejects.toMatchObject({
+    await expect(
+      (await makeService(missing)).delete('5512', {})
+    ).rejects.toMatchObject({
       code: 'TIR_NOT_FOUND'
     });
 
@@ -479,13 +585,17 @@ describe('endpoint service edges', () => {
           })
         )
     });
-    await expect((await makeService(dynamo)).delete('5512', {})).rejects.toMatchObject({
+    await expect(
+      (await makeService(dynamo)).delete('5512', {})
+    ).rejects.toMatchObject({
       code: 'TIR_WRITE_UNCERTAIN'
     });
   });
 
   it('refuses autoscale errors', async () => {
-    const stopped = client({ getEndpoint: () => Promise.resolve({ ...RAW, status: 'Stopped' }) });
+    const stopped = client({
+      getEndpoint: () => Promise.resolve({ ...RAW, status: 'Stopped' })
+    });
     await expect(
       (await makeService(stopped)).autoscaleUpdate('5512', {
         maxWorkers: '2',
@@ -495,7 +605,9 @@ describe('endpoint service edges', () => {
       })
     ).rejects.toMatchObject({ code: 'TIR_ENDPOINT_NOT_RUNNING' });
 
-    const pd = client({ getEndpoint: () => Promise.resolve({ ...RAW, framework: 'vllm_pd' }) });
+    const pd = client({
+      getEndpoint: () => Promise.resolve({ ...RAW, framework: 'vllm_pd' })
+    });
     await expect(
       (await makeService(pd)).autoscaleUpdate('5512', {
         maxWorkers: '2',
@@ -507,7 +619,10 @@ describe('endpoint service edges', () => {
 
     const committed = client({
       getEndpoint: () =>
-        Promise.resolve({ ...RAW, current_replica_state: { committed: 3, desired: 3, running: 3 } })
+        Promise.resolve({
+          ...RAW,
+          current_replica_state: { committed: 3, desired: 3, running: 3 }
+        })
     });
     await expect(
       (await makeService(committed)).autoscaleUpdate('5512', {
@@ -521,22 +636,31 @@ describe('endpoint service edges', () => {
 
   it('cancels detach operations', async () => {
     const service = await makeService(client(), { confirm: false });
-    expect((await service.alertDetach('5512', { alertId: ['42'] })).cancelled).toBe(true);
     expect(
-      (await service.securityGroupDetach('5512', { securityGroupId: ['3'] })).cancelled
+      (await service.alertDetach('5512', { alertId: ['42'] })).cancelled
+    ).toBe(true);
+    expect(
+      (await service.securityGroupDetach('5512', { securityGroupId: ['3'] }))
+        .cancelled
     ).toBe(true);
   });
 
   it('lists metric cards and validates the replica and status', async () => {
     const cards = client({
       getMonitoring: () =>
-        Promise.resolve({ cards: [{ key: 'cpu', label: 'CPU', unit: '%', value: 8 }] })
+        Promise.resolve({
+          cards: [{ key: 'cpu', label: 'CPU', unit: '%', value: 8 }]
+        })
     });
-    const list = await (await makeService(cards)).metricList('5512', {
+    const list = await (
+      await makeService(cards)
+    ).metricList('5512', {
       interval: '5m',
       section: 'gpu'
     });
-    expect(list.items).toEqual([{ label: 'CPU', metric: 'cpu', unit: '%', value: 8 }]);
+    expect(list.items).toEqual([
+      { label: 'CPU', metric: 'cpu', unit: '%', value: 8 }
+    ]);
 
     await expect(
       (await makeService(client())).metricList('5512', {
@@ -546,9 +670,14 @@ describe('endpoint service edges', () => {
       })
     ).rejects.toMatchObject({ code: 'USAGE' });
 
-    const stopped = client({ getEndpoint: () => Promise.resolve({ ...RAW, status: 'Stopped' }) });
+    const stopped = client({
+      getEndpoint: () => Promise.resolve({ ...RAW, status: 'Stopped' })
+    });
     await expect(
-      (await makeService(stopped)).metricList('5512', { interval: '5m', section: 'overview' })
+      (await makeService(stopped)).metricList('5512', {
+        interval: '5m',
+        section: 'overview'
+      })
     ).rejects.toMatchObject({ code: 'TIR_ENDPOINT_NOT_RUNNING' });
   });
 
@@ -560,10 +689,17 @@ describe('endpoint service edges', () => {
       })
     );
     expect(
-      (await service.asyncRequestList('5512', { interval: '1h', limit: '0', request: 'r1' }))
-        .truncated
+      (
+        await service.asyncRequestList('5512', {
+          interval: '1h',
+          limit: '0',
+          requestId: 'r1'
+        })
+      ).truncated
     ).toBe(false);
-    expect((await service.logList('5512', { pod: 'w', seconds: '30' })).lines).toEqual(['line']);
+    expect(
+      (await service.logList('5512', { pod: 'w', seconds: '30' })).lines
+    ).toEqual(['line']);
     expect((await service.accessLogList('5512', {})).items[0]).toEqual({
       name: 'f',
       size: 2,
@@ -594,7 +730,11 @@ describe('endpoint service edges', () => {
     const service = await makeService(
       client({
         getAsyncConfig: () =>
-          Promise.resolve({ async_concurrent_workers: 1, async_dataset_id: 9, async_enabled: true })
+          Promise.resolve({
+            async_concurrent_workers: 1,
+            async_dataset_id: 9,
+            async_enabled: true
+          })
       })
     );
     // The dependency returns no datasets, so a missing one is a usage error.
@@ -610,8 +750,12 @@ describe('endpoint service remaining edges', () => {
       name: 'llama-chat',
       resource_ref: '5512'
     });
-    const notReady = client({ getEndpoint: () => Promise.resolve({ ...RAW, status: 'Stopped' }) });
-    await expect((await makeService(notReady)).getEndpointRef(5512)).rejects.toMatchObject({
+    const notReady = client({
+      getEndpoint: () => Promise.resolve({ ...RAW, status: 'Stopped' })
+    });
+    await expect(
+      (await makeService(notReady)).getEndpointRef(5512)
+    ).rejects.toMatchObject({
       code: 'TIR_ENDPOINT_NOT_READY'
     });
   });
@@ -619,7 +763,9 @@ describe('endpoint service remaining edges', () => {
   it('validates every autoscale input', async () => {
     const service = await makeService(client());
     const base = { maxWorkers: '3', minWorkers: '1', threshold: '2' };
-    await expect(service.autoscaleUpdate('5512', base)).rejects.toMatchObject({ code: 'USAGE' });
+    await expect(service.autoscaleUpdate('5512', base)).rejects.toMatchObject({
+      code: 'USAGE'
+    });
     await expect(
       service.autoscaleUpdate('5512', { ...base, metric: 'bogus' })
     ).rejects.toMatchObject({ code: 'USAGE' });
@@ -627,13 +773,26 @@ describe('endpoint service remaining edges', () => {
       service.autoscaleUpdate('5512', { ...base, metric: 'custom' })
     ).rejects.toMatchObject({ code: 'USAGE' });
     await expect(
-      service.autoscaleUpdate('5512', { ...base, metric: 'custom', customMetric: 'q', minWorkers: '0' })
+      service.autoscaleUpdate('5512', {
+        ...base,
+        metric: 'custom',
+        customMetric: 'q',
+        minWorkers: '0'
+      })
     ).rejects.toMatchObject({ code: 'USAGE' });
     await expect(
-      service.autoscaleUpdate('5512', { ...base, customMetric: 'q', metric: 'concurrency' })
+      service.autoscaleUpdate('5512', {
+        ...base,
+        customMetric: 'q',
+        metric: 'concurrency'
+      })
     ).rejects.toMatchObject({ code: 'USAGE' });
     await expect(
-      service.autoscaleUpdate('5512', { maxWorkers: '3', metric: 'concurrency', minWorkers: '1' })
+      service.autoscaleUpdate('5512', {
+        maxWorkers: '3',
+        metric: 'concurrency',
+        minWorkers: '1'
+      })
     ).rejects.toMatchObject({ code: 'USAGE' });
     await expect(
       service.autoscaleUpdate('5512', {
@@ -659,9 +818,14 @@ describe('endpoint service remaining edges', () => {
       service.asyncUpdate('5512', { enabled: 'false', queue: ['bad'] })
     ).rejects.toMatchObject({ code: 'USAGE' });
 
-    const clashing = client({ listEndpoints: () => Promise.resolve([{ ...RAW, id: 1, name: 'taken' }]) });
+    const clashing = client({
+      listEndpoints: () => Promise.resolve([{ ...RAW, id: 1, name: 'taken' }])
+    });
     await expect(
-      (await makeService(clashing)).update('5512', { name: 'taken', waitTimeout: '1m' })
+      (await makeService(clashing)).update('5512', {
+        name: 'taken',
+        waitTimeout: '1m'
+      })
     ).rejects.toMatchObject({ code: 'API_REQUEST_FAILED' });
   });
 
@@ -670,7 +834,11 @@ describe('endpoint service remaining edges', () => {
       client({
         createEndpoint: () =>
           Promise.reject(
-            new AppError(message, { apiErrors: message, code: 'API_REQUEST_FAILED', httpStatus: status })
+            new AppError(message, {
+              apiErrors: message,
+              code: 'API_REQUEST_FAILED',
+              httpStatus: status
+            })
           )
       });
     const opts = {
@@ -685,10 +853,14 @@ describe('endpoint service remaining edges', () => {
       waitTimeout: '1m'
     };
     await expect(
-      (await makeService(make('Inference With Same Name Already exists', 400))).create(opts)
+      (
+        await makeService(make('Inference With Same Name Already exists', 400))
+      ).create(opts)
     ).rejects.toMatchObject({ code: 'API_REQUEST_FAILED' });
     await expect(
-      (await makeService(make('SKU Inventory temporarily unavailable', 412))).create(opts)
+      (
+        await makeService(make('SKU Inventory temporarily unavailable', 412))
+      ).create(opts)
     ).rejects.toMatchObject({ code: 'TIR_NO_CAPACITY' });
     await expect(
       (await makeService(make('Insufficient Credits!', 412))).create(opts)

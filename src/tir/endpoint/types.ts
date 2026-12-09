@@ -271,8 +271,7 @@ export interface TirEndpointAccessLogListCommandResult {
 export interface TirEndpointAccessLogGetCommandResult {
   action: 'access-log-get';
   endpoint_id: number;
-  file_name: string;
-  lines: string[];
+  item: { file_name: string; lines: string[] };
 }
 
 export interface TirEndpointAsyncConfigCommandResult {
@@ -353,8 +352,9 @@ export interface TirEndpointAttachCommandResult {
 export interface TirEndpointReplicaRestartCommandResult {
   action: 'replica-restart';
   cancelled: boolean;
+  changed: boolean;
   endpoint_id: number;
-  pod_name: string;
+  item: { pod_name: string };
 }
 
 export type TirEndpointStateAction =
@@ -562,13 +562,11 @@ export interface TirEndpointAlertDetachOptions extends TirContextOptions {
   force?: boolean;
 }
 
-export interface TirEndpointSecurityGroupAttachOptions
-  extends TirContextOptions {
+export interface TirEndpointSecurityGroupAttachOptions extends TirContextOptions {
   securityGroupId: string[];
 }
 
-export interface TirEndpointSecurityGroupDetachOptions
-  extends TirContextOptions {
+export interface TirEndpointSecurityGroupDetachOptions extends TirContextOptions {
   force?: boolean;
   securityGroupId: string[];
 }
@@ -587,5 +585,5 @@ export interface TirEndpointAsyncUpdateOptions extends TirContextOptions {
 export interface TirEndpointAsyncRequestListOptions extends TirContextOptions {
   interval: '1d' | '1h' | '30d' | '7d';
   limit: string;
-  request?: string;
+  requestId?: string;
 }

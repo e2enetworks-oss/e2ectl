@@ -26,7 +26,9 @@ const ROW = {
   tags: ['Tool Calling']
 };
 
-function memoryClient(overrides: Partial<TirModelLibraryClient>): TirModelLibraryClient {
+function memoryClient(
+  overrides: Partial<TirModelLibraryClient>
+): TirModelLibraryClient {
   return {
     getModel: () => Promise.resolve(ROW),
     listModels: () => Promise.resolve([ROW]),
@@ -48,7 +50,11 @@ async function run(
   });
   const stdout = new MemoryWriter();
   const program = createProgram(
-    createTestRuntime({ createTirModelLibraryClient: () => client, stdout, store })
+    createTestRuntime({
+      createTirModelLibraryClient: () => client,
+      stdout,
+      store
+    })
   );
   await program.parseAsync(['node', 'e2ectl', ...args]);
   return stdout.buffer;
@@ -67,7 +73,9 @@ describe('tir model-library commands', () => {
       slug: 'llama-3-1-8b-instruct'
     });
     expect(JSON.stringify(parsed)).not.toContain('optimized_profiles');
-    expect(JSON.stringify(parsed)).not.toContain('optimised_framework_version_id');
+    expect(JSON.stringify(parsed)).not.toContain(
+      'optimised_framework_version_id'
+    );
     expect(JSON.stringify(parsed)).not.toContain('staff-only');
   });
 
@@ -85,7 +93,12 @@ describe('tir model-library commands', () => {
   });
 
   it('prints discovery steps but never a create command', async () => {
-    const output = await run(['tir', 'model-library', 'get', 'llama-3-1-8b-instruct']);
+    const output = await run([
+      'tir',
+      'model-library',
+      'get',
+      'llama-3-1-8b-instruct'
+    ]);
     expect(output).toContain('endpoint framework list');
     expect(output).toContain('endpoint plan list --framework vllm');
     expect(output).toContain('meta-llama/Llama-3.1-8B-Instruct');
@@ -131,7 +144,9 @@ describe('model-library edges', () => {
   });
 
   it('validates the slug and maps an unavailable catalogue', async () => {
-    await expect(run(['tir', 'model-library', 'get', ' '])).rejects.toMatchObject({
+    await expect(
+      run(['tir', 'model-library', 'get', ' '])
+    ).rejects.toMatchObject({
       code: 'USAGE'
     });
 
@@ -142,13 +157,22 @@ describe('model-library edges', () => {
           new AppError('forbidden', { code: 'FORBIDDEN', httpStatus: 401 })
         )
     });
-    await expect(run(['tir', 'model-library', 'list'], unavailable)).rejects.toMatchObject({
+    await expect(
+      run(['tir', 'model-library', 'list'], unavailable)
+    ).rejects.toMatchObject({
       code: 'API_REQUEST_FAILED'
     });
   });
 
   it('treats a whitespace search as no search', async () => {
-    const output = await run(['--json', 'tir', 'model-library', 'list', '--search', '  ']);
+    const output = await run([
+      '--json',
+      'tir',
+      'model-library',
+      'list',
+      '--search',
+      '  '
+    ]);
     expect((JSON.parse(output) as { items: unknown[] }).items).toHaveLength(1);
   });
 });

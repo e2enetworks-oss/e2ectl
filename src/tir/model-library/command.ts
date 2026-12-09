@@ -45,7 +45,10 @@ export function buildTirModelLibraryCommand(runtime: CliRuntime): Command {
       .description(
         'List the catalogue models visible to this account, with a client-side --search over name, provider and slug.'
       )
-      .option('--search <text>', 'Only rows whose name, provider or slug contains this text.')
+      .option(
+        '--search <text>',
+        'Only rows whose name, provider or slug contains this text.'
+      )
   ).action(
     async (options: TirModelLibraryListOptions, commandInstance: Command) => {
       write(await service.list(options), commandInstance);

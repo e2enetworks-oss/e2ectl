@@ -107,11 +107,9 @@ export function buildTirModelCommand(runtime: CliRuntime): Command {
         'File holding the external bucket secret key, or - to read stdin. Never pass the key itself on the command line.'
       )
       .addHelpText('after', CREATE_EXAMPLES)
-  ).action(
-    async (options: TirModelCreateOptions, commandInstance: Command) => {
-      write(await service.create(options), commandInstance);
-    }
-  );
+  ).action(async (options: TirModelCreateOptions, commandInstance: Command) => {
+    write(await service.create(options), commandInstance);
+  });
 
   addTirContextOptions(
     command
@@ -160,7 +158,10 @@ export function buildTirModelCommand(runtime: CliRuntime): Command {
   const object = new Command('object').description(
     'Browse and delete files in a model repository bucket.'
   );
-  object.helpCommand('help [command]', 'Show help for a tir model object command');
+  object.helpCommand(
+    'help [command]',
+    'Show help for a tir model object command'
+  );
   addTirContextOptions(
     object
       .command('list <modelId>')
@@ -176,7 +177,6 @@ export function buildTirModelCommand(runtime: CliRuntime): Command {
     }
   );
   addTirContextOptions(
-
     object
       .command('delete <modelId>')
       .description('Delete one object from the repository bucket.')

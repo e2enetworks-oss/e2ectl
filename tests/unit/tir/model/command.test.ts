@@ -77,16 +77,14 @@ describe('tir model commands', () => {
     expect(list.output).not.toContain(SECRET);
     const get = await run(['--json', 'tir', 'model', 'get', '77']);
     expect(get.output).not.toContain(SECRET);
-    expect((JSON.parse(get.output) as { item: { credential_hint: string } }).item.credential_hint).toBe(
-      'e2ectl tir model credential get 77'
-    );
+    expect(
+      (JSON.parse(get.output) as { item: { credential_hint: string } }).item
+        .credential_hint
+    ).toBe('e2ectl tir model credential get 77');
   });
 
   it('filters --name case-sensitively on the fetched rows', async () => {
-    const rows = [
-      MODEL,
-      { ...MODEL, id: 78, name: 'Support-Bot' }
-    ];
+    const rows = [MODEL, { ...MODEL, id: 78, name: 'Support-Bot' }];
     const { output } = await run(
       ['--json', 'tir', 'model', 'list', '--name', 'support'],
       memoryClient({ listModels: () => Promise.resolve(rows) })
@@ -104,7 +102,16 @@ describe('tir model commands', () => {
       }
     });
     const { output } = await run(
-      ['--json', 'tir', 'model', 'create', '--name', 'support-bot', '--storage-type', 'new'],
+      [
+        '--json',
+        'tir',
+        'model',
+        'create',
+        '--name',
+        'support-bot',
+        '--storage-type',
+        'new'
+      ],
       client
     );
     expect(body).toEqual({
@@ -248,9 +255,26 @@ describe('model command edges', () => {
   it.each([
     [['--name', 'support-bot', '--storage-type', 'existing'], 'Bucket name'],
     [['--name', 'support-bot', '--bucket', 'b'], 'takes no --bucket'],
-    [['--name', 'support-bot', '--storage-type', 'external', '--bucket', 'b'], 'Access key'],
+    [
+      ['--name', 'support-bot', '--storage-type', 'external', '--bucket', 'b'],
+      'Access key'
+    ],
     [['--name', 'Bad_Name'], 'not allowed'],
-    [['--name', 'support-bot', '--storage-type', 'external', '--bucket', 'b', '--access-key', 'A', '--secret-key-file', '/missing'], 'Could not read']
+    [
+      [
+        '--name',
+        'support-bot',
+        '--storage-type',
+        'external',
+        '--bucket',
+        'b',
+        '--access-key',
+        'A',
+        '--secret-key-file',
+        '/missing'
+      ],
+      'Could not read'
+    ]
   ])('refuses %j', async (flags, message) => {
     await expect(
       run(['tir', 'model', 'create', ...flags], memoryClient({}))
@@ -267,9 +291,13 @@ describe('model command edges', () => {
 
     const missing = memoryClient({
       getModel: () =>
-        Promise.reject(new AppError('missing', { code: 'NOT_FOUND', httpStatus: 404 }))
+        Promise.reject(
+          new AppError('missing', { code: 'NOT_FOUND', httpStatus: 404 })
+        )
     });
-    await expect(run(['tir', 'model', 'get', '77'], missing)).rejects.toMatchObject({
+    await expect(
+      run(['tir', 'model', 'get', '77'], missing)
+    ).rejects.toMatchObject({
       code: 'TIR_NOT_FOUND'
     });
   });
@@ -282,11 +310,19 @@ describe('model command edges', () => {
         return Promise.resolve();
       }
     });
-    const { output } = await run(['tir', 'model', 'delete', '77'], client, true);
+    const { output } = await run(
+      ['tir', 'model', 'delete', '77'],
+      client,
+      true
+    );
     expect(deleted).toBe(1);
     expect(output).toContain('Deleted model repository');
 
-    const cancelled = await run(['tir', 'model', 'delete', '77'], client, false);
+    const cancelled = await run(
+      ['tir', 'model', 'delete', '77'],
+      client,
+      false
+    );
     expect(cancelled.output).toContain('cancelled');
   });
 
@@ -298,8 +334,13 @@ describe('model command edges', () => {
           { is_dir: true, name: 'dir', size: null }
         ])
     });
-    const listed = await run(['--json', 'tir', 'model', 'object', 'list', '77'], objects);
-    expect((JSON.parse(listed.output) as { items: unknown[] }).items).toHaveLength(2);
+    const listed = await run(
+      ['--json', 'tir', 'model', 'object', 'list', '77'],
+      objects
+    );
+    expect(
+      (JSON.parse(listed.output) as { items: unknown[] }).items
+    ).toHaveLength(2);
 
     const cancelled = await run(
       ['tir', 'model', 'object', 'delete', '77', '--object-name', 'x'],
@@ -375,7 +416,15 @@ describe('model create and delete errors', () => {
     });
     await expect(
       run(
-        ['tir', 'model', 'create', '--name', 'support-bot', '--storage-type', 'new'],
+        [
+          'tir',
+          'model',
+          'create',
+          '--name',
+          'support-bot',
+          '--storage-type',
+          'new'
+        ],
         taken
       )
     ).rejects.toMatchObject({ code: 'API_REQUEST_FAILED' });
@@ -383,18 +432,35 @@ describe('model create and delete errors', () => {
 
   it('words the delete per storage type and maps a missing object', async () => {
     for (const storage_type of ['e2e_s3', 'external']) {
-      const client = memoryClient({ getModel: () => Promise.resolve({ ...MODEL, storage_type }) });
-      const cancelled = await run(['tir', 'model', 'delete', '77'], client, false);
+      const client = memoryClient({
+        getModel: () => Promise.resolve({ ...MODEL, storage_type })
+      });
+      const cancelled = await run(
+        ['tir', 'model', 'delete', '77'],
+        client,
+        false
+      );
       expect(cancelled.output).toContain('cancelled');
     }
 
     const missing = memoryClient({
       deleteObject: () =>
-        Promise.reject(new AppError('missing', { code: 'NOT_FOUND', httpStatus: 404 }))
+        Promise.reject(
+          new AppError('missing', { code: 'NOT_FOUND', httpStatus: 404 })
+        )
     });
     await expect(
       run(
-        ['tir', 'model', 'object', 'delete', '77', '--object-name', 'x', '--force'],
+        [
+          'tir',
+          'model',
+          'object',
+          'delete',
+          '77',
+          '--object-name',
+          'x',
+          '--force'
+        ],
         missing
       )
     ).rejects.toMatchObject({ code: 'TIR_NOT_FOUND' });
@@ -408,7 +474,10 @@ describe('model create and delete errors', () => {
         return Promise.resolve([]);
       }
     });
-    await run(['tir', 'model', 'object', 'list', '77', '--prefix', 'weights/'], client);
+    await run(
+      ['tir', 'model', 'object', 'list', '77', '--prefix', 'weights/'],
+      client
+    );
     expect(seen).toBe('weights/');
   });
 });

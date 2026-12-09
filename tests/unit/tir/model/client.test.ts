@@ -6,7 +6,9 @@ function ok(data: unknown, extra: Record<string, unknown> = {}) {
   return { code: 200, data, errors: {}, message: 'OK', ...extra };
 }
 
-function transport(overrides: Partial<Record<keyof ApiTransport, unknown>> = {}): ApiTransport {
+function transport(
+  overrides: Partial<Record<keyof ApiTransport, unknown>> = {}
+): ApiTransport {
   return {
     delete: vi.fn(() => Promise.resolve(ok({}))),
     get: vi.fn(() => Promise.resolve(ok([]))),
@@ -18,16 +20,23 @@ function transport(overrides: Partial<Record<keyof ApiTransport, unknown>> = {})
 
 describe('model API client', () => {
   it('pages repositories and objects', async () => {
-    const repoPage = Array.from({ length: 100 }, (_, index) => ({ id: index + 1, name: `n${index}` }));
+    const repoPage = Array.from({ length: 100 }, (_, index) => ({
+      id: index + 1,
+      name: `n${index}`
+    }));
     const get = vi
       .fn()
       .mockResolvedValueOnce(ok(repoPage, { total_count: 101 }))
-      .mockResolvedValueOnce(ok([{ id: 101, name: 'last' }], { total_count: 101 }));
+      .mockResolvedValueOnce(
+        ok([{ id: 101, name: 'last' }], { total_count: 101 })
+      );
     const client = new TirModelApiClient(transport({ get }));
     const models = await client.listModels();
     expect(models).toHaveLength(101);
 
-    const objectPage = Array.from({ length: 100 }, (_, index) => ({ name: `o${index}` }));
+    const objectPage = Array.from({ length: 100 }, (_, index) => ({
+      name: `o${index}`
+    }));
     const objectGet = vi
       .fn()
       .mockResolvedValueOnce(ok(objectPage, { total_count: 101 }))
@@ -46,7 +55,9 @@ describe('model API client', () => {
     await client.createModel({ name: 'm' });
     await client.deleteModel(1);
     await client.deleteObject(1, 'a.bin');
-    expect(post).toHaveBeenCalledWith('/serving/model/', { body: { name: 'm' } });
+    expect(post).toHaveBeenCalledWith('/serving/model/', {
+      body: { name: 'm' }
+    });
     expect(del).toHaveBeenCalledWith('/serving/model/1/bucket/', {
       query: { object_name: 'a.bin' }
     });
@@ -71,11 +82,15 @@ describe('model API client', () => {
     const notFound = new TirModelApiClient(
       transport({
         get: vi.fn(() =>
-          Promise.reject(new AppError('not found', { code: 'NOT_FOUND', httpStatus: 404 }))
+          Promise.reject(
+            new AppError('not found', { code: 'NOT_FOUND', httpStatus: 404 })
+          )
         )
       })
     );
-    await expect(notFound.getModel(1)).rejects.toMatchObject({ code: 'NOT_FOUND' });
+    await expect(notFound.getModel(1)).rejects.toMatchObject({
+      code: 'NOT_FOUND'
+    });
   });
 });
 
@@ -85,8 +100,12 @@ describe('model client extras', () => {
     const client = new TirModelApiClient(transport({ get }));
     expect(await client.listModels()).toEqual([]);
 
-    const hundred = Array.from({ length: 100 }, (_, index) => ({ name: `o${index}` }));
-    const objectGet = vi.fn(() => Promise.resolve(ok(hundred, { total_count: 100 })));
+    const hundred = Array.from({ length: 100 }, (_, index) => ({
+      name: `o${index}`
+    }));
+    const objectGet = vi.fn(() =>
+      Promise.resolve(ok(hundred, { total_count: 100 }))
+    );
     const objectClient = new TirModelApiClient(transport({ get: objectGet }));
     expect(await objectClient.listObjects(1, undefined)).toHaveLength(100);
     expect(objectGet).toHaveBeenCalledTimes(1);

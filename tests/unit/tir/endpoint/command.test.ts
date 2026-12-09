@@ -103,7 +103,9 @@ async function run(
   const program = createProgram(
     createTestRuntime({
       createTirEndpointClient: () => client,
-      ...(planClient === undefined ? {} : { createTirPlanClient: () => planClient }),
+      ...(planClient === undefined
+        ? {}
+        : { createTirPlanClient: () => planClient }),
       stdout,
       store
     })
@@ -133,13 +135,15 @@ describe('tir endpoint commands', () => {
       })
     );
     const parsed = JSON.parse(output) as {
-      items: Array<Record<string, unknown> & { versions: Array<{ id: number }> }>;
+      items: Array<
+        Record<string, unknown> & { versions: Array<{ id: number }> }
+      >;
     };
     expect(parsed.items).toHaveLength(1);
     expect(parsed.items[0]!).toMatchObject({ creatable: true, name: 'vllm' });
-    expect(parsed.items[0]!.versions.map((version: { id: number }) => version.id)).toEqual([
-      88
-    ]);
+    expect(
+      parsed.items[0]!.versions.map((version: { id: number }) => version.id)
+    ).toEqual([88]);
   });
 
   it('lists only CPU and GPU plans and passes the framework', async () => {
@@ -151,14 +155,32 @@ describe('tir endpoint commands', () => {
         listPlans: (sent) => {
           query = sent;
           return Promise.resolve({
-            CPU: [{ name: 'c1', plans: [{ sku_item_price_id: 1, sku_type: 'hourly' }] }],
-            GPU: [{ name: 'g1', plans: [{ sku_item_price_id: 2, sku_type: 'hourly' }] }],
-            SPOT_INSTANCE: [{ name: 's1', plans: [{ sku_item_price_id: 3, sku_type: 'hourly' }] }]
+            CPU: [
+              {
+                name: 'c1',
+                plans: [{ sku_item_price_id: 1, sku_type: 'hourly' }]
+              }
+            ],
+            GPU: [
+              {
+                name: 'g1',
+                plans: [{ sku_item_price_id: 2, sku_type: 'hourly' }]
+              }
+            ],
+            SPOT_INSTANCE: [
+              {
+                name: 's1',
+                plans: [{ sku_item_price_id: 3, sku_type: 'hourly' }]
+              }
+            ]
           } as never);
         }
       }
     );
-    expect(query).toMatchObject({ framework: 'vllm', service: 'inference_service' });
+    expect(query).toMatchObject({
+      framework: 'vllm',
+      service: 'inference_service'
+    });
     const planOutput = JSON.parse(output) as { items: Array<{ name: string }> };
     expect(planOutput.items.map((plan) => plan.name)).toEqual(['c1', 'g1']);
   });
@@ -171,7 +193,14 @@ describe('tir endpoint commands', () => {
     const env = (JSON.parse(plain) as { item: { env: unknown[] } }).item.env;
     expect(env).toEqual([{ key: 'API_TOKEN', value: null }]);
 
-    const shown = await run(['--json', 'tir', 'endpoint', 'get', '5512', '--show-env']);
+    const shown = await run([
+      '--json',
+      'tir',
+      'endpoint',
+      'get',
+      '5512',
+      '--show-env'
+    ]);
     expect(shown).toContain('customer-secret');
     expect(shown).not.toContain('platform-secret');
     expect(shown).not.toContain(SECRET);
@@ -228,9 +257,15 @@ describe('tir endpoint commands', () => {
       },
       getEndpoint: () => Promise.resolve({ ...RAW, status: 'stopped' })
     });
-    const output = await run(['--json', 'tir', 'endpoint', 'stop', '5512'], client);
+    const output = await run(
+      ['--json', 'tir', 'endpoint', 'stop', '5512'],
+      client
+    );
     expect(writes).toBe(0);
-    expect(JSON.parse(output)).toMatchObject({ changed: false, action: 'stop' });
+    expect(JSON.parse(output)).toMatchObject({
+      changed: false,
+      action: 'stop'
+    });
   });
 
   it('requires the project-scoped pre-read before a replica restart', async () => {
@@ -253,7 +288,18 @@ describe('tir endpoint commands', () => {
       }
     });
     await expect(
-      run(['tir', 'endpoint', 'replica', 'restart', '5512', 'is-5512-a', '--force'], client)
+      run(
+        [
+          'tir',
+          'endpoint',
+          'replica',
+          'restart',
+          '5512',
+          'is-5512-a',
+          '--force'
+        ],
+        client
+      )
     ).rejects.toMatchObject({ code: 'TIR_NOT_FOUND' });
     expect(preRead).toBe(1);
     expect(deleted).toBe(0);
@@ -334,7 +380,16 @@ describe('endpoint command wiring', () => {
       ['tir', 'endpoint', 'start', '5512'],
       ['tir', 'endpoint', 'restart', '5512', '--force'],
       ['tir', 'endpoint', 'delete', '5512', '--force'],
-      ['tir', 'endpoint', 'autoscale', 'disable', '5512', '--workers', '1', '--force'],
+      [
+        'tir',
+        'endpoint',
+        'autoscale',
+        'disable',
+        '5512',
+        '--workers',
+        '1',
+        '--force'
+      ],
       [
         'tir',
         'endpoint',
@@ -351,9 +406,35 @@ describe('endpoint command wiring', () => {
         '2'
       ],
       ['tir', 'endpoint', 'alert', 'attach', '5512', '--alert-id', '1'],
-      ['tir', 'endpoint', 'alert', 'detach', '5512', '--alert-id', '42', '--force'],
-      ['tir', 'endpoint', 'security-group', 'attach', '5512', '--security-group-id', '3'],
-      ['tir', 'endpoint', 'security-group', 'detach', '5512', '--security-group-id', '3', '--force'],
+      [
+        'tir',
+        'endpoint',
+        'alert',
+        'detach',
+        '5512',
+        '--alert-id',
+        '42',
+        '--force'
+      ],
+      [
+        'tir',
+        'endpoint',
+        'security-group',
+        'attach',
+        '5512',
+        '--security-group-id',
+        '3'
+      ],
+      [
+        'tir',
+        'endpoint',
+        'security-group',
+        'detach',
+        '5512',
+        '--security-group-id',
+        '3',
+        '--force'
+      ],
       ['tir', 'endpoint', 'async', 'update', '5512', '--enabled', 'false']
     ]) {
       const output = await run(args, withAlert);
@@ -382,7 +463,12 @@ describe('endpoint command wiring', () => {
               gpu_card_type: 'H100',
               name: '1xH100',
               plans: [
-                { currency: 'USD', sku_item_price_id: 9001, sku_type: 'hourly', unit_price: 2.4 }
+                {
+                  currency: 'USD',
+                  sku_item_price_id: 9001,
+                  sku_type: 'hourly',
+                  unit_price: 2.4
+                }
               ],
               sku_id: 120
             }
@@ -411,12 +497,29 @@ describe('endpoint command wiring', () => {
     expect(created.length).toBeGreaterThan(0);
 
     expect(
-      (await run(['tir', 'endpoint', 'update', '5512', '--name', 'x', '--force'], frameworksAndPlans))
-        .length
+      (
+        await run(
+          ['tir', 'endpoint', 'update', '5512', '--name', 'x', '--force'],
+          frameworksAndPlans
+        )
+      ).length
     ).toBeGreaterThan(0);
     expect(
-      (await run(['tir', 'endpoint', 'upgrade', '5512', '--plan-id', '9001', '--force'], frameworksAndPlans, plans))
-        .length
+      (
+        await run(
+          [
+            'tir',
+            'endpoint',
+            'upgrade',
+            '5512',
+            '--plan-id',
+            '9001',
+            '--force'
+          ],
+          frameworksAndPlans,
+          plans
+        )
+      ).length
     ).toBeGreaterThan(0);
   });
 });

@@ -160,7 +160,9 @@ export class TirEndpointService {
     return { action: 'plan-list', items };
   }
 
-  async list(options: TirEndpointListOptions): Promise<TirEndpointListCommandResult> {
+  async list(
+    options: TirEndpointListOptions
+  ): Promise<TirEndpointListCommandResult> {
     const credentials = await this.credentials(options);
     const client = this.dependencies.createTirEndpointClient(credentials);
     const names = readFilter(options.name);
@@ -181,8 +183,7 @@ export class TirEndpointService {
     const items = rows
       .filter(
         (row) =>
-          names === undefined ||
-          names.some((name) => row.name.includes(name))
+          names === undefined || names.some((name) => row.name.includes(name))
       )
       .map((row) => this.toItem(row, credentials, false));
 
@@ -195,7 +196,12 @@ export class TirEndpointService {
   ): Promise<TirEndpointGetCommandResult> {
     const id = assertEndpointId(endpointId);
     const read = await this.preRead(id, options);
-    const item = this.toItem(read.raw, read.credentials, true, options.showEnv === true);
+    const item = this.toItem(
+      read.raw,
+      read.credentials,
+      true,
+      options.showEnv === true
+    );
     item.security_groups = await this.readSecurityGroups(read.client, id);
     return { action: 'get', item };
   }
@@ -204,11 +210,7 @@ export class TirEndpointService {
     options: TirEndpointCreateOptions
   ): Promise<TirEndpointCreateCommandResult> {
     const credentials = await this.credentials(options);
-    const prepared = await prepareCreate(
-      this.runtime(),
-      credentials,
-      options
-    );
+    const prepared = await prepareCreate(this.runtime(), credentials, options);
     const client = this.dependencies.createTirEndpointClient(credentials);
 
     if (prepared.rateWarning !== undefined) {
@@ -242,10 +244,14 @@ export class TirEndpointService {
     if (timeoutMs === undefined) {
       return {
         action: 'create',
-        ...(prepared.billing === undefined ? {} : { billing: prepared.billing }),
+        ...(prepared.billing === undefined
+          ? {}
+          : { billing: prepared.billing }),
         items: [this.toItem(created, credentials, true)],
         waited: false,
-        ...(prepared.warnings.length === 0 ? {} : { warnings: prepared.warnings })
+        ...(prepared.warnings.length === 0
+          ? {}
+          : { warnings: prepared.warnings })
       };
     }
 
@@ -276,7 +282,9 @@ export class TirEndpointService {
     const read = await this.preRead(id, options);
     const stopped = normalizedStatus(read.raw) === 'stopped';
     const override: UpdateOverride = {
-      ...(options.name === undefined ? {} : { name: normalizeRequiredString(options.name, 'Name', '--name') }),
+      ...(options.name === undefined
+        ? {}
+        : { name: normalizeRequiredString(options.name, 'Name', '--name') }),
       ...(options.image === undefined ? {} : { image: options.image }),
       ...(options.command === undefined ? {} : { command: options.command }),
       ...(options.args === undefined ? {} : { args: options.args }),
@@ -311,14 +319,19 @@ export class TirEndpointService {
           'Run it on its own.'
         );
       }
-      await read.client.endpointAction(id, buildPolicyBody(read.raw, options.postCommitBehavior));
+      await read.client.endpointAction(
+        id,
+        buildPolicyBody(read.raw, options.postCommitBehavior)
+      );
       return {
         action: 'update',
         changed: true,
         endpoint_id: id,
         item: this.toItem(read.raw, read.credentials, true),
         waited: false,
-        warnings: ['Saved the end-of-term policy; the endpoint was not restarted.']
+        warnings: [
+          'Saved the end-of-term policy; the endpoint was not restarted.'
+        ]
       };
     }
 
@@ -361,7 +374,11 @@ export class TirEndpointService {
         : undefined;
     const item = await afterWrite(id, async () => {
       if (timeoutMs === undefined) {
-        return this.toItem(await read.client.getEndpoint(id), read.credentials, true);
+        return this.toItem(
+          await read.client.getEndpoint(id),
+          read.credentials,
+          true
+        );
       }
       return await this.waitForEndpoint(
         read.client,
@@ -388,7 +405,10 @@ export class TirEndpointService {
   ): Promise<TirEndpointStateCommandResult> {
     const id = assertEndpointId(endpointId);
     const read = await this.preRead(id, options);
-    if (read.raw.committed_info !== undefined && read.raw.committed_info !== null) {
+    if (
+      read.raw.committed_info !== undefined &&
+      read.raw.committed_info !== null
+    ) {
       throw usage(
         'Committed endpoints keep their plan until the term ends.',
         'Use `e2ectl tir endpoint update --post-commit-behavior`, or delete it.'
@@ -399,7 +419,10 @@ export class TirEndpointService {
     const plans = filterInferencePlans(
       await listTirPlans(
         this.dependencies.createTirPlanClient(read.credentials),
-        { service: 'inference_service', framework: read.raw.framework ?? undefined },
+        {
+          service: 'inference_service',
+          framework: read.raw.framework ?? undefined
+        },
         'endpoint framework list'
       )
     );
@@ -410,7 +433,8 @@ export class TirEndpointService {
         'Run `e2ectl tir endpoint plan list` and pass one of its hourly plan ids.'
       );
     }
-    const currentSeries = read.raw.sku_details?.specs?.gpu === null ? 'CPU' : 'GPU';
+    const currentSeries =
+      read.raw.sku_details?.specs?.gpu === null ? 'CPU' : 'GPU';
     const targetSeries = target.gpu === null ? 'CPU' : 'GPU';
     if (stopped && currentSeries !== targetSeries) {
       throw usage(
@@ -445,7 +469,11 @@ export class TirEndpointService {
         : undefined;
     const item = await afterWrite(id, async () => {
       if (timeoutMs === undefined) {
-        return this.toItem(await read.client.getEndpoint(id), read.credentials, true);
+        return this.toItem(
+          await read.client.getEndpoint(id),
+          read.credentials,
+          true
+        );
       }
       return await this.waitForEndpoint(
         read.client,
@@ -520,11 +548,15 @@ export class TirEndpointService {
     const id = assertEndpointId(endpointId);
     const read = await this.preRead(id, options);
     const status = normalizedStatus(read.raw);
-    if (read.raw.committed_info !== undefined && read.raw.committed_info !== null) {
+    if (
+      read.raw.committed_info !== undefined &&
+      read.raw.committed_info !== null
+    ) {
       throw new CliError('Committed model endpoints cannot be stopped.', {
         code: 'TIR_ENDPOINT_COMMITTED',
         exitCode: EXIT_CODES.general,
-        suggestion: 'Delete it with `e2ectl tir endpoint delete <id>` to end it; there is no refund.'
+        suggestion:
+          'Delete it with `e2ectl tir endpoint delete <id>` to end it; there is no refund.'
       });
     }
     if (status === 'stopped' || status === 'terminating') {
@@ -596,14 +628,20 @@ export class TirEndpointService {
     const id = assertEndpointId(endpointId);
     const read = await this.preRead(id, options);
     if (normalizedStatus(read.raw) === 'stopped') {
-      throw new CliError('Autoscaling cannot change while the endpoint is stopped.', {
-        code: 'TIR_ENDPOINT_NOT_RUNNING',
-        exitCode: EXIT_CODES.general,
-        suggestion: 'Start the endpoint first.'
-      });
+      throw new CliError(
+        'Autoscaling cannot change while the endpoint is stopped.',
+        {
+          code: 'TIR_ENDPOINT_NOT_RUNNING',
+          exitCode: EXIT_CODES.general,
+          suggestion: 'Start the endpoint first.'
+        }
+      );
     }
     if (read.raw.framework === 'vllm_pd') {
-      throw usage('Autoscaling is not supported for this framework.', 'Change it in the console.');
+      throw usage(
+        'Autoscaling is not supported for this framework.',
+        'Change it in the console.'
+      );
     }
     const min = normalizeMinimumInteger(
       options.minWorkers,
@@ -618,7 +656,10 @@ export class TirEndpointService {
       1
     );
     if (min > max) {
-      throw usage('--min-workers cannot be greater than --max-workers.', 'Lower one.');
+      throw usage(
+        '--min-workers cannot be greater than --max-workers.',
+        'Lower one.'
+      );
     }
     const committed = numberOr(read.raw.current_replica_state?.committed) ?? 0;
     if (min < committed) {
@@ -636,7 +677,12 @@ export class TirEndpointService {
     const body = {
       action: 'update_auto_scale',
       auto_scale_policy: {
-        initial_cooldown_period: readDefaulted(options.initialCooldown, 300, 30, 86_400),
+        initial_cooldown_period: readDefaulted(
+          options.initialCooldown,
+          300,
+          30,
+          86_400
+        ),
         is_hold_queue: metric.metric !== 'custom',
         max_replicas: max,
         min_replicas: min,
@@ -655,7 +701,11 @@ export class TirEndpointService {
     };
     const item = await afterWrite(id, async () => {
       await read.client.endpointAction(id, body);
-      return this.toItem(await read.client.getEndpoint(id), read.credentials, true);
+      return this.toItem(
+        await read.client.getEndpoint(id),
+        read.credentials,
+        true
+      );
     });
     return {
       action: 'autoscale-update',
@@ -677,7 +727,12 @@ export class TirEndpointService {
   ): Promise<TirEndpointStateCommandResult> {
     const id = assertEndpointId(endpointId);
     const read = await this.preRead(id, options);
-    const workers = normalizeMinimumInteger(options.workers, 'Workers', '--workers', 1);
+    const workers = normalizeMinimumInteger(
+      options.workers,
+      'Workers',
+      '--workers',
+      1
+    );
     const confirmed = await confirmUnlessForced(
       this.dependencies,
       options.force,
@@ -698,7 +753,11 @@ export class TirEndpointService {
         action: 'disable_auto_scale',
         replicas: workers
       });
-      return this.toItem(await read.client.getEndpoint(id), read.credentials, true);
+      return this.toItem(
+        await read.client.getEndpoint(id),
+        read.credentials,
+        true
+      );
     });
     return {
       action: 'autoscale-disable',
@@ -726,8 +785,19 @@ export class TirEndpointService {
         : undefined;
     const query =
       options.seconds !== undefined
-        ? { seconds: normalizeMinimumInteger(options.seconds, 'Seconds', '--seconds', 1) }
-        : { lines: lines ?? normalizeMinimumInteger(options.lines!, 'Lines', '--lines', 1) };
+        ? {
+            seconds: normalizeMinimumInteger(
+              options.seconds,
+              'Seconds',
+              '--seconds',
+              1
+            )
+          }
+        : {
+            lines:
+              lines ??
+              normalizeMinimumInteger(options.lines!, 'Lines', '--lines', 1)
+          };
     return {
       action: 'log-list',
       endpoint_id: id,
@@ -749,7 +819,9 @@ export class TirEndpointService {
       items: rows.map((row) => ({
         name: stringField(row.file_name) || stringField(row.name),
         ...(typeof row.size === 'number' ? { size: row.size } : {}),
-        ...(typeof row.last_modified === 'string' ? { updated_at: row.last_modified } : {})
+        ...(typeof row.last_modified === 'string'
+          ? { updated_at: row.last_modified }
+          : {})
       }))
     };
   }
@@ -764,8 +836,7 @@ export class TirEndpointService {
     return {
       action: 'access-log-get',
       endpoint_id: id,
-      file_name: file,
-      lines: await read.client.getAccessLog(id, file)
+      item: { file_name: file, lines: await read.client.getAccessLog(id, file) }
     };
   }
 
@@ -816,16 +887,18 @@ export class TirEndpointService {
       return {
         action: 'replica-restart',
         cancelled: true,
+        changed: false,
         endpoint_id: id,
-        pod_name: pod
+        item: { pod_name: pod }
       };
     }
     await read.client.deleteReplica(id, pod);
     return {
       action: 'replica-restart',
       cancelled: false,
+      changed: true,
       endpoint_id: id,
-      pod_name: pod
+      item: { pod_name: pod }
     };
   }
 
@@ -878,7 +951,11 @@ export class TirEndpointService {
     options: TirEndpointMetricOptions
   ): Promise<TirEndpointMetricGetCommandResult> {
     const id = assertEndpointId(endpointId);
-    const metric = normalizeRequiredString(options.metric ?? '', 'Metric', '--metric');
+    const metric = normalizeRequiredString(
+      options.metric ?? '',
+      'Metric',
+      '--metric'
+    );
     const read = await this.preRead(id, options);
     assertMetricsAvailable(id, read.raw);
     const interval = assertInterval(options.interval);
@@ -972,12 +1049,15 @@ export class TirEndpointService {
     for (const alertId of ids) {
       const attachment = attachments.find((row) => row.alert_id === alertId);
       if (attachment === undefined) {
-        throw new CliError(`Alert ${alertId} is not attached to endpoint ${id}.`, {
-          code: 'TIR_ENDPOINT_ALERT_NOT_ATTACHED',
-          doneIds: done,
-          exitCode: EXIT_CODES.general,
-          suggestion: `Run \`${formatTirCommand(`endpoint alert list ${id}`)}\`.`
-        });
+        throw new CliError(
+          `Alert ${alertId} is not attached to endpoint ${id}.`,
+          {
+            code: 'TIR_ENDPOINT_ALERT_NOT_ATTACHED',
+            doneIds: done,
+            exitCode: EXIT_CODES.general,
+            suggestion: `Run \`${formatTirCommand(`endpoint alert list ${id}`)}\`.`
+          }
+        );
       }
       await read.client.detachAlert(id, attachment.attachment_id);
       done.push(alertId);
@@ -1128,11 +1208,11 @@ export class TirEndpointService {
     const limit = normalizeMinimumInteger(options.limit, 'Limit', '--limit', 0);
     const filter = ASYNC_DATE_FILTERS[options.interval] ?? 'last_hour';
     const query: Record<string, string> = { date_filter: filter };
-    if (options.request !== undefined && options.request.trim() !== '') {
-      query.request_id = options.request.trim();
+    if (options.requestId !== undefined && options.requestId.trim() !== '') {
+      query.request_id = options.requestId.trim();
     }
     if (options.interval === '30d') {
-      const today = (this.dependencies.now?.() ?? new Date());
+      const today = this.dependencies.now?.() ?? new Date();
       const start = new Date(today.getTime() - 30 * 24 * 60 * 60 * 1000);
       query.start_date = formatDdMmYyyy(start);
       query.end_date = formatDdMmYyyy(today);
@@ -1150,7 +1230,9 @@ export class TirEndpointService {
 
   // Exported for tir load-balancer: resolves an endpoint to the target it
   // sends. Refuses unless the endpoint is ready.
-  async getEndpointRef(id: number): Promise<{ name: string; resource_ref: string }> {
+  async getEndpointRef(
+    id: number
+  ): Promise<{ name: string; resource_ref: string }> {
     const credentials = await this.credentials({});
     const read = await this.preReadWith(id, credentials);
     if (normalizedStatus(read.raw) !== 'ready') {
@@ -1224,7 +1306,11 @@ export class TirEndpointService {
         : undefined;
     const item = await afterWrite(id, async () => {
       if (timeoutMs === undefined) {
-        return this.toItem(await read.client.getEndpoint(id), read.credentials, true);
+        return this.toItem(
+          await read.client.getEndpoint(id),
+          read.credentials,
+          true
+        );
       }
       return await this.waitForEndpoint(
         read.client,
@@ -1278,7 +1364,13 @@ export class TirEndpointService {
       }
     }
     return action === 'alert-attach'
-      ? { action, alert_ids: ids, cancelled: false, done_ids: done, endpoint_id: id }
+      ? {
+          action,
+          alert_ids: ids,
+          cancelled: false,
+          done_ids: done,
+          endpoint_id: id
+        }
       : {
           action,
           cancelled: false,
@@ -1323,11 +1415,15 @@ export class TirEndpointService {
   ): Promise<void> {
     const rows = await client.listEndpoints({});
     if (rows.some((row) => row.id !== id && row.name === name)) {
-      throw new CliError(`A model endpoint named "${name}" already exists here.`, {
-        code: 'API_REQUEST_FAILED',
-        exitCode: EXIT_CODES.general,
-        suggestion: 'Pick another --name. Endpoint names are unique per region.'
-      });
+      throw new CliError(
+        `A model endpoint named "${name}" already exists here.`,
+        {
+          code: 'API_REQUEST_FAILED',
+          exitCode: EXIT_CODES.general,
+          suggestion:
+            'Pick another --name. Endpoint names are unique per region.'
+        }
+      );
     }
   }
 
@@ -1358,8 +1454,7 @@ export class TirEndpointService {
       isDone: (item) =>
         target === 'stopped'
           ? item.status === 'stopped'
-          : item.status === 'ready' ||
-            (idleWhenZero && item.status === 'idle'),
+          : item.status === 'ready' || (idleWhenZero && item.status === 'idle'),
       isFailed: (item) =>
         item.status === 'error' ||
         item.status === 'failed' ||
@@ -1379,8 +1474,7 @@ export class TirEndpointService {
       throw tirWaitTimeoutError({
         id,
         noun: 'Model endpoint',
-        note:
-          'A large model can take many minutes to download and load; `endpoint get` shows its status.',
+        note: 'A large model can take many minutes to download and load; `endpoint get` shows its status.',
         product: 'endpoint'
       });
     }
@@ -1425,13 +1519,11 @@ export class TirEndpointService {
       running: numberOr(raw.current_replica_state?.running) ?? 0
     };
     const auto = raw.auto_scale_policy;
-    const url = raw.private_cloud_id === undefined || raw.private_cloud_id === null
-      ? buildEndpointUrl(
-          credentials.location,
-          credentials.project_id,
-          raw.id
-        ).url
-      : null;
+    const url =
+      raw.private_cloud_id === undefined || raw.private_cloud_id === null
+        ? buildEndpointUrl(credentials.location, credentials.project_id, raw.id)
+            .url
+        : null;
     const base: TirEndpointItem = {
       async_enabled: raw.async_enabled === true,
       auto_scale: {
@@ -1542,7 +1634,10 @@ function policyToCli(value: string | null | undefined): string | null {
   }
 }
 
-function toStorage(raw: TirEndpointApiItem): { disk_size_gb: number | null; type: string } {
+function toStorage(raw: TirEndpointApiItem): {
+  disk_size_gb: number | null;
+  type: string;
+} {
   const resourceDetails = raw.custom_endpoint_details?.resource_details;
   const disk =
     typeof resourceDetails === 'object' && resourceDetails !== null
@@ -1581,7 +1676,9 @@ function readEnv(
     }));
 }
 
-function toAlertAttachment(row: Record<string, unknown>): TirEndpointAlertAttachment {
+function toAlertAttachment(
+  row: Record<string, unknown>
+): TirEndpointAlertAttachment {
   const alert = (row.alert ?? {}) as Record<string, unknown>;
   return {
     alert_id: numberOr(row.alert_id) ?? numberOr(alert.id) ?? 0,
@@ -1741,15 +1838,17 @@ function readUpgradeBilling(
   options: TirEndpointUpgradeOptions,
   plan: TirPlanItem,
   workers: number
-): {
-  choice: {
-    committed_replicas: number;
-    next_sku_item_price_id: number | null;
-    policy: string;
-  };
-  question: string;
-  summary: TirEndpointBilling;
-} | undefined {
+):
+  | {
+      choice: {
+        committed_replicas: number;
+        next_sku_item_price_id: number | null;
+        policy: string;
+      };
+      question: string;
+      summary: TirEndpointBilling;
+    }
+  | undefined {
   if (options.billingType === 'hourly') {
     if (
       options.committedPlanId !== undefined ||
@@ -1777,7 +1876,10 @@ function readUpgradeBilling(
     );
   }
   if (workers < 1) {
-    throw usage('A committed upgrade needs at least one worker.', 'Start with one.');
+    throw usage(
+      'A committed upgrade needs at least one worker.',
+      'Start with one.'
+    );
   }
   const behavior = options.postCommitBehavior ?? 'auto-renew';
   const policy =
@@ -1799,7 +1901,8 @@ function readUpgradeBilling(
       next_sku_item_price_id: next,
       policy
     },
-    question: `This charges ${total ?? '?'} ${plan.currency ?? ''} for ${workers} worker${workers === 1 ? '' : 's'} for ${committed.days ?? '?'} days now and is not refunded. Continue?`.trim(),
+    question:
+      `This charges ${total ?? '?'} ${plan.currency ?? ''} for ${workers} worker${workers === 1 ? '' : 's'} for ${committed.days ?? '?'} days now and is not refunded. Continue?`.trim(),
     summary: {
       billing_type: 'committed',
       committed_days: committed.days,
@@ -1818,17 +1921,33 @@ function readAutoscaleMetric(
 ): { customMetric?: string; metric: string } {
   const metric = options.metric;
   if (metric === undefined) {
-    throw usage('Autoscaling needs --metric.', 'Pass concurrency, request-rate or custom.');
+    throw usage(
+      'Autoscaling needs --metric.',
+      'Pass concurrency, request-rate or custom.'
+    );
   }
-  if (metric !== 'concurrency' && metric !== 'request-rate' && metric !== 'custom') {
-    throw usage('--metric is concurrency, request-rate or custom.', 'Pass one of them.');
+  if (
+    metric !== 'concurrency' &&
+    metric !== 'request-rate' &&
+    metric !== 'custom'
+  ) {
+    throw usage(
+      '--metric is concurrency, request-rate or custom.',
+      'Pass one of them.'
+    );
   }
   if (metric === 'custom') {
     if (options.customMetric === undefined) {
-      throw usage('--metric custom needs --custom-metric.', 'Pass the custom metric name.');
+      throw usage(
+        '--metric custom needs --custom-metric.',
+        'Pass the custom metric name.'
+      );
     }
     if (min === 0) {
-      throw usage('A custom metric cannot scale to zero workers.', 'Pass --min-workers 1 or more.');
+      throw usage(
+        'A custom metric cannot scale to zero workers.',
+        'Pass --min-workers 1 or more.'
+      );
     }
     return { customMetric: options.customMetric, metric: 'custom' };
   }
@@ -1840,7 +1959,10 @@ function readAutoscaleMetric(
 
 function readTarget(value: string | undefined): number {
   if (value === undefined) {
-    throw usage('Autoscaling needs --threshold.', 'Pass the average metric value.');
+    throw usage(
+      'Autoscaling needs --threshold.',
+      'Pass the average metric value.'
+    );
   }
   const target = normalizeMinimumInteger(value, 'Threshold', '--threshold', 1);
   if (target > 100_000) {
@@ -1954,7 +2076,10 @@ function assertNoForbiddenUpdate(
       'Drop them.'
     );
   }
-  if (raw.framework === 'dynamo' || raw.framework === 'tir_optimised_framework') {
+  if (
+    raw.framework === 'dynamo' ||
+    raw.framework === 'tir_optimised_framework'
+  ) {
     throw usage(
       `This endpoint cannot be updated.`,
       'Change it in the console.'
@@ -1962,7 +2087,9 @@ function assertNoForbiddenUpdate(
   }
 }
 
-async function readEnvFileFrom(path: string): Promise<{ key: string; value: string }[]> {
+async function readEnvFileFrom(
+  path: string
+): Promise<{ key: string; value: string }[]> {
   const { readTextInput } = await import('../../core/text-input.js');
   const text = await readTextInput(path, '--env-file');
   return text
@@ -1972,7 +2099,10 @@ async function readEnvFileFrom(path: string): Promise<{ key: string; value: stri
     .map((line) => {
       const index = line.indexOf('=');
       if (index <= 0) {
-        throw usage(`Environment line "${line}" is not KEY=VALUE.`, 'Fix --env-file.');
+        throw usage(
+          `Environment line "${line}" is not KEY=VALUE.`,
+          'Fix --env-file.'
+        );
       }
       return { key: line.slice(0, index), value: line.slice(index + 1) };
     });
@@ -1983,7 +2113,10 @@ function explainReadError(error: unknown, id: number): unknown {
     return error;
   }
   const text = tirApiText(error);
-  if (error.httpStatus === 404 || (error.httpStatus === 401 && /inference not found/i.test(text))) {
+  if (
+    error.httpStatus === 404 ||
+    (error.httpStatus === 401 && /inference not found/i.test(text))
+  ) {
     return new CliError(`Model endpoint ${id} was not found.`, {
       cause: error,
       code: 'TIR_NOT_FOUND',
@@ -2000,12 +2133,16 @@ function explainCreateError(error: unknown): unknown {
   }
   const text = tirApiText(error);
   if (/same name already exists/i.test(text)) {
-    return new CliError('A model endpoint with that name already exists in this region.', {
-      cause: error,
-      code: 'API_REQUEST_FAILED',
-      exitCode: EXIT_CODES.general,
-      suggestion: 'Pick another --name. Names are unique per region, across all TIR accounts.'
-    });
+    return new CliError(
+      'A model endpoint with that name already exists in this region.',
+      {
+        cause: error,
+        code: 'API_REQUEST_FAILED',
+        exitCode: EXIT_CODES.general,
+        suggestion:
+          'Pick another --name. Names are unique per region, across all TIR accounts.'
+      }
+    );
   }
   if (/inventory|capacity/i.test(text) && error.httpStatus === 412) {
     return new CliError('There is no capacity for this plan right now.', {
@@ -2034,15 +2171,12 @@ function explainDeleteError(error: unknown, id: number): unknown {
     return explainReadError(error, id);
   }
   if (/dynamo/i.test(tirApiText(error)) && error.httpStatus === 412) {
-    return new CliError(
-      'The endpoint may still exist.',
-      {
-        cause: error,
-        code: 'TIR_WRITE_UNCERTAIN',
-        exitCode: EXIT_CODES.general,
-        suggestion: `Check \`${formatTirCommand(`endpoint get ${id}`)}\` and retry the delete.`
-      }
-    );
+    return new CliError('The endpoint may still exist.', {
+      cause: error,
+      code: 'TIR_WRITE_UNCERTAIN',
+      exitCode: EXIT_CODES.general,
+      suggestion: `Check \`${formatTirCommand(`endpoint get ${id}`)}\` and retry the delete.`
+    });
   }
   return error;
 }
@@ -2065,7 +2199,9 @@ function attachFailure(
       code: error.code,
       doneIds: done,
       exitCode: error.exitCode,
-      ...(error.suggestion === undefined ? {} : { suggestion: error.suggestion })
+      ...(error.suggestion === undefined
+        ? {}
+        : { suggestion: error.suggestion })
     }
   );
 }

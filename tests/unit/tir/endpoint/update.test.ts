@@ -11,7 +11,11 @@ import {
 const RAW: TirEndpointApiItem = {
   affinity_in: [1],
   affinity_not_in: [2],
-  auto_scale_policy: { max_replicas: 2, min_replicas: 1, rules: [{ metric: 'concurrency' }] },
+  auto_scale_policy: {
+    max_replicas: 2,
+    min_replicas: 1,
+    rules: [{ metric: 'concurrency' }]
+  },
   committed_info: {
     next_sku_item_price: { plan: { sku_item_price_id: 9100 } },
     updation_policy: 'auto_renew'
@@ -78,7 +82,9 @@ describe('endpoint update mapping', () => {
       sku_id: 120,
       sku_item_price_id: 9001
     });
-    expect(body.auto_scale_policy).toMatchObject({ rules: [{ metric: 'concurrency' }] });
+    expect(body.auto_scale_policy).toMatchObject({
+      rules: [{ metric: 'concurrency' }]
+    });
     expect(getModelPath(RAW)).toBeUndefined();
   });
 
@@ -112,7 +118,9 @@ describe('endpoint update mapping', () => {
   });
 
   it('builds the full update_container_config block from the raw record', () => {
-    const body = buildContainerConfigBody(RAW, { env: [{ key: 'API_TOKEN', value: 'new' }] });
+    const body = buildContainerConfigBody(RAW, {
+      env: [{ key: 'API_TOKEN', value: 'new' }]
+    });
     expect(body).toMatchObject({
       grpc_enabled: true,
       http_ports: [8080],
@@ -141,7 +149,9 @@ describe('endpoint update mapping', () => {
       committed_instance_policy: 'convert_to_hourly_billing',
       next_sku_item_price_id: 9100
     });
-    expect(buildPolicyBody(RAW, 'auto-renew').next_sku_item_price_id).toBe(9100);
+    expect(buildPolicyBody(RAW, 'auto-renew').next_sku_item_price_id).toBe(
+      9100
+    );
     const upgrade = buildUpgradeBody(RAW, 'patch', 9002, 130, false, {
       committed_replicas: 2,
       next_sku_item_price_id: 9100,
@@ -161,12 +171,17 @@ describe('endpoint update edges', () => {
   it('reads the model path and applies an image override', () => {
     expect(getModelPath({ ...RAW, path: 'weights/' })).toBe('weights/');
     const body = buildContainerConfigBody(RAW, { image: 'img:2' });
-    expect((body.container as { container_name: string }).container_name).toBe('img:2');
+    expect((body.container as { container_name: string }).container_name).toBe(
+      'img:2'
+    );
   });
 
   it('lets a user value replace a kept key', () => {
     expect(
-      mergedEnv([{ key: 'HF_HOME', value: 'old' }], [{ key: 'HF_HOME', value: 'new' }])
+      mergedEnv(
+        [{ key: 'HF_HOME', value: 'old' }],
+        [{ key: 'HF_HOME', value: 'new' }]
+      )
     ).toEqual([{ key: 'HF_HOME', value: 'new' }]);
   });
 });

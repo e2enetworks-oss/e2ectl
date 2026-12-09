@@ -39,20 +39,40 @@ function render(result: unknown, json = false): string {
 
 describe('endpoint formatter', () => {
   it('renders every list and detail shape', () => {
-    expect(render({ action: 'list', items: [] })).toContain('No model endpoints');
+    expect(render({ action: 'list', items: [] })).toContain(
+      'No model endpoints'
+    );
     expect(render({ action: 'list', items: [ITEM] })).toContain('llama-chat');
     expect(render({ action: 'get', item: ITEM })).toContain('Sample request');
-    expect(render({ action: 'get', item: { ...ITEM, url: null } })).toContain('private');
-    expect(render({ action: 'create', items: [ITEM] })).toContain('Created model endpoint');
-    expect(render({ action: 'list', items: [ITEM] }, true)).toContain('"action": "list"');
+    expect(render({ action: 'get', item: { ...ITEM, url: null } })).toContain(
+      'private'
+    );
+    expect(render({ action: 'create', items: [ITEM] })).toContain(
+      'Created model endpoint'
+    );
+    expect(render({ action: 'list', items: [ITEM] }, true)).toContain(
+      '"action": "list"'
+    );
   });
 
   it('renders state results, changed and unchanged', () => {
     expect(
-      render({ action: 'start', changed: false, endpoint_id: 5512, item: ITEM, waited: false })
+      render({
+        action: 'start',
+        changed: false,
+        endpoint_id: 5512,
+        item: ITEM,
+        waited: false
+      })
     ).toContain('Nothing changed');
     expect(
-      render({ action: 'upgrade', changed: true, endpoint_id: 5512, item: ITEM, waited: true })
+      render({
+        action: 'upgrade',
+        changed: true,
+        endpoint_id: 5512,
+        item: ITEM,
+        waited: true
+      })
     ).toContain('Upgraded');
     expect(
       render({
@@ -64,18 +84,41 @@ describe('endpoint formatter', () => {
       })
     ).toContain('Updated autoscaling');
     expect(
-      render({ action: 'update', changed: true, endpoint_id: 5512, item: ITEM, waited: true })
+      render({
+        action: 'update',
+        changed: true,
+        endpoint_id: 5512,
+        item: ITEM,
+        waited: true
+      })
     ).toContain('Updated');
   });
 
   it('renders delete, replicas and attaches', () => {
-    expect(render({ action: 'delete', cancelled: true, endpoint_id: 1 })).toContain('cancelled');
     expect(
-      render({ action: 'delete', cancelled: false, committed: false, endpoint_id: 1 })
+      render({ action: 'delete', cancelled: true, endpoint_id: 1 })
+    ).toContain('cancelled');
+    expect(
+      render({
+        action: 'delete',
+        cancelled: false,
+        committed: false,
+        endpoint_id: 1
+      })
     ).toContain('Deleted');
-    expect(render({ action: 'replica-restart', cancelled: true })).toContain('Cancelled');
-    expect(render({ action: 'replica-restart', cancelled: false, pod_name: 'p' })).toContain('p');
-    expect(render({ action: 'replica-list', endpoint_id: 1, items: [] })).toContain('No workers');
+    expect(render({ action: 'replica-restart', cancelled: true })).toContain(
+      'Cancelled'
+    );
+    expect(
+      render({
+        action: 'replica-restart',
+        cancelled: false,
+        item: { pod_name: 'p' }
+      })
+    ).toContain('p');
+    expect(
+      render({ action: 'replica-list', endpoint_id: 1, items: [] })
+    ).toContain('No workers');
     expect(
       render({
         action: 'replica-list',
@@ -84,29 +127,59 @@ describe('endpoint formatter', () => {
       })
     ).toContain('w');
     expect(
-      render({ action: 'replica-get', endpoint_id: 1, item: { events: [{ a: 1 }], name: 'w', node: null, status: 'ready' } })
+      render({
+        action: 'replica-get',
+        endpoint_id: 1,
+        item: { events: [{ a: 1 }], name: 'w', node: null, status: 'ready' }
+      })
     ).toContain('Events');
     expect(
-      render({ action: 'replica-get', endpoint_id: 1, item: { name: 'w', node: null, status: null } })
+      render({
+        action: 'replica-get',
+        endpoint_id: 1,
+        item: { name: 'w', node: null, status: null }
+      })
     ).toContain('Worker');
   });
 
   it('renders links and async results', () => {
-    expect(render({ action: 'alert-list', endpoint_id: 1, items: [] })).toContain('No alerts');
     expect(
-      render({ action: 'alert-list', endpoint_id: 1, items: [{ alert_id: 1, attachment_id: 2 }] })
+      render({ action: 'alert-list', endpoint_id: 1, items: [] })
+    ).toContain('No alerts');
+    expect(
+      render({
+        action: 'alert-list',
+        endpoint_id: 1,
+        items: [{ alert_id: 1, attachment_id: 2 }]
+      })
     ).toContain('2');
-    expect(render({ action: 'security-group-list', endpoint_id: 1, items: [] })).toContain(
-      'No security groups'
-    );
     expect(
-      render({ action: 'security-group-list', endpoint_id: 1, items: [{ id: 1, name: 'g' }] })
+      render({ action: 'security-group-list', endpoint_id: 1, items: [] })
+    ).toContain('No security groups');
+    expect(
+      render({
+        action: 'security-group-list',
+        endpoint_id: 1,
+        items: [{ id: 1, name: 'g' }]
+      })
     ).toContain('g');
     expect(
-      render({ action: 'alert-attach', alert_ids: [1], cancelled: true, done_ids: [], endpoint_id: 1 })
+      render({
+        action: 'alert-attach',
+        alert_ids: [1],
+        cancelled: true,
+        done_ids: [],
+        endpoint_id: 1
+      })
     ).toContain('Cancelled');
     expect(
-      render({ action: 'alert-attach', alert_ids: [1], cancelled: false, done_ids: [1], endpoint_id: 1 })
+      render({
+        action: 'alert-attach',
+        alert_ids: [1],
+        cancelled: false,
+        done_ids: [1],
+        endpoint_id: 1
+      })
     ).toContain('Attached');
     expect(
       render({
@@ -118,21 +191,51 @@ describe('endpoint formatter', () => {
       })
     ).toContain('Detached');
     expect(
-      render({ action: 'async-get', endpoint_id: 1, item: { concurrent_workers: 1, dataset_id: 2, enabled: true, queues: ['a'] } })
+      render({
+        action: 'async-get',
+        endpoint_id: 1,
+        item: {
+          concurrent_workers: 1,
+          dataset_id: 2,
+          enabled: true,
+          queues: ['a']
+        }
+      })
     ).toContain('Async: enabled');
     expect(
-      render({ action: 'async-get', endpoint_id: 1, item: { concurrent_workers: null, dataset_id: null, enabled: false, queues: [] } })
+      render({
+        action: 'async-get',
+        endpoint_id: 1,
+        item: {
+          concurrent_workers: null,
+          dataset_id: null,
+          enabled: false,
+          queues: []
+        }
+      })
     ).toContain('Async: disabled');
-    expect(render({ action: 'async-request-list', endpoint_id: 1, items: [] })).toContain('No async');
     expect(
-      render({ action: 'async-request-list', endpoint_id: 1, items: [{ id: 1 }] })
+      render({ action: 'async-request-list', endpoint_id: 1, items: [] })
+    ).toContain('No async');
+    expect(
+      render({
+        action: 'async-request-list',
+        endpoint_id: 1,
+        items: [{ id: 1 }]
+      })
     ).toContain('"id":1');
   });
 
   it('renders logs, access logs and metrics', () => {
-    expect(render({ action: 'log-list', endpoint_id: 1, lines: [] })).toContain('No log lines');
-    expect(render({ action: 'log-list', endpoint_id: 1, lines: ['a', 'b'] })).toContain('a\nb');
-    expect(render({ action: 'access-log-list', endpoint_id: 1, items: [] })).toContain('No request-log');
+    expect(render({ action: 'log-list', endpoint_id: 1, lines: [] })).toContain(
+      'No log lines'
+    );
+    expect(
+      render({ action: 'log-list', endpoint_id: 1, lines: ['a', 'b'] })
+    ).toContain('a\nb');
+    expect(
+      render({ action: 'access-log-list', endpoint_id: 1, items: [] })
+    ).toContain('No request-log');
     expect(
       render({
         action: 'access-log-list',
@@ -141,13 +244,27 @@ describe('endpoint formatter', () => {
       })
     ).toContain('f');
     expect(
-      render({ action: 'access-log-get', endpoint_id: 1, file_name: 'f', lines: [] })
+      render({
+        action: 'access-log-get',
+        endpoint_id: 1,
+        item: { file_name: 'f', lines: [] }
+      })
     ).toContain('empty');
     expect(
-      render({ action: 'access-log-get', endpoint_id: 1, file_name: 'f', lines: ['x'] })
+      render({
+        action: 'access-log-get',
+        endpoint_id: 1,
+        item: { file_name: 'f', lines: ['x'] }
+      })
     ).toContain('x');
     expect(
-      render({ action: 'metric-list', endpoint_id: 1, interval: '5m', items: [], section: 'overview' })
+      render({
+        action: 'metric-list',
+        endpoint_id: 1,
+        interval: '5m',
+        items: [],
+        section: 'overview'
+      })
     ).toContain('No metrics');
     expect(
       render({
@@ -173,7 +290,9 @@ describe('endpoint formatter', () => {
         action: 'metric-get',
         endpoint_id: 1,
         interval: '5m',
-        items: [{ node: 'w', points: [{ label: '05:00', time: null, value: 4 }] }],
+        items: [
+          { node: 'w', points: [{ label: '05:00', time: null, value: 4 }] }
+        ],
         metric: 'cpu',
         unit: null
       })
@@ -205,6 +324,8 @@ describe('endpoint formatter', () => {
         ]
       })
     ).toContain('vLLM');
-    expect(render({ action: 'plan-list', items: [] })).toContain('No TIR plans');
+    expect(render({ action: 'plan-list', items: [] })).toContain(
+      'No TIR plans'
+    );
   });
 });

@@ -1,5 +1,8 @@
 import { renderTirModelResult } from '../../../../src/tir/model/formatter.js';
-import type { TirModelCommandResult, TirModelItem } from '../../../../src/tir/model/types.js';
+import type {
+  TirModelCommandResult,
+  TirModelItem
+} from '../../../../src/tir/model/types.js';
 
 const ITEM: TirModelItem = {
   bucket: { bucket_name: 'b', bucket_url: 's3://b/', endpoint: 'https://e' },
@@ -20,27 +23,46 @@ function render(result: unknown, json = false): string {
 
 describe('model formatter', () => {
   it('renders list, get and create', () => {
-    expect(render({ action: 'list', items: [] })).toContain('No model repositories');
+    expect(render({ action: 'list', items: [] })).toContain(
+      'No model repositories'
+    );
     expect(render({ action: 'list', items: [ITEM] })).toContain('support-bot');
     expect(render({ action: 'get', item: ITEM })).toContain('Credentials');
-    expect(render({ action: 'get', item: { ...ITEM, credential_hint: undefined } })).toContain(
-      'Name'
+    expect(
+      render({ action: 'get', item: { ...ITEM, credential_hint: undefined } })
+    ).toContain('Name');
+    expect(
+      render({
+        action: 'create',
+        items: [{ ...ITEM, credential_hint: undefined }]
+      })
+    ).toContain('Created model repository');
+    expect(render({ action: 'list', items: [ITEM] }, true)).toContain(
+      '"action": "list"'
     );
-    expect(render({ action: 'create', items: [{ ...ITEM, credential_hint: undefined }] })).toContain(
-      'Created model repository'
-    );
-    expect(render({ action: 'list', items: [ITEM] }, true)).toContain('"action": "list"');
   });
 
   it('labels each storage type', () => {
-    for (const storage_type of ['managed', 'e2e_s3', 'external', 'other', null]) {
-      expect(render({ action: 'get', item: { ...ITEM, storage_type } })).toContain('Storage');
+    for (const storage_type of [
+      'managed',
+      'e2e_s3',
+      'external',
+      'other',
+      null
+    ]) {
+      expect(
+        render({ action: 'get', item: { ...ITEM, storage_type } })
+      ).toContain('Storage');
     }
   });
 
   it('renders delete, credential, objects', () => {
-    expect(render({ action: 'delete', cancelled: true, model_id: 77 })).toContain('cancelled');
-    expect(render({ action: 'delete', cancelled: false, model_id: 77 })).toContain('Deleted');
+    expect(
+      render({ action: 'delete', cancelled: true, model_id: 77 })
+    ).toContain('cancelled');
+    expect(
+      render({ action: 'delete', cancelled: false, model_id: 77 })
+    ).toContain('Deleted');
     expect(
       render({
         action: 'credential-get',
@@ -54,9 +76,14 @@ describe('model formatter', () => {
         model_id: 77
       })
     ).toContain('mc alias set');
-    expect(render({ action: 'object-list', endpoint_id: 77, items: [], model_id: 77 })).toContain(
-      'empty'
-    );
+    expect(
+      render({
+        action: 'object-list',
+        endpoint_id: 77,
+        items: [],
+        model_id: 77
+      })
+    ).toContain('empty');
     expect(
       render({
         action: 'object-list',
@@ -66,10 +93,20 @@ describe('model formatter', () => {
       })
     ).toContain('dir');
     expect(
-      render({ action: 'object-delete', cancelled: true, model_id: 1, object_name: 'x' })
+      render({
+        action: 'object-delete',
+        cancelled: true,
+        model_id: 1,
+        object_name: 'x'
+      })
     ).toContain('cancelled');
     expect(
-      render({ action: 'object-delete', cancelled: false, model_id: 1, object_name: 'x' })
+      render({
+        action: 'object-delete',
+        cancelled: false,
+        model_id: 1,
+        object_name: 'x'
+      })
     ).toContain('Deleted x');
   });
 });

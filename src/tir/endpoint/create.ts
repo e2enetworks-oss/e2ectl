@@ -91,7 +91,12 @@ export async function prepareCreate(
   const disk = readDisk(options.disk);
   const env = await readEnv(options, disk);
   const image = resolveImage(frameworkName, version, plan, source, options);
-  const detailedInfo = buildDetailedInfo(frameworkName, version, source, options);
+  const detailedInfo = buildDetailedInfo(
+    frameworkName,
+    version,
+    source,
+    options
+  );
   const body = buildBody({
     autoscale,
     billing,
@@ -113,9 +118,7 @@ export async function prepareCreate(
     body,
     question: billing === undefined ? undefined : billing.question,
     rateWarning:
-      billing === undefined
-        ? hourlyWarning(plan, workers)
-        : undefined,
+      billing === undefined ? hourlyWarning(plan, workers) : undefined,
     warnings: collectWarnings(plan, workers, autoscale)
   };
 }
@@ -206,7 +209,13 @@ function readSource(
   switch (framework) {
     case 'vllm':
     case 'sglang':
-      return readLlmSource({ huggingFaceId, integrationId, modelId, modelPath, serveType });
+      return readLlmSource({
+        huggingFaceId,
+        integrationId,
+        modelId,
+        modelPath,
+        serveType
+      });
     case 'custom':
       if (huggingFaceId !== undefined) {
         throw usage(
@@ -215,10 +224,7 @@ function readSource(
         );
       }
       if (integrationId !== undefined) {
-        throw usage(
-          'custom does not take --hf-integration-id.',
-          'Drop it.'
-        );
+        throw usage('custom does not take --hf-integration-id.', 'Drop it.');
       }
       return {
         huggingFaceId: undefined,
@@ -247,7 +253,14 @@ function readSource(
           'Pass --model-id from `e2ectl tir model list`.'
         );
       }
-      return { huggingFaceId, image: undefined, integrationId, modelId, modelPath, serveType };
+      return {
+        huggingFaceId,
+        image: undefined,
+        integrationId,
+        modelId,
+        modelPath,
+        serveType
+      };
   }
 }
 
@@ -431,7 +444,11 @@ function readAutoscale(
       'Pass --metric concurrency --threshold 2, or fix --max-workers to --min-workers.'
     );
   }
-  if (metric !== 'concurrency' && metric !== 'request-rate' && metric !== 'custom') {
+  if (
+    metric !== 'concurrency' &&
+    metric !== 'request-rate' &&
+    metric !== 'custom'
+  ) {
     throw usage(
       '--metric is concurrency, request-rate or custom.',
       'Pass one of them.'
@@ -500,7 +517,10 @@ function readDefaultedInteger(
   }
   const parsed = normalizeMinimumInteger(value, label, flag, min);
   if (parsed > max) {
-    throw usage(`${label} can be at most ${max}.`, `Pass ${flag} ${max} or less.`);
+    throw usage(
+      `${label} can be at most ${max}.`,
+      `Pass ${flag} ${max} or less.`
+    );
   }
   return parsed;
 }
@@ -509,9 +529,17 @@ function readDisk(value: string | undefined): number {
   if (value === undefined) {
     return DEFAULT_DISK_GB;
   }
-  const disk = normalizeMinimumInteger(value, 'Disk size (GB)', '--disk', MIN_DISK_GB);
+  const disk = normalizeMinimumInteger(
+    value,
+    'Disk size (GB)',
+    '--disk',
+    MIN_DISK_GB
+  );
   if (disk > MAX_DISK_GB) {
-    throw usage(`--disk can be at most ${MAX_DISK_GB} GB.`, `Pass ${MAX_DISK_GB} or less.`);
+    throw usage(
+      `--disk can be at most ${MAX_DISK_GB} GB.`,
+      `Pass ${MAX_DISK_GB} or less.`
+    );
   }
   return disk;
 }
@@ -589,7 +617,11 @@ function resolveImage(
       'The framework image is set from --framework-version-id.'
     );
   }
-  return frameworkImage(version, plan.gpu === null, source.modelId !== undefined);
+  return frameworkImage(
+    version,
+    plan.gpu === null,
+    source.modelId !== undefined
+  );
 }
 
 function frameworkImage(
@@ -630,7 +662,11 @@ function buildDetailedInfo(
   if (options.args !== undefined) {
     info.args = encodeList(options.args);
   }
-  if (framework === 'triton' || framework === 'pytorch' || framework === 'tensorrt') {
+  if (
+    framework === 'triton' ||
+    framework === 'pytorch' ||
+    framework === 'tensorrt'
+  ) {
     info.args =
       version.default_commands === null
         ? ''
@@ -648,10 +684,7 @@ function buildDetailedInfo(
       info.engine_args = engineArgs;
     }
   } else if ((options.engineArg ?? []).length > 0) {
-    throw usage(
-      '--engine-arg is only for vllm and sglang.',
-      'Drop it.'
-    );
+    throw usage('--engine-arg is only for vllm and sglang.', 'Drop it.');
   }
   return info;
 }
@@ -726,7 +759,9 @@ function buildBody(input: BodyInput): Record<string, unknown> {
     ...(committed === undefined
       ? { sku_item_price_id: plan.hourly?.plan_id ?? 0 }
       : {
-          committed_instance_policy: committedPolicy(committed.post_commit_behavior),
+          committed_instance_policy: committedPolicy(
+            committed.post_commit_behavior
+          ),
           committed_replicas: workers.min,
           next_sku_item_price_id: nextPlanId(
             committed.post_commit_behavior,
@@ -778,7 +813,10 @@ function buildBody(input: BodyInput): Record<string, unknown> {
       : { model_load_integration_id: source.integrationId }),
     ...(source.modelId === undefined
       ? {}
-      : { model_id: source.modelId, ...(source.modelPath === undefined ? {} : { path: source.modelPath }) }),
+      : {
+          model_id: source.modelId,
+          ...(source.modelPath === undefined ? {} : { path: source.modelPath })
+        }),
     replica: workers.min,
     service_type: 'external',
     storage_type: 'disk'
@@ -823,7 +861,10 @@ function nextPlanId(
 
 function normalizeName(value: string): string {
   const name = normalizeRequiredString(value, 'Name', '--name');
-  if (name.length > ENDPOINT_NAME_MAX_LENGTH || !ENDPOINT_NAME_PATTERN.test(name)) {
+  if (
+    name.length > ENDPOINT_NAME_MAX_LENGTH ||
+    !ENDPOINT_NAME_PATTERN.test(name)
+  ) {
     throw usage(
       `Model endpoint name "${name}" is not allowed.`,
       `Use 1-${ENDPOINT_NAME_MAX_LENGTH} lowercase letters, digits and single dashes, starting and ending with a letter or digit.`
@@ -837,7 +878,10 @@ function optionalText(value: string | undefined): string | undefined {
   return text === undefined || text === '' ? undefined : text;
 }
 
-function hourlyWarning(plan: TirPlanItem, workers: Workers): string | undefined {
+function hourlyWarning(
+  plan: TirPlanItem,
+  workers: Workers
+): string | undefined {
   if (plan.hourly === null || plan.hourly.price === null) {
     return undefined;
   }

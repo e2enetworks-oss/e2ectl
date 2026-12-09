@@ -49,7 +49,11 @@ const WAIT_HELP: Record<string, string> = {
   upgrade: 'Wait until the endpoint is ready on the new plan.'
 };
 
-function addWaitOptions(command: Command, defaultTimeout: string, key: string): Command {
+function addWaitOptions(
+  command: Command,
+  defaultTimeout: string,
+  key: string
+): Command {
   return command
     .option('--wait', WAIT_HELP[key] ?? 'Wait until the change settles.')
     .option(
@@ -87,7 +91,8 @@ export function buildTirEndpointCommand(runtime: CliRuntime): Command {
       runtime.createTirDatasetClient(credentials),
     createTirEndpointClient: (credentials) =>
       runtime.createTirEndpointClient(credentials),
-    createTirPlanClient: (credentials) => runtime.createTirPlanClient(credentials),
+    createTirPlanClient: (credentials) =>
+      runtime.createTirPlanClient(credentials),
     get isInteractive() {
       return runtime.isInteractive;
     },
@@ -99,7 +104,10 @@ export function buildTirEndpointCommand(runtime: CliRuntime): Command {
   const command = new Command('endpoint').description(
     'Model endpoints (inference): deploy a model from a framework, then manage, monitor and debug it.'
   );
-  const write = (result: TirEndpointCommandResult, commandInstance: Command) => {
+  const write = (
+    result: TirEndpointCommandResult,
+    commandInstance: Command
+  ) => {
     const json = commandInstance.optsWithGlobals<GlobalOptions>().json ?? false;
     if (!json && 'warnings' in result) {
       for (const warning of result.warnings ?? []) {
@@ -122,7 +130,10 @@ export function buildTirEndpointCommand(runtime: CliRuntime): Command {
         'List the frameworks and versions visible to this account. Marks which ones create can deploy.'
       )
   ).action(
-    async (options: TirEndpointFrameworkListOptions, commandInstance: Command) => {
+    async (
+      options: TirEndpointFrameworkListOptions,
+      commandInstance: Command
+    ) => {
       write(await service.frameworkList(options), commandInstance);
     }
   );
@@ -131,14 +142,19 @@ export function buildTirEndpointCommand(runtime: CliRuntime): Command {
   });
   command.addCommand(framework);
 
-  const plan = new Command('plan').description('The plans a model endpoint can run on.');
+  const plan = new Command('plan').description(
+    'The plans a model endpoint can run on.'
+  );
   addTirContextOptions(
     plan
       .command('list')
       .description(
         'List CPU and GPU plans for a framework-mode create, with hourly and committed ids.'
       )
-      .requiredOption('--framework <framework>', 'Framework from `endpoint framework list`.')
+      .requiredOption(
+        '--framework <framework>',
+        'Framework from `endpoint framework list`.'
+      )
   ).action(
     async (options: TirEndpointPlanListOptions, commandInstance: Command) => {
       write(await service.planList(options), commandInstance);
@@ -154,16 +170,36 @@ export function buildTirEndpointCommand(runtime: CliRuntime): Command {
     command
       .command('list')
       .description('List the model endpoints in this project and location.')
-      .option('--name <text>', 'Case-sensitive name substring. Comma-separated or repeated.', collect)
-      .option('--status <status>', 'Filter by status. Comma-separated or repeated.', collect)
-      .option('--framework <framework>', 'Filter by framework. Comma-separated or repeated.', collect)
-      .addOption(
-        new Option('--sort <field>', 'Sort field.').choices(['name', 'status', 'updated_at'])
+      .option(
+        '--name <text>',
+        'Case-sensitive name substring. Comma-separated or repeated.',
+        collect
       )
-      .addOption(new Option('--order <order>', 'Sort order.').choices(['asc', 'desc']))
-  ).action(async (options: TirEndpointListOptions, commandInstance: Command) => {
-    write(await service.list(options), commandInstance);
-  });
+      .option(
+        '--status <status>',
+        'Filter by status. Comma-separated or repeated.',
+        collect
+      )
+      .option(
+        '--framework <framework>',
+        'Filter by framework. Comma-separated or repeated.',
+        collect
+      )
+      .addOption(
+        new Option('--sort <field>', 'Sort field.').choices([
+          'name',
+          'status',
+          'updated_at'
+        ])
+      )
+      .addOption(
+        new Option('--order <order>', 'Sort order.').choices(['asc', 'desc'])
+      )
+  ).action(
+    async (options: TirEndpointListOptions, commandInstance: Command) => {
+      write(await service.list(options), commandInstance);
+    }
+  );
 
   addTirContextOptions(
     command
@@ -171,7 +207,10 @@ export function buildTirEndpointCommand(runtime: CliRuntime): Command {
       .description(
         'Show one model endpoint: plan, workers, status, URL, committed term and env keys.'
       )
-      .option('--show-env', 'Include env-var values in --json (human output always masks them).')
+      .option(
+        '--show-env',
+        'Include env-var values in --json (human output always masks them).'
+      )
   ).action(
     async (
       endpointId: string,
@@ -189,41 +228,85 @@ export function buildTirEndpointCommand(runtime: CliRuntime): Command {
         .description(
           'Create a framework-mode model endpoint. Hourly create states its rate; committed create asks before the charge.'
         )
-        .requiredOption('--name <name>', 'Endpoint name: lowercase letters, digits and single dashes, up to 50.')
-        .requiredOption('--plan-id <planId>', `Hourly plan id from \`${formatTirCommand('endpoint plan list')}\`.`)
-        .requiredOption('--framework <framework>', 'Framework from `endpoint framework list`.')
-        .requiredOption('--framework-version-id <id>', 'Version id from `endpoint framework list --json`.')
-        .option('--model-id <id>', 'Model repository id from `e2ectl tir model list`.')
-        .option('--model-path <prefix>', 'Path prefix inside the repository bucket.')
+        .requiredOption(
+          '--name <name>',
+          'Endpoint name: lowercase letters, digits and single dashes, up to 50.'
+        )
+        .requiredOption(
+          '--plan-id <planId>',
+          `Hourly plan id from \`${formatTirCommand('endpoint plan list')}\`.`
+        )
+        .requiredOption(
+          '--framework <framework>',
+          'Framework from `endpoint framework list`.'
+        )
+        .requiredOption(
+          '--framework-version-id <id>',
+          'Version id from `endpoint framework list --json`.'
+        )
+        .option(
+          '--model-id <id>',
+          'Model repository id from `e2ectl tir model list`.'
+        )
+        .option(
+          '--model-path <prefix>',
+          'Path prefix inside the repository bucket.'
+        )
         .addOption(
-          new Option('--model-serve-type <type>', 'full or peft; required for vllm/sglang with --model-id.').choices([
-            'full',
-            'peft'
-          ])
+          new Option(
+            '--model-serve-type <type>',
+            'full or peft; required for vllm/sglang with --model-id.'
+          ).choices(['full', 'peft'])
         )
         .option('--hugging-face-id <org/name>', 'Hugging Face model id.')
-        .option('--hf-integration-id <id>', 'Hugging Face integration id, for a gated model or PEFT.')
+        .option(
+          '--hf-integration-id <id>',
+          'Hugging Face integration id, for a gated model or PEFT.'
+        )
         .option('--image <ref>', 'Public image reference; custom only.')
         .option('--command <cmd>', 'Container command; custom only.')
         .option('--args <text>', 'Container args; custom only.')
         .option('--port <port>', 'Service port; custom only (default 8080).')
-        .option('--engine-arg <KEY=VALUE>', 'vllm/sglang engine arg. Repeat for more.', collect)
-        .option('--env <KEY=VALUE>', 'Environment variable. Repeat for more.', collect)
-        .option('--env-file <path>', 'Read KEY=VALUE lines from a file, or - for stdin.')
+        .option(
+          '--engine-arg <KEY=VALUE>',
+          'vllm/sglang engine arg. Repeat for more.',
+          collect
+        )
+        .option(
+          '--env <KEY=VALUE>',
+          'Environment variable. Repeat for more.',
+          collect
+        )
+        .option(
+          '--env-file <path>',
+          'Read KEY=VALUE lines from a file, or - for stdin.'
+        )
         .option('--disk <gb>', 'Worker disk in GB (default 100).')
-        .option('--min-workers <n>', 'Minimum workers (default 1; 0 means scale to zero).', '1')
+        .option(
+          '--min-workers <n>',
+          'Minimum workers (default 1; 0 means scale to zero).',
+          '1'
+        )
         .option('--max-workers <n>', 'Maximum workers (default 1).', '1')
         .addOption(
-          new Option('--metric <metric>', 'Autoscale trigger, required when max > min.').choices([
-            'concurrency',
-            'request-rate',
-            'custom'
-          ])
+          new Option(
+            '--metric <metric>',
+            'Autoscale trigger, required when max > min.'
+          ).choices(['concurrency', 'request-rate', 'custom'])
         )
-        .option('--custom-metric <name>', 'Custom trigger name, with --metric custom.')
+        .option(
+          '--custom-metric <name>',
+          'Custom trigger name, with --metric custom.'
+        )
         .option('--threshold <n>', 'Average metric value that adds a worker.')
-        .option('--stability-period <seconds>', 'Autoscale stability period (default 60).')
-        .option('--initial-cooldown <seconds>', 'Autoscale initial cooldown (default 300).')
+        .option(
+          '--stability-period <seconds>',
+          'Autoscale stability period (default 60).'
+        )
+        .option(
+          '--initial-cooldown <seconds>',
+          'Autoscale initial cooldown (default 300).'
+        )
     )
   ).action(
     async (options: TirEndpointCreateOptions, commandInstance: Command) => {
@@ -239,7 +322,11 @@ export function buildTirEndpointCommand(runtime: CliRuntime): Command {
       )
       .option('--force', 'Skip the confirmation prompt.')
   ).action(
-    async (endpointId: string, options: TirEndpointDeleteOptions, commandInstance: Command) => {
+    async (
+      endpointId: string,
+      options: TirEndpointDeleteOptions,
+      commandInstance: Command
+    ) => {
       write(await service.delete(endpointId, options), commandInstance);
     }
   );
@@ -248,12 +335,18 @@ export function buildTirEndpointCommand(runtime: CliRuntime): Command {
     addTirContextOptions(
       command
         .command('start <endpointId>')
-        .description('Start a stopped model endpoint. Workers resume and billing restarts.')
+        .description(
+          'Start a stopped model endpoint. Workers resume and billing restarts.'
+        )
     ),
     '20m',
     'start'
   ).action(
-    async (endpointId: string, options: TirEndpointStateOptions, commandInstance: Command) => {
+    async (
+      endpointId: string,
+      options: TirEndpointStateOptions,
+      commandInstance: Command
+    ) => {
       write(await service.start(endpointId, options), commandInstance);
     }
   );
@@ -262,12 +355,18 @@ export function buildTirEndpointCommand(runtime: CliRuntime): Command {
     addTirContextOptions(
       command
         .command('stop <endpointId>')
-        .description('Stop an hourly model endpoint; workers stop billing. Committed endpoints cannot be stopped.')
+        .description(
+          'Stop an hourly model endpoint; workers stop billing. Committed endpoints cannot be stopped.'
+        )
     ),
     '15m',
     'stop'
   ).action(
-    async (endpointId: string, options: TirEndpointStateOptions, commandInstance: Command) => {
+    async (
+      endpointId: string,
+      options: TirEndpointStateOptions,
+      commandInstance: Command
+    ) => {
       write(await service.stop(endpointId, options), commandInstance);
     }
   );
@@ -276,13 +375,19 @@ export function buildTirEndpointCommand(runtime: CliRuntime): Command {
     addTirContextOptions(
       command
         .command('restart <endpointId>')
-        .description('Restart the workers of a ready model endpoint. Always asks first.')
+        .description(
+          'Restart the workers of a ready model endpoint. Always asks first.'
+        )
         .option('--force', 'Skip the confirmation prompt.')
     ),
     '10m',
     'restart'
   ).action(
-    async (endpointId: string, options: TirEndpointStateOptions, commandInstance: Command) => {
+    async (
+      endpointId: string,
+      options: TirEndpointStateOptions,
+      commandInstance: Command
+    ) => {
       write(await service.restart(endpointId, options), commandInstance);
     }
   );
@@ -295,14 +400,21 @@ export function buildTirEndpointCommand(runtime: CliRuntime): Command {
           .description(
             'Change the plan. Refused on a committed endpoint. A running endpoint asks because the workers restart.'
           )
-          .requiredOption('--plan-id <planId>', `Hourly plan id from \`${formatTirCommand('endpoint plan list')}\`.`)
+          .requiredOption(
+            '--plan-id <planId>',
+            `Hourly plan id from \`${formatTirCommand('endpoint plan list')}\`.`
+          )
           .option('--force', 'Skip the confirmation prompt.')
       ),
       '30m',
       'upgrade'
     )
   ).action(
-    async (endpointId: string, options: TirEndpointUpgradeOptions, commandInstance: Command) => {
+    async (
+      endpointId: string,
+      options: TirEndpointUpgradeOptions,
+      commandInstance: Command
+    ) => {
       write(await service.upgrade(endpointId, options), commandInstance);
     }
   );
@@ -318,29 +430,45 @@ export function buildTirEndpointCommand(runtime: CliRuntime): Command {
         .option('--image <ref>', 'New image; custom only.')
         .option('--command <cmd>', 'New command; custom only.')
         .option('--args <text>', 'New args; custom only.')
-        .option('--env <KEY=VALUE>', 'Replace the env set. Repeat for more.', collect)
-        .option('--env-file <path>', 'Read KEY=VALUE lines from a file, or - for stdin.')
+        .option(
+          '--env <KEY=VALUE>',
+          'Replace the env set. Repeat for more.',
+          collect
+        )
+        .option(
+          '--env-file <path>',
+          'Read KEY=VALUE lines from a file, or - for stdin.'
+        )
         .addOption(
-          new Option('--post-commit-behavior <behavior>', 'Change only the end-of-term policy.').choices(
-            POST_COMMIT_CHOICES
-          )
+          new Option(
+            '--post-commit-behavior <behavior>',
+            'Change only the end-of-term policy.'
+          ).choices(POST_COMMIT_CHOICES)
         )
         .option('--force', 'Skip the confirmation prompt.')
     ),
     '20m',
     'update'
   ).action(
-    async (endpointId: string, options: TirEndpointUpdateOptions, commandInstance: Command) => {
+    async (
+      endpointId: string,
+      options: TirEndpointUpdateOptions,
+      commandInstance: Command
+    ) => {
       write(await service.update(endpointId, options), commandInstance);
     }
   );
 
   // --- autoscaling ---------------------------------------------------------
-  const autoscale = new Command('autoscale').description('The worker policy of a model endpoint.');
+  const autoscale = new Command('autoscale').description(
+    'The worker policy of a model endpoint.'
+  );
   addTirContextOptions(
     autoscale
       .command('update <endpointId>')
-      .description('Set the autoscaling worker policy. Raising the minimum may add billing.')
+      .description(
+        'Set the autoscaling worker policy. Raising the minimum may add billing.'
+      )
       .requiredOption('--min-workers <n>', 'Minimum workers.')
       .requiredOption('--max-workers <n>', 'Maximum workers.')
       .addOption(
@@ -350,24 +478,46 @@ export function buildTirEndpointCommand(runtime: CliRuntime): Command {
           'custom'
         ])
       )
-      .option('--custom-metric <name>', 'Custom trigger name, with --metric custom.')
-      .requiredOption('--threshold <n>', 'Average metric value that adds a worker.')
+      .option(
+        '--custom-metric <name>',
+        'Custom trigger name, with --metric custom.'
+      )
+      .requiredOption(
+        '--threshold <n>',
+        'Average metric value that adds a worker.'
+      )
       .option('--stability-period <seconds>', 'Stability period (default 60).')
       .option('--initial-cooldown <seconds>', 'Initial cooldown (default 300).')
   ).action(
-    async (endpointId: string, options: TirEndpointAutoscaleUpdateOptions, commandInstance: Command) => {
-      write(await service.autoscaleUpdate(endpointId, options), commandInstance);
+    async (
+      endpointId: string,
+      options: TirEndpointAutoscaleUpdateOptions,
+      commandInstance: Command
+    ) => {
+      write(
+        await service.autoscaleUpdate(endpointId, options),
+        commandInstance
+      );
     }
   );
   addTirContextOptions(
     autoscale
       .command('disable <endpointId>')
-      .description('Turn autoscaling off and fix the worker count. Always asks first.')
+      .description(
+        'Turn autoscaling off and fix the worker count. Always asks first.'
+      )
       .requiredOption('--workers <n>', 'Fixed worker count (1 or more).')
       .option('--force', 'Skip the confirmation prompt.')
   ).action(
-    async (endpointId: string, options: TirEndpointAutoscaleDisableOptions, commandInstance: Command) => {
-      write(await service.autoscaleDisable(endpointId, options), commandInstance);
+    async (
+      endpointId: string,
+      options: TirEndpointAutoscaleDisableOptions,
+      commandInstance: Command
+    ) => {
+      write(
+        await service.autoscaleDisable(endpointId, options),
+        commandInstance
+      );
     }
   );
   autoscale.action(() => {
@@ -380,12 +530,19 @@ export function buildTirEndpointCommand(runtime: CliRuntime): Command {
   addTirContextOptions(
     log
       .command('list <endpointId>')
-      .description('One worker\'s log lines.')
-      .requiredOption('--pod <name>', 'Worker pod name, from `endpoint replica list`.')
+      .description("One worker's log lines.")
+      .requiredOption(
+        '--pod <name>',
+        'Worker pod name, from `endpoint replica list`.'
+      )
       .option('--lines <n>', 'Number of lines (1 or more).')
       .option('--seconds <n>', 'Lines from the last seconds (1 or more).')
   ).action(
-    async (endpointId: string, options: TirEndpointLogListOptions, commandInstance: Command) => {
+    async (
+      endpointId: string,
+      options: TirEndpointLogListOptions,
+      commandInstance: Command
+    ) => {
       write(await service.logList(endpointId, options), commandInstance);
     }
   );
@@ -394,13 +551,19 @@ export function buildTirEndpointCommand(runtime: CliRuntime): Command {
   });
   command.addCommand(log);
 
-  const accessLog = new Command('access-log').description('Hourly request-log files.');
+  const accessLog = new Command('access-log').description(
+    'Hourly request-log files.'
+  );
   addTirContextOptions(
     accessLog
       .command('list <endpointId>')
       .description('List the request-log files available for this endpoint.')
   ).action(
-    async (endpointId: string, options: TirEndpointContextOptions, commandInstance: Command) => {
+    async (
+      endpointId: string,
+      options: TirEndpointContextOptions,
+      commandInstance: Command
+    ) => {
       write(await service.accessLogList(endpointId, options), commandInstance);
     }
   );
@@ -408,9 +571,16 @@ export function buildTirEndpointCommand(runtime: CliRuntime): Command {
     accessLog
       .command('get <endpointId>')
       .description('Print one request-log file.')
-      .requiredOption('--file <name>', 'File name from `endpoint access-log list`.')
+      .requiredOption(
+        '--file <name>',
+        'File name from `endpoint access-log list`.'
+      )
   ).action(
-    async (endpointId: string, options: TirEndpointAccessLogGetOptions, commandInstance: Command) => {
+    async (
+      endpointId: string,
+      options: TirEndpointAccessLogGetOptions,
+      commandInstance: Command
+    ) => {
       write(await service.accessLogGet(endpointId, options), commandInstance);
     }
   );
@@ -419,13 +589,19 @@ export function buildTirEndpointCommand(runtime: CliRuntime): Command {
   });
   command.addCommand(accessLog);
 
-  const replica = new Command('replica').description('The workers of a model endpoint.');
+  const replica = new Command('replica').description(
+    'The workers of a model endpoint.'
+  );
   addTirContextOptions(
     replica
       .command('list <endpointId>')
       .description('List the workers with status and node.')
   ).action(
-    async (endpointId: string, options: TirEndpointContextOptions, commandInstance: Command) => {
+    async (
+      endpointId: string,
+      options: TirEndpointContextOptions,
+      commandInstance: Command
+    ) => {
       write(await service.replicaList(endpointId, options), commandInstance);
     }
   );
@@ -440,13 +616,18 @@ export function buildTirEndpointCommand(runtime: CliRuntime): Command {
       options: TirEndpointContextOptions,
       commandInstance: Command
     ) => {
-      write(await service.replicaGet(endpointId, podName, options), commandInstance);
+      write(
+        await service.replicaGet(endpointId, podName, options),
+        commandInstance
+      );
     }
   );
   addTirContextOptions(
     replica
       .command('restart <endpointId> <podName>')
-      .description('Remove one worker so a new one takes its place. Always asks first.')
+      .description(
+        'Remove one worker so a new one takes its place. Always asks first.'
+      )
       .option('--force', 'Skip the confirmation prompt.')
   ).action(
     async (
@@ -455,7 +636,10 @@ export function buildTirEndpointCommand(runtime: CliRuntime): Command {
       options: TirEndpointReplicaRestartOptions,
       commandInstance: Command
     ) => {
-      write(await service.replicaRestart(endpointId, podName, options), commandInstance);
+      write(
+        await service.replicaRestart(endpointId, podName, options),
+        commandInstance
+      );
     }
   );
   replica.action(() => {
@@ -467,37 +651,60 @@ export function buildTirEndpointCommand(runtime: CliRuntime): Command {
   addTirContextOptions(
     metric
       .command('list <endpointId>')
-      .description('Current or summary value of every metric. Use --json for the series.')
-      .addOption(
-        new Option('--section <section>', 'Dashboard section.').choices(['overview', 'gpu']).default('overview')
+      .description(
+        'Current or summary value of every metric. Use --json for the series.'
       )
       .addOption(
-        new Option('--interval <interval>', 'Window (the backend caps it at 7d).')
+        new Option('--section <section>', 'Dashboard section.')
+          .choices(['overview', 'gpu'])
+          .default('overview')
+      )
+      .addOption(
+        new Option(
+          '--interval <interval>',
+          'Window (the backend caps it at 7d).'
+        )
           .choices([...METRIC_INTERVALS])
           .default('5m')
       )
       .option('--replica <name|all>', 'One worker, or all.')
   ).action(
-    async (endpointId: string, options: TirEndpointMetricOptions, commandInstance: Command) => {
+    async (
+      endpointId: string,
+      options: TirEndpointMetricOptions,
+      commandInstance: Command
+    ) => {
       write(await service.metricList(endpointId, options), commandInstance);
     }
   );
   addTirContextOptions(
     metric
       .command('get <endpointId>')
-      .description('One metric\'s series.')
-      .requiredOption('--metric <key>', 'Metric key from `endpoint metric list --json`.')
-      .addOption(
-        new Option('--section <section>', 'Dashboard section.').choices(['overview', 'gpu']).default('overview')
+      .description("One metric's series.")
+      .requiredOption(
+        '--metric <key>',
+        'Metric key from `endpoint metric list --json`.'
       )
       .addOption(
-        new Option('--interval <interval>', 'Window (the backend caps it at 7d).')
+        new Option('--section <section>', 'Dashboard section.')
+          .choices(['overview', 'gpu'])
+          .default('overview')
+      )
+      .addOption(
+        new Option(
+          '--interval <interval>',
+          'Window (the backend caps it at 7d).'
+        )
           .choices([...METRIC_INTERVALS])
           .default('5m')
       )
       .option('--replica <name|all>', 'One worker, or all.')
   ).action(
-    async (endpointId: string, options: TirEndpointMetricOptions, commandInstance: Command) => {
+    async (
+      endpointId: string,
+      options: TirEndpointMetricOptions,
+      commandInstance: Command
+    ) => {
       write(await service.metricGet(endpointId, options), commandInstance);
     }
   );
@@ -507,11 +714,17 @@ export function buildTirEndpointCommand(runtime: CliRuntime): Command {
   command.addCommand(metric);
 
   // --- links ---------------------------------------------------------------
-  const alert = new Command('alert').description('Alerts attached to a model endpoint.');
+  const alert = new Command('alert').description(
+    'Alerts attached to a model endpoint.'
+  );
   addTirContextOptions(
     alert.command('list <endpointId>').description('List the alerts attached.')
   ).action(
-    async (endpointId: string, options: TirEndpointContextOptions, commandInstance: Command) => {
+    async (
+      endpointId: string,
+      options: TirEndpointContextOptions,
+      commandInstance: Command
+    ) => {
       write(await service.alertList(endpointId, options), commandInstance);
     }
   );
@@ -525,7 +738,11 @@ export function buildTirEndpointCommand(runtime: CliRuntime): Command {
         collect
       )
   ).action(
-    async (endpointId: string, options: TirEndpointAlertAttachOptions, commandInstance: Command) => {
+    async (
+      endpointId: string,
+      options: TirEndpointAlertAttachOptions,
+      commandInstance: Command
+    ) => {
       write(await service.alertAttach(endpointId, options), commandInstance);
     }
   );
@@ -536,7 +753,11 @@ export function buildTirEndpointCommand(runtime: CliRuntime): Command {
       .requiredOption('--alert-id <id>', 'Alert id. Repeat for more.', collect)
       .option('--force', 'Skip the confirmation prompt.')
   ).action(
-    async (endpointId: string, options: TirEndpointAlertDetachOptions, commandInstance: Command) => {
+    async (
+      endpointId: string,
+      options: TirEndpointAlertDetachOptions,
+      commandInstance: Command
+    ) => {
       write(await service.alertDetach(endpointId, options), commandInstance);
     }
   );
@@ -549,31 +770,62 @@ export function buildTirEndpointCommand(runtime: CliRuntime): Command {
     'Security groups attached to a model endpoint.'
   );
   addTirContextOptions(
-    securityGroup.command('list <endpointId>').description('List the security groups attached.')
+    securityGroup
+      .command('list <endpointId>')
+      .description('List the security groups attached.')
   ).action(
-    async (endpointId: string, options: TirEndpointContextOptions, commandInstance: Command) => {
-      write(await service.securityGroupList(endpointId, options), commandInstance);
+    async (
+      endpointId: string,
+      options: TirEndpointContextOptions,
+      commandInstance: Command
+    ) => {
+      write(
+        await service.securityGroupList(endpointId, options),
+        commandInstance
+      );
     }
   );
   addTirContextOptions(
     securityGroup
       .command('attach <endpointId>')
       .description('Attach security groups, one POST per id.')
-      .requiredOption('--security-group-id <id>', 'Security group id. Repeat for more.', collect)
+      .requiredOption(
+        '--security-group-id <id>',
+        'Security group id. Repeat for more.',
+        collect
+      )
   ).action(
-    async (endpointId: string, options: TirEndpointSecurityGroupAttachOptions, commandInstance: Command) => {
-      write(await service.securityGroupAttach(endpointId, options), commandInstance);
+    async (
+      endpointId: string,
+      options: TirEndpointSecurityGroupAttachOptions,
+      commandInstance: Command
+    ) => {
+      write(
+        await service.securityGroupAttach(endpointId, options),
+        commandInstance
+      );
     }
   );
   addTirContextOptions(
     securityGroup
       .command('detach <endpointId>')
       .description('Detach security groups. Always asks first.')
-      .requiredOption('--security-group-id <id>', 'Security group id. Repeat for more.', collect)
+      .requiredOption(
+        '--security-group-id <id>',
+        'Security group id. Repeat for more.',
+        collect
+      )
       .option('--force', 'Skip the confirmation prompt.')
   ).action(
-    async (endpointId: string, options: TirEndpointSecurityGroupDetachOptions, commandInstance: Command) => {
-      write(await service.securityGroupDetach(endpointId, options), commandInstance);
+    async (
+      endpointId: string,
+      options: TirEndpointSecurityGroupDetachOptions,
+      commandInstance: Command
+    ) => {
+      write(
+        await service.securityGroupDetach(endpointId, options),
+        commandInstance
+      );
     }
   );
   securityGroup.action(() => {
@@ -584,38 +836,68 @@ export function buildTirEndpointCommand(runtime: CliRuntime): Command {
   // --- async ---------------------------------------------------------------
   const asyncCommand = new Command('async').description('Async invocations.');
   addTirContextOptions(
-    asyncCommand.command('get <endpointId>').description('Show the async configuration.')
+    asyncCommand
+      .command('get <endpointId>')
+      .description('Show the async configuration.')
   ).action(
-    async (endpointId: string, options: TirEndpointContextOptions, commandInstance: Command) => {
+    async (
+      endpointId: string,
+      options: TirEndpointContextOptions,
+      commandInstance: Command
+    ) => {
       write(await service.asyncGet(endpointId, options), commandInstance);
     }
   );
   addTirContextOptions(
     asyncCommand
       .command('update <endpointId>')
-      .description('Enable or disable async queues and their dataset destination.')
+      .description(
+        'Enable or disable async queues and their dataset destination.'
+      )
       .requiredOption('--enabled <true|false>', 'Whether async is enabled.')
-      .option('--dataset-id <id>', 'Dataset destination, required when enabled.')
-      .option('--queue <NAME:ROUTE>', 'Queue target route. Repeat for more.', collect)
+      .option(
+        '--dataset-id <id>',
+        'Dataset destination, required when enabled.'
+      )
+      .option(
+        '--queue <NAME:ROUTE>',
+        'Queue target route. Repeat for more.',
+        collect
+      )
       .option('--concurrent-workers <n>', 'Concurrent async workers.')
   ).action(
-    async (endpointId: string, options: TirEndpointAsyncUpdateOptions, commandInstance: Command) => {
+    async (
+      endpointId: string,
+      options: TirEndpointAsyncUpdateOptions,
+      commandInstance: Command
+    ) => {
       write(await service.asyncUpdate(endpointId, options), commandInstance);
     }
   );
-  const asyncRequest = new Command('request').description('Async request statuses.');
+  const asyncRequest = new Command('request').description(
+    'Async request statuses.'
+  );
   addTirContextOptions(
     asyncRequest
       .command('list <endpointId>')
       .description('List async request statuses.')
-      .option('--request <id>', 'One request id.')
+      .option('--request-id <id>', 'One request id.')
       .addOption(
-        new Option('--interval <interval>', 'Window.').choices(['1h', '1d', '7d', '30d']).default('1h')
+        new Option('--interval <interval>', 'Window.')
+          .choices(['1h', '1d', '7d', '30d'])
+          .default('1h')
       )
       .option('--limit <n>', 'Rows to return (default 50; 0 means all).', '50')
   ).action(
-    async (endpointId: string, options: TirEndpointAsyncRequestListOptions, commandInstance: Command) => {
-      write(await service.asyncRequestList(endpointId, options), commandInstance);
+    async (
+      endpointId: string,
+      options: TirEndpointAsyncRequestListOptions,
+      commandInstance: Command
+    ) => {
+      write(
+        await service.asyncRequestList(endpointId, options),
+        commandInstance
+      );
     }
   );
   asyncRequest.action(() => {

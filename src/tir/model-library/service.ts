@@ -73,7 +73,9 @@ export class TirModelLibraryService {
     return { action: 'get', item: toTirModelLibraryDetail(row) };
   }
 
-  private async createClient(options: TirModelLibraryListOptions): Promise<TirModelLibraryClient> {
+  private async createClient(
+    options: TirModelLibraryListOptions
+  ): Promise<TirModelLibraryClient> {
     const credentials = await resolveStoredTirCredentials(
       this.dependencies.store,
       options,
@@ -120,7 +122,10 @@ function toTirModelLibraryDetail(
   };
 }
 
-function explainCatalogueError(error: unknown, slug: string | undefined): unknown {
+function explainCatalogueError(
+  error: unknown,
+  slug: string | undefined
+): unknown {
   if (!(error instanceof AppError)) {
     return error;
   }
@@ -144,15 +149,12 @@ function explainCatalogueError(error: unknown, slug: string | undefined): unknow
     error.httpStatus === 412 ||
     error.code === 'API_REQUEST_FAILED'
   ) {
-    return new CliError(
-      'The model catalogue is not available right now.',
-      {
-        cause: error,
-        code: 'API_REQUEST_FAILED',
-        exitCode: error.exitCode,
-        suggestion: 'Try again later. If it keeps failing, contact support.'
-      }
-    );
+    return new CliError('The model catalogue is not available right now.', {
+      cause: error,
+      code: 'API_REQUEST_FAILED',
+      exitCode: error.exitCode,
+      suggestion: 'Try again later. If it keeps failing, contact support.'
+    });
   }
 
   return error;
