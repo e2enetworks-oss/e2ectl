@@ -83,7 +83,7 @@ const RULES: Rule[] = [
   },
   {
     code: 'TIR_AUTOSCALE_GROUP_GPU_SOURCE',
-    pattern: /GPU instance/i,
+    pattern: /is a GPU \S+; Autoscale Groups only support/i,
     suggestion: () =>
       'Auto Scaling Groups take CPU-only sources. Pick a CPU VM or snapshot.'
   },
