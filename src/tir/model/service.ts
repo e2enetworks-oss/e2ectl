@@ -370,7 +370,7 @@ function normalizeModelName(value: string): string {
 }
 
 function normalizeModelId(value: string): number {
-  return normalizePositiveId(value, 'Model ID', '<model-id>');
+  return normalizePositiveId(value, 'Model ID', '<modelId>');
 }
 
 function toTirModelItem(row: TirModelApiItem): TirModelItem {

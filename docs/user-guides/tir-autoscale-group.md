@@ -96,7 +96,7 @@ e2ectl tir autoscale-group load-balancer list 501
   `--limit 0` for all.
 - `load-balancer list` shows the load balancers that send traffic to the group. Put a running group
   behind a load balancer with
-  `e2ectl tir load-balancer backend-group create <load-balancer-id> --name web --autoscale-group-id 501`;
+  `e2ectl tir load-balancer backend-group create <loadBalancerId> --name web --autoscale-group-id 501`;
   traffic follows its scaling. See [TIR load balancers](./tir-load-balancer.md).
 
 ## Change The Size

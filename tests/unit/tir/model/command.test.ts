@@ -165,6 +165,12 @@ describe('tir model commands', () => {
     expect(output).not.toContain(SECRET);
   });
 
+  it('names the id argument as its usage line does', async () => {
+    await expect(run(['tir', 'model', 'get', 'abc'])).rejects.toMatchObject({
+      suggestion: expect.stringContaining('<modelId>')
+    });
+  });
+
   it('maps an in-use delete to TIR_MODEL_IN_USE', async () => {
     const client = memoryClient({
       deleteModel: () =>

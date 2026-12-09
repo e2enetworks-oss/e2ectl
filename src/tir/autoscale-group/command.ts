@@ -889,7 +889,7 @@ function buildLoadBalancerCommand(
     loadBalancer
       .command('list <groupId>')
       .description(
-        `The load balancers and backend groups that send traffic to this group. Add the group to a load balancer with ${formatTirCommand('load-balancer backend-group create <load-balancer-id> --name <name> --autoscale-group-id <groupId>')}.`
+        `The load balancers and backend groups that send traffic to this group. Add the group to a load balancer with ${formatTirCommand('load-balancer backend-group create <loadBalancerId> --name <name> --autoscale-group-id <groupId>')}.`
       )
   ).action(
     async (

@@ -926,7 +926,7 @@ export class TirEndpointService {
     options: TirEndpointContextOptions
   ): Promise<TirEndpointReplicaGetCommandResult> {
     const id = assertEndpointId(endpointId);
-    const pod = normalizeRequiredString(podName, 'Pod name', '<pod-name>');
+    const pod = normalizeRequiredString(podName, 'Pod name', '<podName>');
     const read = await this.preRead(id, options);
     return {
       action: 'replica-get',
@@ -941,7 +941,7 @@ export class TirEndpointService {
     options: TirEndpointReplicaRestartOptions
   ): Promise<TirEndpointReplicaRestartCommandResult> {
     const id = assertEndpointId(endpointId);
-    const pod = normalizeRequiredString(podName, 'Pod name', '<pod-name>');
+    const pod = normalizeRequiredString(podName, 'Pod name', '<podName>');
     // The project-scoped pre-read is mandatory, especially before this DELETE.
     const read = await this.preRead(id, options);
     const confirmed = await confirmUnlessForced(
@@ -1695,7 +1695,7 @@ function normalizedStatus(raw: TirEndpointApiItem): string {
 }
 
 function assertEndpointId(value: string): number {
-  return normalizePositiveId(value, 'Model endpoint ID', '<endpoint-id>');
+  return normalizePositiveId(value, 'Model endpoint ID', '<endpointId>');
 }
 
 // eslint-disable-next-line eslint/complexity

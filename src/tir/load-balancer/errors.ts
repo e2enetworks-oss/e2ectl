@@ -59,7 +59,7 @@ export function cmd(text: string): string {
 }
 
 function lbId(context: ErrorContext): string {
-  return context.id === undefined ? '<load-balancer-id>' : String(context.id);
+  return context.id === undefined ? '<loadBalancerId>' : String(context.id);
 }
 
 export function notFoundMessage(context: ErrorContext): string {

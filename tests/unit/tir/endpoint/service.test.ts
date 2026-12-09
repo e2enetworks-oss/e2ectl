@@ -629,6 +629,16 @@ describe('endpoint service extras', () => {
     expect(sent).toBe(0);
   });
 
+  it('names the id arguments as the usage lines do', async () => {
+    const service = await makeService(client());
+    await expect(service.get('abc', {})).rejects.toMatchObject({
+      suggestion: expect.stringContaining('<endpointId>')
+    });
+    await expect(service.replicaGet('5512', '', {})).rejects.toMatchObject({
+      suggestion: expect.stringContaining('<podName>')
+    });
+  });
+
   it('checks a new name with the create rule', async () => {
     let sent = 0;
     const service = await makeService(

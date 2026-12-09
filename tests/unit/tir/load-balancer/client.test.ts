@@ -291,7 +291,7 @@ describe('load balancer error mapping', () => {
       {}
     ) as AppError;
     expect(nowhere.message).toBe(
-      'Load balancer <load-balancer-id> was not found.'
+      'Load balancer <loadBalancerId> was not found.'
     );
   });
 });

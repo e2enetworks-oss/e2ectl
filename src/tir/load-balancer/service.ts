@@ -985,7 +985,7 @@ export class TirLoadBalancerService {
     if (options.forward === undefined || options.forward.length === 0) {
       throw usageError(
         'A rule needs at least one --forward.',
-        'Pass --forward <backend-group-id>[:weight].'
+        'Pass --forward <backendGroupId>[:weight].'
       );
     }
     const forwards = parseForwards(options.forward);
@@ -1440,7 +1440,7 @@ export class TirLoadBalancerService {
     const id = normalizePositiveId(
       certificateId,
       'Certificate ID',
-      '<certificate-id>'
+      '<certificateId>'
     );
     const context = await this.context(options);
     const certificate = (
@@ -2128,15 +2128,15 @@ function errorContext(
 }
 
 function normalizeLoadBalancerId(value: string): number {
-  return normalizePositiveId(value, 'Load balancer ID', '<load-balancer-id>');
+  return normalizePositiveId(value, 'Load balancer ID', '<loadBalancerId>');
 }
 
 function normalizeGroupId(value: string): number {
-  return normalizePositiveId(value, 'Backend group ID', '<backend-group-id>');
+  return normalizePositiveId(value, 'Backend group ID', '<backendGroupId>');
 }
 
 function normalizeRuleId(value: string): number {
-  return normalizePositiveId(value, 'Rule ID', '<rule-id>');
+  return normalizePositiveId(value, 'Rule ID', '<ruleId>');
 }
 
 // Legacy gateways and L4 rows can only be read.

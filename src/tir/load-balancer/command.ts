@@ -44,7 +44,7 @@ interface GlobalOptions {
 type Write = (result: TirLoadBalancerCommandResult, command: Command) => void;
 
 const PRODUCT = 'load-balancer';
-const ID = '<load-balancer-id>';
+const ID = '<loadBalancerId>';
 const BILLING_NOTE =
   'It is billed by the hour from when it first runs until it is deleted; HA (2 copies) doubles the rate.';
 
@@ -493,10 +493,7 @@ function buildGroupCommand(
       .command('get')
       .description('Show a backend group and its backends.')
       .argument(ID, 'Load balancer id from list.')
-      .argument(
-        '<backend-group-id>',
-        'Backend group id from backend-group list.'
-      )
+      .argument('<backendGroupId>', 'Backend group id from backend-group list.')
   ).action(
     async (
       id: string,
@@ -540,7 +537,7 @@ function buildGroupCommand(
         )
         .argument(ID, 'Load balancer id from list.')
         .argument(
-          '<backend-group-id>',
+          '<backendGroupId>',
           'Backend group id from backend-group list.'
         ),
       false
@@ -562,7 +559,7 @@ function buildGroupCommand(
         .description('Delete a backend group no rule forwards to. Always asks.')
         .argument(ID, 'Load balancer id from list.')
         .argument(
-          '<backend-group-id>',
+          '<backendGroupId>',
           'Backend group id from backend-group list.'
         )
     )
@@ -606,7 +603,7 @@ function buildRuleCommand(
       .command('get')
       .description('Show a rule.')
       .argument(ID, 'Load balancer id from list.')
-      .argument('<rule-id>', 'Rule id from rule list.')
+      .argument('<ruleId>', 'Rule id from rule list.')
   ).action(
     async (
       id: string,
@@ -650,7 +647,7 @@ function buildRuleCommand(
           'Change a rule. Each condition kind given replaces that kind; everything left out is kept.'
         )
         .argument(ID, 'Load balancer id from list.')
-        .argument('<rule-id>', 'Rule id from rule list.'),
+        .argument('<ruleId>', 'Rule id from rule list.'),
       false
     ).option(
       '--clear-conditions',
@@ -672,7 +669,7 @@ function buildRuleCommand(
         .command('delete')
         .description('Delete a rule. Always asks.')
         .argument(ID, 'Load balancer id from list.')
-        .argument('<rule-id>', 'Rule id from rule list.')
+        .argument('<ruleId>', 'Rule id from rule list.')
     )
   ).action(
     async (
@@ -830,7 +827,7 @@ function buildCertificateCommand(
       certificate
         .command('delete')
         .description('Delete a certificate no load balancer uses. Always asks.')
-        .argument('<certificate-id>', 'Certificate id from certificate list.')
+        .argument('<certificateId>', 'Certificate id from certificate list.')
     )
   ).action(
     async (
