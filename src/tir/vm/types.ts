@@ -25,6 +25,7 @@ export type TirVmRuntime = Pick<
   | 'createTirReservedIpClient'
   | 'createTirSecurityGroupClient'
   | 'createTirSshKeyClient'
+  | 'createTirVmSnapshotClient'
   | 'createTirVpcClient'
   | 'isInteractive'
   | 'stderr'
@@ -85,11 +86,12 @@ export interface TirVmCreateOptions
   count?: string;
   datasetId?: string[];
   disk?: string;
-  imageVersionId: string;
+  imageVersionId?: string;
   name: string;
   planId: string;
   reservedIpId?: string;
   securityGroupId?: string;
+  snapshotId?: string;
   sshKeyId?: string[];
   startupScriptId?: string[];
   vpcId?: string;

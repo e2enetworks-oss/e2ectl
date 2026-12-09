@@ -328,15 +328,19 @@ function buildCreateCommand(command: Command): Command {
   const create = command
     .command('create')
     .description(
-      'Launch one VM, or up to 10 with --count, from a VM image on a plan. Asks first on a committed plan.'
+      'Launch one VM, or up to 10 with --count, from a VM image or a snapshot on a plan. Asks first on a committed plan.'
     )
     .requiredOption(
       '--name <name>',
       'Name: starts with a letter; letters, digits, - and _; up to 50.'
     )
-    .requiredOption(
+    .option(
       '--image-version-id <imageVersionId>',
-      `Image version from \`${formatTirCommand('vm image list')}\`.`
+      `Image version from \`${formatTirCommand('vm image list')}\`. Optional with --snapshot-id, which sets it.`
+    )
+    .option(
+      '--snapshot-id <snapshotId>',
+      `Ready snapshot from \`${formatTirCommand('vm snapshot list')}\` to clone the disk from; its VM may be deleted. The disk defaults to at least the snapshot's size.`
     )
     .requiredOption('--plan-id <planId>', PLAN_ID_HELP)
     .option(
@@ -370,7 +374,7 @@ function buildCreateCommand(command: Command): Command {
     .option('--force', 'Skip the confirmation prompt.')
     .addHelpText(
       'after',
-      `\nExample:\n  ${formatTirCommand('vm create --name web-1 --image-version-id 98 --plan-id 1565 --ssh-key-id 701 --wait')}\n`
+      `\nExamples:\n  ${formatTirCommand('vm create --name web-1 --image-version-id 98 --plan-id 1565 --ssh-key-id 701 --wait')}\n  ${formatTirCommand('vm create --name web-2 --snapshot-id 9001 --plan-id 1565 --ssh-key-id 701 --wait')}\n`
     );
   addBillingOptions(create, 'hourly');
   create.option(

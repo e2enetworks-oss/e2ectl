@@ -45,6 +45,7 @@ function runtimeWith(
     createTirReservedIpClient: unused,
     createTirSecurityGroupClient: unused,
     createTirSshKeyClient: unused,
+    createTirVmSnapshotClient: unused,
     createTirVpcClient: unused,
     isInteractive: false,
     stderr: new MemoryWriter(),
