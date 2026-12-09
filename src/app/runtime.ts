@@ -127,6 +127,10 @@ import {
   TirEndpointApiClient,
   type TirEndpointClient
 } from '../tir/endpoint/index.js';
+import {
+  TirAutoscaleGroupApiClient,
+  type TirAutoscaleGroupClient
+} from '../tir/autoscale-group/index.js';
 
 export interface OutputWriter {
   write(chunk: string): void;
@@ -207,6 +211,9 @@ export interface CliRuntime {
   createTirEndpointClient(
     credentials: ResolvedTirCredentials
   ): TirEndpointClient;
+  createTirAutoscaleGroupClient(
+    credentials: ResolvedTirCredentials
+  ): TirAutoscaleGroupClient;
   credentialValidator: CredentialValidator;
   isInteractive: boolean;
   prompt(message: string): Promise<string>;
@@ -369,6 +376,10 @@ export function createRuntime(): CliRuntime {
       ),
     createTirEndpointClient: (credentials) =>
       new TirEndpointApiClient(
+        createTirTransport(credentials, tirApiClientOptions)
+      ),
+    createTirAutoscaleGroupClient: (credentials) =>
+      new TirAutoscaleGroupApiClient(
         createTirTransport(credentials, tirApiClientOptions)
       ),
     credentialValidator: new ApiCredentialValidator((credentials) =>
