@@ -300,7 +300,7 @@ describe('endpoint create payload', () => {
 });
 
 describe('endpoint create extras', () => {
-  it('builds a custom container body with command, args, port and env', async () => {
+  it('builds a custom container body with command, args, HTTP 8080 and env', async () => {
     const prepared = await build({
       args: '["--port","8080"]',
       command: '["serve"]',
@@ -308,8 +308,7 @@ describe('endpoint create extras', () => {
       framework: 'custom',
       frameworkVersionId: '90',
       huggingFaceId: '',
-      image: 'ghcr.io/acme/x:1',
-      port: '8080'
+      image: 'ghcr.io/acme/x:1'
     });
     const ced = prepared.body.custom_endpoint_details as {
       container: { container_name: string; container_type: string };
@@ -408,16 +407,6 @@ describe('endpoint create extras', () => {
   });
 
   it.each([
-    [
-      {
-        framework: 'custom',
-        frameworkVersionId: '90',
-        huggingFaceId: '',
-        image: 'i',
-        port: '9090'
-      },
-      'not supported'
-    ],
     [{ env: ['nope'] }, 'KEY=VALUE'],
     [{ envFile: '/does/not/exist' }, 'Could not read'],
     [{ command: '["x"]' }, 'only for the custom'],

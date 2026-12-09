@@ -65,7 +65,7 @@ e2ectl tir endpoint create --name support-bot --framework vllm \
   --plan-id 9001 --wait
 
 e2ectl tir endpoint create --name reranker --framework custom \
-  --framework-version-id 90 --image ghcr.io/acme/reranker:1.2 --port 8080 \
+  --framework-version-id 90 --image ghcr.io/acme/reranker:1.2 \
   --plan-id 9001 --wait
 ```
 

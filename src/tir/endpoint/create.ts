@@ -185,12 +185,10 @@ function readSource(
 ): Source {
   if (
     framework !== 'custom' &&
-    (options.command !== undefined ||
-      options.args !== undefined ||
-      options.port !== undefined)
+    (options.command !== undefined || options.args !== undefined)
   ) {
     throw usage(
-      '--command, --args and --port are only for the custom framework.',
+      '--command and --args are only for the custom framework.',
       'Drop them.'
     );
   }
@@ -796,7 +794,8 @@ function buildBody(input: BodyInput): Record<string, unknown> {
     custom_endpoint_details: {
       container: { container_name: image, container_type: 'public' },
       grpc_enabled: false,
-      http_ports: options.port === undefined ? [] : [readPort(options.port)],
+      // The console serves HTTP on 8080 and gives no other port.
+      http_ports: [8080],
       resource_details: {
         disk_size: disk,
         mount_path: DISK_PATH,
@@ -823,19 +822,6 @@ function buildBody(input: BodyInput): Record<string, unknown> {
     service_type: 'external',
     storage_type: 'disk'
   };
-}
-
-// The endpoint is always created as an external service, and E2E routes an
-// external service to container port 8080 whatever port is sent.
-function readPort(value: string): number {
-  const port = normalizeMinimumInteger(value, 'Port', '--port', 1);
-  if (port !== 8080) {
-    throw usage(
-      `Port ${port} is not supported.`,
-      'A model endpoint serves on port 8080; make the container listen on 8080.'
-    );
-  }
-  return port;
 }
 
 function committedPolicy(behavior: string): string {

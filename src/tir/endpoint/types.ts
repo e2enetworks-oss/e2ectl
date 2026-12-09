@@ -482,7 +482,6 @@ export interface TirEndpointCreateOptions extends TirContextOptions {
   modelServeType?: string;
   name: string;
   planId: string;
-  port?: string;
   postCommitBehavior?: TirPostCommitBehavior;
   stabilityPeriod?: string;
   threshold?: string;

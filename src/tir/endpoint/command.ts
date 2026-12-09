@@ -268,10 +268,6 @@ export function buildTirEndpointCommand(runtime: CliRuntime): Command {
           .option('--command <cmd>', 'Container command; custom only.')
           .option('--args <text>', 'Container args; custom only.')
           .option(
-            '--port <port>',
-            'Service port; custom only. Only 8080 is supported.'
-          )
-          .option(
             '--engine-arg <KEY=VALUE>',
             'vllm/sglang engine arg. Repeat for more.',
             collect
