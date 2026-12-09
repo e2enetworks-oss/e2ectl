@@ -1287,7 +1287,11 @@ export class TirAutoscaleGroupService {
         'Your role cannot change VPCs in this project.',
         `Ask a project Owner or Admin for VPC access, or check with \`${formatTirCommand('vpc list')}\`.`
       );
-      throw withDoneIds(explainError(mapped, { id: group.id }), []);
+      // A refusal moved nothing; an upstream failure may have moved the pool.
+      throw uncertainWrite(
+        withDoneIds(explainError(mapped, { id: group.id }), []),
+        vpcId
+      );
     }
   }
 

@@ -394,7 +394,26 @@ describe('tir autoscale-group access', () => {
     });
     await expect(
       upstream.run(['vpc', 'attach', '501', '--vpc-id', '12', '--force'])
-    ).rejects.toMatchObject({ code: 'TIR_WRITE_UNCERTAIN', exitCode: 1 });
+    ).rejects.toMatchObject({
+      code: 'TIR_WRITE_UNCERTAIN',
+      doneIds: [12],
+      exitCode: 1
+    });
+  });
+
+  it('keeps done_ids empty when the API refuses a VPC change', async () => {
+    const harness = await createHarness({
+      vpc: {
+        attachResource: vi.fn(() =>
+          Promise.reject(
+            apiError(400, 'This resource is already attached to a VPC.')
+          )
+        )
+      }
+    });
+    await expect(
+      harness.run(['vpc', 'attach', '501', '--vpc-id', '12', '--force'])
+    ).rejects.toMatchObject({ code: 'TIR_AUTOSCALE_GROUP_VPC', doneIds: [] });
   });
 
   it('detaches a VPC after asking and waits for the default network', async () => {
