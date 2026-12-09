@@ -1512,7 +1512,10 @@ export class TirEndpointService {
       isDone: (item) =>
         target === 'stopped'
           ? item.status === 'stopped'
-          : item.status === 'ready' || (idleWhenZero && item.status === 'idle'),
+          : // Older endpoints report running instead of ready.
+            item.status === 'ready' ||
+            item.status === 'running' ||
+            (idleWhenZero && item.status === 'idle'),
       isFailed: (item) =>
         item.status === 'error' ||
         item.status === 'failed' ||

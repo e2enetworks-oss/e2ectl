@@ -764,6 +764,24 @@ describe('endpoint service extras', () => {
     ).rejects.toMatchObject({ code: 'USAGE' });
   });
 
+  it('treats running as ready when waiting', async () => {
+    let reads = 0;
+    const starting = client({
+      getEndpoint: () => {
+        reads += 1;
+        return Promise.resolve({
+          ...RAW,
+          status: reads === 1 ? 'Stopped' : 'Running'
+        });
+      }
+    });
+    const started = await (
+      await makeService(starting)
+    ).start('5512', { wait: true, waitTimeout: '1m' });
+    expect(started.item?.status).toBe('running');
+    expect(reads).toBe(2);
+  });
+
   it('waits on stop and restart, and refuses an unknown metric', async () => {
     let reads = 0;
     const stopping = client({
