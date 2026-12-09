@@ -106,6 +106,14 @@ import {
   TirVectorDbApiClient,
   type TirVectorDbClient
 } from '../tir/vector-db/index.js';
+import {
+  TirParameterGroupApiClient,
+  type TirParameterGroupClient
+} from '../tir/parameter-group/index.js';
+import {
+  TirDatabaseApiClient,
+  type TirDatabaseClient
+} from '../tir/database/index.js';
 
 export interface OutputWriter {
   write(chunk: string): void;
@@ -170,6 +178,12 @@ export interface CliRuntime {
   createTirVectorDbClient(
     credentials: ResolvedTirCredentials
   ): TirVectorDbClient;
+  createTirParameterGroupClient(
+    credentials: ResolvedTirCredentials
+  ): TirParameterGroupClient;
+  createTirDatabaseClient(
+    credentials: ResolvedTirCredentials
+  ): TirDatabaseClient;
   credentialValidator: CredentialValidator;
   isInteractive: boolean;
   prompt(message: string): Promise<string>;
@@ -308,6 +322,14 @@ export function createRuntime(): CliRuntime {
       ),
     createTirVectorDbClient: (credentials) =>
       new TirVectorDbApiClient(
+        createTirTransport(credentials, tirApiClientOptions)
+      ),
+    createTirParameterGroupClient: (credentials) =>
+      new TirParameterGroupApiClient(
+        createTirTransport(credentials, tirApiClientOptions)
+      ),
+    createTirDatabaseClient: (credentials) =>
+      new TirDatabaseApiClient(
         createTirTransport(credentials, tirApiClientOptions)
       ),
     credentialValidator: new ApiCredentialValidator((credentials) =>
