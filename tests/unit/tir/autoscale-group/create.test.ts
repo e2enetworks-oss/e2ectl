@@ -467,6 +467,53 @@ describe('tir autoscale-group create', () => {
     expect(harness.client.getGroup).not.toHaveBeenCalled();
   });
 
+  it('names the source snapshot when a from-VM create saves no schedule', async () => {
+    const harness = await createHarness({
+      client: {
+        createGroupFromVm: vi.fn(() =>
+          Promise.resolve({
+            ...group({ status: 'Creating' }),
+            scheduled_policy_results: [
+              {
+                errors:
+                  "Failed to create schedule: could not parse cron_expression '61 9 * * *'.",
+                input: { name: 'Schedule 1' },
+                success: false
+              }
+            ]
+          })
+        )
+      }
+    });
+
+    const error = await failureOf(
+      harness.run([
+        'create',
+        '--vm-id',
+        '4102',
+        '--name',
+        'web-pool',
+        '--plan-id',
+        '1565',
+        '--ssh-key-id',
+        '701',
+        '--scaling',
+        'scheduled',
+        '--schedule',
+        '61 9 * * *|2'
+      ])
+    );
+
+    expect(error).toMatchObject({
+      code: 'TIR_AUTOSCALE_GROUP_SCHEDULE_FAILED',
+      doneIds: [501]
+    });
+    expect(error.details).toEqual([
+      'Schedule 1: the cron "61 9 * * *" is not valid',
+      expect.stringContaining('This takes a snapshot of VM 4102.')
+    ]);
+  });
+
   it('waits through the stages, printing progress and the source snapshot', async () => {
     const reads = [
       group({

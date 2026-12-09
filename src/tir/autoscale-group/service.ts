@@ -258,12 +258,15 @@ export class TirAutoscaleGroupService {
     }
 
     const id = created.id;
-    assertSchedulesSaved(id, created.scheduled_policy_results);
-    if ('vm_id' in source) {
-      warnings.push(
-        `This takes a snapshot of VM ${source.vm_id}. It stays in the project and is billed as snapshot storage until you delete it with \`${formatTirCommand('vm snapshot delete')}\`. Relaunch and clone need it.`
-      );
-    }
+    // The snapshot is taken even when a schedule fails, so both paths name it.
+    const snapshotNote =
+      'vm_id' in source
+        ? [
+            `This takes a snapshot of VM ${source.vm_id}. It stays in the project and is billed as snapshot storage until you delete it with \`${formatTirCommand('vm snapshot delete')}\`. Relaunch and clone need it.`
+          ]
+        : [];
+    assertSchedulesSaved(id, created.scheduled_policy_results, snapshotNote);
+    warnings.push(...snapshotNote);
     warnings.push(billingWarning(created));
     const item =
       timeoutMs === undefined
@@ -1637,7 +1640,8 @@ function assertSshStatus(group: GroupContext): void {
 // itself went through: the group exists and bills but will not scale as asked.
 function assertSchedulesSaved(
   id: number,
-  results: TirAutoscaleGroupApiScheduleResult[] | undefined
+  results: TirAutoscaleGroupApiScheduleResult[] | undefined,
+  notes: string[] = []
 ): void {
   const failed = (results ?? []).filter((result) => !result.success);
   if (failed.length === 0) {
@@ -1651,7 +1655,7 @@ function assertSchedulesSaved(
     `${NOUN} ${id} was saved, but ${failed.length} schedule(s) failed. The group is billed and will not scale as asked.`,
     {
       code: 'TIR_AUTOSCALE_GROUP_SCHEDULE_FAILED',
-      details: lines,
+      details: [...lines, ...notes],
       doneIds: [id],
       exitCode: EXIT_CODES.general,
       suggestion: `Check \`${formatTirCommand(`${PRODUCT} schedule list ${id}`)}\` and add what is missing with \`${formatTirCommand(`${PRODUCT} schedule create ${id}`)}\`.`
