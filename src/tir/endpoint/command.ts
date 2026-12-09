@@ -222,91 +222,96 @@ export function buildTirEndpointCommand(runtime: CliRuntime): Command {
   );
 
   addBillingOptions(
-    addTirContextOptions(
-      command
-        .command('create')
-        .description(
-          'Create a framework-mode model endpoint. Hourly create states its rate; committed create asks before the charge.'
-        )
-        .requiredOption(
-          '--name <name>',
-          'Endpoint name: lowercase letters, digits and single dashes, up to 50.'
-        )
-        .requiredOption(
-          '--plan-id <planId>',
-          `Hourly plan id from \`${formatTirCommand('endpoint plan list')}\`.`
-        )
-        .requiredOption(
-          '--framework <framework>',
-          'Framework from `endpoint framework list`.'
-        )
-        .requiredOption(
-          '--framework-version-id <id>',
-          'Version id from `endpoint framework list --json`.'
-        )
-        .option(
-          '--model-id <id>',
-          'Model repository id from `e2ectl tir model list`.'
-        )
-        .option(
-          '--model-path <prefix>',
-          'Path prefix inside the repository bucket.'
-        )
-        .addOption(
-          new Option(
-            '--model-serve-type <type>',
-            'full or peft; required for vllm/sglang with --model-id.'
-          ).choices(['full', 'peft'])
-        )
-        .option('--hugging-face-id <org/name>', 'Hugging Face model id.')
-        .option(
-          '--hf-integration-id <id>',
-          'Hugging Face integration id, for a gated model or PEFT.'
-        )
-        .option('--image <ref>', 'Public image reference; custom only.')
-        .option('--command <cmd>', 'Container command; custom only.')
-        .option('--args <text>', 'Container args; custom only.')
-        .option('--port <port>', 'Service port; custom only (default 8080).')
-        .option(
-          '--engine-arg <KEY=VALUE>',
-          'vllm/sglang engine arg. Repeat for more.',
-          collect
-        )
-        .option(
-          '--env <KEY=VALUE>',
-          'Environment variable. Repeat for more.',
-          collect
-        )
-        .option(
-          '--env-file <path>',
-          'Read KEY=VALUE lines from a file, or - for stdin.'
-        )
-        .option('--disk <gb>', 'Worker disk in GB (default 100).')
-        .option(
-          '--min-workers <n>',
-          'Minimum workers (default 1; 0 means scale to zero).',
-          '1'
-        )
-        .option('--max-workers <n>', 'Maximum workers (default 1).', '1')
-        .addOption(
-          new Option(
-            '--metric <metric>',
-            'Autoscale trigger, required when max > min.'
-          ).choices(['concurrency', 'request-rate', 'custom'])
-        )
-        .option(
-          '--custom-metric <name>',
-          'Custom trigger name, with --metric custom.'
-        )
-        .option('--threshold <n>', 'Average metric value that adds a worker.')
-        .option(
-          '--stability-period <seconds>',
-          'Autoscale stability period (default 60).'
-        )
-        .option(
-          '--initial-cooldown <seconds>',
-          'Autoscale initial cooldown (default 300).'
-        )
+    addWaitOptions(
+      addTirContextOptions(
+        command
+          .command('create')
+          .description(
+            'Create a framework-mode model endpoint. Hourly create states its rate; committed create asks before the charge.'
+          )
+          .requiredOption(
+            '--name <name>',
+            'Endpoint name: lowercase letters, digits and single dashes, up to 50.'
+          )
+          .requiredOption(
+            '--plan-id <planId>',
+            `Hourly plan id from \`${formatTirCommand('endpoint plan list')}\`.`
+          )
+          .requiredOption(
+            '--framework <framework>',
+            'Framework from `endpoint framework list`.'
+          )
+          .requiredOption(
+            '--framework-version-id <id>',
+            'Version id from `endpoint framework list --json`.'
+          )
+          .option(
+            '--model-id <id>',
+            'Model repository id from `e2ectl tir model list`.'
+          )
+          .option(
+            '--model-path <prefix>',
+            'Path prefix inside the repository bucket.'
+          )
+          .addOption(
+            new Option(
+              '--model-serve-type <type>',
+              'full or peft; required for vllm/sglang with --model-id.'
+            ).choices(['full', 'peft'])
+          )
+          .option('--hugging-face-id <org/name>', 'Hugging Face model id.')
+          .option(
+            '--hf-integration-id <id>',
+            'Hugging Face integration id, for a gated model or PEFT.'
+          )
+          .option('--image <ref>', 'Public image reference; custom only.')
+          .option('--command <cmd>', 'Container command; custom only.')
+          .option('--args <text>', 'Container args; custom only.')
+          .option('--port <port>', 'Service port; custom only (default 8080).')
+          .option(
+            '--engine-arg <KEY=VALUE>',
+            'vllm/sglang engine arg. Repeat for more.',
+            collect
+          )
+          .option(
+            '--env <KEY=VALUE>',
+            'Environment variable. Repeat for more.',
+            collect
+          )
+          .option(
+            '--env-file <path>',
+            'Read KEY=VALUE lines from a file, or - for stdin.'
+          )
+          .option('--disk <gb>', 'Worker disk in GB (default 100).')
+          .option(
+            '--min-workers <n>',
+            'Minimum workers (default 1; 0 means scale to zero).',
+            '1'
+          )
+          .option('--max-workers <n>', 'Maximum workers (default 1).', '1')
+          .addOption(
+            new Option(
+              '--metric <metric>',
+              'Autoscale trigger, required when max > min.'
+            ).choices(['concurrency', 'request-rate', 'custom'])
+          )
+          .option(
+            '--custom-metric <name>',
+            'Custom trigger name, with --metric custom.'
+          )
+          .option('--threshold <n>', 'Average metric value that adds a worker.')
+          .option(
+            '--stability-period <seconds>',
+            'Autoscale stability period (default 60).'
+          )
+          .option(
+            '--initial-cooldown <seconds>',
+            'Autoscale initial cooldown (default 300).'
+          )
+          .option('--force', 'Skip the confirmation prompt.')
+      ),
+      '30m',
+      'create'
     )
   ).action(
     async (options: TirEndpointCreateOptions, commandInstance: Command) => {

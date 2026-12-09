@@ -219,7 +219,7 @@ export class TirEndpointService {
     if (prepared.question !== undefined) {
       const confirmed = await confirmUnlessForced(
         this.dependencies,
-        false,
+        options.force === true,
         prepared.question
       );
       if (!confirmed) {

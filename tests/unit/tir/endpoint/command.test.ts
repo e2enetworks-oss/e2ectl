@@ -442,6 +442,85 @@ describe('endpoint command wiring', () => {
     }
   });
 
+  it('forces a committed create under --json and waits for it', async () => {
+    let body: Record<string, unknown> | undefined;
+    const client = baseClient({
+      createEndpoint: (request) => {
+        body = request as Record<string, unknown>;
+        return Promise.resolve(RAW);
+      },
+      listFrameworks: () =>
+        Promise.resolve([
+          {
+            is_internal: false,
+            name: 'vllm',
+            versions: [{ gpu_image_url: { model_not_selected: 'img' }, id: 88 }]
+          }
+        ] as never)
+    });
+    const plans: TirPlanClient = {
+      listPlans: () =>
+        Promise.resolve({
+          GPU: [
+            {
+              gpu: '1',
+              gpu_card_type: 'H100',
+              name: '1xH100',
+              plans: [
+                {
+                  currency: 'USD',
+                  sku_item_price_id: 9001,
+                  sku_type: 'hourly',
+                  unit_price: 2.4
+                },
+                {
+                  committed_days: 30,
+                  currency: 'USD',
+                  sku_item_price_id: 9100,
+                  sku_type: 'committed',
+                  unit_price: 1500
+                }
+              ],
+              sku_id: 120
+            }
+          ]
+        } as never)
+    };
+    const output = await run(
+      [
+        '--json',
+        'tir',
+        'endpoint',
+        'create',
+        '--name',
+        'llama-chat',
+        '--framework',
+        'vllm',
+        '--framework-version-id',
+        '88',
+        '--hugging-face-id',
+        'meta/llama',
+        '--plan-id',
+        '9001',
+        '--billing-type',
+        'committed',
+        '--committed-plan-id',
+        '9100',
+        '--force',
+        '--wait',
+        '--wait-timeout',
+        '1m'
+      ],
+      client,
+      plans
+    );
+    expect(body?.sku_item_price_id).toBe(9100);
+    expect(JSON.parse(output)).toMatchObject({
+      action: 'create',
+      waited: true
+    });
+  });
+
   it('runs create, update and upgrade', async () => {
     const frameworksAndPlans = baseClient({
       listFrameworks: () =>

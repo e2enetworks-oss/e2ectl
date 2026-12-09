@@ -466,6 +466,7 @@ export interface TirEndpointCreateOptions extends TirContextOptions {
   engineArg?: string[];
   env?: string[];
   envFile?: string;
+  force?: boolean;
   framework: string;
   frameworkVersionId: string;
   huggingFaceId?: string;
