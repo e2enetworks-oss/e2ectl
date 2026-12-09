@@ -72,6 +72,7 @@ const REFERENCE_ID_FLAGS = new Set([
   '--snapshot-id',
   '--ssh-key-id',
   '--startup-script-id',
+  '--subnet-id',
   '--template-id',
   '--training-cluster-id',
   '--vector-db-id',

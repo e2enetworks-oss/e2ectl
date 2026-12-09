@@ -81,7 +81,9 @@ function isAllowed(hit: Hit): boolean {
     /--instance-id/.test(text) ||
     /--resource-type instance is now/.test(text) ||
     /--resource-type.*'instance'/.test(text) ||
-    /includes\("'instance'"\)/.test(text)
+    /includes\("'instance'"\)/.test(text) ||
+    // DBaaS's backend route and response key spell the nodes "instances".
+    (hit.file === 'src/tir/database/client.ts' && /\binstances\b/i.test(text))
   );
 }
 
