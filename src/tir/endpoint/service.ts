@@ -24,6 +24,7 @@ import {
 } from '../api.js';
 import type { TirPlanItem } from '../plan/index.js';
 import type { TirDatasetClient } from '../dataset/index.js';
+import type { TirModelClient } from '../model/index.js';
 import { listTirPlans, type TirPlanClient } from '../plan/index.js';
 import {
   normalizeEndpointName,
@@ -124,6 +125,9 @@ export interface TirEndpointServiceDependencies {
   createTirEndpointClient(
     credentials: ResolvedTirCredentials
   ): TirEndpointClient;
+  createTirModelClient?(
+    credentials: ResolvedTirCredentials
+  ): TirModelClient | undefined;
   createTirPlanClient(credentials: ResolvedTirCredentials): TirPlanClient;
   isInteractive: boolean;
   now?: () => Date;
@@ -219,6 +223,10 @@ export class TirEndpointService {
   ): Promise<TirEndpointCreateCommandResult> {
     const credentials = await this.credentials(options);
     const prepared = await prepareCreate(this.runtime(), credentials, options);
+    // The backend saves an unknown model id as no model at all.
+    if (typeof prepared.body.model_id === 'number') {
+      await this.assertModel(credentials, prepared.body.model_id);
+    }
     const client = this.dependencies.createTirEndpointClient(credentials);
 
     if (prepared.question !== undefined) {
@@ -1432,6 +1440,23 @@ export class TirEndpointService {
       throw usage(
         `Dataset ${id} is not in this project and location.`,
         `Run \`${formatTirCommand('dataset list')}\`.`
+      );
+    }
+  }
+
+  private async assertModel(
+    credentials: ResolvedTirCredentials,
+    id: number
+  ): Promise<void> {
+    const client = this.dependencies.createTirModelClient?.(credentials);
+    if (client === undefined) {
+      return;
+    }
+    const models = await client.listModels();
+    if (!models.some((model) => model.id === id)) {
+      throw usage(
+        `Model repository ${id} is not in this project and location.`,
+        `Run \`${formatTirCommand('model list')}\`.`
       );
     }
   }

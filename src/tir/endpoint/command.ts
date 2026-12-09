@@ -91,6 +91,8 @@ export function buildTirEndpointCommand(runtime: CliRuntime): Command {
       runtime.createTirDatasetClient(credentials),
     createTirEndpointClient: (credentials) =>
       runtime.createTirEndpointClient(credentials),
+    createTirModelClient: (credentials) =>
+      runtime.createTirModelClient(credentials),
     createTirPlanClient: (credentials) =>
       runtime.createTirPlanClient(credentials),
     get isInteractive() {

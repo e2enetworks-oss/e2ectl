@@ -5,6 +5,7 @@ import type {
   TirEndpointApiItem,
   TirEndpointClient
 } from '../../../../src/tir/endpoint/index.js';
+import type { TirModelClient } from '../../../../src/tir/model/index.js';
 import type { TirPlanClient } from '../../../../src/tir/plan/index.js';
 import {
   createTestConfigPath,
@@ -96,7 +97,8 @@ function baseClient(
 async function run(
   args: string[],
   client: TirEndpointClient = baseClient(),
-  planClient?: TirPlanClient
+  planClient?: TirPlanClient,
+  modelClient?: TirModelClient
 ): Promise<string> {
   const store = new ConfigStore({
     configPath: createTestConfigPath('tir-endpoint-test')
@@ -113,6 +115,9 @@ async function run(
       ...(planClient === undefined
         ? {}
         : { createTirPlanClient: () => planClient }),
+      ...(modelClient === undefined
+        ? {}
+        : { createTirModelClient: () => modelClient }),
       stdout,
       store
     })
@@ -545,6 +550,76 @@ describe('endpoint command wiring', () => {
       action: 'create',
       waited: true
     });
+  });
+
+  it('refuses a --model-id outside the project before creating', async () => {
+    let created: Record<string, unknown> | undefined;
+    const client = baseClient({
+      createEndpoint: (body) => {
+        created = body;
+        return Promise.resolve(RAW);
+      },
+      listFrameworks: () =>
+        Promise.resolve([
+          {
+            is_internal: false,
+            name: 'vllm',
+            versions: [{ gpu_image_url: { model_selected: 'img' }, id: 88 }]
+          }
+        ] as never)
+    });
+    const plans: TirPlanClient = {
+      listPlans: () =>
+        Promise.resolve({
+          GPU: [
+            {
+              gpu: '1',
+              gpu_card_type: 'H100',
+              name: '1xH100',
+              plans: [
+                {
+                  currency: 'USD',
+                  sku_item_price_id: 9001,
+                  sku_type: 'hourly',
+                  unit_price: 2.4
+                }
+              ],
+              sku_id: 120
+            }
+          ]
+        } as never)
+    };
+    const models = {
+      listModels: () => Promise.resolve([{ id: 77, name: 'support-bot' }])
+    } as unknown as TirModelClient;
+    const args = (modelId: string): string[] => [
+      '--json',
+      'tir',
+      'endpoint',
+      'create',
+      '--name',
+      'llama-chat',
+      '--framework',
+      'vllm',
+      '--framework-version-id',
+      '88',
+      '--model-id',
+      modelId,
+      '--model-serve-type',
+      'full',
+      '--plan-id',
+      '9001'
+    ];
+    await expect(run(args('999'), client, plans, models)).rejects.toMatchObject(
+      {
+        code: 'USAGE',
+        message: 'Model repository 999 is not in this project and location.'
+      }
+    );
+    expect(created).toBeUndefined();
+
+    await run(args('77'), client, plans, models);
+    expect(created).toMatchObject({ model_id: 77 });
   });
 
   it('runs create, update and upgrade', async () => {
