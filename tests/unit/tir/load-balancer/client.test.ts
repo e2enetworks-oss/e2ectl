@@ -202,6 +202,19 @@ describe('load balancer error mapping', () => {
     expect(error.details).toEqual(['HTTP status: 400']);
   });
 
+  it('replaces machinery words and a raw upstream status', () => {
+    for (const text of [
+      'Upstream returned non-200 creating LB routes',
+      'Failed to start the provision workflow.',
+      'Failed to resolve router pods'
+    ]) {
+      const error = explainError(apiError(400, text), context) as AppError;
+      expect(error.message, text).toBe(
+        'The load balancer API refused the request.'
+      );
+    }
+  });
+
   it('names every known refusal', () => {
     const cases: [number, string, string][] = [
       [404, 'Gateway not found', 'TIR_NOT_FOUND'],

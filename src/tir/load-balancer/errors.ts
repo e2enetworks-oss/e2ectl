@@ -28,10 +28,11 @@ interface Rule {
 
 const PRODUCT = 'load-balancer';
 
-// Backend words a customer never sees: the load balancer's internal object
-// names and the part that pushes changes to it.
+// Backend words a customer never sees: the load balancer's API object names,
+// generic words for the platform's own machinery, and a raw upstream status
+// ("returned non-200").
 const INTERNAL_NAME =
-  /gateway|target[ _-]?group|data plane|groot|envoy|cert-manager|temporal|kubernetes|namespace/i;
+  /gateway|target[ _-]?group|data plane|workflows?|clusters?|namespace|\bpods?\b|returned non-\d{3}/i;
 // The upper-case object name the API puts in a few sentences.
 const INTERNAL_CODE = /\bCERTIFICATE\b/;
 
