@@ -1,0 +1,154 @@
+import { createProgram } from '../../../../src/app/program.js';
+import { ConfigStore } from '../../../../src/config/store.js';
+import type { TirModelLibraryClient } from '../../../../src/tir/model-library/index.js';
+import {
+  createTestConfigPath,
+  createTestRuntime,
+  MemoryWriter
+} from '../../../helpers/runtime.js';
+
+const ROW = {
+  description: 'An 8B instruction model.',
+  facts: [
+    { label: 'Parameters', value: '8B' },
+    { label: 'Context', value: '128k' }
+  ],
+  hf_model_id: 'meta-llama/Llama-3.1-8B-Instruct',
+  is_internal: false,
+  modality: 'Text',
+  name: 'Llama 3.1 8B Instruct',
+  optimised_framework_version_id: 999,
+  optimized_profiles: [{ slug: 'staff-only' }],
+  provider: 'Meta',
+  requires_hf_integration: false,
+  runs_on: ['H100x1'],
+  slug: 'llama-3-1-8b-instruct',
+  tags: ['Tool Calling']
+};
+
+function memoryClient(overrides: Partial<TirModelLibraryClient>): TirModelLibraryClient {
+  return {
+    getModel: () => Promise.resolve(ROW),
+    listModels: () => Promise.resolve([ROW]),
+    ...overrides
+  };
+}
+
+async function run(
+  args: string[],
+  client: TirModelLibraryClient = memoryClient({})
+): Promise<string> {
+  const store = new ConfigStore({
+    configPath: createTestConfigPath('tir-model-library-test')
+  });
+  await store.upsertProfile('default', {
+    api_key: 'key',
+    auth_token: 'token',
+    tir: { account_id: '1', location: 'Delhi', project_id: '2' }
+  });
+  const stdout = new MemoryWriter();
+  const program = createProgram(
+    createTestRuntime({ createTirModelLibraryClient: () => client, stdout, store })
+  );
+  await program.parseAsync(['node', 'e2ectl', ...args]);
+  return stdout.buffer;
+}
+
+describe('tir model-library commands', () => {
+  it('lists catalogue cards without staff-only fields', async () => {
+    const parsed = JSON.parse(
+      await run(['--json', 'tir', 'model-library', 'list'])
+    ) as { action: string; items: Array<Record<string, unknown>> };
+    expect(parsed.action).toBe('list');
+    expect(parsed.items).toHaveLength(1);
+    expect(parsed.items[0]).toMatchObject({
+      hf_model_id: 'meta-llama/Llama-3.1-8B-Instruct',
+      requires_hf_integration: false,
+      slug: 'llama-3-1-8b-instruct'
+    });
+    expect(JSON.stringify(parsed)).not.toContain('optimized_profiles');
+    expect(JSON.stringify(parsed)).not.toContain('optimised_framework_version_id');
+    expect(JSON.stringify(parsed)).not.toContain('staff-only');
+  });
+
+  it('filters --search over name, provider and slug', async () => {
+    const rows = [
+      ROW,
+      { ...ROW, name: 'Other', provider: 'Acme', slug: 'other-model' }
+    ];
+    const output = await run(
+      ['--json', 'tir', 'model-library', 'list', '--search', 'acme'],
+      memoryClient({ listModels: () => Promise.resolve(rows) })
+    );
+    const parsed = JSON.parse(output) as { items: Array<{ slug: string }> };
+    expect(parsed.items.map((item) => item.slug)).toEqual(['other-model']);
+  });
+
+  it('prints discovery steps but never a create command', async () => {
+    const output = await run(['tir', 'model-library', 'get', 'llama-3-1-8b-instruct']);
+    expect(output).toContain('endpoint framework list');
+    expect(output).toContain('endpoint plan list --framework vllm');
+    expect(output).toContain('meta-llama/Llama-3.1-8B-Instruct');
+    expect(output).not.toMatch(/endpoint create/);
+  });
+
+  it('maps a catalogue 404 to TIR_NOT_FOUND', async () => {
+    const { AppError } = await import('../../../../src/core/errors.js');
+    const client = memoryClient({
+      getModel: () =>
+        Promise.reject(
+          new AppError('not found', { code: 'NOT_FOUND', httpStatus: 404 })
+        )
+    });
+    await expect(
+      run(['tir', 'model-library', 'get', 'missing'], client)
+    ).rejects.toMatchObject({ code: 'TIR_NOT_FOUND' });
+  });
+});
+
+describe('model-library edges', () => {
+  it('prints the empty list and a gated model hint', async () => {
+    const empty = await run(
+      ['tir', 'model-library', 'list'],
+      memoryClient({ listModels: () => Promise.resolve([]) })
+    );
+    expect(empty).toContain('No catalogue models found');
+
+    const gated = await run(
+      ['tir', 'model-library', 'get', 'llama-3-1-8b-instruct'],
+      memoryClient({
+        getModel: () =>
+          Promise.resolve({
+            ...ROW,
+            description: null,
+            facts: [],
+            requires_hf_integration: true
+          })
+      })
+    );
+    expect(gated).toContain('Requires HF integration: yes');
+    expect(gated).toContain('integration list --type hugging-face');
+  });
+
+  it('validates the slug and maps an unavailable catalogue', async () => {
+    await expect(run(['tir', 'model-library', 'get', ' '])).rejects.toMatchObject({
+      code: 'USAGE'
+    });
+
+    const { AppError } = await import('../../../../src/core/errors.js');
+    const unavailable = memoryClient({
+      listModels: () =>
+        Promise.reject(
+          new AppError('forbidden', { code: 'FORBIDDEN', httpStatus: 401 })
+        )
+    });
+    await expect(run(['tir', 'model-library', 'list'], unavailable)).rejects.toMatchObject({
+      code: 'API_REQUEST_FAILED'
+    });
+  });
+
+  it('treats a whitespace search as no search', async () => {
+    const output = await run(['--json', 'tir', 'model-library', 'list', '--search', '  ']);
+    expect((JSON.parse(output) as { items: unknown[] }).items).toHaveLength(1);
+  });
+});

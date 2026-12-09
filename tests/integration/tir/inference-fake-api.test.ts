@@ -1,0 +1,357 @@
+import { TIR_BASE_URL_ENV_VAR } from '../../../src/app/runtime.js';
+import {
+  startTestHttpServer,
+  type HttpRouteHandler
+} from '../../helpers/http-server.js';
+import { runBuiltCli } from '../../helpers/process.js';
+import { createTempHome } from '../../helpers/temp-home.js';
+
+const SECRET = 'S3CR3T-inference-only';
+
+const ENDPOINT = {
+  async_enabled: false,
+  auto_scale_policy: { max_replicas: 1, min_replicas: 1, rules: [] },
+  committed_info: null,
+  created_at: '2026-12-01T10:00:00Z',
+  custom_endpoint_details: {
+    container: {
+      advance_config: { is_liveness_probe_enabled: false },
+      container_name: 'vllm:1',
+      container_type: 'public',
+      private_image_details: {
+        docker_config: { code: SECRET },
+        password_auth_details: { password: SECRET }
+      }
+    },
+    resource_details: {
+      disk_size: 100,
+      env_variables: [
+        { key: 'API_TOKEN', value: 'customer-env-secret' },
+        { key: 'E2E_TIR_API_KEY', value: 'platform-env-secret' }
+      ]
+    }
+  },
+  detailed_info: { args: '', commands: '' },
+  framework: 'vllm',
+  framework_version_id: 88,
+  id: 5512,
+  is_auto_scale_enabled: false,
+  model: { id: 77, name: 'support-bot' },
+  name: 'llama-chat',
+  private_cloud_id: null,
+  replica: 1,
+  sku_details: {
+    plan: {
+      currency: 'USD',
+      sku_item_price_id: 9001,
+      sku_type: 'hourly',
+      unit_price: 2.4
+    },
+    specs: { cpu: '12', gpu: 'H100', gpu_count: '1', memory: '96', sku_id: 120 }
+  },
+  status: 'Ready',
+  storage_type: 'disk',
+  updated_at: '2026-12-02T10:00:00Z'
+};
+
+const CATALOGUE = {
+  facts: [{ label: 'Parameters', value: '8B' }],
+  hf_model_id: 'meta-llama/Llama-3.1-8B-Instruct',
+  modality: 'Text',
+  name: 'Llama 3.1 8B Instruct',
+  optimized_profiles: [{ slug: 'staff-only' }],
+  optimised_framework_version_id: 999,
+  provider: 'Meta',
+  requires_hf_integration: false,
+  runs_on: ['H100x1'],
+  slug: 'llama-3-1-8b-instruct',
+  tags: ['Tool Calling']
+};
+
+const MODEL = {
+  access_key: { access_key: 'AKTEST', secret_key: SECRET },
+  bucket: {
+    bucket_name: 'tir-model-77',
+    bucket_url: 's3://tir-model-77/',
+    endpoint: 'https://objectstore.example.test'
+  },
+  created_at: '2026-11-01T10:00:00Z',
+  id: 77,
+  model_type: 'custom',
+  name: 'support-bot',
+  score: {},
+  status: 'OK',
+  storage_type: 'managed',
+  updated_at: '2026-11-02T10:00:00Z'
+};
+
+function ok(data: unknown, code = 200): ReturnType<HttpRouteHandler> {
+  return { body: { code, data, errors: {}, message: 'OK' }, status: code };
+}
+
+async function runAgainst(
+  handlers: Record<string, HttpRouteHandler>,
+  args: string[]
+) {
+  const server = await startTestHttpServer(handlers);
+  const tempHome = await createTempHome();
+  try {
+    await tempHome.writeConfig({
+      default: 'work',
+      profiles: {
+        work: {
+          api_key: 'work-key',
+          auth_token: 'work-token',
+          tir: { account_id: '1234', location: 'Delhi', project_id: '91011' }
+        }
+      }
+    });
+    const result = await runBuiltCli(args, {
+      env: {
+        HOME: tempHome.path,
+        [TIR_BASE_URL_ENV_VAR]: `${server.baseUrl}/gpu`
+      }
+    });
+    return { ...result, requests: server.requests };
+  } finally {
+    await server.close();
+    await tempHome.cleanup();
+  }
+}
+
+describe('tir inference against a fake TIR API', () => {
+  it('lists the catalogue with no staff-only fields', async () => {
+    const result = await runAgainst(
+      { 'GET /gpu/serving/inference/model-library/': () => ok([CATALOGUE]) },
+      ['--json', 'tir', 'model-library', 'list']
+    );
+    expect(result.exitCode).toBe(0);
+    expect((JSON.parse(result.stdout) as { items: unknown[] }).items).toEqual([
+      expect.objectContaining({
+        hf_model_id: 'meta-llama/Llama-3.1-8B-Instruct',
+        slug: 'llama-3-1-8b-instruct'
+      })
+    ]);
+    expect(result.stdout).not.toContain('optimized_profiles');
+    expect(result.stdout).not.toContain('staff-only');
+  });
+
+  it('lists Hugging Face integrations without the token', async () => {
+    const result = await runAgainst(
+      {
+        'GET /gpu/integrations/': () =>
+          ok([
+            {
+              created_by: { email: 'a@example.test' },
+              id: 5,
+              integration_details: { token: 'hf-token' },
+              integration_type: 'hugging_face',
+              name: 'gated'
+            }
+          ])
+      },
+      ['--json', 'tir', 'integration', 'list']
+    );
+    expect(result.exitCode).toBe(0);
+    expect((JSON.parse(result.stdout) as { items: unknown[] }).items).toEqual([
+      { id: 5, name: 'gated', type: 'hugging-face' }
+    ]);
+    expect(result.stdout).not.toContain('hf-token');
+    expect(result.requests[0]?.query).toMatchObject({ integration_type: 'hugging_face' });
+  });
+
+  it('builds the endpoint URL and hides every secret', async () => {
+    const result = await runAgainst(
+      {
+        'GET /gpu/serving/inference/5512/': () => ok(ENDPOINT),
+        'GET /gpu/serving/inference/5512/security-groups/': () => ok([])
+      },
+      ['--json', 'tir', 'endpoint', 'get', '5512']
+    );
+    expect(result.exitCode).toBe(0);
+    const item = (JSON.parse(result.stdout) as {
+      item: { env: unknown[]; url: string };
+    }).item;
+    expect(item.url).toBe(
+      'https://infer.e2enetworks.net/project/p-91011/endpoint/is-5512'
+    );
+    expect(item.env).toEqual([{ key: 'API_TOKEN', value: null }]);
+    expect(result.stdout).not.toContain(SECRET);
+    expect(result.stdout).not.toContain('customer-env-secret');
+    expect(result.stdout).not.toContain('platform-env-secret');
+  });
+
+  it('shows env values with --show-env but never the platform keys', async () => {
+    const result = await runAgainst(
+      {
+        'GET /gpu/serving/inference/5512/': () => ok(ENDPOINT),
+        'GET /gpu/serving/inference/5512/security-groups/': () => ok([])
+      },
+      ['--json', 'tir', 'endpoint', 'get', '5512', '--show-env']
+    );
+    expect(result.stdout).toContain('customer-env-secret');
+    expect(result.stdout).not.toContain('platform-env-secret');
+    expect(result.stdout).not.toContain(SECRET);
+  });
+
+  it('refuses to stop a committed endpoint', async () => {
+    const result = await runAgainst(
+      {
+        'GET /gpu/serving/inference/5512/': () =>
+          ok({ ...ENDPOINT, committed_info: { end_date: '2027-01-01' } })
+      },
+      ['--json', 'tir', 'endpoint', 'stop', '5512']
+    );
+    expect(result.exitCode).toBe(1);
+    expect((JSON.parse(result.stderr) as { error: { code: string } }).error.code).toBe(
+      'TIR_ENDPOINT_COMMITTED'
+    );
+  });
+
+  it('sends is_advanced_search and the raw status filter', async () => {
+    const result = await runAgainst(
+      { 'GET /gpu/serving/inference/': () => ok([ENDPOINT]) },
+      ['--json', 'tir', 'endpoint', 'list', '--status', 'partially_available']
+    );
+    expect(result.exitCode).toBe(0);
+    expect(result.requests[0]?.query).toMatchObject({
+      is_advanced_search: 'true',
+      status: 'partially available'
+    });
+  });
+
+  it('creates a framework-mode endpoint from a Hugging Face id', async () => {
+    let posted: Record<string, unknown> | undefined;
+    const result = await runAgainst(
+      {
+        'GET /gpu/gpu_service/sku/': () =>
+          ok({
+            GPU: [
+              {
+                gpu_card_type: 'H100',
+                gpu: '1',
+                name: '1xH100',
+                plans: [
+                  { currency: 'USD', sku_item_price_id: 9001, sku_type: 'hourly', unit_price: 2.4 }
+                ],
+                sku_id: 120
+              }
+            ]
+          }),
+        'GET /gpu/serving/inference/framework-details/': () =>
+          ok([
+            {
+              is_internal: false,
+              name: 'vllm',
+              versions: [
+                {
+                  gpu_image_url: { model_not_selected: 'vllm:1' },
+                  id: 88,
+                  is_active: true,
+                  is_internal: false
+                }
+              ]
+            }
+          ]),
+        'POST /gpu/serving/inference/': (request) => {
+          posted = JSON.parse(request.body) as Record<string, unknown>;
+          return ok(ENDPOINT, 201);
+        }
+      },
+      [
+        '--json',
+        'tir',
+        'endpoint',
+        'create',
+        '--name',
+        'llama-chat',
+        '--framework',
+        'vllm',
+        '--framework-version-id',
+        '88',
+        '--hugging-face-id',
+        'meta-llama/Llama-3.1-8B-Instruct',
+        '--plan-id',
+        '9001'
+      ]
+    );
+    expect(result.exitCode).toBe(0);
+    expect(posted).toMatchObject({
+      cluster_type: 'tir-cluster',
+      disk_path: '/mnt/models',
+      framework: 'vllm',
+      framework_version_id: 88,
+      is_auto_scale_enabled: false,
+      name: 'llama-chat',
+      replica: 1,
+      sku_item_price_id: 9001,
+      storage_type: 'disk'
+    });
+    expect(posted?.auto_scale_policy).toMatchObject({ rules: [] });
+    const created = (JSON.parse(result.stdout) as { items: Array<{ url: string }> })
+      .items[0];
+    expect(created?.url).toContain('/endpoint/is-5512');
+  });
+
+  it('creates and reads back a model repository without its secret', async () => {
+    let created: Record<string, unknown> | undefined;
+    const result = await runAgainst(
+      {
+        'GET /gpu/serving/model/': () => ok([MODEL]),
+        'GET /gpu/serving/model/77/': () => ok(MODEL),
+        'POST /gpu/serving/model/': (request) => {
+          created = JSON.parse(request.body) as Record<string, unknown>;
+          return ok(MODEL, 201);
+        }
+      },
+      ['--json', 'tir', 'model', 'create', '--name', 'support-bot', '--storage-type', 'new']
+    );
+    expect(result.exitCode).toBe(0);
+    expect(created).toEqual({
+      model_type: 'custom',
+      name: 'support-bot',
+      storage_type: 'managed'
+    });
+    expect(result.stdout).not.toContain(SECRET);
+  });
+
+  it('prints the model bucket credential only from credential get', async () => {
+    const result = await runAgainst(
+      { 'GET /gpu/serving/model/77/': () => ok(MODEL) },
+      ['tir', 'model', 'credential', 'get', '77']
+    );
+    expect(result.exitCode).toBe(0);
+    expect(result.stdout).toContain('AKTEST');
+    expect(result.stdout).toContain(SECRET);
+  });
+
+  it('removes env values and the pull secret from a rename update body', async () => {
+    let put: Record<string, unknown> | undefined;
+    const result = await runAgainst(
+      {
+        'GET /gpu/serving/inference/5512/': () =>
+          ok({ ...ENDPOINT, status: 'Stopped' }),
+        'GET /gpu/serving/inference/': () => ok([{ ...ENDPOINT, id: 1, name: 'other' }]),
+        'PUT /gpu/serving/inference/5512/': (request) => {
+          put = JSON.parse(request.body) as Record<string, unknown>;
+          return ok(ENDPOINT);
+        }
+      },
+      ['--json', 'tir', 'endpoint', 'update', '5512', '--name', 'llama-chat-2']
+    );
+    expect(result.exitCode).toBe(0);
+    expect(put).toMatchObject({ action: 'update', name: 'llama-chat-2' });
+    const ced = put?.custom_endpoint_details as Record<string, unknown>;
+    expect(ced.container).toMatchObject({
+      private_image_details: {
+        docker_config: { code: SECRET },
+        password_auth_details: { password: SECRET }
+      }
+    });
+    const resource = ced.resource_details as Record<string, unknown>;
+    expect(resource.env_variables).toEqual([
+      { key: 'API_TOKEN', value: 'customer-env-secret' },
+      { key: 'E2E_TIR_API_KEY', value: 'platform-env-secret' }
+    ]);
+  });
+});
