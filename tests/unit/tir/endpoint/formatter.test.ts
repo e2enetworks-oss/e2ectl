@@ -55,6 +55,23 @@ describe('endpoint formatter', () => {
     );
   });
 
+  it('labels a committed price as the term price, not hourly', () => {
+    expect(render({ action: 'get', item: ITEM })).toContain(
+      'Price: 2.4 USD/hour per worker'
+    );
+    const committed = render({
+      action: 'get',
+      item: {
+        ...ITEM,
+        plan: { ...ITEM.plan, price_per_hour: 1500, sku_type: 'committed' }
+      }
+    });
+    expect(committed).toContain(
+      'Price: 1500 USD per worker for the committed term'
+    );
+    expect(committed).not.toContain('/hour');
+  });
+
   it('renders state results, changed and unchanged', () => {
     expect(
       render({

@@ -124,7 +124,9 @@ function formatDetail(item: TirEndpointItem): string {
     `Plan: ${formatPlan(item)}`,
     item.plan.price_per_hour === null
       ? ''
-      : `Price: ${item.plan.price_per_hour} ${item.plan.currency ?? ''}/hour per worker`,
+      : item.plan.sku_type === 'committed'
+        ? `Price: ${item.plan.price_per_hour} ${item.plan.currency ?? ''} per worker for the committed term`
+        : `Price: ${item.plan.price_per_hour} ${item.plan.currency ?? ''}/hour per worker`,
     `Workers: ${item.replicas.desired} desired, ${item.replicas.running} running`,
     item.replicas.committed > 0
       ? `Committed workers: ${item.replicas.committed}`
