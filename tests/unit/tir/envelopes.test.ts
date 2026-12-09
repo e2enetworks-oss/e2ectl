@@ -301,6 +301,12 @@ describe('tir JSON envelopes', () => {
     expect(requiredKeys('backend-group-update')).toEqual(['changed', 'item']);
     expect(requiredKeys('node-pool-get')).toEqual(['item']);
     expect(requiredKeys('kubeconfig-get')).toEqual([]);
+    expect(requiredKeys('metric-get')).toEqual([
+      'metric',
+      'interval',
+      'unit',
+      'items'
+    ]);
   });
 });
 
@@ -313,9 +319,15 @@ function where(action: ActionLiteral): string {
 // so nested actions such as group-create and node-pool-delete are covered too.
 const OWN_SHAPE_ACTIONS = new Set(['kubeconfig-get', 'kubeconfig-update']);
 
+// metric-get is one series, not one item (contract: observability shape).
+const SERIES_KEYS = ['metric', 'interval', 'unit', 'items'];
+
 function requiredKeys(value: string): string[] {
   if (OWN_SHAPE_ACTIONS.has(value)) {
     return [];
+  }
+  if (value === 'metric-get') {
+    return SERIES_KEYS;
   }
   const verb = value.split('-').slice(-1)[0] ?? value;
   if (verb === 'get') {
