@@ -69,6 +69,14 @@ function isAllowed(hit: Hit): boolean {
     return true;
   }
 
+  // The console calls load balancer replicas instances.
+  if (
+    hit.file.startsWith('src/tir/load-balancer/') ||
+    hit.file === 'docs/user-guides/tir-load-balancer.md'
+  ) {
+    return true;
+  }
+
   const text = hit.text;
 
   return (
