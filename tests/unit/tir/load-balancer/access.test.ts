@@ -401,4 +401,20 @@ describe('tir load-balancer alert', () => {
     ).toBe('Cancelled.\n');
     expect(ALERT_ATTACHMENT.id).toBe(3301);
   });
+
+  it('refuses to change the alerts of a legacy or L4 row', async () => {
+    for (const row of [{ sku_item_price_id: null }, { lb_type: 'L4' }]) {
+      const harness = await createHarness({
+        client: { getLoadBalancer: vi.fn(() => Promise.resolve(lb(row))) }
+      });
+      for (const args of [
+        ['alert', 'attach', '9001', '--alert-id', '302'],
+        ['alert', 'detach', '9001', '--alert-id', '301', '--force']
+      ]) {
+        const error = await failureOf(harness.run(args));
+        expect(error.code, args[1]).toBe('TIR_LOAD_BALANCER_NOT_SUPPORTED');
+      }
+      expect(harness.client.detachAlert).not.toHaveBeenCalled();
+    }
+  });
 });

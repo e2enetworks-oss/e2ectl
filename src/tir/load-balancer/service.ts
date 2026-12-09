@@ -1751,6 +1751,7 @@ export class TirLoadBalancerService {
   ): Promise<TirLoadBalancerAlertChangeCommandResult> {
     const ids = normalizeIdList(options.alertId, 'Alert ID', '--alert-id');
     const balancer = await this.balancer(loadBalancerId, options);
+    assertWritable(balancer);
     assertBeenReady(balancer, 'changed');
     const context = errorContext(balancer, balancer.id);
     const attachments = await read(
