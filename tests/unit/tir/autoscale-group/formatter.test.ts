@@ -478,7 +478,7 @@ describe('tir autoscale-group human output', () => {
           {
             load_balancer: { id: 9001, name: 'web-lb', status: 'running' },
             serving: true,
-            target_group: { id: 4, name: 'web' }
+            backend_group: { id: 4, name: 'web' }
           }
         ],
         pool_name: 'p'

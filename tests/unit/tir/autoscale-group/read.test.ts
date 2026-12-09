@@ -491,7 +491,7 @@ describe('tir autoscale-group reads', () => {
         {
           load_balancer: { id: 9001, name: 'web-lb', status: 'running' },
           serving: true,
-          target_group: { id: 4, name: 'web' }
+          backend_group: { id: 4, name: 'web' }
         }
       ],
       pool_name: 'web-pool-7f3a9c'

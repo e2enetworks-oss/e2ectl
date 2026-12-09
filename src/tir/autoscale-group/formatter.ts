@@ -533,8 +533,8 @@ function renderLoadBalancers(
       row.load_balancer.id === null ? '' : String(row.load_balancer.id),
       row.load_balancer.name ?? '',
       row.load_balancer.status ?? '',
-      row.target_group.id === null ? '' : String(row.target_group.id),
-      row.target_group.name ?? '',
+      row.backend_group.id === null ? '' : String(row.backend_group.id),
+      row.backend_group.name ?? '',
       yesNo(row.serving)
     ]),
     'No load balancer sends traffic to this group.'

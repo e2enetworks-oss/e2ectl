@@ -529,7 +529,7 @@ export interface TirAutoscaleGroupLoadBalancerItem {
     status: string | null;
   };
   serving: boolean;
-  target_group: { id: number | null; name: string | null };
+  backend_group: { id: number | null; name: string | null };
 }
 
 // What another product reads about a group (load-balancer targets).

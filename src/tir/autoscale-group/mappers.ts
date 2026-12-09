@@ -517,7 +517,7 @@ export function toLoadBalancerItem(
       status: statusOf(raw.load_balancer?.status)
     },
     serving: raw.serving === true,
-    target_group: {
+    backend_group: {
       id: nul(raw.target_group?.id),
       name: nul(raw.target_group?.name)
     }
