@@ -309,7 +309,7 @@ describe('endpoint create extras', () => {
       frameworkVersionId: '90',
       huggingFaceId: '',
       image: 'ghcr.io/acme/x:1',
-      port: '9000'
+      port: '8080'
     });
     const ced = prepared.body.custom_endpoint_details as {
       container: { container_name: string; container_type: string };
@@ -320,7 +320,7 @@ describe('endpoint create extras', () => {
       container_name: 'ghcr.io/acme/x:1',
       container_type: 'public'
     });
-    expect(ced.http_ports).toEqual([9000]);
+    expect(ced.http_ports).toEqual([8080]);
     expect(ced.resource_details.env_variables).toEqual([
       { key: 'API_KEY', value: 'abc' },
       { key: 'HF_HOME', value: '/custom' }
@@ -414,9 +414,9 @@ describe('endpoint create extras', () => {
         frameworkVersionId: '90',
         huggingFaceId: '',
         image: 'i',
-        port: '80'
+        port: '9090'
       },
-      'not allowed'
+      'not supported'
     ],
     [{ env: ['nope'] }, 'KEY=VALUE'],
     [{ envFile: '/does/not/exist' }, 'Could not read'],

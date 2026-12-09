@@ -825,12 +825,14 @@ function buildBody(input: BodyInput): Record<string, unknown> {
   };
 }
 
+// The endpoint is always created as an external service, and E2E routes an
+// external service to container port 8080 whatever port is sent.
 function readPort(value: string): number {
   const port = normalizeMinimumInteger(value, 'Port', '--port', 1);
-  if (port > 65_535 || port === 80 || port === 8082) {
+  if (port !== 8080) {
     throw usage(
-      `Port ${port} is not allowed.`,
-      'Use a port from 1-65535 other than 80 and 8082.'
+      `Port ${port} is not supported.`,
+      'A model endpoint serves on port 8080; make the container listen on 8080.'
     );
   }
   return port;
