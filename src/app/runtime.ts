@@ -135,6 +135,10 @@ import {
   TirVmSnapshotApiClient,
   type TirVmSnapshotClient
 } from '../tir/vm-snapshot/index.js';
+import {
+  TirLoadBalancerApiClient,
+  type TirLoadBalancerClient
+} from '../tir/load-balancer/index.js';
 
 export interface OutputWriter {
   write(chunk: string): void;
@@ -221,6 +225,9 @@ export interface CliRuntime {
   createTirVmSnapshotClient(
     credentials: ResolvedTirCredentials
   ): TirVmSnapshotClient;
+  createTirLoadBalancerClient(
+    credentials: ResolvedTirCredentials
+  ): TirLoadBalancerClient;
   credentialValidator: CredentialValidator;
   isInteractive: boolean;
   prompt(message: string): Promise<string>;
@@ -391,6 +398,10 @@ export function createRuntime(): CliRuntime {
       ),
     createTirVmSnapshotClient: (credentials) =>
       new TirVmSnapshotApiClient(
+        createTirTransport(credentials, tirApiClientOptions)
+      ),
+    createTirLoadBalancerClient: (credentials) =>
+      new TirLoadBalancerApiClient(
         createTirTransport(credentials, tirApiClientOptions)
       ),
     credentialValidator: new ApiCredentialValidator((credentials) =>

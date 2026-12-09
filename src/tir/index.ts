@@ -30,6 +30,7 @@ import { buildTirModelCommand } from './model/index.js';
 import { buildTirIntegrationCommand } from './integration/index.js';
 import { buildTirEndpointCommand } from './endpoint/index.js';
 import { buildTirAutoscaleGroupCommand } from './autoscale-group/index.js';
+import { buildTirLoadBalancerCommand } from './load-balancer/index.js';
 
 export function buildTirCommand(runtime: CliRuntime): Command {
   const command = new Command('tir').description(
@@ -65,6 +66,7 @@ export function buildTirCommand(runtime: CliRuntime): Command {
   command.addCommand(buildTirIntegrationCommand(runtime));
   command.addCommand(buildTirEndpointCommand(runtime));
   command.addCommand(buildTirAutoscaleGroupCommand(runtime));
+  command.addCommand(buildTirLoadBalancerCommand(runtime));
 
   command.action(() => {
     command.outputHelp();
