@@ -190,6 +190,18 @@ describe('tir command-tree grammar', () => {
     expect(bad).toEqual([]);
   });
 
+  it('words group help without a wrong article or a doubled noun', () => {
+    const bad = nodes
+      .filter(({ command }) => !isLeaf(command))
+      .filter(({ command }) =>
+        /Show help for a [aeiou]|container's container/iu.test(
+          command.helpInformation()
+        )
+      )
+      .map(({ path }) => pathText(path));
+    expect(bad).toEqual([]);
+  });
+
   it('never uses "instance" in a command or flag name', () => {
     const bad: string[] = [];
     for (const { command, path } of nodes) {

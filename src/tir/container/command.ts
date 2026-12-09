@@ -493,7 +493,7 @@ function buildSavedImageCommand(
   write: Write
 ): Command {
   const saved = new Command('saved-image').description(
-    "Save a container's container as an image in a registry of the project, and restore it."
+    'Save a container as an image in a registry of the project, and restore it.'
   );
   saved.helpCommand('help [command]', 'Show help for a saved-image command');
 
