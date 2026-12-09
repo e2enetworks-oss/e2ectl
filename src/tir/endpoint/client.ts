@@ -13,13 +13,17 @@ import type { TirEndpointApiItem, TirEndpointFrameworkApi } from './types.js';
 const INFERENCE_PATH = '/serving/inference/';
 const PAGE_SIZE = 100;
 
-// A read whose backend wraps a failed upstream call. A read is retried by
-// the waiter, so it exits 5 rather than looking like a refusal.
+// A call whose backend wraps a failed upstream call. A read is retried by
+// the waiter, so it exits 5 rather than looking like a refusal. An update
+// saves the record before the upstream call, so a write may have partly
+// applied and is TIR_WRITE_UNCERTAIN.
 const UPSTREAM_PATTERNS = [
   /updation_failed/i,
   /updation failed/i,
   /cluster service/i,
-  /temporarily unavailable/i
+  /temporarily unavailable/i,
+  /error while updating the inference/i,
+  /failed to update endpoint container configuration/i
 ];
 
 export interface TirEndpointListQuery {
@@ -126,7 +130,11 @@ export class TirEndpointApiClient implements TirEndpointClient {
     body: Record<string, unknown>,
     path = `${INFERENCE_PATH}${id}/`
   ): Promise<unknown> {
-    return await this.transport.request({ body, method: 'PUT', path });
+    try {
+      return await this.transport.request({ body, method: 'PUT', path });
+    } catch (error: unknown) {
+      throw asUpstreamFailure(error, 'PUT', UPSTREAM_PATTERNS);
+    }
   }
 
   async getAccessLog(id: number, file: string): Promise<string[]> {

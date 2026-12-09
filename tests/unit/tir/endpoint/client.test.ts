@@ -44,6 +44,25 @@ describe('endpoint API client', () => {
     });
   });
 
+  it('reports a wrapped 412 on an update as an uncertain write', async () => {
+    const failing = new TirEndpointApiClient(
+      transport({
+        request: vi.fn(() =>
+          Promise.reject(
+            new AppError('Error while updating the inference', {
+              apiErrors: 'Error while updating the inference',
+              code: 'API_REQUEST_FAILED',
+              httpStatus: 412
+            })
+          )
+        )
+      })
+    );
+    await expect(
+      failing.endpointAction(1, { action: 'patch' })
+    ).rejects.toMatchObject({ code: 'TIR_WRITE_UNCERTAIN', exitCode: 1 });
+  });
+
   it('lists every page and sends the filters', async () => {
     const page = Array.from({ length: 100 }, (_, index) => ({
       id: index + 1,
