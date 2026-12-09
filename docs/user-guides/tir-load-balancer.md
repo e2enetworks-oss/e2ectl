@@ -97,6 +97,11 @@ group change can show as applied before the load balancer picks it up; check `ba
 
 `backend-group delete` asks first and refuses a group that a rule still forwards to.
 
+In `--json`, each backend in `targets` names its source with `vm_id`, `endpoint_id` or
+`autoscale_group_id`; script against those. `resource_ref` is the load balancer's own name for the
+backend, kept so a backend whose VM or group no longer exists can still be told apart; it is not an
+id that other commands take.
+
 ## Route Traffic
 
 Rules send matching requests to one or more backend groups. Add rules once the load balancer is
