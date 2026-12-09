@@ -47,7 +47,14 @@ const ENDPOINT = {
       sku_type: 'hourly',
       unit_price: 2.4
     },
-    specs: { cpu: '12', gpu: 'H100', gpu_count: '1', memory: '96', sku_id: 120 }
+    specs: {
+      cpu: 12,
+      gpu: 1,
+      gpu_card_type: 'H100',
+      memory: 96,
+      series: 'GPU',
+      sku_id: 120
+    }
   },
   status: 'Ready',
   storage_type: 'disk',

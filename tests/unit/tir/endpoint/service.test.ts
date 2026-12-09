@@ -15,7 +15,7 @@ const RAW: TirEndpointApiItem = {
   async_enabled: false,
   auto_scale_policy: { max_replicas: 2, min_replicas: 1, rules: [] },
   created_at: '2026-12-01T10:00:00Z',
-  current_replica_state: { committed: 0, desired: 1, running: 1 },
+  current_replica_state: { running_replicas: 1, total_replicas: 1 },
   custom_endpoint_details: {
     container: {
       advance_config: {},
@@ -41,7 +41,14 @@ const RAW: TirEndpointApiItem = {
       sku_type: 'hourly',
       unit_price: 2.4
     },
-    specs: { cpu: '12', gpu: 'H100', gpu_count: '1', memory: '96', sku_id: 120 }
+    specs: {
+      cpu: 12,
+      gpu: 1,
+      gpu_card_type: 'H100',
+      memory: 96,
+      series: 'GPU',
+      sku_id: 120
+    }
   },
   status: 'Ready',
   storage_type: 'disk'
@@ -158,7 +165,34 @@ describe('endpoint service flows', () => {
       sort: 'name',
       order: 'desc'
     });
-    expect(list.items[0]).toMatchObject({ id: 5512, status: 'ready' });
+    expect(list.items[0]).toMatchObject({
+      id: 5512,
+      plan: { cpu: 12, gpu: 'H100', gpu_count: 1, memory_gb: 96 },
+      replicas: { committed: 0, desired: 1, running: 1 },
+      status: 'ready'
+    });
+    const committed = await (
+      await makeService(
+        client({
+          listEndpoints: () =>
+            Promise.resolve([
+              {
+                ...RAW,
+                committed_replicas: 2,
+                current_replica_state: {
+                  running_replicas: 1,
+                  total_replicas: 3
+                }
+              }
+            ])
+        })
+      )
+    ).list({});
+    expect(committed.items[0]?.replicas).toEqual({
+      committed: 2,
+      desired: 3,
+      running: 1
+    });
     const get = await service.get('5512', {});
     expect(get.item.security_groups).toEqual([{ id: 3, name: 'g' }]);
   });
@@ -518,10 +552,11 @@ describe('endpoint service extras', () => {
           sku_details: {
             plan: { sku_item_price_id: 9001, sku_type: 'hourly' },
             specs: {
-              cpu: '8',
-              gpu: null,
-              gpu_count: null,
-              memory: '32',
+              cpu: 8,
+              gpu: 0,
+              gpu_card_type: null,
+              memory: 32,
+              series: 'CPU',
               sku_id: 1
             }
           },
@@ -682,7 +717,7 @@ describe('endpoint service edges', () => {
       getEndpoint: () =>
         Promise.resolve({
           ...RAW,
-          current_replica_state: { committed: 3, desired: 3, running: 3 }
+          committed_replicas: 3
         })
     });
     await expect(

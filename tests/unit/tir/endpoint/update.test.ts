@@ -57,7 +57,14 @@ const RAW: TirEndpointApiItem = {
   sfs_path: null,
   sku_details: {
     plan: { currency: 'USD', sku_item_price_id: 9001, sku_type: 'hourly' },
-    specs: { cpu: '12', gpu: 'H100', gpu_count: '1', memory: '96', sku_id: 120 }
+    specs: {
+      cpu: 12,
+      gpu: 1,
+      gpu_card_type: 'H100',
+      memory: 96,
+      series: 'GPU',
+      sku_id: 120
+    }
   },
   storage_type: 'disk',
   version: '1'

@@ -37,9 +37,8 @@ export interface TirEndpointFrameworkApi {
 }
 
 export interface TirEndpointReplicaStateApi {
-  committed?: number | null;
-  desired?: number | null;
-  running?: number | null;
+  running_replicas?: number | null;
+  total_replicas?: number | null;
 }
 
 export interface TirEndpointPlanApi {
@@ -51,9 +50,11 @@ export interface TirEndpointPlanApi {
 
 export interface TirEndpointPlanSpecsApi {
   cpu?: number | string | null;
-  gpu?: string | null;
-  gpu_count?: number | string | null;
+  // The GPU count; the card name is gpu_card_type.
+  gpu?: number | null;
+  gpu_card_type?: string | null;
   memory?: number | string | null;
+  series?: string | null;
   sku_id?: number | null;
 }
 
@@ -64,6 +65,7 @@ export interface TirEndpointApiItem {
   async_enabled?: boolean | null;
   auto_scale_policy?: TirEndpointAutoScalePolicyApi | null;
   committed_info?: TirEndpointCommittedInfoApi | null;
+  committed_replicas?: number | null;
   created_at?: string | null;
   curl_examples?: string[] | null;
   custom_endpoint_details?: Record<string, unknown> | null;

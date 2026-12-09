@@ -433,10 +433,7 @@ export class TirEndpointService {
         'Run `e2ectl tir endpoint plan list` and pass one of its hourly plan ids.'
       );
     }
-    const currentSeries =
-      read.raw.sku_details?.specs?.gpu === null ? 'CPU' : 'GPU';
-    const targetSeries = target.gpu === null ? 'CPU' : 'GPU';
-    if (stopped && currentSeries !== targetSeries) {
+    if (stopped && read.raw.sku_details?.specs?.series !== target.series) {
       throw usage(
         'It is stopped; a change across series starts it and begins billing.',
         'Start it first, or change the plan within the same series.'
@@ -661,7 +658,7 @@ export class TirEndpointService {
         'Lower one.'
       );
     }
-    const committed = numberOr(read.raw.current_replica_state?.committed) ?? 0;
+    const committed = numberOr(read.raw.committed_replicas) ?? 0;
     if (min < committed) {
       throw new CliError(
         `Cannot downscale below the committed worker count of ${committed}.`,
@@ -1501,12 +1498,12 @@ export class TirEndpointService {
   ): TirEndpointItem {
     const plan = toPlan(raw);
     const replicas = {
-      committed: numberOr(raw.current_replica_state?.committed) ?? 0,
+      committed: numberOr(raw.committed_replicas) ?? 0,
       desired:
-        numberOr(raw.current_replica_state?.desired) ??
+        numberOr(raw.current_replica_state?.total_replicas) ??
         numberOr(raw.replica) ??
         0,
-      running: numberOr(raw.current_replica_state?.running) ?? 0
+      running: numberOr(raw.current_replica_state?.running_replicas) ?? 0
     };
     const auto = raw.auto_scale_policy;
     const url =
@@ -1591,8 +1588,8 @@ function toPlan(raw: TirEndpointApiItem): TirEndpointPlan {
   return {
     cpu: numberOr(specs?.cpu) ?? null,
     currency: plan?.currency ?? null,
-    gpu: specs?.gpu ?? null,
-    gpu_count: numberOr(specs?.gpu_count) ?? null,
+    gpu: specs?.gpu_card_type ?? null,
+    gpu_count: numberOr(specs?.gpu) || null,
     memory_gb: numberOr(specs?.memory) ?? null,
     price_per_hour: numberOr(plan?.unit_price) ?? null,
     sku_item_price_id: numberOr(plan?.sku_item_price_id) ?? null,
@@ -1814,10 +1811,7 @@ function numberOr(value: unknown): number | undefined {
 
 function currentMin(raw: TirEndpointApiItem): number {
   return (
-    numberOr(raw.auto_scale_policy?.min_replicas) ??
-    numberOr(raw.current_replica_state?.desired) ??
-    numberOr(raw.replica) ??
-    0
+    numberOr(raw.auto_scale_policy?.min_replicas) ?? numberOr(raw.replica) ?? 0
   );
 }
 
