@@ -1,6 +1,13 @@
 import { ConfigStore } from '../../../../src/config/store.js';
 import { AppError } from '../../../../src/core/errors.js';
-import { TirAlertService } from '../../../../src/tir/alert/service.js';
+import {
+  API_RESOURCE_TYPES,
+  METRICS_BY_RESOURCE_TYPE,
+  TIR_ALERT_METRIC_HELP,
+  TIR_ALERT_RESOURCE_TYPES,
+  TirAlertService,
+  toCliResourceType
+} from '../../../../src/tir/alert/service.js';
 import type { TirAlertClient } from '../../../../src/tir/alert/client.js';
 import type { TirAlertApiItem } from '../../../../src/tir/alert/types.js';
 import { createTestConfigPath } from '../../../helpers/runtime.js';
@@ -537,5 +544,72 @@ describe('TirAlertService remaining branches', () => {
       client({ getGroup: vi.fn(() => Promise.reject(boom)) })
     );
     await expect(service.getGroup('3', {})).rejects.toBe(boom);
+  });
+});
+
+describe('alert resource-type table', () => {
+  it('offers the seven CLI types in order', () => {
+    expect(TIR_ALERT_RESOURCE_TYPES).toEqual([
+      'container',
+      'vm',
+      'training-cluster',
+      'endpoint',
+      'load-balancer',
+      'autoscale-group',
+      'database'
+    ]);
+  });
+
+  it('round-trips every CLI type through its API value', () => {
+    for (const cliType of TIR_ALERT_RESOURCE_TYPES) {
+      const apiType = API_RESOURCE_TYPES[cliType];
+      expect(apiType).toBeDefined();
+      expect(toCliResourceType(apiType ?? '')).toBe(cliType);
+    }
+  });
+
+  it('passes an unknown API type through unchanged', () => {
+    for (const apiType of ['weka', 'distributed_job', 'gateway_service_l4']) {
+      expect(toCliResourceType(apiType)).toBe(apiType);
+    }
+  });
+
+  it('normalizes every metric and sends its API key', async () => {
+    const createAlert = vi.fn(() => Promise.resolve(ALERT_ROW));
+    const service = await createService(client({ createAlert }));
+
+    for (const [resourceType, metrics] of Object.entries(
+      METRICS_BY_RESOURCE_TYPE
+    )) {
+      for (const metric of metrics) {
+        createAlert.mockClear();
+        const fixed = metric === 'xid_error' || metric === 'slurm_nodes_down';
+        await service.create({
+          duration: '5m',
+          groupId: ['3'],
+          metric,
+          name: 'rule',
+          resourceType,
+          severity: 'critical',
+          ...(fixed ? {} : { operator: '>', threshold: '1' })
+        });
+
+        expect(createAlert).toHaveBeenCalledWith(
+          expect.objectContaining({
+            metric_type:
+              metric === 'ephemeral_storage' ? 'ephermal_storage' : metric,
+            resource_type: API_RESOURCE_TYPES[resourceType]
+          })
+        );
+      }
+    }
+  });
+
+  it('names every metric key in the --metric help', () => {
+    for (const metrics of Object.values(METRICS_BY_RESOURCE_TYPE)) {
+      for (const metric of metrics) {
+        expect(TIR_ALERT_METRIC_HELP).toContain(metric);
+      }
+    }
   });
 });

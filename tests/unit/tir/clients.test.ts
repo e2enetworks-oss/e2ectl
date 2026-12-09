@@ -66,17 +66,73 @@ describe('TIR API clients', () => {
     expect(calls.map((call) => call.options)).toEqual([
       {
         query: {
+          framework: undefined,
           image_version_id: undefined,
           kind: undefined,
           service: 'notebook'
         }
       },
-      { query: { image_version_id: '42', kind: undefined, service: 'vm' } },
       {
         query: {
+          framework: undefined,
+          image_version_id: '42',
+          kind: undefined,
+          service: 'vm'
+        }
+      },
+      {
+        query: {
+          framework: undefined,
           image_version_id: undefined,
           kind: 'storage',
           service: 'kubernetes'
+        }
+      }
+    ]);
+  });
+
+  it('sends a framework and every new plan service', async () => {
+    const { calls, transport } = createStubTransport({});
+    const client = new TirPlanApiClient(transport);
+    await client.listPlans({
+      framework: 'vllm',
+      service: 'inference_service'
+    });
+    await client.listPlans({ service: 'dbaas' });
+    await client.listPlans({ service: 'vector_db' });
+    await client.listPlans({ service: 'gateway_service' });
+
+    expect(calls.map((call) => call.options)).toEqual([
+      {
+        query: {
+          framework: 'vllm',
+          image_version_id: undefined,
+          kind: undefined,
+          service: 'inference_service'
+        }
+      },
+      {
+        query: {
+          framework: undefined,
+          image_version_id: undefined,
+          kind: undefined,
+          service: 'dbaas'
+        }
+      },
+      {
+        query: {
+          framework: undefined,
+          image_version_id: undefined,
+          kind: undefined,
+          service: 'vector_db'
+        }
+      },
+      {
+        query: {
+          framework: undefined,
+          image_version_id: undefined,
+          kind: undefined,
+          service: 'gateway_service'
         }
       }
     ]);

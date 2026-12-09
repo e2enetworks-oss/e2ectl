@@ -64,6 +64,7 @@ export function flattenPlanGroups(groups: TirPlanApiGroups): TirPlanItem[] {
 export function toTirPlanItem(plan: TirPlanApiItem, series = ''): TirPlanItem {
   const prices = plan.plans ?? [];
   const hourly = prices.find((price) => price.sku_type === 'hourly');
+  const lbCapacity = summarizeLbCapacity(plan);
 
   return {
     available: plan.is_inventory_available === true,
@@ -84,12 +85,32 @@ export function toTirPlanItem(plan: TirPlanApiItem, series = ''): TirPlanItem {
             plan_id: hourly.sku_item_price_id,
             price: hourly.unit_price ?? null
           },
+    ...(lbCapacity === undefined ? {} : { lb_capacity: lbCapacity }),
     memory: plan.memory ?? null,
     name: plan.name,
     series: plan.series ?? series,
     sku_id: plan.sku_id ?? null,
     variant: plan.variant ?? null,
     vcpu: parseCount(plan.cpu)
+  };
+}
+
+// Only the three known capacity keys; an unknown future key never reaches
+// --json. Off-LB plans have none.
+function summarizeLbCapacity(plan: TirPlanApiItem): TirPlanItem['lb_capacity'] {
+  const capacity = plan.lb_capacity;
+  if (capacity === undefined || capacity === null) {
+    return undefined;
+  }
+
+  return {
+    ...(capacity.requests === undefined ? {} : { requests: capacity.requests }),
+    ...(capacity.connections === undefined
+      ? {}
+      : { connections: capacity.connections }),
+    ...(capacity.bandwidth_mbps === undefined
+      ? {}
+      : { bandwidth_mbps: capacity.bandwidth_mbps })
   };
 }
 

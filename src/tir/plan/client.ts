@@ -21,6 +21,7 @@ export class TirPlanApiClient implements TirPlanClient {
       PLANS_PATH,
       {
         query: {
+          framework: query.framework,
           image_version_id:
             query.imageVersionId === undefined
               ? undefined

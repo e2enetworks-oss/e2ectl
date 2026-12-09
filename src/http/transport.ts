@@ -825,15 +825,34 @@ function hasStatusCodeFailure(payload: Record<string, unknown>): boolean {
   return typeof payload.status_code === 'number' && payload.status_code >= 400;
 }
 
+// Exact JSON keys whose string value must never reach an error preview.
+// `key`, `endpoint`, `bucket_url`, `code`, `secret` and env values are NOT
+// here: `key` is a real API-key value the token-factory create prints, and the
+// rest are not secrets. Matched as a whole key (the quote before the
+// alternative binds it, so "api_key" never matches inside "read_only_api_key").
+export const SECRET_JSON_KEYS = [
+  'api_key',
+  'read_only_api_key',
+  'access_key',
+  'auth_token',
+  'password',
+  'admin_password',
+  'secret_key',
+  'private_key',
+  'init_script'
+] as const;
+
+const SECRET_JSON_KEY_PATTERN = new RegExp(
+  `("(?:${SECRET_JSON_KEYS.join('|')})"\\s*:\\s*")(?:[^"\\\\]|\\\\.)*"?`,
+  'g'
+);
+
 function summarizeResponseBody(value: string): string | undefined {
   // Some replies carry keys, tokens or passwords (EOS key and access lists,
   // API token lists, registry credentials); never show them, even when the
   // body is cut off inside the value.
   const normalized = value
-    .replace(
-      /("(?:api_key|auth_token|password|secret_key)"\s*:\s*")[^"]*"?/g,
-      '$1[REDACTED]"'
-    )
+    .replace(SECRET_JSON_KEY_PATTERN, '$1[REDACTED]"')
     .replace(/\s+/g, ' ')
     .trim();
   if (normalized.length === 0) {

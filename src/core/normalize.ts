@@ -77,6 +77,54 @@ export function normalizePositiveIds(
   return ids;
 }
 
+// One filter value from a comma list or a repeated flag: "a,b" and
+// --status a --status b mean the same. Trimmed, empty parts dropped, order kept,
+// duplicates dropped. Nothing left is a usage error, never "list everything".
+export function normalizeListFilter(values: readonly string[]): string[] {
+  const result: string[] = [];
+  for (const value of values) {
+    for (const part of value.split(',')) {
+      const trimmed = part.trim();
+      if (trimmed !== '' && !result.includes(trimmed)) {
+        result.push(trimmed);
+      }
+    }
+  }
+
+  if (result.length === 0) {
+    throw emptyListFilterError();
+  }
+
+  return result;
+}
+
+// The id version: split like normalizeListFilter, then every part through
+// normalizePositiveId; a repeated id is a usage error, as it is for
+// normalizePositiveIds.
+export function normalizeIdList(
+  values: readonly string[],
+  label: string,
+  flag: string
+): number[] {
+  const parts = values
+    .flatMap((value) => value.split(','))
+    .map((part) => part.trim());
+  const present = parts.filter((part) => part !== '');
+  if (present.length === 0) {
+    throw emptyListFilterError();
+  }
+
+  return normalizePositiveIds(present, label, flag);
+}
+
+function emptyListFilterError(): CliError {
+  return new CliError('The filter has no values.', {
+    code: 'USAGE',
+    exitCode: EXIT_CODES.usage,
+    suggestion: 'Pass at least one value, or leave the flag out.'
+  });
+}
+
 export function normalizeRequiredString(
   value: string,
   label: string,

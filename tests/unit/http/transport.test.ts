@@ -1,5 +1,8 @@
 import { AppError } from '../../../src/core/errors.js';
-import { HttpTransport } from '../../../src/http/transport.js';
+import {
+  HttpTransport,
+  SECRET_JSON_KEYS
+} from '../../../src/http/transport.js';
 import type { ApiEnvelope, FetchLike } from '../../../src/http/types.js';
 
 const MYACCOUNT_BASE_URL = 'https://api.e2enetworks.com/myaccount/api/v1';
@@ -875,6 +878,173 @@ describe('HttpTransport', () => {
     expect(text).not.toContain('live-pass');
   });
 
+  it.each(SECRET_JSON_KEYS)(
+    'redacts the %s key in an unreadable reply',
+    async (key) => {
+      const transport = new HttpTransport(credentials, {
+        apiName: 'MyAccount',
+        baseUrl: MYACCOUNT_BASE_URL,
+        projectContext,
+        fetchFn: () =>
+          Promise.resolve(
+            createFetchResponse(undefined, {
+              json: () => Promise.reject(new SyntaxError('Unexpected end')),
+              text: () => Promise.resolve(`{"data":{"${key}":"secret-value"}}`)
+            })
+          )
+      });
+
+      const error = await transport
+        .get('/api/tokens/')
+        .catch((caught: unknown) => caught);
+
+      const text = previewText(error);
+      expect(text).toContain(`"${key}":"[REDACTED]"`);
+      expect(text).not.toContain('secret-value');
+    }
+  );
+
+  it('redacts a nested secret and an init_script with escapes', async () => {
+    const body = JSON.stringify({
+      data: {
+        credentials: { access_key: 'AK1', secret_key: 'TOPSECRET' },
+        init_script: 'echo "hi"\nnext'
+      }
+    });
+    const transport = new HttpTransport(credentials, {
+      apiName: 'MyAccount',
+      baseUrl: MYACCOUNT_BASE_URL,
+      projectContext,
+      fetchFn: () =>
+        Promise.resolve(
+          createFetchResponse(undefined, {
+            json: () => Promise.reject(new SyntaxError('Unexpected end')),
+            text: () => Promise.resolve(body)
+          })
+        )
+    });
+
+    const error = await transport
+      .get('/api/tokens/')
+      .catch((caught: unknown) => caught);
+
+    const text = previewText(error);
+    expect(text).not.toContain('AK1');
+    expect(text).not.toContain('TOPSECRET');
+    expect(text).not.toContain('echo');
+    expect(text).toContain('"access_key":"[REDACTED]"');
+    expect(text).toContain('"secret_key":"[REDACTED]"');
+    expect(text).toContain('"init_script":"[REDACTED]"');
+  });
+
+  it('redacts an init_script whose value has an escaped quote and a newline', async () => {
+    const transport = new HttpTransport(credentials, {
+      apiName: 'MyAccount',
+      baseUrl: MYACCOUNT_BASE_URL,
+      projectContext,
+      fetchFn: () =>
+        Promise.resolve(
+          createFetchResponse(undefined, {
+            json: () => Promise.reject(new SyntaxError('Unexpected end')),
+            text: () =>
+              Promise.resolve('{"data":{"init_script":"echo \\"hi\\"\\nnext"}}')
+          })
+        )
+    });
+
+    const error = await transport
+      .get('/api/tokens/')
+      .catch((caught: unknown) => caught);
+
+    const text = previewText(error);
+    expect(text).toContain('"init_script":"[REDACTED]"');
+    expect(text).not.toContain('echo');
+  });
+
+  it('redacts read_only_api_key as itself, not as part of api_key', async () => {
+    const transport = new HttpTransport(credentials, {
+      apiName: 'MyAccount',
+      baseUrl: MYACCOUNT_BASE_URL,
+      projectContext,
+      fetchFn: () =>
+        Promise.resolve(
+          createFetchResponse(undefined, {
+            json: () => Promise.reject(new SyntaxError('Unexpected end')),
+            text: () =>
+              Promise.resolve('{"data":{"read_only_api_key":"ro-value"}}')
+          })
+        )
+    });
+
+    const error = await transport
+      .get('/api/tokens/')
+      .catch((caught: unknown) => caught);
+
+    expect(previewText(error)).toContain('"read_only_api_key":"[REDACTED]"');
+  });
+
+  it('leaves keys that are not secrets readable', async () => {
+    const transport = new HttpTransport(credentials, {
+      apiName: 'MyAccount',
+      baseUrl: MYACCOUNT_BASE_URL,
+      projectContext,
+      fetchFn: () =>
+        Promise.resolve(
+          createFetchResponse(undefined, {
+            json: () => Promise.reject(new SyntaxError('Unexpected end')),
+            text: () =>
+              Promise.resolve(
+                '{"data":{"key":"K1","endpoint":"https://x.test","bucket_url":"s3://b","code":"C1","secret":"S1","env_variables":{"TOKEN":"visible"}}}'
+              )
+          })
+        )
+    });
+
+    const error = await transport
+      .get('/api/tokens/')
+      .catch((caught: unknown) => caught);
+
+    const text = previewText(error);
+    expect(text).toContain('"key":"K1"');
+    expect(text).toContain('"endpoint":"https://x.test"');
+    expect(text).toContain('"bucket_url":"s3://b"');
+    expect(text).toContain('"code":"C1"');
+    expect(text).toContain('"secret":"S1"');
+    expect(text).toContain('"TOKEN":"visible"');
+  });
+
+  it('keeps redacting a MyAccount EOS failure body as before', async () => {
+    const transport = new HttpTransport(credentials, {
+      apiName: 'MyAccount',
+      baseUrl: MYACCOUNT_BASE_URL,
+      projectContext,
+      fetchFn: () =>
+        Promise.resolve(
+          createFetchResponse(undefined, {
+            ok: false,
+            status: 500,
+            statusText: 'Server Error',
+            json: () => Promise.reject(new SyntaxError('Unexpected end')),
+            text: () =>
+              Promise.resolve(
+                '[{"api_key":"live-key","display":"shown","access_key":"AK1"'
+              )
+          })
+        )
+    });
+
+    const error = await transport
+      .get('/storage/core/list/users/')
+      .catch((caught: unknown) => caught);
+
+    const text = previewText(error);
+    expect(text).toContain('"api_key":"[REDACTED]"');
+    expect(text).toContain('"display":"shown"');
+    expect(text).toContain('"access_key":"[REDACTED]"');
+    expect(text).not.toContain('live-key');
+    expect(text).not.toContain('AK1');
+  });
+
   it('wraps network failures in an actionable CLI error', async () => {
     vi.useFakeTimers();
 
@@ -1527,6 +1697,14 @@ function createFetchResponse(
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null;
+}
+
+function previewText(error: unknown): string {
+  const { details, message } = error as {
+    details?: string[];
+    message?: string;
+  };
+  return [message ?? '', ...(details ?? [])].join('\n');
 }
 
 function isNamedItemArray(

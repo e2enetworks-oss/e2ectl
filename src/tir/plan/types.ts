@@ -6,6 +6,12 @@ export interface TirPlanApiPrice {
   unit_price?: number;
 }
 
+export interface TirPlanApiCapacity {
+  bandwidth_mbps?: number;
+  connections?: number;
+  requests?: number;
+}
+
 export interface TirPlanApiItem {
   // Free nodes for this plan right now.
   available_inventory_count?: number | null;
@@ -15,6 +21,8 @@ export interface TirPlanApiItem {
   gpu_memory?: string | null;
   is_free?: boolean | null;
   is_inventory_available?: boolean;
+  // Load balancer capacity tier; a subset by LB type and absent off-LB.
+  lb_capacity?: TirPlanApiCapacity | null;
   memory?: string | null;
   name: string;
   plans?: TirPlanApiPrice[];
@@ -25,9 +33,17 @@ export interface TirPlanApiItem {
 }
 
 export interface TirPlanQuery {
+  framework?: string | undefined;
   imageVersionId?: number | undefined;
   kind?: 'compute' | 'storage' | undefined;
-  service: 'kubernetes' | 'notebook' | 'vm';
+  service:
+    | 'kubernetes'
+    | 'notebook'
+    | 'vm'
+    | 'dbaas'
+    | 'vector_db'
+    | 'gateway_service'
+    | 'inference_service';
 }
 
 // The plan list arrives grouped by series (CPU, GPU, SPOT_INSTANCE, ...),
@@ -50,6 +66,8 @@ export interface TirPlanItem {
   currency: string | null;
   gpu: { count: number | null; memory: string | null; type: string } | null;
   hourly: TirPlanPrice | null;
+  // Omitted off-LB, never null.
+  lb_capacity?: TirPlanApiCapacity;
   memory: string | null;
   name: string;
   series: string;

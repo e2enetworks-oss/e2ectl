@@ -37,17 +37,22 @@ import type {
   TirAlertUpdateRequest
 } from './types.js';
 
-// CLI --resource-type -> the API's resource_type. Other API types (inference,
-// load balancers, ...) print as the API names them.
-const API_RESOURCE_TYPES: Record<string, string> = {
+// CLI --resource-type -> the API's resource_type. Other API types (weka, the
+// retired distributed_job and gateway_service_l4, ...) print as the API names
+// them.
+export const API_RESOURCE_TYPES: Record<string, string> = {
   container: 'notebook',
+  vm: 'vm',
   'training-cluster': 'distributed_job_v2',
-  vm: 'vm'
+  endpoint: 'inference_service',
+  'load-balancer': 'gateway_service',
+  'autoscale-group': 'autoscale_group',
+  database: 'dbaas'
 };
 
 export const TIR_ALERT_RESOURCE_TYPES = Object.keys(API_RESOURCE_TYPES);
 
-const METRICS_BY_RESOURCE_TYPE: Record<string, readonly string[]> = {
+export const METRICS_BY_RESOURCE_TYPE: Record<string, readonly string[]> = {
   container: [
     'cpu',
     'memory',
@@ -55,6 +60,16 @@ const METRICS_BY_RESOURCE_TYPE: Record<string, readonly string[]> = {
     'ephemeral_storage',
     'gpu_temperature',
     'gpu_power'
+  ],
+  vm: [
+    'cpu',
+    'memory',
+    'gpu_temperature',
+    'gpu_power',
+    'network_bandwidth',
+    'network_packet_rate',
+    'storage_iops',
+    'storage_throughput'
   ],
   'training-cluster': [
     'cpu',
@@ -67,17 +82,28 @@ const METRICS_BY_RESOURCE_TYPE: Record<string, readonly string[]> = {
     'slurm_jobs_failed',
     'slurm_jobs_node_failed'
   ],
-  vm: [
-    'cpu',
-    'memory',
-    'gpu_temperature',
-    'gpu_power',
-    'network_bandwidth',
-    'network_packet_rate',
-    'storage_iops',
-    'storage_throughput'
-  ]
+  endpoint: ['cpu', 'memory', 'gpu_temperature', 'gpu_power'],
+  'load-balancer': [
+    'lb_error_rate',
+    'lb_avg_response_time',
+    'lb_health_percent',
+    'lb_request_rate',
+    'lb_active_connections',
+    'lb_rate_limited',
+    'lb_cert_expiry',
+    'lb_capacity_utilization'
+  ],
+  'autoscale-group': ['cpu', 'memory', 'network_bandwidth', 'storage_iops'],
+  database: ['cpu', 'memory', 'disk_usage', 'network_bandwidth', 'storage_iops']
 };
+
+// The --metric help, generated from the table so it cannot drift from it.
+export const TIR_ALERT_METRIC_HELP = [
+  'Metric.',
+  ...Object.entries(METRICS_BY_RESOURCE_TYPE).map(
+    ([resourceType, metrics]) => `${resourceType}: ${metrics.join(', ')}.`
+  )
+].join('\n');
 
 // The API spells this metric "ephermal_storage".
 const API_EPHEMERAL_STORAGE = 'ephermal_storage';
@@ -696,7 +722,7 @@ function toApiSeverity(value: string): string {
   return API_SEVERITIES[value.toLowerCase()] ?? value;
 }
 
-function toCliResourceType(apiType: string): string {
+export function toCliResourceType(apiType: string): string {
   return (
     Object.keys(API_RESOURCE_TYPES).find(
       (cliType) => API_RESOURCE_TYPES[cliType] === apiType

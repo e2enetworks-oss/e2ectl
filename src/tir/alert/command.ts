@@ -5,6 +5,7 @@ import type { CliRuntime } from '../../app/runtime.js';
 import { formatTirCommand } from '../api.js';
 import { renderTirAlertResult } from './formatter.js';
 import {
+  TIR_ALERT_METRIC_HELP,
   TIR_ALERT_OPERATORS,
   TIR_ALERT_RESOURCE_TYPES,
   TIR_ALERT_SEVERITIES,
@@ -24,9 +25,6 @@ import type {
 interface GlobalOptions {
   json?: boolean;
 }
-
-const METRIC_HELP =
-  'Metric. container: cpu, memory, disk_usage, ephemeral_storage, gpu_temperature, gpu_power. vm: cpu, memory, gpu_temperature, gpu_power, network_bandwidth, network_packet_rate, storage_iops, storage_throughput. training-cluster: cpu, memory, gpu_temperature, gpu_memory, xid_error, slurm_nodes_down, slurm_jobs_pending, slurm_jobs_failed, slurm_jobs_node_failed.';
 
 export function buildTirAlertCommand(runtime: CliRuntime): Command {
   const service = new TirAlertService({
@@ -99,7 +97,7 @@ export function buildTirAlertCommand(runtime: CliRuntime): Command {
           .choices(TIR_ALERT_RESOURCE_TYPES)
           .makeOptionMandatory()
       )
-      .requiredOption('--metric <metric>', METRIC_HELP)
+      .requiredOption('--metric <metric>', TIR_ALERT_METRIC_HELP)
       .addOption(
         new Option(
           '--operator <operator>',

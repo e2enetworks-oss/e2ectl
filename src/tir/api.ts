@@ -1,5 +1,6 @@
 import { formatCliCommand } from '../app/metadata.js';
 import { AppError, EXIT_CODES, type ExitCode } from '../core/errors.js';
+import { waitForStatus } from '../core/waiter.js';
 import {
   HttpTransport,
   type ApiClientCredentials,
@@ -134,6 +135,43 @@ export function mapTirError(
   }
 
   return error;
+}
+
+// A backend 4xx that wraps a failed upstream call (an outage, a busy quota, a
+// key store that could not be read). On a read it must exit 5 so waitForStatus
+// retries it; on a write it is an uncertain write (the after-write rule). Any
+// other error passes through.
+export function asUpstreamFailure(
+  error: unknown,
+  method: HttpMethod,
+  patterns: readonly RegExp[]
+): unknown {
+  if (!(error instanceof AppError)) {
+    return error;
+  }
+  const status = error.httpStatus;
+  if (status === undefined || status < 400 || status > 499) {
+    return error;
+  }
+  // Never remap auth/permission/not-found: TIR 403 -> 1, and a retry loop on a
+  // permission error is wrong. The product patterns are text, so this
+  // guard is what keeps a broad pattern from swallowing those codes.
+  if (status === 401 || status === 403 || status === 404) {
+    return error;
+  }
+  const text = `${error.message}\n${tirApiText(error)}`;
+  if (!patterns.some((pattern) => pattern.test(text))) {
+    return error;
+  }
+
+  return rebuildError(error, {
+    code: method === 'GET' ? 'API_REQUEST_FAILED' : 'TIR_WRITE_UNCERTAIN',
+    exitCode: method === 'GET' ? EXIT_CODES.network : EXIT_CODES.general,
+    suggestion:
+      method === 'GET'
+        ? 'Try again. If it keeps failing, check the console.'
+        : WRITE_UNCERTAIN_SUGGESTION
+  });
 }
 
 // The API names some products by internal names; say what users know.
@@ -286,6 +324,54 @@ export function tirWaitTimeoutError(input: TirWaitTimeoutInput): AppError {
       ...(input.note === undefined ? [] : [input.note])
     ].join(' ')
   });
+}
+
+export interface TirWaitForDeletedInput {
+  // Names the resource in progress lines, for example "Load balancer 9001".
+  label: string;
+  poll: { intervalMs: number; timeoutMs: number };
+  progress?: (line: string) => void;
+  // One read of the resource; a 404 means it is gone.
+  read(): Promise<unknown>;
+  // What to say when the deadline passes. The delete already stopped billing.
+  timeout: { message: string; suggestion: string };
+}
+
+// A delete --wait: poll get until it is a 404. A read that fails for a reason
+// worth retrying (exit 5) is retried with waitForStatus's budget and then
+// becomes WAIT_CHECK_FAILED; any other error is rethrown. A deadline that
+// passes is TIR_WAIT_TIMEOUT with the caller's text: the delete request was
+// accepted and billing stopped when it began.
+export async function waitForDeleted(
+  input: TirWaitForDeletedInput
+): Promise<void> {
+  const result = await waitForStatus<{ gone: boolean }>({
+    describe: (value) => (value.gone ? 'deleted' : 'deleting'),
+    isDone: (value) => value.gone,
+    isFailed: () => false,
+    label: input.label,
+    poll: input.poll,
+    ...(input.progress === undefined ? {} : { progress: input.progress }),
+    read: async () => {
+      try {
+        await input.read();
+        return { gone: false };
+      } catch (error: unknown) {
+        if (error instanceof AppError && error.httpStatus === 404) {
+          return { gone: true };
+        }
+        throw error;
+      }
+    }
+  });
+
+  if (result === undefined) {
+    throw new AppError(input.timeout.message, {
+      code: 'TIR_WAIT_TIMEOUT',
+      exitCode: EXIT_CODES.general,
+      suggestion: input.timeout.suggestion
+    });
+  }
 }
 
 // Runs what follows a create's POST or an update's PUT that went through.
