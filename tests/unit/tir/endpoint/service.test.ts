@@ -394,6 +394,41 @@ describe('endpoint service flows', () => {
     expect(update.item.queues).toEqual(['QUEUE_1:v1/completions']);
   });
 
+  it('names an attached VPC IP in the delete question', async () => {
+    let asked = '';
+    const store = new ConfigStore({
+      configPath: createTestConfigPath('endpoint-delete-vpc')
+    });
+    await store.upsertProfile('default', {
+      api_key: 'key',
+      auth_token: 'token',
+      tir: { account_id: '1', location: 'Delhi', project_id: '2' }
+    });
+    const service = new TirEndpointService({
+      confirm: (message) => {
+        asked = message;
+        return Promise.resolve(false);
+      },
+      createTirDatasetClient: () => ({}) as unknown as TirDatasetClient,
+      createTirEndpointClient: () =>
+        client({
+          getEndpoint: () =>
+            Promise.resolve({
+              ...RAW,
+              vpc_ips: [{ id: 4, ip_address: '10.20.0.15' }]
+            })
+        }),
+      createTirPlanClient: () => ({ listPlans: () => Promise.resolve({}) }),
+      isInteractive: true,
+      progress: () => undefined,
+      store
+    });
+    expect((await service.delete('5512', {})).cancelled).toBe(true);
+    expect(asked).toBe(
+      'Delete model endpoint llama-chat? Its workers stop and its address is released. Its VPC IP 10.20.0.15 is detached.'
+    );
+  });
+
   it('deletes after confirmation and skips when cancelled', async () => {
     let deleted = 0;
     const service = await makeService(

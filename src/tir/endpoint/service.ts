@@ -506,8 +506,16 @@ export class TirEndpointService {
     const read = await this.preRead(id, options);
     const committed =
       read.raw.committed_info !== undefined && read.raw.committed_info !== null;
+    const vpcIps = (
+      Array.isArray(read.raw.vpc_ips)
+        ? (read.raw.vpc_ips as Record<string, unknown>[])
+        : []
+    )
+      .map((row) => stringField(row.ip_address))
+      .filter((ip) => ip !== '');
     const question = [
       `Delete model endpoint ${read.raw.name}? Its workers stop and its address is released.`,
+      ...vpcIps.map((ip) => `Its VPC IP ${ip} is detached.`),
       ...(committed ? ['The committed charge is not refunded.'] : [])
     ].join(' ');
     const confirmed = await confirmUnlessForced(
