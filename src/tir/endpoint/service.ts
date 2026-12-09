@@ -696,8 +696,8 @@ export class TirEndpointService {
         stability_period: readDefaulted(options.stabilityPeriod, 60, 1, 1800)
       }
     };
+    await read.client.endpointAction(id, body);
     const item = await afterWrite(id, async () => {
-      await read.client.endpointAction(id, body);
       return this.toItem(
         await read.client.getEndpoint(id),
         read.credentials,
@@ -745,11 +745,11 @@ export class TirEndpointService {
         waited: false
       };
     }
+    await read.client.endpointAction(id, {
+      action: 'disable_auto_scale',
+      replicas: workers
+    });
     const item = await afterWrite(id, async () => {
-      await read.client.endpointAction(id, {
-        action: 'disable_auto_scale',
-        replicas: workers
-      });
       return this.toItem(
         await read.client.getEndpoint(id),
         read.credentials,
@@ -1168,10 +1168,10 @@ export class TirEndpointService {
       async_target_routes: queues,
       framework: read.raw.framework
     };
-    const item = await afterWrite(id, async () => {
-      await read.client.endpointAction(id, body);
-      return toAsyncConfig(await read.client.getAsyncConfig(id));
-    });
+    await read.client.endpointAction(id, body);
+    const item = await afterWrite(id, async () =>
+      toAsyncConfig(await read.client.getAsyncConfig(id))
+    );
     return {
       action: 'async-update',
       changed: true,

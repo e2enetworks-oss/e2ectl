@@ -730,6 +730,37 @@ describe('endpoint service edges', () => {
     ).rejects.toMatchObject({ code: 'TIR_ENDPOINT_COMMITTED' });
   });
 
+  it('reports no done ids when an autoscale or async write fails', async () => {
+    const service = await makeService(
+      client({
+        endpointAction: () =>
+          Promise.reject(
+            new AppError('Bad request.', {
+              code: 'API_REQUEST_FAILED',
+              exitCode: 1
+            })
+          )
+      })
+    );
+    const failures = [
+      () =>
+        service.autoscaleUpdate('5512', {
+          maxWorkers: '2',
+          metric: 'concurrency',
+          minWorkers: '1',
+          threshold: '2'
+        }),
+      () => service.autoscaleDisable('5512', { force: true, workers: '1' }),
+      () => service.asyncUpdate('5512', { enabled: 'false' })
+    ];
+    for (const failure of failures) {
+      await expect(failure()).rejects.toMatchObject({
+        code: 'API_REQUEST_FAILED',
+        doneIds: undefined
+      });
+    }
+  });
+
   it('cancels detach operations', async () => {
     const service = await makeService(client(), { confirm: false });
     expect(
