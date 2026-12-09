@@ -617,7 +617,9 @@ export interface TirDatabaseReplicaAddCommandResult {
 
 export interface TirDatabaseReplicaRemoveCommandResult {
   action: 'replica-remove';
-  changed: true;
+  // true when the question was declined; nothing was sent.
+  cancelled?: boolean;
+  changed: boolean;
   database_id: number;
   item: TirDatabaseItem;
   replica: string;
@@ -634,6 +636,8 @@ export interface TirDatabaseAllowlistListCommandResult {
 
 export interface TirDatabaseAllowlistUpdateCommandResult {
   action: 'allowlist-update';
+  // true when the question was declined; nothing was sent.
+  cancelled?: boolean;
   changed: boolean;
   database_id: number;
   items: TirDatabaseAllowlistEntry[];
@@ -725,6 +729,8 @@ export interface TirDatabaseScheduleGetCommandResult {
 
 export interface TirDatabaseScheduleUpdateCommandResult {
   action: 'snapshot-schedule-update';
+  // true when the question was declined; nothing was sent.
+  cancelled?: boolean;
   changed: boolean;
   database_id: number;
   // null after --disable: there is no schedule any more.

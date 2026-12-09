@@ -709,6 +709,26 @@ describe('tir database connect and replicas', () => {
     expect(client.removeReplica).toHaveBeenCalledWith(9101, 'pg-9101-r1');
   });
 
+  it('reports a declined replica removal or allowlist change as cancelled', async () => {
+    const client = fakeClient({
+      getDatabase: vi.fn(async () => database({ replicas: 2 }))
+    });
+    const human = await fixture({
+      client,
+      confirm: false,
+      interactive: true
+    }).run(['replica', 'remove', '9101', '--replica', 'pg-9101-r1']);
+    expect(human.stdout).toBe('Removal cancelled.\n');
+    expect(client.removeReplica).not.toHaveBeenCalled();
+
+    const allowlist = await fixture({
+      client: fakeClient(),
+      confirm: false,
+      interactive: true
+    }).run(['allowlist', 'update', '9101', '--cidr', '198.51.100.0/24']);
+    expect(allowlist.stdout).toBe('Allowlist update cancelled.\n');
+  });
+
   it('refuses an invalid replica name', async () => {
     await expect(
       fixture().run([
@@ -1885,16 +1905,12 @@ describe('tir database write and read failures', () => {
         snapshot({ id: 3, backup_type: 'scheduled' })
       ])
     });
-    await expect(
-      fixture({ client, interactive: true, confirm: false }).run([
-        'snapshot',
-        'schedule',
-        'update',
-        '9101',
-        '--retention',
-        '1'
-      ])
-    ).rejects.toMatchObject({ code: 'USAGE' });
+    const declined = await fixture({
+      client,
+      interactive: true,
+      confirm: false
+    }).run(['snapshot', 'schedule', 'update', '9101', '--retention', '1']);
+    expect(declined.stdout).toBe('Schedule update cancelled.\n');
     expect(client.updateSchedule).not.toHaveBeenCalled();
   });
 

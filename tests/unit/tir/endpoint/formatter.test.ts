@@ -125,6 +125,22 @@ describe('endpoint formatter', () => {
     ).toContain('Updated');
   });
 
+  it('renders a declined create or state change as cancelled', () => {
+    expect(
+      render({ action: 'create', cancelled: true, items: [], waited: false })
+    ).toBe('Cancelled.\n');
+    expect(
+      render({
+        action: 'restart',
+        cancelled: true,
+        changed: false,
+        endpoint_id: 5512,
+        item: ITEM,
+        waited: false
+      })
+    ).toBe('Cancelled.\n');
+  });
+
   it('renders delete, replicas and attaches', () => {
     expect(
       render({ action: 'delete', cancelled: true, endpoint_id: 1 })

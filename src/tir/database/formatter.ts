@@ -51,10 +51,16 @@ export function renderTirDatabaseResult(
     case 'replica-add':
       return `Added a read replica to database ${result.database_id}; it now has ${result.replica_count_after ?? '?'} nodes.\n${result.nodes.length === 0 ? '' : `Nodes: ${result.nodes.join(', ')}\n`}`;
     case 'replica-remove':
+      if (result.cancelled === true) {
+        return 'Removal cancelled.\n';
+      }
       return `Removed read replica ${result.replica} from database ${result.database_id}.\n`;
     case 'allowlist-list':
       return `${renderAllowlist(result.items)}Public endpoint: ${result.public_endpoint_enabled ? 'on' : 'off'}.\n`;
     case 'allowlist-update':
+      if (result.cancelled === true) {
+        return 'Allowlist update cancelled.\n';
+      }
       return result.changed
         ? `Updated the allowlist for database ${result.database_id}.\n${renderAllowlist(result.items)}`
         : `The allowlist for database ${result.database_id} already matches; nothing changed.\n${renderAllowlist(result.items)}`;
@@ -101,6 +107,9 @@ export function renderTirDatabaseResult(
     case 'snapshot-schedule-get':
       return renderSchedule(result.item);
     case 'snapshot-schedule-update':
+      if (result.cancelled === true) {
+        return 'Schedule update cancelled.\n';
+      }
       return result.item === null
         ? 'Automatic snapshots are off. Existing snapshots are kept.\n'
         : renderSchedule(result.item);

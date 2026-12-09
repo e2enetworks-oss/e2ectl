@@ -236,10 +236,15 @@ export class TirEndpointService {
         prepared.question
       );
       if (!confirmed) {
-        throw new CliError('Cancelled.', {
-          code: 'CANCELLED',
-          exitCode: EXIT_CODES.general
-        });
+        return {
+          action: 'create',
+          ...(prepared.billing === undefined
+            ? {}
+            : { billing: prepared.billing }),
+          cancelled: true,
+          items: [],
+          waited: false
+        };
       }
     }
 
@@ -394,8 +399,11 @@ export class TirEndpointService {
       };
     }
 
-    if (!stopped) {
-      await this.ask('This restarts the endpoint.', options.force);
+    if (
+      !stopped &&
+      !(await this.ask('This restarts the endpoint.', options.force))
+    ) {
+      return this.declined('update', id, read.raw, read.credentials);
     }
     await read.client.endpointAction(
       id,
@@ -477,14 +485,16 @@ export class TirEndpointService {
     }
 
     const committed = readUpgradeBilling(options, target, currentMin(read.raw));
-    if (committed !== undefined) {
-      await this.ask(committed.question, options.force);
-    }
-    if (!stopped) {
-      await this.ask(
-        `This restarts model endpoint ${read.raw.name} on the new plan at ${target.hourly?.price ?? '?'} ${target.currency ?? ''}/hour per worker.`,
-        options.force
-      );
+    if (
+      (committed !== undefined &&
+        !(await this.ask(committed.question, options.force))) ||
+      (!stopped &&
+        !(await this.ask(
+          `This restarts model endpoint ${read.raw.name} on the new plan at ${target.hourly?.price ?? '?'} ${target.currency ?? ''}/hour per worker.`,
+          options.force
+        )))
+    ) {
+      return this.declined('upgrade', id, read.raw, read.credentials);
     }
 
     const body = buildUpgradeBody(
@@ -653,10 +663,14 @@ export class TirEndpointService {
         }
       );
     }
-    await this.ask(
-      `Restart model endpoint ${read.raw.name}? Its workers are replaced.`,
-      options.force
-    );
+    if (
+      !(await this.ask(
+        `Restart model endpoint ${read.raw.name}? Its workers are replaced.`,
+        options.force
+      ))
+    ) {
+      return this.declined('restart', id, read.raw, read.credentials);
+    }
     return await this.runAction('restart', id, read, options, {
       body: { action: 'restart' },
       target: 'ready'
@@ -1505,18 +1519,25 @@ export class TirEndpointService {
     return hourly.plan_id;
   }
 
-  private async ask(question: string, force?: boolean): Promise<void> {
-    const confirmed = await confirmUnlessForced(
-      this.dependencies,
-      force,
-      question
-    );
-    if (!confirmed) {
-      throw new CliError('Cancelled.', {
-        code: 'CANCELLED',
-        exitCode: EXIT_CODES.general
-      });
-    }
+  private async ask(question: string, force?: boolean): Promise<boolean> {
+    return await confirmUnlessForced(this.dependencies, force, question);
+  }
+
+  // A declined question sends nothing and reports the endpoint as it is.
+  private declined(
+    action: 'restart' | 'update' | 'upgrade',
+    id: number,
+    raw: TirEndpointApiItem,
+    credentials: ResolvedTirCredentials
+  ): TirEndpointStateCommandResult {
+    return {
+      action,
+      cancelled: true,
+      changed: false,
+      endpoint_id: id,
+      item: this.toItem(raw, credentials, true),
+      waited: false
+    };
   }
 
   private async waitForEndpoint(

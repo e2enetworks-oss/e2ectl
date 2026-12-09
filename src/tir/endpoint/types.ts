@@ -371,6 +371,8 @@ export interface TirEndpointStateCommandResult {
   action: TirEndpointStateAction;
   auto_scale?: TirEndpointAutoScale;
   billing?: TirEndpointBilling;
+  // true when a confirmation was declined; nothing was sent.
+  cancelled?: boolean;
   changed: boolean;
   endpoint_id: number;
   item: TirEndpointItem | null;
@@ -389,6 +391,8 @@ export interface TirEndpointDeleteCommandResult {
 export interface TirEndpointCreateCommandResult {
   action: 'create';
   billing?: TirEndpointBilling;
+  // true when the committed-charge question was declined; items is empty.
+  cancelled?: boolean;
   items: TirEndpointItem[];
   waited: boolean;
   warnings?: string[];

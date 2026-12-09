@@ -752,11 +752,16 @@ export class TirDatabaseService {
       `Remove read replica ${replica} from database ${id}? Its data stops replicating and is deleted. Continue?`
     );
     if (!confirmed) {
-      throw new CliError('Read replica removal cancelled.', {
-        code: 'USAGE',
-        exitCode: EXIT_CODES.usage,
-        suggestion: 'Re-run with --force to skip the prompt in a script.'
-      });
+      return {
+        action: 'replica-remove',
+        cancelled: true,
+        changed: false,
+        database_id: id,
+        item: current,
+        replica,
+        replica_count_after: current.replicas,
+        waited: false
+      };
     }
     const timeoutMs =
       options.wait === true
@@ -846,11 +851,13 @@ export class TirDatabaseService {
         `This replaces the allowlist and removes ${removed.length} existing ${removed.length === 1 ? 'entry' : 'entries'} (${removed.map((entry) => entry.cidr).join(', ')}). Applications using them lose access. Continue?`
       );
       if (!confirmed) {
-        throw new CliError('Allowlist update cancelled.', {
-          code: 'USAGE',
-          exitCode: EXIT_CODES.usage,
-          suggestion: 'Re-run with --force to skip the prompt in a script.'
-        });
+        return {
+          action: 'allowlist-update',
+          cancelled: true,
+          changed: false,
+          database_id: id,
+          items: current.ip_allowlist
+        };
       }
     }
     let items;
@@ -1472,11 +1479,13 @@ export class TirDatabaseService {
           `${older.length} scheduled snapshots older than the newest ${retention} will be deleted on the next run. Continue?`
         );
         if (!confirmed) {
-          throw new CliError('Snapshot schedule update cancelled.', {
-            code: 'USAGE',
-            exitCode: EXIT_CODES.usage,
-            suggestion: 'Re-run with --force to skip the prompt in a script.'
-          });
+          return {
+            action: 'snapshot-schedule-update',
+            cancelled: true,
+            changed: false,
+            database_id: id,
+            item: currentSchedule
+          };
         }
       }
     }

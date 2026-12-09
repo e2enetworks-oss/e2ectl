@@ -20,6 +20,9 @@ export function renderTirEndpointResult(
     case 'get':
       return formatDetail(result.item);
     case 'create':
+      if (result.cancelled === true) {
+        return 'Cancelled.\n';
+      }
       return `Created model endpoint ${result.items[0]!.id}.\n${formatDetail(result.items[0]!)}`;
     case 'update':
     case 'upgrade':
@@ -198,6 +201,9 @@ function formatState(
     }
   >
 ): string {
+  if (result.cancelled === true) {
+    return 'Cancelled.\n';
+  }
   if (!result.changed) {
     return `Nothing changed for model endpoint ${result.endpoint_id}.\n`;
   }

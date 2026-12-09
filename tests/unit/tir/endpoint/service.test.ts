@@ -562,21 +562,71 @@ describe('endpoint service extras', () => {
     expect(created.waited).toBe(true);
     expect(created.warnings?.[0]).toContain('2.4 USD/hour per worker');
 
-    const cancelled = await makeService(client(), { confirm: false });
-    await expect(
-      cancelled.create({
-        billingType: 'committed',
-        committedPlanId: '9100',
-        framework: 'vllm',
-        frameworkVersionId: '88',
-        huggingFaceId: 'meta-llama/Llama-3.1-8B-Instruct',
-        maxWorkers: '1',
-        minWorkers: '1',
-        name: 'llama-chat',
+    let sent = 0;
+    const cancelled = await makeService(
+      client({
+        createEndpoint: () => {
+          sent += 1;
+          return Promise.resolve(RAW);
+        }
+      }),
+      { confirm: false }
+    );
+    const declined = await cancelled.create({
+      billingType: 'committed',
+      committedPlanId: '9100',
+      framework: 'vllm',
+      frameworkVersionId: '88',
+      huggingFaceId: 'meta-llama/Llama-3.1-8B-Instruct',
+      maxWorkers: '1',
+      minWorkers: '1',
+      name: 'llama-chat',
+      planId: '9001',
+      waitTimeout: '1m'
+    });
+    expect(declined).toMatchObject({
+      action: 'create',
+      cancelled: true,
+      items: [],
+      waited: false
+    });
+    expect(sent).toBe(0);
+  });
+
+  it('reports a declined restart, update or upgrade as cancelled', async () => {
+    let sent = 0;
+    const service = await makeService(
+      client({
+        endpointAction: () => {
+          sent += 1;
+          return Promise.resolve({});
+        }
+      }),
+      { confirm: false }
+    );
+    const results = [
+      await service.restart('5512', { waitTimeout: '1m' }),
+      await service.update('5512', { name: 'renamed', waitTimeout: '1m' }),
+      await service.upgrade('5512', {
+        billingType: 'hourly',
         planId: '9001',
         waitTimeout: '1m'
       })
-    ).rejects.toMatchObject({ code: 'CANCELLED' });
+    ];
+    for (const result of results) {
+      expect(result).toMatchObject({
+        cancelled: true,
+        changed: false,
+        endpoint_id: 5512,
+        waited: false
+      });
+    }
+    expect(results.map((result) => result.action)).toEqual([
+      'restart',
+      'update',
+      'upgrade'
+    ]);
+    expect(sent).toBe(0);
   });
 
   it('checks a new name with the create rule', async () => {
