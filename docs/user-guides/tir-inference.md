@@ -1,0 +1,149 @@
+# TIR inference
+
+Manage TIR inference: browse the public model catalogue, import your own model, and
+deploy and run model endpoints. TIR is available in Delhi and Chennai.
+
+Run `e2ectl tir configure` first, or pass `--account-id`, `--project-id` and
+`--location` on each command.
+
+## What you can do
+
+- Browse the public model catalogue with `tir model-library`.
+- Import your own model repository with `tir model`.
+- Find a Hugging Face integration id for a gated model with `tir integration list`.
+- Deploy and manage model endpoints with `tir endpoint`.
+
+## Browse the catalogue
+
+```bash
+e2ectl tir model-library list
+e2ectl tir model-library get llama-3-1-8b-instruct
+```
+
+`get` prints the Hugging Face id (`hf_model_id`), whether the model needs a Hugging
+Face integration, and the GPU sizes it fits. It also prints the two discovery steps,
+`tir endpoint framework list` and `tir endpoint plan list --framework vllm`; recipe
+mode is not part of this release, so there is no copy-paste deploy command.
+
+## Import your own model
+
+```bash
+e2ectl tir model create --name support-bot --storage-type new
+e2ectl tir model credential get 77
+e2ectl tir model object list 77
+```
+
+`credential get` prints the bucket endpoint, bucket, access key and secret key for
+`mc` or any S3 tool. It is the only command that prints those keys. Model storage is
+billed at the Object Storage rate.
+
+For an external bucket, pass the secret from a file, never on the command line:
+
+```bash
+e2ectl tir model create --name shared --storage-type external --bucket acme-bucket \
+  --access-key AKIA... --secret-key-file ./bucket-secret
+```
+
+## Deploy an open-source model
+
+```bash
+e2ectl tir endpoint framework list
+e2ectl tir endpoint plan list --framework vllm
+e2ectl tir endpoint create --name llama-chat --framework vllm \
+  --framework-version-id 88 --hugging-face-id meta-llama/Llama-3.1-8B-Instruct \
+  --plan-id 9001 --min-workers 1 --max-workers 1 --wait
+```
+
+An hourly create states its rate and does not ask. A gated model needs
+`--hf-integration-id` from `tir integration list --type hugging-face`.
+
+## Deploy from your repository or a container image
+
+```bash
+e2ectl tir endpoint create --name support-bot --framework vllm \
+  --framework-version-id 88 --model-id 77 --model-serve-type full \
+  --plan-id 9001 --wait
+
+e2ectl tir endpoint create --name reranker --framework custom \
+  --framework-version-id 90 --image ghcr.io/acme/reranker:1.2 --port 8080 \
+  --plan-id 9001 --wait
+```
+
+`--env KEY=VALUE` (repeatable) and `--env-file` work on every framework. Use
+`--env-file` for tokens so they stay out of shell history.
+
+## Change the plan
+
+```bash
+e2ectl tir endpoint upgrade 5512 --plan-id 9002 --wait
+```
+
+`upgrade` is refused on a committed endpoint. An hourly change warns the new rate and
+does not ask; a committed change asks; a running endpoint asks because its workers
+restart. A change across CPU and GPU series is refused while the endpoint is stopped,
+because it would start and bill it.
+
+## Check status and logs
+
+```bash
+e2ectl tir endpoint get 5512
+e2ectl tir endpoint replica list 5512
+e2ectl tir endpoint replica get 5512 is-5512-abcde
+e2ectl tir endpoint log list 5512 --pod is-5512-abcde --lines 300
+e2ectl tir endpoint access-log list 5512
+e2ectl tir endpoint metric list 5512 --section overview --interval 1h
+e2ectl tir endpoint metric get 5512 --section overview --metric gpu_utilization --interval 1h
+```
+
+The monitoring window is capped at one week by the platform.
+
+## Workers and cost
+
+```bash
+e2ectl tir endpoint autoscale update 5512 --min-workers 0 --max-workers 4 \
+  --metric concurrency --threshold 2
+e2ectl tir endpoint autoscale disable 5512 --workers 1
+e2ectl tir endpoint stop 5512 --wait
+e2ectl tir endpoint start 5512 --wait
+```
+
+Hourly workers bill from deploy, including model load, and stop when the endpoint is
+stopped or scaled to zero. Committed endpoints are charged up front for their term and
+workers, cannot be stopped, and are not refunded. Workers above the committed count
+bill hourly.
+
+## Committed plans
+
+```bash
+e2ectl tir endpoint plan list --framework vllm
+e2ectl tir endpoint create --name prod-llm --framework vllm \
+  --framework-version-id 88 --model-id 77 --billing-type committed \
+  --plan-id 9001 --committed-plan-id 9100 --post-commit-behavior auto-renew \
+  --min-workers 2 --max-workers 2
+```
+
+The committed create asks before charging, with the amount, the workers and the term,
+and says the charge is not refunded. `--post-commit-behavior` chooses what happens at
+the end of the term; change it later with `tir endpoint update --post-commit-behavior`.
+
+## Alerts, security groups and async queues
+
+```bash
+e2ectl tir endpoint alert list 5512
+e2ectl tir endpoint alert attach 5512 --alert-id 42
+e2ectl tir endpoint security-group list 5512
+e2ectl tir endpoint async get 5512
+e2ectl tir endpoint async request list 5512 --interval 1d
+```
+
+An alert can be attached only while the endpoint is `ready`. Async invocations use one
+small CPU worker that bills only while a queue is non-empty.
+
+## Troubleshooting
+
+- A model repository cannot be deleted while a model endpoint uses it. Delete the
+  endpoint first.
+- `inference not found` on a detail read means the id, project or location is wrong;
+  check it with `e2ectl tir endpoint list`.
+- To call a deployed endpoint, create an API token with `e2ectl tir token create`; the
+  key is shown once.
