@@ -22,6 +22,7 @@ describe('tir vector-db client', () => {
       is_pvc_encrypted: false,
       name: 'qdrant-search',
       replicas: 3,
+      sku_item_price_id: 4101,
       vectordb_type: 'Qdrant'
     });
 
@@ -36,6 +37,7 @@ describe('tir vector-db client', () => {
         disk_size: 30,
         name: 'qdrant-search',
         replicas: 3,
+        sku_item_price_id: 4101,
         vectordb_type: 'Qdrant'
       }
     });
@@ -157,6 +159,7 @@ describe('tir vector-db client', () => {
         is_pvc_encrypted: false,
         name: 'x',
         replicas: 3,
+        sku_item_price_id: 4101,
         vectordb_type: 'Qdrant'
       })
     ).rejects.toMatchObject({ code: 'TIR_WRITE_UNCERTAIN', exitCode: 1 });

@@ -282,6 +282,8 @@ export function apiError(
   const text = typeof errors === 'string' ? errors : JSON.stringify(errors);
   return new AppError(`TIR API request failed: ${text}`, {
     apiErrors: errors,
+    // The transport keeps the API's own text in details, as here.
+    details: [`Errors: ${JSON.stringify(errors)}`],
     code: options.code ?? 'API_REQUEST_FAILED',
     exitCode:
       (options.exitCode as (typeof EXIT_CODES)[keyof typeof EXIT_CODES]) ?? 1,

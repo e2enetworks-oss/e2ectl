@@ -285,6 +285,7 @@ export class TirVectorDbService {
       is_pvc_encrypted: options.encryptDisk === true,
       name,
       replicas,
+      sku_item_price_id: planId,
       vectordb_type: 'Qdrant'
     };
 
@@ -1753,6 +1754,37 @@ const DETERMINISTIC_ERRORS: readonly RewriteRule[] = [
 ];
 
 function rewriteVectorDbError(error: unknown, context: ErrorContext): unknown {
+  const rewritten = rewriteVectorDbMessage(error, context);
+  return rewritten instanceof AppError ? scrubDetails(rewritten) : rewritten;
+}
+
+const INTERNAL_DETAIL_NAMES: [RegExp, string][] = [
+  [/Qdrant Disk Size updation failed/gi, 'The disk change failed'],
+  [/VectorDB/gi, 'vector database']
+];
+
+// Every branch keeps the backend text in details, so clean them last.
+function scrubDetails(error: AppError): AppError {
+  const details = error.details.map((line) =>
+    INTERNAL_DETAIL_NAMES.reduce(
+      (text, [pattern, name]) => text.replace(pattern, name),
+      line
+    )
+  );
+  if (details.every((line, index) => line === error.details[index])) {
+    return error;
+  }
+  return rebuildError(error, {
+    code: error.code,
+    details,
+    suggestion: error.suggestion
+  });
+}
+
+function rewriteVectorDbMessage(
+  error: unknown,
+  context: ErrorContext
+): unknown {
   if (!(error instanceof AppError)) {
     return error;
   }
@@ -1788,11 +1820,6 @@ function rewriteInternalNames(error: AppError): AppError {
   }
   return rebuildError(error, {
     code: error.code,
-    details: error.details.map((line) =>
-      line
-        .replace(/VectorDB/gi, 'vector database')
-        .replace(/Qdrant Disk Size updation failed/gi, 'The disk change failed')
-    ),
     message: 'The vector database request failed.',
     suggestion: error.suggestion
   });

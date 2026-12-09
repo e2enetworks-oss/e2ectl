@@ -139,6 +139,30 @@ describe('tir vector-db against a fake TIR API', () => {
     expect(result.requests[0]?.query).not.toHaveProperty('per_page');
   });
 
+  it('keeps both keys out of a malformed detail reply', async () => {
+    const result = await runWith(
+      {
+        // Not an API envelope: the transport rejects it with a preview.
+        'GET /gpu/vector_db/7001/': () => ({
+          body: {
+            data: {
+              api_key: 'secret-api-key',
+              read_only_api_key: 'secret-read-key'
+            }
+          },
+          status: 200
+        })
+      },
+      ['--json', 'tir', 'vector-db', 'get', '7001']
+    );
+
+    expect(result.exitCode).not.toBe(0);
+    const output = `${result.stdout}${result.stderr}`;
+    expect(output).not.toContain('secret-api-key');
+    expect(output).not.toContain('secret-read-key');
+    expect(output).toContain('INVALID_API_RESPONSE');
+  }, 30_000);
+
   it('gets one database without its keys', async () => {
     const result = await runWith(
       { 'GET /gpu/vector_db/7001/': () => envelope(DETAIL) },
@@ -211,6 +235,7 @@ describe('tir vector-db against a fake TIR API', () => {
       is_pvc_encrypted: false,
       name: 'qdrant-search',
       replicas: 3,
+      sku_item_price_id: 4101,
       vectordb_type: 'Qdrant'
     });
   }, 30_000);

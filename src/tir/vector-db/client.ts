@@ -88,6 +88,8 @@ export interface TirVectorDbCreateBody {
   is_pvc_encrypted: boolean;
   name: string;
   replicas: number;
+  // The hourly plan; without it the API falls back to a custom plan.
+  sku_item_price_id: number;
   vectordb_type: 'Qdrant';
 }
 

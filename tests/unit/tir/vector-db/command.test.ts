@@ -169,6 +169,7 @@ describe('tir vector-db list and get', () => {
     );
     expect(error).toMatchObject({ code: 'API_REQUEST_FAILED', exitCode: 5 });
     expect(error.message).toContain('Could not read vector database 7001');
+    expect(error.details.join('\n')).not.toMatch(/VectorDB/);
   });
 
   it('maps an upstream 412 on list to a retryable read', async () => {
@@ -273,6 +274,7 @@ describe('tir vector-db create', () => {
       is_pvc_encrypted: false,
       name: 'qdrant-search',
       replicas: 3,
+      sku_item_price_id: 4101,
       vectordb_type: 'Qdrant'
     });
   });
@@ -391,10 +393,12 @@ describe('tir vector-db create', () => {
       })
     });
 
-    await expect(harness.run(valid)).rejects.toMatchObject({
+    const error = await failureOf(harness.run(valid));
+    expect(error).toMatchObject({
       code: 'TIR_VECTOR_DB_NAME_TAKEN',
       exitCode: 1
     });
+    expect(error.details.join('\n')).not.toMatch(/VectorDB/);
   });
 
   it('maps no capacity and insufficient credit', async () => {
@@ -782,6 +786,7 @@ describe('tir vector-db resize', () => {
 
 function failureOf(promise: Promise<unknown>): Promise<{
   code: string;
+  details: string[];
   doneIds?: number[];
   exitCode: number;
   message: string;
