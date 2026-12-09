@@ -546,6 +546,24 @@ describe('endpoint service extras', () => {
     ).rejects.toMatchObject({ code: 'CANCELLED' });
   });
 
+  it('checks a new name with the create rule', async () => {
+    let sent = 0;
+    const service = await makeService(
+      client({
+        endpointAction: () => {
+          sent += 1;
+          return Promise.resolve({});
+        }
+      })
+    );
+    for (const name of ['a'.repeat(51), 'a--b', 'Llama']) {
+      await expect(
+        service.update('5512', { name, waitTimeout: '1m' })
+      ).rejects.toMatchObject({ code: 'USAGE' });
+    }
+    expect(sent).toBe(0);
+  });
+
   it('never echoes an env value in an update parse error', async () => {
     const secret = 'sk-live-4f9a1c';
     const dir = await mkdtemp(join(tmpdir(), 'e2ectl-env-'));

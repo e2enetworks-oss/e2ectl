@@ -25,7 +25,12 @@ import {
 import type { TirPlanItem } from '../plan/index.js';
 import type { TirDatasetClient } from '../dataset/index.js';
 import { listTirPlans, type TirPlanClient } from '../plan/index.js';
-import { parseEnvFlags, parseEnvLines, prepareCreate } from './create.js';
+import {
+  normalizeEndpointName,
+  parseEnvFlags,
+  parseEnvLines,
+  prepareCreate
+} from './create.js';
 import {
   buildContainerConfigBody,
   buildFullReplaceBody,
@@ -283,7 +288,7 @@ export class TirEndpointService {
     const override: UpdateOverride = {
       ...(options.name === undefined
         ? {}
-        : { name: normalizeRequiredString(options.name, 'Name', '--name') }),
+        : { name: normalizeEndpointName(options.name) }),
       ...(options.image === undefined ? {} : { image: options.image }),
       ...(options.command === undefined ? {} : { command: options.command }),
       ...(options.args === undefined ? {} : { args: options.args }),

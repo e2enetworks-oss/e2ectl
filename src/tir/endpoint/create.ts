@@ -58,7 +58,7 @@ export async function prepareCreate(
     'Framework version ID',
     '--framework-version-id'
   );
-  const name = normalizeName(options.name);
+  const name = normalizeEndpointName(options.name);
   const workers = readWorkers(options);
   const source = readSource(frameworkName, options);
   const autoscale = readAutoscale(options, workers);
@@ -852,7 +852,7 @@ function nextPlanId(
   return null;
 }
 
-function normalizeName(value: string): string {
+export function normalizeEndpointName(value: string): string {
   const name = normalizeRequiredString(value, 'Name', '--name');
   if (
     name.length > ENDPOINT_NAME_MAX_LENGTH ||
