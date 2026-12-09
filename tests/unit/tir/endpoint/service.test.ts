@@ -549,7 +549,12 @@ describe('endpoint service extras', () => {
         return Promise.resolve({});
       },
       getEndpoint: () =>
-        Promise.resolve({ ...RAW, framework: 'custom', status: 'Stopped' })
+        Promise.resolve({
+          ...RAW,
+          detailed_info: { args: ['serve'], commands: [] },
+          framework: 'custom',
+          status: 'Stopped'
+        })
     });
     const service = await makeService(custom);
     const updated = await service.update('5512', {
@@ -557,7 +562,10 @@ describe('endpoint service extras', () => {
       waitTimeout: '1m'
     });
     expect(updated.changed).toBe(true);
-    expect(body).toMatchObject({ args: '' });
+    expect(body).toMatchObject({
+      args: Buffer.from('["serve"]').toString('base64'),
+      commands: Buffer.from('[]').toString('base64')
+    });
 
     const same = await makeService(
       client({

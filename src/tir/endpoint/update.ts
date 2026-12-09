@@ -75,16 +75,16 @@ export function buildFullReplaceBody(
       : { committed_replicas: numberOrUndefined(raw.committed_replicas) }),
     custom_endpoint_details: withEncodedProbes(withEnv(ced, override.env)),
     dataset_id: numberOrUndefined(dataset?.id) ?? null,
-    dataset_path: stringOr(raw.dataset_path) ?? '',
+    dataset_path: bucketPath(raw.dataset_storage_url, dataset, 'dataset'),
     detailed_info: {
       ...detailed,
       args:
         override.args === undefined
-          ? (stringOr(detailed.args) ?? '')
+          ? encodeCurrent(detailed.args)
           : encodeList(override.args),
       commands:
         override.command === undefined
-          ? (stringOr(detailed.commands) ?? '')
+          ? encodeCurrent(detailed.commands)
           : encodeList(override.command)
     },
     disk_path: stringOr(raw.disk_path),
@@ -94,7 +94,7 @@ export function buildFullReplaceBody(
     model_id: numberOrUndefined(model?.id) ?? null,
     model_load_integration_id: raw.model_load_integration_id ?? null,
     name: override.name ?? raw.name,
-    path: stringOr(raw.path) ?? '',
+    path: bucketPath(raw.storage_url, model, 'model'),
     replica: stopped ? 0 : replica,
     ...(stringOr(raw.sfs_id) === undefined && raw.sfs_id === undefined
       ? {}
@@ -132,11 +132,11 @@ export function buildContainerConfigBody(
   const body: Record<string, unknown> = {
     args:
       override.args === undefined
-        ? (stringOr(detailed.args) ?? '')
+        ? encodeCurrent(detailed.args)
         : encodeList(override.args),
     commands:
       override.command === undefined
-        ? (stringOr(detailed.commands) ?? '')
+        ? encodeCurrent(detailed.commands)
         : encodeList(override.command),
     container: containerOut,
     grpc_enabled: ced.grpc_enabled ?? false,
@@ -202,9 +202,24 @@ export function buildUpgradeBody(
   };
 }
 
-// Read the bucket path the record holds.
-export function getModelPath(raw: TirEndpointApiItem): string | undefined {
-  return stringOr(raw.path);
+// The record holds s3://<bucket>/<path>, but a write sends <path> and the
+// backend rebuilds the URL from it, so an empty path would move the files to
+// the bucket root. No model or dataset means no path.
+function bucketPath(
+  url: unknown,
+  owner: Record<string, unknown> | undefined,
+  what: string
+): string {
+  if (owner === undefined) {
+    return '';
+  }
+  const bucket = stringOr(obj(owner.bucket)?.bucket_name);
+  const text = stringOr(url) ?? '';
+  const start = bucket === undefined ? -1 : text.indexOf(`${bucket}/`);
+  if (bucket === undefined || start === -1) {
+    throw refreshRefusal(`the ${what} path`);
+  }
+  return text.slice(start + bucket.length + 1);
 }
 
 // The env list after a replace. HF_HOME and the platform-injected E2E_TIR_*
@@ -283,6 +298,14 @@ function withEncodedProbes(
         ...ced,
         container: { ...container, advance_config: encodeProbes(advance) }
       };
+}
+
+// The record holds args/commands as a decoded list, but every write decodes
+// them from base64 again, so the current list must be re-encoded.
+function encodeCurrent(value: unknown): string {
+  return Array.isArray(value)
+    ? Buffer.from(JSON.stringify(value.map(String))).toString('base64')
+    : (stringOr(value) ?? '');
 }
 
 function encodeList(text: string): string {

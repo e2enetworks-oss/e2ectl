@@ -4,7 +4,6 @@ import {
   buildFullReplaceBody,
   buildPolicyBody,
   buildUpgradeBody,
-  getModelPath,
   mergedEnv
 } from '../../../../src/tir/endpoint/update.js';
 
@@ -40,15 +39,15 @@ const RAW: TirEndpointApiItem = {
     service_port: true,
     service_type: 'external'
   },
-  dataset: { id: 11 },
-  dataset_path: '/data',
-  detailed_info: { args: 'YXJncw==', commands: 'Y21kcw==' },
+  dataset: { bucket: { bucket_name: 'support-data' }, id: 11 },
+  dataset_storage_url: 's3://support-data/eval/v2/',
+  detailed_info: { args: ['--port', '8080'], commands: [] },
   disk_path: '/mnt/models',
   framework: 'custom',
   framework_version_id: 90,
   id: 5512,
   is_auto_scale_enabled: true,
-  model: { id: 77 },
+  model: { bucket: { bucket_name: 'support-bot-models' }, id: 77 },
   model_load_integration_id: 4,
   name: 'endpoint',
   private_cloud_id: 9,
@@ -67,8 +66,12 @@ const RAW: TirEndpointApiItem = {
     }
   },
   storage_type: 'disk',
+  storage_url: 's3://support-bot-models/weights/llama/',
   version: '1'
 };
+
+const ARGS = Buffer.from('["--port","8080"]').toString('base64');
+const NO_LIST = Buffer.from('[]').toString('base64');
 
 describe('endpoint update mapping', () => {
   it('rebuilds a full body from the raw record', () => {
@@ -78,13 +81,14 @@ describe('endpoint update mapping', () => {
       cluster_type: 'private-cluster',
       committed_instance_policy: 'auto_renew',
       dataset_id: 11,
-      dataset_path: '/data',
+      dataset_path: 'eval/v2/',
       framework: 'custom',
       is_auto_scale_enabled: true,
       model_id: 77,
       model_load_integration_id: 4,
       name: 'renamed',
       next_sku_item_price_id: 9100,
+      path: 'weights/llama/',
       replica: 2,
       sku_id: 120,
       sku_item_price_id: 9001
@@ -92,7 +96,35 @@ describe('endpoint update mapping', () => {
     expect(body.auto_scale_policy).toMatchObject({
       rules: [{ metric: 'concurrency' }]
     });
-    expect(getModelPath(RAW)).toBeUndefined();
+    expect(body.detailed_info).toMatchObject({
+      args: ARGS,
+      commands: NO_LIST
+    });
+  });
+
+  it('re-encodes the current args and commands for update_container_config', () => {
+    expect(buildContainerConfigBody(RAW, {})).toMatchObject({
+      args: ARGS,
+      commands: NO_LIST
+    });
+  });
+
+  it('sends no path without a model or dataset, and refuses one it cannot read', () => {
+    const bare = buildFullReplaceBody(
+      { ...RAW, dataset: null, model: null, storage_url: null },
+      'patch',
+      {},
+      false
+    );
+    expect(bare).toMatchObject({ dataset_path: '', path: '' });
+    expect(() =>
+      buildFullReplaceBody(
+        { ...RAW, storage_url: 's3://other/x/' },
+        'patch',
+        {},
+        false
+      )
+    ).toThrow('the model path');
   });
 
   it('zeroes the replica for a stopped endpoint and keeps private config', () => {
@@ -211,8 +243,7 @@ describe('endpoint update mapping', () => {
 });
 
 describe('endpoint update edges', () => {
-  it('reads the model path and applies an image override', () => {
-    expect(getModelPath({ ...RAW, path: 'weights/' })).toBe('weights/');
+  it('applies an image override', () => {
     const body = buildContainerConfigBody(RAW, { image: 'img:2' });
     expect((body.container as { container_name: string }).container_name).toBe(
       'img:2'
