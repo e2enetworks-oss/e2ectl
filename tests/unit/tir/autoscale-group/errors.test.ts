@@ -121,12 +121,14 @@ describe('tir autoscale-group errors and mapping', () => {
     expect(publicText('Launching initial VMs', 'x')).toBe(
       'Launching initial VMs'
     );
-    expect(publicText('Temporal workflow failed', 'x')).toBe('x');
+    expect(publicText('The launch workflow failed', 'x')).toBe('x');
+    expect(publicText('The VMs are up', 'x')).toBe('The VMs are up');
+    expect(publicText('VMPool entered error phase', 'x')).toBe('x');
 
     const item = toAutoscaleGroupItem(
       group({
         failure_kind: null,
-        failure_reason: 'KubeVirt said no',
+        failure_reason: 'NodeAgent said no',
         progress_steps: [
           {
             key: 'creating_vmpool',
@@ -159,7 +161,7 @@ describe('tir autoscale-group errors and mapping', () => {
       ]
     });
     expect(JSON.stringify(item)).not.toMatch(
-      /KubeVirt|PoolManager|VMPool create/
+      /NodeAgent|PoolManager|VMPool create/
     );
   });
 

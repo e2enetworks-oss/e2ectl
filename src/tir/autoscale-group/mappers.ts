@@ -35,12 +35,13 @@ import type {
 
 const BYTES_PER_MB = 1_000_000;
 
-// Words the API sometimes uses for parts of the platform customers never
-// see, and code identifiers (snake_case fields, CamelCase class names). A
-// sentence carrying one is replaced whole, never edited in place.
+// Generic words for the platform's own machinery, and code identifiers
+// (snake_case fields, CamelCase or acronym-led class names such as a
+// "VMPool"). A sentence carrying one is replaced whole, never edited in place.
 const INTERNAL_NAME =
-  /\b(?:vm ?pools?|kubevirt|kubernetes|k8s|keda|hpa|prometheus|temporal|workflows?|clusters?|namespaces?|tracking rows?)\b|\b[a-z0-9]+(?:_[a-z0-9]+)+\b/i;
-const CAMEL_CASE = /\b[A-Z][a-z0-9]+(?:[A-Z][a-z0-9]+)+\b/;
+  /\b(?:workflows?|clusters?|namespaces?|pods?|tracking rows?)\b|\b[a-z0-9]+(?:_[a-z0-9]+)+\b/i;
+const CAMEL_CASE =
+  /\b(?:[A-Z][a-z0-9]+(?:[A-Z][a-z0-9]+)+|[A-Z]{2,}[a-z]{2,}\w*)\b/;
 
 export function hasInternalName(text: string): boolean {
   return INTERNAL_NAME.test(text) || CAMEL_CASE.test(text);
