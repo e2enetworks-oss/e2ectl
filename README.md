@@ -4,7 +4,7 @@
 
 `e2ectl` is the command-line interface for [E2E Networks](https://www.e2enetworks.com/): the TIR AI platform and MyAccount, from the terminal.
 
-TIR commands (`e2ectl tir ...`) work in your TIR accounts and projects: containers, virtual machines, VPCs, Kubernetes clusters, Slurm training clusters, storage (datasets, SFS, PFS), container registries, alerts and API tokens. MyAccount commands (`e2ectl myaccount ...`) manage compute nodes, databases, load balancers, networking, block and object storage, and access. Both use reusable profiles, a saved default context per platform, and deterministic `--json` output for automation.
+TIR commands (`e2ectl tir ...`) work in your TIR accounts and projects: containers, virtual machines and their snapshots, Auto Scaling Groups, load balancers, VPCs, Kubernetes clusters, Slurm training clusters, inference (model endpoints, models, the model library and integrations), Token Factory, vector databases, PostgreSQL databases, storage (datasets, SFS, PFS), container registries, alerts and API tokens. MyAccount commands (`e2ectl myaccount ...`) manage compute nodes, databases, load balancers, networking, block and object storage, and access. Both use reusable profiles, a saved default context per platform, and deterministic `--json` output for automation.
 
 ## Requirements
 
@@ -113,6 +113,13 @@ TIR guides:
 - [TIR training clusters](./docs/user-guides/tir-training-cluster.md)
 - [TIR alerts](./docs/user-guides/tir-alerts.md)
 - [TIR API tokens](./docs/user-guides/tir-token.md)
+- [TIR Token Factory](./docs/user-guides/tir-token-factory.md)
+- [TIR vector databases](./docs/user-guides/tir-vector-db.md)
+- [TIR databases and parameter groups](./docs/user-guides/tir-database.md)
+- [TIR inference: model endpoints, models, model library, integrations](./docs/user-guides/tir-inference.md)
+- [TIR Auto Scaling Groups](./docs/user-guides/tir-autoscale-group.md)
+- [TIR VM snapshots](./docs/user-guides/tir-vm-snapshots.md)
+- [TIR load balancers](./docs/user-guides/tir-load-balancer.md)
 
 MyAccount and setup guides:
 

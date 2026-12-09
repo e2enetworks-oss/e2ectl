@@ -44,5 +44,12 @@ The guides are split into two paths:
 - [TIR training clusters](./tir-training-cluster.md)
 - [TIR alerts](./tir-alerts.md)
 - [TIR API tokens](./tir-token.md)
+- [TIR Token Factory](./tir-token-factory.md)
+- [TIR vector databases](./tir-vector-db.md)
+- [TIR databases](./tir-database.md)
+- [TIR inference](./tir-inference.md)
+- [TIR Auto Scaling Groups](./tir-autoscale-group.md)
+- [TIR VM snapshots](./tir-vm-snapshots.md)
+- [TIR load balancers](./tir-load-balancer.md)
 
 Command-guide filenames match the CLI command families so you can jump from `e2ectl <command> --help` directly into the matching page.

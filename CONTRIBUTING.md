@@ -49,9 +49,11 @@ src/
     dbaas/ eos/ image/ load-balancer/ node/ project/ reserved-ip/
     security-group/ snapshot/ ssh-key/ ssl/ support-ticket/ volume/ vpc/
   tir/          `e2ectl tir ...`: api.ts, index.ts and one folder per product
-    account/ alert/ container/ dataset/ image/ kubernetes/ notebook/ pfs/ plan/ project/
-    registry/ reserved-ip/ security-group/ sfs/ ssh-key/ startup-script/ token/
-    training-cluster/ vm/ vpc/
+    account/ alert/ autoscale-group/ container/ database/ dataset/ endpoint/ image/
+    integration/ kubernetes/ load-balancer/ model/ model-library/ notebook/
+    parameter-group/ pfs/ plan/ project/ registry/ reserved-ip/ security-group/ sfs/
+    ssh-key/ startup-script/ token/ token-factory/ training-cluster/ vector-db/ vm/
+    vm-snapshot/ vpc/
 docs/
   user-guides/
   maintainers/

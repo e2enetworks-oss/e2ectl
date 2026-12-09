@@ -216,5 +216,12 @@ one entry per platform set up.
 - [TIR training clusters](./tir-training-cluster.md): GPU clusters with Slurm
 - [TIR alerts](./tir-alerts.md)
 - [TIR API tokens](./tir-token.md)
+- [TIR Token Factory](./tir-token-factory.md): API keys for models billed by the token
+- [TIR vector databases](./tir-vector-db.md): managed Qdrant clusters
+- [TIR databases](./tir-database.md): managed PostgreSQL and parameter groups
+- [TIR inference](./tir-inference.md): model endpoints, models, model library and integrations
+- [TIR Auto Scaling Groups](./tir-autoscale-group.md)
+- [TIR VM snapshots](./tir-vm-snapshots.md)
+- [TIR load balancers](./tir-load-balancer.md)
 - [Config](./config.md)
 - [Automation cookbook](./automation.md)
