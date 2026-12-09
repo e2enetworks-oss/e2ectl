@@ -469,7 +469,7 @@ describe('tir autoscale-group human output', () => {
         items: [],
         pool_name: 'p'
       })
-    ).toBe('This pool is not attached to any load balancer.\n');
+    ).toBe('No load balancer sends traffic to this group.\n');
     expect(
       human({
         action: 'load-balancer-list',

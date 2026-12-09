@@ -5,6 +5,9 @@
 `e2ectl tir token` creates and revokes E2E API keys and tokens from a TIR project. `create` makes
 an E2E API key and token; `delete` revokes it.
 
+These Personal Access Tokens are not Token Factory model API keys; manage those with
+[`e2ectl tir token-factory`](./tir-token-factory.md).
+
 ## Before You Start
 
 - Choose the TIR account, project and location with `e2ectl tir configure`.
@@ -75,4 +78,5 @@ e2ectl --json tir token delete <token-id> --force
 
 - [TIR](./tir.md)
 - [TIR alerts](./tir-alerts.md)
+- [TIR Token Factory](./tir-token-factory.md)
 - [Config](./config.md)

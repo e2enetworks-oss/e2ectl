@@ -525,8 +525,8 @@ function renderLoadBalancers(
       'LB ID',
       'LB Name',
       'Status',
-      'Target Group ID',
-      'Target Group',
+      'Backend Group ID',
+      'Backend Group',
       'Serving'
     ],
     items.map((row) => [
@@ -537,7 +537,7 @@ function renderLoadBalancers(
       row.target_group.name ?? '',
       yesNo(row.serving)
     ]),
-    'This pool is not attached to any load balancer.'
+    'No load balancer sends traffic to this group.'
   );
 }
 

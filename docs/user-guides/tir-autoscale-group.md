@@ -23,11 +23,13 @@ every GB above it is billed. Scaling out adds billed VMs.
 
 ## Choose The Source
 
-- `--snapshot-id <snapshot-id>`: a ready whole-VM snapshot in the project.
+- `--snapshot-id <snapshot-id>`: a ready whole-VM snapshot in the project, from
+  `e2ectl tir vm snapshot list --status ready`.
 - `--vm-id <vm-id>`: a running CPU VM from `e2ectl tir vm list`. This takes a snapshot of the VM
   first. That snapshot stays in the project after the group is deleted and is billed as snapshot
-  storage until you delete it. Relaunch and clone need it. For a stopped VM, take a snapshot of it
-  and use `--snapshot-id`.
+  storage until you delete it with `e2ectl tir vm snapshot delete <snapshot-id>`. Relaunch and clone
+  need it. For a stopped VM, take a snapshot of it with `e2ectl tir vm snapshot create <vm-id>` and
+  use `--snapshot-id`.
 
 GPU sources and GPU plans are refused.
 
@@ -92,8 +94,10 @@ e2ectl tir autoscale-group load-balancer list 501
   `--interval` is `1h`, `6h`, `1d`, `7d` or `30d`.
 - `activity list` shows scale events and setting changes, newest first: 50 rows by default, up to 200,
   `--limit 0` for all.
-- `load-balancer list` shows the load balancers that send traffic to the group. Attaching and
-  detaching a group is done from the load balancer.
+- `load-balancer list` shows the load balancers that send traffic to the group. Put a running group
+  behind a load balancer with
+  `e2ectl tir load-balancer backend-group create <load-balancer-id> --name web --autoscale-group-id 501`;
+  traffic follows its scaling. See [TIR load balancers](./tir-load-balancer.md).
 
 ## Change The Size
 
@@ -183,8 +187,8 @@ e2ectl tir autoscale-group delete 501 --wait
 ```
 
 `delete` asks first, then removes the group with every VM and disk in it. `--wait` (default 10m)
-waits until the group is gone. A source snapshot is kept, and billed until you delete it. If the
-delete does not start, run it again.
+waits until the group is gone. A source snapshot is kept, and billed until you delete it with
+`e2ectl tir vm snapshot delete <snapshot-id>`. If the delete does not start, run it again.
 
 ## JSON For Scripts
 

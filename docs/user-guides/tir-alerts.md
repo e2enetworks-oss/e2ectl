@@ -2,7 +2,8 @@
 
 ## What This Command Group Does
 
-`e2ectl tir alert` manages alert rules for TIR containers, VMs and training clusters, and
+`e2ectl tir alert` manages alert rules for TIR containers, VMs, training clusters, model endpoints,
+load balancers, Auto Scaling Groups and databases, and
 `e2ectl tir alert group` manages the notification groups a rule tells: an email group of project
 members, or a Slack channel through a Slack incoming webhook.
 
@@ -37,11 +38,15 @@ e2ectl tir alert create --name gpu-hot --resource-type container --metric gpu_te
 
 ### Metrics
 
-| `--resource-type`  | `--metric`                                                                                                                                             |
-| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `container`        | `cpu`, `memory`, `disk_usage`, `ephemeral_storage`, `gpu_temperature`, `gpu_power`                                                                     |
-| `vm`               | `cpu`, `memory`, `gpu_temperature`, `gpu_power`, `network_bandwidth`, `network_packet_rate`, `storage_iops`, `storage_throughput`                      |
-| `training-cluster` | `cpu`, `memory`, `gpu_temperature`, `gpu_memory`, `xid_error`, `slurm_nodes_down`, `slurm_jobs_pending`, `slurm_jobs_failed`, `slurm_jobs_node_failed` |
+| `--resource-type`  | `--metric`                                                                                                                                                               |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `container`        | `cpu`, `memory`, `disk_usage`, `ephemeral_storage`, `gpu_temperature`, `gpu_power`                                                                                       |
+| `vm`               | `cpu`, `memory`, `gpu_temperature`, `gpu_power`, `network_bandwidth`, `network_packet_rate`, `storage_iops`, `storage_throughput`                                        |
+| `training-cluster` | `cpu`, `memory`, `gpu_temperature`, `gpu_memory`, `xid_error`, `slurm_nodes_down`, `slurm_jobs_pending`, `slurm_jobs_failed`, `slurm_jobs_node_failed`                   |
+| `endpoint`         | `cpu`, `memory`, `gpu_temperature`, `gpu_power`                                                                                                                          |
+| `load-balancer`    | `lb_error_rate`, `lb_avg_response_time`, `lb_health_percent`, `lb_request_rate`, `lb_active_connections`, `lb_rate_limited`, `lb_cert_expiry`, `lb_capacity_utilization` |
+| `autoscale-group`  | `cpu`, `memory`, `network_bandwidth`, `storage_iops`                                                                                                                     |
+| `database`         | `cpu`, `memory`, `disk_usage`, `network_bandwidth`, `storage_iops`                                                                                                       |
 
 `cpu`, `memory`, `disk_usage`, `ephemeral_storage` and `gpu_memory` are percentages, so their
 threshold is 0 to 100. `xid_error` and `slurm_nodes_down` have a fixed condition and take no
@@ -114,4 +119,8 @@ Each group item has `id`, `name`, `type` (`email`, `slack`, or `webhook` for old
 ## Related Guides
 
 - [TIR](./tir.md)
+- [TIR inference](./tir-inference.md): `e2ectl tir endpoint alert`
+- [TIR load balancers](./tir-load-balancer.md): `e2ectl tir load-balancer alert`
+- [TIR Auto Scaling Groups](./tir-autoscale-group.md): `e2ectl tir autoscale-group alert`
+- [TIR databases](./tir-database.md): `e2ectl tir database alert`
 - [TIR API tokens](./tir-token.md)

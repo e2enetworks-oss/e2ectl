@@ -36,7 +36,7 @@ export function buildTirTokenCommand(runtime: CliRuntime): Command {
     runtime.stdout.write(renderTirTokenResult(result, json));
   };
   const command = new Command('token').description(
-    'Manage the E2E API keys and tokens made in a TIR project. Create makes an E2E API key and token; delete revokes it.'
+    'Manage the E2E API keys and tokens made in a TIR project. Create makes an E2E API key and token; delete revokes it. Personal Access Tokens are not Token Factory model API keys; manage those with `e2ectl tir token-factory`.'
   );
 
   command.helpCommand('help [command]', 'Show help for a tir token command');
