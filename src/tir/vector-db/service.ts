@@ -1928,7 +1928,7 @@ function rewriteUpstreamRead(
   text: string,
   context: ErrorContext
 ): AppError {
-  if (/Prometheus server connection error/i.test(text)) {
+  if (/server connection error/i.test(text)) {
     return rebuild(error, {
       message: 'Metrics are not available right now. Try again.',
       suggestion: 'Try again.'

@@ -71,12 +71,12 @@ describe('tir vector-db metric list', () => {
     ).rejects.toMatchObject({ code: 'TIR_NOT_RUNNING' });
   });
 
-  it('maps an upstream Prometheus failure to a retryable read', async () => {
+  it('maps an upstream metrics failure to a retryable read', async () => {
     const harness = await createHarness({
       client: fakeClient({
         getGaugeAll: () =>
           Promise.reject(
-            apiError(412, 'Prometheus server connection error', {
+            apiError(412, 'Metrics server connection error', {
               code: 'API_REQUEST_FAILED',
               exitCode: 5
             })

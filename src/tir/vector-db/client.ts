@@ -40,7 +40,8 @@ const VECTOR_DB_PATH = '/vector_db/';
 // and keep their own codes in the service.
 export const TIR_VECTOR_DB_UPSTREAM_FAILURES: readonly RegExp[] = [
   /Error while fetching VectorDB details/i,
-  /Prometheus server connection error/i,
+  // The metrics backend could not be reached.
+  /server connection error/i,
   /couldn't complete your request right now/i,
   /VectorDB creation failed/i,
   /VectorDB updation failed/i,
