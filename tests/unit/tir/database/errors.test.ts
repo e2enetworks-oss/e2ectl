@@ -50,9 +50,30 @@ describe('tir database error explanations', () => {
         explainAlertError(failed('Alert is invalid for this database'), 400)
       )
     ).toBe('TIR_DATABASE_ALERT_INVALID');
-    expect(codeOf(explainAlertError(failed('nope', 412), 9101))).toBe(
-      'TIR_NOT_RUNNING'
-    );
+    expect(
+      codeOf(
+        explainAlertError(
+          failed('Alerts can be attached once the database is running.', 412),
+          9101
+        )
+      )
+    ).toBe('TIR_NOT_RUNNING');
+    expect(
+      codeOf(
+        explainAlertError(
+          failed('Failed to attach the alert to the database.', 412),
+          9101
+        )
+      )
+    ).toBe('TIR_DATABASE_ALERT_FAILED');
+    expect(
+      codeOf(
+        explainAlertError(
+          failed('Failed to detach the alert from the database.', 412),
+          9101
+        )
+      )
+    ).toBe('TIR_DATABASE_ALERT_FAILED');
     expect(codeOf(explainAlertError(failed('nope', 400), 9101))).toBe(
       'TIR_DATABASE_ALERT_FAILED'
     );

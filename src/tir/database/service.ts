@@ -2204,7 +2204,7 @@ export function explainAlertError(error: unknown, id: number): unknown {
       }
     );
   }
-  if (error.httpStatus === 412) {
+  if (text.includes('once the database is running')) {
     return new CliError(
       'Alerts can be attached once the database is running.',
       {
