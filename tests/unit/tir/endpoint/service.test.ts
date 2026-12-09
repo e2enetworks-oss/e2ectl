@@ -226,23 +226,63 @@ describe('endpoint service flows', () => {
     const monitoring = client({
       getMonitoring: () =>
         Promise.resolve({
+          cards: { avg_gpu_utilization_percent: 41.5, ttft_ms: 120 },
           charts: {
-            cpu: [{ label: '05:00', timestamp: 1_760_000_000, value: 3 }]
+            gpu_utilization_percent: {
+              time_series: [
+                '2026-12-01T05:00:00+00:00',
+                '2026-12-01T05:01:00+00:00'
+              ],
+              value_series: [3, 4]
+            },
+            ttft_ms: {
+              time_series: ['2026-12-01T05:00:00+00:00'],
+              value_series: [null]
+            }
+          },
+          per_gpu_charts: {
+            gpu_utilization_percent: {
+              'gpu-1': {
+                time_series: ['2026-12-01T05:00:00+00:00'],
+                value_series: [7]
+              }
+            }
           }
         })
     });
     const service = await makeService(monitoring);
     const list = await service.metricList('5512', {
       interval: '5m',
-      section: 'overview'
+      section: 'gpu'
     });
-    expect(list.items[0]).toMatchObject({ metric: 'cpu', value: 3 });
+    expect(list.items).toEqual([
+      { label: null, metric: 'gpu_utilization_percent', unit: null, value: 4 },
+      { label: null, metric: 'ttft_ms', unit: null, value: 120 },
+      {
+        label: null,
+        metric: 'avg_gpu_utilization_percent',
+        unit: null,
+        value: 41.5
+      }
+    ]);
     const get = await service.metricGet('5512', {
       interval: '5m',
-      metric: 'cpu',
-      section: 'overview'
+      metric: 'gpu_utilization_percent',
+      section: 'gpu'
     });
-    expect(get.items[0]?.points[0]?.value).toBe(3);
+    expect(get.items).toEqual([
+      {
+        node: null,
+        points: [
+          { label: '05:00', time: '2026-12-01T05:00:00.000Z', value: 3 },
+          { label: '05:01', time: '2026-12-01T05:01:00.000Z', value: 4 }
+        ]
+      },
+      {
+        node: 'gpu-1',
+        points: [{ label: '05:00', time: '2026-12-01T05:00:00.000Z', value: 7 }]
+      }
+    ]);
   });
 
   it('attaches and detaches alerts and security groups', async () => {
@@ -649,7 +689,7 @@ describe('endpoint service edges', () => {
     const cards = client({
       getMonitoring: () =>
         Promise.resolve({
-          cards: [{ key: 'cpu', label: 'CPU', unit: '%', value: 8 }]
+          cards: { avg_temp_celsius: 8 }
         })
     });
     const list = await (
@@ -659,7 +699,7 @@ describe('endpoint service edges', () => {
       section: 'gpu'
     });
     expect(list.items).toEqual([
-      { label: 'CPU', metric: 'cpu', unit: '%', value: 8 }
+      { label: null, metric: 'avg_temp_celsius', unit: null, value: 8 }
     ]);
 
     await expect(

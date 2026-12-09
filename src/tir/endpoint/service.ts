@@ -915,28 +915,18 @@ export class TirEndpointService {
       interval,
       ...(options.replica === undefined ? {} : { replica: options.replica })
     });
-    const charts = parseCharts(data);
-    const items: TirEndpointMetricValue[] = [];
-    for (const [metric, series] of charts) {
-      const last = lastValue(series);
-      items.push({
-        label: series.label ?? null,
-        metric,
-        unit: series.unit ?? null,
-        value: last
-      });
+    // Summary cards are { metric: number }; a card that shares a chart's key
+    // replaces that chart's last value.
+    const values = new Map<string, number | null>();
+    for (const [metric, series] of parseCharts(data)) {
+      values.set(metric, lastValue(series));
     }
-    for (const card of asArray(data.cards)) {
-      const metric = stringField(card.metric) || stringField(card.key);
-      if (metric !== '') {
-        items.push({
-          label: typeof card.label === 'string' ? card.label : null,
-          metric,
-          unit: typeof card.unit === 'string' ? card.unit : null,
-          value: numberOr(card.value) ?? null
-        });
-      }
+    for (const [metric, value] of objectEntries(data.cards)) {
+      values.set(metric, numberOr(value) ?? null);
     }
+    const items: TirEndpointMetricValue[] = [...values].map(
+      ([metric, value]) => ({ label: null, metric, unit: null, value })
+    );
     return {
       action: 'metric-list',
       endpoint_id: id,
@@ -1714,68 +1704,62 @@ function toAsyncConfig(row: Record<string, unknown>): TirEndpointAsyncConfig {
 }
 
 interface ParsedSeries {
-  label?: string;
   points: { node: string | null; points: TirEndpointMetricPoint[] }[];
   unit?: string;
 }
 
-// The monitoring reply nests charts in a few different places across the
-// overview and GPU-compute dashboards; read them all.
+// The monitoring reply carries the endpoint-wide charts as
+// { metric: { time_series, value_series } } and, for one selected replica,
+// per-GPU charts as { metric: { "gpu-1": { time_series, value_series } } }.
 function parseCharts(data: Record<string, unknown>): Map<string, ParsedSeries> {
   const result = new Map<string, ParsedSeries>();
-  collectChartObject(result, data.charts, null);
-  collectChartObject(result, data.per_gpu_charts, null);
-  for (const row of asArray(data.replicas)) {
-    const node = typeof row.pod_name === 'string' ? row.pod_name : null;
-    collectChartObject(result, row.charts, node);
+  for (const [metric, series] of objectEntries(data.charts)) {
+    addSeries(result, metric, null, series);
   }
-  for (const row of asArray(data.gpu_replicas)) {
-    const node = typeof row.pod_name === 'string' ? row.pod_name : null;
-    collectChartObject(result, row.charts, node);
+  for (const [metric, gpus] of objectEntries(data.per_gpu_charts)) {
+    for (const [gpu, series] of objectEntries(gpus)) {
+      addSeries(result, metric, gpu, series);
+    }
   }
   return result;
 }
 
-function collectChartObject(
+function objectEntries(value: unknown): [string, unknown][] {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+    ? Object.entries(value)
+    : [];
+}
+
+function addSeries(
   out: Map<string, ParsedSeries>,
-  value: unknown,
-  node: string | null
+  metric: string,
+  node: string | null,
+  series: unknown
 ): void {
-  if (typeof value !== 'object' || value === null || Array.isArray(value)) {
+  const points = parsePoints(series);
+  if (points.length === 0) {
     return;
   }
-  for (const [metric, series] of Object.entries(value)) {
-    const points = parsePoints(series);
-    if (points.length === 0) {
-      continue;
-    }
-    const existing = out.get(metric);
-    if (existing === undefined) {
-      out.set(metric, { points: [{ node, points }] });
-    } else {
-      existing.points.push({ node, points });
-    }
+  const existing = out.get(metric);
+  if (existing === undefined) {
+    out.set(metric, { points: [{ node, points }] });
+  } else {
+    existing.points.push({ node, points });
   }
 }
 
 function parsePoints(value: unknown): TirEndpointMetricPoint[] {
-  const rows = Array.isArray(value)
-    ? value
-    : typeof value === 'object' && value !== null
-      ? asArray((value as Record<string, unknown>).points)
-      : [];
-  return rows.map((row) => {
-    const point = (row ?? {}) as Record<string, unknown>;
-    const time = isoTime(point.time ?? point.timestamp);
+  const series = (
+    typeof value === 'object' && value !== null ? value : {}
+  ) as Record<string, unknown>;
+  const times = Array.isArray(series.time_series) ? series.time_series : [];
+  const values = Array.isArray(series.value_series) ? series.value_series : [];
+  return times.map((raw, index) => {
+    const time = isoTime(raw);
     return {
-      label:
-        typeof point.label === 'string'
-          ? point.label
-          : time === null
-            ? ''
-            : time.slice(11, 16),
+      label: time === null ? String(raw) : time.slice(11, 16),
       time,
-      value: numberOr(point.value) ?? null
+      value: numberOr(values[index]) ?? null
     };
   });
 }
@@ -1792,9 +1776,10 @@ function isoTime(value: unknown): string | null {
   return null;
 }
 
+// The first entry is the endpoint-wide chart when there is one; per-GPU
+// series follow it.
 function lastValue(series: ParsedSeries): number | null {
-  const all = series.points.flatMap((node) => node.points);
-  const values = all
+  const values = (series.points[0]?.points ?? [])
     .map((point) => point.value)
     .filter((value): value is number => value !== null);
   return values.length === 0 ? null : values[values.length - 1]!;

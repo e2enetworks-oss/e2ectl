@@ -92,7 +92,7 @@ e2ectl tir endpoint replica get 5512 is-5512-abcde
 e2ectl tir endpoint log list 5512 --pod is-5512-abcde --lines 300
 e2ectl tir endpoint access-log list 5512
 e2ectl tir endpoint metric list 5512 --section overview --interval 1h
-e2ectl tir endpoint metric get 5512 --section overview --metric gpu_utilization --interval 1h
+e2ectl tir endpoint metric get 5512 --section overview --metric requests_per_sec --interval 1h
 ```
 
 The monitoring window is capped at one week by the platform.
