@@ -215,6 +215,7 @@ function readSource(
     case 'vllm':
     case 'sglang':
       return readLlmSource({
+        framework,
         huggingFaceId,
         integrationId,
         modelId,
@@ -270,6 +271,7 @@ function readSource(
 }
 
 function readLlmSource(input: {
+  framework: 'sglang' | 'vllm';
   huggingFaceId: string | undefined;
   integrationId: number | undefined;
   modelId: number | undefined;
@@ -277,6 +279,13 @@ function readLlmSource(input: {
   serveType: 'full' | 'peft' | undefined;
 }): Source {
   if (input.serveType === 'peft') {
+    // Only vLLM loads a PEFT adapter.
+    if (input.framework !== 'vllm') {
+      throw usage(
+        'PEFT is only for vllm.',
+        'Use --framework vllm, or --model-serve-type full.'
+      );
+    }
     if (
       input.modelId === undefined ||
       input.huggingFaceId === undefined ||
@@ -692,26 +701,96 @@ function buildDetailedInfo(
   return info;
 }
 
+interface EngineArgField {
+  choice?: unknown;
+  default?: unknown;
+  fieldName?: unknown;
+  type?: unknown;
+}
+
+// A version's engine args are grouped by section, each a list of fields keyed
+// by fieldName; the create body takes a flat fieldName -> value map.
+function engineArgFields(
+  version: TirEndpointFrameworkVersion
+): Map<string, EngineArgField> {
+  const fields = new Map<string, EngineArgField>();
+  for (const section of Object.values(version.engine_args)) {
+    if (!Array.isArray(section)) {
+      continue;
+    }
+    for (const field of section as EngineArgField[]) {
+      if (typeof field?.fieldName === 'string') {
+        fields.set(field.fieldName, field);
+      }
+    }
+  }
+  return fields;
+}
+
 function readEngineArgs(
   values: string[],
   version: TirEndpointFrameworkVersion
-): Record<string, string> {
-  const args: Record<string, string> = {};
+): Record<string, boolean | number | string> {
+  const fields = engineArgFields(version);
+  const args: Record<string, boolean | number | string> = {};
   for (const value of values) {
     const index = value.indexOf('=');
     if (index <= 0) {
       throw usage(`--engine-arg ${value} is not KEY=VALUE.`, 'Pass KEY=VALUE.');
     }
     const key = value.slice(0, index);
-    if (!Object.hasOwn(version.engine_args, key)) {
+    const field = fields.get(key);
+    if (field === undefined) {
       throw usage(
         `Unknown engine arg "${key}" for this version.`,
-        `Allowed: ${Object.keys(version.engine_args).join(', ') || '(none)'}.`
+        `Allowed: ${[...fields.keys()].join(', ') || '(none)'}.`
       );
     }
-    args[key] = value.slice(index + 1);
+    const typed = engineArgValue(key, value.slice(index + 1), field);
+    // The console leaves out a value equal to the default, so it adds nothing.
+    if (String(typed) !== String(field.default)) {
+      args[key] = typed;
+    }
   }
   return args;
+}
+
+// Flags are read as true or false, numbers as numbers, as the console sends.
+function engineArgValue(
+  key: string,
+  text: string,
+  field: EngineArgField
+): boolean | number | string {
+  if (field.type === 'boolean') {
+    if (text !== 'true' && text !== 'false') {
+      throw usage(
+        `--engine-arg ${key} is true or false.`,
+        `Pass ${key}=true or ${key}=false.`
+      );
+    }
+    return text === 'true';
+  }
+  if (field.type === 'number') {
+    const number = Number(text);
+    if (text.trim() === '' || !Number.isFinite(number)) {
+      throw usage(
+        `--engine-arg ${key} must be a number.`,
+        `Pass ${key}=<number>.`
+      );
+    }
+    return number;
+  }
+  if (
+    Array.isArray(field.choice) &&
+    field.choice.length > 0 &&
+    !field.choice.map(String).includes(text)
+  ) {
+    throw usage(
+      `--engine-arg ${key} must be one of: ${field.choice.map(String).join(', ')}.`,
+      `Pass one of them as ${key}=VALUE.`
+    );
+  }
+  return text;
 }
 
 function encodeList(text: string): string {

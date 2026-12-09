@@ -69,6 +69,14 @@ e2ectl tir endpoint create --name reranker --framework custom \
   --plan-id 9001 --wait
 ```
 
+`--model-serve-type peft` loads a PEFT adapter and is for `vllm` only.
+
+On `vllm` and `sglang`, `--engine-arg KEY=VALUE` (repeatable) sets an engine
+setting. KEY is a field name from the version's `engine_args` in
+`tir endpoint framework list --json`, such as `max_model_len=8192` or
+`trust_remote_code=false`. A switch takes `true` or `false`, and a value equal
+to the default is left out.
+
 `--env KEY=VALUE` (repeatable) and `--env-file` work on every framework. Use
 `--env-file` for tokens so they stay out of shell history.
 

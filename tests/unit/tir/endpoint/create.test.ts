@@ -24,7 +24,21 @@ const FRAMEWORKS = [
           model_not_selected: 'cpu-img',
           model_selected: 'cpu-sel'
         },
-        engine_args: { max_model_len: { default: 4096 } },
+        // The framework list's shape: sections of fields keyed by fieldName.
+        engine_args: {
+          'LLM Settings': [
+            { default: 4096, fieldName: 'max_model_len', type: 'number' },
+            { default: true, fieldName: 'trust_remote_code', type: 'boolean' }
+          ],
+          'System Settings': [
+            {
+              choice: ['auto', 'half'],
+              default: 'auto',
+              fieldName: 'dtype',
+              type: 'list'
+            }
+          ]
+        },
         auto_scale_metrics: [{ metric_key: 'queue_depth' }],
         gpu_image_url: {
           model_not_selected: 'gpu-img',
@@ -40,6 +54,18 @@ const FRAMEWORKS = [
     is_internal: false,
     name: 'custom',
     versions: [{ id: 90, is_active: true, is_internal: false }]
+  },
+  {
+    is_internal: false,
+    name: 'sglang',
+    versions: [
+      {
+        gpu_image_url: { model_selected: 'sglang-img' },
+        id: 92,
+        is_active: true,
+        is_internal: false
+      }
+    ]
   },
   {
     is_internal: false,
@@ -143,7 +169,7 @@ describe('endpoint create payload', () => {
       storage_type: 'disk'
     });
     expect(prepared.body.detailed_info).toMatchObject({
-      engine_args: { max_model_len: '8192' },
+      engine_args: { max_model_len: 8192 },
       hugging_face_id: 'meta-llama/Llama-3.1-8B-Instruct',
       model_serve_type: 'full-model'
     });
@@ -246,6 +272,49 @@ describe('endpoint create payload', () => {
       upfront_amount: 1500
     });
     expect(prepared.question).toContain('Continue?');
+  });
+
+  it('sends typed engine args by field name and drops defaults', async () => {
+    const prepared = await build({
+      engineArg: ['trust_remote_code=false', 'dtype=half', 'max_model_len=4096']
+    });
+    expect(
+      (prepared.body.detailed_info as { engine_args: unknown }).engine_args
+    ).toEqual({ dtype: 'half', trust_remote_code: false });
+    const unchanged = await build({ engineArg: ['trust_remote_code=true'] });
+    expect(
+      (unchanged.body.detailed_info as Record<string, unknown>).engine_args
+    ).toBeUndefined();
+  });
+
+  it('names fields, not sections, for an unknown engine arg', async () => {
+    await expect(
+      build({ engineArg: ['LLM Settings=x'] })
+    ).rejects.toMatchObject({
+      message: 'Unknown engine arg "LLM Settings" for this version.',
+      suggestion: 'Allowed: max_model_len, trust_remote_code, dtype.'
+    });
+  });
+
+  it.each([
+    [{ engineArg: ['trust_remote_code=yes'] }, 'true or false'],
+    [{ engineArg: ['max_model_len=big'] }, 'must be a number'],
+    [{ engineArg: ['dtype=float8'] }, 'one of: auto, half'],
+    [
+      {
+        framework: 'sglang',
+        frameworkVersionId: '92',
+        huggingFaceId: 'meta-llama/Llama-3.1-8B-Instruct',
+        hfIntegrationId: '5',
+        modelId: '77',
+        modelServeType: 'peft'
+      },
+      'PEFT is only for vllm'
+    ]
+  ])('refuses engine arg or serve type %j', async (overrides, message) => {
+    await expect(
+      build(overrides as Partial<TirEndpointCreateOptions>)
+    ).rejects.toThrow(message);
   });
 
   it.each([

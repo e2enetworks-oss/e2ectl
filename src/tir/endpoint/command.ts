@@ -258,7 +258,7 @@ export function buildTirEndpointCommand(runtime: CliRuntime): Command {
           .addOption(
             new Option(
               '--model-serve-type <type>',
-              'full or peft; required for vllm/sglang with --model-id.'
+              'full or peft (vllm only); required for vllm/sglang with --model-id.'
             ).choices(['full', 'peft'])
           )
           .option('--hugging-face-id <org/name>', 'Hugging Face model id.')
@@ -271,7 +271,7 @@ export function buildTirEndpointCommand(runtime: CliRuntime): Command {
           .option('--args <text>', 'Container args; custom only.')
           .option(
             '--engine-arg <KEY=VALUE>',
-            'vllm/sglang engine arg. Repeat for more.',
+            'vllm/sglang engine arg, by field name from framework list. Repeat for more.',
             collect
           )
           .option(
