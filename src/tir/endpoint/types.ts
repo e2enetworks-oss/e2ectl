@@ -285,6 +285,7 @@ export interface TirEndpointAsyncUpdateCommandResult {
   changed: boolean;
   endpoint_id: number;
   item: TirEndpointAsyncConfig;
+  warnings: string[];
 }
 
 export interface TirEndpointAsyncRequestListCommandResult {

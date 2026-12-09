@@ -1192,7 +1192,8 @@ export class TirEndpointService {
       action: 'async-update',
       changed: true,
       endpoint_id: id,
-      item
+      item,
+      warnings: ['Request status history is cleared.']
     };
   }
 

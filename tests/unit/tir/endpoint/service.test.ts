@@ -392,6 +392,7 @@ describe('endpoint service flows', () => {
     });
     expect(body?.async_target_routes).toEqual(routes);
     expect(update.item.queues).toEqual(['QUEUE_1:v1/completions']);
+    expect(update.warnings).toEqual(['Request status history is cleared.']);
   });
 
   it('names an attached VPC IP in the delete question', async () => {
