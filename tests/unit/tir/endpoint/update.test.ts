@@ -230,15 +230,20 @@ describe('endpoint update mapping', () => {
     const upgrade = buildUpgradeBody(RAW, 'patch', 9002, 130, false, {
       committed_replicas: 2,
       next_sku_item_price_id: 9100,
-      policy: 'auto_renew'
+      policy: 'auto_renew',
+      sku_item_price_id: 9100
     });
     expect(upgrade).toMatchObject({
       committed_instance_policy: 'auto_renew',
       committed_replicas: 2,
       next_sku_item_price_id: 9100,
       sku_id: 130,
-      sku_item_price_id: 9002
+      sku_item_price_id: 9100
     });
+    expect(
+      buildUpgradeBody(RAW, 'patch', 9002, 130, false, undefined)
+        .sku_item_price_id
+    ).toBe(9002);
   });
 });
 

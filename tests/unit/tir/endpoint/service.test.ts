@@ -603,7 +603,11 @@ describe('endpoint service extras', () => {
       waitTimeout: '1m'
     });
     expect(upgrade.billing).toMatchObject({ committed_plan_id: 9100 });
-    expect(body).toMatchObject({ committed_instance_policy: 'auto_renew' });
+    expect(body).toMatchObject({
+      committed_instance_policy: 'auto_renew',
+      next_sku_item_price_id: 9100,
+      sku_item_price_id: 9100
+    });
 
     const cpuPlanClient = client({
       getEndpoint: () =>

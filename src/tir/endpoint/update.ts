@@ -184,13 +184,16 @@ export function buildUpgradeBody(
         committed_replicas: number;
         next_sku_item_price_id: number | null;
         policy: string;
+        sku_item_price_id: number;
       }
     | undefined
 ): Record<string, unknown> {
   const body = buildFullReplaceBody(raw, replaceAction, {}, stopped);
+  // A committed upgrade sends the committed plan: the backend only starts
+  // the term when the plan it receives is a committed one.
   return {
     ...body,
-    sku_item_price_id: planId,
+    sku_item_price_id: committed?.sku_item_price_id ?? planId,
     ...(skuId === undefined ? {} : { sku_id: skuId }),
     ...(committed === undefined
       ? {}

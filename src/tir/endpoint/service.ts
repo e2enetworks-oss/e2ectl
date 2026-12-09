@@ -1849,6 +1849,7 @@ function readUpgradeBilling(
         committed_replicas: number;
         next_sku_item_price_id: number | null;
         policy: string;
+        sku_item_price_id: number;
       };
       question: string;
       summary: TirEndpointBilling;
@@ -1904,7 +1905,8 @@ function readUpgradeBilling(
     choice: {
       committed_replicas: workers,
       next_sku_item_price_id: next,
-      policy
+      policy,
+      sku_item_price_id: committedPlanId
     },
     question:
       `This charges ${total ?? '?'} ${plan.currency ?? ''} for ${workers} worker${workers === 1 ? '' : 's'} for ${committed.days ?? '?'} days now and is not refunded. Continue?`.trim(),
