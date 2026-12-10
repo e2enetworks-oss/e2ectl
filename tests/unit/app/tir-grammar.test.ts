@@ -38,6 +38,7 @@ const VERBS = new Set([
   'upload',
   'download',
   'empty',
+  'reconfigure',
   'help'
 ]);
 
