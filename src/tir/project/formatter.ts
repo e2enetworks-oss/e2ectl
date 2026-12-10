@@ -4,8 +4,11 @@ import { stableStringify, type JsonValue } from '../../core/json.js';
 import { formatTirCommand } from '../api.js';
 import type {
   TirProjectCommandResult,
+  TirProjectDetailItem,
   TirProjectListCommandResult,
+  TirProjectMemberAddCommandResult,
   TirProjectMemberCommandResult,
+  TirProjectMemberItem,
   TirProjectMemberListCommandResult
 } from './types.js';
 
@@ -17,7 +20,22 @@ export function renderTirProjectResult(
     return `${stableStringify(result as unknown as JsonValue)}\n`;
   }
 
-  return renderProjectList(result);
+  switch (result.action) {
+    case 'list':
+      return renderProjectList(result);
+    case 'create': {
+      const project = result.items[0];
+      return `Created TIR project ${project.id} (${project.name}).\n${renderProjectTable(project)}Next: ${formatTirCommand(`configure --account-id ${result.account_id} --project-id ${project.id} --location <Delhi|Chennai>`)}\n`;
+    }
+    case 'update':
+      return result.changed
+        ? `Updated TIR project ${result.project_id}.\n${renderProjectTable(result.item)}`
+        : `TIR project ${result.project_id} already has those values; nothing changed.\n${renderProjectTable(result.item)}`;
+    case 'delete':
+      return result.cancelled
+        ? 'Deletion cancelled.\n'
+        : `Deleted TIR project ${result.project_id}. Its resources are being deleted in the background, in every location.\n`;
+  }
 }
 
 export function renderTirProjectMemberResult(
@@ -28,7 +46,20 @@ export function renderTirProjectMemberResult(
     return `${stableStringify(result as unknown as JsonValue)}\n`;
   }
 
-  return renderMemberList(result);
+  switch (result.action) {
+    case 'member-list':
+      return renderMemberList(result);
+    case 'member-add':
+      return renderMemberAdd(result);
+    case 'member-update':
+      return result.changed
+        ? `Updated member ${result.item.id} of TIR project ${result.project_id}.\n${renderMemberTable([result.item])}`
+        : `Member ${result.item.id} already has that access; nothing changed.\n${renderMemberTable([result.item])}`;
+    case 'member-remove':
+      return result.cancelled
+        ? 'Removal cancelled.\n'
+        : `Removed member ${result.member_id} from TIR project ${result.project_id}.\n`;
+  }
 }
 
 function renderProjectList(result: TirProjectListCommandResult): string {
@@ -44,13 +75,31 @@ function renderProjectList(result: TirProjectListCommandResult): string {
   return `${table.toString()}\nNext: ${formatTirCommand(`configure --account-id ${result.account_id} --project-id <id> --location <Delhi|Chennai>`)}\n`;
 }
 
+function renderProjectTable(project: TirProjectDetailItem): string {
+  const table = buildTable({ head: ['ID', 'Name', 'Description'] });
+  table.push([String(project.id), project.name, project.description]);
+  return `${table.toString()}\n`;
+}
+
+function renderMemberAdd(result: TirProjectMemberAddCommandResult): string {
+  if (result.invited) {
+    return `Invited ${result.email} to TIR project ${result.project_id} as ${result.role}. No user in this account has that email, so E2E sent an invitation; they join the project once they accept it.\n`;
+  }
+
+  return `Added ${result.email} to TIR project ${result.project_id} as ${result.role} (member ${result.member_id}).\n`;
+}
+
 function renderMemberList(result: TirProjectMemberListCommandResult): string {
   if (result.items.length === 0) {
     return `No members found in TIR project ${result.project_id}.\n`;
   }
 
+  return renderMemberTable(result.items);
+}
+
+function renderMemberTable(items: TirProjectMemberItem[]): string {
   const table = buildTable({ head: ['ID', 'Name', 'Email', 'Role'] });
-  for (const item of result.items) {
+  for (const item of items) {
     table.push([String(item.id), item.name, item.email, item.role]);
   }
 

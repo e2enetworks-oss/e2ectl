@@ -24,12 +24,11 @@ const TIR_ACCOUNTS: TirAccountClient = {
       }
     ])
 };
-const TIR_PROJECTS: TirProjectClient = {
-  listMembers: () =>
-    Promise.reject(new Error('listMembers is not used by configure.')),
+// configure only lists projects; any other call fails the test.
+const TIR_PROJECTS = {
   listProjects: () =>
     Promise.resolve([{ project_id: 33, project_name: 'research' }])
-};
+} as unknown as TirProjectClient;
 const MYACCOUNT_PROJECTS: ProjectClient = {
   createProject: vi.fn(),
   listProjects: () =>

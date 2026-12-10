@@ -79,10 +79,10 @@ async function runTir(
       }
     ])
   );
-  const projectClient: TirProjectClient = {
+  const projectClient = {
     listMembers,
     listProjects
-  };
+  } as unknown as TirProjectClient;
   const program = createProgram(
     createTestRuntime({
       createTirAccountClient: () => accountClient,
