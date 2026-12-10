@@ -831,3 +831,17 @@ describe('tir autoscale-group create', () => {
     expect(result.items[0]?.cost).toBeNull();
   });
 });
+
+describe('autoscale-group create help', () => {
+  it('states the smallest band the group accepts', async () => {
+    const { createProgram } = await import('../../../../src/app/program.js');
+    const { createTestRuntime } = await import('../../../helpers/runtime.js');
+    const create = createProgram(createTestRuntime())
+      .commands.find((command) => command.name() === 'tir')
+      ?.commands.find((command) => command.name() === 'autoscale-group')
+      ?.commands.find((command) => command.name() === 'create');
+    const help = create?.helpInformation().replaceAll(/\s+/g, ' ') ?? '';
+    expect(help).toContain('at least 1 (default 2)');
+    expect(help).toContain('the smallest band is 1 to 2');
+  });
+});

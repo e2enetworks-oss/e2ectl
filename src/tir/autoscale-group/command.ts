@@ -73,11 +73,11 @@ function addPolicyOptions(command: Command, create: boolean): Command {
   return command
     .option(
       '--min-replicas <n>',
-      `Fewest VMs the group keeps (default 2).${current}`
+      `Fewest VMs the group keeps, at least 1 (default 2).${current}`
     )
     .option(
       '--max-replicas <n>',
-      `Most VMs the group runs, up to 60 and above the minimum (default 5).${current}`
+      `Most VMs the group runs, up to 60 and greater than the minimum, so the smallest band is 1 to 2 (default 5).${current}`
     )
     .addOption(
       new Option(
