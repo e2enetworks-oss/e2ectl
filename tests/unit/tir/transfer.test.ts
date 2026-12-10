@@ -1,4 +1,4 @@
-import { mkdtemp, readdir, writeFile } from 'node:fs/promises';
+import { mkdtemp, readdir, readFile, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -162,6 +162,37 @@ describe('downloadFromUrl', () => {
       server.close();
     }
     expect(await readdir(dir)).toEqual([]);
+  });
+
+  it('keeps the file it would replace when the download drops', async () => {
+    const server = createServer((_request, response) => {
+      response.writeHead(200, { 'Content-Length': '100' });
+      response.write('only part');
+      response.destroy();
+    });
+    await new Promise<void>((resolve) => {
+      server.listen(0, '127.0.0.1', resolve);
+    });
+    const address = server.address();
+    const port =
+      typeof address === 'object' && address !== null ? address.port : 0;
+    const dir = await tempDir();
+    const target = join(dir, 'x.bin');
+    await writeFile(target, 'old');
+    try {
+      await expect(
+        downloadFromUrl(
+          `http://127.0.0.1:${port}/x`,
+          await resolveDownloadPath('x.bin', target, true),
+          'x.bin',
+          undefined
+        )
+      ).rejects.toMatchObject({ code: 'API_NETWORK_ERROR' });
+    } finally {
+      server.close();
+    }
+    expect(await readFile(target, 'utf8')).toBe('old');
+    expect(await readdir(dir)).toEqual(['x.bin']);
   });
 
   it('says so when nothing answers', async () => {
