@@ -60,7 +60,10 @@ const FRAMEWORKS = [
     name: 'sglang',
     versions: [
       {
-        gpu_image_url: { model_selected: 'sglang-img' },
+        gpu_image_url: {
+          model_not_selected: 'sglang-img',
+          model_selected: 'sglang-img'
+        },
         id: 92,
         is_active: true,
         is_internal: false
@@ -168,7 +171,10 @@ describe('endpoint create payload', () => {
       sku_item_price_id: 9001,
       storage_type: 'disk'
     });
-    expect(prepared.body.detailed_info).toMatchObject({
+    // E2E refuses a create whose args or commands key is missing.
+    expect(prepared.body.detailed_info).toEqual({
+      args: '',
+      commands: '',
       engine_args: { max_model_len: 8192 },
       hugging_face_id: 'meta-llama/Llama-3.1-8B-Instruct',
       model_serve_type: 'full-model'
@@ -234,9 +240,22 @@ describe('endpoint create payload', () => {
       },
       runtime()
     );
-    expect((triton.body.detailed_info as { args: string }).args).toBe(
-      Buffer.from('["python","server.py"]').toString('base64')
-    );
+    expect(triton.body.detailed_info).toEqual({
+      args: Buffer.from('["python","server.py"]').toString('base64'),
+      commands: ''
+    });
+
+    const sglang = await build({
+      framework: 'sglang',
+      frameworkVersionId: '92',
+      huggingFaceId: 'Qwen/Qwen3-8B'
+    });
+    expect(sglang.body.detailed_info).toEqual({
+      args: '',
+      commands: '',
+      hugging_face_id: 'Qwen/Qwen3-8B',
+      model_serve_type: 'full-model'
+    });
   });
 
   it('adds autoscale rules and requestRate', async () => {

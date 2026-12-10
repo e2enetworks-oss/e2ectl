@@ -660,7 +660,9 @@ function buildDetailedInfo(
   source: Source,
   options: TirEndpointCreateOptions
 ): Record<string, unknown> {
-  const info: Record<string, unknown> = {};
+  // E2E parses args and commands on every create: each is a base64 list or
+  // an empty string, and a missing key is refused, as the console sends both.
+  const info: Record<string, unknown> = { args: '', commands: '' };
   if (source.huggingFaceId !== undefined) {
     info.hugging_face_id = source.huggingFaceId;
   }

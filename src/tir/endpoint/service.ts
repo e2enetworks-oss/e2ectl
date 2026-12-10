@@ -2219,6 +2219,18 @@ function explainCreateError(error: unknown): unknown {
       }
     );
   }
+  if (/format of args and commands/i.test(text)) {
+    return new CliError(
+      'E2E could not read the container command or args (detailed_info.commands, detailed_info.args).',
+      {
+        cause: error,
+        code: 'API_REQUEST_FAILED',
+        exitCode: EXIT_CODES.general,
+        suggestion:
+          'On a custom endpoint pass --command and --args as JSON lists, for example --args \'["--port","8080"]\'. Other frameworks take neither: if you passed neither, update e2ectl and retry.'
+      }
+    );
+  }
   if (/inventory|capacity/i.test(text) && error.httpStatus === 412) {
     return new CliError('There is no capacity for this plan right now.', {
       cause: error,

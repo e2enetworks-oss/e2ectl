@@ -1395,6 +1395,19 @@ describe('endpoint service remaining edges', () => {
       (await makeService(make('Insufficient Credits!', 412))).create(opts)
     ).rejects.toMatchObject({ code: 'TIR_INSUFFICIENT_CREDIT' });
     await expect(
+      (
+        await makeService(
+          make(
+            '{"detailed_info":"inappropriate format of args and commands"}',
+            400
+          )
+        )
+      ).create(opts)
+    ).rejects.toMatchObject({
+      message: expect.stringContaining('detailed_info.commands') as string,
+      suggestion: expect.stringContaining('--command and --args') as string
+    });
+    await expect(
       (await makeService(make('boom', 500))).create(opts)
     ).rejects.toMatchObject({ code: 'API_REQUEST_FAILED' });
   });

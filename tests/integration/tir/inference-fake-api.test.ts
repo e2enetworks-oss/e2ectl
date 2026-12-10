@@ -101,6 +101,45 @@ function ok(data: unknown, code = 200): ReturnType<HttpRouteHandler> {
   return { body: { code, data, errors: {}, message: 'OK' }, status: code };
 }
 
+// E2E parses detailed_info.args and .commands on every create: each must be
+// an empty string or a base64 list; a missing key fails the parse.
+function parsesArgsAndCommands(info: Record<string, unknown>): boolean {
+  return [info.args, info.commands].every((value) => {
+    if (value === '') {
+      return true;
+    }
+    if (typeof value !== 'string') {
+      return false;
+    }
+    try {
+      return Array.isArray(
+        JSON.parse(Buffer.from(value, 'base64').toString('utf8'))
+      );
+    } catch {
+      return false;
+    }
+  });
+}
+
+function createEndpointRoute(
+  onBody: (body: Record<string, unknown>) => void
+): HttpRouteHandler {
+  return (request) => {
+    const body = JSON.parse(request.body) as Record<string, unknown>;
+    onBody(body);
+    if (!parsesArgsAndCommands(body.detailed_info as Record<string, unknown>)) {
+      const errors = {
+        detailed_info: 'inappropriate format of args and commands'
+      };
+      return {
+        body: { code: 400, data: null, errors, message: 'Bad Request' },
+        status: 400
+      };
+    }
+    return ok(ENDPOINT, 201);
+  };
+}
+
 async function runAgainst(
   handlers: Record<string, HttpRouteHandler>,
   args: string[]
@@ -130,6 +169,48 @@ async function runAgainst(
     await tempHome.cleanup();
   }
 }
+
+const CREATE_READS: Record<string, HttpRouteHandler> = {
+  'GET /gpu/gpu_service/sku/': () =>
+    ok({
+      GPU: [
+        {
+          gpu_card_type: 'H100',
+          gpu: '1',
+          name: '1xH100',
+          plans: [
+            {
+              currency: 'USD',
+              sku_item_price_id: 9001,
+              sku_type: 'hourly',
+              unit_price: 2.4
+            }
+          ],
+          sku_id: 120
+        }
+      ]
+    }),
+  'GET /gpu/serving/inference/framework-details/': () =>
+    ok([
+      {
+        is_internal: false,
+        name: 'vllm',
+        versions: [
+          {
+            gpu_image_url: { model_not_selected: 'vllm:1' },
+            id: 88,
+            is_active: true,
+            is_internal: false
+          }
+        ]
+      },
+      {
+        is_internal: false,
+        name: 'custom',
+        versions: [{ id: 90, is_active: true, is_internal: false }]
+      }
+    ])
+};
 
 describe('tir inference against a fake TIR API', () => {
   it('lists the catalogue with no staff-only fields', async () => {
@@ -240,44 +321,10 @@ describe('tir inference against a fake TIR API', () => {
     let posted: Record<string, unknown> | undefined;
     const result = await runAgainst(
       {
-        'GET /gpu/gpu_service/sku/': () =>
-          ok({
-            GPU: [
-              {
-                gpu_card_type: 'H100',
-                gpu: '1',
-                name: '1xH100',
-                plans: [
-                  {
-                    currency: 'USD',
-                    sku_item_price_id: 9001,
-                    sku_type: 'hourly',
-                    unit_price: 2.4
-                  }
-                ],
-                sku_id: 120
-              }
-            ]
-          }),
-        'GET /gpu/serving/inference/framework-details/': () =>
-          ok([
-            {
-              is_internal: false,
-              name: 'vllm',
-              versions: [
-                {
-                  gpu_image_url: { model_not_selected: 'vllm:1' },
-                  id: 88,
-                  is_active: true,
-                  is_internal: false
-                }
-              ]
-            }
-          ]),
-        'POST /gpu/serving/inference/': (request) => {
-          posted = JSON.parse(request.body) as Record<string, unknown>;
-          return ok(ENDPOINT, 201);
-        }
+        ...CREATE_READS,
+        'POST /gpu/serving/inference/': createEndpointRoute((body) => {
+          posted = body;
+        })
       },
       [
         '--json',
@@ -309,10 +356,88 @@ describe('tir inference against a fake TIR API', () => {
       storage_type: 'disk'
     });
     expect(posted?.auto_scale_policy).toMatchObject({ rules: [] });
+    expect(posted?.detailed_info).toEqual({
+      args: '',
+      commands: '',
+      hugging_face_id: 'meta-llama/Llama-3.1-8B-Instruct',
+      model_serve_type: 'full-model'
+    });
     const created = (
       JSON.parse(result.stdout) as { items: Array<{ url: string }> }
     ).items[0];
     expect(created?.url).toContain('/endpoint/is-5512');
+  });
+
+  it('sends a custom command and args the API can parse', async () => {
+    let posted: Record<string, unknown> | undefined;
+    const result = await runAgainst(
+      {
+        ...CREATE_READS,
+        'POST /gpu/serving/inference/': createEndpointRoute((body) => {
+          posted = body;
+        })
+      },
+      [
+        '--json',
+        'tir',
+        'endpoint',
+        'create',
+        '--name',
+        'api-server',
+        '--framework',
+        'custom',
+        '--framework-version-id',
+        '90',
+        '--image',
+        'ghcr.io/acme/api:1',
+        '--command',
+        '["python3","serve.py"]',
+        '--args',
+        '--verbose',
+        '--plan-id',
+        '9001'
+      ]
+    );
+    expect(result.exitCode).toBe(0);
+    expect(posted?.detailed_info).toEqual({
+      args: Buffer.from('["--verbose"]').toString('base64'),
+      commands: Buffer.from('["python3","serve.py"]').toString('base64')
+    });
+  });
+
+  it('names the field when the API cannot parse args and commands', async () => {
+    const result = await runAgainst(
+      {
+        ...CREATE_READS,
+        'POST /gpu/serving/inference/': createEndpointRoute((body) => {
+          (body.detailed_info as Record<string, unknown>).args = 'not-a-list';
+        })
+      },
+      [
+        '--json',
+        'tir',
+        'endpoint',
+        'create',
+        '--name',
+        'llama-chat',
+        '--framework',
+        'vllm',
+        '--framework-version-id',
+        '88',
+        '--hugging-face-id',
+        'Qwen/Qwen3-8B',
+        '--plan-id',
+        '9001'
+      ]
+    );
+    expect(result.exitCode).toBe(1);
+    const error = (
+      JSON.parse(result.stderr) as {
+        error: { message: string; next_step: string };
+      }
+    ).error;
+    expect(error.message).toContain('detailed_info.args');
+    expect(error.next_step).toContain('--command and --args');
   });
 
   it('creates and reads back a model repository without its secret', async () => {
