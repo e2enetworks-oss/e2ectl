@@ -683,6 +683,41 @@ describe('tir training-cluster partition', () => {
       'Deleted partition debug from training cluster 501; Slurm is reloading slurm.conf.\n'
     );
   });
+
+  it('says when a partition change restarts the controller', async () => {
+    const mocks = mocksFor({ chart_version: '1.0.2' });
+    const warning =
+      'The controller of training cluster 501 restarts to apply this change.';
+    const added = json(
+      await runCli(
+        [
+          '--json',
+          ...TC,
+          'partition',
+          'add',
+          '501',
+          '--name',
+          'long',
+          '--node',
+          'ALL'
+        ],
+        mocks
+      )
+    );
+    expect(added.warnings).toEqual([warning]);
+
+    const updated = await runCli(
+      [...TC, 'partition', 'update', '501', '--name', 'debug', '--disable'],
+      mocks
+    );
+    expect(updated.stderr).toContain(warning);
+
+    await expect(
+      runCli([...TC, 'partition', 'delete', '501', '--name', 'debug'], mocks)
+    ).rejects.toMatchObject({
+      details: [expect.stringContaining('The controller restarts.')]
+    });
+  });
 });
 
 describe('tir training-cluster log list', () => {

@@ -976,7 +976,7 @@ export class TirTrainingClusterService {
       name
     };
     const context = await this.context(options, id);
-    const { config, nodes } = await this.partitionState(context, id);
+    const { cluster, config, nodes } = await this.partitionState(context, id);
     assertPartitionName(config, name);
     assertNodes(partition.nodes, nodes);
 
@@ -992,7 +992,8 @@ export class TirTrainingClusterService {
       action: 'partition-add',
       changed: true,
       item: savedPartition(withResolvedDefault(next), name),
-      training_cluster_id: id
+      training_cluster_id: id,
+      ...controllerWarning(cluster)
     };
   }
 
@@ -1022,7 +1023,7 @@ export class TirTrainingClusterService {
       );
     }
     const context = await this.context(options, id);
-    const { config, nodes } = await this.partitionState(context, id);
+    const { cluster, config, nodes } = await this.partitionState(context, id);
     const index = assertSavedPartition(config, name, id);
     const before = config.partitions[index]!;
     const after = applyPartitionFlags(before, options);
@@ -1060,7 +1061,8 @@ export class TirTrainingClusterService {
     return {
       ...result,
       changed: true,
-      item: savedPartition(withResolvedDefault(next), before.name)
+      item: savedPartition(withResolvedDefault(next), before.name),
+      ...controllerWarning(cluster)
     };
   }
 
@@ -1089,7 +1091,7 @@ export class TirTrainingClusterService {
     const confirmed = await confirmUnlessForced(
       this.dependencies,
       options.force,
-      `Delete partition ${saved.name} of training cluster ${cluster.name} (${id})? Running jobs keep running; queued jobs that name it will not be scheduled.`
+      `Delete partition ${saved.name} of training cluster ${cluster.name} (${id})? Running jobs keep running; queued jobs that name it will not be scheduled.${controllerRestarts(cluster)}`
     );
     if (!confirmed) {
       return { ...result, cancelled: true };
@@ -2269,7 +2271,26 @@ function savedPartition(
 }
 
 function reloadEffect(cluster: TirTrainingClusterApiItem): string {
-  return `Slurm reloads slurm.conf; running jobs keep running and queued jobs use the new settings.${cluster.chart_version === CHART_RECREATES_CONTROLLER ? ' The controller restarts.' : ''}`;
+  return `Slurm reloads slurm.conf; running jobs keep running and queued jobs use the new settings.${controllerRestarts(cluster)}`;
+}
+
+function controllerRestarts(cluster: TirTrainingClusterApiItem): string {
+  return cluster.chart_version === CHART_RECREATES_CONTROLLER
+    ? ' The controller restarts.'
+    : '';
+}
+
+// Partition add and update do not ask, so the restart is a warning.
+function controllerWarning(cluster: TirTrainingClusterApiItem): {
+  warnings?: string[];
+} {
+  return cluster.chart_version === CHART_RECREATES_CONTROLLER
+    ? {
+        warnings: [
+          `The controller of training cluster ${cluster.id} restarts to apply this change.`
+        ]
+      }
+    : {};
 }
 
 function plural(values: unknown[]): string {

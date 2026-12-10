@@ -557,6 +557,7 @@ export interface TirTrainingClusterPartitionChangeResult {
   // The partition as saved, and whether it is the default.
   item: TirTrainingClusterSlurmPartition & { default: boolean };
   training_cluster_id: number;
+  warnings?: string[];
 }
 
 export interface TirTrainingClusterPartitionDeleteResult {

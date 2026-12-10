@@ -169,6 +169,9 @@ e2ectl tir training-cluster partition delete 501 --name debug --force
 - Up to 20 partitions. The platform's names (`all`, `default`, `slinky`, `cpu-workers`, `llm`,
   `asr`, `vision`, `tts`) are reserved. Rename a partition by deleting it and adding it again.
 - `delete` asks first: queued jobs that name the partition will not be scheduled.
+- Every partition change rewrites `slurm.conf` like `slurm-config update`. On some clusters it also
+  restarts the controller; `add` and `update` then print a warning, and `delete` says so when it
+  asks.
 
 ## Logs
 
@@ -292,7 +295,8 @@ Every command takes `--json`. `get` returns `item`; `list`, `plan list`, `image 
 - `partition list` returns `items` with `name`, `state`, `nodes`, `node_count`, `default_time`,
   `max_time`, `enabled`, `default`, `live` (Slurm shows it) and `platform` (managed for you).
   `partition add` and `update` return the partition as `item`, with `default`; `update` adds
-  `changed`. `partition delete` returns `name`, `cancelled` and `waited`.
+  `changed`. Both carry `warnings` when the change restarts the controller. `partition delete`
+  returns `name`, `cancelled` and `waited`.
 - `log list` returns `pod` (the pod shown, `null` when there is none), `pods` and `lines`.
 - `security-group list` returns `items` (`id`, `name`).
 - Attach and detach return the ids (`sfs_ids`, `pfs_ids`, `dataset_ids`, `ssh_key_ids`,
