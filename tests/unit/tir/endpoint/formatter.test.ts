@@ -64,6 +64,9 @@ describe('endpoint formatter', () => {
       '"model": "Qwen/Qwen3-8B"'
     );
     expect(render({ action: 'get', item: ITEM })).toContain(
+      'Environment (values hidden; `--json --show-env` shows them):\n  API_TOKEN=***'
+    );
+    expect(render({ action: 'get', item: ITEM })).toContain(
       'Sample request (replace <auth-token> with the auth token that `e2ectl tir token create` prints):'
     );
     expect(

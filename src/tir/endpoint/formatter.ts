@@ -163,7 +163,7 @@ function formatDetail(item: TirEndpointItem): string {
     );
   }
   if (item.env !== undefined && item.env.length > 0) {
-    lines.push('Environment:');
+    lines.push('Environment (values hidden; `--json --show-env` shows them):');
     for (const entry of item.env) {
       lines.push(`  ${entry.key}=***`);
     }
