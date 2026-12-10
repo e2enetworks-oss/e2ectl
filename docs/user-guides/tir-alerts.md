@@ -36,6 +36,8 @@ e2ectl tir alert create --name gpu-hot --resource-type container --metric gpu_te
 - Or a Slack group posts with a bot token: put the token (`xoxb-...`) in a file and pass
   `--type slack --slack-token-file <path> --channel-id <channel-id>`. `--slack-token-file -` reads
   the token from stdin. The token is never shown again.
+- `--group-id` is repeatable. `--duration` (default `5m`) takes a number followed by `s`, `m` or
+  `h`.
 
 ### Check A Slack Webhook Or Bot Token
 
@@ -47,9 +49,6 @@ e2ectl tir alert group test --slack-token-file ./slack-token --channel-id C01234
 `test` posts a sample alert to Slack, as the console's Test URL and Test Token buttons do. It
 saves nothing. It exits 0 when Slack takes the message, and 1 with `TIR_ALERT_SLACK_TEST_FAILED`
 and Slack's reason when Slack refuses it. Invite the bot to the channel before testing a token.
-
-- `--group-id` is repeatable. `--duration` (default `5m`) takes a number followed by `s`, `m` or
-  `h`.
 
 ### Metrics
 
