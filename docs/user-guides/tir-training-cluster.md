@@ -44,6 +44,8 @@ e2ectl tir training-cluster create --name llm-train-a --plan-id <plan-id> --node
 - `--wait` returns when every worker has joined (status `running`) and prints the SSH command.
   The default wait is 30 minutes; change it with `--wait-timeout 1h`.
 - `--lifecycle-script-file setup.sh` runs a script on the nodes as they start.
+- `--slurm-config-file slurm.json` sets extra `slurm.conf` lines and prolog and epilog scripts
+  (see [Slurm Configuration](#slurm-configuration)). Partitions are added once the cluster runs.
 
 Committed billing charges the full term up front and is not refunded, so `create` asks first
 (`--force` skips the question; scripts must pass it):
@@ -98,6 +100,112 @@ e2ectl tir training-cluster update 501 --billing-type committed --committed-plan
 - `update --image-version-id` restarts every node in turn.
 - Converting to committed charges the term now and asks first. The end-of-term choice is set only
   when converting; it cannot be changed on its own later.
+
+## Slurm Configuration
+
+The Slurm configuration is a JSON object: extra `slurm.conf` lines (`Key=Value`, one per line),
+four prolog and epilog scripts, the partitions and the default partition.
+
+```bash
+e2ectl tir training-cluster slurm-config get 501
+e2ectl tir training-cluster slurm-config update 501 --slurm-config-file slurm.json
+```
+
+A file such as:
+
+```json
+{
+  "extra_slurm_conf": "PrologFlags=Alloc\nMaxJobCount=20000",
+  "worker_prolog_script": "#!/bin/bash\nexport MY_VAR=1"
+}
+```
+
+- The fields are `extra_slurm_conf`, `worker_prolog_script`, `worker_epilog_script`,
+  `controller_prolog_script`, `controller_epilog_script`, `partitions` and `default_partition`.
+  Scripts must start with a shebang such as `#!/bin/bash`.
+- `update` works only while the cluster is Running and asks first (`--force` skips). Fields the
+  file leaves out keep their saved value; a `partitions` list replaces the saved one. Slurm reloads
+  `slurm.conf`: running jobs keep running and queued jobs use the new settings. If TIR cannot apply
+  it, the previous configuration is restored.
+- Settings the platform manages (cluster name, accounting, node wiring and others) are refused;
+  the error names the key.
+
+To start a new cluster with the same settings, save the configuration without its partitions and
+pass it to `create`:
+
+```bash
+e2ectl tir training-cluster slurm-config get 501 --json | jq '.item | del(.partitions, .default_partition)' > slurm.json
+e2ectl tir training-cluster create --name llm-train-c --plan-id <plan-id> --nodes 2 \
+  --image-version-id <image-version-id> --ssh-key-id 301 --sfs-id 77:/shared --slurm-config-file slurm.json
+```
+
+`get 501 --json` shows the rest of the settings to copy (plan, image, nodes, keys).
+
+## Partitions
+
+Partitions exist only while the cluster is Running. Each change rewrites `slurm.conf`; running
+jobs keep running.
+
+```bash
+e2ectl tir training-cluster partition list 501
+e2ectl tir training-cluster partition add 501 --name debug --node slinky-0 --max-time 01:00:00
+e2ectl tir training-cluster partition add 501 --name long --node ALL --default
+e2ectl tir training-cluster partition update 501 --name debug --node 'slinky-[0-1]' --state DRAIN
+e2ectl tir training-cluster partition delete 501 --name debug --force
+```
+
+- `list` shows Slurm's partitions, including the platform's own (`all` and the node set's), and
+  saved partitions Slurm does not show (disabled, or their nodes are gone).
+- `--node` takes Slurm node names, like `slinky-0`, or ranges as Slurm prints them,
+  `slinky-[0-3]` (quote it in the shell). Repeat it for more; `--node ALL` is every node. On `update` it replaces the list.
+- `--state` is `UP` (the default), `DOWN`, `DRAIN` or `INACTIVE`. `--max-time` defaults to
+  `UNLIMITED`; `--default-time` is the limit of a job that sets none.
+- `--default` makes the partition the default; `update --no-default` gives it back to the
+  platform's `all`. A disabled partition (`--disable`) stays saved but writes no line, and a default
+  that is disabled falls back to `all`. `update --enable` turns it back on.
+- Up to 20 partitions. The platform's names (`all`, `default`, `slinky`, `cpu-workers`, `llm`,
+  `asr`, `vision`, `tts`) are reserved. Rename a partition by deleting it and adding it again.
+- `delete` asks first: queued jobs that name the partition will not be scheduled.
+
+## Logs
+
+```bash
+e2ectl tir training-cluster log list 501
+e2ectl tir training-cluster log list 501 --pod worker-0
+```
+
+`log list` prints the log of the login pod or a worker pod, the first one unless `--pod` names
+one, and lists the pods to pick from. Logs are available once health checks run on the workers.
+
+## Security Groups And Reserved IPs
+
+These work only while the cluster is Running.
+
+```bash
+e2ectl tir training-cluster security-group list 501
+e2ectl tir training-cluster security-group attach 501 --security-group-id 42
+e2ectl tir training-cluster security-group detach 501 --security-group-id 42 --force
+e2ectl tir training-cluster reserved-ip attach 501 --reserved-ip-id 61
+e2ectl tir training-cluster reserved-ip detach 501 --reserved-ip-id 61 --force
+```
+
+- A security group's inbound rules are the cluster's open ports. Attach up to five in one call;
+  groups already attached are skipped with a warning. At least one group must stay, and `detach`
+  asks first.
+- `reserved-ip attach` takes an available IP from `e2ectl tir reserved-ip list`; SSH works on that
+  address too (`get` lists it). `detach` asks first; the IP stays reserved and billed. The cluster
+  must keep one public IP.
+- To keep the cluster's current address, reserve it with
+  `e2ectl tir reserved-ip reserve --training-cluster-id 501`.
+
+## Reconfigure
+
+```bash
+e2ectl tir training-cluster reconfigure 501 --force
+```
+
+`reconfigure` applies the cluster's saved settings to it again, as Reconfigure Cluster does in the
+TIR console. It is offered from Creating until Running and asks first.
 
 ## Restart And Reboot
 
@@ -173,43 +281,55 @@ Every command takes `--json`. `get` returns `item`; `list`, `plan list`, `image 
   `terminating`, `terminated`.
 - `create` returns `items`, `waited`, `cancelled`, `billing` and the `security_group_id` it sent,
   with `warnings` when the group was the default.
-- `terminate`, `resize`, `restart` and `update` return `changed`, `waited`, `cancelled` and the
-  cluster as `item` (`null` for `restart`). `changed: false` means nothing needed doing.
-- Attach and detach return the ids (`sfs_ids`, `pfs_ids`, `dataset_ids`, `ssh_key_ids`) and
-  `done_ids`. If a detach of several SFS or PFS fails part way, the error carries `done_ids` with
-  the ones already detached.
+- `terminate`, `resize`, `restart`, `reconfigure` and `update` return `changed`, `waited`,
+  `cancelled` and the cluster as `item` (`null` for `restart` and `reconfigure`). `changed: false`
+  means nothing needed doing.
+- `slurm-config get` returns the configuration as `item`; `slurm-config update` returns `item`
+  (the configuration after the change), `changed` and `cancelled`.
+- `partition list` returns `items` with `name`, `state`, `nodes`, `node_count`, `default_time`,
+  `max_time`, `enabled`, `default`, `live` (Slurm shows it) and `platform` (managed for you).
+  `partition add` and `update` return the partition as `item`, with `default`; `update` adds
+  `changed`. `partition delete` returns `name`, `cancelled` and `waited`.
+- `log list` returns `pod` (the pod shown, `null` when there is none), `pods` and `lines`.
+- `security-group list` returns `items` (`id`, `name`).
+- Attach and detach return the ids (`sfs_ids`, `pfs_ids`, `dataset_ids`, `ssh_key_ids`,
+  `security_group_ids`, `reserved_ip_ids`) and `done_ids`. If a detach of several SFS or PFS fails part way, the error carries `done_ids` with
+  the ones already detached; a failed security-group attach carries the ones that landed.
 - If a command fails after its change went through (for example the `--wait` ran out), it exits
   1 and the error carries `done_ids` with the cluster id.
 
 ## Errors And What To Do
 
-| Code                                         | Meaning and next step                                                                                        |
-| -------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
-| `TIR_NOT_RUNNING`                            | The cluster is not Running (or is committed, private or has no workers). Check `get`.                        |
-| `TIR_NOT_FOUND`                              | No such cluster, node or mount here. Run `list`, `node list` or the storage `list`.                          |
-| `TIR_WAIT_TIMEOUT`                           | `--wait` ran out. The cluster still exists; check `get`, or delete it.                                       |
-| `TIR_NO_CAPACITY`                            | Not enough free nodes. Ask for fewer, another plan, or try later.                                            |
-| `TIR_INSUFFICIENT_CREDIT`                    | Add credits in the TIR console, then retry.                                                                  |
-| `TIR_WRITE_UNCERTAIN`                        | The change may be partly applied. Check `get` and `node list` before you retry.                              |
-| `TIR_TRAINING_CLUSTER_NAME_TAKEN`            | The name is used in this project. Delete that cluster or choose another name.                                |
-| `TIR_TRAINING_CLUSTER_CREATE_FAILED`         | Nodes could not be reserved. Delete the failed record, or use another name.                                  |
-| `TIR_TRAINING_CLUSTER_FAILED`                | The cluster failed to start. Nothing is billed; delete it and try again.                                     |
-| `TIR_TRAINING_CLUSTER_PLAN_UNAVAILABLE`      | The plan is not offered here. Run `plan list`.                                                               |
-| `TIR_TRAINING_CLUSTER_IMAGE_UNAVAILABLE`     | The image version is not offered. Run `image list`.                                                          |
-| `TIR_TRAINING_CLUSTER_STORAGE_UNUSABLE`      | The storage must be ready and in this project and location.                                                  |
-| `TIR_TRAINING_CLUSTER_LOGIN_HOME_VOLUME`     | The volume holds login home directories. Turn off Login User Management first.                               |
-| `TIR_TRAINING_CLUSTER_NODE_NOT_REBOOTABLE`   | The node has no GPU errors, or is already rebooting.                                                         |
-| `TIR_TRAINING_CLUSTER_SCHEDULER_UNAVAILABLE` | Slurm did not answer. Check the cluster is Running, then retry.                                              |
-| `TIR_TRAINING_CLUSTER_RETIRED_VERSION`       | The cluster's Slurm version no longer accepts changes. Terminate it and create anew.                         |
-| `TIR_TRAINING_CLUSTER_BUSY`                  | Another network change is in progress. Retry in a minute.                                                    |
-| `TIR_TRAINING_CLUSTER_UNAVAILABLE`           | Training clusters cannot be created or changed here right now. Try later or contact support.                 |
-| `TIR_FREE_LIMIT`                             | Free-credit accounts have a limit of running containers and endpoints. Stop one, or verify a payment method. |
-| `TIR_FORBIDDEN`                              | Your role cannot do this, or the location is not enabled. Ask a project admin.                               |
-| `CONFIRMATION_REQUIRED`                      | The command asks first. Add `--force` in scripts and with `--json`.                                          |
-| `USAGE`                                      | A flag is missing or wrong; the message names it. Nothing was sent.                                          |
-| `MOUNT_PATH_REQUIRED`                        | A storage flag has no path. Pass `<id>:/path`.                                                               |
-| `INVALID_MOUNT_PATH`                         | The path is not absolute or has an empty segment. Use `/mnt/data`.                                           |
-| `DUPLICATE_MOUNT_PATH`                       | Two mounts use the same path. Give each its own.                                                             |
+| Code                                         | Meaning and next step                                                                                                   |
+| -------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| `TIR_NOT_RUNNING`                            | The cluster is not Running (or is committed, private or has no workers). Check `get`.                                   |
+| `TIR_NOT_FOUND`                              | No such cluster, node, mount, partition, security group or reserved IP here. Run the matching `list`.                   |
+| `TIR_WAIT_TIMEOUT`                           | `--wait` ran out. The cluster still exists; check `get`, or delete it.                                                  |
+| `TIR_NO_CAPACITY`                            | Not enough free nodes. Ask for fewer, another plan, or try later.                                                       |
+| `TIR_INSUFFICIENT_CREDIT`                    | Add credits in the TIR console, then retry.                                                                             |
+| `TIR_WRITE_UNCERTAIN`                        | The change may be partly applied. Check `get` and `node list` (`slurm-config get` for a Slurm change) before you retry. |
+| `TIR_TRAINING_CLUSTER_NAME_TAKEN`            | The name is used in this project. Delete that cluster or choose another name.                                           |
+| `TIR_TRAINING_CLUSTER_CREATE_FAILED`         | Nodes could not be reserved. Delete the failed record, or use another name.                                             |
+| `TIR_TRAINING_CLUSTER_FAILED`                | The cluster failed to start. Nothing is billed; delete it and try again.                                                |
+| `TIR_TRAINING_CLUSTER_PLAN_UNAVAILABLE`      | The plan is not offered here. Run `plan list`.                                                                          |
+| `TIR_TRAINING_CLUSTER_IMAGE_UNAVAILABLE`     | The image version is not offered. Run `image list`.                                                                     |
+| `TIR_TRAINING_CLUSTER_STORAGE_UNUSABLE`      | The storage must be ready and in this project and location.                                                             |
+| `TIR_TRAINING_CLUSTER_LOGIN_HOME_VOLUME`     | The volume holds login home directories. Turn off Login User Management first.                                          |
+| `TIR_TRAINING_CLUSTER_NODE_NOT_REBOOTABLE`   | The node has no GPU errors, or is already rebooting.                                                                    |
+| `TIR_TRAINING_CLUSTER_SCHEDULER_UNAVAILABLE` | Slurm did not answer. Check the cluster is Running, then retry.                                                         |
+| `TIR_TRAINING_CLUSTER_RETIRED_VERSION`       | The cluster's Slurm version no longer accepts changes. Terminate it and create anew.                                    |
+| `TIR_TRAINING_CLUSTER_SLURM_CONFIG_FAILED`   | The cluster could not apply the Slurm configuration; the previous one was restored. Check the settings.                 |
+| `TIR_TRAINING_CLUSTER_LAST_IP`               | The cluster must keep one public IP. Attach another reserved IP first.                                                  |
+| `TIR_TRAINING_CLUSTER_LOGS_UNAVAILABLE`      | TIR could not read the logs. Retry in a minute.                                                                         |
+| `TIR_TRAINING_CLUSTER_BUSY`                  | Another network change is in progress. Retry in a minute.                                                               |
+| `TIR_TRAINING_CLUSTER_UNAVAILABLE`           | Training clusters cannot be created or changed here right now. Try later or contact support.                            |
+| `TIR_FREE_LIMIT`                             | Free-credit accounts have a limit of running containers and endpoints. Stop one, or verify a payment method.            |
+| `TIR_FORBIDDEN`                              | Your role cannot do this, or the location is not enabled. Ask a project admin.                                          |
+| `CONFIRMATION_REQUIRED`                      | The command asks first. Add `--force` in scripts and with `--json`.                                                     |
+| `USAGE`                                      | A flag is missing or wrong; the message names it. Nothing was sent.                                                     |
+| `MOUNT_PATH_REQUIRED`                        | A storage flag has no path. Pass `<id>:/path`.                                                                          |
+| `INVALID_MOUNT_PATH`                         | The path is not absolute or has an empty segment. Use `/mnt/data`.                                                      |
+| `DUPLICATE_MOUNT_PATH`                       | Two mounts use the same path. Give each its own.                                                                        |
 
 ## Related Guides
 
