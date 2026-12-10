@@ -142,6 +142,8 @@ function toTirTokenItem(row: TirTokenApiItem): TirTokenItem {
   };
 }
 
+const SETUP_FAILED = /error in account creation in kubernetes/i;
+
 function mapCreateError(error: unknown): unknown {
   if (!isAppError(error)) {
     return error;
@@ -159,14 +161,16 @@ function mapCreateError(error: unknown): unknown {
     });
   }
 
-  // The API removed the new key again, but check before retrying.
-  if (
-    error.httpStatus === 400 &&
-    /error in account creation in kubernetes/i.test(apiText)
-  ) {
+  // E2E made the key, could not give it access to the project's endpoints,
+  // and removed it again before answering, so nothing was created. The
+  // API's text names an internal step; it is replaced, details included.
+  if (error.httpStatus === 400 && SETUP_FAILED.test(apiText)) {
     return rebuildError(error, {
-      code: 'TIR_WRITE_UNCERTAIN',
-      suggestion: `Check \`${formatTirCommand('token list')}\`, then try again later.`
+      code: 'TIR_TOKEN_SETUP_FAILED',
+      details: error.details.filter((line) => !SETUP_FAILED.test(line)),
+      message:
+        'E2E could not set up API access for this project, so no token was created.',
+      suggestion: `Nothing was saved; \`${formatTirCommand('token list')}\` will not show it. Try again later with a new name, and contact E2E support if it keeps failing.`
     });
   }
 

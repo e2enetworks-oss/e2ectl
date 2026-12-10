@@ -75,7 +75,7 @@ describe('TirTokenService', () => {
     });
   });
 
-  it('maps a create name clash and an uncertain create', async () => {
+  it('maps a create name clash and a failed API access setup', async () => {
     const clash = await createService(
       client({
         createToken: vi.fn(() =>
@@ -93,22 +93,44 @@ describe('TirTokenService', () => {
       code: 'TIR_TOKEN_NAME_TAKEN'
     });
 
-    const uncertain = await createService(
+    // E2E removes the new key before answering: a definite failure, and the
+    // API's internal wording reaches neither the message nor the details.
+    const setup = await createService(
       client({
         createToken: vi.fn(() =>
           Promise.reject(
-            new AppError('failed', {
-              apiErrors: 'error in account creation in kubernetes',
-              code: 'X',
-              httpStatus: 400
-            })
+            new AppError(
+              'TIR API request failed: Error in Account Creation in Kubernetes',
+              {
+                apiErrors: 'Error in Account Creation in Kubernetes',
+                code: 'API_REQUEST_FAILED',
+                details: [
+                  'HTTP status: 400 ',
+                  'Path: /auth-token/',
+                  'API code: 400',
+                  'Errors: "Error in Account Creation in Kubernetes"'
+                ],
+                exitCode: 1,
+                httpStatus: 400
+              }
+            )
           )
         )
       })
     );
-    await expect(uncertain.create({ name: 'main' })).rejects.toMatchObject({
-      code: 'TIR_WRITE_UNCERTAIN'
+    const failure = await setup.create({ name: 'main' }).catch((e) => e);
+    expect(failure).toMatchObject({
+      code: 'TIR_TOKEN_SETUP_FAILED',
+      details: ['HTTP status: 400 ', 'Path: /auth-token/', 'API code: 400'],
+      exitCode: 1,
+      message:
+        'E2E could not set up API access for this project, so no token was created.',
+      suggestion:
+        'Nothing was saved; `e2ectl tir token list` will not show it. Try again later with a new name, and contact E2E support if it keeps failing.'
     });
+    expect(
+      `${failure.message} ${failure.details.join(' ')} ${failure.suggestion}`
+    ).not.toMatch(/kubernetes|account creation/i);
 
     const plain = new Error('boom');
     const quiet = await createService(
