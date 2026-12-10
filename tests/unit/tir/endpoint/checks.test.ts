@@ -61,7 +61,7 @@ describe('endpoint checks', () => {
           is_internal: false,
           name: 'vllm',
           versions: [
-            { id: 1, is_active: true, is_internal: false },
+            { id: 1, is_active: true, is_internal: false, version: 'v0.11.0' },
             { id: 2, is_active: false },
             { id: 3, is_internal: true }
           ]
@@ -70,8 +70,11 @@ describe('endpoint checks', () => {
       ]).map((framework) => ({
         creatable: framework.creatable,
         name: framework.name,
-        versions: framework.versions.map((version) => version.id)
+        versions: framework.versions.map((version) => [
+          version.id,
+          version.version
+        ])
       }))
-    ).toEqual([{ creatable: true, name: 'vllm', versions: [1] }]);
+    ).toEqual([{ creatable: true, name: 'vllm', versions: [[1, 'v0.11.0']] }]);
   });
 });

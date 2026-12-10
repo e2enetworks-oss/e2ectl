@@ -373,7 +373,13 @@ function formatFrameworks(
       item.name,
       item.display_name ?? '',
       item.creatable ? 'yes' : 'no',
-      item.versions.map((version) => String(version.id)).join(', ')
+      item.versions
+        .map((version) =>
+          version.version === null
+            ? String(version.id)
+            : `${version.id} (${version.version})`
+        )
+        .join(', ')
     ]);
   }
   return table.toString();

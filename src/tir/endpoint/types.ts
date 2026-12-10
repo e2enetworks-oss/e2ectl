@@ -17,7 +17,6 @@ export interface TirEndpointAutoScaleMetric {
 export interface TirEndpointFrameworkVersionApi {
   cpu_image_url?: TirEndpointImageUrls | null;
   default_commands?: { default?: string | null } | null;
-  display_name?: string | null;
   engine_args?: Record<string, unknown> | null;
   auto_scale_metrics?: TirEndpointAutoScaleMetric[] | null;
   gpu_image_url?: TirEndpointImageUrls | null;
@@ -25,7 +24,7 @@ export interface TirEndpointFrameworkVersionApi {
   is_active?: boolean | null;
   is_internal?: boolean | null;
   is_managed_args?: boolean | null;
-  name?: string | null;
+  version?: string | null;
 }
 
 export interface TirEndpointFrameworkApi {
@@ -186,12 +185,12 @@ export interface TirEndpointItem {
 export interface TirEndpointFrameworkVersion {
   cpu_image_url?: TirEndpointImageUrls | null;
   default_commands: { default: string } | null;
-  display_name: string | null;
   engine_args: Record<string, unknown>;
   gpu_image_url?: TirEndpointImageUrls | null;
   id: number;
   is_managed_args: boolean;
-  name: string | null;
+  // The release the version runs, such as v0.11.0.
+  version: string | null;
   auto_scale_metrics: string[];
 }
 

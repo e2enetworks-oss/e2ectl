@@ -366,17 +366,16 @@ describe('endpoint formatter', () => {
               {
                 auto_scale_metrics: [],
                 default_commands: null,
-                display_name: null,
                 engine_args: {},
                 id: 88,
                 is_managed_args: false,
-                name: null
+                version: 'v0.11.0'
               }
             ]
           }
         ]
       })
-    ).toContain('vLLM');
+    ).toContain('88 (v0.11.0)');
     expect(render({ action: 'plan-list', items: [] })).toContain(
       'No TIR plans'
     );

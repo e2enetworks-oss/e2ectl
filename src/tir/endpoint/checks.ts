@@ -126,12 +126,11 @@ function toVisibleVersion(
       version.default_commands.default === null
         ? null
         : { default: version.default_commands.default },
-    display_name: version.display_name ?? null,
     engine_args: version.engine_args ?? {},
     gpu_image_url: version.gpu_image_url ?? null,
     id: version.id,
     is_managed_args: version.is_managed_args === true,
-    name: version.name ?? null
+    version: version.version ?? null
   };
 }
 

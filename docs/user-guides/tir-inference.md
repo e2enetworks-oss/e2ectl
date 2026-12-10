@@ -61,7 +61,8 @@ e2ectl tir endpoint create --name qwen-chat --framework vllm \
   --plan-id <plan-id> --min-workers 1 --max-workers 1 --wait
 ```
 
-Take `<framework-version-id>` from `tir endpoint framework list` and `<plan-id>`
+Take `<framework-version-id>` from `tir endpoint framework list`, which shows each
+version id with the release it runs, such as `79 (v0.11.0)`, and `<plan-id>`
 from `tir endpoint plan list`; both differ per project and location. Pick a GPU
 plan that shows `Available: yes`.
 
