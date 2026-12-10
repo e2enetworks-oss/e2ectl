@@ -744,6 +744,9 @@ describe('tir training-cluster security-group', () => {
       ],
       training_cluster_id: 501
     });
+    expect(
+      (await runCli([...TC, 'security-group', 'list', '501'], mocks)).stdout
+    ).toContain('jupyter');
     mocks.listSecurityGroups.mockResolvedValue([]);
     expect(
       (await runCli([...TC, 'security-group', 'list', '501'], mocks)).stdout
