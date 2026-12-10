@@ -426,14 +426,15 @@ function toPlan(
   };
 }
 
-// Paid GPU plans in the groups the console shows.
+// Paid GPU plans in the groups the console shows. The group is the series:
+// an IndiaAI plan's own series is the standard one (GPU).
 function privateClusterPlans(groups: TirPlanApiGroups): TirPlanApiItem[] {
   return PLAN_GROUPS.flatMap((group) => {
     const plans = groups[group];
     return Array.isArray(plans)
       ? plans
           .filter((plan) => plan.is_free !== true)
-          .map((plan) => ({ ...plan, series: plan.series ?? group }))
+          .map((plan) => ({ ...plan, series: group }))
       : [];
   });
 }

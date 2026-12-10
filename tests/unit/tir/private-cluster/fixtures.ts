@@ -112,7 +112,8 @@ export const INDIAAI_H100 = {
       unit_price: 90000
     }
   ],
-  series: 'INDIAAI',
+  // An IndiaAI plan keeps its plan's real series; only its group says INDIAAI.
+  series: 'GPU',
   sku_id: 91,
   variant: 'indiaai'
 };
