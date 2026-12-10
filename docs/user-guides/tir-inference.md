@@ -223,11 +223,12 @@ small CPU worker that bills only while a queue is non-empty.
   endpoint first.
 - `inference not found` on a detail read means the id, project or location is wrong;
   check it with `e2ectl tir endpoint list`.
-- To call a deployed endpoint, create an API token with `e2ectl tir token create`; the
-  key is shown once.
+- To call a deployed endpoint, create an API token with `e2ectl tir token create`. The
+  value to send is its auth token (`Auth token:` in the output, `auth_token` in
+  `--json`), shown only once, as `Authorization: Bearer <auth-token>`.
 - `endpoint get` on a ready `vllm` or `sglang` endpoint prints a sample request: the
-  endpoint URL plus `/v1/chat/completions`, the token as a Bearer header, and the
-  model name the endpoint serves (`served_model` in `--json`): the Hugging Face id,
-  `/mnt/models` for a model repository, or `peft-model` for a PEFT adapter. `--json`
-  carries the same command as `sample_request`, with `$E2E_AUTH_TOKEN` in place of the
-  token.
+  endpoint URL plus `/v1/chat/completions`, an `Authorization: Bearer <auth-token>`
+  header, and the model name the endpoint serves (`served_model` in `--json`): the
+  Hugging Face id, `/mnt/models` for a model repository, or `peft-model` for a PEFT
+  adapter. Replace `<auth-token>` with the auth token before you run it. `--json`
+  carries the same command as `sample_request`.

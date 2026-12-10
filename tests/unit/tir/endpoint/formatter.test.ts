@@ -63,6 +63,9 @@ describe('endpoint formatter', () => {
     expect(render({ action: 'get', item: ITEM })).toContain(
       '"model": "Qwen/Qwen3-8B"'
     );
+    expect(render({ action: 'get', item: ITEM })).toContain(
+      'Sample request (replace <auth-token> with the auth token that `e2ectl tir token create` prints):'
+    );
     expect(
       render({ action: 'get', item: { ...ITEM, sample_request: null } })
     ).not.toContain('Sample request');

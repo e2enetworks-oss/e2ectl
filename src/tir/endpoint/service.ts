@@ -1689,7 +1689,7 @@ export class TirEndpointService {
 }
 
 function sampleRequest(url: string, model: string): string {
-  return `curl ${url}/v1/chat/completions -H "Authorization: Bearer $E2E_AUTH_TOKEN" -H 'Content-Type: application/json' -d '{"model": "${model}", "messages": [{"role": "user", "content": "Hello"}]}'`;
+  return `curl ${url}/v1/chat/completions -H "Authorization: Bearer <auth-token>" -H 'Content-Type: application/json' -d '{"model": "${model}", "messages": [{"role": "user", "content": "Hello"}]}'`;
 }
 
 // The name vLLM and SGLang serve the model under, as the console's sample

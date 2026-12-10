@@ -259,7 +259,7 @@ describe('endpoint service flows', () => {
       expect(item.sample_request).toBe(
         expected === null
           ? null
-          : `curl https://infer.e2enetworks.net/project/p-2/endpoint/is-5512/v1/chat/completions -H "Authorization: Bearer $E2E_AUTH_TOKEN" -H 'Content-Type: application/json' -d '{"model": "${expected}", "messages": [{"role": "user", "content": "Hello"}]}'`
+          : `curl https://infer.e2enetworks.net/project/p-2/endpoint/is-5512/v1/chat/completions -H "Authorization: Bearer <auth-token>" -H 'Content-Type: application/json' -d '{"model": "${expected}", "messages": [{"role": "user", "content": "Hello"}]}'`
       );
     }
   );
