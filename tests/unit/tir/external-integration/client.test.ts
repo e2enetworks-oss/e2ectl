@@ -32,6 +32,9 @@ describe('integration API client', () => {
     expect(get.mock.calls[0]?.[1]).toMatchObject({
       query: expect.objectContaining({ integration_type: 'hugging_face' })
     });
+    expect(get.mock.calls[1]?.[1]).toMatchObject({
+      query: expect.objectContaining({ page_no: '2', per_page: '100' })
+    });
   });
 
   it('stops at a short page', async () => {
