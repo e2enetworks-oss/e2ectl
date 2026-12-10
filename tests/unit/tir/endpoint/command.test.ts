@@ -87,7 +87,7 @@ function baseClient(
     listAsyncStatus: () => Promise.resolve({ rows: [], total: 0 }),
     listEndpoints: () => Promise.resolve([RAW]),
     listFrameworks: () => Promise.resolve([]),
-    listReplicas: () => Promise.resolve([]),
+    listReplicas: () => Promise.resolve([{ name: 'w', phase: 'Running' }]),
     listSecurityGroups: () => Promise.resolve([]),
     updateEndpoint: () => Promise.resolve({}),
     ...overrides

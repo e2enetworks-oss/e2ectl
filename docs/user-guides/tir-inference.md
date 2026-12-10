@@ -125,7 +125,8 @@ e2ectl tir endpoint metric list 5512 --section overview --interval 1h
 e2ectl tir endpoint metric get 5512 --section overview --metric requests_per_sec --interval 1h
 ```
 
-`log list` prints each container's lines under its name; `--json` returns them as
+`replica get` shows a worker's status, the reason it gives (such as a restart
+back-off) and its recent events. `log list` prints each container's lines under its name; `--json` returns them as
 `containers[]`, each with `container_name` and `lines`. Take the pod name from
 `replica list`. The monitoring window is capped at one week by the platform.
 

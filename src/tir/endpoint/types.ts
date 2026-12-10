@@ -211,10 +211,23 @@ export interface TirEndpointSecurityGroup {
 }
 
 export interface TirEndpointReplica {
-  events?: unknown[];
   name: string;
   node: string | null;
   status: string | null;
+}
+
+export interface TirEndpointReplicaEvent {
+  age: string | null;
+  message: string | null;
+  reason: string | null;
+  type: string | null;
+}
+
+// replica get: the worker's row from the list, its status message and the
+// events the detail read returns.
+export interface TirEndpointReplicaDetail extends TirEndpointReplica {
+  events: TirEndpointReplicaEvent[];
+  message: string | null;
 }
 
 export interface TirEndpointAlertAttachment {
@@ -343,7 +356,7 @@ export interface TirEndpointReplicaListCommandResult {
 export interface TirEndpointReplicaGetCommandResult {
   action: 'replica-get';
   endpoint_id: number;
-  item: TirEndpointReplica;
+  item: TirEndpointReplicaDetail;
 }
 
 export interface TirEndpointAttachCommandResult {

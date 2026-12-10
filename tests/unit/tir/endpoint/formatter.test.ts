@@ -185,16 +185,44 @@ describe('endpoint formatter', () => {
       render({
         action: 'replica-get',
         endpoint_id: 1,
-        item: { events: [{ a: 1 }], name: 'w', node: null, status: 'ready' }
+        item: {
+          events: [
+            {
+              age: '2m',
+              message: 'Back-off restarting failed container',
+              reason: 'BackOff',
+              type: 'Warning'
+            }
+          ],
+          message: 'back-off 40s restarting failed container',
+          name: 'is-1-0',
+          node: null,
+          status: 'crashloopbackoff'
+        }
       })
-    ).toContain('Events');
+    ).toBe(
+      [
+        'Worker: is-1-0',
+        'Status: crashloopbackoff',
+        'Message: back-off 40s restarting failed container',
+        'Events:',
+        '  Warning BackOff (2m): Back-off restarting failed container',
+        ''
+      ].join('\n')
+    );
     expect(
       render({
         action: 'replica-get',
         endpoint_id: 1,
-        item: { name: 'w', node: null, status: null }
+        item: {
+          events: [],
+          message: null,
+          name: 'w',
+          node: 'node-a',
+          status: null
+        }
       })
-    ).toContain('Worker');
+    ).toBe('Worker: w\nStatus: unknown\nNode: node-a\nEvents: none\n');
   });
 
   it('renders links and async results', () => {

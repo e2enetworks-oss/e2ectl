@@ -77,12 +77,18 @@ function client(overrides: Partial<TirEndpointClient> = {}): TirEndpointClient {
     getLogs: () =>
       Promise.resolve([{ container_name: 'main-container', lines: ['line'] }]),
     getMonitoring: () => Promise.resolve({}),
+    // The detail read returns only the worker's events.
     getReplica: () =>
       Promise.resolve({
-        name: 'w',
-        node_name: 'node-a',
-        phase: 'Running',
-        status: { message: '', phase: 'Ready', state: 'running' }
+        pod_events: [
+          {
+            age: '2m',
+            message: 'Back-off restarting failed container',
+            reason: 'BackOff',
+            type: 'Warning'
+          },
+          'not an event'
+        ]
       }),
     listAccessLogFiles: () => Promise.resolve(['f']),
     listAlertAttachments: () => Promise.resolve([{ alert_id: 42, id: 7 }]),
@@ -110,7 +116,16 @@ function client(overrides: Partial<TirEndpointClient> = {}): TirEndpointClient {
           phase: 'Running',
           status: { message: '', phase: 'Ready', state: 'running' }
         },
-        { name: 'x', phase: 'Pending' }
+        {
+          name: 'x',
+          node_name: 'node-a',
+          phase: 'Pending',
+          status: {
+            message: 'back-off restarting failed container',
+            phase: 'crashloopbackoff',
+            state: 'waiting'
+          }
+        }
       ]),
     listSecurityGroups: () => Promise.resolve([{ id: 3, name: 'g' }]),
     updateEndpoint: () => Promise.resolve({}),
@@ -332,11 +347,28 @@ describe('endpoint service flows', () => {
     ).toEqual(['line']);
     expect((await service.replicaList('5512', {})).items).toEqual([
       { name: 'w', node: null, status: 'ready' },
-      { name: 'x', node: null, status: 'pending' }
+      { name: 'x', node: 'node-a', status: 'crashloopbackoff' }
     ]);
-    expect((await service.replicaGet('5512', 'w', {})).item).toMatchObject({
+    // The status and message come from the list row, the events from the
+    // detail read.
+    expect((await service.replicaGet('5512', 'x', {})).item).toEqual({
+      events: [
+        {
+          age: '2m',
+          message: 'Back-off restarting failed container',
+          reason: 'BackOff',
+          type: 'Warning'
+        }
+      ],
+      message: 'back-off restarting failed container',
+      name: 'x',
       node: 'node-a',
-      status: 'ready'
+      status: 'crashloopbackoff'
+    });
+    expect((await service.replicaGet('5512', 'w', {})).item.message).toBeNull();
+    await expect(service.replicaGet('5512', 'gone', {})).rejects.toMatchObject({
+      code: 'TIR_NOT_FOUND',
+      message: 'Model endpoint 5512 has no worker gone.'
     });
   });
 

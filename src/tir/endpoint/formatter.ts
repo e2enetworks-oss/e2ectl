@@ -1,7 +1,11 @@
 import { stableStringify, type JsonValue } from '../../core/json.js';
 import { buildTable } from '../../core/table.js';
 import { renderTirPlanTable } from '../plan/index.js';
-import type { TirEndpointCommandResult, TirEndpointItem } from './types.js';
+import type {
+  TirEndpointCommandResult,
+  TirEndpointItem,
+  TirEndpointReplicaDetail
+} from './types.js';
 
 // eslint-disable-next-line eslint/complexity
 export function renderTirEndpointResult(
@@ -231,22 +235,25 @@ function formatReplicaTable(
   return table.toString();
 }
 
-function formatReplica(item: {
-  events?: unknown[];
-  name: string;
-  node: string | null;
-  status: string | null;
-}): string {
-  const lines = [
-    `Worker: ${item.name}`,
-    `Status: ${item.status ?? ''}`,
-    `Node: ${item.node ?? ''}`
-  ];
-  if (item.events !== undefined && item.events.length > 0) {
-    lines.push(
-      'Events:',
-      ...item.events.map((event) => `  ${JSON.stringify(event)}`)
-    );
+function formatReplica(item: TirEndpointReplicaDetail): string {
+  const lines = [`Worker: ${item.name}`, `Status: ${item.status ?? 'unknown'}`];
+  // E2E names the node only on a private cluster.
+  if (item.node !== null) {
+    lines.push(`Node: ${item.node}`);
+  }
+  if (item.message !== null) {
+    lines.push(`Message: ${item.message}`);
+  }
+  if (item.events.length === 0) {
+    lines.push('Events: none');
+  } else {
+    lines.push('Events:');
+    for (const event of item.events) {
+      const kind = [event.type, event.reason].filter(Boolean).join(' ');
+      lines.push(
+        `  ${kind} (${event.age ?? '?'}): ${event.message ?? ''}`.trimEnd()
+      );
+    }
   }
   return `${lines.join('\n')}\n`;
 }

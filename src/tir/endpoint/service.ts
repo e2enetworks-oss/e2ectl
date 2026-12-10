@@ -93,6 +93,8 @@ import type {
   TirEndpointPlan,
   TirEndpointPlanListCommandResult,
   TirEndpointPlanListOptions,
+  TirEndpointReplica,
+  TirEndpointReplicaEvent,
   TirEndpointReplicaGetCommandResult,
   TirEndpointReplicaListCommandResult,
   TirEndpointReplicaRestartCommandResult,
@@ -928,10 +930,32 @@ export class TirEndpointService {
     const id = assertEndpointId(endpointId);
     const pod = normalizeRequiredString(podName, 'Pod name', '<podName>');
     const read = await this.preRead(id, options);
+    // The detail read returns only the worker's events; its status and
+    // message come from the worker list, as the console shows them.
+    const [rows, detail] = await Promise.all([
+      read.client.listReplicas(id),
+      read.client.getReplica(id, pod)
+    ]);
+    const row = rows.find((candidate) => toReplica(candidate).name === pod);
+    if (row === undefined) {
+      throw new CliError(`Model endpoint ${id} has no worker ${pod}.`, {
+        code: 'TIR_NOT_FOUND',
+        exitCode: EXIT_CODES.general,
+        suggestion: `Run \`${formatTirCommand(`endpoint replica list ${id}`)}\` for its workers.`
+      });
+    }
+    const status = row.status;
     return {
       action: 'replica-get',
       endpoint_id: id,
-      item: toReplica(await read.client.getReplica(id, pod))
+      item: {
+        ...toReplica(row),
+        events: toReplicaEvents(detail.pod_events),
+        message:
+          typeof status === 'object' && status !== null
+            ? stringField((status as Record<string, unknown>).message) || null
+            : null
+      }
     };
   }
 
@@ -1816,14 +1840,25 @@ function toAlertAttachment(
   };
 }
 
-function toReplica(row: Record<string, unknown>): {
-  events?: unknown[];
-  name: string;
-  node: string | null;
-  status: string | null;
-} {
+function toReplicaEvents(value: unknown): TirEndpointReplicaEvent[] {
+  if (!Array.isArray(value)) {
+    return [];
+  }
+  return value
+    .filter(
+      (event): event is Record<string, unknown> =>
+        typeof event === 'object' && event !== null
+    )
+    .map((event) => ({
+      age: stringField(event.age) || null,
+      message: stringField(event.message) || null,
+      reason: stringField(event.reason) || null,
+      type: stringField(event.type) || null
+    }));
+}
+
+function toReplica(row: Record<string, unknown>): TirEndpointReplica {
   return {
-    ...(Array.isArray(row.events) ? { events: row.events } : {}),
     name: stringField(row.name) || stringField(row.pod_name),
     node: stringField(row.node_name) || null,
     status: replicaPhase(row)
