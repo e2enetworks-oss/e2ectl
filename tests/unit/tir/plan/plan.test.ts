@@ -1,4 +1,6 @@
 import {
+  flattenPlanGroups,
+  renderTirPlanTable,
   toTirPlanItem,
   type TirPlanApiItem
 } from '../../../../src/tir/plan/index.js';
@@ -89,5 +91,19 @@ describe('toTirPlanItem lb_capacity', () => {
         vcpu: null
       }
     );
+  });
+});
+
+describe('renderTirPlanTable series', () => {
+  it('names IndiaAI plans as the console tab does, leaving JSON as sent', () => {
+    const items = flattenPlanGroups({
+      GPU: [{ name: '1xH100', series: 'GPU', variant: 'e2e' }],
+      INDIAAI: [{ name: 'IndiaAI-H100', series: 'GPU', variant: 'indiaai' }]
+    });
+
+    expect(items.map((item) => item.series)).toEqual(['GPU', 'GPU']);
+    const table = renderTirPlanTable(items);
+    expect(table).toMatch(/IndiaAI-H100\s*│\s*IndiaAI\s/u);
+    expect(table).toMatch(/1xH100\s*│\s*GPU\s/u);
   });
 });
