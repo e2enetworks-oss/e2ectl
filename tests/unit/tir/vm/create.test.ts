@@ -370,4 +370,71 @@ describe('tir vm create', () => {
       'VM 4102: waiting (provisioning_disk 40%)'
     );
   });
+
+  it('launches on a private cluster with resources and no plan', async () => {
+    const harness = await createHarness();
+    harness.plans.listPlans.mockResolvedValue({
+      private_cloud_details: {
+        max_available_cpu: 52,
+        max_available_gpu: 2,
+        max_available_memory: 500
+      }
+    });
+
+    const result = await harness.run([
+      'create',
+      '--name',
+      'gpu-1',
+      '--image-version-id',
+      '98',
+      '--private-cluster-id',
+      '31',
+      '--cpu',
+      '26',
+      '--memory',
+      '250',
+      '--gpu',
+      '1',
+      '--ssh-key-id',
+      '701',
+      '--count',
+      '2'
+    ]);
+
+    expect(harness.plans.listPlans).toHaveBeenCalledWith({
+      imageVersionId: 98,
+      privateCloudId: 77,
+      service: 'vm'
+    });
+    expect(harness.notebooks.createNotebook).toHaveBeenCalledWith(
+      expect.objectContaining({
+        cluster_type: 'private-cluster',
+        custom_sku: { cpu: 26, gpu: 1, memory: 250, type: 'custom' },
+        disk_size_in_gb: 200,
+        private_cloud_id: 77,
+        quantity: 2
+      })
+    );
+    const body = harness.notebooks.createNotebook.mock.calls[0]?.[0] as Record<
+      string,
+      unknown
+    >;
+    expect(body).not.toHaveProperty('sku_item_price_id');
+    expect(result).toMatchObject({
+      warnings: expect.arrayContaining([
+        'Each VM runs on private cluster 31, whose plan covers the compute: it is not billed per hour. Its disk beyond the free 200 GB is still billed.'
+      ]) as unknown
+    });
+  });
+
+  it('still needs --plan-id without a private cluster', async () => {
+    const harness = await createHarness();
+
+    await expect(
+      harness.run(BASE.filter((arg) => arg !== '--plan-id' && arg !== '1565'))
+    ).rejects.toMatchObject({
+      exitCode: 2,
+      message: 'Pick a plan with --plan-id.'
+    });
+  });
 });

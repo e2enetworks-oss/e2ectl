@@ -11,6 +11,14 @@ import { formatTirCommand } from '../api.js';
 import { formatTirExternalIntegrationCommand } from '../external-integration/index.js';
 import { listTirPlans, type TirPlanItem } from '../plan/index.js';
 import {
+  assertNoPlanOnPrivateCluster,
+  describeTirPrivateClusterBilling,
+  readTirPrivateClusterLaunchFlags,
+  resolveTirPrivateClusterLaunch,
+  type TirPrivateClusterLaunch,
+  type TirPrivateClusterLaunchFlags
+} from '../private-cluster/index.js';
+import {
   assertCreatableFramework,
   assertCustomMetric,
   ENDPOINT_NAME_MAX_LENGTH,
@@ -63,6 +71,7 @@ export async function prepareCreate(
   const workers = readWorkers(options);
   const source = readSource(frameworkName, options);
   const autoscale = readAutoscale(options, workers);
+  const cluster = readCluster(options);
 
   const endpointClient = runtime.createTirEndpointClient(credentials);
   const frameworks = toVisibleFrameworks(await endpointClient.listFrameworks());
@@ -77,26 +86,34 @@ export async function prepareCreate(
     version.auto_scale_metrics
   );
 
-  const planId = normalizePositiveId(options.planId, 'Plan ID', '--plan-id');
-  const plans = filterInferencePlans(
-    await listTirPlans(
-      runtime.createTirPlanClient(credentials),
-      { framework: frameworkName, service: 'inference_service' },
-      'endpoint framework list'
-    )
-  );
-  const plan = plans.find((candidate) => candidate.hourly?.plan_id === planId);
-  if (plan === undefined) {
-    throw usage(
-      `Plan ${planId} is not a CPU or GPU hourly plan for ${frameworkName}.`,
-      `Run \`${formatTirCommand(`endpoint plan list --framework ${frameworkName}`)}\` and pass one of its hourly plan ids.`
-    );
-  }
+  const launch =
+    cluster === undefined
+      ? undefined
+      : await resolveTirPrivateClusterLaunch(
+          {
+            plan: runtime.createTirPlanClient(credentials),
+            privateCluster: runtime.createTirPrivateClusterClient(credentials)
+          },
+          cluster,
+          { framework: frameworkName, service: 'inference_service' },
+          { location: credentials.location, projectId: credentials.project_id }
+        );
+  const plan =
+    launch === undefined
+      ? await findPlan(runtime, credentials, frameworkName, options.planId)
+      : undefined;
 
-  const billing = readBilling(options, plan, workers);
+  const billing =
+    plan === undefined ? undefined : readBilling(options, plan, workers);
   const disk = readDisk(options.disk);
   const env = await readEnv(options, disk);
-  const image = resolveImage(frameworkName, version, plan, source, options);
+  const image = resolveImage(
+    frameworkName,
+    version,
+    plan === undefined ? launch?.body.custom_sku.gpu === 0 : plan.gpu === null,
+    source,
+    options
+  );
   const detailedInfo = buildDetailedInfo(
     frameworkName,
     version,
@@ -113,12 +130,24 @@ export async function prepareCreate(
     image,
     detailedInfo,
     name,
+    launch,
     options,
     plan,
     source,
     workers
   });
-  const rate = billing === undefined ? hourlyWarning(plan, workers) : undefined;
+  if (launch !== undefined) {
+    return {
+      billing: undefined,
+      body,
+      question: undefined,
+      warnings: [describeTirPrivateClusterBilling(launch, 'The endpoint')]
+    };
+  }
+  // findPlan returned one: there is no launch.
+  const chosen = plan as TirPlanItem;
+  const rate =
+    billing === undefined ? hourlyWarning(chosen, workers) : undefined;
 
   return {
     billing: billing?.summary,
@@ -126,9 +155,48 @@ export async function prepareCreate(
     question: billing === undefined ? undefined : billing.question,
     warnings: [
       ...(rate === undefined ? [] : [rate]),
-      ...collectWarnings(plan, workers, autoscale)
+      ...collectWarnings(chosen, workers, autoscale)
     ]
   };
+}
+
+function readCluster(
+  options: TirEndpointCreateOptions
+): TirPrivateClusterLaunchFlags | undefined {
+  const cluster = readTirPrivateClusterLaunchFlags(options);
+  if (cluster !== undefined) {
+    assertNoPlanOnPrivateCluster(options);
+  } else if (options.planId === undefined) {
+    throw usage(
+      'Pick a plan with --plan-id.',
+      `Find one with \`${formatTirCommand('endpoint plan list --framework <framework>')}\`, or run on a private cluster with --private-cluster-id, --cpu and --memory.`
+    );
+  }
+  return cluster;
+}
+
+async function findPlan(
+  runtime: CliRuntime,
+  credentials: ResolvedTirCredentials,
+  frameworkName: string,
+  planIdText: string | undefined
+): Promise<TirPlanItem> {
+  const planId = normalizePositiveId(planIdText ?? '', 'Plan ID', '--plan-id');
+  const plans = filterInferencePlans(
+    await listTirPlans(
+      runtime.createTirPlanClient(credentials),
+      { framework: frameworkName, service: 'inference_service' },
+      'endpoint framework list'
+    )
+  );
+  const plan = plans.find((candidate) => candidate.hourly?.plan_id === planId);
+  if (plan === undefined) {
+    throw usage(
+      `Plan ${planId} is not a CPU or GPU hourly plan for ${frameworkName}.`,
+      `Run \`${formatTirCommand(`endpoint plan list --framework ${frameworkName}`)}\` and pass one of its hourly plan ids.`
+    );
+  }
+  return plan;
 }
 
 interface Workers {
@@ -618,7 +686,7 @@ export function parseEnvLines(text: string): EnvVar[] {
 function resolveImage(
   framework: string,
   version: TirEndpointFrameworkVersion,
-  plan: TirPlanItem,
+  cpu: boolean,
   source: Source,
   options: TirEndpointCreateOptions
 ): string {
@@ -638,11 +706,7 @@ function resolveImage(
       'The framework image is set from --framework-version-id.'
     );
   }
-  return frameworkImage(
-    version,
-    plan.gpu === null,
-    source.modelId !== undefined
-  );
+  return frameworkImage(version, cpu, source.modelId !== undefined);
 }
 
 function frameworkImage(
@@ -831,9 +895,11 @@ interface BodyInput {
   frameworkVersionId: number;
   image: string;
   detailedInfo: Record<string, unknown>;
+  // Set on a private cluster, in place of a plan.
+  launch: TirPrivateClusterLaunch | undefined;
   name: string;
   options: TirEndpointCreateOptions;
-  plan: TirPlanItem;
+  plan: TirPlanItem | undefined;
   source: Source;
   workers: Workers;
 }
@@ -848,6 +914,7 @@ function buildBody(input: BodyInput): Record<string, unknown> {
     frameworkName,
     frameworkVersionId,
     image,
+    launch,
     name,
     options,
     plan,
@@ -855,21 +922,26 @@ function buildBody(input: BodyInput): Record<string, unknown> {
     workers
   } = input;
   const committed = billing === undefined ? undefined : billing.summary;
+  const compute =
+    launch !== undefined
+      ? launch.body
+      : committed === undefined
+        ? { sku_item_price_id: plan?.hourly?.plan_id ?? 0 }
+        : {
+            committed_instance_policy: committedPolicy(
+              committed.post_commit_behavior
+            ),
+            committed_replicas: workers.min,
+            next_sku_item_price_id: nextPlanId(
+              committed.post_commit_behavior,
+              committed.committed_plan_id,
+              plan?.hourly?.plan_id ?? null
+            ),
+            sku_item_price_id: committed.committed_plan_id
+          };
   return {
-    ...(committed === undefined
-      ? { sku_item_price_id: plan.hourly?.plan_id ?? 0 }
-      : {
-          committed_instance_policy: committedPolicy(
-            committed.post_commit_behavior
-          ),
-          committed_replicas: workers.min,
-          next_sku_item_price_id: nextPlanId(
-            committed.post_commit_behavior,
-            committed.committed_plan_id,
-            plan.hourly?.plan_id ?? null
-          ),
-          sku_item_price_id: committed.committed_plan_id
-        }),
+    cluster_type: 'tir-cluster',
+    ...compute,
     auto_scale_policy: {
       initial_cooldown_period: autoscale.initialCooldown,
       is_hold_queue: autoscale.isHoldQueue,
@@ -890,7 +962,6 @@ function buildBody(input: BodyInput): Record<string, unknown> {
             ],
       stability_period: autoscale.stabilityPeriod
     },
-    cluster_type: 'tir-cluster',
     custom_endpoint_details: {
       container: {
         // As the console sends it: with advance_config present E2E adds the

@@ -638,3 +638,97 @@ describe('endpoint create extras', () => {
     ).rejects.toThrow(message);
   });
 });
+
+describe('endpoint create on a private cluster', () => {
+  function clusterRuntime(listPlans: ReturnType<typeof vi.fn>): CliRuntime {
+    return {
+      createTirEndpointClient: () => ({
+        listFrameworks: () => Promise.resolve(FRAMEWORKS as never)
+      }),
+      createTirPlanClient: () => ({ listPlans }),
+      createTirPrivateClusterClient: () => ({
+        listProjectAllocations: () =>
+          Promise.resolve([
+            {
+              id: 77,
+              nodes_count: 2,
+              parent_private_cluster_id: 31,
+              private_cluster_name: 'gpu-pool'
+            }
+          ])
+      })
+    } as unknown as CliRuntime;
+  }
+  const capacity = {
+    private_cloud_details: {
+      max_available_cpu: 52,
+      max_available_gpu: 2,
+      max_available_memory: 500
+    }
+  };
+
+  it('sends the slice and resources in place of a plan', async () => {
+    const listPlans = vi.fn(() => Promise.resolve(capacity));
+
+    const prepared = await build(
+      {
+        cpu: '26',
+        gpu: '1',
+        memory: '250',
+        planId: undefined,
+        privateClusterId: '31'
+      },
+      clusterRuntime(listPlans)
+    );
+
+    expect(listPlans).toHaveBeenCalledWith({
+      framework: 'vllm',
+      privateCloudId: 77,
+      service: 'inference_service'
+    });
+    expect(prepared.body).toMatchObject({
+      cluster_type: 'private-cluster',
+      custom_endpoint_details: { container: { container_name: 'gpu-img' } },
+      custom_sku: { cpu: 26, gpu: 1, memory: 250, type: 'custom' },
+      private_cloud_id: 77
+    });
+    expect(prepared.body).not.toHaveProperty('sku_item_price_id');
+    expect(prepared).toMatchObject({
+      billing: undefined,
+      question: undefined,
+      warnings: [
+        'The endpoint runs on private cluster 31 (gpu-pool), whose plan covers the compute: it is not billed per hour.'
+      ]
+    });
+  });
+
+  it('runs the CPU image without GPUs', async () => {
+    const prepared = await build(
+      {
+        cpu: '8',
+        memory: '32',
+        planId: undefined,
+        privateClusterId: '31'
+      },
+      clusterRuntime(vi.fn(() => Promise.resolve(capacity)))
+    );
+
+    expect(prepared.body).toMatchObject({
+      custom_endpoint_details: { container: { container_name: 'cpu-img' } }
+    });
+  });
+
+  it('needs --plan-id or a private cluster', async () => {
+    await expect(build({ planId: undefined })).rejects.toMatchObject({
+      exitCode: 2,
+      message: 'Pick a plan with --plan-id.'
+    });
+    await expect(
+      build({ cpu: '8', memory: '32', privateClusterId: '31' })
+    ).rejects.toMatchObject({
+      exitCode: 2,
+      message:
+        "--plan-id does not go with --private-cluster-id: the cluster's plan covers the compute."
+    });
+  });
+});

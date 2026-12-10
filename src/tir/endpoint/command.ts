@@ -4,6 +4,7 @@ import { addTirContextOptions } from '../../app/context-options.js';
 import type { CliRuntime } from '../../app/runtime.js';
 import { formatTirCommand } from '../api.js';
 import { formatTirExternalIntegrationCommand } from '../external-integration/index.js';
+import { addTirPrivateClusterLaunchOptions } from '../private-cluster/index.js';
 import { METRIC_INTERVALS } from './checks.js';
 import { renderTirEndpointResult } from './formatter.js';
 import { TirEndpointService } from './service.js';
@@ -224,109 +225,114 @@ export function buildTirEndpointCommand(runtime: CliRuntime): Command {
     }
   );
 
-  addBillingOptions(
-    addWaitOptions(
-      addTirContextOptions(
-        command
-          .command('create')
-          .description(
-            'Create a framework-mode model endpoint. Hourly create states its rate; committed create asks before the charge.'
-          )
-          .addHelpText(
-            'after',
-            `\nExamples:\n  ${formatTirCommand('endpoint create --name qwen-chat --framework vllm --framework-version-id <framework-version-id> --hugging-face-id Qwen/Qwen3-8B --hf-integration-id <integration-id> --plan-id <plan-id> --min-workers 1 --max-workers 1 --wait')}\n  ${formatTirCommand('endpoint create --name reranker --framework custom --framework-version-id <framework-version-id> --image ghcr.io/acme/reranker:1.2 --plan-id <plan-id> --wait')}\nFind <framework-version-id> with ${formatTirCommand('endpoint framework list')}, <plan-id> with ${formatTirCommand('endpoint plan list --framework vllm')} and <integration-id> with ${formatTirExternalIntegrationCommand('list --type hugging-face')}; if there is none, create a Hugging Face external integration with ${formatTirExternalIntegrationCommand('create --type hugging-face --name <name> --token-file <path>')}.\n`
-          )
-          .requiredOption(
-            '--name <name>',
-            'Endpoint name: lowercase letters, digits and single dashes, up to 50.'
-          )
-          .requiredOption(
-            '--plan-id <planId>',
-            `Hourly plan id from \`${formatTirCommand('endpoint plan list')}\`.`
-          )
-          .requiredOption(
-            '--framework <framework>',
-            'Framework from `endpoint framework list`.'
-          )
-          .requiredOption(
-            '--framework-version-id <id>',
-            'Version id from `endpoint framework list --json`.'
-          )
-          .option(
-            '--model-id <id>',
-            'Model repository id from `e2ectl tir model list`.'
-          )
-          .option(
-            '--model-path <prefix>',
-            'Path prefix inside the repository bucket.'
-          )
-          .addOption(
-            new Option(
-              '--model-serve-type <type>',
-              'full or peft (vllm only); required for vllm/sglang with --model-id.'
-            ).choices(['full', 'peft'])
-          )
-          .option('--hugging-face-id <org/name>', 'Hugging Face model id.')
-          .option(
-            '--hf-integration-id <id>',
-            'Hugging Face external integration id; required with --hugging-face-id.'
-          )
-          .option('--image <ref>', 'Public image reference; custom only.')
-          .option(
-            '--command <cmd>',
-            'Container command as a JSON list; custom only.'
-          )
-          .option(
-            '--args <text>',
-            'Container args as a JSON list, one item per argument; custom only.'
-          )
-          .option(
-            '--engine-arg <KEY=VALUE>',
-            'vllm/sglang engine arg, by field name from framework list. Repeat for more.',
-            collect
-          )
-          .option(
-            '--env <KEY=VALUE>',
-            'Environment variable. Repeat for more.',
-            collect
-          )
-          .option(
-            '--env-file <path>',
-            'Read KEY=VALUE lines from a file, or - for stdin.'
-          )
-          .option(
-            '--disk <GB>',
-            'Disk per worker in GB, from 10 to 2000 (default 100).'
-          )
-          .option(
-            '--min-workers <n>',
-            'Minimum workers (default 1; 0 means scale to zero).',
-            '1'
-          )
-          .option('--max-workers <n>', 'Maximum workers (default 1).', '1')
-          .addOption(
-            new Option(
-              '--metric <metric>',
-              'Autoscale trigger, required when max > min.'
-            ).choices(['concurrency', 'request-rate', 'custom'])
-          )
-          .option(
-            '--custom-metric <name>',
-            'Custom trigger name, with --metric custom.'
-          )
-          .option('--threshold <n>', 'Average metric value that adds a worker.')
-          .option(
-            '--stability-period <seconds>',
-            'Autoscale stability period (default 60).'
-          )
-          .option(
-            '--initial-cooldown <seconds>',
-            'Autoscale initial cooldown (default 300).'
-          )
-          .option('--force', 'Skip the confirmation prompt.')
-      ),
-      '30m',
-      'create'
+  addTirPrivateClusterLaunchOptions(
+    addBillingOptions(
+      addWaitOptions(
+        addTirContextOptions(
+          command
+            .command('create')
+            .description(
+              'Create a framework-mode model endpoint on a plan, or on a private cluster with --private-cluster-id. Hourly create states its rate; committed create asks before the charge.'
+            )
+            .addHelpText(
+              'after',
+              `\nExamples:\n  ${formatTirCommand('endpoint create --name qwen-chat --framework vllm --framework-version-id <framework-version-id> --hugging-face-id Qwen/Qwen3-8B --hf-integration-id <integration-id> --plan-id <plan-id> --min-workers 1 --max-workers 1 --wait')}\n  ${formatTirCommand('endpoint create --name reranker --framework custom --framework-version-id <framework-version-id> --image ghcr.io/acme/reranker:1.2 --plan-id <plan-id> --wait')}\n  ${formatTirCommand('endpoint create --name qwen-private --framework vllm --framework-version-id <framework-version-id> --hugging-face-id Qwen/Qwen3-8B --hf-integration-id <integration-id> --private-cluster-id <private-cluster-id> --cpu 26 --memory 250 --gpu 1')}\nFind <framework-version-id> with ${formatTirCommand('endpoint framework list')}, <plan-id> with ${formatTirCommand('endpoint plan list --framework vllm')}, <private-cluster-id> with ${formatTirCommand('private-cluster list')} and <integration-id> with ${formatTirExternalIntegrationCommand('list --type hugging-face')}; if there is none, create a Hugging Face external integration with ${formatTirExternalIntegrationCommand('create --type hugging-face --name <name> --token-file <path>')}.\n`
+            )
+            .requiredOption(
+              '--name <name>',
+              'Endpoint name: lowercase letters, digits and single dashes, up to 50.'
+            )
+            .option(
+              '--plan-id <planId>',
+              `Hourly plan id from \`${formatTirCommand('endpoint plan list')}\`. Required unless --private-cluster-id.`
+            )
+            .requiredOption(
+              '--framework <framework>',
+              'Framework from `endpoint framework list`.'
+            )
+            .requiredOption(
+              '--framework-version-id <id>',
+              'Version id from `endpoint framework list --json`.'
+            )
+            .option(
+              '--model-id <id>',
+              'Model repository id from `e2ectl tir model list`.'
+            )
+            .option(
+              '--model-path <prefix>',
+              'Path prefix inside the repository bucket.'
+            )
+            .addOption(
+              new Option(
+                '--model-serve-type <type>',
+                'full or peft (vllm only); required for vllm/sglang with --model-id.'
+              ).choices(['full', 'peft'])
+            )
+            .option('--hugging-face-id <org/name>', 'Hugging Face model id.')
+            .option(
+              '--hf-integration-id <id>',
+              'Hugging Face external integration id; required with --hugging-face-id.'
+            )
+            .option('--image <ref>', 'Public image reference; custom only.')
+            .option(
+              '--command <cmd>',
+              'Container command as a JSON list; custom only.'
+            )
+            .option(
+              '--args <text>',
+              'Container args as a JSON list, one item per argument; custom only.'
+            )
+            .option(
+              '--engine-arg <KEY=VALUE>',
+              'vllm/sglang engine arg, by field name from framework list. Repeat for more.',
+              collect
+            )
+            .option(
+              '--env <KEY=VALUE>',
+              'Environment variable. Repeat for more.',
+              collect
+            )
+            .option(
+              '--env-file <path>',
+              'Read KEY=VALUE lines from a file, or - for stdin.'
+            )
+            .option(
+              '--disk <GB>',
+              'Disk per worker in GB, from 10 to 2000 (default 100).'
+            )
+            .option(
+              '--min-workers <n>',
+              'Minimum workers (default 1; 0 means scale to zero).',
+              '1'
+            )
+            .option('--max-workers <n>', 'Maximum workers (default 1).', '1')
+            .addOption(
+              new Option(
+                '--metric <metric>',
+                'Autoscale trigger, required when max > min.'
+              ).choices(['concurrency', 'request-rate', 'custom'])
+            )
+            .option(
+              '--custom-metric <name>',
+              'Custom trigger name, with --metric custom.'
+            )
+            .option(
+              '--threshold <n>',
+              'Average metric value that adds a worker.'
+            )
+            .option(
+              '--stability-period <seconds>',
+              'Autoscale stability period (default 60).'
+            )
+            .option(
+              '--initial-cooldown <seconds>',
+              'Autoscale initial cooldown (default 300).'
+            )
+            .option('--force', 'Skip the confirmation prompt.')
+        ),
+        '30m',
+        'create'
+      )
     )
   ).action(
     async (options: TirEndpointCreateOptions, commandInstance: Command) => {

@@ -27,6 +27,10 @@ export class TirPlanApiClient implements TirPlanClient {
               ? undefined
               : String(query.imageVersionId),
           kind: query.kind,
+          private_cloud_id:
+            query.privateCloudId === undefined
+              ? undefined
+              : String(query.privateCloudId),
           service: query.service
         }
       }

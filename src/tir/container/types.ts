@@ -10,6 +10,7 @@ import type {
   TirPostCommitBehavior
 } from '../notebook/index.js';
 import type { TirPlanItem } from '../plan/index.js';
+import type { TirPrivateClusterLaunchOptions } from '../private-cluster/index.js';
 
 export type TirContainerContextOptions = TirContextOptions;
 
@@ -24,6 +25,7 @@ export type TirContainerRuntime = Pick<
   | 'createTirNotebookClient'
   | 'createTirPfsClient'
   | 'createTirPlanClient'
+  | 'createTirPrivateClusterClient'
   | 'createTirRegistryClient'
   | 'createTirReservedIpClient'
   | 'createTirSecurityGroupClient'
@@ -90,7 +92,8 @@ export interface TirContainerCreateOptions
     TirContainerImageOptions,
     TirContainerBillingOptions,
     TirContainerForceOptions,
-    TirContainerWaitOptions {
+    TirContainerWaitOptions,
+    TirPrivateClusterLaunchOptions {
   addOn?: string[];
   datasetId?: string[];
   disk?: string;
@@ -98,7 +101,8 @@ export interface TirContainerCreateOptions
   name: string;
   pfsId?: string;
   pfsReadOnly?: boolean;
-  planId: string;
+  // Required unless --private-cluster-id.
+  planId?: string;
   reservedIpId?: string;
   securityGroupId?: string;
   sfsId?: string;

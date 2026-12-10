@@ -11,6 +11,7 @@ import type {
 } from '../../../../src/tir/notebook/index.js';
 import type { TirPfsClient } from '../../../../src/tir/pfs/index.js';
 import type { TirPlanApiGroups } from '../../../../src/tir/plan/index.js';
+import type { TirPrivateClusterClient } from '../../../../src/tir/private-cluster/index.js';
 import type { TirRegistryClient } from '../../../../src/tir/registry/index.js';
 import type { TirReservedIpClient } from '../../../../src/tir/reserved-ip/index.js';
 import type { TirSecurityGroupClient } from '../../../../src/tir/security-group/index.js';
@@ -105,6 +106,27 @@ export const PLANS: TirPlanApiGroups = {
     }
   ],
   is_gpu_supported: true
+};
+
+// The project's slice 77 of H100 private cluster 31, and what one workload
+// can take from it.
+export const PRIVATE_CLUSTER_SLICES = [
+  {
+    free_nodes_count: 1,
+    id: 77,
+    nodes_count: 2,
+    parent_private_cluster_id: 31,
+    private_cluster_name: 'gpu-pool'
+  }
+];
+export const PRIVATE_CLUSTER_PLANS = {
+  CPU: [],
+  GPU: [],
+  private_cloud_details: {
+    max_available_cpu: 52,
+    max_available_gpu: 2,
+    max_available_memory: 500
+  }
 };
 
 export const IMAGES: TirImageApiItem[] = [
@@ -231,6 +253,7 @@ export interface Harness {
   notebooks: FakeNotebookClient;
   pfs: { listPfs: ReturnType<typeof vi.fn> };
   plans: { listPlans: ReturnType<typeof vi.fn> };
+  privateClusters: { listProjectAllocations: ReturnType<typeof vi.fn> };
   registry: Partial<Record<keyof TirRegistryClient, ReturnType<typeof vi.fn>>>;
   reservedIps: {
     listReservedIps: ReturnType<typeof vi.fn>;
@@ -292,6 +315,11 @@ export async function createHarness(
       listPfs: vi.fn(() => Promise.resolve([{ id: 5, name: 'scratch' }]))
     },
     plans: { listPlans: vi.fn(() => Promise.resolve(PLANS)) },
+    privateClusters: {
+      listProjectAllocations: vi.fn(() =>
+        Promise.resolve(PRIVATE_CLUSTER_SLICES)
+      )
+    },
     registry: {
       getRegistry: vi.fn(() =>
         Promise.resolve({
@@ -386,6 +414,8 @@ export async function createHarness(
       createTirNotebookClient: () => harness.notebooks,
       createTirPfsClient: () => harness.pfs as unknown as TirPfsClient,
       createTirPlanClient: () => harness.plans,
+      createTirPrivateClusterClient: () =>
+        harness.privateClusters as unknown as TirPrivateClusterClient,
       createTirRegistryClient: () =>
         harness.registry as unknown as TirRegistryClient,
       createTirReservedIpClient: () =>

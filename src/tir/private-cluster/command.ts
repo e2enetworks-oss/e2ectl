@@ -201,3 +201,19 @@ export function buildTirPrivateClusterCommand(runtime: CliRuntime): Command {
 
   return command;
 }
+
+// The flags a container, VM or endpoint create takes to run on a private
+// cluster instead of a plan.
+export function addTirPrivateClusterLaunchOptions(command: Command): Command {
+  return command
+    .option(
+      '--private-cluster-id <privateClusterId>',
+      `Run on this private cluster from \`${formatTirCommand('private-cluster list')}\` instead of a plan; the current project must hold nodes of it. Its plan covers the compute. Needs --cpu and --memory.`
+    )
+    .option('--cpu <n>', 'CPU cores, with --private-cluster-id.')
+    .option('--memory <GB>', 'Memory in GB, with --private-cluster-id.')
+    .option(
+      '--gpu <n>',
+      "GPUs of the cluster's type, with --private-cluster-id (default: 0)."
+    );
+}

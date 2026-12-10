@@ -4,6 +4,7 @@ import { addTirContextOptions } from '../../app/context-options.js';
 import type { CliRuntime } from '../../app/runtime.js';
 import { formatTirCommand } from '../api.js';
 import { tirNotebookStatusLabel } from '../notebook/index.js';
+import { addTirPrivateClusterLaunchOptions } from '../private-cluster/index.js';
 import { buildTirVmSnapshotCommand } from '../vm-snapshot/index.js';
 import { renderTirVmResult } from './formatter.js';
 import {
@@ -333,7 +334,7 @@ function buildCreateCommand(command: Command): Command {
   const create = command
     .command('create')
     .description(
-      'Launch one VM, or up to 10 with --count, from a VM image or a snapshot on a plan. Asks first on a committed plan.'
+      'Launch one VM, or up to 10 with --count, from a VM image or a snapshot on a plan, or on a private cluster with --private-cluster-id. Asks first on a committed plan.'
     )
     .requiredOption(
       '--name <name>',
@@ -347,7 +348,10 @@ function buildCreateCommand(command: Command): Command {
       '--snapshot-id <snapshotId>',
       `Ready snapshot from \`${formatTirCommand('vm snapshot list')}\` to clone the disk from; its VM may be deleted. The disk defaults to at least the snapshot's size.`
     )
-    .requiredOption('--plan-id <planId>', PLAN_ID_HELP)
+    .option(
+      '--plan-id <planId>',
+      `${PLAN_ID_HELP} Required unless --private-cluster-id.`
+    )
     .option(
       '--ssh-key-id <sshKeyId>',
       `Your SSH key from \`${formatTirCommand('ssh-key list')}\`. Repeat for more.`,
@@ -379,9 +383,10 @@ function buildCreateCommand(command: Command): Command {
     .option('--force', 'Skip the confirmation prompt.')
     .addHelpText(
       'after',
-      `\nExamples:\n  ${formatTirCommand('vm create --name web-1 --image-version-id <image-version-id> --plan-id <plan-id> --ssh-key-id <ssh-key-id> --wait')}\n  ${formatTirCommand('vm create --name web-2 --snapshot-id <snapshot-id> --plan-id <plan-id> --ssh-key-id <ssh-key-id> --wait')}\nFind <image-version-id> with ${formatTirCommand('vm image list')}, <plan-id> with ${formatTirCommand('vm plan list')}, <ssh-key-id> with ${formatTirCommand('ssh-key list')} and <snapshot-id> with ${formatTirCommand('vm snapshot list')}.\n`
+      `\nExamples:\n  ${formatTirCommand('vm create --name web-1 --image-version-id <image-version-id> --plan-id <plan-id> --ssh-key-id <ssh-key-id> --wait')}\n  ${formatTirCommand('vm create --name web-2 --snapshot-id <snapshot-id> --plan-id <plan-id> --ssh-key-id <ssh-key-id> --wait')}\n  ${formatTirCommand('vm create --name gpu-1 --image-version-id <image-version-id> --private-cluster-id <private-cluster-id> --cpu 26 --memory 250 --gpu 1 --ssh-key-id <ssh-key-id>')}\nFind <image-version-id> with ${formatTirCommand('vm image list')}, <plan-id> with ${formatTirCommand('vm plan list')}, <private-cluster-id> with ${formatTirCommand('private-cluster list')}, <ssh-key-id> with ${formatTirCommand('ssh-key list')} and <snapshot-id> with ${formatTirCommand('vm snapshot list')}.\n`
     );
   addBillingOptions(create, 'hourly');
+  addTirPrivateClusterLaunchOptions(create);
   create.option(
     '--disk <GB>',
     'Disk size in GB, 30 to 2000 (default: the size the plan includes, 200 with whole GPUs, else 30).'

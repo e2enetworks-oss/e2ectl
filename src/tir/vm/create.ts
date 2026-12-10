@@ -10,6 +10,14 @@ import { formatTirCommand, toTirStatus } from '../api.js';
 import type { TirDatasetApiItem, TirDatasetClient } from '../dataset/index.js';
 import type { TirNotebookCreateRequest } from '../notebook/index.js';
 import type { TirPlanItem } from '../plan/index.js';
+import {
+  assertNoPlanOnPrivateCluster,
+  describeTirPrivateClusterBilling,
+  readTirPrivateClusterLaunchFlags,
+  resolveTirPrivateClusterLaunch,
+  type TirPrivateClusterLaunch,
+  type TirPrivateClusterLaunchFlags
+} from '../private-cluster/index.js';
 import { assertUsableReservedIp } from '../reserved-ip/index.js';
 import {
   findSshGroup,
@@ -30,6 +38,7 @@ import {
   findHourlyPlan,
   findVmImageVersion,
   freeDiskFor,
+  freeDiskForGpus,
   listVmPlans,
   normalizeBilling,
   normalizeVmCount,
@@ -37,7 +46,6 @@ import {
   normalizeVmName,
   usageError,
   vmError,
-  type CommittedChoice,
   type NormalizedBilling
 } from './checks.js';
 import type {
@@ -60,6 +68,8 @@ export interface PreparedVmCreate {
 
 interface CreateFlags {
   billing: NormalizedBilling | undefined;
+  // Set with --private-cluster-id, which takes the place of a plan.
+  cluster: TirPrivateClusterLaunchFlags | undefined;
   count: number;
   datasetIds: number[];
   disk: number | undefined;
@@ -81,6 +91,7 @@ interface SecurityGroupChoice {
 }
 
 interface CreateLookups {
+  cluster: TirPrivateClusterLaunch | undefined;
   imageVersion: number;
   snapshot: TirVmSnapshotLaunchSource | undefined;
   keys: string[];
@@ -96,6 +107,9 @@ export async function prepareCreate(
 ): Promise<PreparedVmCreate> {
   const flags = readCreateFlags(options);
   const lookups = await lookUp(runtime, credentials, flags);
+  if (lookups.cluster !== undefined) {
+    return prepareClusterCreate(flags, lookups, lookups.cluster);
+  }
   const plan = findHourlyPlan(
     lookups.plans,
     flags.planId,
@@ -120,7 +134,14 @@ export async function prepareCreate(
             committed_plan_id: committed.committedPlanId,
             post_commit_behavior: committed.postCommitBehavior
           },
-    body: buildBody(flags, lookups, plan, committed),
+    body: buildBody(
+      flags,
+      lookups,
+      committed === undefined
+        ? { sku_item_price_id: flags.planId }
+        : committedPlanRequest(committed),
+      freeDiskFor(plan)
+    ),
     question:
       committed === undefined
         ? undefined
@@ -129,6 +150,32 @@ export async function prepareCreate(
       ? lookups.securityGroup.id
       : undefined,
     warnings: collectWarnings(lookups)
+  };
+}
+
+// On a private cluster: no plan and no commitment.
+function prepareClusterCreate(
+  flags: CreateFlags,
+  lookups: CreateLookups,
+  cluster: TirPrivateClusterLaunch
+): PreparedVmCreate {
+  checkVpc(flags, lookups.vpc);
+  const freeDisk = freeDiskForGpus(cluster.body.custom_sku.gpu);
+  return {
+    billing: undefined,
+    body: buildBody(flags, lookups, cluster.body, freeDisk),
+    question: undefined,
+    securityGroupId: lookups.securityGroup.defaulted
+      ? lookups.securityGroup.id
+      : undefined,
+    warnings: [
+      ...collectWarnings(lookups),
+      describeTirPrivateClusterBilling(
+        cluster,
+        flags.count > 1 ? 'Each VM' : 'The VM',
+        { freeGb: freeDisk, label: 'Its disk' }
+      )
+    ]
   };
 }
 
@@ -162,8 +209,19 @@ function readCreateFlags(options: TirVmCreateOptions): CreateFlags {
     );
   }
 
+  const cluster = readTirPrivateClusterLaunchFlags(options);
+  if (cluster !== undefined) {
+    assertNoPlanOnPrivateCluster(options);
+  } else if (options.planId === undefined) {
+    throw usageError(
+      'Pick a plan with --plan-id.',
+      `Find one with \`${formatTirCommand('vm plan list')}\`, or launch on a private cluster with --private-cluster-id, --cpu and --memory.`
+    );
+  }
+
   return {
-    billing: normalizeBilling(options),
+    billing: cluster === undefined ? normalizeBilling(options) : undefined,
+    cluster,
     count,
     datasetIds,
     disk:
@@ -174,7 +232,10 @@ function readCreateFlags(options: TirVmCreateOptions): CreateFlags {
       '--image-version-id'
     ),
     name,
-    planId: normalizePositiveId(options.planId, 'Plan ID', '--plan-id'),
+    planId:
+      options.planId === undefined
+        ? 0
+        : normalizePositiveId(options.planId, 'Plan ID', '--plan-id'),
     reservedIpId,
     securityGroupId: optionalId(
       options.securityGroupId,
@@ -225,13 +286,24 @@ async function lookUp(
           flags.snapshotId
         );
   const imageVersionId = launchImageVersion(flags, snapshot);
+  const planClient = runtime.createTirPlanClient(credentials);
   const [imageVersion, plans, keys, securityGroup, vpc] = await Promise.all([
     findLaunchImage(
       runtime.createTirImageClient(credentials),
       imageVersionId,
       snapshot !== undefined
     ),
-    listVmPlans(runtime.createTirPlanClient(credentials), imageVersionId),
+    flags.cluster === undefined
+      ? listVmPlans(planClient, imageVersionId)
+      : resolveTirPrivateClusterLaunch(
+          {
+            plan: planClient,
+            privateCluster: runtime.createTirPrivateClusterClient(credentials)
+          },
+          flags.cluster,
+          { imageVersionId, service: 'vm' },
+          { location: credentials.location, projectId: credentials.project_id }
+        ),
     resolveSshKeys(runtime.createTirSshKeyClient(credentials), flags.sshKeyIds),
     chooseSecurityGroup(
       runtime.createTirSecurityGroupClient(credentials),
@@ -250,9 +322,10 @@ async function lookUp(
   ]);
 
   return {
+    cluster: Array.isArray(plans) ? undefined : plans,
     imageVersion: imageVersion.image_version_id,
     keys: keys.map((key) => key.text),
-    plans,
+    plans: Array.isArray(plans) ? plans : [],
     securityGroup,
     snapshot,
     vpc
@@ -408,21 +481,19 @@ function collectWarnings(lookups: CreateLookups): string[] {
     : [lookups.securityGroup.warning];
 }
 
+// compute is the plan, or on a private cluster the cluster and resources.
 function buildBody(
   flags: CreateFlags,
   lookups: CreateLookups,
-  plan: TirPlanItem,
-  committed: CommittedChoice | undefined
+  compute: Partial<VmCreateBody>,
+  freeDisk: number
 ): VmCreateBody {
   return {
-    ...(committed === undefined
-      ? { sku_item_price_id: flags.planId }
-      : committedPlanRequest(committed)),
-    ...optionalFields(flags, lookups),
     cluster_type: 'tir-cluster',
+    ...compute,
+    ...optionalFields(flags, lookups),
     disk_size_in_gb:
-      flags.disk ??
-      Math.max(freeDiskFor(plan), lookups.snapshot?.disk_floor_gb ?? 0),
+      flags.disk ?? Math.max(freeDisk, lookups.snapshot?.disk_floor_gb ?? 0),
     image_type: 'pre-built',
     image_version_id: lookups.imageVersion,
     instance_type: 'paid_usage',

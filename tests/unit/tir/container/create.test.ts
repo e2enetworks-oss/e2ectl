@@ -4,6 +4,7 @@ import {
   failureOf,
   NOTEBOOK,
   PINNED_DIGEST,
+  PRIVATE_CLUSTER_PLANS,
   readsOf
 } from './harness.js';
 
@@ -833,6 +834,97 @@ describe('tir container create validation extras', () => {
       warnings: expect.arrayContaining([
         'This image needs SSH, so its add-ons are not installed.'
       ]) as unknown
+    });
+  });
+
+  describe('on a private cluster', () => {
+    const CLUSTER = [
+      'create',
+      '--name',
+      'train-2',
+      '--image-version-id',
+      '12',
+      '--private-cluster-id',
+      '31',
+      '--cpu',
+      '26',
+      '--memory',
+      '250'
+    ];
+
+    it('sends the slice and resources, with no plan', async () => {
+      const harness = await createHarness();
+      harness.plans.listPlans.mockResolvedValue(PRIVATE_CLUSTER_PLANS);
+
+      const result = await harness.run([...CLUSTER, '--gpu', '1']);
+
+      expect(harness.plans.listPlans).toHaveBeenCalledWith({
+        imageVersionId: 12,
+        privateCloudId: 77,
+        service: 'notebook'
+      });
+      expect(harness.notebooks.createNotebook).toHaveBeenCalledWith({
+        cluster_type: 'private-cluster',
+        custom_sku: { cpu: 26, gpu: 1, memory: 250, type: 'custom' },
+        disk_size_in_gb: 200,
+        image_type: 'pre-built',
+        image_version_id: 12,
+        instance_type: 'paid_usage',
+        kind: 'container',
+        name: 'train-2',
+        private_cloud_id: 77
+      });
+      expect(result).toMatchObject({
+        cancelled: false,
+        warnings: [
+          'The container runs on private cluster 31 (gpu-pool), whose plan covers the compute: it is not billed per hour. Its workspace beyond the free 200 GB is still billed.'
+        ]
+      });
+    });
+
+    it('includes 30 GB of workspace without GPUs', async () => {
+      const harness = await createHarness();
+      harness.plans.listPlans.mockResolvedValue(PRIVATE_CLUSTER_PLANS);
+
+      await harness.run(CLUSTER);
+
+      expect(harness.notebooks.createNotebook).toHaveBeenCalledWith(
+        expect.objectContaining({
+          custom_sku: { cpu: 26, gpu: 0, memory: 250, type: 'custom' },
+          disk_size_in_gb: 30
+        })
+      );
+    });
+
+    it('refuses a plan or committed billing on a private cluster', async () => {
+      const harness = await createHarness();
+
+      await expect(
+        harness.run([...CLUSTER, '--plan-id', '1565'])
+      ).rejects.toMatchObject({
+        exitCode: 2,
+        message:
+          "--plan-id does not go with --private-cluster-id: the cluster's plan covers the compute."
+      });
+      await expect(
+        harness.run([...CLUSTER, '--billing-type', 'committed'])
+      ).rejects.toMatchObject({ exitCode: 2 });
+      expect(
+        harness.privateClusters.listProjectAllocations
+      ).not.toHaveBeenCalled();
+      expect(harness.notebooks.createNotebook).not.toHaveBeenCalled();
+    });
+
+    it('still needs a plan without a private cluster', async () => {
+      const harness = await createHarness();
+
+      await expect(
+        harness.run(['create', '--name', 'x', '--image-version-id', '12'])
+      ).rejects.toMatchObject({
+        exitCode: 2,
+        message: 'Pick a plan with --plan-id.'
+      });
+      expect(harness.plans.listPlans).not.toHaveBeenCalled();
     });
   });
 });

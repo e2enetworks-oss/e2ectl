@@ -36,6 +36,9 @@ export interface TirPlanQuery {
   framework?: string | undefined;
   imageVersionId?: number | undefined;
   kind?: 'compute' | 'storage' | undefined;
+  // A project's slice of a private cluster: the plans and free capacity
+  // there.
+  privateCloudId?: number | undefined;
   service:
     | 'kubernetes'
     | 'notebook'

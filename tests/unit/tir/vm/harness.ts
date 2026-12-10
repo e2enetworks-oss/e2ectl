@@ -9,6 +9,7 @@ import type {
   TirNotebookClient
 } from '../../../../src/tir/notebook/index.js';
 import type { TirPlanApiGroups } from '../../../../src/tir/plan/index.js';
+import type { TirPrivateClusterClient } from '../../../../src/tir/private-cluster/index.js';
 import type { TirReservedIpClient } from '../../../../src/tir/reserved-ip/index.js';
 import type { TirSecurityGroupClient } from '../../../../src/tir/security-group/index.js';
 import type { TirSshKeyClient } from '../../../../src/tir/ssh-key/index.js';
@@ -275,6 +276,7 @@ export interface Harness {
   images: { listImages: ReturnType<typeof vi.fn> };
   notebooks: FakeNotebookClient;
   plans: { listPlans: ReturnType<typeof vi.fn> };
+  privateClusters: { listProjectAllocations: ReturnType<typeof vi.fn> };
   reservedIps: { listReservedIps: ReturnType<typeof vi.fn> };
   run(args: string[], options?: { json?: boolean }): Promise<unknown>;
   securityGroups: {
@@ -331,6 +333,14 @@ export async function createHarness(
     },
     notebooks: fakeNotebookClient(options.notebooks),
     plans: { listPlans: vi.fn(() => Promise.resolve(PLANS)) },
+    // The project's slice 77 of private cluster 31.
+    privateClusters: {
+      listProjectAllocations: vi.fn(() =>
+        Promise.resolve([
+          { id: 77, nodes_count: 2, parent_private_cluster_id: 31 }
+        ])
+      )
+    },
     reservedIps: {
       listReservedIps: vi.fn(() =>
         Promise.resolve({
@@ -418,6 +428,8 @@ export async function createHarness(
       createTirImageClient: () => harness.images,
       createTirNotebookClient: () => harness.notebooks,
       createTirPlanClient: () => harness.plans,
+      createTirPrivateClusterClient: () =>
+        harness.privateClusters as unknown as TirPrivateClusterClient,
       createTirReservedIpClient: () =>
         harness.reservedIps as unknown as TirReservedIpClient,
       createTirSecurityGroupClient: () =>

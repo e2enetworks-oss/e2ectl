@@ -124,8 +124,10 @@ export interface TirNotebookBatchCreateApiItem {
 export interface TirNotebookCreateRequest {
   add_ons?: string[];
   app_id?: number;
-  cluster_type: 'tir-cluster';
+  cluster_type: 'tir-cluster' | 'private-cluster';
   committed_instance_policy?: string;
+  // On a private cluster, the resources instead of a plan.
+  custom_sku?: { cpu: number; gpu: number; memory: number; type: string };
   dataset_id_list?: number[];
   disk_size_in_gb: number;
   e2e_registry_image_url?: string;
@@ -140,6 +142,8 @@ export interface TirNotebookCreateRequest {
   pfs_id?: number;
   pfs_path?: string;
   pfs_read_only?: boolean;
+  // The project's slice of a private cluster.
+  private_cloud_id?: number;
   public_key?: string[];
   quantity?: number;
   registry_namespace_id?: number;
@@ -147,7 +151,8 @@ export interface TirNotebookCreateRequest {
   security_group_id?: number;
   sfs_id?: number;
   sfs_path?: string;
-  sku_item_price_id: number;
+  // Left out on a private cluster.
+  sku_item_price_id?: number;
   subnet_id?: number;
   vpc_id?: number;
 }

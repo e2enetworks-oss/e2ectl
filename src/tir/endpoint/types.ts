@@ -1,5 +1,6 @@
 import type { TirContextOptions } from '../../app/context-options.js';
 import type { TirPlanItem } from '../plan/index.js';
+import type { TirPrivateClusterLaunchOptions } from '../private-cluster/index.js';
 
 export type TirPostCommitBehavior = 'auto-renew' | 'delete' | 'hourly';
 export type TirEndpointBillingType = 'committed' | 'hourly';
@@ -483,7 +484,8 @@ export interface TirEndpointGetOptions extends TirContextOptions {
   showEnv?: boolean;
 }
 
-export interface TirEndpointCreateOptions extends TirContextOptions {
+export interface TirEndpointCreateOptions
+  extends TirContextOptions, TirPrivateClusterLaunchOptions {
   args?: string;
   billingType: TirEndpointBillingType;
   committedPlanId?: string;
@@ -507,7 +509,8 @@ export interface TirEndpointCreateOptions extends TirContextOptions {
   modelPath?: string;
   modelServeType?: string;
   name: string;
-  planId: string;
+  // Required unless --private-cluster-id.
+  planId?: string;
   postCommitBehavior?: TirPostCommitBehavior;
   stabilityPeriod?: string;
   threshold?: string;

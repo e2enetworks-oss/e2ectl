@@ -14,6 +14,14 @@ import {
 } from '../notebook/index.js';
 import { assertPfsLocation, type TirPfsClient } from '../pfs/index.js';
 import type { TirPlanItem } from '../plan/index.js';
+import {
+  assertNoPlanOnPrivateCluster,
+  describeTirPrivateClusterBilling,
+  readTirPrivateClusterLaunchFlags,
+  resolveTirPrivateClusterLaunch,
+  type TirPrivateClusterLaunch,
+  type TirPrivateClusterLaunchFlags
+} from '../private-cluster/index.js';
 import { assertUsableReservedIp } from '../reserved-ip/index.js';
 import {
   findSshGroup,
@@ -26,6 +34,7 @@ import {
   findCommittedPrice,
   findHourlyPlan,
   freeDiskFor,
+  freeDiskForGpus,
   listContainerPlans,
   normalizeAddOns,
   normalizeBilling,
@@ -37,7 +46,6 @@ import {
   resolveImage,
   spotPlanWarning,
   usageError,
-  type CommittedChoice,
   type ImageSource,
   type NormalizedBilling,
   type ResolvedImage
@@ -64,6 +72,8 @@ export interface PreparedCreate {
 interface CreateFlags {
   addOns: string[];
   billing: NormalizedBilling | undefined;
+  // Set with --private-cluster-id, which takes the place of a plan.
+  cluster: TirPrivateClusterLaunchFlags | undefined;
   datasetIds: number[];
   disk: number | undefined;
   encryptDisk: boolean;
@@ -86,6 +96,7 @@ interface SecurityGroupChoice {
 }
 
 interface CreateLookups {
+  cluster: TirPrivateClusterLaunch | undefined;
   image: ResolvedImage;
   keys: string[];
   plans: TirPlanItem[];
@@ -102,6 +113,9 @@ export async function prepareCreate(
     assertPfsLocation(credentials.location);
   }
   const lookups = await lookUp(runtime, credentials, flags);
+  if (lookups.cluster !== undefined) {
+    return prepareClusterCreate(flags, lookups, lookups.cluster);
+  }
   const plan = findHourlyPlan(
     lookups.plans,
     flags.planId,
@@ -126,7 +140,14 @@ export async function prepareCreate(
             committed_plan_id: committed.committedPlanId,
             post_commit_behavior: committed.postCommitBehavior
           },
-    body: buildBody(flags, lookups, plan, committed),
+    body: buildBody(
+      flags,
+      lookups,
+      committed === undefined
+        ? { sku_item_price_id: flags.planId }
+        : committedPlanRequest(committed),
+      freeDiskFor(plan)
+    ),
     question:
       committed === undefined ? undefined : chargeQuestion(plan, committed),
     securityGroupId: lookups.securityGroup.defaulted
@@ -134,6 +155,32 @@ export async function prepareCreate(
       : undefined,
     spotWarning: spotPlanWarning(plan),
     warnings: addWarnings(collectWarnings(flags, lookups), plan)
+  };
+}
+
+// On a private cluster: no plan, no commitment, no spot.
+function prepareClusterCreate(
+  flags: CreateFlags,
+  lookups: CreateLookups,
+  cluster: TirPrivateClusterLaunch
+): PreparedCreate {
+  checkSsh(flags, lookups);
+  const freeDisk = freeDiskForGpus(cluster.body.custom_sku.gpu);
+  return {
+    billing: undefined,
+    body: buildBody(flags, lookups, cluster.body, freeDisk),
+    question: undefined,
+    securityGroupId: lookups.securityGroup.defaulted
+      ? lookups.securityGroup.id
+      : undefined,
+    spotWarning: undefined,
+    warnings: [
+      ...collectWarnings(flags, lookups),
+      describeTirPrivateClusterBilling(cluster, 'The container', {
+        freeGb: freeDisk,
+        label: 'Its workspace'
+      })
+    ]
   };
 }
 
@@ -157,9 +204,20 @@ function readCreateFlags(options: TirContainerCreateOptions): CreateFlags {
     );
   }
 
+  const cluster = readTirPrivateClusterLaunchFlags(options);
+  if (cluster !== undefined) {
+    assertNoPlanOnPrivateCluster(options);
+  } else if (options.planId === undefined) {
+    throw usageError(
+      'Pick a plan with --plan-id.',
+      `Find one with \`${formatTirCommand('container plan list')}\`, or launch on a private cluster with --private-cluster-id, --cpu and --memory.`
+    );
+  }
+
   return {
     addOns,
-    billing: normalizeBilling(options),
+    billing: cluster === undefined ? normalizeBilling(options) : undefined,
+    cluster,
     datasetIds: normalizePositiveIds(
       options.datasetId ?? [],
       'Dataset ID',
@@ -170,7 +228,10 @@ function readCreateFlags(options: TirContainerCreateOptions): CreateFlags {
     encryptDisk: options.encryptDisk === true,
     name: normalizeContainerName(options.name),
     pfsReadOnly: options.pfsReadOnly === true,
-    planId: normalizePositiveId(options.planId, 'Plan ID', '--plan-id'),
+    planId:
+      options.planId === undefined
+        ? 0
+        : normalizePositiveId(options.planId, 'Plan ID', '--plan-id'),
     reservedIpId: optionalId(
       options.reservedIpId,
       'Reserved IP ID',
@@ -239,15 +300,25 @@ async function lookUp(
   flags: CreateFlags
 ): Promise<CreateLookups> {
   const hasKeys = flags.sshKeyIds.length > 0;
+  const versionId =
+    flags.source.type === 'pre-built' ? flags.source.versionId : undefined;
+  const planClient = runtime.createTirPlanClient(credentials);
   const [image, plans, keys, securityGroup, diskLimit] = await Promise.all([
     resolveImage(flags.source, {
       image: runtime.createTirImageClient(credentials),
       registry: runtime.createTirRegistryClient(credentials)
     }),
-    listContainerPlans(
-      runtime.createTirPlanClient(credentials),
-      flags.source.type === 'pre-built' ? flags.source.versionId : undefined
-    ),
+    flags.cluster === undefined
+      ? listContainerPlans(planClient, versionId)
+      : resolveTirPrivateClusterLaunch(
+          {
+            plan: planClient,
+            privateCluster: runtime.createTirPrivateClusterClient(credentials)
+          },
+          flags.cluster,
+          { imageVersionId: versionId, service: 'notebook' },
+          { location: credentials.location, projectId: credentials.project_id }
+        ),
     hasKeys
       ? resolveSshKeys(
           runtime.createTirSshKeyClient(credentials),
@@ -284,9 +355,10 @@ async function lookUp(
   }
 
   return {
+    cluster: Array.isArray(plans) ? undefined : plans,
     image,
     keys: keys.map((key) => key.text),
-    plans,
+    plans: Array.isArray(plans) ? plans : [],
     securityGroup
   };
 }
@@ -389,20 +461,19 @@ function collectWarnings(flags: CreateFlags, lookups: CreateLookups): string[] {
   return warnings;
 }
 
+// compute is the plan, or on a private cluster the cluster and resources.
 function buildBody(
   flags: CreateFlags,
   lookups: CreateLookups,
-  plan: TirPlanItem,
-  committed: CommittedChoice | undefined
+  compute: Partial<TirNotebookCreateRequest>,
+  freeDisk: number
 ): TirNotebookCreateRequest {
   return {
     ...lookups.image.request,
-    ...(committed === undefined
-      ? { sku_item_price_id: flags.planId }
-      : committedPlanRequest(committed)),
-    ...optionalFields(flags, lookups),
     cluster_type: 'tir-cluster',
-    disk_size_in_gb: flags.disk ?? freeDiskFor(plan),
+    ...compute,
+    ...optionalFields(flags, lookups),
+    disk_size_in_gb: flags.disk ?? freeDisk,
     instance_type: 'paid_usage',
     kind: 'container',
     name: flags.name

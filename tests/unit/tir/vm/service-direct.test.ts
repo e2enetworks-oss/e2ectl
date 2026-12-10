@@ -42,6 +42,7 @@ function runtimeWith(
     createTirImageClient: unused,
     createTirNotebookClient: () => client,
     createTirPlanClient: unused,
+    createTirPrivateClusterClient: unused,
     createTirReservedIpClient: unused,
     createTirSecurityGroupClient: unused,
     createTirSshKeyClient: unused,

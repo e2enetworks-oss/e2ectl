@@ -4,6 +4,7 @@ import { addTirContextOptions } from '../../app/context-options.js';
 import type { CliRuntime } from '../../app/runtime.js';
 import { formatTirCommand } from '../api.js';
 import { tirNotebookStatusLabel } from '../notebook/index.js';
+import { addTirPrivateClusterLaunchOptions } from '../private-cluster/index.js';
 import { renderTirContainerResult } from './formatter.js';
 import {
   CONTAINER_DEFAULT_WAIT_TIMEOUT,
@@ -36,6 +37,7 @@ const POST_COMMIT_CHOICES = ['auto-renew', 'hourly', 'delete'];
 const POST_COMMIT_HELP =
   'What happens at the end of the committed term (default: auto-renew). delete: the container is deleted at the end of the term.';
 const PLAN_ID_HELP = `Hourly plan id from \`${formatTirCommand('container plan list')}\`.`;
+const CREATE_PLAN_ID_HELP = `${PLAN_ID_HELP} Required unless --private-cluster-id.`;
 
 function collect(value: string, previous: string[] = []): string[] {
   return [...previous, value];
@@ -339,15 +341,16 @@ function buildCreateCommand(command: Command): Command {
   const create = command
     .command('create')
     .description(
-      'Launch a container from an image on a plan. With --billing-type committed it asks first, naming the upfront charge.'
+      'Launch a container from an image on a plan, or on a private cluster with --private-cluster-id. With --billing-type committed it asks first, naming the upfront charge.'
     )
     .requiredOption(
       '--name <name>',
       'Name: starts with a letter; letters, digits, - and _; up to 50.'
     )
-    .requiredOption('--plan-id <planId>', PLAN_ID_HELP);
+    .option('--plan-id <planId>', CREATE_PLAN_ID_HELP);
   addImageOptions(create);
   addBillingOptions(create, 'hourly');
+  addTirPrivateClusterLaunchOptions(create);
   create
     .option(
       '--disk <GB>',
@@ -391,7 +394,7 @@ function buildCreateCommand(command: Command): Command {
     .option('--force', 'Skip the confirmation prompt.')
     .addHelpText(
       'after',
-      `\nExample:\n  ${formatTirCommand('container create --name train-1 --image-version-id <image-version-id> --plan-id <plan-id> --ssh-key-id <ssh-key-id> --wait')}\nFind <image-version-id> with ${formatTirCommand('container image list')}, <plan-id> with ${formatTirCommand('container plan list')} and <ssh-key-id> with ${formatTirCommand('ssh-key list')}.\n`
+      `\nExamples:\n  ${formatTirCommand('container create --name train-1 --image-version-id <image-version-id> --plan-id <plan-id> --ssh-key-id <ssh-key-id> --wait')}\n  ${formatTirCommand('container create --name train-2 --image-version-id <image-version-id> --private-cluster-id <private-cluster-id> --cpu 16 --memory 64 --gpu 1')}\nFind <image-version-id> with ${formatTirCommand('container image list')}, <plan-id> with ${formatTirCommand('container plan list')}, <private-cluster-id> with ${formatTirCommand('private-cluster list')} and <ssh-key-id> with ${formatTirCommand('ssh-key list')}.\n`
     );
   return addWaitOptions(create);
 }

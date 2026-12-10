@@ -10,6 +10,7 @@ import type {
   TirPostCommitBehavior
 } from '../notebook/index.js';
 import type { TirPlanItem } from '../plan/index.js';
+import type { TirPrivateClusterLaunchOptions } from '../private-cluster/index.js';
 
 export type TirVmContextOptions = TirContextOptions;
 
@@ -22,6 +23,7 @@ export type TirVmRuntime = Pick<
   | 'createTirImageClient'
   | 'createTirNotebookClient'
   | 'createTirPlanClient'
+  | 'createTirPrivateClusterClient'
   | 'createTirReservedIpClient'
   | 'createTirSecurityGroupClient'
   | 'createTirSshKeyClient'
@@ -82,13 +84,15 @@ export interface TirVmCreateOptions
     TirContextOptions,
     TirVmBillingOptions,
     TirVmForceOptions,
-    TirVmWaitOptions {
+    TirVmWaitOptions,
+    TirPrivateClusterLaunchOptions {
   count?: string;
   datasetId?: string[];
   disk?: string;
   imageVersionId?: string;
   name: string;
-  planId: string;
+  // Required unless --private-cluster-id.
+  planId?: string;
   reservedIpId?: string;
   securityGroupId?: string;
   snapshotId?: string;
