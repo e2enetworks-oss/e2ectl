@@ -10,7 +10,7 @@ Run `e2ectl tir configure` first, or pass `--account-id`, `--project-id` and
 
 - Browse the public model catalogue with `tir model-library`.
 - Import your own model repository with `tir model`.
-- Find the Hugging Face integration id a Hugging Face model needs with `tir integration list`.
+- Connect your Hugging Face, GitHub or Weights & Biases account as an External Integration with `tir integration`.
 - Deploy and manage model endpoints with `tir endpoint`.
 
 ## Browse the catalogue
@@ -22,7 +22,7 @@ e2ectl tir model-library get llama-3-1-8b-instruct
 
 `list` shows each model's slug, which `get` takes, with its parameter count, context
 window and smallest GPU memory footprint. `get` prints the Hugging Face id
-(`hf_model_id`), whether the model needs a Hugging Face integration, and the GPU sizes
+(`hf_model_id`), whether the model needs a Hugging Face external integration, and the GPU sizes
 it fits; its `--json` `hardware` lists only GPU plans. It also prints the two discovery steps,
 `tir endpoint framework list` and `tir endpoint plan list --framework vllm`; recipe
 mode is not part of this release, so there is no copy-paste deploy command.
@@ -51,6 +51,44 @@ e2ectl tir model create --name shared --storage-type external --bucket acme-buck
   --access-key AKIA... --secret-key-file ./bucket-secret
 ```
 
+## External Integrations
+
+An external integration stores a Hugging Face, GitHub or Weights & Biases token for the
+project. An endpoint that serves a Hugging Face model needs a Hugging Face
+external integration, and for a gated model such as `meta-llama/Llama-3.1-8B-Instruct` its
+token must have access to that model.
+
+```bash
+e2ectl tir integration create --type hugging-face --name hf-gated --token-file ./hf-token
+e2ectl tir integration create --type github --name ci-repos --token-file ./github-token
+e2ectl tir integration create --type weights-biases --name wandb-runs \
+  --wandb-username acme --wandb-project llm-finetune --token-file ./wandb-key
+e2ectl tir integration list --type hugging-face
+```
+
+The token is never a flag value. Pass `--token-file` with a file that holds it, or
+`--token-file -` to pipe it in; on a terminal, leave the flag out to be asked with
+hidden input. With `--json` or `--no-input` the file is required. The CLI never
+prints the token, and `list` shows only the id, name and type.
+
+E2E checks the token with Hugging Face, GitHub or W&B before saving it, and
+refuses a token they reject. A W&B project must already exist for that
+username. Names use lowercase letters, digits and dashes, start with a letter,
+and must be unique in the project, including deleted external integrations.
+
+```bash
+e2ectl tir integration update 812 --token-file ./hf-token
+e2ectl tir integration update 813 --name wandb-runs-2 --wandb-username acme --token-file ./wandb-key
+e2ectl tir integration delete 812
+```
+
+`update` renames an external integration or replaces its token; the token is always
+needed again because E2E checks it on every update. Only Hugging Face and
+Weights & Biases external integrations can be updated: for GitHub, create a new one and
+delete the old one. `delete` asks first (`--force` skips the question and is
+required with `--json` or `--no-input`). E2E does not check whether an endpoint
+or job still uses the external integration, so check before you delete it.
+
 ## Deploy an open-source model
 
 ```bash
@@ -69,11 +107,12 @@ from `tir endpoint plan list`; both differ per project and location. Pick a GPU
 plan that shows `Available: yes`.
 
 An hourly create states its rate and does not ask. A Hugging Face model needs
-`--hf-integration-id` from `tir integration list --type hugging-face`: E2E
-downloads the model with that integration's token, and for a gated model, such as
-`meta-llama/Llama-3.1-8B-Instruct`, the token must have access to it. The CLI
-only lists Hugging Face integrations: add one with your Hugging Face token in the
-console first.
+`--hf-integration-id`: create the external integration first with
+`e2ectl tir integration create --type hugging-face --name <name> --token-file <path>`
+(see [External Integrations](#external-integrations)),
+then pass its id, which `tir integration list --type hugging-face` also shows. E2E
+downloads the model with that external integration's token, and for a gated model, such as
+`meta-llama/Llama-3.1-8B-Instruct`, the token must have access to it.
 
 ## Deploy from your repository or a container image
 
