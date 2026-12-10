@@ -69,6 +69,15 @@ e2ectl tir container create --name train-1 --image-version-id <image-version-id>
   It checks every 10 seconds for up to 20 minutes; change that with `--wait-timeout 30m`.
   Progress goes to stderr, so stdout holds only the result.
 
+On a private cluster your project holds nodes of, give the cluster and the resources in place of
+a plan; its plan covers the compute, so only workspace beyond the free size is billed (see the
+[private cluster guide](./tir-private-cluster.md#run-containers-vms-and-endpoints-on-it)):
+
+```bash
+e2ectl tir container create --name train-2 --image-version-id <image-version-id> \
+  --private-cluster-id 31 --cpu 16 --memory 64 --gpu 1
+```
+
 If `--wait` runs out, the container still exists and is billed. Check it with
 `e2ectl tir container get <id>`; `e2ectl tir container event list <id>` says why it is still
 waiting (no capacity, a slow image pull, a crash loop).

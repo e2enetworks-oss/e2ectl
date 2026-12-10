@@ -126,6 +126,18 @@ then pass its id, which `tir external-integration list --type hugging-face` also
 downloads the model with that external integration's token, and for a gated model, such as
 `meta-llama/Llama-3.1-8B-Instruct`, the token must have access to it.
 
+On a private cluster your project holds nodes of, give the cluster and the
+resources in place of `--plan-id`. Its plan covers the compute, so the workers
+are not billed per hour; there is no committed billing there (see the
+[private cluster guide](./tir-private-cluster.md#run-containers-vms-and-endpoints-on-it)):
+
+```bash
+e2ectl tir endpoint create --name qwen-private --framework vllm \
+  --framework-version-id <framework-version-id> --hugging-face-id Qwen/Qwen3-8B \
+  --hf-integration-id <integration-id> \
+  --private-cluster-id 31 --cpu 26 --memory 250 --gpu 1
+```
+
 ## Deploy from your repository or a container image
 
 ```bash

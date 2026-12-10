@@ -67,6 +67,15 @@ e2ectl tir vm create --name web-1 --image-version-id <image-version-id> --plan-i
   change, and shows the launch stage and percent when the platform reports them (for example
   `VM 4102: waiting (provisioning_disk 40%)`), so stdout holds only the result.
 
+On a private cluster your project holds nodes of, give the cluster and the resources in place of
+a plan; its plan covers the compute, so only disk beyond the free size is billed (see the
+[private cluster guide](./tir-private-cluster.md#run-containers-vms-and-endpoints-on-it)):
+
+```bash
+e2ectl tir vm create --name gpu-1 --image-version-id <image-version-id> \
+  --private-cluster-id 31 --cpu 26 --memory 250 --gpu 1 --ssh-key-id 701
+```
+
 If a create `--wait` runs out, the VM still exists and is billed, and it can take hours to
 start if it is waiting for capacity. Check it with `e2ectl tir vm get <id>`.
 
