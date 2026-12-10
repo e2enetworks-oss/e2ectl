@@ -1,8 +1,7 @@
 export { buildTirFirewallCommand } from './command.js';
 export { TirFirewallApiClient, type TirFirewallClient } from './client.js';
 export type {
+  TirFirewallApiItem,
   TirFirewallCommandResult,
-  TirFirewallContextOptions,
-  TirFirewallItem,
-  TirFirewallListCommandResult
+  TirFirewallItem
 } from './types.js';
