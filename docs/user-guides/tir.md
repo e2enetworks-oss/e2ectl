@@ -223,5 +223,6 @@ one entry per platform set up.
 - [TIR Auto Scaling Groups](./tir-autoscale-group.md)
 - [TIR VM snapshots](./tir-vm-snapshots.md)
 - [TIR load balancers](./tir-load-balancer.md)
+- [TIR firewalls](./tir-firewall.md): a FortiGate for a VPC
 - [Config](./config.md)
 - [Automation cookbook](./automation.md)

@@ -51,5 +51,6 @@ The guides are split into two paths:
 - [TIR Auto Scaling Groups](./tir-autoscale-group.md)
 - [TIR VM snapshots](./tir-vm-snapshots.md)
 - [TIR load balancers](./tir-load-balancer.md)
+- [TIR firewalls](./tir-firewall.md)
 
 Command-guide filenames match the CLI command families so you can jump from `e2ectl <command> --help` directly into the matching page.
