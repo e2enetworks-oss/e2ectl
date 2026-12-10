@@ -427,9 +427,7 @@ function toPlan(
 }
 
 // Paid GPU plans in the groups the console shows.
-function privateClusterPlans(
-  groups: TirPlanApiGroups
-): TirPlanApiItem[] {
+function privateClusterPlans(groups: TirPlanApiGroups): TirPlanApiItem[] {
   return PLAN_GROUPS.flatMap((group) => {
     const plans = groups[group];
     return Array.isArray(plans)
