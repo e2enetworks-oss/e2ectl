@@ -70,6 +70,7 @@ const REFERENCE_ID_FLAGS = new Set([
   '--parameter-group-id',
   '--pfs-id',
   '--plan-id',
+  '--private-cluster-id',
   '--project-id',
   '--registry-id',
   '--request-id',
