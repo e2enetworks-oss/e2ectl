@@ -44,7 +44,7 @@ function renderList(
   items: Extract<TirParameterGroupCommandResult, { action: 'list' }>['items']
 ): string {
   if (items.length === 0) {
-    return `No parameter groups in this project. Create one with \`${formatTirCommand('parameter-group create --name <name> --template-id <id>')}\`.\n`;
+    return `No parameter groups of yours in this project and location. Create one with \`${formatTirCommand('parameter-group create --name <name> --template-id <id>')}\`.\n`;
   }
 
   const table = buildTable({

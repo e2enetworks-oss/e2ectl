@@ -150,7 +150,9 @@ describe('tir parameter-group commands', () => {
       fakeClient({ listParameterGroups: vi.fn(async () => []) })
     );
     const { stdout } = await run(['list']);
-    expect(stdout).toContain('No parameter groups');
+    expect(stdout).toContain(
+      'No parameter groups of yours in this project and location.'
+    );
   });
 
   it('gets one group and shows its overrides', async () => {
