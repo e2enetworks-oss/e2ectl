@@ -172,7 +172,7 @@ export interface TirEndpointItem {
   plan: TirEndpointPlan;
   replicas: TirEndpointReplicas;
   // Detail only: a curl call to the chat API, for a vllm or sglang endpoint
-  // with a public URL. The token is the $E2E_AUTH_TOKEN placeholder.
+  // with a public URL. The token is the <auth-token> placeholder.
   sample_request?: string | null;
   // Detail only.
   security_groups?: TirEndpointSecurityGroup[];
