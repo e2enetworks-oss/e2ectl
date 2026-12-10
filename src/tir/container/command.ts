@@ -785,6 +785,52 @@ function buildAttachCommands(
     reservedIp.outputHelp();
   });
 
+  const vpcIp = new Command('vpc-ip').description(
+    "A container's VPC IP, which connects it to one of your MyAccount VPCs."
+  );
+  addTirContextOptions(
+    addWaitOptions(
+      vpcIp
+        .command('attach <containerId>')
+        .description(
+          'Attach a VPC IP; one per container. The connection is made in the background.'
+        )
+        .requiredOption(
+          '--vpc-ip-id <id>',
+          'VPC IP reserved from a MyAccount VPC in this project and location.'
+        ),
+      'Wait until the VPC IP is connected.'
+    )
+  ).action(
+    async (
+      containerId: string,
+      options: Parameters<TirContainerService['vpcIpAttach']>[1],
+      commandInstance: Command
+    ) => {
+      write(await service.vpcIpAttach(containerId, options), commandInstance);
+    }
+  );
+  addTirContextOptions(
+    vpcIp
+      .command('detach <containerId>')
+      .description(
+        'Detach the VPC IP; the container loses its VPC connection and the IP stays reserved. Always asks first.'
+      )
+      .requiredOption('--vpc-ip-id <id>', 'Attached VPC IP id.')
+      .option('--force', forceHelp)
+  ).action(
+    async (
+      containerId: string,
+      options: Parameters<TirContainerService['vpcIpDetach']>[1],
+      commandInstance: Command
+    ) => {
+      write(await service.vpcIpDetach(containerId, options), commandInstance);
+    }
+  );
+  vpcIp.action(() => {
+    vpcIp.outputHelp();
+  });
+
   const publicIp = new Command('public-ip').description(
     "A container's floating public IP."
   );
@@ -1102,6 +1148,7 @@ function buildAttachCommands(
     securityGroup,
     sfs,
     sshKey,
-    startupScript
+    startupScript,
+    vpcIp
   ];
 }

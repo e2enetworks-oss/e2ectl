@@ -166,6 +166,8 @@ e2ectl tir container security-group detach 4821 --security-group-id 11442
 e2ectl tir container reserved-ip attach 4821 --reserved-ip-id 77
 e2ectl tir container reserved-ip detach 4821 --reserved-ip-id 77
 e2ectl tir container public-ip detach 4821                        # the address is lost
+e2ectl tir container vpc-ip attach 4821 --vpc-ip-id 812 --wait
+e2ectl tir container vpc-ip detach 4821 --vpc-ip-id 812
 e2ectl tir container dataset list 4821
 e2ectl tir container dataset attach 4821 --dataset-id 88           # /datasets/<name>
 e2ectl tir container dataset detach 4821 --dataset-id 88
@@ -195,6 +197,15 @@ e2ectl tir container alert detach 4821 --alert-id 14
 - `reserved-ip attach` needs an available IP from this project and location; `reserved-ip detach`
   needs an IP the container already has. To keep the floating IP the container has now, run
   `e2ectl tir reserved-ip reserve --container-id 4821`.
+- A VPC IP connects the container to one of your MyAccount VPCs; a container takes one. Reserve
+  it from a VPC in the TIR console (Reserved IPs, Reserve IP, Reserve from VPC); it must be in
+  this project and location. The console does not show its id: an attach with an unknown id exits
+  1 with `TIR_NOT_FOUND` and lists the VPC IPs there are, as `<id> (<address>, <status>)`.
+  `vpc-ip attach` returns once the connection is scheduled, with
+  `connection_status` (`connecting`, then `connected`); `--wait` waits until it is `connected` and
+  exits 1 with `TIR_CONTAINER_VPC_IP_FAILED` if it fails. Running the same attach again only
+  reports or waits. `vpc-ip detach` asks first; the IP stays reserved. `container get` lists the
+  attached VPC IP under `vpc_ips`.
 - `container get` shows the **egress IP**; allow-list it wherever outbound traffic must be allowed.
 - `security-group attach` takes at most five ids in one call. If the call fails partway, the error
   lists `done_ids` (and `Done:` in human output) so you know what landed.

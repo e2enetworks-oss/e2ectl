@@ -210,6 +210,16 @@ export interface TirContainerAlertIdsOptions
   alertId?: string[];
 }
 
+export interface TirContainerVpcIpAttachOptions
+  extends TirContextOptions, TirContainerWaitOptions {
+  vpcIpId?: string;
+}
+
+export interface TirContainerVpcIpDetachOptions
+  extends TirContextOptions, TirContainerForceOptions {
+  vpcIpId?: string;
+}
+
 // One attach/detach command's ids under the side's own key, plus the ids
 // that already went through when a later call failed.
 interface TirContainerAttachBase {
@@ -255,6 +265,15 @@ export interface TirContainerPfsAttachResult extends TirContainerAttachBase {
 export interface TirContainerStartupScriptAttachResult extends TirContainerAttachBase {
   action: 'startup-script-attach' | 'startup-script-detach';
   startup_script_ids: number[];
+}
+
+// connection_status (attach only) is the VPC IP's, in lower case:
+// connecting, connected, connection_failed or idle.
+export interface TirContainerVpcIpAttachResult extends TirContainerAttachBase {
+  action: 'vpc-ip-attach' | 'vpc-ip-detach';
+  connection_status?: string | null;
+  vpc_ip_ids: number[];
+  waited?: boolean;
 }
 
 export interface TirContainerAlertAttachResult extends TirContainerAttachBase {
@@ -337,7 +356,8 @@ export type TirContainerAttachResult =
   | TirContainerSecurityGroupAttachResult
   | TirContainerSfsAttachResult
   | TirContainerSshKeyAttachResult
-  | TirContainerStartupScriptAttachResult;
+  | TirContainerStartupScriptAttachResult
+  | TirContainerVpcIpAttachResult;
 
 export type TirContainerAttachListResult =
   | TirContainerAlertListResult

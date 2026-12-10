@@ -1,13 +1,15 @@
 // container attach/detach: SSH keys, security groups, reserved and floating
-// public IPs, datasets, SFS, PFS, startup scripts and alerts. The service
+// public IPs, VPC IPs, datasets, SFS, PFS, startup scripts and alerts. The service
 // reads the container first, then calls one of these with the pre-read.
 import type { ResolvedTirCredentials } from '../../config/index.js';
-import { AppError } from '../../core/errors.js';
+import { AppError, CliError, EXIT_CODES } from '../../core/errors.js';
 import {
   normalizePositiveId,
   normalizePositiveIds
 } from '../../core/normalize.js';
+import { parseWaitTimeout, waitForStatus } from '../../core/waiter.js';
 import {
+  afterWrite,
   formatTirCommand,
   rebuildError,
   tirApiText,
@@ -57,7 +59,10 @@ import type {
   TirContainerSshKeyAttachResult,
   TirContainerSshKeyOptions,
   TirContainerStartupScriptAttachResult,
-  TirContainerStartupScriptIdsOptions
+  TirContainerStartupScriptIdsOptions,
+  TirContainerVpcIpAttachOptions,
+  TirContainerVpcIpAttachResult,
+  TirContainerVpcIpDetachOptions
 } from './types.js';
 
 const RESTART_WARNING = 'This restarts the container.';
@@ -314,6 +319,153 @@ export async function reservedIpDetach(
     container_id: containerId,
     reserved_ip_ids: [reservedIpId]
   };
+}
+
+// A VPC IP connects the container to one of your MyAccount VPCs. The attach
+// is scheduled; --wait polls the IP until it is connected.
+export async function vpcIpAttach(
+  context: AttachContext,
+  options: TirContainerVpcIpAttachOptions,
+  intervalMs: number
+): Promise<TirContainerVpcIpAttachResult> {
+  const { id: containerId } = context.ref;
+  const vpcIpId = normalizePositiveId(
+    options.vpcIpId ?? '',
+    'VPC IP ID',
+    '--vpc-ip-id'
+  );
+  const timeoutMs =
+    options.wait === true ? parseWaitTimeout(options.waitTimeout) : undefined;
+  const reservedIps = context.runtime.createTirReservedIpClient(
+    context.credentials
+  );
+  // The API fails with a 500 on an id that is not a VPC IP of the project.
+  // The console shows no ids, so the error lists the ones there are.
+  const vpcIps = await reservedIps.listVpcIps();
+  if (!vpcIps.some((ip) => ip.id === vpcIpId)) {
+    throw containerError(
+      'TIR_NOT_FOUND',
+      `VPC IP ${vpcIpId} was not found in this project and location.`,
+      vpcIps.length === 0
+        ? 'Reserve a VPC IP from one of your MyAccount VPCs in the TIR console (Reserved IPs, Reserve IP, Reserve from VPC), then run this again with its id.'
+        : `VPC IPs here: ${vpcIps.map((ip) => `${ip.id} (${ip.ip_address}, ${ip.status})`).join(', ')}.`
+    );
+  }
+  // Already on this container: a rerun only reports or waits.
+  const attached = (context.raw.vpc_ips ?? []).some(
+    (address) => address.id === vpcIpId
+  );
+  if (!attached) {
+    await context.client.attachVpcIp(containerId, vpcIpId);
+  }
+
+  const status = await afterWrite(vpcIpId, async () => {
+    if (timeoutMs === undefined) {
+      const row = (await reservedIps.listVpcIps()).find(
+        (ip) => ip.id === vpcIpId
+      );
+      return toTirStatus(row?.connection_status ?? '') || null;
+    }
+    return await waitForVpcIp(context, vpcIpId, intervalMs, timeoutMs);
+  });
+  return {
+    action: 'vpc-ip-attach',
+    connection_status: status,
+    container_id: containerId,
+    done_ids: [vpcIpId],
+    vpc_ip_ids: [vpcIpId],
+    waited: timeoutMs !== undefined
+  };
+}
+
+async function waitForVpcIp(
+  context: AttachContext,
+  vpcIpId: number,
+  intervalMs: number,
+  timeoutMs: number
+): Promise<string> {
+  const { id: containerId } = context.ref;
+  const reservedIps = context.runtime.createTirReservedIpClient(
+    context.credentials
+  );
+  const result = await waitForStatus({
+    describe: (status: string) => status,
+    isDone: (status) => status === 'connected',
+    // Idle or gone after an accepted attach means it was rolled back.
+    isFailed: (status) =>
+      ['connection_failed', 'idle', 'not_found'].includes(status),
+    label: `VPC IP ${vpcIpId}`,
+    poll: { intervalMs, timeoutMs },
+    progress: (line) => {
+      context.runtime.stderr.write(line);
+    },
+    read: async () => {
+      const row = (await reservedIps.listVpcIps()).find(
+        (ip) => ip.id === vpcIpId
+      );
+      return row === undefined
+        ? 'not_found'
+        : toTirStatus(row.connection_status ?? 'connecting');
+    }
+  });
+  if (result === undefined) {
+    throw new CliError(
+      `VPC IP ${vpcIpId} is still connecting to container ${containerId}.`,
+      {
+        code: 'TIR_WAIT_TIMEOUT',
+        exitCode: EXIT_CODES.general,
+        suggestion: `Run \`${formatTirCommand(`container vpc-ip attach ${containerId} --vpc-ip-id ${vpcIpId} --wait`)}\` again to keep waiting.`
+      }
+    );
+  }
+  if (result.failed) {
+    throw containerError(
+      'TIR_CONTAINER_VPC_IP_FAILED',
+      `VPC IP ${vpcIpId} did not connect to container ${containerId} (${result.value}).`,
+      `Check \`${formatTirCommand(`container get ${containerId}`)}\`, detach the VPC IP if it is still listed, then attach it again.`
+    );
+  }
+  return result.value;
+}
+
+export async function vpcIpDetach(
+  context: AttachContext,
+  options: TirContainerVpcIpDetachOptions
+): Promise<TirContainerVpcIpAttachResult> {
+  const { id: containerId } = context.ref;
+  const vpcIpId = normalizePositiveId(
+    options.vpcIpId ?? '',
+    'VPC IP ID',
+    '--vpc-ip-id'
+  );
+  const address = (context.raw.vpc_ips ?? []).find(
+    (candidate) => candidate.id === vpcIpId
+  );
+  if (address === undefined) {
+    throw containerError(
+      'TIR_VPC_IP_NOT_ATTACHED',
+      `VPC IP ${vpcIpId} is not attached to container ${containerId}.`,
+      `Check \`${formatTirCommand(`container get ${containerId}`)}\`.`
+    );
+  }
+  const result = {
+    action: 'vpc-ip-detach' as const,
+    cancelled: false,
+    container_id: containerId,
+    done_ids: [] as number[],
+    vpc_ip_ids: [vpcIpId]
+  };
+  if (
+    !(await context.confirm(
+      options.force,
+      `Detach VPC IP ${vpcIpId} (${address.ip_address}) from container ${containerId}? The container loses its connection to the VPC; the IP stays reserved.`
+    ))
+  ) {
+    return { ...result, cancelled: true };
+  }
+
+  await context.client.detachVpcIp(containerId, vpcIpId);
+  return { ...result, done_ids: [vpcIpId] };
 }
 
 export async function publicIpDetach(

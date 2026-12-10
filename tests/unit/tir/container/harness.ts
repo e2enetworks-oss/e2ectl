@@ -134,6 +134,19 @@ export const IMAGES: TirImageApiItem[] = [
   }
 ];
 
+// A VPC IP reserved from a MyAccount VPC, free to attach.
+export const VPC_IP = {
+  connection_status: 'Idle',
+  created_at: '2026-12-01T10:00:00Z',
+  id: 812,
+  ip_address: '10.20.0.5',
+  location: 'Delhi',
+  service_id: null,
+  service_name: '',
+  service_type: '',
+  status: 'Available'
+};
+
 export type FakeNotebookClient = {
   [K in keyof TirNotebookClient]: ReturnType<typeof vi.fn> &
     TirNotebookClient[K];
@@ -147,10 +160,12 @@ export function fakeNotebookClient(
     attachDatasets: vi.fn(() => Promise.resolve()),
     attachSecurityGroups: vi.fn(() => Promise.resolve()),
     attachStartupScripts: vi.fn(() => Promise.resolve()),
+    attachVpcIp: vi.fn(() => Promise.resolve()),
     detachAlert: vi.fn(() => Promise.resolve()),
     detachDatasets: vi.fn(() => Promise.resolve()),
     detachSecurityGroup: vi.fn(() => Promise.resolve()),
     detachStartupScripts: vi.fn(() => Promise.resolve()),
+    detachVpcIp: vi.fn(() => Promise.resolve()),
     listAttachedAlerts: vi.fn(() => Promise.resolve([])),
     listMountedDatasets: vi.fn(() => Promise.resolve([])),
     listMountedPfs: vi.fn(() => Promise.resolve([])),
@@ -217,7 +232,10 @@ export interface Harness {
   pfs: { listPfs: ReturnType<typeof vi.fn> };
   plans: { listPlans: ReturnType<typeof vi.fn> };
   registry: Partial<Record<keyof TirRegistryClient, ReturnType<typeof vi.fn>>>;
-  reservedIps: { listReservedIps: ReturnType<typeof vi.fn> };
+  reservedIps: {
+    listReservedIps: ReturnType<typeof vi.fn>;
+    listVpcIps: ReturnType<typeof vi.fn>;
+  };
   run(args: string[], options?: { json?: boolean }): Promise<unknown>;
   securityGroups: {
     getSecurityGroup: ReturnType<typeof vi.fn>;
@@ -313,7 +331,8 @@ export async function createHarness(
             }
           ]
         })
-      )
+      ),
+      listVpcIps: vi.fn(() => Promise.resolve([VPC_IP]))
     },
     securityGroups: {
       getSecurityGroup: vi.fn(() =>

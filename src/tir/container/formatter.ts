@@ -23,6 +23,7 @@ import type {
   TirContainerStateCommandResult,
   TirContainerSshKeyAttachResult,
   TirContainerStartupScriptAttachResult,
+  TirContainerVpcIpAttachResult,
   TirSavedImageItem
 } from './types.js';
 
@@ -497,6 +498,7 @@ function renderAttach(
     | TirContainerSfsAttachResult
     | TirContainerSshKeyAttachResult
     | TirContainerStartupScriptAttachResult
+    | TirContainerVpcIpAttachResult
 ): string {
   if (result.cancelled === true) {
     return 'Cancelled; nothing changed.\n';
@@ -508,7 +510,11 @@ function renderAttach(
   const sideIds = attachIds(result);
   const verb = result.action.endsWith('-attach') ? 'Attached' : 'Detached';
   const direction = verb === 'Attached' ? 'to' : 'from';
-  return `${verb} ${noun} ${sideIds.join(', ')} ${direction} container ${result.container_id}.\n`;
+  const connection =
+    result.action === 'vpc-ip-attach' && result.connection_status
+      ? ` Connection: ${result.connection_status}.`
+      : '';
+  return `${verb} ${noun} ${sideIds.join(', ')} ${direction} container ${result.container_id}.${connection}\n`;
 }
 
 const ATTACH_NOUNS: Record<string, string> = {
@@ -519,7 +525,8 @@ const ATTACH_NOUNS: Record<string, string> = {
   'security-group': 'security group',
   sfs: 'SFS',
   'ssh-key': 'SSH key',
-  'startup-script': 'startup script'
+  'startup-script': 'startup script',
+  'vpc-ip': 'VPC IP'
 };
 
 function attachNoun(action: TirContainerAttachResult['action']): string {

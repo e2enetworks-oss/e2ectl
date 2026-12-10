@@ -1048,4 +1048,57 @@ describe('tir container against a fake TIR API', () => {
       await stop(fixture);
     }
   });
+  it('attaches a VPC IP and waits until it is connected', async () => {
+    const statuses = ['Idle', 'Connecting', 'Connected'];
+    const vpcIp = {
+      created_at: '2026-12-01T10:00:00Z',
+      id: 812,
+      ip_address: '10.20.0.5',
+      location: 'Delhi',
+      service_id: null,
+      service_name: '',
+      service_type: '',
+      status: 'Available'
+    };
+    const fixture = await start({
+      'GET /gpu/reserved_ips/private-ip/': () =>
+        ok([
+          {
+            ...vpcIp,
+            connection_status:
+              statuses.length > 1 ? statuses.shift() : statuses[0]
+          }
+        ]),
+      'POST /gpu/notebooks/4821/vpc_ips/812/': () =>
+        ok('VPC IP attach action scheduled successfully.')
+    });
+    try {
+      const result = await fixture.run([
+        '--json',
+        'tir',
+        'container',
+        'vpc-ip',
+        'attach',
+        '4821',
+        '--vpc-ip-id',
+        '812',
+        '--wait'
+      ]);
+
+      expect(result.exitCode).toBe(0);
+      expect(JSON.parse(result.stdout)).toEqual({
+        action: 'vpc-ip-attach',
+        connection_status: 'connected',
+        container_id: 4821,
+        done_ids: [812],
+        vpc_ip_ids: [812],
+        waited: true
+      });
+      expect(writes(fixture.server)).toEqual([
+        'POST /gpu/notebooks/4821/vpc_ips/812/'
+      ]);
+    } finally {
+      await stop(fixture);
+    }
+  });
 });

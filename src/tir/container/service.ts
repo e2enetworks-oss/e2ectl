@@ -62,6 +62,8 @@ import {
   sshKeyDetach,
   startupScriptAttach,
   startupScriptDetach,
+  vpcIpAttach,
+  vpcIpDetach,
   type AttachContext
 } from './attach.js';
 import { prepareCreate } from './create.js';
@@ -123,6 +125,9 @@ import type {
   TirContainerStartupScriptIdsOptions,
   TirContainerUpdateOptions,
   TirContainerUpgradeOptions,
+  TirContainerVpcIpAttachOptions,
+  TirContainerVpcIpAttachResult,
+  TirContainerVpcIpDetachOptions,
   TirContainerWaitOptions,
   TirSavedImageCreateCommandResult,
   TirSavedImageCreateOptions,
@@ -375,6 +380,27 @@ export class TirContainerService {
     options: TirContainerPfsIdsOptions
   ): Promise<TirContainerPfsAttachResult> {
     return await pfsDetach(
+      await this.writeContext(containerId, options),
+      options
+    );
+  }
+
+  async vpcIpAttach(
+    containerId: string,
+    options: TirContainerVpcIpAttachOptions
+  ): Promise<TirContainerVpcIpAttachResult> {
+    return await vpcIpAttach(
+      await this.writeContext(containerId, options),
+      options,
+      this.pollIntervalMs()
+    );
+  }
+
+  async vpcIpDetach(
+    containerId: string,
+    options: TirContainerVpcIpDetachOptions
+  ): Promise<TirContainerVpcIpAttachResult> {
+    return await vpcIpDetach(
       await this.writeContext(containerId, options),
       options
     );
