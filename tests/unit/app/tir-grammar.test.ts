@@ -32,6 +32,7 @@ const VERBS = new Set([
   'unblock',
   'connect',
   'reset-password',
+  'rebuild',
   'reserve',
   'configure',
   'test',
