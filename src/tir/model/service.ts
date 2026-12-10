@@ -11,6 +11,17 @@ import {
   normalizeRequiredString
 } from '../../core/normalize.js';
 import { formatTirCommand, tirApiText, toTirStatus } from '../api.js';
+import {
+  downloadFromUrl,
+  objectFolder,
+  objectNotDeleted,
+  objectNotFound,
+  readUploadFile,
+  resolveDownloadPath,
+  uploadObjectName,
+  uploadToUrl,
+  type TransferProgress
+} from '../transfer.js';
 import type { TirModelClient } from './client.js';
 import type {
   TirModelApiItem,
@@ -26,10 +37,14 @@ import type {
   TirModelListOptions,
   TirModelObjectDeleteCommandResult,
   TirModelObjectDeleteOptions,
+  TirModelObjectDownloadCommandResult,
+  TirModelObjectDownloadOptions,
   TirModelObjectListCommandResult,
   TirModelObjectApiItem,
   TirModelObjectListOptions,
   TirModelObjectItem,
+  TirModelObjectUploadCommandResult,
+  TirModelObjectUploadOptions,
   TirModelStorageType
 } from './types.js';
 
@@ -47,6 +62,8 @@ export interface TirModelServiceDependencies {
   promptSecret(message: string): Promise<string>;
   readText(path: string, flag: string): Promise<string>;
   store: CredentialResolutionStore;
+  // Set only when stderr is a terminal.
+  transferProgress: TransferProgress | undefined;
 }
 
 export class TirModelService {
@@ -197,6 +214,11 @@ export class TirModelService {
     );
     const client = await this.createClient(options);
     const model = await this.readModel(client, id);
+    const listHint = formatTirCommand(`model object list ${id}`);
+    // Delete never fails for a name that is not there.
+    if (!(await this.hasObject(client, id, objectName))) {
+      throw objectNotFound(objectName, listHint);
+    }
     const confirmed = await confirmUnlessForced(
       this.dependencies,
       options.force,
@@ -217,6 +239,9 @@ export class TirModelService {
     } catch (error: unknown) {
       throw explainObjectDeleteError(error, objectName);
     }
+    if (await this.hasObject(client, id, objectName)) {
+      throw objectNotDeleted(objectName, listHint);
+    }
 
     return {
       action: 'object-delete',
@@ -225,6 +250,84 @@ export class TirModelService {
       object_name: objectName,
       waited: false
     };
+  }
+
+  async uploadObject(
+    modelId: string,
+    options: TirModelObjectUploadOptions
+  ): Promise<TirModelObjectUploadCommandResult> {
+    const id = normalizeModelId(modelId);
+    const file = await readUploadFile(
+      normalizeRequiredString(options.file, 'File', '--file'),
+      `Upload it with mc or another S3 tool: \`${formatTirCommand(`model credential get ${id}`)}\` prints the keys.`
+    );
+    const objectName = uploadObjectName(file.path, options.folder);
+    const client = await this.createClient(options);
+    await this.readModel(client, id);
+    const url = await this.runRead(
+      () => client.getObjectUrl(id, objectName, 'upload'),
+      { id }
+    );
+    await uploadToUrl(
+      url,
+      file,
+      objectName,
+      this.dependencies.transferProgress
+    );
+    return {
+      action: 'object-upload',
+      model_id: id,
+      object_name: objectName,
+      size_bytes: file.size
+    };
+  }
+
+  async downloadObject(
+    modelId: string,
+    options: TirModelObjectDownloadOptions
+  ): Promise<TirModelObjectDownloadCommandResult> {
+    const id = normalizeModelId(modelId);
+    const objectName = normalizeRequiredString(
+      options.objectName,
+      'Object name',
+      '--object-name'
+    );
+    const target = await resolveDownloadPath(
+      objectName,
+      options.output,
+      options.force ?? false
+    );
+    const client = await this.createClient(options);
+    await this.readModel(client, id);
+    const url = await this.runRead(
+      () => client.getObjectUrl(id, objectName, 'download'),
+      { id }
+    );
+    const size = await downloadFromUrl(
+      url,
+      target,
+      objectName,
+      this.dependencies.transferProgress
+    );
+    return {
+      action: 'object-download',
+      model_id: id,
+      object_name: objectName,
+      path: target,
+      size_bytes: size
+    };
+  }
+
+  private async hasObject(
+    client: TirModelClient,
+    id: number,
+    objectName: string
+  ): Promise<boolean> {
+    const rows = await this.runRead(
+      () => client.listObjects(id, objectFolder(objectName)),
+      { id }
+    );
+    return rows.some((row) => row.name === objectName);
   }
 
   private async buildCreateBody(

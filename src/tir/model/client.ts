@@ -3,6 +3,7 @@
 //   Only the service's credential get reads it.
 // - Lists are paged; page_no and per_page fetch one page.
 // - A repository read can wrap a failed status sync in a 412.
+// - objects/ answers with a presigned link (a credential) as data.
 import type { ApiEnvelope, ApiTransport } from '../../http/index.js';
 import { asUpstreamFailure } from '../api.js';
 import type { TirModelApiItem, TirModelObjectApiItem } from './types.js';
@@ -21,6 +22,11 @@ export interface TirModelClient {
   deleteModel(id: number): Promise<void>;
   deleteObject(id: number, objectName: string): Promise<void>;
   getModel(id: number): Promise<TirModelApiItem>;
+  getObjectUrl(
+    id: number,
+    objectName: string,
+    direction: 'download' | 'upload'
+  ): Promise<string>;
   listModels(): Promise<TirModelApiItem[]>;
   listObjects(
     id: number,
@@ -58,6 +64,18 @@ export class TirModelApiClient implements TirModelClient {
     } catch (error: unknown) {
       throw asUpstreamFailure(error, 'GET', UPSTREAM_PATTERNS);
     }
+  }
+
+  async getObjectUrl(
+    id: number,
+    objectName: string,
+    direction: 'download' | 'upload'
+  ): Promise<string> {
+    const response = await this.transport.get<ApiEnvelope<string>>(
+      `${MODELS_PATH}${id}/objects/`,
+      { query: { action: direction, file_name: objectName } }
+    );
+    return response.data;
   }
 
   async listModels(): Promise<TirModelApiItem[]> {

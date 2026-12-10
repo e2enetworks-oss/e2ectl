@@ -13,7 +13,9 @@ import type {
   TirModelDeleteOptions,
   TirModelListOptions,
   TirModelObjectDeleteOptions,
-  TirModelObjectListOptions
+  TirModelObjectDownloadOptions,
+  TirModelObjectListOptions,
+  TirModelObjectUploadOptions
 } from './types.js';
 
 interface GlobalOptions {
@@ -36,10 +38,18 @@ export function buildTirModelCommand(runtime: CliRuntime): Command {
     },
     promptSecret: (message) => runtime.promptSecret(message),
     readText: readTextInput,
-    store: runtime.store
+    store: runtime.store,
+    // Transfer progress redraws one line, so only on a terminal.
+    get transferProgress() {
+      return runtime.isInteractive
+        ? (text: string) => {
+            runtime.stderr.write(text);
+          }
+        : undefined;
+    }
   });
   const command = new Command('model').description(
-    'Manage your model repositories: import a model, list its bucket files and delete it.'
+    'Manage your model repositories: import a model, upload, download and delete its files, and delete it.'
   );
   const write = (result: TirModelCommandResult, commandInstance: Command) => {
     const json = commandInstance.optsWithGlobals<GlobalOptions>().json ?? false;
@@ -156,7 +166,7 @@ export function buildTirModelCommand(runtime: CliRuntime): Command {
   command.addCommand(credential);
 
   const object = new Command('object').description(
-    'Browse and delete files in a model repository bucket.'
+    'List, upload, download and delete files in a model repository bucket.'
   );
   object.helpCommand(
     'help [command]',
@@ -178,9 +188,60 @@ export function buildTirModelCommand(runtime: CliRuntime): Command {
   );
   addTirContextOptions(
     object
+      .command('upload <modelId>')
+      .description(
+        'Upload one file, up to 5 GB. A file with the same name is replaced. Storage is billed at the Object Storage rate.'
+      )
+      .requiredOption('--file <path>', 'The file to upload.')
+      .option(
+        '--folder <path>',
+        'Destination folder in the bucket, like weights/. Default: the top of the bucket.'
+      )
+      .addHelpText(
+        'after',
+        `\nExample:\n  ${formatTirCommand('model object upload 77 --file ./config.json --folder weights/')}\n\nFor bigger files or whole folders, use mc or another S3 tool with the keys from \`${formatTirCommand('model credential get <modelId>')}\`.\n`
+      )
+  ).action(
+    async (
+      modelId: string,
+      options: TirModelObjectUploadOptions,
+      commandInstance: Command
+    ) => {
+      write(await service.uploadObject(modelId, options), commandInstance);
+    }
+  );
+  addTirContextOptions(
+    object
+      .command('download <modelId>')
+      .description(
+        'Download one file. An existing local file is kept unless --force.'
+      )
+      .requiredOption(
+        '--object-name <name>',
+        'Full name of the file in the bucket, like weights/config.json.'
+      )
+      .option(
+        '--output <path>',
+        'Where to save it: a file, or a folder to save it in. Default: its own name, here.'
+      )
+      .option('--force', 'Replace the local file if it exists.')
+  ).action(
+    async (
+      modelId: string,
+      options: TirModelObjectDownloadOptions,
+      commandInstance: Command
+    ) => {
+      write(await service.downloadObject(modelId, options), commandInstance);
+    }
+  );
+  addTirContextOptions(
+    object
       .command('delete <modelId>')
       .description('Delete one object from the repository bucket.')
-      .requiredOption('--object-name <name>', 'Exact key to delete.')
+      .requiredOption(
+        '--object-name <name>',
+        'Full name, as object list shows it, like weights/config.json.'
+      )
       .option('--force', 'Skip the confirmation prompt.')
   ).action(
     async (

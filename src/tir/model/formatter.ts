@@ -1,6 +1,7 @@
 import { stableStringify, type JsonValue } from '../../core/json.js';
 import { buildTable } from '../../core/table.js';
 import { formatTirCommand } from '../api.js';
+import { formatBytes } from '../transfer.js';
 import type {
   TirModelCommandResult,
   TirModelCredentialCommandResult,
@@ -39,6 +40,10 @@ export function renderTirModelResult(
       return result.cancelled
         ? 'Deletion cancelled.\n'
         : `Deleted ${result.object_name}.\n`;
+    case 'object-upload':
+      return `Uploaded ${result.object_name} (${formatBytes(result.size_bytes)}).\n`;
+    case 'object-download':
+      return `Saved ${result.object_name} to ${result.path} (${formatBytes(result.size_bytes)}).\n`;
   }
 }
 

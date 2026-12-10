@@ -18,8 +18,12 @@ export type {
   TirModelObjectApiItem,
   TirModelObjectDeleteCommandResult,
   TirModelObjectDeleteOptions,
+  TirModelObjectDownloadCommandResult,
+  TirModelObjectDownloadOptions,
   TirModelObjectItem,
   TirModelObjectListCommandResult,
   TirModelObjectListOptions,
+  TirModelObjectUploadCommandResult,
+  TirModelObjectUploadOptions,
   TirModelStorageType
 } from './types.js';

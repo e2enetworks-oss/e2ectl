@@ -38,6 +38,7 @@ function memoryClient(overrides: Partial<TirModelClient>): TirModelClient {
     deleteModel: () => Promise.resolve(),
     deleteObject: () => Promise.resolve(),
     getModel: () => Promise.resolve(MODEL),
+    getObjectUrl: () => Promise.resolve('http://127.0.0.1:9/never'),
     listModels: () => Promise.resolve([MODEL]),
     listObjects: () => Promise.resolve([]),
     ...overrides
@@ -197,10 +198,18 @@ describe('tir model commands', () => {
 
   it('deletes one object after confirmation', async () => {
     let called: { id: number; name: string } | undefined;
+    const folders: Array<string | undefined> = [];
     const client = memoryClient({
       deleteObject: (id, name) => {
         called = { id, name };
         return Promise.resolve();
+      },
+      // There before the delete, gone after.
+      listObjects: (_id, prefix) => {
+        folders.push(prefix);
+        return Promise.resolve(
+          called === undefined ? [{ is_dir: false, name: 'weights/a.bin' }] : []
+        );
       }
     });
     const { output } = await run(
@@ -218,6 +227,7 @@ describe('tir model commands', () => {
       client
     );
     expect(called).toEqual({ id: 77, name: 'weights/a.bin' });
+    expect(folders).toEqual(['weights/', 'weights/']);
     expect(JSON.parse(output) as Record<string, unknown>).toMatchObject({
       action: 'object-delete',
       cancelled: false,
@@ -361,7 +371,7 @@ describe('model command edges', () => {
     ]);
 
     const cancelled = await run(
-      ['tir', 'model', 'object', 'delete', '77', '--object-name', 'x'],
+      ['tir', 'model', 'object', 'delete', '77', '--object-name', 'a.bin'],
       objects,
       false
     );
@@ -465,7 +475,8 @@ describe('model create and delete errors', () => {
       deleteObject: () =>
         Promise.reject(
           new AppError('missing', { code: 'NOT_FOUND', httpStatus: 404 })
-        )
+        ),
+      listObjects: () => Promise.resolve([{ name: 'x' }])
     });
     await expect(
       run(

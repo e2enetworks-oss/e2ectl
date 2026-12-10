@@ -93,6 +93,17 @@ export interface TirModelObjectListOptions extends TirContextOptions {
   prefix?: string;
 }
 
+export interface TirModelObjectUploadOptions extends TirContextOptions {
+  file: string;
+  folder?: string;
+}
+
+export interface TirModelObjectDownloadOptions extends TirContextOptions {
+  force?: boolean;
+  objectName: string;
+  output?: string;
+}
+
 export interface TirModelObjectDeleteOptions extends TirContextOptions {
   force?: boolean;
   objectName: string;
@@ -142,6 +153,21 @@ export interface TirModelObjectDeleteCommandResult {
   waited: false;
 }
 
+export interface TirModelObjectUploadCommandResult {
+  action: 'object-upload';
+  model_id: number;
+  object_name: string;
+  size_bytes: number;
+}
+
+export interface TirModelObjectDownloadCommandResult {
+  action: 'object-download';
+  model_id: number;
+  object_name: string;
+  path: string;
+  size_bytes: number;
+}
+
 export type TirModelCommandResult =
   | TirModelCreateCommandResult
   | TirModelCredentialCommandResult
@@ -149,4 +175,6 @@ export type TirModelCommandResult =
   | TirModelGetCommandResult
   | TirModelListCommandResult
   | TirModelObjectDeleteCommandResult
-  | TirModelObjectListCommandResult;
+  | TirModelObjectDownloadCommandResult
+  | TirModelObjectListCommandResult
+  | TirModelObjectUploadCommandResult;
