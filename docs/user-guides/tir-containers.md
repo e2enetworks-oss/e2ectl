@@ -57,6 +57,8 @@ e2ectl tir container create --name train-1 --image-version-id <image-version-id>
   reference in that registry), or `--public-image <name>:<tag>`.
 - Workspace: 200 GB is included with whole-GPU plans and 30 GB with other plans; that is also the
   default `--disk`. More is billed per GB. Up to 15000 GB, or your account's limit if it is lower.
+  `get` shows the workspace as `Size` (what you asked for) and `Free up to` (the size up to which
+  the disk is not billed); a smaller `--disk` does not get the free size.
 - `--encrypt-disk` and `--add-on gradio|tensorboard` work with pre-built images only.
 - `--reserved-ip-id` (an available reserved IP), `--startup-script-id` (repeatable),
   `--dataset-id` (repeatable; mounted at `/datasets/<name>`; not Block datasets),

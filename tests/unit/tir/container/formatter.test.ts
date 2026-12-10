@@ -490,6 +490,10 @@ describe('renderContainer', () => {
     expect(output).toContain('Term ends: 2027-01-03T09:35:18Z');
     expect(output).toContain('At term end: delete');
     expect(output).toContain('Local NVMe: 900 GB at /mnt/local');
+    expect(output).toContain(
+      'Free up to: 30 GB (no charge for the disk up to this size)'
+    );
+    expect(output).not.toContain('Included');
     expect(output).toContain('1x');
     expect(output).toContain('Egress IP: 198.51.100.9');
     expect(output).toContain('198.51.100.7');

@@ -245,7 +245,13 @@ function planLines(item: TirNotebookItem): [string, string][] {
 function workspaceLines(item: TirNotebookItem): [string, string][] {
   return [
     ['Size', item.disk_size_gb === null ? '' : `${item.disk_size_gb} GB`],
-    ['Included', item.disk_free_gb === null ? '' : `${item.disk_free_gb} GB`],
+    // Not a second disk: the size up to which the workspace is not billed.
+    [
+      'Free up to',
+      item.disk_free_gb === null
+        ? ''
+        : `${item.disk_free_gb} GB (no charge for the disk up to this size)`
+    ],
     [
       'Local NVMe',
       item.local_storage_gb > 0
