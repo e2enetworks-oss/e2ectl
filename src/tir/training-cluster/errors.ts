@@ -323,9 +323,14 @@ export function notRunningError(
 }
 
 // A Slurm configuration the cluster could not apply is rolled back by the
-// API, so nothing changed.
+// API, so nothing changed. Only that 412 reply says so: a timeout or 5xx may
+// have been applied, and stays TIR_WRITE_UNCERTAIN.
 export function slurmWriteError(error: unknown, id: number): unknown {
-  if (!(error instanceof AppError) || error.code !== 'TIR_WRITE_UNCERTAIN') {
+  if (
+    !(error instanceof AppError) ||
+    error.code !== 'TIR_WRITE_UNCERTAIN' ||
+    error.httpStatus !== 412
+  ) {
     return error;
   }
   if (/restoring the previous one/i.test(error.message)) {

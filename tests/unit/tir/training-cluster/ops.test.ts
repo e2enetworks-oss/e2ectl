@@ -229,6 +229,32 @@ describe('tir training-cluster slurm-config', () => {
     });
   });
 
+  it('update keeps a timed-out or 5xx write uncertain, not restored', async () => {
+    const mocks = mocksFor();
+    mocks.runAction.mockRejectedValueOnce(
+      new AppError('TIR API request failed: Internal Server Error', {
+        code: 'TIR_WRITE_UNCERTAIN',
+        exitCode: 1,
+        httpStatus: 500
+      })
+    );
+    const file = await configFile({ extra_slurm_conf: 'MaxJobCount=1' });
+    await expect(
+      runCli(
+        [
+          ...TC,
+          'slurm-config',
+          'update',
+          '501',
+          '--slurm-config-file',
+          file,
+          '--force'
+        ],
+        mocks
+      )
+    ).rejects.toMatchObject({ code: 'TIR_WRITE_UNCERTAIN' });
+  });
+
   it('create sends the file as slurm_config, and refuses partitions before any call', async () => {
     const mocks = clientMocks();
     const create = [

@@ -125,8 +125,11 @@ A file such as:
   Scripts must start with a shebang such as `#!/bin/bash`.
 - `update` works only while the cluster is Running and asks first (`--force` skips). Fields the
   file leaves out keep their saved value; a `partitions` list replaces the saved one. Slurm reloads
-  `slurm.conf`: running jobs keep running and queued jobs use the new settings. If TIR cannot apply
-  it, the previous configuration is restored.
+  `slurm.conf`: running jobs keep running and queued jobs use the new settings. If TIR reports it
+  cannot apply it, the previous configuration is restored
+  (`TIR_TRAINING_CLUSTER_SLURM_CONFIG_FAILED`). If the reply is lost or times out
+  (`TIR_WRITE_UNCERTAIN`), the change may have gone through: check `slurm-config get` before you
+  retry.
 - Settings the platform manages (cluster name, accounting, node wiring and others) are refused;
   the error names the key.
 
