@@ -35,6 +35,9 @@ const VERBS = new Set([
   'reserve',
   'configure',
   'test',
+  'upload',
+  'download',
+  'empty',
   'help'
 ]);
 
