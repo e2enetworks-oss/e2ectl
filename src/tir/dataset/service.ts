@@ -21,8 +21,8 @@ import {
 } from '../api.js';
 import {
   downloadFromUrl,
+  expectObjectGone,
   objectFolder,
-  objectNotDeleted,
   objectNotFound,
   readUploadFile,
   resolveDownloadPath,
@@ -429,9 +429,11 @@ export class TirDatasetService {
       throw rewriteDatasetError(error, { id });
     }
 
-    if (await hasObject(client, id, objectName)) {
-      throw objectNotDeleted(objectName, listHint);
-    }
+    await expectObjectGone(
+      () => hasObject(client, id, objectName),
+      objectName,
+      listHint
+    );
     return { ...result, cancelled: false };
   }
 

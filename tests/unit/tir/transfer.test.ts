@@ -5,6 +5,7 @@ import { join } from 'node:path';
 
 import {
   downloadFromUrl,
+  expectObjectGone,
   formatBytes,
   objectFolder,
   resolveDownloadPath,
@@ -49,6 +50,37 @@ describe('object names', () => {
     expect(formatBytes(1536)).toBe('1.5 KB');
     expect(formatBytes(3 * 1024 ** 3)).toBe('3.0 GB');
     expect(formatBytes(5 * 1024 ** 4)).toBe('5120.0 GB');
+  });
+});
+
+describe('expectObjectGone', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('waits out a listing that trails the delete', async () => {
+    vi.useFakeTimers();
+    const isListed = vi
+      .fn<() => Promise<boolean>>()
+      .mockResolvedValueOnce(true)
+      .mockResolvedValueOnce(false);
+    const check = expectObjectGone(isListed, 'a.bin', 'list');
+    await vi.advanceTimersByTimeAsync(1000);
+    await expect(check).resolves.toBeUndefined();
+    expect(isListed).toHaveBeenCalledTimes(2);
+  });
+
+  it('fails when the name stays listed', async () => {
+    vi.useFakeTimers();
+    const isListed = vi.fn(() => Promise.resolve(true));
+    const check = expectObjectGone(isListed, 'a.bin', 'list');
+    const caught = check.catch((error: unknown) => error);
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(await caught).toMatchObject({
+      code: 'TIR_OBJECT_NOT_DELETED',
+      exitCode: 1
+    });
+    expect(isListed).toHaveBeenCalledTimes(3);
   });
 });
 

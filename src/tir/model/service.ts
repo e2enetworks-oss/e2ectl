@@ -13,8 +13,8 @@ import {
 import { formatTirCommand, tirApiText, toTirStatus } from '../api.js';
 import {
   downloadFromUrl,
+  expectObjectGone,
   objectFolder,
-  objectNotDeleted,
   objectNotFound,
   readUploadFile,
   resolveDownloadPath,
@@ -239,9 +239,11 @@ export class TirModelService {
     } catch (error: unknown) {
       throw explainObjectDeleteError(error, objectName);
     }
-    if (await this.hasObject(client, id, objectName)) {
-      throw objectNotDeleted(objectName, listHint);
-    }
+    await expectObjectGone(
+      () => this.hasObject(client, id, objectName),
+      objectName,
+      listHint
+    );
 
     return {
       action: 'object-delete',

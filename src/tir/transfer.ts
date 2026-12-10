@@ -10,6 +10,7 @@ import { pipeline } from 'node:stream/promises';
 import type { ReadableStream as WebReadableStream } from 'node:stream/web';
 
 import { CliError, EXIT_CODES } from '../core/errors.js';
+import { pollUntilFound, type PollOptions } from '../core/waiter.js';
 
 // One PUT holds at most 5 GiB; the console sends bigger files to S3 tools.
 export const MAX_UPLOAD_BYTES = 5 * 1024 ** 3;
@@ -73,6 +74,10 @@ export function objectFolder(objectName: string): string {
   return trimmed.slice(0, trimmed.lastIndexOf('/') + 1);
 }
 
+// A listing can trail a delete for a moment, so look again before calling a
+// delete failed.
+const DELETE_RECHECK: PollOptions = { attempts: 3, intervalMs: 1000 };
+
 // Delete never fails for a name that is not there, so the delete commands
 // look the name up before and after.
 export function objectNotFound(objectName: string, listHint: string): CliError {
@@ -83,10 +88,21 @@ export function objectNotFound(objectName: string, listHint: string): CliError {
   });
 }
 
-export function objectNotDeleted(
+export async function expectObjectGone(
+  isListed: () => Promise<boolean>,
   objectName: string,
   listHint: string
-): CliError {
+): Promise<void> {
+  const gone = await pollUntilFound(
+    async () => ((await isListed()) ? undefined : true),
+    DELETE_RECHECK
+  );
+  if (gone === undefined) {
+    throw objectNotDeleted(objectName, listHint);
+  }
+}
+
+function objectNotDeleted(objectName: string, listHint: string): CliError {
   return new CliError(
     `E2E accepted the delete, but ${objectName} is still in the bucket.`,
     {
