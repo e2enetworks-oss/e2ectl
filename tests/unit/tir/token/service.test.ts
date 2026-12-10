@@ -118,7 +118,9 @@ describe('TirTokenService', () => {
         )
       })
     );
-    const failure = await setup.create({ name: 'main' }).catch((e) => e);
+    const failure = (await setup
+      .create({ name: 'main' })
+      .catch((caught: unknown) => caught)) as AppError;
     expect(failure).toMatchObject({
       code: 'TIR_TOKEN_SETUP_FAILED',
       details: ['HTTP status: 400 ', 'Path: /auth-token/', 'API code: 400'],
@@ -129,7 +131,7 @@ describe('TirTokenService', () => {
         'Nothing was saved; `e2ectl tir token list` will not show it. Try again later with a new name, and contact E2E support if it keeps failing.'
     });
     expect(
-      `${failure.message} ${failure.details.join(' ')} ${failure.suggestion}`
+      `${failure.message} ${failure.details.join(' ')} ${failure.suggestion ?? ''}`
     ).not.toMatch(/kubernetes|account creation/i);
 
     const plain = new Error('boom');
