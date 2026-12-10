@@ -237,7 +237,7 @@ export class TirModelService {
     try {
       await client.deleteObject(id, objectName);
     } catch (error: unknown) {
-      throw explainObjectDeleteError(error, objectName);
+      throw explainReadError(error, { id });
     }
     await expectObjectGone(
       () => this.hasObject(client, id, objectName),
@@ -583,21 +583,6 @@ function explainDeleteError(error: unknown, id: number): unknown {
   }
   if (error.httpStatus === 404) {
     return explainReadError(error, { id });
-  }
-  return error;
-}
-
-function explainObjectDeleteError(error: unknown, objectName: string): unknown {
-  if (!(error instanceof AppError)) {
-    return error;
-  }
-  if (error.httpStatus === 404) {
-    return new CliError(`Object "${objectName}" was not found in the bucket.`, {
-      cause: error,
-      code: 'TIR_NOT_FOUND',
-      exitCode: EXIT_CODES.general,
-      suggestion: 'Run `e2ectl tir model object list <id>` to see the keys.'
-    });
   }
   return error;
 }

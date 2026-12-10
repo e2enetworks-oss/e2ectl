@@ -4,6 +4,7 @@ import { join } from 'node:path';
 
 import { createProgram } from '../../../../src/app/program.js';
 import { ConfigStore } from '../../../../src/config/store.js';
+import { AppError } from '../../../../src/core/errors.js';
 import {
   TirModelApiClient,
   type TirModelApiItem,
@@ -99,6 +100,21 @@ describe('tir model object delete', () => {
       message: 'E2E accepted the delete, but hello.txt is still in the bucket.'
     });
     expect(mocks.deleteObject).toHaveBeenCalledWith(77, 'hello.txt');
+  });
+
+  it('says the repository is gone when the delete answers 404', async () => {
+    const mocks = client({
+      deleteObject: () =>
+        Promise.reject(
+          new AppError('missing', { code: 'NOT_FOUND', httpStatus: 404 })
+        ),
+      listObjects: () => Promise.resolve([{ name: 'hello.txt' }])
+    });
+    await expect(run(args, mocks)).rejects.toMatchObject({
+      code: 'TIR_NOT_FOUND',
+      exitCode: 1,
+      message: 'Model repository 77 was not found.'
+    });
   });
 });
 
