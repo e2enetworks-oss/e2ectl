@@ -934,4 +934,111 @@ describe('tir training-cluster against a fake TIR API', () => {
       }
     );
   }, 30_000);
+
+  it('adds a partition through update_slurm_config and shows the API refusal text', async () => {
+    const detail = {
+      ...CLUSTER,
+      slurm_config: { extra_slurm_conf: 'PrologFlags=Alloc', partitions: [] },
+      slurm_config_nodes: ['slinky-0', 'slinky-1']
+    };
+    const replies = [
+      () => ok(detail),
+      () =>
+        refused(400, {
+          partitions: [
+            {
+              max_time: [
+                'Value for `MaxTime` contains characters that are not allowed in slurm.conf'
+              ]
+            }
+          ]
+        })
+    ];
+    await withFixture(
+      {
+        [`GET ${TC}501/`]: () => ok(detail),
+        [`GET ${TC}501/slurm-partitions/`]: () =>
+          ok({
+            partitions: [{ nodes: 'slinky-[0-1]', partition_name: 'all' }]
+          }),
+        [`PUT ${TC}501/`]: () => (replies.shift() ?? replies[0]!)()
+      },
+      async (fixture) => {
+        const args = [
+          '--json',
+          'tir',
+          'training-cluster',
+          'partition',
+          'add',
+          '501',
+          '--name',
+          'debug',
+          '--node',
+          'slinky-1'
+        ];
+        const added = await runBuiltCli(args, { env: fixture.env });
+        expect(added.stderr).toBe('');
+        expect(added.exitCode).toBe(0);
+        expect(JSON.parse(added.stdout)).toMatchObject({
+          action: 'partition-add',
+          item: { default: false, name: 'debug', nodes: ['slinky-1'] }
+        });
+        expect(puts(fixture)).toEqual([
+          {
+            action: 'update_slurm_config',
+            slurm_config: {
+              controller_epilog_script: '',
+              controller_prolog_script: '',
+              default_partition: '',
+              extra_slurm_conf: 'PrologFlags=Alloc',
+              partitions: [
+                {
+                  default_time: '',
+                  enabled: true,
+                  extra_config: '',
+                  max_time: 'UNLIMITED',
+                  name: 'debug',
+                  nodes: ['slinky-1'],
+                  state: 'UP'
+                }
+              ],
+              worker_epilog_script: '',
+              worker_prolog_script: ''
+            }
+          }
+        ]);
+
+        const refusedRun = await runBuiltCli(
+          [...args.slice(0, -4), '--name', 'long', '--node', 'ALL'],
+          { env: fixture.env }
+        );
+        expect(refusedRun.exitCode).toBe(1);
+        expect(refusedRun.stderr).toContain(
+          'contains characters that are not allowed in slurm.conf'
+        );
+      }
+    );
+  }, 30_000);
+
+  it('prints a pod log by its short name', async () => {
+    await withFixture(
+      {
+        [`GET ${TC}501/`]: () => ok(CLUSTER),
+        [`GET ${TC}501/pods/`]: () =>
+          ok({ pods: [{ alias: 'slurm-login', name: 'tc-501-login-0' }] }),
+        [`GET ${TC}501/pods/tc-501-login-0/logs/`]: () =>
+          ok(['sshd started', 'ready'])
+      },
+      async (fixture) => {
+        const result = await runBuiltCli(
+          ['tir', 'training-cluster', 'log', 'list', '501'],
+          { env: fixture.env }
+        );
+        expect(result.exitCode).toBe(0);
+        expect(result.stdout).toBe(
+          '==> slurm-login <==\nsshd started\nready\n'
+        );
+      }
+    );
+  }, 30_000);
 });

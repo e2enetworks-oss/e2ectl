@@ -6,6 +6,9 @@
 // - remove_dataset takes a list of ids; remove_sfs and remove_pfs take one.
 // - The images route ignores its path value; it is always Slurm.
 // - The reboot reply names the internal node; it is never read.
+// - update_slurm_config replaces the whole configuration: a field left out
+//   is cleared, so the CLI always sends every field.
+// - Pod names carry an internal prefix; only their aliases are shown.
 import type { ApiEnvelope, ApiTransport } from '../../http/index.js';
 import type { TirPlanApiItem } from '../plan/index.js';
 import type {
@@ -13,6 +16,8 @@ import type {
   TirTrainingClusterApiItem,
   TirTrainingClusterApiJobs,
   TirTrainingClusterApiMonitoring,
+  TirTrainingClusterApiPartition,
+  TirTrainingClusterApiPod,
   TirTrainingClusterApiStorage,
   TirTrainingClusterCreateBody,
   TirTrainingClusterStorageType
@@ -30,6 +35,8 @@ export interface TirTrainingClusterClient {
   // The standard plan behind an IndiaAI plan; null when there is none.
   getIndiaAiCounterpart(skuId: number): Promise<TirPlanApiItem | null>;
   getMonitoring(id: number): Promise<TirTrainingClusterApiMonitoring>;
+  // The pod's log lines: strings, or objects with a logs list.
+  getPodLogs(id: number, podName: string): Promise<unknown>;
   // The cluster's machine type, its prices and how many more nodes fit next
   // to it.
   getUpgradePlans(id: number): Promise<TirPlanApiItem>;
@@ -37,6 +44,10 @@ export interface TirTrainingClusterClient {
   listImages(): Promise<TirTrainingClusterApiImage[]>;
   listJobs(id: number): Promise<TirTrainingClusterApiJobs>;
   listPlans(): Promise<TirPlanApiItem[]>;
+  listPods(id: number): Promise<TirTrainingClusterApiPod[]>;
+  listSecurityGroups(id: number): Promise<{ id: number; name: string }[]>;
+  // The partitions Slurm knows now, the platform's own included.
+  listSlurmPartitions(id: number): Promise<TirTrainingClusterApiPartition[]>;
   // Every storage of the project with is_mounted, or only the mounted ones.
   listStorage(
     id: number,
@@ -91,6 +102,13 @@ export class TirTrainingClusterApiClient implements TirTrainingClusterClient {
     return response.data;
   }
 
+  async getPodLogs(id: number, podName: string): Promise<unknown> {
+    const response = await this.transport.get<ApiEnvelope<unknown>>(
+      `${CLUSTER_PATH}${id}/pods/${encodeURIComponent(podName)}/logs/`
+    );
+    return response.data;
+  }
+
   async getUpgradePlans(id: number): Promise<TirPlanApiItem> {
     const response = await this.transport.get<ApiEnvelope<TirPlanApiItem>>(
       `${CLUSTER_PATH}${id}/upgrade-plans/`
@@ -127,6 +145,31 @@ export class TirTrainingClusterApiClient implements TirTrainingClusterClient {
       `${CLUSTER_PATH}plans/`
     );
     return response.data;
+  }
+
+  async listPods(id: number): Promise<TirTrainingClusterApiPod[]> {
+    const response = await this.transport.get<
+      ApiEnvelope<{ pods?: TirTrainingClusterApiPod[] | null }>
+    >(`${CLUSTER_PATH}${id}/pods/`);
+    return response.data.pods ?? [];
+  }
+
+  async listSecurityGroups(
+    id: number
+  ): Promise<{ id: number; name: string }[]> {
+    const response = await this.transport.get<
+      ApiEnvelope<{ id: number; name: string }[]>
+    >(`${CLUSTER_PATH}${id}/security-groups/`);
+    return response.data;
+  }
+
+  async listSlurmPartitions(
+    id: number
+  ): Promise<TirTrainingClusterApiPartition[]> {
+    const response = await this.transport.get<
+      ApiEnvelope<{ partitions?: TirTrainingClusterApiPartition[] | null }>
+    >(`${CLUSTER_PATH}${id}/slurm-partitions/`);
+    return response.data.partitions ?? [];
   }
 
   async listStorage(

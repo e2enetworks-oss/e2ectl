@@ -32,6 +32,10 @@ import {
 } from '../pfs/index.js';
 import type { TirPlanApiItem } from '../plan/index.js';
 import {
+  assertUsableReservedIp,
+  type TirReservedIpClient
+} from '../reserved-ip/index.js';
+import {
   findSshGroup,
   type TirSecurityGroupClient
 } from '../security-group/index.js';
@@ -44,6 +48,7 @@ import { resolveSshKeys, type TirSshKeyClient } from '../ssh-key/index.js';
 import type { TirTrainingClusterClient } from './client.js';
 import {
   notRunningError,
+  slurmWriteError,
   rewriteTrainingError,
   tcCommand,
   usageError,
@@ -62,6 +67,22 @@ import {
   toPlanItems,
   toStorageItem
 } from './normalizers.js';
+import {
+  adoptLivePartitions,
+  assertCreatable,
+  assertNodes,
+  assertPartitionName,
+  assertState,
+  findPartition,
+  isPlatformPartition,
+  normalizeSlurmConfig,
+  parseNodeList,
+  parseSlurmConfigFile,
+  partitionItems,
+  sameSlurmConfig,
+  toLogLines,
+  withResolvedDefault
+} from './slurm.js';
 import type {
   TirPostCommitBehavior,
   TirTrainingClusterApiItem,
@@ -78,15 +99,32 @@ import type {
   TirTrainingClusterItem,
   TirTrainingClusterJobListResult,
   TirTrainingClusterListResult,
+  TirTrainingClusterLogListResult,
+  TirTrainingClusterLogOptions,
   TirTrainingClusterMountBody,
   TirTrainingClusterNodeListResult,
   TirTrainingClusterNodeRebootOptions,
   TirTrainingClusterNodeRebootResult,
+  TirTrainingClusterPartitionChangeResult,
+  TirTrainingClusterPartitionDeleteResult,
+  TirTrainingClusterPartitionListResult,
+  TirTrainingClusterPartitionOptions,
   TirTrainingClusterPlanListResult,
+  TirTrainingClusterReconfigureResult,
+  TirTrainingClusterReservedIpChangeResult,
+  TirTrainingClusterReservedIpOptions,
   TirTrainingClusterResizeOptions,
   TirTrainingClusterResizeResult,
   TirTrainingClusterRestartOptions,
   TirTrainingClusterRestartResult,
+  TirTrainingClusterSecurityGroupChangeResult,
+  TirTrainingClusterSecurityGroupListResult,
+  TirTrainingClusterSecurityGroupOptions,
+  TirTrainingClusterSlurmConfig,
+  TirTrainingClusterSlurmConfigGetResult,
+  TirTrainingClusterSlurmConfigOptions,
+  TirTrainingClusterSlurmConfigUpdateResult,
+  TirTrainingClusterSlurmPartition,
   TirTrainingClusterSshKeyOptions,
   TirTrainingClusterSshKeyResult,
   TirTrainingClusterStorageChangeResult,
@@ -111,7 +149,14 @@ const NODE_STATUSES = [
   'health_check_running',
   'running'
 ];
+// Jobs and logs.
 const JOB_STATUSES = ['health_check_running', 'running'];
+// The console offers Reconfigure Cluster from Creating until Running.
+const RECONFIGURE_STATUSES = ['creating', ...NODE_STATUSES];
+// Security groups taken in one call, as the API and console allow.
+const MAX_SECURITY_GROUPS = 5;
+// The controller restarts on a Slurm configuration change on this chart.
+const CHART_RECREATES_CONTROLLER = '1.0.2';
 
 export const RESTART_SCOPES = ['cluster', 'workers', 'login'] as const;
 const RESTART_ACTIONS: Record<string, string> = {
@@ -167,6 +212,9 @@ export interface TirTrainingClusterServiceDependencies {
   confirm(message: string): Promise<boolean>;
   createTirDatasetClient(credentials: ResolvedTirCredentials): TirDatasetClient;
   createTirPfsClient(credentials: ResolvedTirCredentials): TirPfsClient;
+  createTirReservedIpClient(
+    credentials: ResolvedTirCredentials
+  ): TirReservedIpClient;
   createTirSecurityGroupClient(
     credentials: ResolvedTirCredentials
   ): TirSecurityGroupClient;
@@ -297,10 +345,20 @@ export class TirTrainingClusterService {
             options.lifecycleScriptFile,
             '--lifecycle-script-file'
           );
+    const slurmConfig =
+      options.slurmConfigFile === undefined
+        ? undefined
+        : await readSlurmConfig(options.slurmConfigFile);
+    if (slurmConfig !== undefined) {
+      assertCreatable(slurmConfig);
+    }
     const context = this.contextFrom(credentials);
     context.errors.name = input.name;
 
     const prepared = await this.prepareCreate(context, input, lifecycleScript);
+    if (slurmConfig !== undefined) {
+      prepared.body.slurm_config = slurmConfig;
+    }
     const billing = createBilling(input.billing);
     const base = {
       action: 'create' as const,
@@ -829,6 +887,523 @@ export class TirTrainingClusterService {
     return { ...result, done_ids: await this.detach(context, type, id, ids) };
   }
 
+  // ---- Slurm configuration and partitions ----
+
+  async slurmConfigGet(
+    clusterId: string,
+    options: TirTrainingClusterContextOptions
+  ): Promise<TirTrainingClusterSlurmConfigGetResult> {
+    const id = assertClusterId(clusterId);
+    const context = await this.context(options, id);
+    const cluster = await this.read(context, id);
+    return {
+      action: 'slurm-config-get',
+      item: normalizeSlurmConfig(cluster.slurm_config),
+      training_cluster_id: id
+    };
+  }
+
+  // Fields the file leaves out keep their saved value, so a partial file
+  // never clears the rest.
+  async slurmConfigUpdate(
+    clusterId: string,
+    options: TirTrainingClusterSlurmConfigOptions
+  ): Promise<TirTrainingClusterSlurmConfigUpdateResult> {
+    const id = assertClusterId(clusterId);
+    const changes = await readSlurmConfig(options.slurmConfigFile);
+    const context = await this.context(options, id);
+    const cluster = await this.readGated(
+      context,
+      id,
+      RUNNING,
+      'Changing the Slurm configuration'
+    );
+    const current = normalizeSlurmConfig(cluster.slurm_config);
+    const next = normalizeSlurmConfig({ ...current, ...changes });
+    const result = {
+      action: 'slurm-config-update' as const,
+      cancelled: false,
+      changed: false,
+      item: current,
+      training_cluster_id: id
+    };
+    if (sameSlurmConfig(current, next)) {
+      return result;
+    }
+
+    const confirmed = await confirmUnlessForced(
+      this.dependencies,
+      options.force,
+      `Apply this Slurm configuration to training cluster ${cluster.name} (${id})? ${reloadEffect(cluster)}`
+    );
+    if (!confirmed) {
+      return { ...result, cancelled: true };
+    }
+
+    return {
+      ...result,
+      changed: true,
+      item: await this.writeSlurmConfig(context, id, next)
+    };
+  }
+
+  async partitionList(
+    clusterId: string,
+    options: TirTrainingClusterContextOptions
+  ): Promise<TirTrainingClusterPartitionListResult> {
+    const id = assertClusterId(clusterId);
+    const context = await this.context(options, id);
+    const { config, live, nodes } = await this.partitionState(context, id);
+    return {
+      action: 'partition-list',
+      items: partitionItems(live, config, nodes),
+      training_cluster_id: id
+    };
+  }
+
+  async partitionAdd(
+    clusterId: string,
+    options: TirTrainingClusterPartitionOptions
+  ): Promise<TirTrainingClusterPartitionChangeResult> {
+    const id = assertClusterId(clusterId);
+    const name = normalizeRequiredString(
+      options.name,
+      'Partition name',
+      '--name'
+    );
+    const partition = {
+      ...applyPartitionFlags({ name, nodes: [] }, options),
+      name
+    };
+    const context = await this.context(options, id);
+    const { config, nodes } = await this.partitionState(context, id);
+    assertPartitionName(config, name);
+    assertNodes(partition.nodes, nodes);
+
+    const next = {
+      ...config,
+      default_partition:
+        options.default === true ? name : config.default_partition,
+      partitions: [...config.partitions, partition]
+    };
+    // The partition as sent: the reply may not carry the configuration.
+    await this.writeSlurmConfig(context, id, next);
+    return {
+      action: 'partition-add',
+      changed: true,
+      item: savedPartition(withResolvedDefault(next), name),
+      training_cluster_id: id
+    };
+  }
+
+  async partitionUpdate(
+    clusterId: string,
+    options: TirTrainingClusterPartitionOptions
+  ): Promise<TirTrainingClusterPartitionChangeResult> {
+    const id = assertClusterId(clusterId);
+    const name = normalizeRequiredString(
+      options.name,
+      'Partition name',
+      '--name'
+    );
+    const flags = [
+      options.node,
+      options.state,
+      options.maxTime,
+      options.defaultTime,
+      options.default,
+      options.enable,
+      options.disable
+    ];
+    if (flags.every((flag) => flag === undefined)) {
+      throw usageError(
+        'Pass at least one change.',
+        'Use --node, --state, --max-time, --default-time, --default, --no-default, --enable or --disable.'
+      );
+    }
+    const context = await this.context(options, id);
+    const { config, nodes } = await this.partitionState(context, id);
+    const index = assertSavedPartition(config, name, id);
+    const before = config.partitions[index]!;
+    const after = applyPartitionFlags(before, options);
+    if (options.node !== undefined) {
+      assertNodes(after.nodes, nodes);
+    }
+
+    const isDefault =
+      config.default_partition.toLowerCase() === before.name.toLowerCase();
+    const next = {
+      ...config,
+      default_partition:
+        options.default === true
+          ? before.name
+          : options.default === false && isDefault
+            ? ''
+            : config.default_partition,
+      partitions: config.partitions.map((partition, at) =>
+        at === index ? after : partition
+      )
+    };
+    const result = {
+      action: 'partition-update' as const,
+      changed: false,
+      item: savedPartition(withResolvedDefault(config), before.name),
+      training_cluster_id: id
+    };
+    if (
+      sameSlurmConfig(withResolvedDefault(config), withResolvedDefault(next))
+    ) {
+      return result;
+    }
+
+    await this.writeSlurmConfig(context, id, next);
+    return {
+      ...result,
+      changed: true,
+      item: savedPartition(withResolvedDefault(next), before.name)
+    };
+  }
+
+  async partitionDelete(
+    clusterId: string,
+    options: TirTrainingClusterPartitionOptions
+  ): Promise<TirTrainingClusterPartitionDeleteResult> {
+    const id = assertClusterId(clusterId);
+    const name = normalizeRequiredString(
+      options.name,
+      'Partition name',
+      '--name'
+    );
+    const context = await this.context(options, id);
+    const { cluster, config } = await this.partitionState(context, id);
+    const index = assertSavedPartition(config, name, id);
+    const saved = config.partitions[index]!;
+    const result = {
+      action: 'partition-delete' as const,
+      cancelled: false,
+      name: saved.name,
+      training_cluster_id: id,
+      waited: false as const
+    };
+
+    const confirmed = await confirmUnlessForced(
+      this.dependencies,
+      options.force,
+      `Delete partition ${saved.name} of training cluster ${cluster.name} (${id})? Running jobs keep running; queued jobs that name it will not be scheduled.`
+    );
+    if (!confirmed) {
+      return { ...result, cancelled: true };
+    }
+
+    await this.writeSlurmConfig(context, id, {
+      ...config,
+      partitions: config.partitions.filter((_, at) => at !== index)
+    });
+    return result;
+  }
+
+  // ---- logs ----
+
+  async logList(
+    clusterId: string,
+    options: TirTrainingClusterLogOptions
+  ): Promise<TirTrainingClusterLogListResult> {
+    const id = assertClusterId(clusterId);
+    const wanted =
+      options.pod === undefined
+        ? undefined
+        : normalizeRequiredString(options.pod, 'Pod', '--pod');
+    const context = await this.context(options, id);
+    await this.readGated(context, id, JOB_STATUSES, 'Logs');
+    const pods = await this.call(context, (c) => c.listPods(id));
+    const aliases = pods.map((pod) => pod.alias);
+    const result = {
+      action: 'log-list' as const,
+      lines: [] as string[],
+      pod: null,
+      pods: aliases,
+      training_cluster_id: id
+    };
+
+    // As in the console, the first pod unless one is named.
+    const pod =
+      wanted === undefined
+        ? pods[0]
+        : pods.find((candidate) => candidate.alias === wanted);
+    if (pod === undefined) {
+      if (wanted === undefined) {
+        return result;
+      }
+      throw usageError(
+        `Training cluster ${id} has no pod ${wanted}.`,
+        aliases.length === 0
+          ? 'It reports no pods yet; try again shortly.'
+          : `Pass --pod ${aliases.join(', ')}.`
+      );
+    }
+
+    const data = await this.call(context, (c) => c.getPodLogs(id, pod.name));
+    return { ...result, lines: toLogLines(data), pod: pod.alias };
+  }
+
+  // ---- security groups and reserved IPs ----
+
+  async securityGroupList(
+    clusterId: string,
+    options: TirTrainingClusterContextOptions
+  ): Promise<TirTrainingClusterSecurityGroupListResult> {
+    const id = assertClusterId(clusterId);
+    const context = await this.context(options, id);
+    await this.readGated(context, id, RUNNING, 'Security groups');
+    return {
+      action: 'security-group-list',
+      items: await this.attachedGroups(context, id),
+      training_cluster_id: id
+    };
+  }
+
+  async securityGroupAttach(
+    clusterId: string,
+    options: TirTrainingClusterSecurityGroupOptions
+  ): Promise<TirTrainingClusterSecurityGroupChangeResult> {
+    const id = assertClusterId(clusterId);
+    const ids = assertGroupIds(options.securityGroupId);
+    if (ids.length > MAX_SECURITY_GROUPS) {
+      throw usageError(
+        `Attach at most ${MAX_SECURITY_GROUPS} security groups in one call.`,
+        'Pass five ids or fewer and run the command again for the rest.'
+      );
+    }
+    const context = await this.context(options, id);
+    await this.readGated(context, id, RUNNING, 'Changing security groups');
+    const attached = (await this.attachedGroups(context, id)).map((g) => g.id);
+    const added = ids.filter((groupId) => !attached.includes(groupId));
+    const skipped = ids.filter((groupId) => attached.includes(groupId));
+    const result = {
+      action: 'security-group-attach' as const,
+      done_ids: [] as number[],
+      security_group_ids: ids,
+      training_cluster_id: id,
+      ...(skipped.length === 0
+        ? {}
+        : {
+            warnings: [
+              `Security group${plural(skipped)} ${skipped.join(', ')} ${skipped.length === 1 ? 'is' : 'are'} already attached to training cluster ${id}; nothing to do for ${skipped.length === 1 ? 'it' : 'them'}.`
+            ]
+          })
+    };
+    if (added.length === 0) {
+      return result;
+    }
+
+    // The API does not say which id it could not find.
+    const groups = await this.dependencies
+      .createTirSecurityGroupClient(context.credentials)
+      .listSecurityGroups();
+    const missing = added.find(
+      (groupId) => !groups.some((group) => group.id === groupId)
+    );
+    if (missing !== undefined) {
+      throw new CliError(
+        `Security group ${missing} is not in this project and location.`,
+        {
+          code: 'TIR_NOT_FOUND',
+          exitCode: EXIT_CODES.general,
+          suggestion: 'Run `e2ectl tir security-group list`.'
+        }
+      );
+    }
+
+    try {
+      await this.act(context, id, {
+        action: 'add_security_group',
+        security_groups_ids: added
+      });
+    } catch (error: unknown) {
+      // Groups are added one by one and not rolled back: say which landed.
+      const after = await this.attachedGroups(context, id).catch(() => []);
+      throw withDoneIds(
+        error,
+        added.filter((groupId) => after.some((group) => group.id === groupId))
+      );
+    }
+    return { ...result, done_ids: added };
+  }
+
+  async securityGroupDetach(
+    clusterId: string,
+    options: TirTrainingClusterSecurityGroupOptions
+  ): Promise<TirTrainingClusterSecurityGroupChangeResult> {
+    const id = assertClusterId(clusterId);
+    const ids = assertGroupIds(options.securityGroupId);
+    const context = await this.context(options, id);
+    const cluster = await this.readGated(
+      context,
+      id,
+      RUNNING,
+      'Changing security groups'
+    );
+    const attached = await this.attachedGroups(context, id);
+    const detaching = ids.map((groupId) => {
+      const group = attached.find((candidate) => candidate.id === groupId);
+      if (group === undefined) {
+        throw new CliError(
+          `Security group ${groupId} is not attached to training cluster ${id}.`,
+          {
+            code: 'TIR_NOT_FOUND',
+            exitCode: EXIT_CODES.general,
+            suggestion: `Run ${tcCommand(`security-group list ${id}`)}.`
+          }
+        );
+      }
+      return group;
+    });
+    if (attached.length - detaching.length < 1) {
+      throw usageError(
+        `Training cluster ${cluster.name} (${id}) needs at least one security group.`,
+        `Attach another first with ${tcCommand(`security-group attach ${id} --security-group-id <id>`)}.`
+      );
+    }
+    const result = {
+      action: 'security-group-detach' as const,
+      cancelled: false,
+      done_ids: [] as number[],
+      security_group_ids: ids,
+      training_cluster_id: id
+    };
+
+    const names = detaching.map((group) => `${group.name} (${group.id})`);
+    const confirmed = await confirmUnlessForced(
+      this.dependencies,
+      options.force,
+      `Detach security group${plural(ids)} ${names.join(', ')} from training cluster ${cluster.name} (${id})? The ports ${ids.length === 1 ? 'it opens' : 'they open'} close unless another group opens them.`
+    );
+    if (!confirmed) {
+      return { ...result, cancelled: true };
+    }
+
+    // One group per call: stop at the first failure and say which are done.
+    const done: number[] = [];
+    for (const groupId of ids) {
+      try {
+        await this.act(context, id, {
+          action: 'remove_security_group',
+          security_group_id: groupId
+        });
+      } catch (error: unknown) {
+        throw withDoneIds(error, done);
+      }
+      done.push(groupId);
+    }
+    return { ...result, done_ids: done };
+  }
+
+  async reservedIpAttach(
+    clusterId: string,
+    options: TirTrainingClusterReservedIpOptions
+  ): Promise<TirTrainingClusterReservedIpChangeResult> {
+    const id = assertClusterId(clusterId);
+    const ipId = assertReservedIpId(options.reservedIpId);
+    const context = await this.context(options, id);
+    await this.readGated(context, id, RUNNING, 'Changing reserved IPs');
+    await assertUsableReservedIp(
+      this.dependencies.createTirReservedIpClient(context.credentials),
+      ipId
+    );
+    await this.act(context, id, { action: 'attach_ip', reserved_ip_id: ipId });
+    return {
+      action: 'reserved-ip-attach',
+      done_ids: [ipId],
+      reserved_ip_ids: [ipId],
+      training_cluster_id: id
+    };
+  }
+
+  async reservedIpDetach(
+    clusterId: string,
+    options: TirTrainingClusterReservedIpOptions
+  ): Promise<TirTrainingClusterReservedIpChangeResult> {
+    const id = assertClusterId(clusterId);
+    const ipId = assertReservedIpId(options.reservedIpId);
+    const context = await this.context(options, id);
+    const cluster = await this.readGated(
+      context,
+      id,
+      RUNNING,
+      'Changing reserved IPs'
+    );
+    const ip = (cluster.reserve_ip ?? []).find((row) => row.id === ipId);
+    if (ip === undefined) {
+      throw new CliError(
+        `Reserved IP ${ipId} is not attached to training cluster ${id}.`,
+        {
+          code: 'TIR_NOT_FOUND',
+          exitCode: EXIT_CODES.general,
+          suggestion: 'Run `e2ectl tir reserved-ip list` (Attached To).'
+        }
+      );
+    }
+    const result = {
+      action: 'reserved-ip-detach' as const,
+      cancelled: false,
+      done_ids: [] as number[],
+      reserved_ip_ids: [ipId],
+      training_cluster_id: id
+    };
+
+    const confirmed = await confirmUnlessForced(
+      this.dependencies,
+      options.force,
+      `Detach reserved IP ${ip.ip_address ?? ''} (${ipId}) from training cluster ${cluster.name} (${id})? SSH to that address stops working. The IP stays reserved and billed.`
+    );
+    if (!confirmed) {
+      return { ...result, cancelled: true };
+    }
+
+    await this.act(context, id, {
+      action: 'detach_ip',
+      ip_type: 'reserved',
+      reserved_ip_id: ipId
+    });
+    return { ...result, done_ids: [ipId] };
+  }
+
+  // ---- reconfigure ----
+
+  async reconfigure(
+    clusterId: string,
+    options: TirTrainingClusterForceOptions
+  ): Promise<TirTrainingClusterReconfigureResult> {
+    const id = assertClusterId(clusterId);
+    const context = await this.context(options, id);
+    const cluster = await this.readGated(
+      context,
+      id,
+      RECONFIGURE_STATUSES,
+      'Reconfiguring'
+    );
+    const result = {
+      action: 'reconfigure' as const,
+      cancelled: false,
+      changed: true,
+      item: null,
+      training_cluster_id: id,
+      waited: false
+    };
+
+    const confirmed = await confirmUnlessForced(
+      this.dependencies,
+      options.force,
+      `Reconfigure training cluster ${cluster.name} (${id})? TIR applies the cluster's saved settings to it again.`
+    );
+    if (!confirmed) {
+      return { ...result, cancelled: true, changed: false };
+    }
+
+    await this.act(context, id, { action: 'reconfigure_cluster' });
+    return result;
+  }
+
   // ---- internals ----
 
   private async detach(
@@ -865,6 +1440,54 @@ export class TirTrainingClusterService {
       done.push(storageId);
     }
     return done;
+  }
+
+  // The saved configuration with the partitions Slurm shows, and the node
+  // names a partition may select. Partitions exist only while Running.
+  private async partitionState(context: Context, id: number) {
+    const cluster = await this.readGated(context, id, RUNNING, 'Partitions');
+    const live = await this.call(context, (c) => c.listSlurmPartitions(id));
+    const nodes = cluster.slurm_config_nodes ?? [];
+    return {
+      cluster,
+      config: adoptLivePartitions(
+        normalizeSlurmConfig(cluster.slurm_config),
+        live,
+        nodes
+      ),
+      live,
+      nodes
+    };
+  }
+
+  // The API applies the whole configuration at once and restores the old
+  // one if that fails.
+  private async writeSlurmConfig(
+    context: Context,
+    id: number,
+    config: TirTrainingClusterSlurmConfig
+  ): Promise<TirTrainingClusterSlurmConfig> {
+    const sent = withResolvedDefault(config);
+    let data: unknown;
+    try {
+      data = await this.act(context, id, {
+        action: 'update_slurm_config',
+        slurm_config: sent
+      });
+    } catch (error: unknown) {
+      throw slurmWriteError(error, id);
+    }
+    return isCluster(data) && data.slurm_config !== undefined
+      ? normalizeSlurmConfig(data.slurm_config)
+      : sent;
+  }
+
+  private async attachedGroups(
+    context: Context,
+    id: number
+  ): Promise<{ id: number; name: string }[]> {
+    const groups = await this.call(context, (c) => c.listSecurityGroups(id));
+    return groups.map((group) => ({ id: group.id, name: group.name }));
   }
 
   private async mountedStorage(
@@ -1541,6 +2164,115 @@ function assertSshKeyIds(values: string[]): number[] {
     );
   }
   return ids;
+}
+
+function assertGroupIds(values: string[]): number[] {
+  const ids = normalizePositiveIds(
+    values,
+    'Security group ID',
+    '--security-group-id'
+  );
+  if (ids.length === 0) {
+    throw usageError(
+      'Pass at least one --security-group-id.',
+      'Run `e2ectl tir security-group list`.'
+    );
+  }
+  return ids;
+}
+
+function assertReservedIpId(value: string): number {
+  return normalizePositiveId(value, 'Reserved IP ID', '--reserved-ip-id');
+}
+
+async function readSlurmConfig(
+  path: string
+): Promise<Partial<TirTrainingClusterSlurmConfig>> {
+  return parseSlurmConfigFile(
+    await readTextInput(path, '--slurm-config-file'),
+    '--slurm-config-file'
+  );
+}
+
+// The flags of partition add and update over a partition.
+function applyPartitionFlags(
+  partition: Partial<TirTrainingClusterSlurmPartition>,
+  options: TirTrainingClusterPartitionOptions
+): TirTrainingClusterSlurmPartition {
+  if (options.enable === true && options.disable === true) {
+    throw usageError(
+      'Pass --enable or --disable, not both.',
+      'Drop one of them.'
+    );
+  }
+  const base = { ...emptyPartitionFor(partition), ...partition };
+  return {
+    ...base,
+    ...(options.node === undefined
+      ? {}
+      : { nodes: parseNodeList(options.node) }),
+    ...(options.state === undefined
+      ? {}
+      : { state: assertState(options.state) }),
+    ...(options.maxTime === undefined
+      ? {}
+      : { max_time: options.maxTime.trim() }),
+    ...(options.defaultTime === undefined
+      ? {}
+      : { default_time: options.defaultTime.trim() }),
+    ...(options.enable === true ? { enabled: true } : {}),
+    ...(options.disable === true ? { enabled: false } : {})
+  };
+}
+
+function emptyPartitionFor(
+  partition: Partial<TirTrainingClusterSlurmPartition>
+): TirTrainingClusterSlurmPartition {
+  return normalizeSlurmConfig({
+    partitions: [{ ...partition } as TirTrainingClusterSlurmPartition]
+  }).partitions[0]!;
+}
+
+function assertSavedPartition(
+  config: TirTrainingClusterSlurmConfig,
+  name: string,
+  id: number
+): number {
+  if (isPlatformPartition(name)) {
+    throw usageError(
+      `Partition ${name} is managed by the platform and cannot be changed.`,
+      `Add your own with ${tcCommand(`partition add ${id} --name <name> --node ALL`)}.`
+    );
+  }
+  const index = findPartition(config, name);
+  if (index === -1) {
+    throw new CliError(`Training cluster ${id} has no partition ${name}.`, {
+      code: 'TIR_NOT_FOUND',
+      exitCode: EXIT_CODES.general,
+      suggestion: `Run ${tcCommand(`partition list ${id}`)}.`
+    });
+  }
+  return index;
+}
+
+function savedPartition(
+  config: TirTrainingClusterSlurmConfig,
+  name: string
+): TirTrainingClusterSlurmPartition & { default: boolean } {
+  const partition = config.partitions[findPartition(config, name)]!;
+  return {
+    ...partition,
+    default:
+      config.default_partition.toLowerCase() === partition.name.toLowerCase()
+  };
+}
+
+function reloadEffect(cluster: TirTrainingClusterApiItem): string {
+  return `Slurm reloads slurm.conf; running jobs keep running and queued jobs use the new settings.${cluster.chart_version === CHART_RECREATES_CONTROLLER ? ' The controller restarts.' : ''}`;
+}
+
+function plural(values: unknown[]): string {
+  return values.length === 1 ? '' : 's';
 }
 
 function assertName(value: string): string {

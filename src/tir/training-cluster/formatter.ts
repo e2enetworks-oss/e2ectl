@@ -7,8 +7,11 @@ import type {
   TirTrainingClusterImageItem,
   TirTrainingClusterItem,
   TirTrainingClusterJobListResult,
+  TirTrainingClusterLogListResult,
   TirTrainingClusterNodeItem,
+  TirTrainingClusterPartitionItem,
   TirTrainingClusterPlanItem,
+  TirTrainingClusterSlurmConfig,
   TirTrainingClusterSshKeyResult,
   TirTrainingClusterStorageChangeResult,
   TirTrainingClusterStorageListResult
@@ -27,7 +30,11 @@ export function renderTirTrainingClusterResult(
 export function noChangeNote(
   result: TirTrainingClusterCommandResult
 ): string | undefined {
-  if (!('changed' in result) || result.changed || result.cancelled) {
+  if (
+    !('changed' in result) ||
+    result.changed ||
+    ('cancelled' in result && result.cancelled)
+  ) {
     return undefined;
   }
 
@@ -39,7 +46,11 @@ export function noChangeNote(
       return `Training cluster ${id} already has ${result.nodes.before} nodes; nothing changed.`;
     case 'update':
       return `Training cluster ${id} already runs image version ${result.item?.image?.version_id ?? ''}; nothing changed.`;
-    case 'restart':
+    case 'slurm-config-update':
+      return `The Slurm configuration of training cluster ${id} already matches; nothing changed.`;
+    case 'partition-update':
+      return `Partition ${result.item.name} of training cluster ${id} already has those settings; nothing changed.`;
+    default:
       return undefined;
   }
 }
@@ -121,6 +132,50 @@ function renderChange(result: TirTrainingClusterCommandResult): string {
       return `${result.node_name} is rebooting. Run ${tcCommand(`node list ${result.training_cluster_id}`)} to see when it is back.\n`;
     case 'job-list':
       return renderJobs(result);
+    default:
+      return renderSlurmResult(result);
+  }
+}
+
+function renderSlurmResult(result: TirTrainingClusterCommandResult): string {
+  const id = 'training_cluster_id' in result ? result.training_cluster_id : 0;
+  switch (result.action) {
+    case 'slurm-config-get':
+      return renderSlurmConfig(result.item);
+    case 'slurm-config-update':
+      return `Applied the Slurm configuration to training cluster ${id}; Slurm is reloading slurm.conf.\n`;
+    case 'partition-list':
+      return renderPartitions(result.items);
+    case 'partition-add':
+    case 'partition-update':
+      return `${result.action === 'partition-add' ? 'Added' : 'Updated'} partition ${result.item.name} on training cluster ${id}; Slurm is reloading slurm.conf.\n`;
+    case 'partition-delete':
+      return `Deleted partition ${result.name} from training cluster ${id}; Slurm is reloading slurm.conf.\n`;
+    case 'log-list':
+      return renderLogs(result);
+    default:
+      return renderNetworkResult(result);
+  }
+}
+
+function renderNetworkResult(result: TirTrainingClusterCommandResult): string {
+  const id = 'training_cluster_id' in result ? result.training_cluster_id : 0;
+  switch (result.action) {
+    case 'security-group-list':
+      return result.items.length === 0
+        ? `No security groups on training cluster ${id}.\n`
+        : renderSecurityGroups(result.items);
+    case 'security-group-attach':
+    case 'security-group-detach':
+      return result.done_ids.length === 0
+        ? 'Nothing changed.\n'
+        : `${result.action.endsWith('attach') ? 'Attached' : 'Detached'} security group${result.done_ids.length === 1 ? '' : 's'} ${result.done_ids.join(', ')} ${result.action.endsWith('attach') ? 'to' : 'from'} training cluster ${id}.\n`;
+    case 'reserved-ip-attach':
+      return `Attached reserved IP ${result.done_ids.join(', ')} to training cluster ${id}. Connect with ${tcCommand(`get ${id}`)}.\n`;
+    case 'reserved-ip-detach':
+      return `Detached reserved IP ${result.done_ids.join(', ')} from training cluster ${id}. It stays reserved; release it with \`e2ectl tir reserved-ip delete\`.\n`;
+    case 'reconfigure':
+      return `Reconfiguring training cluster ${id}.\n`;
     default:
       return renderStorageResult(result);
   }
@@ -291,6 +346,72 @@ function renderImages(items: TirTrainingClusterImageItem[]): string {
       String(item.version_id),
       item.description
     ]);
+  }
+  return `${table.toString()}\n`;
+}
+
+function renderSlurmConfig(config: TirTrainingClusterSlurmConfig): string {
+  const block = (label: string, text: string) =>
+    text === ''
+      ? `${label}: not set\n`
+      : `${label}:\n${text
+          .split('\n')
+          .map((line) => `  ${line}`)
+          .join('\n')}\n`;
+  return [
+    `Default partition: ${config.default_partition || 'all'}\n`,
+    `Partitions: ${config.partitions.map((partition) => partition.name).join(', ') || 'none'} (see partition list)\n`,
+    block('Extra slurm.conf', config.extra_slurm_conf),
+    block('Worker prolog', config.worker_prolog_script),
+    block('Worker epilog', config.worker_epilog_script),
+    block('Controller prolog', config.controller_prolog_script),
+    block('Controller epilog', config.controller_epilog_script)
+  ].join('');
+}
+
+function renderPartitions(items: TirTrainingClusterPartitionItem[]): string {
+  if (items.length === 0) {
+    return 'No partitions reported.\n';
+  }
+  const table = buildTable({
+    head: ['Name', 'State', 'Nodes', 'Node Count', 'Default Time', 'Max Time']
+  });
+  for (const item of items) {
+    const notes = [
+      item.default ? 'default' : '',
+      item.platform ? 'platform' : '',
+      item.enabled ? '' : 'disabled',
+      item.live ? '' : 'not live'
+    ].filter((note) => note !== '');
+    table.push([
+      notes.length === 0 ? item.name : `${item.name} (${notes.join(', ')})`,
+      item.state ?? '',
+      item.nodes.join(', '),
+      item.node_count === null ? '' : String(item.node_count),
+      item.default_time ?? '',
+      item.max_time ?? ''
+    ]);
+  }
+  return `${table.toString()}\n`;
+}
+
+function renderLogs(result: TirTrainingClusterLogListResult): string {
+  if (result.pod === null) {
+    return `Training cluster ${result.training_cluster_id} reports no pods yet.\n`;
+  }
+  const others =
+    result.pods.length > 1
+      ? `Pods: ${result.pods.join(', ')}. Pick one with --pod.\n`
+      : '';
+  const lines =
+    result.lines.length === 0 ? '(no log lines)' : result.lines.join('\n');
+  return `${others}==> ${result.pod} <==\n${lines}\n`;
+}
+
+function renderSecurityGroups(items: { id: number; name: string }[]): string {
+  const table = buildTable({ head: ['ID', 'Name'] });
+  for (const item of items) {
+    table.push([String(item.id), item.name]);
   }
   return `${table.toString()}\n`;
 }

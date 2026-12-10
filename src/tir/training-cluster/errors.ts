@@ -132,6 +132,34 @@ const RULES: Rule[] = [
     build: (error, context) =>
       rebuildError(error, {
         code: 'TIR_WRITE_UNCERTAIN',
+        message:
+          'TIR could not apply the Slurm configuration, and restoring the previous one also failed. Support has been told.',
+        suggestion: `Check ${tcCommand(`slurm-config get ${context.id ?? '<id>'}`)} before you retry.`
+      }),
+    pattern: /restoring the previous one also failed/i
+  },
+  {
+    build: (error, context) =>
+      rebuildError(error, {
+        code: 'TIR_TRAINING_CLUSTER_LAST_IP',
+        message: `Training cluster ${context.id ?? ''} needs at least one public IP.`,
+        suggestion: `Attach another reserved IP first with ${tcCommand(`reserved-ip attach ${context.id ?? '<id>'} --reserved-ip-id <id>`)}.`
+      }),
+    pattern: /At least one IP \(reserved or floating\)/i
+  },
+  {
+    build: (error) =>
+      rebuildError(error, {
+        code: 'TIR_TRAINING_CLUSTER_LOGS_UNAVAILABLE',
+        message: "TIR could not read the cluster's logs right now.",
+        suggestion: 'Retry in a minute.'
+      }),
+    pattern: /Failed to fetch (cluster pods|pod logs)/i
+  },
+  {
+    build: (error, context) =>
+      rebuildError(error, {
+        code: 'TIR_WRITE_UNCERTAIN',
         message: 'TIR could not apply the change. It may be partly applied.',
         suggestion: CHECK_BEFORE_RETRY(context)
       }),
@@ -145,7 +173,7 @@ const RULES: Rule[] = [
         message: "The cluster's scheduler did not answer.",
         suggestion: 'Check the cluster is Running, then retry.'
       }),
-    pattern: /Failed to fetch jobs from Slurm/i
+    pattern: /Failed to fetch (jobs|partitions) from Slurm/i
   },
   {
     build: (error, context) =>
@@ -292,6 +320,23 @@ export function notRunningError(
       suggestion: `Check ${tcCommand(`get ${cluster.id}`)}.`
     }
   );
+}
+
+// A Slurm configuration the cluster could not apply is rolled back by the
+// API, so nothing changed.
+export function slurmWriteError(error: unknown, id: number): unknown {
+  if (!(error instanceof AppError) || error.code !== 'TIR_WRITE_UNCERTAIN') {
+    return error;
+  }
+  if (/restoring the previous one/i.test(error.message)) {
+    return error;
+  }
+  return rebuildError(error, {
+    code: 'TIR_TRAINING_CLUSTER_SLURM_CONFIG_FAILED',
+    message: `Training cluster ${id} could not apply the Slurm configuration; the previous configuration was restored.`,
+    suggestion:
+      'Check the settings against the slurm.conf reference, then retry, or contact support.'
+  });
 }
 
 // A failed multi-id detach: the failing call's error, unchanged, with the
