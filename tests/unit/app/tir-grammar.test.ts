@@ -131,7 +131,8 @@ const DELETE_POST_COMMIT_PRODUCTS = new Set([
   'vm',
   'training-cluster',
   'endpoint',
-  'load-balancer'
+  'load-balancer',
+  'private-cluster'
 ]);
 
 interface TreeNode {
