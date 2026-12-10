@@ -165,11 +165,7 @@ describe('endpoint API client', () => {
       expect.objectContaining({ query: { last_n_seconds: '30' } })
     );
 
-    const parse = (
-      request.mock.calls[0]![0] as {
-        parseResponse: (payload: unknown) => unknown;
-      }
-    ).parseResponse;
+    const parse = request.mock.calls[0]![0].parseResponse;
     expect(
       parse(ok({ logs: [{ container_name: 'main-container', logs: ['x'] }] }))
     ).toEqual([{ container_name: 'main-container', lines: ['x'] }]);
