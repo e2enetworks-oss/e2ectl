@@ -139,6 +139,10 @@ import {
   TirLoadBalancerApiClient,
   type TirLoadBalancerClient
 } from '../tir/load-balancer/index.js';
+import {
+  TirFirewallApiClient,
+  type TirFirewallClient
+} from '../tir/firewall/index.js';
 
 export interface OutputWriter {
   write(chunk: string): void;
@@ -228,6 +232,9 @@ export interface CliRuntime {
   createTirLoadBalancerClient(
     credentials: ResolvedTirCredentials
   ): TirLoadBalancerClient;
+  createTirFirewallClient(
+    credentials: ResolvedTirCredentials
+  ): TirFirewallClient;
   credentialValidator: CredentialValidator;
   isInteractive: boolean;
   prompt(message: string): Promise<string>;
@@ -402,6 +409,10 @@ export function createRuntime(): CliRuntime {
       ),
     createTirLoadBalancerClient: (credentials) =>
       new TirLoadBalancerApiClient(
+        createTirTransport(credentials, tirApiClientOptions)
+      ),
+    createTirFirewallClient: (credentials) =>
+      new TirFirewallApiClient(
         createTirTransport(credentials, tirApiClientOptions)
       ),
     credentialValidator: new ApiCredentialValidator((credentials) =>
