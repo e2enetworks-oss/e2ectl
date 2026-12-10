@@ -41,6 +41,7 @@ export interface TirPlanQuery {
     | 'notebook'
     | 'vm'
     | 'dbaas'
+    | 'firewall'
     | 'vector_db'
     | 'gateway_service'
     | 'inference_service';
