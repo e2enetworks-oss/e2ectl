@@ -200,7 +200,7 @@ describe('TirExternalIntegrationService.create', () => {
     ).rejects.toThrow('--wandb-username and --wandb-project');
   });
 
-  it.each(['Bad_Name', '9lives', 'ends-', 'x'.repeat(51), '  '])(
+  it.each(['Bad_Name', '9lives', 'ends-', 'x'.repeat(31), '  '])(
     'refuses the name %j before calling the API',
     async (name) => {
       const client = fakeClient();
@@ -214,6 +214,16 @@ describe('TirExternalIntegrationService.create', () => {
       expect(client.createIntegration).not.toHaveBeenCalled();
     }
   );
+
+  it('takes a 30-character name, the console limit', async () => {
+    const client = fakeClient();
+    await (
+      await service(client)
+    ).create({ name: 'x'.repeat(30), tokenFile: './f', type: 'hugging-face' });
+    expect(client.createIntegration).toHaveBeenCalledWith(
+      expect.objectContaining({ name: 'x'.repeat(30) })
+    );
+  });
 
   it('explains a duplicate name', async () => {
     const client = fakeClient({

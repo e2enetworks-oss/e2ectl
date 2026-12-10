@@ -32,9 +32,10 @@ import {
   type TirExternalIntegrationUpdateOptions
 } from './types.js';
 
-// The API's name rule (a full match), and the column holds 50 characters.
+// The API's name rule (a full match). The API takes 50 characters, but the
+// console allows 30 and cannot edit a longer name.
 const NAME_PATTERN = /^[a-z](?:[-a-z0-9]*[a-z0-9])?$/;
-const NAME_MAX_LENGTH = 50;
+const NAME_MAX_LENGTH = 30;
 
 // What the token is called on the prompt and in errors.
 const TOKEN_LABELS: Record<string, string> = {

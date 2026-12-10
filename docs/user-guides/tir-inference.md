@@ -73,8 +73,9 @@ prints the token, and `list` shows only the id, name and type.
 
 E2E checks the token with Hugging Face, GitHub or W&B before saving it, and
 refuses a token they reject. A W&B project must already exist for that
-username. Names use lowercase letters, digits and dashes, start with a letter,
-and must be unique in the project, including deleted external integrations.
+username. Names use lowercase letters, digits and dashes, up to 30 characters,
+start with a letter, and must be unique in the project, including deleted
+external integrations.
 
 ```bash
 e2ectl tir external-integration update 812 --token-file ./hf-token

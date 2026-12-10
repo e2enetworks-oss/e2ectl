@@ -94,7 +94,7 @@ export function buildTirExternalIntegrationCommand(
       )
       .requiredOption(
         '--name <name>',
-        'Name: a lowercase letter first, then lowercase letters, digits or dashes, up to 50. Unique in this project, including deleted names.'
+        'Name: a lowercase letter first, then lowercase letters, digits or dashes, up to 30. Unique in this project, including deleted names.'
       )
       .option('--token-file <path>', TOKEN_FILE_HELP)
       .option(
