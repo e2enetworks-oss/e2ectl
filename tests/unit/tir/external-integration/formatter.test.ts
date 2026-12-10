@@ -37,7 +37,7 @@ describe('integration formatter', () => {
       false
     );
     expect(hf).toBe(
-      'Created Hugging Face external integration 812 (hf-gated).\nTo deploy a Hugging Face model with it, pass --hf-integration-id 812 to `e2ectl tir endpoint create`.\n'
+      'Created Hugging Face external integration 812 (hf-gated). Hugging Face accepted the token.\nTo deploy a Hugging Face model with it, pass --hf-integration-id 812 to `e2ectl tir endpoint create`.\n'
     );
     expect(
       renderTirExternalIntegrationResult(
@@ -48,7 +48,9 @@ describe('integration formatter', () => {
         },
         false
       )
-    ).toBe('Updated GitHub external integration 9 (ci).\n');
+    ).toBe(
+      'Updated GitHub external integration 9 (ci). GitHub accepted the token.\n'
+    );
   });
 
   it('reports a delete and a cancelled delete', () => {

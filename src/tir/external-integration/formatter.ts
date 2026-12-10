@@ -41,7 +41,9 @@ function renderTable(items: TirExternalIntegrationItem[]): string {
 }
 
 function renderWritten(verb: string, item: TirExternalIntegrationItem): string {
-  const line = `${verb} ${integrationTypeLabel(item.type)} external integration ${item.id} (${item.name}).\n`;
+  const label = integrationTypeLabel(item.type);
+  // E2E saves the token only after the provider accepts it.
+  const line = `${verb} ${label} external integration ${item.id} (${item.name}). ${label} accepted the token.\n`;
   return item.type === 'hugging-face'
     ? `${line}To deploy a Hugging Face model with it, pass --hf-integration-id ${item.id} to \`${formatTirCommand('endpoint create')}\`.\n`
     : line;
