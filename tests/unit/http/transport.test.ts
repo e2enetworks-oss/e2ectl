@@ -946,6 +946,10 @@ describe('HttpTransport', () => {
     );
   });
 
+  it('lists the Slack bot token key of an alert group as a secret', () => {
+    expect(SECRET_JSON_KEYS).toContain('token');
+  });
+
   it('redacts an alert-group webhook URL in an unreadable reply', async () => {
     const transport = new HttpTransport(credentials, {
       apiName: 'MyAccount',

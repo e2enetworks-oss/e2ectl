@@ -849,6 +849,8 @@ export const SECRET_JSON_KEYS = [
   'private_key',
   'init_script',
   'webhook_url',
+  // A TIR alert group's Slack bot token.
+  'token',
   // TIR integration tokens.
   'hugging_face_token',
   'github_token',
