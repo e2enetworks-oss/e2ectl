@@ -310,6 +310,24 @@ describe('TirExternalIntegrationService.create', () => {
     expect(error.code).toBe('API_REQUEST_FAILED');
   });
 
+  it('masks the token in the raw API errors too', async () => {
+    const client = fakeClient({
+      createIntegration: () =>
+        Promise.reject(
+          apiError(400, { integration_details: [`${TOKEN} is not valid`] })
+        )
+    });
+    const error = (await (
+      await service(client)
+    )
+      .create({ name: 'n', tokenFile: './f', type: 'hugging-face' })
+      .catch((caught: unknown) => caught)) as AppError;
+    expect(JSON.stringify(error.apiErrors)).not.toContain(TOKEN);
+    expect(error.apiErrors).toEqual({
+      integration_details: ['****6789 is not valid']
+    });
+  });
+
   it('passes other failures through', async () => {
     const plain = new Error('boom');
     const other = apiError(400, 'something else');

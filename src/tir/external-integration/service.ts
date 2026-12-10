@@ -5,6 +5,7 @@ import {
 } from '../../config/index.js';
 import { confirmUnlessForced } from '../../core/confirm.js';
 import { AppError, CliError, EXIT_CODES } from '../../core/errors.js';
+import { hideSecretsIn } from '../../http/index.js';
 import { maskSecret } from '../../core/mask.js';
 import {
   normalizePositiveId,
@@ -420,19 +421,22 @@ function explainWriteError(
 }
 
 // The API is not expected to echo the token, but if a reply ever does, the
-// printed message and details show it masked.
+// message, details and raw API errors show it masked.
 function withoutToken(error: AppError, token: string): AppError {
   const hide = (text: string): string =>
     text.split(token).join(maskSecret(token));
   const message = hide(error.message);
   const details = error.details.map(hide);
+  const apiErrors = hideSecretsIn(error.apiErrors, [token]);
   if (
     message === error.message &&
-    details.every((line, index) => line === error.details[index])
+    details.every((line, index) => line === error.details[index]) &&
+    JSON.stringify(apiErrors) === JSON.stringify(error.apiErrors)
   ) {
     return error;
   }
   return rebuildError(error, {
+    apiErrors,
     code: error.code,
     details,
     message,

@@ -251,10 +251,12 @@ function isUncertainWrite(error: AppError): boolean {
 }
 
 // A TIR failure with a new code, and optionally a new message, details,
-// next step, exit code and done ids. Keeps the HTTP status and the API's raw errors.
+// next step, exit code and done ids. Keeps the HTTP status, and the API's raw
+// errors unless new ones are given.
 export function rebuildError(
   error: AppError,
   changes: {
+    apiErrors?: unknown;
     code: string;
     details?: string[];
     doneIds?: number[];
@@ -265,7 +267,7 @@ export function rebuildError(
 ): AppError {
   const doneIds = changes.doneIds ?? error.doneIds;
   return new AppError(changes.message ?? error.message, {
-    apiErrors: error.apiErrors,
+    apiErrors: changes.apiErrors ?? error.apiErrors,
     cause: error,
     code: changes.code,
     details: changes.details ?? error.details,

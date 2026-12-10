@@ -721,7 +721,7 @@ function hideSecrets(text: string, secrets: string[]): string {
 
 // hideSecrets on every string inside an errors value, so services that read
 // AppError.apiErrors never see the key or token either.
-function hideSecretsIn(value: unknown, secrets: string[]): unknown {
+export function hideSecretsIn(value: unknown, secrets: string[]): unknown {
   if (typeof value === 'string') {
     return hideSecrets(value, secrets);
   }
