@@ -62,6 +62,24 @@ async function start(
   const server = await startTestHttpServer({
     'GET /gpu/dbaas/': () => ok([DATABASE]),
     'GET /gpu/dbaas/9101/': () => ok(DATABASE),
+    'GET /gpu/gpu_service/sku/': () =>
+      ok({
+        CPU: [
+          {
+            cpu: '4',
+            name: 'DB-C1',
+            plans: [
+              {
+                currency: 'INR',
+                sku_item_price_id: 4102,
+                sku_type: 'hourly',
+                unit_price: 9.5
+              }
+            ],
+            sku_id: 31
+          }
+        ]
+      }),
     'GET /gpu/dbaas/extensions/': () =>
       ok({
         engine: 'postgresql',

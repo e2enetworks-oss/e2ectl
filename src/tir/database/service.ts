@@ -290,7 +290,21 @@ export class TirDatabaseService {
         : normalizeParameterGroupId(options.parameterGroupId);
     const vpcId =
       options.vpcId === undefined ? undefined : normalizeVpcId(options.vpcId);
-    const { client } = await this.createClient(options);
+    const { client, credentials, planClient } =
+      await this.createClient(options);
+    const plan = (
+      await listTirPlans(
+        planClient,
+        { kind: 'compute', service: 'dbaas' },
+        'database engine list'
+      )
+    ).find((item) => item.hourly?.plan_id === planId);
+    if (plan === undefined) {
+      throw usageError(
+        `Plan ${planId} is not offered for databases in ${credentials.location ?? 'this location'}.`,
+        `Run \`${formatTirCommand('database plan list')}\` and pass a listed plan id with --plan-id.`
+      );
+    }
     const extensions = await this.resolveCreateExtensions(client, options);
     const adminPassword = normalizeAdminPassword(
       await this.readSecret(
@@ -338,10 +352,19 @@ export class TirDatabaseService {
               noun: 'Database'
             })
           );
+    // As the console's cost summary: compute by the hour, storage on top.
+    const price = plan.hourly?.price;
+    const rate =
+      price === null || price === undefined
+        ? 'at its plan rate'
+        : `at ${[String(price), plan.currency ?? '', 'per hour'].filter((part) => part !== '').join(' ')}`;
     return {
       action: 'create',
       items: [item],
-      waited: timeoutMs !== undefined
+      waited: timeoutMs !== undefined,
+      warnings: [
+        `Database ${item.id} is billed ${rate} from creation, whether or not the launch succeeds; its ${disk} GB of storage is billed per GB per month on top. Charges run until you delete it.`
+      ]
     };
   }
 

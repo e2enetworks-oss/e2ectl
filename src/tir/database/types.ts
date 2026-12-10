@@ -547,6 +547,7 @@ export interface TirDatabaseCreateCommandResult {
   action: 'create';
   items: TirDatabaseItem[];
   waited: boolean;
+  warnings: string[];
 }
 
 export interface TirDatabaseStartCommandResult {

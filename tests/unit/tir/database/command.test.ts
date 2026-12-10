@@ -487,6 +487,9 @@ describe('tir database lifecycle', () => {
     const parsed = JSON.parse(stdout);
     expect(parsed).toMatchObject({ action: 'create', waited: true });
     expect(parsed.items[0].id).toBe(9101);
+    expect(parsed.warnings).toEqual([
+      'Database 9101 is billed at 9.5 INR per hour from creation, whether or not the launch succeeds; its 100 GB of storage is billed per GB per month on top. Charges run until you delete it.'
+    ]);
     const body = (client.createDatabase as ReturnType<typeof vi.fn>).mock
       .calls[0]![0] as Record<string, unknown>;
     expect(body).toMatchObject({
@@ -496,6 +499,30 @@ describe('tir database lifecycle', () => {
       ip_allowlist: [{ cidr: '203.0.113.42/32', label: '' }],
       pgvector_enabled: true
     });
+  });
+
+  it('refuses a plan that is not offered before creating', async () => {
+    const client = fakeClient();
+    const file = await passwordFile();
+    await expect(
+      fixture({ client }).run([
+        'create',
+        '--name',
+        'orders',
+        '--db-version',
+        '16',
+        '--plan-id',
+        '9999',
+        '--cidr',
+        '203.0.113.42',
+        '--admin-password-file',
+        file
+      ])
+    ).rejects.toMatchObject({
+      code: 'USAGE',
+      message: expect.stringContaining('Plan 9999 is not offered') as string
+    });
+    expect(client.createDatabase).not.toHaveBeenCalled();
   });
 
   it('refuses a create with no password outside a terminal', async () => {

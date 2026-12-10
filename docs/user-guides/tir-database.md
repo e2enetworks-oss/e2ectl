@@ -36,7 +36,8 @@ e2ectl tir database create --name orders --db-version <db-version> --plan-id <pl
   to move it to another subnet once it is running, use `vpc attach` with `--subnet-id`.
 
 The database is billed from creation, and a launch can take up to 25 minutes. `--wait` follows it to
-running or degraded.
+running or degraded. `create` refuses a plan id that `plan list` does not offer, and states the hourly
+rate it bills (in `warnings` with `--json`).
 
 ## Connect
 
@@ -167,7 +168,7 @@ With `--json`, each command prints one JSON document on stdout; an error prints 
 stderr and nothing on stdout. Reads are `{"action":"list","items":[...]}` and
 `{"action":"get","item":{...}}`. The writes are:
 
-- `{"action":"create","items":[{...}],"waited":true}`
+- `{"action":"create","items":[{...}],"waited":true,"warnings":["Database 9101 is billed at ..."]}`
 - `{"action":"start","database_id":9101,"changed":true,"waited":true,"item":{...}}`, and the same
   for `stop`, `restart` and `relaunch`; `resize` adds `disk_size_gb`
 - `{"action":"delete","database_id":9101,"cancelled":false,"waited":true}`

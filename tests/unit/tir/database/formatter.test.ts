@@ -64,7 +64,7 @@ const RESULTS: TirDatabaseCommandResult[] = [
   { action: 'list', items: [ITEM] },
   { action: 'list', items: [] },
   { action: 'get', item: ITEM },
-  { action: 'create', items: [ITEM], waited: true },
+  { action: 'create', items: [ITEM], waited: true, warnings: [] },
   {
     action: 'start',
     changed: true,
