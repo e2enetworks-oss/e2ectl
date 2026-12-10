@@ -861,7 +861,7 @@ function echoing(secret: string, code = 'API_REQUEST_FAILED'): AppError {
     apiErrors: { slack_test_failed: `url: ${secret}` },
     code,
     details: [`Errors: {"slack_test_failed":"url: ${secret}"}`],
-    httpStatus: code === 'API_REQUEST_FAILED' ? 400 : undefined
+    ...(code === 'API_REQUEST_FAILED' ? { httpStatus: 400 } : {})
   });
 }
 
