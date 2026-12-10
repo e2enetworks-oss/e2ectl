@@ -338,7 +338,7 @@ describe('tir alert and token against a fake TIR API', () => {
       action: 'group-create',
       items: [{ id: 5, type: 'slack' }]
     });
-    expect(created.stdout).not.toContain('xoxb-');
+    expect(`${created.stdout}${created.stderr}`).not.toContain('xoxb-');
     expect(JSON.parse(server!.requests[0]?.body ?? '')).toEqual({
       config: {
         channel_id: 'C0123456789',
