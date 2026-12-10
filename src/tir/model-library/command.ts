@@ -59,7 +59,7 @@ export function buildTirModelLibraryCommand(runtime: CliRuntime): Command {
     command
       .command('get <slug>')
       .description(
-        'Show one catalogue model: its HF id, whether it needs an HF integration, and the GPU sizes it fits. Prints the framework/plan discovery steps, not a ready deploy command.'
+        'Show one catalogue model: its HF id, whether it needs a Hugging Face external integration, and the GPU sizes it fits. Prints the framework/plan discovery steps, not a ready deploy command.'
       )
   ).action(
     async (

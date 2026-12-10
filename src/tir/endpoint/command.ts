@@ -3,6 +3,7 @@ import { Command, Option } from 'commander';
 import { addTirContextOptions } from '../../app/context-options.js';
 import type { CliRuntime } from '../../app/runtime.js';
 import { formatTirCommand } from '../api.js';
+import { formatTirIntegrationCommand } from '../integration/index.js';
 import { METRIC_INTERVALS } from './checks.js';
 import { renderTirEndpointResult } from './formatter.js';
 import { TirEndpointService } from './service.js';
@@ -233,7 +234,7 @@ export function buildTirEndpointCommand(runtime: CliRuntime): Command {
           )
           .addHelpText(
             'after',
-            `\nExamples:\n  ${formatTirCommand('endpoint create --name qwen-chat --framework vllm --framework-version-id <framework-version-id> --hugging-face-id Qwen/Qwen3-8B --hf-integration-id <integration-id> --plan-id <plan-id> --min-workers 1 --max-workers 1 --wait')}\n  ${formatTirCommand('endpoint create --name reranker --framework custom --framework-version-id <framework-version-id> --image ghcr.io/acme/reranker:1.2 --plan-id <plan-id> --wait')}\nFind <framework-version-id> with ${formatTirCommand('endpoint framework list')}, <plan-id> with ${formatTirCommand('endpoint plan list --framework vllm')} and <integration-id> with ${formatTirCommand('integration list --type hugging-face')}.\n`
+            `\nExamples:\n  ${formatTirCommand('endpoint create --name qwen-chat --framework vllm --framework-version-id <framework-version-id> --hugging-face-id Qwen/Qwen3-8B --hf-integration-id <integration-id> --plan-id <plan-id> --min-workers 1 --max-workers 1 --wait')}\n  ${formatTirCommand('endpoint create --name reranker --framework custom --framework-version-id <framework-version-id> --image ghcr.io/acme/reranker:1.2 --plan-id <plan-id> --wait')}\nFind <framework-version-id> with ${formatTirCommand('endpoint framework list')}, <plan-id> with ${formatTirCommand('endpoint plan list --framework vllm')} and <integration-id> with ${formatTirIntegrationCommand('list --type hugging-face')}; if there is none, create a Hugging Face external integration with ${formatTirIntegrationCommand('create --type hugging-face --name <name> --token-file <path>')}.\n`
           )
           .requiredOption(
             '--name <name>',
@@ -268,7 +269,7 @@ export function buildTirEndpointCommand(runtime: CliRuntime): Command {
           .option('--hugging-face-id <org/name>', 'Hugging Face model id.')
           .option(
             '--hf-integration-id <id>',
-            'Hugging Face integration id; required with --hugging-face-id.'
+            'Hugging Face external integration id; required with --hugging-face-id.'
           )
           .option('--image <ref>', 'Public image reference; custom only.')
           .option(

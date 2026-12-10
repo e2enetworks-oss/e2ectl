@@ -1,6 +1,7 @@
 import { stableStringify, type JsonValue } from '../../core/json.js';
 import { buildTable } from '../../core/table.js';
 import { formatTirCommand } from '../api.js';
+import { formatTirIntegrationCommand } from '../integration/index.js';
 import type {
   TirModelLibraryCommandResult,
   TirModelLibraryItem
@@ -80,7 +81,7 @@ function renderDetail(item: TirModelLibraryItem): string {
     `  ${formatTirCommand('endpoint framework list')}   # pick a framework and version`,
     `  ${formatTirCommand('endpoint plan list --framework vllm')}   # pick a GPU plan`,
     // endpoint create downloads any Hugging Face model with an integration.
-    `  ${formatTirCommand('integration list --type hugging-face')}   # find --hf-integration-id`
+    `  ${formatTirIntegrationCommand('list --type hugging-face')}   # find --hf-integration-id`
   );
   return `${lines.join('\n')}\n`;
 }
