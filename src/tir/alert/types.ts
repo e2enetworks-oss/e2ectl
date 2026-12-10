@@ -60,8 +60,21 @@ export type TirAlertUpdateRequest = Partial<
   Omit<TirAlertCreateRequest, 'resource_type'>
 >;
 
+// Slack sends through an incoming webhook or a bot token posting to a
+// channel. The API keeps the URL and the token as secrets.
+export type TirAlertSlackConfig =
+  | { mode: 'webhook'; webhook_url: string }
+  | { channel_id: string; mode: 'token'; token: string };
+
+// A Slack test reply: Slack's status and body. A webhook Slack refuses is
+// still a 200 here, with Slack's status inside.
+export interface TirAlertSlackTestApiReply {
+  response?: unknown;
+  status_code?: number | null;
+}
+
 export interface TirAlertGroupRequest {
-  config?: { mode: 'webhook'; webhook_url: string };
+  config?: TirAlertSlackConfig;
   contact_point_type?: 'email' | 'slack';
   description?: string;
   member_ids?: number[];
@@ -126,20 +139,30 @@ export interface TirAlertDeleteOptions extends TirAlertContextOptions {
   force?: boolean;
 }
 
-export interface TirAlertGroupCreateOptions extends TirAlertContextOptions {
+// Where a Slack group sends: --url, or --slack-token-file with --channel-id.
+export interface TirAlertSlackOptions {
+  channelId?: string;
+  slackTokenFile?: string;
+  url?: string;
+}
+
+export interface TirAlertGroupCreateOptions
+  extends TirAlertContextOptions, TirAlertSlackOptions {
   description?: string;
   memberEmail?: string[];
   name: string;
   type: 'email' | 'slack';
-  url?: string;
 }
 
-export interface TirAlertGroupUpdateOptions extends TirAlertContextOptions {
+export interface TirAlertGroupUpdateOptions
+  extends TirAlertContextOptions, TirAlertSlackOptions {
   description?: string;
   memberEmail?: string[];
   name?: string;
-  url?: string;
 }
+
+export interface TirAlertGroupTestOptions
+  extends TirAlertContextOptions, TirAlertSlackOptions {}
 
 export interface TirAlertListCommandResult {
   action: 'list';
@@ -196,6 +219,12 @@ export interface TirAlertGroupUpdateCommandResult {
   waited: false;
 }
 
+export interface TirAlertGroupTestCommandResult {
+  action: 'group-test';
+  mode: 'token' | 'webhook';
+  status_code: number;
+}
+
 export type TirAlertCommandResult =
   | TirAlertCreateCommandResult
   | TirAlertDeleteCommandResult
@@ -203,6 +232,7 @@ export type TirAlertCommandResult =
   | TirAlertGroupCreateCommandResult
   | TirAlertGroupGetCommandResult
   | TirAlertGroupListCommandResult
+  | TirAlertGroupTestCommandResult
   | TirAlertGroupUpdateCommandResult
   | TirAlertListCommandResult
   | TirAlertUpdateCommandResult;

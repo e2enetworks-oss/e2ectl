@@ -1,3 +1,7 @@
+import { mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
 import { createProgram } from '../../../../src/app/program.js';
 import { ConfigStore } from '../../../../src/config/store.js';
 import { AppError } from '../../../../src/core/errors.js';
@@ -79,6 +83,7 @@ function fakeClient(overrides: Partial<TirAlertClient> = {}): FakeClient {
     listAlerts: vi.fn(unexpected),
     listGroups: vi.fn(unexpected),
     listProjectMembers: vi.fn(unexpected),
+    testSlack: vi.fn(unexpected),
     updateAlert: vi.fn(unexpected),
     updateGroup: vi.fn(unexpected),
     ...overrides
@@ -864,5 +869,64 @@ describe('tir alert group', () => {
       message: 'Group 3 sends to a webhook, which the CLI cannot change.'
     });
     expect(webhook.updateGroup).not.toHaveBeenCalled();
+  });
+});
+
+describe('tir alert group test', () => {
+  it('sends a sample alert through a bot token read from a file', async () => {
+    const path = join(mkdtempSync(join(tmpdir(), 'tir-alert-')), 'token');
+    writeFileSync(path, 'xoxb-1111-2222-abcdef\n');
+    const testSlack = vi.fn(() =>
+      Promise.resolve({ response: { ok: true }, status_code: 200 })
+    );
+    const human = await run(fakeClient({ testSlack }), [
+      'tir',
+      'alert',
+      'group',
+      'test',
+      '--slack-token-file',
+      path,
+      '--channel-id',
+      'C0123456789'
+    ]);
+    expect(testSlack).toHaveBeenCalledWith({
+      channel_id: 'C0123456789',
+      mode: 'token',
+      token: 'xoxb-1111-2222-abcdef'
+    });
+    expect(human.stdout).toBe('Slack accepted the test message (bot token).\n');
+
+    const json = await run(fakeClient({ testSlack }), [
+      '--json',
+      'tir',
+      'alert',
+      'group',
+      'test',
+      '--url',
+      'https://hooks.slack.com/services/T000/B000/abc'
+    ]);
+    expect(JSON.parse(json.stdout)).toEqual({
+      action: 'group-test',
+      mode: 'webhook',
+      status_code: 200
+    });
+    expect(json.stdout).not.toContain('hooks.slack.com');
+  });
+
+  it('prints the webhook mode in words', async () => {
+    const { stdout } = await run(
+      fakeClient({
+        testSlack: vi.fn(() => Promise.resolve({ status_code: 200 }))
+      }),
+      [
+        'tir',
+        'alert',
+        'group',
+        'test',
+        '--url',
+        'https://hooks.slack.com/services/T000/B000/abc'
+      ]
+    );
+    expect(stdout).toBe('Slack accepted the test message (webhook).\n');
   });
 });

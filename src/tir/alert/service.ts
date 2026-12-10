@@ -10,6 +10,7 @@ import {
   normalizePositiveIds,
   normalizeRequiredString
 } from '../../core/normalize.js';
+import { readTextInput } from '../../core/text-input.js';
 import { formatTirCommand, rebuildError } from '../api.js';
 import type { TirAlertClient } from './client.js';
 import type {
@@ -27,11 +28,15 @@ import type {
   TirAlertGroupItem,
   TirAlertGroupListCommandResult,
   TirAlertGroupRequest,
+  TirAlertGroupTestCommandResult,
+  TirAlertGroupTestOptions,
   TirAlertGroupUpdateCommandResult,
   TirAlertGroupUpdateOptions,
   TirAlertItem,
   TirAlertListCommandResult,
   TirAlertListOptions,
+  TirAlertSlackConfig,
+  TirAlertSlackOptions,
   TirAlertUpdateCommandResult,
   TirAlertUpdateOptions,
   TirAlertUpdateRequest
@@ -134,6 +139,10 @@ const NAME_MAX_LENGTH = 255;
 const DURATION_PATTERN = /^\d+[smh]$/;
 const SLACK_URL_PATTERN =
   /^https:\/\/hooks\.slack\.com\/services\/[A-Za-z0-9/_-]+$/;
+const SLACK_TOKEN_PATTERN = /^xoxb-[A-Za-z0-9-]+$/;
+const SLACK_CHANNEL_PATTERN = /^[CGD][A-Z0-9]{8,}$/;
+const SLACK_FLAGS_HINT =
+  'Pass --url with a Slack incoming-webhook URL, or --slack-token-file with --channel-id.';
 
 const GROUP_LIST_HINT = `Pick group ids from \`${formatTirCommand('alert group list')}\`.`;
 
@@ -321,26 +330,27 @@ export class TirAlertService {
     const name = normalizeName(options.name, 'Group');
     const emails = options.memberEmail ?? [];
     if (options.type === 'email') {
-      if (emails.length === 0 || options.url !== undefined) {
+      if (emails.length === 0 || hasSlackFlags(options)) {
         throw usageError(
-          'An email group needs --member-email and takes no --url.',
+          'An email group needs --member-email and takes no --url, --slack-token-file or --channel-id.',
           'Add --member-email <email> once per member.'
         );
       }
-    } else if (options.url === undefined || emails.length > 0) {
+    } else if (!hasSlackFlags(options) || emails.length > 0) {
       throw usageError(
-        'A Slack group needs --url and takes no --member-email.',
-        'Add --url with the Slack incoming-webhook URL.'
+        'A Slack group needs --url, or --slack-token-file with --channel-id, and takes no --member-email.',
+        SLACK_FLAGS_HINT
       );
     }
 
+    const config = await readSlackConfig(options);
     const body: TirAlertGroupRequest = {
       contact_point_type: options.type,
       name,
       ...(options.description === undefined
         ? {}
         : { description: options.description }),
-      ...(options.url === undefined ? {} : { config: slackConfig(options.url) })
+      ...(config === undefined ? {} : { config })
     };
     const { client, credentials } = await this.connect(options);
     if (options.type === 'email') {
@@ -368,12 +378,14 @@ export class TirAlertService {
       'name',
       'description',
       'memberEmail',
-      'url'
+      'url',
+      'slackTokenFile',
+      'channelId'
     ]);
     const name = ifGiven(options.name, (value) =>
       normalizeName(value, 'Group')
     );
-    const config = ifGiven(options.url, slackConfig);
+    const config = await readSlackConfig(options);
     const { client, credentials } = await this.connect(options);
     const current = toTirAlertGroupItem(
       await mapGroupErrors(client.getGroup(groupId), groupId)
@@ -400,7 +412,8 @@ export class TirAlertService {
         body.member_ids = memberIds;
       }
     }
-    // The API never returns the Slack URL, so a given one is always sent.
+    // The API never returns the Slack URL or token, so given ones are
+    // always sent.
     if (config !== undefined) {
       body.config = config;
     }
@@ -425,6 +438,35 @@ export class TirAlertService {
       ),
       waited: false
     };
+  }
+
+  // Sends a sample alert to Slack, the console's Test URL and Test Token.
+  async testGroup(
+    options: TirAlertGroupTestOptions
+  ): Promise<TirAlertGroupTestCommandResult> {
+    const config = await readSlackConfig(options);
+    if (config === undefined) {
+      throw usageError('Nothing to test.', SLACK_FLAGS_HINT);
+    }
+    const { client } = await this.connect(options);
+    let reply;
+    try {
+      reply = await client.testSlack(config);
+    } catch (error: unknown) {
+      throw explainSlackTestError(error);
+    }
+    const status = reply.status_code ?? 0;
+    if (status < 200 || status > 299) {
+      throw new CliError(
+        `Slack refused the test message (status ${status}${slackReason(reply.response)}).`,
+        {
+          code: 'TIR_ALERT_SLACK_TEST_FAILED',
+          exitCode: EXIT_CODES.general,
+          suggestion: SLACK_TEST_HINT
+        }
+      );
+    }
+    return { action: 'group-test', mode: config.mode, status_code: status };
   }
 
   // Email groups take project member row ids. The only way to them is the
@@ -664,6 +706,87 @@ function slackConfig(url: string): { mode: 'webhook'; webhook_url: string } {
   return { mode: 'webhook', webhook_url: webhookUrl };
 }
 
+const SLACK_TEST_HINT =
+  'Check the webhook URL, or that the bot token is valid and the bot is in the channel.';
+
+function hasSlackFlags(options: TirAlertSlackOptions): boolean {
+  return (
+    options.url !== undefined ||
+    options.slackTokenFile !== undefined ||
+    options.channelId !== undefined
+  );
+}
+
+// The Slack config the flags ask for, or undefined when none is given. The
+// bot token is read from a file or stdin, never from the command line.
+async function readSlackConfig(
+  options: TirAlertSlackOptions
+): Promise<TirAlertSlackConfig | undefined> {
+  const tokenMode =
+    options.slackTokenFile !== undefined || options.channelId !== undefined;
+  if (options.url !== undefined) {
+    if (tokenMode) {
+      throw usageError(
+        'Pass --url or --slack-token-file with --channel-id, not both.',
+        SLACK_FLAGS_HINT
+      );
+    }
+    return slackConfig(options.url);
+  }
+  if (!tokenMode) {
+    return undefined;
+  }
+  if (options.slackTokenFile === undefined || options.channelId === undefined) {
+    throw usageError(
+      'Slack token mode needs both --slack-token-file and --channel-id.',
+      SLACK_FLAGS_HINT
+    );
+  }
+
+  const channelId = options.channelId.trim();
+  if (!SLACK_CHANNEL_PATTERN.test(channelId)) {
+    throw usageError(
+      'The --channel-id value is not a Slack channel ID.',
+      'Copy the ID from the channel details in Slack, such as C0123456789.'
+    );
+  }
+  const token = (
+    await readTextInput(options.slackTokenFile, '--slack-token-file')
+  ).trim();
+  if (!SLACK_TOKEN_PATTERN.test(token)) {
+    throw usageError(
+      'The --slack-token-file does not hold a Slack bot token.',
+      'Put the bot token that starts with xoxb- in the file, and nothing else.'
+    );
+  }
+  return { channel_id: channelId, mode: 'token', token };
+}
+
+// A refused bot token or channel comes back as a 400 with Slack's text.
+function explainSlackTestError(error: unknown): unknown {
+  if (
+    isAppError(error) &&
+    error.httpStatus === 400 &&
+    /slack_test_failed/.test(JSON.stringify(error.apiErrors ?? null))
+  ) {
+    return rebuildError(error, {
+      code: 'TIR_ALERT_SLACK_TEST_FAILED',
+      suggestion: SLACK_TEST_HINT
+    });
+  }
+  return error;
+}
+
+// Slack's own reason: "error" from the bot API, the text from a webhook.
+function slackReason(response: unknown): string {
+  if (typeof response !== 'object' || response === null) {
+    return '';
+  }
+  const fields = response as Record<string, unknown>;
+  const reason = fields.error ?? fields.raw_response;
+  return typeof reason === 'string' && reason !== '' ? `: ${reason}` : '';
+}
+
 function assertGroupFlagsFit(
   group: TirAlertGroupItem,
   options: TirAlertGroupUpdateOptions
@@ -678,16 +801,16 @@ function assertGroupFlagsFit(
       }
     );
   }
-  if (group.type === 'email' && options.url !== undefined) {
+  if (group.type === 'email' && hasSlackFlags(options)) {
     throw usageError(
-      `Group ${group.id} is an email group and takes no --url.`,
+      `Group ${group.id} is an email group and takes no --url, --slack-token-file or --channel-id.`,
       'Use --member-email to change who is told.'
     );
   }
   if (group.type === 'slack' && options.memberEmail !== undefined) {
     throw usageError(
       `Group ${group.id} is a Slack group and takes no --member-email.`,
-      'Use --url to change the Slack webhook.'
+      'Use --url, or --slack-token-file with --channel-id, to change where it sends.'
     );
   }
 }

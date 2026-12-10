@@ -38,6 +38,8 @@ function renderHuman(result: TirAlertCommandResult): string {
       return formatGroup(result.item);
     case 'group-create':
       return `Created notification group ${result.items[0].id}.\n${formatGroup(result.items[0])}`;
+    case 'group-test':
+      return `Slack accepted the test message (${result.mode === 'token' ? 'bot token' : 'webhook'}).`;
     case 'group-update':
       return result.changed
         ? `Updated notification group ${result.alert_group_id}.\n${formatGroup(result.item)}`
