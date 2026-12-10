@@ -230,10 +230,12 @@ export function fakeNotebookClient(
     attachDatasets: vi.fn(() => Promise.resolve()),
     attachSecurityGroups: vi.fn(() => Promise.resolve()),
     attachStartupScripts: vi.fn(() => Promise.resolve()),
+    attachVpcIp: vi.fn(() => Promise.resolve()),
     detachAlert: vi.fn(() => Promise.resolve()),
     detachDatasets: vi.fn(() => Promise.resolve()),
     detachSecurityGroup: vi.fn(() => Promise.resolve()),
     detachStartupScripts: vi.fn(() => Promise.resolve()),
+    detachVpcIp: vi.fn(() => Promise.resolve()),
     listAttachedAlerts: vi.fn(() =>
       Promise.resolve([{ alert: { id: 14 }, id: 501 }])
     ),

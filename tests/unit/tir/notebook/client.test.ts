@@ -172,6 +172,8 @@ it('calls each attach/detach child route', async () => {
   await client.listAttachedAlerts(4821);
   await client.attachAlert(4821, 14);
   await client.detachAlert(4821, 900);
+  await client.attachVpcIp(4821, 812);
+  await client.detachVpcIp(4821, 812);
 
   expect(
     calls.map((call) => [
@@ -196,7 +198,9 @@ it('calls each attach/detach child route', async () => {
     ['REQUEST', '/notebooks/4821/init-script/'],
     ['GET', '/notebooks/4821/alerts/'],
     ['POST', '/notebooks/4821/alerts/'],
-    ['DELETE', '/notebooks/4821/alerts/900/']
+    ['DELETE', '/notebooks/4821/alerts/900/'],
+    ['POST', '/notebooks/4821/vpc_ips/812/'],
+    ['DELETE', '/notebooks/4821/vpc_ips/812/']
   ]);
   expect(calls[4]?.options).toEqual({ query: { search_filter: 'mounted' } });
   expect(calls[5]?.options).toMatchObject({

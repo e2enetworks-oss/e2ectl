@@ -339,11 +339,17 @@ describe('TirReservedIpApiClient', () => {
     await client.createReservedIp();
     await client.listReservedIps();
     await client.deleteReservedIp(77);
+    await client.listVpcIps();
 
     expect(calls).toEqual([
       { method: 'POST', options: { body: {} }, path: '/reserved_ips/' },
       { method: 'GET', options: undefined, path: '/reserved_ips/' },
-      { method: 'DELETE', options: undefined, path: '/reserved_ips/77/' }
+      { method: 'DELETE', options: undefined, path: '/reserved_ips/77/' },
+      {
+        method: 'GET',
+        options: undefined,
+        path: '/reserved_ips/private-ip/'
+      }
     ]);
   });
 });

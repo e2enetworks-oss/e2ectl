@@ -11,6 +11,13 @@ export interface TirReservedIpApiItem {
   status: string;
 }
 
+// A VPC IP: an address reserved from one of your MyAccount VPCs. The
+// connection status says where an attach stands.
+export interface TirVpcIpApiItem extends TirReservedIpApiItem {
+  // Idle, Connecting, Connected or Connection Failed.
+  connection_status?: string | null;
+}
+
 export interface TirReservedIpApiList {
   available_reserved_ip: number;
   reserved_ip_limit: number;
