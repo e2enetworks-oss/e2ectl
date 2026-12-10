@@ -1,6 +1,12 @@
 import { stableStringify, type JsonValue } from '../../core/json.js';
 import { buildTable } from '../../core/table.js';
-import type { TirIntegrationCommandResult } from './types.js';
+import { formatTirCommand } from '../api.js';
+import {
+  formatTirIntegrationCommand,
+  integrationTypeLabel,
+  type TirIntegrationCommandResult,
+  type TirIntegrationItem
+} from './types.js';
 
 export function renderTirIntegrationResult(
   result: TirIntegrationCommandResult,
@@ -10,18 +16,33 @@ export function renderTirIntegrationResult(
     return `${stableStringify(result as unknown as JsonValue)}\n`;
   }
 
-  if (result.items.length === 0) {
-    return 'No Hugging Face integrations in this project. Add one in the console, then retry.\n';
+  switch (result.action) {
+    case 'list':
+      return result.items.length === 0
+        ? `No external integrations of this type in this project. Create one with \`${formatTirIntegrationCommand('create --type <type> --name <name>')}\`.\n`
+        : renderTable(result.items);
+    case 'create':
+      return renderWritten('Created', result.items[0]!);
+    case 'update':
+      return renderWritten('Updated', result.items[0]!);
+    case 'delete':
+      return result.cancelled
+        ? 'Deletion cancelled.\n'
+        : `Deleted external integration ${result.integration_id}.\n`;
   }
+}
 
+function renderTable(items: TirIntegrationItem[]): string {
   const table = buildTable({ head: ['ID', 'Name', 'Type'] });
-  for (const item of result.items) {
-    table.push([
-      String(item.id),
-      item.name,
-      item.type === 'hugging-face' ? 'Hugging Face' : item.type
-    ]);
+  for (const item of items) {
+    table.push([String(item.id), item.name, integrationTypeLabel(item.type)]);
   }
-
   return `${table.toString()}\n`;
+}
+
+function renderWritten(verb: string, item: TirIntegrationItem): string {
+  const line = `${verb} ${integrationTypeLabel(item.type)} external integration ${item.id} (${item.name}).\n`;
+  return item.type === 'hugging-face'
+    ? `${line}To deploy a Hugging Face model with it, pass --hf-integration-id ${item.id} to \`${formatTirCommand('endpoint create')}\`.\n`
+    : line;
 }

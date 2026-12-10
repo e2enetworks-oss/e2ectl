@@ -2,7 +2,10 @@
 // - The list is paged; page_no and per_page fetch one page, and total_count
 //   rides beside data in the reply.
 // - A row carries created_by and integration_details; only id, name and
-//   integration_type are used.
+//   integration_type are used. The token is stored apart and never returned.
+// - The detail read answers 201, not 200.
+// - Create and update check the token with Hugging Face, GitHub or W&B before
+//   saving; a rejected token is a 400.
 import type { ApiEnvelope, ApiTransport } from '../../http/index.js';
 import type { TirIntegrationApiItem } from './types.js';
 
@@ -10,8 +13,17 @@ const INTEGRATIONS_PATH = '/integrations/';
 const PAGE_SIZE = 100;
 
 export interface TirIntegrationClient {
+  createIntegration(
+    body: Record<string, unknown>
+  ): Promise<TirIntegrationApiItem>;
+  deleteIntegration(id: number): Promise<void>;
+  getIntegration(id: number): Promise<TirIntegrationApiItem>;
   // integrationType is the API spelling, such as hugging_face.
   listIntegrations(integrationType: string): Promise<TirIntegrationApiItem[]>;
+  updateIntegration(
+    id: number,
+    body: Record<string, unknown>
+  ): Promise<TirIntegrationApiItem>;
 }
 
 // The CLI spelling to the API's.
@@ -21,6 +33,26 @@ export function toApiIntegrationType(type: string): string {
 
 export class TirIntegrationApiClient implements TirIntegrationClient {
   constructor(private readonly transport: ApiTransport) {}
+
+  async createIntegration(
+    body: Record<string, unknown>
+  ): Promise<TirIntegrationApiItem> {
+    const response = await this.transport.post<
+      ApiEnvelope<TirIntegrationApiItem>
+    >(INTEGRATIONS_PATH, { body });
+    return response.data;
+  }
+
+  async deleteIntegration(id: number): Promise<void> {
+    await this.transport.delete(`${INTEGRATIONS_PATH}${id}/`);
+  }
+
+  async getIntegration(id: number): Promise<TirIntegrationApiItem> {
+    const response = await this.transport.get<
+      ApiEnvelope<TirIntegrationApiItem>
+    >(`${INTEGRATIONS_PATH}${id}/`);
+    return response.data;
+  }
 
   async listIntegrations(
     integrationType: string
@@ -51,5 +83,15 @@ export class TirIntegrationApiClient implements TirIntegrationClient {
     }
 
     return items;
+  }
+
+  async updateIntegration(
+    id: number,
+    body: Record<string, unknown>
+  ): Promise<TirIntegrationApiItem> {
+    const response = await this.transport.request<
+      ApiEnvelope<TirIntegrationApiItem>
+    >({ body, method: 'PUT', path: `${INTEGRATIONS_PATH}${id}/` });
+    return response.data;
   }
 }

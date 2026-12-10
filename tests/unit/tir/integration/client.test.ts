@@ -61,3 +61,47 @@ describe('integration client extras', () => {
     expect(get).toHaveBeenCalledTimes(1);
   });
 });
+
+describe('integration client writes', () => {
+  function writeTransport() {
+    return {
+      delete: vi.fn(() => Promise.resolve(ok({}))),
+      get: vi.fn(() =>
+        Promise.resolve(ok({ id: 812, name: 'hf-gated' }, { code: 201 }))
+      ),
+      post: vi.fn(() => Promise.resolve(ok({ id: 812, name: 'hf-gated' }))),
+      request: vi.fn(() => Promise.resolve(ok({ id: 812, name: 'renamed' })))
+    };
+  }
+
+  it('creates, reads, updates and deletes on the integration paths', async () => {
+    const t = writeTransport();
+    const client = new TirIntegrationApiClient(t as unknown as ApiTransport);
+    const body = { integration_type: 'hugging_face', name: 'hf-gated' };
+
+    expect(await client.createIntegration(body)).toEqual({
+      id: 812,
+      name: 'hf-gated'
+    });
+    expect(t.post).toHaveBeenCalledWith('/integrations/', { body });
+
+    expect(await client.getIntegration(812)).toEqual({
+      id: 812,
+      name: 'hf-gated'
+    });
+    expect(t.get).toHaveBeenCalledWith('/integrations/812/');
+
+    expect(await client.updateIntegration(812, body)).toEqual({
+      id: 812,
+      name: 'renamed'
+    });
+    expect(t.request).toHaveBeenCalledWith({
+      body,
+      method: 'PUT',
+      path: '/integrations/812/'
+    });
+
+    await client.deleteIntegration(812);
+    expect(t.delete).toHaveBeenCalledWith('/integrations/812/');
+  });
+});
