@@ -296,6 +296,79 @@ describe('tir alert and token against a fake TIR API', () => {
     });
   });
 
+  it('reads a Slack bot token from stdin and never prints it', async () => {
+    const env = await start({
+      'POST /gpu/alerts/monitoring-groups/': () =>
+        ok(
+          {
+            alerts: [],
+            config: { channel_id: 'C0123456789', mode: 'token' },
+            contact_point_type: 'slack',
+            description: null,
+            id: 5,
+            member_ids: [],
+            name: 'ops-slack'
+          },
+          201
+        ),
+      'POST /gpu/alerts/monitoring-groups/test-slack/': () =>
+        ok({ response: { ok: false, error: 'not_in_channel' }, status_code: 0 })
+    });
+
+    const created = await runBuiltCli(
+      [
+        '--json',
+        'tir',
+        'alert',
+        'group',
+        'create',
+        '--name',
+        'ops-slack',
+        '--type',
+        'slack',
+        '--slack-token-file',
+        '-',
+        '--channel-id',
+        'C0123456789'
+      ],
+      { env, stdin: 'xoxb-1111-2222-abcdef\n' }
+    );
+    expect(created.exitCode).toBe(0);
+    expect(JSON.parse(created.stdout)).toMatchObject({
+      action: 'group-create',
+      items: [{ id: 5, type: 'slack' }]
+    });
+    expect(created.stdout).not.toContain('xoxb-');
+    expect(JSON.parse(server!.requests[0]?.body ?? '')).toEqual({
+      config: {
+        channel_id: 'C0123456789',
+        mode: 'token',
+        token: 'xoxb-1111-2222-abcdef'
+      },
+      contact_point_type: 'slack',
+      name: 'ops-slack'
+    });
+
+    const tested = await runBuiltCli(
+      [
+        'tir',
+        'alert',
+        'group',
+        'test',
+        '--slack-token-file',
+        '-',
+        '--channel-id',
+        'C0123456789'
+      ],
+      { env, stdin: 'xoxb-1111-2222-abcdef' }
+    );
+    expect(tested.exitCode).toBe(1);
+    expect(tested.stderr).toContain(
+      'Slack refused the test message (status 0: not_in_channel).'
+    );
+    expect(`${tested.stdout}${tested.stderr}`).not.toContain('xoxb-');
+  });
+
   it('has no webhook group type', async () => {
     const env = await start({});
 
