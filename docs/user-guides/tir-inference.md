@@ -187,4 +187,6 @@ small CPU worker that bills only while a queue is non-empty.
 - `endpoint get` on a ready `vllm` or `sglang` endpoint prints a sample request: the
   endpoint URL plus `/v1/chat/completions`, the token as a Bearer header, and the
   model name the endpoint serves (`served_model` in `--json`): the Hugging Face id,
-  `/mnt/models` for a model repository, or `peft-model` for a PEFT adapter.
+  `/mnt/models` for a model repository, or `peft-model` for a PEFT adapter. `--json`
+  carries the same command as `sample_request`, with `$E2E_AUTH_TOKEN` in place of the
+  token.

@@ -26,6 +26,8 @@ const ITEM: TirEndpointItem = {
     sku_type: 'hourly'
   },
   replicas: { committed: 2, desired: 1, running: 1 },
+  sample_request:
+    'curl https://infer.e2enetworks.net/project/p-2/endpoint/is-5512/v1/chat/completions -d \'{"model": "Qwen/Qwen3-8B"}\'',
   security_groups: [{ id: 3, name: 'default' }],
   served_model: 'Qwen/Qwen3-8B',
   status: 'ready',
@@ -62,7 +64,7 @@ describe('endpoint formatter', () => {
       '"model": "Qwen/Qwen3-8B"'
     );
     expect(
-      render({ action: 'get', item: { ...ITEM, served_model: null } })
+      render({ action: 'get', item: { ...ITEM, sample_request: null } })
     ).not.toContain('Sample request');
     expect(render({ action: 'get', item: { ...ITEM, url: null } })).toContain(
       'private'

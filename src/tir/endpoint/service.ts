@@ -1646,19 +1646,26 @@ export class TirEndpointService {
       url
     };
     if (detail) {
+      const served = servedModel(raw);
       return {
         ...base,
         committed: toCommitted(raw),
         created_at: raw.created_at ?? null,
         curl_examples: raw.curl_examples ?? [],
         env: readEnv(raw, showEnv),
-        served_model: servedModel(raw),
+        sample_request:
+          url === null || served === null ? null : sampleRequest(url, served),
+        served_model: served,
         storage: toStorage(raw),
         updated_at: raw.updated_at ?? null
       };
     }
     return base;
   }
+}
+
+function sampleRequest(url: string, model: string): string {
+  return `curl ${url}/v1/chat/completions -H "Authorization: Bearer $E2E_AUTH_TOKEN" -H 'Content-Type: application/json' -d '{"model": "${model}", "messages": [{"role": "user", "content": "Hello"}]}'`;
 }
 
 // The name vLLM and SGLang serve the model under, as the console's sample

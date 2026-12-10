@@ -238,7 +238,14 @@ describe('endpoint service flows', () => {
             Promise.resolve({ ...RAW, detailed_info, framework })
         })
       );
-      expect((await service.get('5512', {})).item.served_model).toBe(expected);
+      const item = (await service.get('5512', {})).item;
+      expect(item.served_model).toBe(expected);
+      // --json carries the same sample request the human output prints.
+      expect(item.sample_request).toBe(
+        expected === null
+          ? null
+          : `curl https://infer.e2enetworks.net/project/p-2/endpoint/is-5512/v1/chat/completions -H "Authorization: Bearer $E2E_AUTH_TOKEN" -H 'Content-Type: application/json' -d '{"model": "${expected}", "messages": [{"role": "user", "content": "Hello"}]}'`
+      );
     }
   );
 
