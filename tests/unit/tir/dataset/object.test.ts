@@ -1,4 +1,5 @@
 import { mkdtemp, readdir, readFile, writeFile } from 'node:fs/promises';
+import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -295,13 +296,27 @@ describe('tir dataset object upload', () => {
     const dir = await tempDir();
     const file = join(dir, 'train.csv');
     await writeFile(file, 'x');
+    // A server that hangs up without answering.
+    const server = createServer((request) => {
+      request.socket.destroy();
+    });
+    await new Promise<void>((resolve) => {
+      server.listen(0, '127.0.0.1', resolve);
+    });
+    const address = server.address();
+    const port =
+      typeof address === 'object' && address !== null ? address.port : 0;
     const error = (await run(
       ['tir', 'dataset', 'object', 'upload', '31', '--file', file],
       client({
         getObjectUrl: () =>
-          Promise.resolve(`http://127.0.0.1:9/imagenet-sub/x?${SIGNATURE}`)
+          Promise.resolve(
+            `http://127.0.0.1:${port}/imagenet-sub/x?${SIGNATURE}`
+          )
       })
-    ).catch((caught: unknown) => caught)) as AppError;
+    )
+      .catch((caught: unknown) => caught)
+      .finally(() => server.close())) as AppError;
     expect(error).toMatchObject({ code: 'TIR_WRITE_UNCERTAIN' });
     expect(error.details.join(' ')).not.toContain('SIGNED');
   });

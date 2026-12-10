@@ -1,0 +1,203 @@
+import { mkdtemp, readdir, writeFile } from 'node:fs/promises';
+import { createServer } from 'node:http';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+import {
+  downloadFromUrl,
+  formatBytes,
+  objectFolder,
+  resolveDownloadPath,
+  uploadObjectName,
+  uploadToUrl
+} from '../../../src/tir/transfer.js';
+import { startTestHttpServer } from '../../helpers/http-server.js';
+
+// A port nothing listens on (fetch refuses some low ports outright).
+async function closedPort(): Promise<number> {
+  const server = createServer();
+  await new Promise<void>((resolve) => {
+    server.listen(0, '127.0.0.1', resolve);
+  });
+  const address = server.address();
+  await new Promise((resolve) => server.close(resolve));
+  return typeof address === 'object' && address !== null ? address.port : 0;
+}
+
+async function tempDir(): Promise<string> {
+  return await mkdtemp(join(tmpdir(), 'e2ectl-transfer-'));
+}
+
+describe('object names', () => {
+  it('puts an upload under the folder the console way', () => {
+    expect(uploadObjectName('/tmp/a.csv', undefined)).toBe('a.csv');
+    expect(uploadObjectName('/tmp/a.csv', '/')).toBe('a.csv');
+    expect(uploadObjectName('/tmp/a.csv', '/logs/2026//')).toBe(
+      'logs/2026/a.csv'
+    );
+  });
+
+  it('finds the folder a listing shows a name in', () => {
+    expect(objectFolder('a.csv')).toBe('');
+    expect(objectFolder('logs/a.csv')).toBe('logs/');
+    expect(objectFolder('logs/')).toBe('');
+    expect(objectFolder('logs/2026/')).toBe('logs/');
+  });
+
+  it('formats sizes', () => {
+    expect(formatBytes(5)).toBe('5 B');
+    expect(formatBytes(1536)).toBe('1.5 KB');
+    expect(formatBytes(3 * 1024 ** 3)).toBe('3.0 GB');
+    expect(formatBytes(5 * 1024 ** 4)).toBe('5120.0 GB');
+  });
+});
+
+describe('resolveDownloadPath', () => {
+  it('uses the object name here by default', async () => {
+    const path = await resolveDownloadPath(
+      'logs/zz-e2ectl-none.txt',
+      undefined,
+      false
+    );
+    expect(path).toBe(join(process.cwd(), 'zz-e2ectl-none.txt'));
+  });
+
+  it('refuses a folder in the way, even with force', async () => {
+    const dir = await tempDir();
+    await (await import('node:fs/promises')).mkdir(join(dir, 'a.txt'));
+    await expect(resolveDownloadPath('a.txt', dir, true)).rejects.toMatchObject(
+      {
+        code: 'TIR_FILE_EXISTS',
+        suggestion: 'Pass --output with a file path.'
+      }
+    );
+  });
+});
+
+describe('downloadFromUrl', () => {
+  it('shows megabytes when the size is unknown', async () => {
+    // A chunked reply has no Content-Length.
+    const server = createServer((_request, response) => {
+      response.write(Buffer.alloc(1024 ** 2 + 10));
+      response.end();
+    });
+    await new Promise<void>((resolve) => {
+      server.listen(0, '127.0.0.1', resolve);
+    });
+    const address = server.address();
+    const port =
+      typeof address === 'object' && address !== null ? address.port : 0;
+    const dir = await tempDir();
+    const shown: string[] = [];
+    try {
+      const size = await downloadFromUrl(
+        `http://127.0.0.1:${port}/x`,
+        join(dir, 'x.bin'),
+        'x.bin',
+        (text) => shown.push(text)
+      );
+      expect(size).toBe(1024 ** 2 + 10);
+    } finally {
+      server.close();
+    }
+    expect(shown.at(-2)).toBe('\rDownloading x.bin: 1.0 MB');
+    expect(shown.at(-1)).toBe('\n');
+  });
+
+  it('says a dropped download may be retried, with no partial file', async () => {
+    const server = createServer((_request, response) => {
+      response.writeHead(200, { 'Content-Length': '100' });
+      response.write('only part');
+      response.destroy();
+    });
+    await new Promise<void>((resolve) => {
+      server.listen(0, '127.0.0.1', resolve);
+    });
+    const address = server.address();
+    const port =
+      typeof address === 'object' && address !== null ? address.port : 0;
+    const dir = await tempDir();
+    try {
+      await expect(
+        downloadFromUrl(
+          `http://127.0.0.1:${port}/x?sig=SIGNED`,
+          join(dir, 'x.bin'),
+          'x.bin',
+          undefined
+        )
+      ).rejects.toMatchObject({ code: 'API_NETWORK_ERROR', exitCode: 5 });
+    } finally {
+      server.close();
+    }
+    expect(await readdir(dir)).toEqual([]);
+  });
+
+  it('says so when nothing answers', async () => {
+    const error = (await downloadFromUrl(
+      `http://127.0.0.1:${await closedPort()}/x?sig=SIGNED`,
+      join(await tempDir(), 'x.bin'),
+      'x.bin',
+      undefined
+    ).catch((caught: unknown) => caught)) as { details: string[] };
+    expect(error).toMatchObject({ code: 'API_NETWORK_ERROR' });
+    expect(error.details).toEqual(['Reason: ECONNREFUSED']);
+  });
+
+  it('says it cannot write into a missing folder', async () => {
+    const server = await startTestHttpServer({
+      'GET /x': () => ({ body: 'data', status: 200 })
+    });
+    try {
+      await expect(
+        downloadFromUrl(
+          `${server.baseUrl}/x`,
+          join(await tempDir(), 'missing', 'x.bin'),
+          'x',
+          undefined
+        )
+      ).rejects.toMatchObject({ code: 'USAGE', exitCode: 2 });
+    } finally {
+      await server.close();
+    }
+  });
+
+  it('treats a storage 5xx as retryable', async () => {
+    const server = await startTestHttpServer({
+      'GET /x': () => ({ body: 'busy', status: 503 })
+    });
+    try {
+      await expect(
+        downloadFromUrl(
+          `${server.baseUrl}/x`,
+          join(await tempDir(), 'x'),
+          'x',
+          undefined
+        )
+      ).rejects.toMatchObject({ code: 'TIR_TRANSFER_FAILED', exitCode: 5 });
+    } finally {
+      await server.close();
+    }
+  });
+});
+
+describe('uploadToUrl', () => {
+  it('draws progress only when asked', async () => {
+    const server = await startTestHttpServer({
+      'PUT /x': () => ({ body: '', status: 200 })
+    });
+    const dir = await tempDir();
+    const path = join(dir, 'x.txt');
+    await writeFile(path, 'abc');
+    try {
+      await uploadToUrl(
+        `${server.baseUrl}/x`,
+        { path, size: 3 },
+        'x.txt',
+        undefined
+      );
+    } finally {
+      await server.close();
+    }
+    expect(server.requests[0]?.body).toBe('abc');
+  });
+});
