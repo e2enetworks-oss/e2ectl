@@ -34,6 +34,7 @@ const VERBS = new Set([
   'reset-password',
   'reserve',
   'configure',
+  'test',
   'help'
 ]);
 
