@@ -44,7 +44,8 @@ export interface TirPlanQuery {
     | 'firewall'
     | 'vector_db'
     | 'gateway_service'
-    | 'inference_service';
+    | 'inference_service'
+    | 'private_cloud';
 }
 
 // The plan list arrives grouped by series (CPU, GPU, SPOT_INSTANCE, ...),

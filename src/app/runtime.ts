@@ -143,6 +143,10 @@ import {
   TirFirewallApiClient,
   type TirFirewallClient
 } from '../tir/firewall/index.js';
+import {
+  TirPrivateClusterApiClient,
+  type TirPrivateClusterClient
+} from '../tir/private-cluster/index.js';
 
 export interface OutputWriter {
   write(chunk: string): void;
@@ -235,6 +239,9 @@ export interface CliRuntime {
   createTirFirewallClient(
     credentials: ResolvedTirCredentials
   ): TirFirewallClient;
+  createTirPrivateClusterClient(
+    credentials: ResolvedTirCredentials
+  ): TirPrivateClusterClient;
   credentialValidator: CredentialValidator;
   isInteractive: boolean;
   prompt(message: string): Promise<string>;
@@ -413,6 +420,10 @@ export function createRuntime(): CliRuntime {
       ),
     createTirFirewallClient: (credentials) =>
       new TirFirewallApiClient(
+        createTirTransport(credentials, tirApiClientOptions)
+      ),
+    createTirPrivateClusterClient: (credentials) =>
+      new TirPrivateClusterApiClient(
         createTirTransport(credentials, tirApiClientOptions)
       ),
     credentialValidator: new ApiCredentialValidator((credentials) =>
