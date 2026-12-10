@@ -357,7 +357,7 @@ export async function resolveTirPrivateClusterReference(
 
 // ---- mapping ----
 
-export function toPrivateClusterItem(
+function toPrivateClusterItem(
   cluster: TirPrivateClusterApiItem
 ): TirPrivateClusterItem {
   const total = cluster.nodes_count ?? null;
@@ -427,7 +427,7 @@ function toPlan(
 }
 
 // Paid GPU plans in the groups the console shows.
-export function privateClusterPlans(
+function privateClusterPlans(
   groups: TirPlanApiGroups
 ): TirPlanApiItem[] {
   return PLAN_GROUPS.flatMap((group) => {
@@ -847,7 +847,7 @@ const ERROR_RULES: ErrorRule[] = [
   }
 ];
 
-export function rewriteError(error: unknown, context: ErrorContext): unknown {
+function rewriteError(error: unknown, context: ErrorContext): unknown {
   if (!(error instanceof AppError)) {
     return error;
   }
