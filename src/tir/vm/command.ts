@@ -377,7 +377,7 @@ function buildCreateCommand(command: Command): Command {
     .option('--force', 'Skip the confirmation prompt.')
     .addHelpText(
       'after',
-      `\nExamples:\n  ${formatTirCommand('vm create --name web-1 --image-version-id 98 --plan-id 1565 --ssh-key-id 701 --wait')}\n  ${formatTirCommand('vm create --name web-2 --snapshot-id 9001 --plan-id 1565 --ssh-key-id 701 --wait')}\n`
+      `\nExamples:\n  ${formatTirCommand('vm create --name web-1 --image-version-id <image-version-id> --plan-id <plan-id> --ssh-key-id <ssh-key-id> --wait')}\n  ${formatTirCommand('vm create --name web-2 --snapshot-id <snapshot-id> --plan-id <plan-id> --ssh-key-id <ssh-key-id> --wait')}\nFind <image-version-id> with ${formatTirCommand('vm image list')}, <plan-id> with ${formatTirCommand('vm plan list')}, <ssh-key-id> with ${formatTirCommand('ssh-key list')} and <snapshot-id> with ${formatTirCommand('vm snapshot list')}.\n`
     );
   addBillingOptions(create, 'hourly');
   create.option(

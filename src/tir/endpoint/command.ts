@@ -233,7 +233,7 @@ export function buildTirEndpointCommand(runtime: CliRuntime): Command {
           )
           .addHelpText(
             'after',
-            `\nExamples:\n  ${formatTirCommand('endpoint create --name llama-chat --framework vllm --framework-version-id 88 --hugging-face-id meta-llama/Llama-3.1-8B-Instruct --plan-id 9001 --min-workers 1 --max-workers 1 --wait')}\n  ${formatTirCommand('endpoint create --name reranker --framework custom --framework-version-id 90 --image ghcr.io/acme/reranker:1.2 --plan-id 9001 --wait')}\n`
+            `\nExamples:\n  ${formatTirCommand('endpoint create --name qwen-chat --framework vllm --framework-version-id <framework-version-id> --hugging-face-id Qwen/Qwen3-8B --plan-id <plan-id> --min-workers 1 --max-workers 1 --wait')}\n  ${formatTirCommand('endpoint create --name reranker --framework custom --framework-version-id <framework-version-id> --image ghcr.io/acme/reranker:1.2 --plan-id <plan-id> --wait')}\nFind <framework-version-id> with ${formatTirCommand('endpoint framework list')} and <plan-id> with ${formatTirCommand('endpoint plan list --framework vllm')}.\n`
           )
           .requiredOption(
             '--name <name>',

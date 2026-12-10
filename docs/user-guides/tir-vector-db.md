@@ -31,7 +31,7 @@ Only hourly CPU plans are listed. A committed plan id is refused by `create`.
 ## Create
 
 ```bash
-e2ectl tir vector-db create --name qdrant-search --plan-id 4101 --nodes 3 --wait
+e2ectl tir vector-db create --name qdrant-search --plan-id <plan-id> --nodes 3 --wait
 ```
 
 You choose:
@@ -45,7 +45,7 @@ You choose:
 - whether to encrypt the disks with AES-256. Encryption is set once and cannot be turned off.
 
 ```bash
-e2ectl tir vector-db create --name docs-index --plan-id 4101 \
+e2ectl tir vector-db create --name docs-index --plan-id <plan-id> \
   --collection-name docs --vector-size 1024 --distance cosine \
   --shard-number 3 --replication-factor 3 --wait
 ```

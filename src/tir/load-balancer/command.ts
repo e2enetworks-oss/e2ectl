@@ -53,7 +53,10 @@ function collect(value: string, previous: string[] = []): string[] {
 }
 
 function example(...lines: string[]): string {
-  return `\nExample:\n${lines.map((line) => `  ${formatTirCommand(`${PRODUCT} ${line}`)}`).join('\n')}\n`;
+  const text = `\nExample:\n${lines.map((line) => `  ${formatTirCommand(`${PRODUCT} ${line}`)}`).join('\n')}\n`;
+  return lines.some((line) => line.includes('<plan-id>'))
+    ? `${text}Find <plan-id> with ${formatTirCommand(`${PRODUCT} plan list`)}.\n`
+    : text;
 }
 
 function addWait(command: Command, timeout: string, help: string): Command {
@@ -340,7 +343,7 @@ export function buildTirLoadBalancerCommand(runtime: CliRuntime): Command {
           )
           .addHelpText(
             'after',
-            example('create --name web --plan-id 4102 --wait')
+            example('create --name web --plan-id <plan-id> --wait')
           ),
         'Skip the committed-charge question.'
       ),
@@ -385,7 +388,10 @@ export function buildTirLoadBalancerCommand(runtime: CliRuntime): Command {
         )
         .option('--ha', 'Run 2 instances.')
         .option('--no-ha', 'Run 1 instance.')
-        .addHelpText('after', example('upgrade 9001 --plan-id 4105')),
+        .addHelpText(
+          'after',
+          example('upgrade <load-balancer-id> --plan-id <plan-id>')
+        ),
       'Skip the HA question.'
     )
   ).action(

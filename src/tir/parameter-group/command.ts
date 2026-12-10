@@ -103,7 +103,7 @@ export function buildTirParameterGroupCommand(runtime: CliRuntime): Command {
       )
       .addHelpText(
         'after',
-        `\nExample:\n  ${formatTirCommand('parameter-group create --name fast-pg --template-id 7 --parameter max_connections=200')}\n`
+        `\nExample:\n  ${formatTirCommand('parameter-group create --name fast-pg --template-id <template-id> --parameter max_connections=200')}\nFind <template-id> with ${formatTirCommand('parameter-group template list')}.\n`
       )
   ).action(
     async (

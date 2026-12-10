@@ -206,6 +206,35 @@ describe('tir command-tree grammar', () => {
     expect(bad).toEqual([]);
   });
 
+  it('never shows a made-up catalogue id in a help example', () => {
+    // Plan, image, framework, template and engine ids differ per project and
+    // location, so a copied example must name the list command instead.
+    const bad: string[] = [];
+    for (const { command, path } of nodes) {
+      if (!isLeaf(command)) {
+        continue;
+      }
+      let text = '';
+      command.configureOutput({
+        writeOut: (chunk) => {
+          text += chunk;
+        }
+      });
+      command.outputHelp();
+      for (const line of text.split('\n')) {
+        if (
+          line.trim().startsWith('e2ectl ') &&
+          /--(?:committed-plan-id|db-version|framework-version-id|image-version-id|plan-id|template-id) \d/u.test(
+            line
+          )
+        ) {
+          bad.push(`${pathText(path)}: ${line.trim()}`);
+        }
+      }
+    }
+    expect(bad).toEqual([]);
+  });
+
   it('gives every create with many flags a help example of its own flags', () => {
     const missing: string[] = [];
     const unknown: string[] = [];

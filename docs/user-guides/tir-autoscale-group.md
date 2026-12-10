@@ -37,7 +37,7 @@ GPU sources and GPU plans are refused.
 
 ```bash
 e2ectl tir autoscale-group plan list
-e2ectl tir autoscale-group create --vm-id 4102 --name web-pool --plan-id 1565 --disk 50 \
+e2ectl tir autoscale-group create --vm-id 4102 --name web-pool --plan-id <plan-id> --disk 50 \
   --min-replicas 2 --max-replicas 5 --metric cpu --threshold 60 --ssh-key-id 701 --wait
 ```
 
@@ -69,7 +69,7 @@ estimate of the hourly cost across the band; the invoice is final.
 A scheduled group gives its rules at create:
 
 ```bash
-e2ectl tir autoscale-group create --snapshot-id 8801 --name batch-pool --plan-id 1565 \
+e2ectl tir autoscale-group create --snapshot-id 8801 --name batch-pool --plan-id <plan-id> \
   --min-replicas 1 --max-replicas 6 --scaling scheduled \
   --schedule "0 9 * * 1-5|3|8h" --schedule "0 20 * * 1-5|1|permanent" --ssh-key-id 701 --wait
 ```

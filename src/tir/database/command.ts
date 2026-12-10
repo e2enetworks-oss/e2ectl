@@ -199,7 +199,7 @@ export function buildTirDatabaseCommand(runtime: CliRuntime): Command {
       )
       .addHelpText(
         'after',
-        `\nIt is billed from creation, whether or not the launch succeeds. Leave --admin-password-file out on a terminal to be asked with hidden input.\n\nExample:\n  ${formatTirCommand('database create --name orders --db-version 16 --plan-id 4102 --disk 100 --cidr 203.0.113.42 --admin-username admin --admin-password-file - --wait')}\n`
+        `\nIt is billed from creation, whether or not the launch succeeds. Leave --admin-password-file out on a terminal to be asked with hidden input.\n\nExample:\n  ${formatTirCommand('database create --name orders --db-version <db-version> --plan-id <plan-id> --disk 100 --cidr 203.0.113.42 --admin-username admin --admin-password-file - --wait')}\nFind <db-version> with ${formatTirCommand('database engine list')} and <plan-id> with ${formatTirCommand('database plan list')}.\n`
       )
   ).action(
     async (options: TirDatabaseCreateOptions, commandInstance: Command) => {

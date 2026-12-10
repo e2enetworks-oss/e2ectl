@@ -135,7 +135,7 @@ export function buildTirVectorDbCommand(runtime: CliRuntime): Command {
         )
         .addHelpText(
           'after',
-          `\nExample:\n  ${formatTirCommand('vector-db create --name qdrant-search --plan-id 4101 --nodes 3 --wait')}\n`
+          `\nExample:\n  ${formatTirCommand('vector-db create --name qdrant-search --plan-id <plan-id> --nodes 3 --wait')}\nFind <plan-id> with ${formatTirCommand('vector-db plan list')}.\n`
         )
         .requiredOption(
           '--name <name>',

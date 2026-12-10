@@ -33,8 +33,8 @@ e2ectl tir training-cluster image list
 ## Create A Cluster And Wait For It
 
 ```bash
-e2ectl tir training-cluster create --name llm-train-a --plan-id 9001 --nodes 2 \
-  --image-version-id 12 --ssh-key-id 301 --sfs-id 77:/shared --wait
+e2ectl tir training-cluster create --name llm-train-a --plan-id <plan-id> --nodes 2 \
+  --image-version-id <image-version-id> --ssh-key-id 301 --sfs-id 77:/shared --wait
 ```
 
 - Names are 1 to 50 lowercase letters, digits and dashes, and unique in the project across every
@@ -50,8 +50,8 @@ Committed billing charges the full term up front and is not refunded, so `create
 
 ```bash
 e2ectl tir training-cluster create --name llm-train-b --billing-type committed \
-  --committed-plan-id 9002 --post-commit-behavior hourly --nodes 4 \
-  --image-version-id 12 --ssh-key-id 301 --pfs-id 88:/pfs --wait --force
+  --committed-plan-id <committed-plan-id> --post-commit-behavior hourly --nodes 4 \
+  --image-version-id <image-version-id> --ssh-key-id 301 --pfs-id 88:/pfs --wait --force
 ```
 
 At the end of the term the cluster renews (`auto-renew`, the default), switches to hourly billing
@@ -88,8 +88,8 @@ e2ectl tir training-cluster resize 501 --nodes 3 --remove-node-name e2e_node_100
 e2ectl tir training-cluster sfs attach 501 --sfs-id 78:/more
 e2ectl tir training-cluster dataset detach 501 --dataset-id 66
 e2ectl tir training-cluster ssh-key attach 501 --ssh-key-id 302
-e2ectl tir training-cluster update 501 --image-version-id 14
-e2ectl tir training-cluster update 501 --billing-type committed --committed-plan-id 9002
+e2ectl tir training-cluster update 501 --image-version-id <image-version-id>
+e2ectl tir training-cluster update 501 --billing-type committed --committed-plan-id <committed-plan-id>
 ```
 
 - `resize` takes the new total. Going down needs one `--remove-node-name` per node removed (names

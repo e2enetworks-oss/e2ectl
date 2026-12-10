@@ -264,7 +264,7 @@ export function buildTirAutoscaleGroupCommand(runtime: CliRuntime): Command {
       'Wait until the group is running. A launch from a VM includes its snapshot and can take 30 minutes.'
     ).addHelpText(
       'after',
-      `\nSchedule times are UTC. ${BILLING_NOTE}\n${example('create --snapshot-id 8801 --name web-pool --plan-id 1565 --ssh-key-id 701 --wait')}`
+      `\nSchedule times are UTC. ${BILLING_NOTE}\n${example('create --snapshot-id <snapshot-id> --name web-pool --plan-id <plan-id> --ssh-key-id <ssh-key-id> --wait')}Find <snapshot-id> with ${formatTirCommand('vm snapshot list')}, <plan-id> with ${formatTirCommand(`${PRODUCT} plan list`)} and <ssh-key-id> with ${formatTirCommand('ssh-key list')}.\n`
     )
   ).action(
     async (

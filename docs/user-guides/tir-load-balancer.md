@@ -35,7 +35,7 @@ committed price with its id and term. Prices are per instance; with HA you pay f
 ## Create A Load Balancer
 
 ```bash
-e2ectl tir load-balancer create --name web --plan-id 4102 --wait
+e2ectl tir load-balancer create --name web --plan-id <plan-id> --wait
 ```
 
 - `--name` is lowercase letters, digits and hyphens, starting with a letter, up to 50 characters,
@@ -57,8 +57,8 @@ An hourly create does not ask first. A committed plan charges its whole term onc
 balancer first serves, and is not refunded, so it asks first (`--force` skips the question):
 
 ```bash
-e2ectl tir load-balancer create --name web --plan-id 4102 --billing-type committed \
-  --committed-plan-id 4103 --post-commit-behavior auto-renew
+e2ectl tir load-balancer create --name web --plan-id <plan-id> --billing-type committed \
+  --committed-plan-id <committed-plan-id> --post-commit-behavior auto-renew
 ```
 
 `--plan-id` is always the plan's hourly price id; `--committed-plan-id` is a committed price of the
@@ -186,7 +186,7 @@ A new load balancer already carries a few default alerts once it is running.
 ## Scale Capacity And HA
 
 ```bash
-e2ectl tir load-balancer upgrade 9001 --plan-id 4105
+e2ectl tir load-balancer upgrade 9001 --plan-id <plan-id>
 e2ectl tir load-balancer upgrade 9001 --no-ha
 ```
 

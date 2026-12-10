@@ -144,7 +144,7 @@ export function buildTirContainerCommand(runtime: CliRuntime): Command {
       )
       .addHelpText(
         'after',
-        `\nExamples:\n  ${formatTirCommand('container plan list')}\n  ${formatTirCommand('container plan list --image-version-id 12 --json')}\n`
+        `\nExamples:\n  ${formatTirCommand('container plan list')}\n  ${formatTirCommand('container plan list --image-version-id <image-version-id> --json')}\nFind <image-version-id> with ${formatTirCommand('container image list')}.\n`
       )
   ).action(
     async (options: TirContainerPlanListOptions, commandInstance: Command) => {
@@ -391,7 +391,7 @@ function buildCreateCommand(command: Command): Command {
     .option('--force', 'Skip the confirmation prompt.')
     .addHelpText(
       'after',
-      `\nExample:\n  ${formatTirCommand('container create --name train-1 --image-version-id 12 --plan-id 1565 --ssh-key-id 77 --wait')}\n`
+      `\nExample:\n  ${formatTirCommand('container create --name train-1 --image-version-id <image-version-id> --plan-id <plan-id> --ssh-key-id <ssh-key-id> --wait')}\nFind <image-version-id> with ${formatTirCommand('container image list')}, <plan-id> with ${formatTirCommand('container plan list')} and <ssh-key-id> with ${formatTirCommand('ssh-key list')}.\n`
     );
   return addWaitOptions(create);
 }

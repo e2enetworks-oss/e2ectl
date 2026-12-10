@@ -20,8 +20,10 @@ e2ectl tir model-library list
 e2ectl tir model-library get llama-3-1-8b-instruct
 ```
 
-`get` prints the Hugging Face id (`hf_model_id`), whether the model needs a Hugging
-Face integration, and the GPU sizes it fits. It also prints the two discovery steps,
+`list` shows each model's slug, which `get` takes, with its parameter count, context
+window and smallest GPU memory footprint. `get` prints the Hugging Face id
+(`hf_model_id`), whether the model needs a Hugging Face integration, and the GPU sizes
+it fits; its `--json` `hardware` lists only GPU plans. It also prints the two discovery steps,
 `tir endpoint framework list` and `tir endpoint plan list --framework vllm`; recipe
 mode is not part of this release, so there is no copy-paste deploy command.
 
@@ -37,6 +39,11 @@ e2ectl tir model object list 77
 `mc` or any S3 tool. It is the only command that prints those keys. Model storage is
 billed at the Object Storage rate.
 
+The CLI does not upload files. Copy the model weights into the bucket with `mc` or
+any S3 tool, using the values from `credential get`, then check they are there with
+`model object list` before you deploy with `--model-id`. E2E refuses an endpoint
+whose repository path has no files.
+
 For an external bucket, pass the secret from a file, never on the command line:
 
 ```bash
@@ -49,33 +56,37 @@ e2ectl tir model create --name shared --storage-type external --bucket acme-buck
 ```bash
 e2ectl tir endpoint framework list
 e2ectl tir endpoint plan list --framework vllm
-e2ectl tir endpoint create --name llama-chat --framework vllm \
-  --framework-version-id 88 --hugging-face-id meta-llama/Llama-3.1-8B-Instruct \
-  --plan-id 9001 --min-workers 1 --max-workers 1 --wait
+e2ectl tir endpoint create --name qwen-chat --framework vllm \
+  --framework-version-id <framework-version-id> --hugging-face-id Qwen/Qwen3-8B \
+  --plan-id <plan-id> --min-workers 1 --max-workers 1 --wait
 ```
 
-An hourly create states its rate and does not ask. A gated model needs
-`--hf-integration-id` from `tir integration list --type hugging-face`. The CLI
-only lists Hugging Face integrations: add one with your Hugging Face token in
-the console first.
+Take `<framework-version-id>` from `tir endpoint framework list` and `<plan-id>`
+from `tir endpoint plan list`; both differ per project and location. Pick a GPU
+plan that shows `Available: yes`.
+
+An hourly create states its rate and does not ask. A gated model, such as
+`meta-llama/Llama-3.1-8B-Instruct`, also needs `--hf-integration-id` from
+`tir integration list --type hugging-face`. The CLI only lists Hugging Face
+integrations: add one with your Hugging Face token in the console first.
 
 ## Deploy from your repository or a container image
 
 ```bash
 e2ectl tir endpoint create --name support-bot --framework vllm \
-  --framework-version-id 88 --model-id 77 --model-serve-type full \
-  --plan-id 9001 --wait
+  --framework-version-id <framework-version-id> --model-id 77 --model-serve-type full \
+  --plan-id <plan-id> --wait
 
 e2ectl tir endpoint create --name reranker --framework custom \
-  --framework-version-id 90 --image ghcr.io/acme/reranker:1.2 \
-  --plan-id 9001 --wait
+  --framework-version-id <framework-version-id> --image ghcr.io/acme/reranker:1.2 \
+  --plan-id <plan-id> --wait
 ```
 
 `--model-serve-type peft` loads a PEFT adapter and is for `vllm` only.
 
 On `vllm` and `sglang`, `--engine-arg KEY=VALUE` (repeatable) sets an engine
 setting. KEY is a field name from the version's `engine_args` in
-`tir endpoint framework list --json`, such as `max_model_len=8192` or
+`tir endpoint framework list --json`, such as `max_model_length=8192` or
 `trust_remote_code=false`. A switch takes `true` or `false`, and a value equal
 to the default is left out.
 
@@ -85,7 +96,7 @@ to the default is left out.
 ## Change the plan
 
 ```bash
-e2ectl tir endpoint upgrade 5512 --plan-id 9002 --wait
+e2ectl tir endpoint upgrade 5512 --plan-id <plan-id> --wait
 ```
 
 `upgrade` is refused on a committed endpoint. An hourly change warns the new rate and
@@ -127,8 +138,8 @@ bill hourly.
 ```bash
 e2ectl tir endpoint plan list --framework vllm
 e2ectl tir endpoint create --name prod-llm --framework vllm \
-  --framework-version-id 88 --model-id 77 --billing-type committed \
-  --plan-id 9001 --committed-plan-id 9100 --post-commit-behavior auto-renew \
+  --framework-version-id <framework-version-id> --model-id 77 --billing-type committed \
+  --plan-id <plan-id> --committed-plan-id <committed-plan-id> --post-commit-behavior auto-renew \
   --min-workers 2 --max-workers 2
 ```
 
@@ -157,3 +168,7 @@ small CPU worker that bills only while a queue is non-empty.
   check it with `e2ectl tir endpoint list`.
 - To call a deployed endpoint, create an API token with `e2ectl tir token create`; the
   key is shown once.
+- `endpoint get` on a ready `vllm` or `sglang` endpoint prints a sample request: the
+  endpoint URL plus `/v1/chat/completions`, the token as a Bearer header, and the
+  model name the endpoint serves (`served_model` in `--json`): the Hugging Face id,
+  `/mnt/models` for a model repository, or `peft-model` for a PEFT adapter.

@@ -222,7 +222,7 @@ function addCreateCommand(
       )
       .addHelpText(
         'after',
-        `\nExample:\n  ${formatTirCommand('training-cluster create --name llm-train-a --plan-id 9001 --nodes 2 --image-version-id 12 --ssh-key-id 301 --sfs-id 77:/shared --wait')}\n`
+        `\nExample:\n  ${formatTirCommand('training-cluster create --name llm-train-a --plan-id <plan-id> --nodes 2 --image-version-id <image-version-id> --ssh-key-id <ssh-key-id> --sfs-id <sfs-id>:/shared --wait')}\nFind <plan-id> with ${formatTirCommand('training-cluster plan list')}, <image-version-id> with ${formatTirCommand('training-cluster image list')}, <ssh-key-id> with ${formatTirCommand('ssh-key list')} and <sfs-id> with ${formatTirCommand('sfs list')}.\n`
       )
   ).action(
     run((options: Parameters<TirTrainingClusterService['create']>[0]) =>

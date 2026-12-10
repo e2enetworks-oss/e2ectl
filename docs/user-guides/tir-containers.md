@@ -47,7 +47,7 @@ e2ectl tir container plan list --image-version-id <version-id>
 ### Create A Container
 
 ```bash
-e2ectl tir container create --name train-1 --image-version-id 12 --plan-id 1565 \
+e2ectl tir container create --name train-1 --image-version-id <image-version-id> --plan-id <plan-id> \
   --ssh-key-id 77 --wait
 ```
 
@@ -101,12 +101,12 @@ e2ectl tir container restart 4821 --wait
 
 ```bash
 e2ectl tir container update 4821 --name train-2
-e2ectl tir container update 4821 --image-version-id 14       # restarts a running container; asks first
+e2ectl tir container update 4821 --image-version-id <image-version-id>       # restarts a running container; asks first
 e2ectl tir container update 4821 --add-on gradio --add-on tensorboard
 e2ectl tir container update 4821 --add-on none
 e2ectl tir container resize 4821 --disk 500                   # live; never shrinks
 e2ectl tir container stop 4821 --wait
-e2ectl tir container upgrade 4821 --plan-id 1702 --wait       # asks first; it starts on the new plan
+e2ectl tir container upgrade 4821 --plan-id <plan-id> --wait       # asks first; it starts on the new plan
 ```
 
 - A new image must run on the current plan; change the plan first with `upgrade` if not.
@@ -117,8 +117,8 @@ e2ectl tir container upgrade 4821 --plan-id 1702 --wait       # asks first; it s
 ### Committed Billing
 
 ```bash
-e2ectl tir container plan list --image-version-id 12 --json       # committed[].plan_id
-e2ectl tir container update 4821 --billing-type committed --committed-plan-id 2699
+e2ectl tir container plan list --image-version-id <image-version-id> --json       # committed[].plan_id
+e2ectl tir container update 4821 --billing-type committed --committed-plan-id <committed-plan-id>
 e2ectl tir container update 4821 --post-commit-behavior delete
 ```
 
@@ -139,7 +139,7 @@ e2ectl tir container saved-image create 4821 --name torch-env --tag v1 --registr
 e2ectl tir container saved-image list 4821
 e2ectl tir container saved-image restore 4821 55 --wait
 e2ectl tir container create --name train-2 --registry-id 301 --registry-image torch-env:v1 \
-  --jupyterlab --plan-id 1565 --ssh-key-id 77 --wait
+  --jupyterlab --plan-id <plan-id> --ssh-key-id 77 --wait
 ```
 
 - `saved-image create` saves a running container into a registry of the project; the container
@@ -237,7 +237,7 @@ Tables show the console's words: Running for `ready`, Stopping for `terminating`
 ```bash
 e2ectl --json tir container list
 e2ectl --json tir container get 4821
-e2ectl --json tir container create --name train-1 --image-version-id 12 --plan-id 1565 --wait
+e2ectl --json tir container create --name train-1 --image-version-id <image-version-id> --plan-id <plan-id> --wait
 ```
 
 `container get --json` returns one container under `item`; `list` puts them under `items`, and

@@ -20,7 +20,7 @@ priced per GB per month and is not part of the plan.
 ## Create a database
 
 ```bash
-e2ectl tir database create --name orders --db-version 16 --plan-id 4102 --disk 100 \
+e2ectl tir database create --name orders --db-version <db-version> --plan-id <plan-id> --disk 100 \
   --cidr 203.0.113.42 --admin-username admin --admin-password-file - --wait
 ```
 
@@ -101,8 +101,8 @@ weekly.
 
 ```bash
 e2ectl tir parameter-group template list
-e2ectl tir parameter-group template get 7
-e2ectl tir parameter-group create --name fast-pg --template-id 7 --parameter max_connections=200
+e2ectl tir parameter-group template get <template-id>
+e2ectl tir parameter-group create --name fast-pg --template-id <template-id> --parameter max_connections=200
 e2ectl tir database parameter-group attach 9101 --parameter-group-id 88 --restart --wait
 e2ectl tir database extension add 9101 --extension pg_trgm
 ```

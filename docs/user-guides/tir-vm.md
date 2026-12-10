@@ -40,7 +40,7 @@ e2ectl tir vm plan list --image-version-id <version-id>
 ## Create A VM
 
 ```bash
-e2ectl tir vm create --name web-1 --image-version-id 98 --plan-id <plan-id> \
+e2ectl tir vm create --name web-1 --image-version-id <image-version-id> --plan-id <plan-id> \
   --ssh-key-id 701 --wait
 ```
 
