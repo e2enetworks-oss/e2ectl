@@ -79,8 +79,9 @@ e2ectl tir dataset empty <dataset-id>
 `--output` (a file, or a folder to save it in). It never replaces a local file unless you pass
 `--force`, and it writes to a temporary file first, so a failed download leaves nothing behind.
 
-`object delete` checks that the name is in the bucket before and after the delete, so a wrong name
-fails with `TIR_NOT_FOUND` instead of reporting success.
+`object delete` deletes one file; a folder name does not take the files in it. It checks that the
+name is in the bucket before and after the delete, so a wrong name fails with `TIR_NOT_FOUND`
+instead of reporting success.
 
 `dataset empty` deletes every object and every older version in the bucket; the bucket stays. It
 is refused while a container, VM, endpoint or training cluster uses the dataset, and only an `ok`
