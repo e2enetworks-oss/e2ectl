@@ -136,7 +136,9 @@ describe('model-library edges', () => {
       })
     );
     expect(open).toContain('Gated on Hugging Face: no');
-    expect(open).toContain('integration list --type hugging-face');
+    expect(open).toContain(
+      'e2ectl tir external-integration list --type hugging-face'
+    );
 
     const gated = await run(
       ['tir', 'model-library', 'get', 'llama-3-1-8b-instruct'],
@@ -151,7 +153,9 @@ describe('model-library edges', () => {
       })
     );
     expect(gated).toContain('Gated on Hugging Face: yes');
-    expect(gated).toContain('integration list --type hugging-face');
+    expect(gated).toContain(
+      'e2ectl tir external-integration list --type hugging-face'
+    );
   });
 
   it('validates the slug and maps an unavailable catalogue', async () => {
