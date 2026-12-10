@@ -1,0 +1,359 @@
+// Moves one file to or from E2E Object Storage through a presigned URL, as
+// the console does. The URL is a credential: it is never printed, and
+// neither is a storage error body (it can echo the signing key). Files are
+// streamed, never read into memory.
+import { createReadStream, createWriteStream } from 'node:fs';
+import { rename, rm, stat } from 'node:fs/promises';
+import { basename, join, posix, resolve } from 'node:path';
+import { Readable } from 'node:stream';
+import { pipeline } from 'node:stream/promises';
+import type { ReadableStream as WebReadableStream } from 'node:stream/web';
+
+import { CliError, EXIT_CODES } from '../core/errors.js';
+
+// One PUT holds at most 5 GiB; the console sends bigger files to S3 tools.
+export const MAX_UPLOAD_BYTES = 5 * 1024 ** 3;
+
+// Writes progress text; given only when stderr is a terminal.
+export type TransferProgress = (text: string) => void;
+
+export interface UploadFile {
+  path: string;
+  size: number;
+}
+
+// The file to upload: it must exist, be a file and fit in one PUT.
+// largeFileHint names the S3-tool route for a file that does not.
+export async function readUploadFile(
+  path: string,
+  largeFileHint: string
+): Promise<UploadFile> {
+  let size: number;
+  try {
+    const info = await stat(path);
+    if (!info.isFile()) {
+      throw new Error('not a file');
+    }
+    size = info.size;
+  } catch (error: unknown) {
+    throw new CliError(`Cannot read --file ${path}.`, {
+      cause: error,
+      code: 'USAGE',
+      exitCode: EXIT_CODES.usage,
+      suggestion: 'Pass the path of a file you can read (not a folder).'
+    });
+  }
+
+  if (size > MAX_UPLOAD_BYTES) {
+    throw new CliError(`${path} is larger than 5 GB.`, {
+      code: 'TIR_FILE_TOO_LARGE',
+      exitCode: EXIT_CODES.usage,
+      suggestion: largeFileHint
+    });
+  }
+
+  return { path, size };
+}
+
+// The object key for an upload: the folder, as the console's destination
+// folder path, then the file's own name.
+export function uploadObjectName(
+  filePath: string,
+  folder: string | undefined
+): string {
+  const prefix = (folder ?? '').replace(/^\/+|\/+$/g, '');
+  const name = basename(filePath);
+  return prefix === '' ? name : `${prefix}/${name}`;
+}
+
+// The folder a bucket listing must show to find this name: "a/b.txt" is
+// listed under "a/", and "a/" under the root.
+export function objectFolder(objectName: string): string {
+  const trimmed = objectName.replace(/\/+$/, '');
+  return trimmed.slice(0, trimmed.lastIndexOf('/') + 1);
+}
+
+// Delete never fails for a name that is not there, so the delete commands
+// look the name up before and after.
+export function objectNotFound(objectName: string, listHint: string): CliError {
+  return new CliError(`Object ${objectName} was not found.`, {
+    code: 'TIR_NOT_FOUND',
+    exitCode: EXIT_CODES.general,
+    suggestion: `Names are full keys, such as logs/run.txt; run \`${listHint}\` to see them.`
+  });
+}
+
+export function objectNotDeleted(
+  objectName: string,
+  listHint: string
+): CliError {
+  return new CliError(
+    `E2E accepted the delete, but ${objectName} is still in the bucket.`,
+    {
+      code: 'TIR_OBJECT_NOT_DELETED',
+      exitCode: EXIT_CODES.general,
+      suggestion: `Check with \`${listHint}\`. If it stays, delete it with an S3 tool (credential get prints the keys) or contact support.`
+    }
+  );
+}
+
+// Where a download lands: --output (a file, or a folder to put it in), or
+// the object's own name here. An existing file is kept unless force.
+export async function resolveDownloadPath(
+  objectName: string,
+  output: string | undefined,
+  force: boolean
+): Promise<string> {
+  const name = posix.basename(objectName);
+  if (name === '' || objectName.endsWith('/')) {
+    throw new CliError(`${objectName} is a folder.`, {
+      code: 'USAGE',
+      exitCode: EXIT_CODES.usage,
+      suggestion: 'Pass the full name of one file, as object list shows it.'
+    });
+  }
+
+  let target = resolve(output ?? name);
+  if ((await kindOf(target)) === 'directory') {
+    target = join(target, name);
+  }
+
+  const kind = await kindOf(target);
+  if (kind === 'directory' || (kind === 'file' && !force)) {
+    throw new CliError(`${target} already exists.`, {
+      code: 'TIR_FILE_EXISTS',
+      exitCode: EXIT_CODES.usage,
+      suggestion:
+        kind === 'directory'
+          ? 'Pass --output with a file path.'
+          : 'Pass --force to replace it, or --output with another path.'
+    });
+  }
+
+  return target;
+}
+
+export async function uploadToUrl(
+  url: string,
+  file: UploadFile,
+  objectName: string,
+  progress: TransferProgress | undefined
+): Promise<void> {
+  const meter = progressMeter('Uploading', objectName, file.size, progress);
+  const body = Readable.toWeb(
+    Readable.from(meter.count(createReadStream(file.path)))
+  );
+
+  let response: Response;
+  try {
+    response = await fetch(url, {
+      body,
+      duplex: 'half',
+      headers: {
+        'Content-Length': String(file.size),
+        'Content-Type': 'application/octet-stream'
+      },
+      method: 'PUT'
+    });
+  } catch (error: unknown) {
+    meter.stop();
+    // The whole file may have arrived before the connection dropped.
+    throw new CliError(`The upload of ${objectName} did not finish.`, {
+      cause: error,
+      code: 'TIR_WRITE_UNCERTAIN',
+      details: [`Reason: ${reasonOf(error)}`],
+      exitCode: EXIT_CODES.general,
+      suggestion:
+        'The file may or may not be stored. Check with object list, then upload it again.'
+    });
+  }
+
+  meter.stop();
+  await response.body?.cancel();
+  if (!response.ok) {
+    throw storageError('upload', objectName, response.status);
+  }
+}
+
+// Writes to a temporary file next to the target, so a failed download
+// never leaves half a file or replaces a good one. Returns the bytes read.
+export async function downloadFromUrl(
+  url: string,
+  target: string,
+  objectName: string,
+  progress: TransferProgress | undefined
+): Promise<number> {
+  let response: Response;
+  try {
+    response = await fetch(url);
+  } catch (error: unknown) {
+    throw networkError(objectName, error);
+  }
+
+  if (!response.ok || response.body === null) {
+    await response.body?.cancel();
+    throw storageError('download', objectName, response.status);
+  }
+
+  const length = Number(response.headers.get('content-length'));
+  const meter = progressMeter(
+    'Downloading',
+    objectName,
+    Number.isFinite(length) && length > 0 ? length : undefined,
+    progress
+  );
+  const partial = join(
+    resolve(target, '..'),
+    `.${basename(target)}.${process.pid}.part`
+  );
+
+  try {
+    await pipeline(
+      Readable.fromWeb(response.body as WebReadableStream<Uint8Array>),
+      (source: AsyncIterable<Buffer>) => meter.count(source),
+      createWriteStream(partial, { flags: 'wx' })
+    );
+    await rename(partial, target);
+  } catch (error: unknown) {
+    meter.stop();
+    await rm(partial, { force: true });
+    // A local file error has a syscall; a dropped connection does not.
+    if ((error as NodeJS.ErrnoException).syscall !== undefined) {
+      throw new CliError(`Cannot write ${target}.`, {
+        cause: error,
+        code: 'USAGE',
+        exitCode: EXIT_CODES.usage,
+        suggestion: 'Check that the folder exists and you can write to it.'
+      });
+    }
+    throw networkError(objectName, error);
+  }
+
+  meter.stop();
+  return meter.bytes();
+}
+
+interface ProgressMeter {
+  bytes(): number;
+  count(source: AsyncIterable<Buffer>): AsyncGenerator<Buffer>;
+  stop(): void;
+}
+
+// Counts bytes as they pass and, on a terminal, redraws one line at each
+// whole percent (or each MB when the size is unknown).
+function progressMeter(
+  verb: string,
+  objectName: string,
+  total: number | undefined,
+  progress: TransferProgress | undefined
+): ProgressMeter {
+  let done = 0;
+  let shown = -1;
+  let drawn = false;
+
+  const draw = (): void => {
+    if (progress === undefined) {
+      return;
+    }
+    const step =
+      total === undefined
+        ? Math.floor(done / 1024 ** 2)
+        : Math.floor((done * 100) / total);
+    if (step === shown) {
+      return;
+    }
+    shown = step;
+    drawn = true;
+    const amount =
+      total === undefined
+        ? formatBytes(done)
+        : `${step}% (${formatBytes(done)} of ${formatBytes(total)})`;
+    progress(`\r${verb} ${objectName}: ${amount}`);
+  };
+
+  return {
+    bytes: () => done,
+    async *count(source) {
+      draw();
+      for await (const chunk of source) {
+        done += chunk.length;
+        draw();
+        yield chunk;
+      }
+    },
+    stop: () => {
+      if (drawn && progress !== undefined) {
+        progress('\n');
+        drawn = false;
+      }
+    }
+  };
+}
+
+export function formatBytes(bytes: number): string {
+  const units = ['B', 'KB', 'MB', 'GB'];
+  let value = bytes;
+  let unit = 0;
+  while (value >= 1024 && unit < units.length - 1) {
+    value /= 1024;
+    unit += 1;
+  }
+  return unit === 0 ? `${value} B` : `${value.toFixed(1)} ${units[unit]}`;
+}
+
+async function kindOf(path: string): Promise<'directory' | 'file' | 'none'> {
+  try {
+    return (await stat(path)).isDirectory() ? 'directory' : 'file';
+  } catch {
+    return 'none';
+  }
+}
+
+function storageError(
+  direction: 'download' | 'upload',
+  objectName: string,
+  status: number
+): CliError {
+  if (direction === 'download' && status === 404) {
+    return new CliError(`Object ${objectName} was not found.`, {
+      code: 'TIR_NOT_FOUND',
+      exitCode: EXIT_CODES.general,
+      suggestion:
+        'Names are full keys, such as logs/run.txt; object list shows them.'
+    });
+  }
+  return new CliError(
+    `E2E Object Storage refused the ${direction} of ${objectName} (HTTP ${status}).`,
+    {
+      code: 'TIR_TRANSFER_FAILED',
+      exitCode: status >= 500 ? EXIT_CODES.network : EXIT_CODES.general,
+      suggestion:
+        status >= 500
+          ? 'Try again in a minute.'
+          : 'Run the command again; each run gets a fresh link.'
+    }
+  );
+}
+
+function networkError(objectName: string, error: unknown): CliError {
+  return new CliError(`The download of ${objectName} did not finish.`, {
+    cause: error,
+    code: 'API_NETWORK_ERROR',
+    details: [`Reason: ${reasonOf(error)}`],
+    exitCode: EXIT_CODES.network,
+    suggestion: 'Check network access, then run the command again.'
+  });
+}
+
+// A network error's code (ECONNRESET, ...) says what happened without
+// repeating the request, which would carry the signed link.
+function reasonOf(error: unknown): string {
+  const cause =
+    error instanceof Error && error.cause instanceof Error
+      ? error.cause
+      : error;
+  if (cause instanceof Error && 'code' in cause) {
+    return String(cause.code);
+  }
+  return 'connection failed';
+}

@@ -10,7 +10,12 @@ import type {
   TirDatasetContextOptions,
   TirDatasetCreateOptions,
   TirDatasetDeleteOptions,
+  TirDatasetEmptyOptions,
   TirDatasetListOptions,
+  TirDatasetObjectDeleteOptions,
+  TirDatasetObjectDownloadOptions,
+  TirDatasetObjectListOptions,
+  TirDatasetObjectUploadOptions,
   TirDatasetUpdateOptions
 } from './types.js';
 
@@ -30,7 +35,15 @@ export function buildTirDatasetCommand(runtime: CliRuntime): Command {
     progress: (line) => {
       runtime.stderr.write(line);
     },
-    store: runtime.store
+    store: runtime.store,
+    // Transfer progress redraws one line, so only on a terminal.
+    get transferProgress() {
+      return runtime.isInteractive
+        ? (text: string) => {
+            runtime.stderr.write(text);
+          }
+        : undefined;
+    }
   });
   const command = new Command('dataset').description(
     'Manage TIR datasets: object storage (eos) buckets and disks that containers and training clusters mount.'
@@ -160,6 +173,25 @@ export function buildTirDatasetCommand(runtime: CliRuntime): Command {
     }
   );
 
+  addTirContextOptions(
+    command
+      .command('empty <datasetId>')
+      .description(
+        'Empty an object storage dataset: delete every object and every older version. The bucket stays. Refused while something mounts it.'
+      )
+      .option('--force', 'Skip the confirmation prompt.')
+  ).action(
+    async (
+      datasetId: string,
+      options: TirDatasetEmptyOptions,
+      commandInstance: Command
+    ) => {
+      write(await service.empty(datasetId, options), commandInstance);
+    }
+  );
+
+  command.addCommand(buildObjectCommand(service, write));
+
   const credential = new Command('credential').description(
     'Read the upload key of an object storage dataset.'
   );
@@ -192,4 +224,112 @@ export function buildTirDatasetCommand(runtime: CliRuntime): Command {
   });
 
   return command;
+}
+
+function buildObjectCommand(
+  service: TirDatasetService,
+  write: (result: TirDatasetCommandResult, commandInstance: Command) => void
+): Command {
+  const object = new Command('object').description(
+    'List, upload, download and delete files in an object storage dataset.'
+  );
+  object.helpCommand(
+    'help [command]',
+    'Show help for a tir dataset object command'
+  );
+
+  addTirContextOptions(
+    object
+      .command('list <datasetId>')
+      .description(
+        'List the files and folders at the top of the bucket, or in one folder.'
+      )
+      .option('--prefix <folder>', 'Only names under this folder, like logs/.')
+  ).action(
+    async (
+      datasetId: string,
+      options: TirDatasetObjectListOptions,
+      commandInstance: Command
+    ) => {
+      write(await service.listObjects(datasetId, options), commandInstance);
+    }
+  );
+
+  addTirContextOptions(
+    object
+      .command('upload <datasetId>')
+      .description(
+        'Upload one file, up to 5 GB. A file with the same name is replaced. Storage is billed at the Object Storage rate.'
+      )
+      .requiredOption('--file <path>', 'The file to upload.')
+      .option(
+        '--folder <path>',
+        'Destination folder in the bucket, like logs/. Default: the top of the bucket.'
+      )
+      .addHelpText(
+        'after',
+        `\nExamples:\n  ${formatTirCommand('dataset object upload 31 --file ./train.csv')}\n  ${formatTirCommand('dataset object upload 31 --file ./run.log --folder logs/')}\n\nFor bigger files or whole folders, use mc or another S3 tool with the keys from \`${formatTirCommand('dataset credential get <datasetId>')}\`.\n`
+      )
+  ).action(
+    async (
+      datasetId: string,
+      options: TirDatasetObjectUploadOptions,
+      commandInstance: Command
+    ) => {
+      write(await service.uploadObject(datasetId, options), commandInstance);
+    }
+  );
+
+  addTirContextOptions(
+    object
+      .command('download <datasetId>')
+      .description(
+        'Download one file (its latest version). An existing local file is kept unless --force.'
+      )
+      .requiredOption(
+        '--object-name <name>',
+        'Full name of the file in the bucket, like logs/run.log.'
+      )
+      .option(
+        '--output <path>',
+        'Where to save it: a file, or a folder to save it in. Default: its own name, here.'
+      )
+      .option('--force', 'Replace the local file if it exists.')
+      .addHelpText(
+        'after',
+        `\nExample:\n  ${formatTirCommand('dataset object download 31 --object-name logs/run.log --output ./run.log')}\n`
+      )
+  ).action(
+    async (
+      datasetId: string,
+      options: TirDatasetObjectDownloadOptions,
+      commandInstance: Command
+    ) => {
+      write(await service.downloadObject(datasetId, options), commandInstance);
+    }
+  );
+
+  addTirContextOptions(
+    object
+      .command('delete <datasetId>')
+      .description('Delete one file or folder from the bucket.')
+      .requiredOption(
+        '--object-name <name>',
+        'Full name, as object list shows it, like logs/run.log.'
+      )
+      .option('--force', 'Skip the confirmation prompt.')
+  ).action(
+    async (
+      datasetId: string,
+      options: TirDatasetObjectDeleteOptions,
+      commandInstance: Command
+    ) => {
+      write(await service.deleteObject(datasetId, options), commandInstance);
+    }
+  );
+
+  object.action(() => {
+    object.outputHelp();
+  });
+  return object;
 }

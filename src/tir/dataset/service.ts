@@ -19,6 +19,17 @@ import {
   tirWaitTimeoutError,
   toTirStatus
 } from '../api.js';
+import {
+  downloadFromUrl,
+  objectFolder,
+  objectNotDeleted,
+  objectNotFound,
+  readUploadFile,
+  resolveDownloadPath,
+  uploadObjectName,
+  uploadToUrl,
+  type TransferProgress
+} from '../transfer.js';
 import type { TirDatasetClient } from './client.js';
 import type {
   TirDatasetApiItem,
@@ -28,10 +39,22 @@ import type {
   TirDatasetCredentialCommandResult,
   TirDatasetDeleteCommandResult,
   TirDatasetDeleteOptions,
+  TirDatasetEmptyCommandResult,
+  TirDatasetEmptyOptions,
   TirDatasetGetCommandResult,
   TirDatasetItem,
   TirDatasetListCommandResult,
   TirDatasetListOptions,
+  TirDatasetObjectApiItem,
+  TirDatasetObjectDeleteCommandResult,
+  TirDatasetObjectDeleteOptions,
+  TirDatasetObjectDownloadCommandResult,
+  TirDatasetObjectDownloadOptions,
+  TirDatasetObjectItem,
+  TirDatasetObjectListCommandResult,
+  TirDatasetObjectListOptions,
+  TirDatasetObjectUploadCommandResult,
+  TirDatasetObjectUploadOptions,
   TirDatasetUpdateCommandResult,
   TirDatasetUpdateOptions
 } from './types.js';
@@ -57,6 +80,8 @@ export interface TirDatasetServiceDependencies {
   pollIntervalMs?: number;
   progress(line: string): void;
   store: CredentialResolutionStore;
+  // Set only when stderr is a terminal.
+  transferProgress: TransferProgress | undefined;
 }
 
 export class TirDatasetService {
@@ -256,6 +281,160 @@ export class TirDatasetService {
     };
   }
 
+  // Queued: E2E deletes the objects in the background.
+  async empty(
+    datasetId: string,
+    options: TirDatasetEmptyOptions
+  ): Promise<TirDatasetEmptyCommandResult> {
+    const id = assertDatasetId(datasetId);
+    const { client } = await this.createClient(options);
+    const dataset = await readObjectStorage(client, id);
+    if (toTirStatus(dataset.status ?? '') !== 'ok') {
+      throw new CliError(
+        `Dataset ${id} is ${toTirStatus(dataset.status ?? 'unknown')}; only an ok dataset can be emptied.`,
+        {
+          code: 'TIR_DATASET_NOT_READY',
+          exitCode: EXIT_CODES.general,
+          suggestion: `Check \`${formatTirCommand(`dataset get ${id}`)}\` and try again when it is ok.`
+        }
+      );
+    }
+
+    const confirmed = await confirmUnlessForced(
+      this.dependencies,
+      options.force,
+      `Delete every object, and every older version, in bucket ${dataset.bucket?.bucket_name ?? ''} of dataset ${id}? The bucket stays. Deleted objects cannot be recovered.`
+    );
+    if (!confirmed) {
+      return {
+        action: 'empty',
+        cancelled: true,
+        dataset_id: id,
+        waited: false
+      };
+    }
+
+    try {
+      await client.emptyDataset(id);
+    } catch (error: unknown) {
+      throw rewriteEmptyError(error, id);
+    }
+
+    return { action: 'empty', cancelled: false, dataset_id: id, waited: false };
+  }
+
+  async listObjects(
+    datasetId: string,
+    options: TirDatasetObjectListOptions
+  ): Promise<TirDatasetObjectListCommandResult> {
+    const id = assertDatasetId(datasetId);
+    const { client } = await this.createClient(options);
+    await readObjectStorage(client, id);
+    return {
+      action: 'object-list',
+      dataset_id: id,
+      items: (await listObjects(client, id, options.prefix?.trim())).map(
+        toObjectItem
+      )
+    };
+  }
+
+  async uploadObject(
+    datasetId: string,
+    options: TirDatasetObjectUploadOptions
+  ): Promise<TirDatasetObjectUploadCommandResult> {
+    const id = assertDatasetId(datasetId);
+    const file = await readUploadFile(
+      normalizeRequiredString(options.file, 'File', '--file'),
+      `Upload it with mc or another S3 tool: \`${formatTirCommand(`dataset credential get ${id}`)}\` prints the keys.`
+    );
+    const objectName = uploadObjectName(file.path, options.folder);
+    const { client } = await this.createClient(options);
+    await readObjectStorage(client, id);
+    const url = await objectUrl(client, id, objectName, 'upload');
+    await uploadToUrl(
+      url,
+      file,
+      objectName,
+      this.dependencies.transferProgress
+    );
+    return {
+      action: 'object-upload',
+      dataset_id: id,
+      object_name: objectName,
+      size_bytes: file.size
+    };
+  }
+
+  async downloadObject(
+    datasetId: string,
+    options: TirDatasetObjectDownloadOptions
+  ): Promise<TirDatasetObjectDownloadCommandResult> {
+    const id = assertDatasetId(datasetId);
+    const objectName = normalizeObjectName(options.objectName);
+    const target = await resolveDownloadPath(
+      objectName,
+      options.output,
+      options.force ?? false
+    );
+    const { client } = await this.createClient(options);
+    await readObjectStorage(client, id);
+    const url = await objectUrl(client, id, objectName, 'download');
+    const size = await downloadFromUrl(
+      url,
+      target,
+      objectName,
+      this.dependencies.transferProgress
+    );
+    return {
+      action: 'object-download',
+      dataset_id: id,
+      object_name: objectName,
+      path: target,
+      size_bytes: size
+    };
+  }
+
+  async deleteObject(
+    datasetId: string,
+    options: TirDatasetObjectDeleteOptions
+  ): Promise<TirDatasetObjectDeleteCommandResult> {
+    const id = assertDatasetId(datasetId);
+    const objectName = normalizeObjectName(options.objectName);
+    const { client } = await this.createClient(options);
+    const dataset = await readObjectStorage(client, id);
+    const listHint = formatTirCommand(`dataset object list ${id}`);
+    if (!(await hasObject(client, id, objectName))) {
+      throw objectNotFound(objectName, listHint);
+    }
+
+    const confirmed = await confirmUnlessForced(
+      this.dependencies,
+      options.force,
+      `Delete ${objectName} from bucket ${dataset.bucket?.bucket_name ?? ''} of dataset ${id}? It cannot be recovered.`
+    );
+    const result = {
+      action: 'object-delete',
+      dataset_id: id,
+      object_name: objectName,
+      waited: false
+    } as const;
+    if (!confirmed) {
+      return { ...result, cancelled: true };
+    }
+
+    try {
+      await client.deleteObject(id, objectName);
+    } catch (error: unknown) {
+      throw rewriteDatasetError(error, { id });
+    }
+
+    if (await hasObject(client, id, objectName)) {
+      throw objectNotDeleted(objectName, listHint);
+    }
+    return { ...result, cancelled: false };
+  }
+
   private async waitUntilReady(
     client: TirDatasetClient,
     id: number,
@@ -357,6 +536,86 @@ async function readDataset(
   }
 
   return dataset;
+}
+
+// Objects live only in object storage datasets.
+async function readObjectStorage(
+  client: TirDatasetClient,
+  id: number
+): Promise<TirDatasetApiItem> {
+  const dataset = await readDataset(client, id);
+  if (dataset.storage_type === 'pvc') {
+    throw new CliError(`Dataset ${id} is a disk; it has no objects.`, {
+      code: 'TIR_DATASET_NOT_EOS',
+      exitCode: EXIT_CODES.general,
+      suggestion: `Copy files in and out from a container that mounts it at /datasets/${dataset.name}.`
+    });
+  }
+  return dataset;
+}
+
+async function listObjects(
+  client: TirDatasetClient,
+  id: number,
+  prefix: string | undefined
+): Promise<TirDatasetObjectApiItem[]> {
+  try {
+    return await client.listObjects(id, prefix);
+  } catch (error: unknown) {
+    throw rewriteDatasetError(error, { id });
+  }
+}
+
+async function hasObject(
+  client: TirDatasetClient,
+  id: number,
+  objectName: string
+): Promise<boolean> {
+  const rows = await listObjects(client, id, objectFolder(objectName));
+  return rows.some((row) => row.name === objectName);
+}
+
+// The link is a credential: it stays in memory and is used once.
+async function objectUrl(
+  client: TirDatasetClient,
+  id: number,
+  objectName: string,
+  direction: 'download' | 'upload'
+): Promise<string> {
+  try {
+    return await client.getObjectUrl(id, objectName, direction);
+  } catch (error: unknown) {
+    throw rewriteDatasetError(error, { id });
+  }
+}
+
+function toObjectItem(row: TirDatasetObjectApiItem): TirDatasetObjectItem {
+  return {
+    is_dir: row.is_dir === true,
+    last_modified: row.lastModified ?? null,
+    name: row.name,
+    size: row.size ?? null
+  };
+}
+
+function normalizeObjectName(value: string): string {
+  return normalizeRequiredString(value, 'Object name', '--object-name');
+}
+
+// Emptying answers in-use with the delete wording; say what it means here.
+function rewriteEmptyError(error: unknown, id: number): unknown {
+  if (!(error instanceof AppError)) {
+    return error;
+  }
+  const inUse = /being used by (.+)$/is.exec(tirApiText(error));
+  if (inUse !== null) {
+    return rebuildError(error, {
+      code: 'TIR_DATASET_IN_USE',
+      message: `Dataset ${id} cannot be emptied while it is used by ${inUse[1]?.trim() ?? ''}.`,
+      suggestion: 'Detach it from those, then empty it.'
+    });
+  }
+  return rewriteDatasetError(error, { id });
 }
 
 function assertDatasetId(value: string): number {

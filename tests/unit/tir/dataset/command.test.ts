@@ -6,7 +6,10 @@ import {
   type TirDatasetApiItem
 } from '../../../../src/tir/dataset/index.js';
 import { TirDatasetService } from '../../../../src/tir/dataset/service.js';
-import type { TirBucketAvailability } from '../../../../src/tir/dataset/types.js';
+import type {
+  TirBucketAvailability,
+  TirDatasetObjectApiItem
+} from '../../../../src/tir/dataset/types.js';
 import {
   createTestConfigPath,
   createTestRuntime,
@@ -53,13 +56,19 @@ function datasetMocks() {
       Promise.resolve(EOS)
     ),
     deleteDataset: vi.fn(() => Promise.resolve()),
+    deleteObject: vi.fn(() => Promise.resolve()),
+    emptyDataset: vi.fn(() => Promise.resolve()),
     getDataset: vi.fn((): Promise<TirDatasetApiItem> => Promise.resolve(EOS)),
+    getObjectUrl: vi.fn(() => Promise.resolve('http://127.0.0.1:9/never')),
     listDatasets: vi.fn(() =>
       Promise.resolve([
         EOS,
         DISK,
         { id: 33, name: 'fast', storage_type: 'pfs' }
       ] as TirDatasetApiItem[])
+    ),
+    listObjects: vi.fn((): Promise<TirDatasetObjectApiItem[]> =>
+      Promise.resolve([])
     ),
     resizeDataset: vi.fn(() => Promise.resolve())
   };
@@ -431,7 +440,8 @@ describe('tir dataset create --wait', () => {
       isInteractive: false,
       pollIntervalMs: 1,
       progress: (line) => progress.push(line),
-      store: await createStore()
+      store: await createStore(),
+      transferProgress: undefined
     });
     return { progress, service };
   }

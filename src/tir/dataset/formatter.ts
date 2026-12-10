@@ -1,9 +1,13 @@
 import { stableStringify, type JsonValue } from '../../core/json.js';
 import { buildTable } from '../../core/table.js';
+import { formatTirCommand } from '../api.js';
+import { formatBytes } from '../transfer.js';
 import type {
   TirDatasetCommandResult,
   TirDatasetCredentialCommandResult,
-  TirDatasetItem
+  TirDatasetItem,
+  TirDatasetObjectCommandResult,
+  TirDatasetObjectItem
 } from './types.js';
 
 export function renderTirDatasetResult(
@@ -33,7 +37,43 @@ export function renderTirDatasetResult(
         : `Deleted dataset ${result.dataset_id}.\n`;
     case 'credential-get':
       return renderCredential(result);
+    case 'empty':
+      return result.cancelled
+        ? 'Empty cancelled.\n'
+        : `Emptying dataset ${result.dataset_id} has started. Large buckets take a while; \`${formatTirCommand(`dataset object list ${result.dataset_id}`)}\` shows what is left.\n`;
+    default:
+      return renderObjectResult(result);
   }
+}
+
+function renderObjectResult(result: TirDatasetObjectCommandResult): string {
+  switch (result.action) {
+    case 'object-list':
+      return result.items.length === 0
+        ? 'No objects here.\n'
+        : renderObjectTable(result.items);
+    case 'object-upload':
+      return `Uploaded ${result.object_name} (${formatBytes(result.size_bytes)}).\n`;
+    case 'object-download':
+      return `Saved ${result.object_name} to ${result.path} (${formatBytes(result.size_bytes)}).\n`;
+    case 'object-delete':
+      return result.cancelled
+        ? 'Deletion cancelled.\n'
+        : `Deleted ${result.object_name}.\n`;
+  }
+}
+
+function renderObjectTable(items: TirDatasetObjectItem[]): string {
+  const table = buildTable({ head: ['Name', 'Size', 'Modified', 'Folder'] });
+  for (const item of items) {
+    table.push([
+      item.name,
+      item.size === null || item.is_dir ? '' : formatBytes(item.size),
+      item.last_modified ?? '',
+      item.is_dir ? 'yes' : ''
+    ]);
+  }
+  return `${table.toString()}\n`;
 }
 
 function renderCredential(result: TirDatasetCredentialCommandResult): string {
