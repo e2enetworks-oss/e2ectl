@@ -501,6 +501,16 @@ describe('tir database lifecycle', () => {
     });
   });
 
+  it('states the password rule in create help', () => {
+    const create = createProgram(createTestRuntime())
+      .commands.find((command) => command.name() === 'tir')
+      ?.commands.find((command) => command.name() === 'database')
+      ?.commands.find((command) => command.name() === 'create');
+    expect(create?.helpInformation().replaceAll(/\s+/g, ' ')).toContain(
+      '12-64 characters with an uppercase letter, a lowercase letter, a digit and a symbol'
+    );
+  });
+
   it('refuses a plan that is not offered before creating', async () => {
     const client = fakeClient();
     const file = await passwordFile();

@@ -172,7 +172,7 @@ export function buildTirDatabaseCommand(runtime: CliRuntime): Command {
       )
       .option(
         '--admin-password-file <path>',
-        'File with the admin password, or - for stdin. Never pass the password itself.'
+        'File with the admin password, or - for stdin: 12-64 characters with an uppercase letter, a lowercase letter, a digit and a symbol. Never pass the password itself.'
       )
       .option(
         '--parameter-group-id <id>',
