@@ -849,6 +849,38 @@ describe('tir training-cluster security-group', () => {
     ).rejects.toMatchObject({ doneIds: [40] });
   });
 
+  it('attach counts only new groups against the limit of five', async () => {
+    const mocks = mocksFor();
+    const projectGroups = [41, 42, 1, 2, 3, 4].map((id) => ({
+      id,
+      name: `sg-${id}`
+    }));
+    await runCli(
+      [
+        ...TC,
+        'security-group',
+        'attach',
+        '501',
+        ...['41', '42', '1', '2', '3', '4'].flatMap((id) => [
+          '--security-group-id',
+          id
+        ])
+      ],
+      mocks,
+      {
+        runtime: {
+          createTirSecurityGroupClient: () =>
+            ({
+              listSecurityGroups: () => Promise.resolve(projectGroups)
+            }) as never
+        }
+      }
+    );
+    expect(actionsSent(mocks)).toEqual([
+      { action: 'add_security_group', security_groups_ids: [1, 2, 3, 4] }
+    ]);
+  });
+
   it('detach asks, keeps one group, and stops at the first failure', async () => {
     const mocks = mocksFor();
     const detach = [...TC, 'security-group', 'detach', '501'];

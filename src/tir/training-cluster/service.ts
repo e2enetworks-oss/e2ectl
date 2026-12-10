@@ -1168,17 +1168,18 @@ export class TirTrainingClusterService {
   ): Promise<TirTrainingClusterSecurityGroupChangeResult> {
     const id = assertClusterId(clusterId);
     const ids = assertGroupIds(options.securityGroupId);
-    if (ids.length > MAX_SECURITY_GROUPS) {
-      throw usageError(
-        `Attach at most ${MAX_SECURITY_GROUPS} security groups in one call.`,
-        'Pass five ids or fewer and run the command again for the rest.'
-      );
-    }
     const context = await this.context(options, id);
     await this.readGated(context, id, RUNNING, 'Changing security groups');
     const attached = (await this.attachedGroups(context, id)).map((g) => g.id);
     const added = ids.filter((groupId) => !attached.includes(groupId));
     const skipped = ids.filter((groupId) => attached.includes(groupId));
+    // The API caps the ids sent, not the ones already attached.
+    if (added.length > MAX_SECURITY_GROUPS) {
+      throw usageError(
+        `Attach at most ${MAX_SECURITY_GROUPS} security groups in one call.`,
+        'Pass five ids or fewer and run the command again for the rest.'
+      );
+    }
     const result = {
       action: 'security-group-attach' as const,
       done_ids: [] as number[],
