@@ -732,7 +732,8 @@ describe('TirAlertService Slack token mode', () => {
     await expect(
       service.updateGroup('3', {
         channelId: 'C0123456789',
-        slackTokenFile: tokenFile()
+        // Never read: the group type is checked first.
+        slackTokenFile: join(tmpdir(), 'no-such-dir', 'token')
       })
     ).rejects.toMatchObject({
       code: 'USAGE',

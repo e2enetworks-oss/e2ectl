@@ -389,12 +389,14 @@ export class TirAlertService {
     const name = ifGiven(options.name, (value) =>
       normalizeName(value, 'Group')
     );
-    const config = await readSlackConfig(options);
     const { client, credentials } = await this.connect(options);
     const current = toTirAlertGroupItem(
       await mapGroupErrors(client.getGroup(groupId), groupId)
     );
+    // Checked before the token is read, so a wrong group type never waits
+    // on stdin.
     assertGroupFlagsFit(current, options);
+    const config = await readSlackConfig(options);
 
     const body: TirAlertGroupRequest = {};
     if (name !== undefined && name !== current.name) {
