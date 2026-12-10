@@ -26,7 +26,7 @@ function unexpected(name: string) {
 
 function createServiceFixture(
   methods: Partial<TirProjectClient> = {},
-  io: { confirm?: boolean; isInteractive?: boolean } = {}
+  io: { answer?: string; isInteractive?: boolean } = {}
 ) {
   const mocks = {
     addMember: unexpected('addMember'),
@@ -44,21 +44,19 @@ function createServiceFixture(
     updateProject: unexpected('updateProject')
   };
   const client: TirProjectClient = { ...mocks, ...methods };
-  const confirm = vi.fn((_question: string) =>
-    Promise.resolve(io.confirm ?? true)
-  );
+  const prompt = vi.fn((_question: string) => Promise.resolve(io.answer ?? ''));
 
   const service = new TirProjectService({
-    confirm,
     createTirProjectClient: () => client,
     isInteractive: io.isInteractive ?? false,
+    prompt,
     store: {
       configPath: '/tmp/e2ectl-config.json',
       read: () => Promise.resolve(createConfig())
     }
   });
 
-  return { confirm, mocks, service };
+  return { mocks, prompt, service };
 }
 
 describe('TirProjectService members', () => {
@@ -290,19 +288,18 @@ describe('TirProjectService project update', () => {
 });
 
 describe('TirProjectService project delete', () => {
-  it('names the project and what is lost, then deletes it', async () => {
+  it('names the project and what is lost, then deletes it once the name is typed', async () => {
     const deleteProject = vi.fn(() => Promise.resolve());
-    const { confirm, service } = createServiceFixture(
+    const { prompt, service } = createServiceFixture(
       { deleteProject, getProject: vi.fn(() => Promise.resolve(PROJECT)) },
-      { isInteractive: true }
+      { answer: 'research-team', isInteractive: true }
     );
 
     const result = await service.delete('44', {});
 
-    const question = confirm.mock.calls[0]?.[0] as string;
-    expect(question).toContain('TIR project 44 (research-team)');
-    expect(question).toContain('every location');
-    expect(question).toContain('cannot be undone');
+    expect(prompt).toHaveBeenCalledWith(
+      'Delete TIR project 44 (research-team)? Every resource in it is deleted in every location, not only this one: containers, VMs, endpoints, datasets, training clusters and the rest. Its members lose access and its policies are deleted. This cannot be undone.\nType the project name to confirm (research-team): '
+    );
     expect(deleteProject).toHaveBeenCalledWith('11', 44);
     expect(result).toEqual({
       action: 'delete',
@@ -312,16 +309,33 @@ describe('TirProjectService project delete', () => {
     });
   });
 
-  it('deletes nothing when the question is answered no', async () => {
-    const { mocks, service } = createServiceFixture(
-      { getProject: vi.fn(() => Promise.resolve(PROJECT)) },
-      { confirm: false, isInteractive: true }
+  it.each(['y', 'yes', 'research', 'Research-Team', ''])(
+    'deletes nothing when %j is typed instead of the project name',
+    async (answer) => {
+      const { mocks, service } = createServiceFixture(
+        { getProject: vi.fn(() => Promise.resolve(PROJECT)) },
+        { answer, isInteractive: true }
+      );
+
+      const result = await service.delete('44', {});
+
+      expect(result.cancelled).toBe(true);
+      expect(mocks.deleteProject).not.toHaveBeenCalled();
+    }
+  );
+
+  it('skips the typed confirmation with --force', async () => {
+    const deleteProject = vi.fn(() => Promise.resolve());
+    const { prompt, service } = createServiceFixture(
+      { deleteProject, getProject: vi.fn(() => Promise.resolve(PROJECT)) },
+      { isInteractive: true }
     );
 
-    const result = await service.delete('44', {});
+    const result = await service.delete('44', { force: true });
 
-    expect(result.cancelled).toBe(true);
-    expect(mocks.deleteProject).not.toHaveBeenCalled();
+    expect(prompt).not.toHaveBeenCalled();
+    expect(result.cancelled).toBe(false);
+    expect(deleteProject).toHaveBeenCalledWith('11', 44);
   });
 
   it('needs --force without a terminal', async () => {
@@ -639,23 +653,23 @@ describe('TirProjectService member update', () => {
 });
 
 describe('TirProjectService member remove', () => {
-  it('names the person and what they lose, then removes them', async () => {
+  it('names the person and what they lose, then removes them once the email is typed', async () => {
     const removeMember = vi.fn(() => Promise.resolve());
-    const { confirm, service } = createServiceFixture(
+    const { prompt, service } = createServiceFixture(
       {
         getMember: vi.fn(() =>
           Promise.resolve(member(8, 'Member', 'ravi@example.com'))
         ),
         removeMember
       },
-      { isInteractive: true }
+      { answer: 'ravi@example.com', isInteractive: true }
     );
 
     const result = await service.removeMember('8', {});
 
-    const question = confirm.mock.calls[0]?.[0] as string;
-    expect(question).toContain('ravi@example.com (member 8)');
-    expect(question).toContain('SSH keys');
+    expect(prompt).toHaveBeenCalledWith(
+      "Remove ravi@example.com (member 8) from TIR project 33? They lose access to the project and its resources. SSH keys already attached to resources stay until you remove them.\nType the member's email to confirm (ravi@example.com): "
+    );
     expect(removeMember).toHaveBeenCalledWith('33', 8);
     expect(result).toEqual({
       action: 'member-remove',
@@ -665,14 +679,15 @@ describe('TirProjectService member remove', () => {
     });
   });
 
-  it('removes nothing when the question is answered no', async () => {
+  it.each([
+    ['y', 'ravi@example.com'],
+    ['ravi@example', 'ravi@example.com'],
+    // Without an email to type, only --force removes the member.
+    ['', '']
+  ])('removes nothing when %j is typed for %j', async (answer, email) => {
     const { mocks, service } = createServiceFixture(
-      {
-        getMember: vi.fn(() =>
-          Promise.resolve(member(8, 'Member', 'ravi@example.com'))
-        )
-      },
-      { confirm: false, isInteractive: true }
+      { getMember: vi.fn(() => Promise.resolve(member(8, 'Member', email))) },
+      { answer, isInteractive: true }
     );
 
     const result = await service.removeMember('8', {});
@@ -682,7 +697,7 @@ describe('TirProjectService member remove', () => {
   });
 
   it('refuses an Admin row before asking', async () => {
-    const { confirm, service } = createServiceFixture({
+    const { prompt, service } = createServiceFixture({
       getMember: vi.fn(() =>
         Promise.resolve(member(3, 'Admin', 'admin@example.com'))
       )
@@ -691,6 +706,6 @@ describe('TirProjectService member remove', () => {
     const error = await usageError(service.removeMember('3', { force: true }));
 
     expect(error.code).toBe('TIR_PROJECT_MEMBER_NOT_EDITABLE');
-    expect(confirm).not.toHaveBeenCalled();
+    expect(prompt).not.toHaveBeenCalled();
   });
 });

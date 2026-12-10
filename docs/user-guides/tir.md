@@ -163,8 +163,9 @@ e2ectl tir project delete <project-id>
 - `tir project delete` deletes the project and **every resource in it, in every location**:
   containers, VMs, endpoints, datasets, training clusters and the rest. It does not refuse while
   resources exist; they are deleted in the background after the command returns, and members lose
-  access at once. It asks first in a terminal; scripts pass `--force`. If your TIR context points
-  at the deleted project, it says so: choose another with `e2ectl tir configure`.
+  access at once. In a terminal you type the project name to confirm, as in the console; anything
+  else cancels. Scripts and `--json` pass `--force`. If your TIR context points at the deleted
+  project, it says so: choose another with `e2ectl tir configure`.
 
 `tir project create --json` returns
 `{"account_id":1234,"action":"create","items":[{"created_at":"...","description":"Model training","id":44,"name":"research-team"}]}`;
@@ -194,8 +195,8 @@ e2ectl tir project member remove <member-id>
   current value, and `--policy` replaces the member's policies. Moving a lead or manager to
   `member` needs `--policy`.
 - `tir project member remove` takes away the member's access to the project and its resources.
-  SSH keys they attached to resources stay until you remove them. It asks first in a terminal;
-  scripts pass `--force`.
+  SSH keys they attached to resources stay until you remove them. In a terminal you type the
+  member's email to confirm; anything else cancels. Scripts and `--json` pass `--force`.
 - Owner, Admin and Team Lead rows get their access from the account role and cannot be changed
   here; change them under Identity & Access Management (IAM) in the console. Your own role decides
   which roles you can give and which members you can change; the API refuses the rest with

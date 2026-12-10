@@ -49,9 +49,9 @@ const EDITABLE_ROLES: readonly string[] = Object.values(TIR_PROJECT_ROLES);
 const POLICIES_PLACE = 'Project Settings > Policies in the console';
 
 export interface TirProjectServiceDependencies {
-  confirm(message: string): Promise<boolean>;
   createTirProjectClient(credentials: ResolvedTirCredentials): TirProjectClient;
   isInteractive: boolean;
+  prompt(message: string): Promise<string>;
   store: CredentialResolutionStore;
 }
 
@@ -152,10 +152,11 @@ export class TirProjectService {
     // Read first: the question names the project, and an id the key cannot
     // use is refused before anything is asked.
     const project = await client.getProject(accountId, id);
-    const confirmed = await confirmUnlessForced(
-      this.dependencies,
+    const confirmed = await this.confirmByTyping(
       options.force,
-      `Delete TIR project ${id} (${project.project_name})? Every resource in it is deleted in every location, not only this one: containers, VMs, endpoints, datasets, training clusters and the rest. Its members lose access and its policies are deleted. This cannot be undone.`
+      `Delete TIR project ${id} (${project.project_name})? Every resource in it is deleted in every location, not only this one: containers, VMs, endpoints, datasets, training clusters and the rest. Its members lose access and its policies are deleted. This cannot be undone.`,
+      'project name',
+      project.project_name
     );
     if (!confirmed) {
       return {
@@ -328,10 +329,12 @@ export class TirProjectService {
     const current = await client.getMember(project, id);
     assertEditable(current);
 
-    const confirmed = await confirmUnlessForced(
-      this.dependencies,
+    const email = memberEmail(current);
+    const confirmed = await this.confirmByTyping(
       options.force,
-      `Remove ${memberEmail(current)} (member ${id}) from TIR project ${projectId}? They lose access to the project and its resources. SSH keys already attached to resources stay until you remove them.`
+      `Remove ${email} (member ${id}) from TIR project ${projectId}? They lose access to the project and its resources. SSH keys already attached to resources stay until you remove them.`,
+      "member's email",
+      email
     );
     if (!confirmed) {
       return {
@@ -349,6 +352,30 @@ export class TirProjectService {
       member_id: id,
       project_id: projectId
     };
+  }
+
+  // The console's rule for these deletes: type the name shown to confirm;
+  // anything else cancels. --force skips the question.
+  private async confirmByTyping(
+    force: boolean | undefined,
+    warning: string,
+    label: string,
+    expected: string
+  ): Promise<boolean> {
+    return await confirmUnlessForced(
+      {
+        confirm: async (question) =>
+          expected !== '' &&
+          (
+            await this.dependencies.prompt(
+              `${question}\nType the ${label} to confirm (${expected}): `
+            )
+          ).trim() === expected,
+        isInteractive: this.dependencies.isInteractive
+      },
+      force,
+      warning
+    );
   }
 
   private async accountRequest(options: TirProjectContextOptions): Promise<{

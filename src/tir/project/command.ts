@@ -132,7 +132,10 @@ export function buildTirProjectCommand(runtime: CliRuntime): Command {
       .description(
         'Delete a project and every resource in it, in every location. The API does not refuse while resources exist: containers, VMs, endpoints, datasets, training clusters and the rest are deleted in the background, and members lose access. It cannot be undone.'
       )
-      .option('--force', 'Skip the confirmation prompt.')
+      .option(
+        '--force',
+        'Skip typing the project name to confirm. Needed with --json or without a terminal.'
+      )
       .option('--account-id <accountId>', ACCOUNT_ID_HELP)
   ).action(
     async (
@@ -235,7 +238,10 @@ function buildTirProjectMemberCommand(
       .description(
         "Take away a member's access to the project (member id from member list). SSH keys they attached to resources stay until removed."
       )
-      .option('--force', 'Skip the confirmation prompt.')
+      .option(
+        '--force',
+        "Skip typing the member's email to confirm. Needed with --json or without a terminal."
+      )
   ).action(
     async (
       memberId: string,
@@ -288,13 +294,13 @@ export function buildTirConfigureCommand(runtime: CliRuntime): Command {
 
 function createService(runtime: CliRuntime): TirProjectService {
   return new TirProjectService({
-    confirm: (message) => runtime.confirm(message),
     createTirProjectClient: (credentials) =>
       runtime.createTirProjectClient(credentials),
     // Read when a command runs: --json and --no-input turn prompts off.
     get isInteractive() {
       return runtime.isInteractive;
     },
+    prompt: (message) => runtime.prompt(message),
     store: runtime.store
   });
 }

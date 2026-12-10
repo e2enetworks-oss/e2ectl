@@ -26,7 +26,7 @@ function memberRow(id: number, role: string, email: string) {
 async function run(
   args: string[],
   methods: Partial<TirProjectClient>,
-  options: { confirm?: boolean; isInteractive?: boolean } = {}
+  options: { answer?: string; isInteractive?: boolean } = {}
 ) {
   const store = new ConfigStore({
     configPath: createTestConfigPath('tir-project-write-test')
@@ -38,12 +38,14 @@ async function run(
   });
   const stdout = new MemoryWriter();
   const stderr = new MemoryWriter();
-  const confirm = vi.fn(() => Promise.resolve(options.confirm ?? true));
+  const prompt = vi.fn((_question: string) =>
+    Promise.resolve(options.answer ?? '')
+  );
   const program = createProgram(
     createTestRuntime({
-      confirm,
       createTirProjectClient: () => methods as TirProjectClient,
       isInteractive: options.isInteractive ?? false,
+      prompt,
       stderr,
       stdout,
       store
@@ -52,7 +54,7 @@ async function run(
 
   await program.parseAsync(['node', 'e2ectl', ...args]);
 
-  return { confirm, stderr: stderr.buffer, stdout: stdout.buffer };
+  return { prompt, stderr: stderr.buffer, stdout: stdout.buffer };
 }
 
 describe('tir project create', () => {
@@ -166,14 +168,42 @@ describe('tir project delete', () => {
     });
   });
 
-  it('says when the deletion was cancelled', async () => {
+  it('says the deletion was cancelled when y is typed instead of the name', async () => {
     const { stdout } = await run(
       ['tir', 'project', 'delete', '44'],
       { getProject: vi.fn(() => Promise.resolve(PROJECT)) },
-      { confirm: false, isInteractive: true }
+      { answer: 'y', isInteractive: true }
     );
 
     expect(stdout).toBe('Deletion cancelled.\n');
+  });
+
+  it('deletes once the project name is typed in a terminal', async () => {
+    const deleteProject = vi.fn(() => Promise.resolve());
+    const { prompt, stdout } = await run(
+      ['tir', 'project', 'delete', '44'],
+      { deleteProject, getProject: vi.fn(() => Promise.resolve(PROJECT)) },
+      { answer: 'research-team', isInteractive: true }
+    );
+
+    expect(prompt.mock.calls[0]?.[0]).toContain(
+      'Type the project name to confirm (research-team): '
+    );
+    expect(deleteProject).toHaveBeenCalledWith('11', 44);
+    expect(stdout).toContain('Deleted TIR project 44.');
+  });
+
+  it('needs --force with --json, even in a terminal', async () => {
+    const deleteProject = vi.fn(() => Promise.resolve());
+
+    await expect(
+      run(
+        ['--json', 'tir', 'project', 'delete', '44'],
+        { deleteProject, getProject: vi.fn(() => Promise.resolve(PROJECT)) },
+        { answer: 'research-team', isInteractive: true }
+      )
+    ).rejects.toMatchObject({ code: 'CONFIRMATION_REQUIRED' });
+    expect(deleteProject).not.toHaveBeenCalled();
   });
 });
 
@@ -289,7 +319,7 @@ describe('tir project member add, update and remove', () => {
     const cancelled = await run(
       ['tir', 'project', 'member', 'remove', '8'],
       { getMember },
-      { confirm: false, isInteractive: true }
+      { answer: 'y', isInteractive: true }
     );
 
     expect(removed.stdout).toBe('Removed member 8 from TIR project 33.\n');
