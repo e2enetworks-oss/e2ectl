@@ -1635,6 +1635,29 @@ describe('HttpTransport', () => {
       expect(error.message).not.toMatch(/auth-token|api-key/);
     });
 
+    it('redacts secret keys in the errors detail', async () => {
+      const error = await failure(
+        failingTransport(
+          {
+            code: 400,
+            data: {},
+            errors: {
+              integration_details: { hugging_face_token: 'hf_FAKEtoken0123' },
+              name: ['taken']
+            },
+            message: 'Bad Request'
+          },
+          400,
+          'Bad Request'
+        )
+      );
+
+      expect(error.details).toContain(
+        'Errors: {"integration_details":{"hugging_face_token":"[REDACTED]"},"name":["taken"]}'
+      );
+      expect(error.details.join('\n')).not.toContain('hf_FAKEtoken0123');
+    });
+
     it('keeps a reason phrase when errors has no text', async () => {
       const error = await failure(
         failingTransport(

@@ -813,7 +813,9 @@ function extractFallbackApiDetails(payload: unknown): string[] {
   }
 
   if ('errors' in payload && payload.errors !== undefined) {
-    details.push(`Errors: ${JSON.stringify(payload.errors)}`);
+    details.push(
+      `Errors: ${redactSecretJsonKeys(JSON.stringify(payload.errors))}`
+    );
   }
 
   return details;
@@ -858,14 +860,16 @@ const SECRET_JSON_KEY_PATTERN = new RegExp(
   'g'
 );
 
+// The value of every secret key in a JSON text, as [REDACTED].
+function redactSecretJsonKeys(json: string): string {
+  return json.replace(SECRET_JSON_KEY_PATTERN, '$1[REDACTED]"');
+}
+
 function summarizeResponseBody(value: string): string | undefined {
   // Some replies carry keys, tokens or passwords (EOS key and access lists,
   // API token lists, registry credentials); never show them, even when the
   // body is cut off inside the value.
-  const normalized = value
-    .replace(SECRET_JSON_KEY_PATTERN, '$1[REDACTED]"')
-    .replace(/\s+/g, ' ')
-    .trim();
+  const normalized = redactSecretJsonKeys(value).replace(/\s+/g, ' ').trim();
   if (normalized.length === 0) {
     return undefined;
   }
