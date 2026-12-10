@@ -1125,6 +1125,26 @@ describe('tir database users, nodes and metrics', () => {
     ).rejects.toMatchObject({ code: 'USAGE' });
   });
 
+  it('tells a creating database to wait and a stopped one to start', async () => {
+    const at = (status: string) =>
+      fixture({
+        client: fakeClient({
+          getDatabase: vi.fn(async () => database({ status }))
+        })
+      }).run(['allowlist', 'update', '9101', '--cidr', '198.51.100.0/24']);
+    const creating = await at('Creating').catch((error: unknown) => error);
+    expect(creating).toMatchObject({ code: 'TIR_NOT_RUNNING' });
+    expect((creating as { suggestion: string }).suggestion).toContain(
+      'shows running'
+    );
+    expect((creating as { suggestion: string }).suggestion).not.toContain(
+      'database start'
+    );
+    await expect(at('Stopped')).rejects.toMatchObject({
+      suggestion: expect.stringContaining('database start 9101') as string
+    });
+  });
+
   it('lists nodes and explains a degraded database', async () => {
     const { stdout } = await fixture().run(['node', 'list', '9101']);
     expect(stdout).toContain('pg-9101');

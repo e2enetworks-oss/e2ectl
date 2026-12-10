@@ -2127,7 +2127,11 @@ function notRunningError(id: number, status: string): CliError {
   return new CliError(`Database ${id} is ${status}, not running.`, {
     code: 'TIR_NOT_RUNNING',
     exitCode: EXIT_CODES.general,
-    suggestion: `Run \`${formatTirCommand(`database get ${id}`)}\`; start it with \`${formatTirCommand(`database start ${id} --wait`)}\`.`
+    // Only a stopped database can be started; any other state settles on its own.
+    suggestion:
+      status === 'stopped'
+        ? `Start it with \`${formatTirCommand(`database start ${id} --wait`)}\`.`
+        : `Wait until \`${formatTirCommand(`database get ${id}`)}\` shows running, then retry.`
   });
 }
 
