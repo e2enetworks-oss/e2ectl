@@ -519,6 +519,16 @@ describe('tir dataset object delete', () => {
     expect(mocks.deleteObject).toHaveBeenCalledWith(31, 'logs/run.log');
   });
 
+  it('promises one file, since E2E deletes one name and not a folder', () => {
+    const object = createProgram(createTestRuntime({}))
+      .commands.find((command) => command.name() === 'tir')
+      ?.commands.find((command) => command.name() === 'dataset')
+      ?.commands.find((command) => command.name() === 'object');
+    expect(object?.helpInformation()).toContain(
+      'Delete one file from the bucket.'
+    );
+  });
+
   it('says not found instead of a delete that does nothing', async () => {
     const mocks = client();
     await expect(run([...args, '--force'], mocks)).rejects.toMatchObject({

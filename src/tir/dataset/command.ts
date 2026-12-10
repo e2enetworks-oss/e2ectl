@@ -312,7 +312,7 @@ function buildObjectCommand(
   addTirContextOptions(
     object
       .command('delete <datasetId>')
-      .description('Delete one file or folder from the bucket.')
+      .description('Delete one file from the bucket.')
       .requiredOption(
         '--object-name <name>',
         'Full name, as object list shows it, like logs/run.log.'
