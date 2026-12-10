@@ -1,5 +1,5 @@
 // VM attach and detach commands that do not wait: SSH keys, security
-// groups, reserved and floating IPs, storage and alerts. VPC attach is in
+// groups, reserved and floating IPs, storage, alerts and startup scripts. VPC attach is in
 // the service because it waits for the restart.
 import { AppError } from '../../core/errors.js';
 import { normalizePositiveIds } from '../../core/normalize.js';
@@ -27,6 +27,7 @@ import type {
   TirVmSideAction,
   TirVmSshKeyChangeCommandResult,
   TirVmSshKeyOptions,
+  TirVmStartupScriptOptions,
   TirVmTask
 } from './types.js';
 
@@ -658,6 +659,63 @@ export async function alertDetach(
     done.push(row.alertId);
   }
   return { ...result, done_ids: done };
+}
+
+// One call for every id; the API skips an id that is not in the project.
+export async function startupScriptAttach(
+  task: TirVmTask,
+  options: TirVmStartupScriptOptions
+): Promise<TirVmSideChangeCommandResult> {
+  const id = task.ref.id;
+  const ids = normalizeIds(
+    options.startupScriptId,
+    'Startup script ID',
+    '--startup-script-id'
+  );
+  try {
+    await task.client.attachStartupScripts(id, ids);
+  } catch (error: unknown) {
+    throw withDoneIds(explainWriteError(error, id), []);
+  }
+  return {
+    action: 'startup-script-attach',
+    done_ids: ids,
+    startup_script_ids: ids,
+    vm_id: id
+  };
+}
+
+export async function startupScriptDetach(
+  task: TirVmTask,
+  options: TirVmStartupScriptOptions
+): Promise<TirVmSideChangeCommandResult> {
+  const id = task.ref.id;
+  const ids = normalizeIds(
+    options.startupScriptId,
+    'Startup script ID',
+    '--startup-script-id'
+  );
+  const result = {
+    action: 'startup-script-detach' as const,
+    cancelled: false,
+    done_ids: [] as number[],
+    startup_script_ids: ids,
+    vm_id: id
+  };
+  const confirmed = await task.confirm(
+    options.force,
+    `Detach startup scripts ${ids.join(', ')} from VM ${id}? They no longer run when it starts.`
+  );
+  if (!confirmed) {
+    return { ...result, cancelled: true };
+  }
+
+  try {
+    await task.client.detachStartupScripts(id, ids);
+  } catch (error: unknown) {
+    throw withDoneIds(explainWriteError(error, id), []);
+  }
+  return { ...result, done_ids: ids };
 }
 
 function sideResult(

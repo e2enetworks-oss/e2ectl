@@ -27,6 +27,7 @@ import type {
   TirVmResizeOptions,
   TirVmSecurityGroupOptions,
   TirVmSshKeyOptions,
+  TirVmStartupScriptOptions,
   TirVmStateOptions,
   TirVmUpdateOptions,
   TirVmUpgradeOptions,
@@ -316,6 +317,7 @@ export function buildTirVmCommand(runtime: CliRuntime): Command {
     buildStorageCommand(service, write, 'pfs', 'PFS (Delhi only)')
   );
   command.addCommand(buildAlertCommand(service, write));
+  command.addCommand(buildStartupScriptCommand(service, write));
   command.addCommand(buildTirVmSnapshotCommand(runtime));
 
   command.action(() => {
@@ -708,6 +710,55 @@ function buildAlertCommand(service: TirVmService, write: Write): Command {
     }
   );
   return alert;
+}
+
+function buildStartupScriptCommand(
+  service: TirVmService,
+  write: Write
+): Command {
+  const script = new Command('startup-script').description(
+    "A VM's startup scripts, which run when it starts."
+  );
+  addTirContextOptions(
+    script
+      .command('attach <vmId>')
+      .description(
+        'Attach startup scripts. One attached to a running VM runs at its next start or restart.'
+      )
+      .requiredOption(
+        '--startup-script-id <startupScriptId>',
+        `Startup script from \`${formatTirCommand('startup-script list')}\`. Repeat for more.`,
+        collect
+      )
+  ).action(
+    async (
+      vmId: string,
+      options: TirVmStartupScriptOptions,
+      context: Command
+    ) => {
+      write(await service.startupScriptAttach(vmId, options), context);
+    }
+  );
+  addTirContextOptions(
+    script
+      .command('detach <vmId>')
+      .description('Detach startup scripts from the VM. Asks first.')
+      .requiredOption(
+        '--startup-script-id <startupScriptId>',
+        'Startup script id. Repeat for more.',
+        collect
+      )
+      .option('--force', 'Skip the confirmation prompt.')
+  ).action(
+    async (
+      vmId: string,
+      options: TirVmStartupScriptOptions,
+      context: Command
+    ) => {
+      write(await service.startupScriptDetach(vmId, options), context);
+    }
+  );
+  return script;
 }
 
 // Notes for people on stderr: warnings (--json carries them in the

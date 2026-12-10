@@ -158,6 +158,11 @@ export interface TirVmAlertOptions extends TirContextOptions {
   force?: boolean;
 }
 
+export interface TirVmStartupScriptOptions extends TirContextOptions {
+  force?: boolean;
+  startupScriptId: string[];
+}
+
 export interface TirVmReservedIpOptions extends TirContextOptions {
   force?: boolean;
   reservedIpId: string;
@@ -288,10 +293,12 @@ export type TirVmSideAction =
   | 'pfs-attach'
   | 'pfs-detach'
   | 'sfs-attach'
-  | 'sfs-detach';
+  | 'sfs-detach'
+  | 'startup-script-attach'
+  | 'startup-script-detach';
 
-// Attach/detach envelopes for storage and alerts. Only the side's ids key
-// is set: dataset_ids, sfs_ids, pfs_ids or alert_ids.
+// Attach/detach envelopes for storage, alerts and startup scripts. Only the side's ids key
+// is set: dataset_ids, sfs_ids, pfs_ids, alert_ids or startup_script_ids.
 export interface TirVmSideChangeCommandResult {
   action: TirVmSideAction;
   alert_ids?: number[];
@@ -302,6 +309,7 @@ export interface TirVmSideChangeCommandResult {
   pfs_ids?: number[];
   read_only?: boolean;
   sfs_ids?: number[];
+  startup_script_ids?: number[];
   vm_id: number;
   warnings?: string[];
 }

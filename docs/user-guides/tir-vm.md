@@ -178,7 +178,7 @@ e2ectl tir vm delete <id> --reserve-public-ip --force --wait
 - `vm get` also shows the Egress IP: the address outbound traffic leaves from, which you can
   allow-list in another service.
 
-## Attach Storage And Alerts
+## Attach Storage, Alerts And Startup Scripts
 
 ```bash
 e2ectl tir vm dataset attach <id> --dataset-id 65
@@ -189,6 +189,8 @@ e2ectl tir vm pfs attach <id> --pfs-id 5:/mnt/pfs
 e2ectl tir vm pfs detach <id> --pfs-id 5 --force
 e2ectl tir vm alert attach <id> --alert-id 14
 e2ectl tir vm alert detach <id> --alert-id 14 --force
+e2ectl tir vm startup-script attach <id> --startup-script-id 61
+e2ectl tir vm startup-script detach <id> --startup-script-id 61 --force
 ```
 
 - A Block disk dataset attaches as a raw disk without a restart. Find it inside the VM by its
@@ -202,6 +204,10 @@ e2ectl tir vm alert detach <id> --alert-id 14 --force
 - An SFS or PFS attach returns a `mounts` list of `{"id","path"}`; a detach returns no mount
   path, because the path is not needed to unmount.
 - Alerts attach only to a running VM. Detaching asks.
+- Startup scripts come from `e2ectl tir startup-script list`. A script attached to a running VM
+  runs at its next start or restart; `e2ectl tir vm get <id>` lists the attached scripts.
+  Detaching asks. The API ignores a script id that is not in the project, so check `get`
+  after attaching.
 
 ## Delete
 
@@ -231,6 +237,8 @@ With `--json`, each command prints exactly one JSON document on stdout:
 "mounts":[{"id":9,"path":"/mnt/sfs"}]}` for SFS and PFS; a detach has no `mounts`
 - `{"action":"dataset-attach","vm_id":4102,"dataset_ids":[65],"done_ids":[65],
 "cancelled":false}` for datasets and alerts, with `warnings` when a restart is implied
+- `{"action":"startup-script-detach","vm_id":4102,"startup_script_ids":[61],"done_ids":[61],
+"cancelled":false}` for startup scripts; an attach has no `cancelled`
 
 A VM item has the same shape as a container item. The keys that matter to scripts are `id`, `name`,
 `status`, `ssh.command`, `public_ip`, `private_ip`, `vpc`, `progress`, `plan`, `image`,

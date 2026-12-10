@@ -184,6 +184,7 @@ function renderSideChange(result: TirVmSideChangeCommandResult): string {
     result.sfs_ids ??
     result.pfs_ids ??
     result.alert_ids ??
+    result.startup_script_ids ??
     result.done_ids;
   const noun = result.action.startsWith('dataset')
     ? 'datasets'
@@ -191,7 +192,9 @@ function renderSideChange(result: TirVmSideChangeCommandResult): string {
       ? 'SFS'
       : result.action.startsWith('pfs')
         ? 'PFS'
-        : 'alerts';
+        : result.action.startsWith('startup-script')
+          ? 'startup scripts'
+          : 'alerts';
   if (result.cancelled === true) {
     return 'Cancelled; nothing changed.\n';
   }

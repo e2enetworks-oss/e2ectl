@@ -46,7 +46,9 @@ import {
   sfsAttach,
   sfsDetach,
   sshKeyAttach,
-  sshKeyDetach
+  sshKeyDetach,
+  startupScriptAttach,
+  startupScriptDetach
 } from './attach.js';
 import {
   assertHourly,
@@ -100,6 +102,7 @@ import type {
   TirVmSideChangeCommandResult,
   TirVmSshKeyChangeCommandResult,
   TirVmSshKeyOptions,
+  TirVmStartupScriptOptions,
   TirVmStateCommandResult,
   TirVmStateOptions,
   TirVmTask,
@@ -779,6 +782,22 @@ export class TirVmService {
   ): Promise<TirVmSideChangeCommandResult> {
     const task = await this.task(vmId, options, undefined, {});
     return await alertDetach(task, options);
+  }
+
+  async startupScriptAttach(
+    vmId: string,
+    options: TirVmStartupScriptOptions
+  ): Promise<TirVmSideChangeCommandResult> {
+    const task = await this.task(vmId, options, undefined, {});
+    return await startupScriptAttach(task, options);
+  }
+
+  async startupScriptDetach(
+    vmId: string,
+    options: TirVmStartupScriptOptions
+  ): Promise<TirVmSideChangeCommandResult> {
+    const task = await this.task(vmId, options, undefined, {});
+    return await startupScriptDetach(task, options);
   }
 
   // Polls the VM by id until it reaches the goal.
