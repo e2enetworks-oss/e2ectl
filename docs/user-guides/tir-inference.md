@@ -173,6 +173,11 @@ small CPU worker that bills only while a queue is non-empty.
 
 ## Troubleshooting
 
+- `--wait` keeps reading through `error`: a worker that stops is restarted and the
+  endpoint goes back to `deploying`, so only `--wait-timeout` ends the wait. If the
+  status keeps returning to `error`, `tir endpoint replica list` names the worker and
+  `tir endpoint log list <endpoint-id> --pod <pod>` shows why it stops.
+
 - A model repository cannot be deleted while a model endpoint uses it. Delete the
   endpoint first.
 - `inference not found` on a detail read means the id, project or location is wrong;

@@ -619,6 +619,49 @@ describe('endpoint service extras', () => {
     expect(sent).toBe(0);
   });
 
+  // E2E turns a restarting worker's endpoint from error back to deploying,
+  // so --wait reads through error and only the timeout ends it.
+  it('keeps waiting through error until ready or the timeout', async () => {
+    const createOptions = {
+      billingType: 'hourly' as const,
+      framework: 'vllm',
+      frameworkVersionId: '88',
+      hfIntegrationId: '5',
+      huggingFaceId: 'meta-llama/Llama-3.1-8B-Instruct',
+      maxWorkers: '1',
+      minWorkers: '1',
+      name: 'llama-chat',
+      planId: '9001',
+      wait: true
+    };
+    const statuses = ['deploying', 'error', 'deploying', 'error', 'Ready'];
+    let reads = 0;
+    const flapping = await makeService(
+      client({
+        getEndpoint: () =>
+          Promise.resolve({ ...RAW, status: statuses[reads++] ?? 'Ready' })
+      })
+    );
+    const created = await flapping.create({
+      ...createOptions,
+      waitTimeout: '1m'
+    });
+    expect(created.items[0]?.status).toBe('ready');
+    expect(reads).toBe(5);
+
+    const stuck = await makeService(
+      client({
+        getEndpoint: () => Promise.resolve({ ...RAW, status: 'error' })
+      })
+    );
+    await expect(
+      stuck.create({ ...createOptions, waitTimeout: '1s' })
+    ).rejects.toMatchObject({
+      code: 'TIR_WAIT_TIMEOUT',
+      suggestion: expect.stringContaining('endpoint log list 5512 --pod <pod>')
+    });
+  });
+
   it('reports a declined restart, update or upgrade as cancelled', async () => {
     let sent = 0;
     const service = await makeService(

@@ -1557,10 +1557,11 @@ export class TirEndpointService {
             item.status === 'ready' ||
             item.status === 'running' ||
             (idleWhenZero && item.status === 'idle'),
+      // E2E works out error again on every worker change, and a worker that
+      // restarts turns the endpoint back to deploying, so error is not final:
+      // only the timeout ends the wait.
       isFailed: (item) =>
-        item.status === 'error' ||
-        item.status === 'failed' ||
-        item.status === 'unavailable',
+        item.status === 'failed' || item.status === 'unavailable',
       label: `Model endpoint ${id}`,
       poll: {
         intervalMs: this.pollInterval(),
@@ -1576,7 +1577,7 @@ export class TirEndpointService {
       throw tirWaitTimeoutError({
         id,
         noun: 'Model endpoint',
-        note: 'A large model can take many minutes to download and load; `endpoint get` shows its status.',
+        note: `A large model can take many minutes to download and load; \`endpoint get\` shows its status. A worker that keeps stopping turns the endpoint to error and back to deploying: \`${formatTirCommand(`endpoint log list ${id} --pod <pod>`)}\` shows why.`,
         product: 'endpoint'
       });
     }
