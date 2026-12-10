@@ -175,6 +175,27 @@ There is no upfront, non-refundable charge. For current rates, see the E2E Netwo
 
 ## JSON examples
 
+With `--json`, each command prints one JSON document on stdout; an error prints one JSON object on
+stderr and nothing on stdout. The write shapes are:
+
+- `{"action":"create","items":[{...}],"waited":true}`
+- `{"action":"start","vector_db_id":7001,"changed":true,"waited":true,"item":{...}}`, and the same
+  for `stop`
+- `{"action":"resize","vector_db_id":7001,"changed":true,"cancelled":false,"node_count":5,
+"waited":false,"item":{...}}` for nodes; a disk resize has `disk_size_gb` in place of `node_count`
+  and no `cancelled`
+- `{"action":"delete","vector_db_id":7001,"cancelled":false,"waited":false}`
+- `{"action":"snapshot-create","vector_db_id":7001,"items":[{...}],"waited":true}`
+- `{"action":"snapshot-restore","vector_db_id":7001,"snapshot_id":31,"changed":true,
+"cancelled":false,"waited":true,"item":{...}}`
+- `{"action":"snapshot-delete","vector_db_id":7001,"snapshot_id":31,"cancelled":false,
+"waited":false}`
+
+`delete` has no `--wait` because E2E removes the cluster before it answers: once the command
+succeeds the database is gone and its charges have stopped. `cancelled` is `false` in JSON, because
+JSON never prompts; a command that needs confirmation exits 2 and asks for `--force`. `changed` is
+`false` when the database was already in the asked state.
+
 `get` returns the detail item; the list and create items never carry the API keys:
 
 ```json

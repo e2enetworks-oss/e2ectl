@@ -161,6 +161,25 @@ Stop keeps the data and storage and drops every connection. Stopping does not en
 run until you delete the database. Delete removes the nodes, storage and snapshots and is billed
 until it finishes.
 
+## JSON for scripts
+
+With `--json`, each command prints one JSON document on stdout; an error prints one JSON object on
+stderr and nothing on stdout. Reads are `{"action":"list","items":[...]}` and
+`{"action":"get","item":{...}}`. The writes are:
+
+- `{"action":"create","items":[{...}],"waited":true}`
+- `{"action":"start","database_id":9101,"changed":true,"waited":true,"item":{...}}`, and the same
+  for `stop`, `restart` and `relaunch`; `resize` adds `disk_size_gb`
+- `{"action":"delete","database_id":9101,"cancelled":false,"waited":true}`
+- `{"action":"snapshot-create","database_id":9101,"items":[{...}],"waited":true}`
+
+The item keys that matter to scripts are `id`, `name`, `status`, `engine`, `engine_version`,
+`plan`, `disk_size_gb`, `endpoint`, `read_only_endpoint`, `ip_allowlist`, `parameter_group_id` and
+`vpc_id`. `status` is in lower case, such as `creating`, `running`, `degraded`, `stopped` or
+`failed`. `waited` is `true` only with `--wait`; without it, poll `get` until `status` settles.
+`cancelled` is `false` in JSON, because JSON never prompts; a command that needs confirmation exits
+2 and asks for `--force`. `changed` is `false` when the database was already in the asked state.
+
 ## When something is wrong
 
 ```bash
