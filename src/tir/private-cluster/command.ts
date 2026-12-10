@@ -20,6 +20,7 @@ interface GlobalOptions {
 export function buildTirPrivateClusterCommand(runtime: CliRuntime): Command {
   const service = new TirPrivateClusterService({
     confirm: (message) => runtime.confirm(message),
+    prompt: (message) => runtime.prompt(message),
     createTirPlanClient: (credentials) =>
       runtime.createTirPlanClient(credentials),
     createTirPrivateClusterClient: (credentials) =>
@@ -184,7 +185,10 @@ export function buildTirPrivateClusterCommand(runtime: CliRuntime): Command {
       .description(
         'Delete a private cluster once nothing runs on it. Its nodes go back to E2E and billing stops; a committed charge is not refunded.'
       )
-      .option('--force', 'Skip the confirmation prompt.')
+      .option(
+        '--force',
+        'Skip typing the cluster name to confirm. Needed with --json or without a terminal.'
+      )
   ).action(
     async (
       clusterId: string,

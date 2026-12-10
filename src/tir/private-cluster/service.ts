@@ -3,7 +3,10 @@ import {
   type CredentialResolutionStore,
   type ResolvedTirCredentials
 } from '../../config/index.js';
-import { confirmUnlessForced } from '../../core/confirm.js';
+import {
+  confirmByTypingUnlessForced,
+  confirmUnlessForced
+} from '../../core/confirm.js';
 import { AppError, CliError, EXIT_CODES } from '../../core/errors.js';
 import {
   normalizeMinimumInteger,
@@ -75,6 +78,7 @@ export interface TirPrivateClusterServiceDependencies {
     credentials: ResolvedTirCredentials
   ): TirPrivateClusterClient;
   isInteractive: boolean;
+  prompt(message: string): Promise<string>;
   store: CredentialResolutionStore;
 }
 
@@ -214,7 +218,7 @@ export class TirPrivateClusterService {
     const context = await this.context(options);
     const cluster = toPrivateClusterItem(await readCluster(context, id));
     const committed = cluster.billing.billing_type === 'committed';
-    const confirmed = await confirmUnlessForced(
+    const confirmed = await confirmByTypingUnlessForced(
       this.dependencies,
       options.force,
       [
@@ -224,7 +228,9 @@ export class TirPrivateClusterService {
           ? ['The committed charge already paid is not refunded.']
           : []),
         'This cannot be undone.'
-      ].join(' ')
+      ].join(' '),
+      'cluster name',
+      cluster.name
     );
     const result = {
       action: 'delete' as const,

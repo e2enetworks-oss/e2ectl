@@ -5,7 +5,10 @@ import {
   type CredentialResolutionStore,
   type ResolvedTirCredentials
 } from '../../config/index.js';
-import { confirmUnlessForced } from '../../core/confirm.js';
+import {
+  confirmByTypingUnlessForced,
+  confirmUnlessForced
+} from '../../core/confirm.js';
 import { AppError, CliError, EXIT_CODES } from '../../core/errors.js';
 import { normalizePositiveId } from '../../core/normalize.js';
 import { parseWaitTimeout, waitForStatus } from '../../core/waiter.js';
@@ -74,6 +77,7 @@ export interface TirFirewallServiceDependencies {
   // Tests shorten the wait between reads.
   pollIntervalMs?: number;
   progress(line: string): void;
+  prompt(message: string): Promise<string>;
   store: CredentialResolutionStore;
 }
 
@@ -256,10 +260,12 @@ export class TirFirewallService {
     const client = await this.client(options);
     const current = await readFirewall(client, id);
     const ip = current.public_ip === null ? '' : ` (${current.public_ip})`;
-    const confirmed = await confirmUnlessForced(
+    const confirmed = await confirmByTypingUnlessForced(
       this.dependencies,
       options.force,
-      `Delete firewall ${current.name} (${id}) and its FortiGate configuration? VMs in the VPC reach the internet directly again. This cannot be undone. Its reserved IP${ip} is kept, and billed, until you delete it.`
+      `Delete firewall ${current.name} (${id}) and its FortiGate configuration? VMs in the VPC reach the internet directly again. This cannot be undone. Its reserved IP${ip} is kept, and billed, until you delete it.`,
+      'firewall name',
+      current.name
     );
     if (!confirmed) {
       return {

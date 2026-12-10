@@ -89,7 +89,8 @@ async function createStore(location = 'Delhi'): Promise<ConfigStore> {
 async function run(
   args: string[],
   mocks = datasetMocks(),
-  confirm?: (question: string) => Promise<boolean>
+  confirm?: (question: string) => Promise<boolean>,
+  prompt?: (question: string) => Promise<string>
 ): Promise<{ stderr: string; stdout: string }> {
   const stdout = new MemoryWriter();
   const stderr = new MemoryWriter();
@@ -97,7 +98,8 @@ async function run(
     createTestRuntime({
       confirm: confirm ?? (() => Promise.resolve(false)),
       createTirDatasetClient: () => mocks,
-      isInteractive: confirm !== undefined,
+      isInteractive: confirm !== undefined || prompt !== undefined,
+      ...(prompt === undefined ? {} : { prompt }),
       stderr,
       stdout,
       store: await createStore()
@@ -440,6 +442,7 @@ describe('tir dataset create --wait', () => {
       isInteractive: false,
       pollIntervalMs: 1,
       progress: (line) => progress.push(line),
+      prompt: () => Promise.resolve(''),
       store: await createStore(),
       transferProgress: undefined
     });
@@ -615,15 +618,31 @@ describe('tir dataset update, delete and credential get', () => {
     const { stdout } = await run(
       ['tir', 'dataset', 'delete', '31'],
       mocks,
+      undefined,
       (question) => {
         questions.push(question);
-        return Promise.resolve(false);
+        return Promise.resolve('imagenet');
       }
     );
 
     expect(questions[0]).toContain('its bucket imagenet-sub');
+    // As in the console, the dataset name is typed; anything else cancels.
+    expect(questions[0]).toMatch(
+      /\nType the dataset name to confirm \(.+\): $/u
+    );
     expect(stdout).toBe('Deletion cancelled.\n');
     expect(mocks.deleteDataset).not.toHaveBeenCalled();
+  });
+
+  it('deletes once the dataset name is typed', async () => {
+    const mocks = datasetMocks();
+    const dataset = (await mocks.getDataset()) as { name: string };
+
+    await run(['tir', 'dataset', 'delete', '31'], mocks, undefined, () =>
+      Promise.resolve(` ${dataset.name} `)
+    );
+
+    expect(mocks.deleteDataset).toHaveBeenCalledWith(31);
   });
 
   it('passes the in-use text through with its own code', async () => {

@@ -601,11 +601,12 @@ describe('tir private-cluster delete', () => {
     client.getCluster.mockResolvedValueOnce(COMMITTED_CLUSTER);
     const { prompts, stdout } = await run(
       ['tir', 'private-cluster', 'delete', '31'],
-      { client, confirmAnswer: true }
+      { client, typed: 'gpu-pool' }
     );
 
+    // As in the console, the cluster name is typed to confirm.
     expect(prompts).toEqual([
-      'Delete private cluster gpu-pool (31)? Its 4 nodes go back to E2E and billing stops. The committed charge already paid is not refunded. This cannot be undone.'
+      'Delete private cluster gpu-pool (31)? Its 4 nodes go back to E2E and billing stops. The committed charge already paid is not refunded. This cannot be undone.\nType the cluster name to confirm (gpu-pool): '
     ]);
     expect(client.deleteCluster).toHaveBeenCalledWith(31);
     expect(stdout).toBe('Deleted private cluster 31.\n');
@@ -615,7 +616,7 @@ describe('tir private-cluster delete', () => {
     const client = clientMocks();
     const { prompts, stdout } = await run(
       ['tir', 'private-cluster', 'delete', '31'],
-      { client, confirmAnswer: false }
+      { client, typed: 'gpu' }
     );
 
     expect(prompts[0]).not.toContain('refunded');

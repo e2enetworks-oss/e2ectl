@@ -3,7 +3,10 @@ import {
   type CredentialResolutionStore,
   type ResolvedTirCredentials
 } from '../../config/index.js';
-import { confirmUnlessForced } from '../../core/confirm.js';
+import {
+  confirmByTypingUnlessForced,
+  confirmUnlessForced
+} from '../../core/confirm.js';
 import { AppError, CliError, EXIT_CODES } from '../../core/errors.js';
 import {
   normalizeMinimumInteger,
@@ -79,6 +82,7 @@ export interface TirDatasetServiceDependencies {
   // Tests shorten the wait between reads.
   pollIntervalMs?: number;
   progress(line: string): void;
+  prompt(message: string): Promise<string>;
   store: CredentialResolutionStore;
   // Set only when stderr is a terminal.
   transferProgress: TransferProgress | undefined;
@@ -214,10 +218,12 @@ export class TirDatasetService {
     const { client } = await this.createClient(options);
     // Read first: the question says what the delete takes with it.
     const dataset = await readDataset(client, id);
-    const confirmed = await confirmUnlessForced(
+    const confirmed = await confirmByTypingUnlessForced(
       this.dependencies,
       options.force,
-      deleteQuestion(dataset)
+      deleteQuestion(dataset),
+      'dataset name',
+      dataset.name
     );
     if (!confirmed) {
       return {
@@ -300,10 +306,12 @@ export class TirDatasetService {
       );
     }
 
-    const confirmed = await confirmUnlessForced(
+    const confirmed = await confirmByTypingUnlessForced(
       this.dependencies,
       options.force,
-      `Delete every object, and every older version, in bucket ${dataset.bucket?.bucket_name ?? ''} of dataset ${id}? The bucket stays. Deleted objects cannot be recovered.`
+      `Delete every object, and every older version, in bucket ${dataset.bucket?.bucket_name ?? ''} of dataset ${id}? The bucket stays. Deleted objects cannot be recovered.`,
+      'dataset name',
+      dataset.name
     );
     if (!confirmed) {
       return {

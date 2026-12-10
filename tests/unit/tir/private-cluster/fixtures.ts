@@ -184,6 +184,8 @@ export interface RunInput {
   // undefined: no terminal, so nothing is asked.
   confirmAnswer?: boolean;
   plans?: ReturnType<typeof planMocks>;
+  // The answer typed at a name prompt; also a terminal.
+  typed?: string;
 }
 
 export async function run(
@@ -210,7 +212,12 @@ export async function run(
       },
       createTirPlanClient: () => plans,
       createTirPrivateClusterClient: () => client,
-      isInteractive: input.confirmAnswer !== undefined,
+      isInteractive:
+        input.confirmAnswer !== undefined || input.typed !== undefined,
+      prompt: (message: string) => {
+        prompts.push(message);
+        return Promise.resolve(input.typed ?? '');
+      },
       stdout,
       store
     })

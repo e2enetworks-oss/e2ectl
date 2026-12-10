@@ -165,6 +165,8 @@ interface RunOptions {
   confirm?: boolean;
   location?: string;
   planGroups?: TirPlanApiGroups;
+  // The answer typed at a name prompt.
+  typed?: string;
 }
 
 async function run(
@@ -173,26 +175,30 @@ async function run(
   options: RunOptions = {}
 ): Promise<{
   confirm: ReturnType<typeof vi.fn>;
+  prompt: ReturnType<typeof vi.fn>;
   stderr: string;
   stdout: string;
 }> {
   const stdout = new MemoryWriter();
   const stderr = new MemoryWriter();
   const confirm = vi.fn(() => Promise.resolve(options.confirm ?? false));
+  const prompt = vi.fn(() => Promise.resolve(options.typed ?? ''));
   await createProgram(
     createTestRuntime({
       confirm,
+      prompt,
       createTirFirewallClient: () => mocks,
       createTirPlanClient: () => ({
         listPlans: () => Promise.resolve(options.planGroups ?? PLAN_GROUPS)
       }),
-      isInteractive: options.confirm !== undefined,
+      isInteractive:
+        options.confirm !== undefined || options.typed !== undefined,
       stderr,
       stdout,
       store: await createStore(options.location)
     })
   ).parseAsync(['node', 'e2ectl', ...args]);
-  return { confirm, stderr: stderr.buffer, stdout: stdout.buffer };
+  return { confirm, prompt, stderr: stderr.buffer, stdout: stdout.buffer };
 }
 
 async function json(
@@ -212,6 +218,7 @@ async function createService(mocks: Mocks) {
     isInteractive: false,
     pollIntervalMs: 1,
     progress: (line) => progress.push(line),
+    prompt: () => Promise.resolve(''),
     store: await createStore()
   });
   return { progress, service };
@@ -757,16 +764,23 @@ describe('tir firewall', () => {
       await expect(
         run(['--json', 'tir', 'firewall', 'delete', '9'], mocks)
       ).rejects.toMatchObject({ code: 'CONFIRMATION_REQUIRED' });
+      // As in the console, the firewall name is typed; anything else cancels.
       const declined = await run(['tir', 'firewall', 'delete', '9'], mocks, {
-        confirm: false
+        typed: 'edge'
       });
       expect(declined.stdout).toBe('Deletion cancelled.\n');
-      expect(declined.confirm).toHaveBeenCalledWith(
+      expect(declined.prompt).toHaveBeenCalledWith(
         expect.stringContaining(
-          'reserved IP (198.51.100.20) is kept, and billed'
+          'reserved IP (198.51.100.20) is kept, and billed, until you delete it.\nType the firewall name to confirm (edge-fw): '
         )
       );
       expect(mocks.deleteFirewall).not.toHaveBeenCalled();
+
+      await run(['tir', 'firewall', 'delete', '9'], mocks, {
+        typed: 'edge-fw'
+      });
+      expect(mocks.deleteFirewall).toHaveBeenCalledWith(9);
+      mocks.deleteFirewall.mockClear();
 
       const result = await json(['delete', '9', '--force'], mocks);
       expect(mocks.deleteFirewall).toHaveBeenCalledWith(9);

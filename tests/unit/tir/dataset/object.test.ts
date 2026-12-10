@@ -64,6 +64,7 @@ function client(overrides: Partial<TirDatasetClient> = {}) {
 interface RunOptions {
   confirm?: (question: string) => Promise<boolean>;
   interactive?: boolean;
+  prompt?: (question: string) => Promise<string>;
 }
 
 async function run(
@@ -87,6 +88,7 @@ async function run(
         confirm: options.confirm ?? (() => Promise.resolve(true)),
         createTirDatasetClient: () => mocks,
         isInteractive: options.interactive ?? false,
+        ...(options.prompt === undefined ? {} : { prompt: options.prompt }),
         stderr,
         stdout,
         store
@@ -581,14 +583,15 @@ describe('tir dataset empty', () => {
     const mocks = client();
     const questions: string[] = [];
     const { stdout } = await run(['tir', 'dataset', 'empty', '31'], mocks, {
-      confirm: (question) => {
+      interactive: true,
+      prompt: (question) => {
         questions.push(question);
-        return Promise.resolve(true);
-      },
-      interactive: true
+        return Promise.resolve('imagenet-sub');
+      }
     });
+    // As in the console, the dataset name is typed to confirm.
     expect(questions).toEqual([
-      'Delete every object, and every older version, in bucket imagenet-sub of dataset 31? The bucket stays. Deleted objects cannot be recovered.'
+      'Delete every object, and every older version, in bucket imagenet-sub of dataset 31? The bucket stays. Deleted objects cannot be recovered.\nType the dataset name to confirm (imagenet-sub): '
     ]);
     expect(mocks.emptyDataset).toHaveBeenCalledWith(31);
     expect(stdout).toContain('Emptying dataset 31 has started.');
@@ -608,8 +611,8 @@ describe('tir dataset empty', () => {
   it('cancels when the answer is no', async () => {
     const mocks = client();
     const { stdout } = await run(['tir', 'dataset', 'empty', '31'], mocks, {
-      confirm: () => Promise.resolve(false),
-      interactive: true
+      interactive: true,
+      prompt: () => Promise.resolve('imagenet')
     });
     expect(stdout).toBe('Empty cancelled.\n');
     expect(mocks.emptyDataset).not.toHaveBeenCalled();

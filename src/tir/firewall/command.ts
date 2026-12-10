@@ -65,6 +65,7 @@ function addAdminSource(command: Command, help: string): Command {
 export function buildTirFirewallCommand(runtime: CliRuntime): Command {
   const service = new TirFirewallService({
     confirm: (message) => runtime.confirm(message),
+    prompt: (message) => runtime.prompt(message),
     createTirFirewallClient: (credentials) =>
       runtime.createTirFirewallClient(credentials),
     createTirPlanClient: (credentials) =>
@@ -279,7 +280,10 @@ export function buildTirFirewallCommand(runtime: CliRuntime): Command {
           'Delete a firewall and its FortiGate configuration; VMs in the VPC reach the internet directly again. It is billed until the delete finishes; the reserved IP is kept. Always asks.'
         )
         .argument(ID, ID_HELP)
-        .option('--force', 'Skip the confirmation.'),
+        .option(
+          '--force',
+          'Skip typing the firewall name to confirm. Needed with --json or without a terminal.'
+        ),
       FIREWALL_DELETE_WAIT_TIMEOUT,
       'Wait until the firewall is gone.'
     )

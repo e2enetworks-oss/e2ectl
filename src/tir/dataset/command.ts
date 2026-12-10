@@ -35,6 +35,7 @@ export function buildTirDatasetCommand(runtime: CliRuntime): Command {
     progress: (line) => {
       runtime.stderr.write(line);
     },
+    prompt: (message) => runtime.prompt(message),
     store: runtime.store,
     // Transfer progress redraws one line, so only on a terminal.
     get transferProgress() {
@@ -162,7 +163,10 @@ export function buildTirDatasetCommand(runtime: CliRuntime): Command {
       .description(
         'Delete a dataset that nothing mounts. An eos dataset deletes its bucket and every object in it.'
       )
-      .option('--force', 'Skip the confirmation prompt.')
+      .option(
+        '--force',
+        'Skip typing the dataset name to confirm. Needed with --json or without a terminal.'
+      )
   ).action(
     async (
       datasetId: string,
@@ -179,7 +183,10 @@ export function buildTirDatasetCommand(runtime: CliRuntime): Command {
       .description(
         'Empty an object storage dataset: delete every object and every older version. The bucket stays. Refused while something mounts it.'
       )
-      .option('--force', 'Skip the confirmation prompt.')
+      .option(
+        '--force',
+        'Skip typing the dataset name to confirm. Needed with --json or without a terminal.'
+      )
   ).action(
     async (
       datasetId: string,

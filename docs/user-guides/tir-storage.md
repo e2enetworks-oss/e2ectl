@@ -86,7 +86,8 @@ instead of reporting success.
 `dataset empty` deletes every object and every older version in the bucket; the bucket stays. It
 is refused while a container, VM, endpoint or training cluster uses the dataset, and only an `ok`
 dataset can be emptied. Emptying runs in the background, so a large bucket takes a while; `object
-list` shows what is left. `empty` and `object delete` ask first; pass `--force` in scripts.
+list` shows what is left. `empty` asks you to type the dataset name, as the console does; any other
+answer cancels. `object delete` asks first. Pass `--force` in scripts and with `--json`.
 
 On a terminal, uploads and downloads show progress on stderr. The commands never print the
 temporary links they use.
@@ -134,7 +135,8 @@ e2ectl tir sfs delete <sfs-id>
 e2ectl tir pfs delete <pfs-id>
 ```
 
-Each delete asks first; pass `--force` in scripts. Deleting an object storage dataset deletes its
+Each delete asks first; `dataset delete` asks you to type the dataset name, and any other answer
+cancels. Pass `--force` in scripts and with `--json`. Deleting an object storage dataset deletes its
 bucket and every object in it. Deleting a disk, SFS or PFS deletes its data. Storage that is still
 mounted cannot be deleted: the error names what mounts it. Right after a container that mounted it
 is deleted, the first delete can fail; retry after a few seconds. Names of deleted datasets cannot be

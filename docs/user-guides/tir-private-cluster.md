@@ -100,7 +100,8 @@ e2ectl tir private-cluster delete 31 --force
 - Delete every container, VM, endpoint, vector database and training cluster on it first;
   otherwise `delete` names them and stops.
 - The nodes go back to E2E and billing stops. A committed charge already paid is not refunded.
-- `delete` asks first; add `--force` in scripts and with `--json`.
+- `delete` asks you to type the private cluster's name, as the console does; any other answer
+  cancels. Add `--force` in scripts and with `--json`.
 
 ## JSON
 

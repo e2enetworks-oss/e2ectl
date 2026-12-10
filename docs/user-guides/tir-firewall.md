@@ -132,7 +132,8 @@ e2ectl tir firewall delete <firewall-id> --wait
 ```
 
 - Deletes the firewall and its FortiGate configuration; VMs in the VPC reach the internet directly
-  again. It always asks; `--force` skips the question.
+  again. It asks you to type the firewall name, as the console does; any other answer cancels.
+  `--force` skips the question and is needed with `--json` or without a terminal.
 - VMs that route through it must be running (or deleted) first; the error names them.
 - It is billed until the delete finishes. Its reserved IP is kept, and billed, until you delete it
   with `e2ectl tir reserved-ip delete <reservedIpId>`.
