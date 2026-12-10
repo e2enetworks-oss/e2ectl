@@ -153,7 +153,7 @@ describe('tir autoscale-group errors and mapping', () => {
       stage: 'failed',
       steps: [
         {
-          key: 'creating_vmpool',
+          key: 'creating_pool',
           message: 'The launch failed.',
           status: 'error'
         },

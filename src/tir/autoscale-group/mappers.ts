@@ -1,5 +1,6 @@
 // API rows to the printed shapes. Never copies created_by, the actor's
-// email, namespace, the source VM's internal name or the raw audit detail.
+// email, internal placement identifiers, the source VM's internal name or
+// the raw audit detail.
 import { toTirStatus } from '../api.js';
 import type {
   TirAutoscaleGroupActivityRow,
@@ -36,8 +37,8 @@ import type {
 const BYTES_PER_MB = 1_000_000;
 
 // Generic words for the platform's own machinery, and code identifiers
-// (snake_case fields, CamelCase or acronym-led class names such as a
-// "VMPool"). A sentence carrying one is replaced whole, never edited in place.
+// (snake_case fields, or CamelCase and acronym-led class names). A sentence
+// carrying one is replaced whole, never edited in place.
 const INTERNAL_NAME =
   /\b(?:workflows?|clusters?|namespaces?|pods?|tracking rows?)\b|\b[a-z0-9]+(?:_[a-z0-9]+)+\b/i;
 const CAMEL_CASE =
@@ -65,6 +66,12 @@ const FAILURE_TEXT: Record<string, string> = {
   quota: 'An account limit stopped the launch.',
   transient: 'The launch failed for a temporary reason.'
 };
+
+// Progress-step keys are stable ids for scripts; keep them, but use the
+// product noun ("pool") in place of the backend's internal one.
+export function publicStepKey(key: string): string {
+  return key.replace(/vmpool/gi, 'pool');
+}
 
 export function failureText(kind: string | null | undefined): string {
   return FAILURE_TEXT[kind ?? ''] ?? 'The launch failed.';
@@ -264,7 +271,7 @@ function progressOf(
     steps: (raw.progress_steps ?? []).map((step) => ({
       completed_at: nul(step.completed_at),
       duration_seconds: nul(step.duration_seconds),
-      key: step.key,
+      key: publicStepKey(step.key),
       label: publicText(step.label, null),
       message: publicText(
         step.message,

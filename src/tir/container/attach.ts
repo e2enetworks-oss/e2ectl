@@ -905,15 +905,20 @@ function isRunning(raw: TirNotebookApiItem): boolean {
   return toTirStatus(raw.status) === 'ready';
 }
 
+// The customer name for each alert resource type; an unexpected type gets a
+// generic label so no internal resource key reaches the user.
+const ALERT_RESOURCE_LABELS: Record<string, string> = {
+  notebook: 'containers',
+  vm: 'VMs',
+  distributed_job_v2: 'training clusters',
+  inference_service: 'model endpoints',
+  gateway_service: 'load balancers',
+  autoscale_group: 'Auto Scaling Groups',
+  dbaas: 'databases'
+};
+
 function alertResourceLabel(resourceTypeKey: string): string {
-  switch (resourceTypeKey) {
-    case 'vm':
-      return 'VMs';
-    case 'distributed_job_v2':
-      return 'training clusters';
-    default:
-      return `${resourceTypeKey.replace(/_/g, ' ')}s`;
-  }
+  return ALERT_RESOURCE_LABELS[resourceTypeKey] ?? 'another resource type';
 }
 
 function assertSshKeyStatus(raw: TirNotebookApiItem): void {

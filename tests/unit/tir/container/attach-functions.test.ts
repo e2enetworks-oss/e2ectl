@@ -572,7 +572,8 @@ describe('alerts', () => {
 
   it.each([
     ['distributed_job_v2', 'training clusters'],
-    ['pipeline', 'pipelines']
+    ['inference_service', 'model endpoints'],
+    ['pipeline', 'another resource type']
   ])('names a %s alert as %s', async (key, label) => {
     const { context } = build({ alert: { ...ALERT, resource_type_key: key } });
 

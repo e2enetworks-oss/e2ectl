@@ -7,7 +7,7 @@ function clientWith(
 }
 
 describe('tir vector-db list and get', () => {
-  it('lists the list-serializer fields only and never the keys or owner', async () => {
+  it('lists the list fields only and never the keys or owner', async () => {
     const harness = await createHarness();
     const { stdout } = await harness.run([
       '--json',

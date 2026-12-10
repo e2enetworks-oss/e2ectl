@@ -7,9 +7,8 @@
 //   transient 412 on a wait read is covered by the shared waiter's retries.
 // - The action endpoints answer a string in data; delete answers {} plus a
 //   message. Re-read for state.
-// - The detail serializer carries both API keys (from the key store); the list
-//   does not. A key-store failure turns a detail GET, and a create reply, into
-//   a 412.
+// - The detail read carries both API keys (from the key store); the list does
+//   not. A key-store failure turns a detail GET, and a create reply, into a 412.
 // - dashboard_url is "" before an endpoint exists; endpoint_url is a bare
 //   hostname.
 // - Snapshot rows have no size and no detail route; the list is the read.
