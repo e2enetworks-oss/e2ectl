@@ -174,6 +174,8 @@ export interface TirEndpointItem {
   replicas: TirEndpointReplicas;
   // Detail only.
   security_groups?: TirEndpointSecurityGroup[];
+  // Detail only: the model name a vllm or sglang endpoint answers to.
+  served_model?: string | null;
   // Detail only.
   storage?: { disk_size_gb: number | null; type: string };
   status: string | null;

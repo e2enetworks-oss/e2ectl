@@ -1651,12 +1651,29 @@ export class TirEndpointService {
         created_at: raw.created_at ?? null,
         curl_examples: raw.curl_examples ?? [],
         env: readEnv(raw, showEnv),
+        served_model: servedModel(raw),
         storage: toStorage(raw),
         updated_at: raw.updated_at ?? null
       };
     }
     return base;
   }
+}
+
+// The name vLLM and SGLang serve the model under, as the console's sample
+// request uses it: the mount path for a repository, peft-model for an adapter,
+// else the Hugging Face id.
+function servedModel(raw: TirEndpointApiItem): string | null {
+  if (raw.framework !== 'vllm' && raw.framework !== 'sglang') {
+    return null;
+  }
+  const hfId = raw.detailed_info?.hugging_face_id;
+  if (typeof hfId !== 'string' || hfId === '') {
+    return '/mnt/models';
+  }
+  return raw.detailed_info?.model_serve_type === 'peft-model'
+    ? 'peft-model'
+    : hfId;
 }
 
 // Resolves an endpoint to the target a load balancer must send. It uses the

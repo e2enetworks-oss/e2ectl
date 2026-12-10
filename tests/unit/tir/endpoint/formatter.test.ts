@@ -27,6 +27,7 @@ const ITEM: TirEndpointItem = {
   },
   replicas: { committed: 2, desired: 1, running: 1 },
   security_groups: [{ id: 3, name: 'default' }],
+  served_model: 'Qwen/Qwen3-8B',
   status: 'ready',
   storage: { disk_size_gb: 100, type: 'disk' },
   updated_at: '2026-12-02T10:00:00Z',
@@ -57,7 +58,12 @@ describe('endpoint formatter', () => {
       'No model endpoints'
     );
     expect(render({ action: 'list', items: [ITEM] })).toContain('llama-chat');
-    expect(render({ action: 'get', item: ITEM })).toContain('Sample request');
+    expect(render({ action: 'get', item: ITEM })).toContain(
+      '"model": "Qwen/Qwen3-8B"'
+    );
+    expect(
+      render({ action: 'get', item: { ...ITEM, served_model: null } })
+    ).not.toContain('Sample request');
     expect(render({ action: 'get', item: { ...ITEM, url: null } })).toContain(
       'private'
     );

@@ -216,7 +216,30 @@ describe('endpoint service flows', () => {
     });
     const get = await service.get('5512', {});
     expect(get.item.security_groups).toEqual([{ id: 3, name: 'g' }]);
+    expect(get.item.served_model).toBe('/mnt/models');
   });
+
+  it.each([
+    [{ hugging_face_id: 'Qwen/Qwen3-8B' }, 'vllm', 'Qwen/Qwen3-8B'],
+    [
+      { hugging_face_id: 'Qwen/Qwen3-8B', model_serve_type: 'peft-model' },
+      'vllm',
+      'peft-model'
+    ],
+    [{ hugging_face_id: 'Qwen/Qwen3-8B' }, 'sglang', 'Qwen/Qwen3-8B'],
+    [{ hugging_face_id: 'Qwen/Qwen3-8B' }, 'triton', null]
+  ])(
+    'names the served model for %j on %s',
+    async (detailed_info, framework, expected) => {
+      const service = await makeService(
+        client({
+          getEndpoint: () =>
+            Promise.resolve({ ...RAW, detailed_info, framework })
+        })
+      );
+      expect((await service.get('5512', {})).item.served_model).toBe(expected);
+    }
+  );
 
   it('starts, stops and restarts with the status gates', async () => {
     const stopped = client({

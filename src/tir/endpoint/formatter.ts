@@ -166,11 +166,15 @@ function formatDetail(item: TirEndpointItem): string {
       lines.push(`  ${entry.key}=***`);
     }
   }
-  if (item.url !== null) {
+  if (
+    item.url !== null &&
+    item.served_model !== undefined &&
+    item.served_model !== null
+  ) {
     lines.push(
       '',
-      'Sample request:',
-      `  curl ${item.url}/v1/chat/completions -H 'Authorization: Bearer $E2E_AUTH_TOKEN' -H 'Content-Type: application/json' -d '{"model": "default", "messages": [{"role": "user", "content": "Hello"}]}'`
+      'Sample request (token from `e2ectl tir token create`):',
+      `  curl ${item.url}/v1/chat/completions -H "Authorization: Bearer $E2E_AUTH_TOKEN" -H 'Content-Type: application/json' -d '{"model": "${item.served_model}", "messages": [{"role": "user", "content": "Hello"}]}'`
     );
   }
   return `${lines.join('\n')}\n`;
