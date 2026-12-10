@@ -1025,6 +1025,30 @@ describe('tir firewall', () => {
         httpStatus: 409
       });
     });
+
+    it('says a lost reply may have used up the password, and how to check', async () => {
+      const mocks = firewallMocks();
+      mocks.showAdminPassword.mockRejectedValueOnce(
+        new AppError('TIR API request failed: Bad Gateway', {
+          code: 'TIR_WRITE_UNCERTAIN',
+          httpStatus: 502,
+          suggestion: 'The change may have gone through.'
+        })
+      );
+      const error: unknown = await run(
+        ['tir', 'firewall', 'credential', 'get', '9', '--force'],
+        mocks
+      ).catch((caught: unknown) => caught);
+      expect(error).toMatchObject({
+        code: 'TIR_WRITE_UNCERTAIN',
+        httpStatus: 502,
+        message:
+          'The admin password of firewall 9 may have been shown, and TIR keeps no copy.',
+        suggestion: expect.stringMatching(
+          /firewall get 9.*no longer available.*firewall rebuild 9/s
+        ) as unknown
+      });
+    });
   });
 
   it('sends each call to its route', async () => {

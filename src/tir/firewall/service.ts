@@ -452,6 +452,15 @@ export class TirFirewallService {
         }
       };
     } catch (error: unknown) {
+      // TIR deletes its copy before it answers, so a lost reply may have
+      // used up the only one.
+      if (error instanceof AppError && error.code === 'TIR_WRITE_UNCERTAIN') {
+        throw rebuildError(error, {
+          code: 'TIR_WRITE_UNCERTAIN',
+          message: `The admin password of firewall ${id} may have been shown, and TIR keeps no copy.`,
+          suggestion: `Run \`${formatTirCommand(`firewall get ${id}`)}\`: if the password is no longer available, only \`${formatTirCommand(`firewall rebuild ${id}`)}\` makes a new one, and it erases the configuration.`
+        });
+      }
       throw explainError(error, id);
     }
   }

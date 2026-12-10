@@ -74,6 +74,8 @@ e2ectl --json tir firewall credential get <firewall-id> --force
   and the admin password.
 - The password is shown **once**: TIR deletes its only copy as it answers. Save it, and add a second
   admin of your own in the FortiGate UI. A second call fails with `TIR_FIREWALL_PASSWORD_SHOWN`.
+- If the reply is lost (a timeout or a server error), the command fails with `TIR_WRITE_UNCERTAIN`:
+  the password may already be gone. `get` shows whether it can still be shown.
 - Because the password cannot be shown again, the command always asks first; `--force` skips the
   question, and without `--force` a script gets exit 2 `CONFIRMATION_REQUIRED`.
 - Lost it? Change it in the FortiGate UI if you are still signed in. Otherwise only `rebuild` makes a
