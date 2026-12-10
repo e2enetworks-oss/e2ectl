@@ -39,6 +39,8 @@ interface GlobalOptions {
 
 const ACCOUNT_ID_HELP = 'TIR account id (from tir account list).';
 const ROLE_CHOICES = Object.keys(TIR_PROJECT_ROLES);
+const ROLE_LIMIT_HELP =
+  'You can give only a role below your own project role; the API refuses the rest.';
 const POLICY_HELP =
   'Project policy by name, as shown under Project Settings > Policies in the console. Repeat for more. Needed for --role member; leads and managers get their access from the role.';
 
@@ -86,7 +88,7 @@ export function buildTirProjectCommand(runtime: CliRuntime): Command {
     command
       .command('create')
       .description(
-        'Create a project in a TIR account. It works in every location; you, the account Owner and its Admins are added to it.'
+        'Create a project in a TIR account. It works in every location; the account Owner, its Admins and Team Leads are added to it, and so are you.'
       )
       .requiredOption(
         '--name <name>',
@@ -197,7 +199,7 @@ function buildTirProjectMemberCommand(
       )
       .requiredOption('--email <email>', "The person's email address.")
       .addOption(
-        new Option('--role <role>', 'Project role.')
+        new Option('--role <role>', `Project role. ${ROLE_LIMIT_HELP}`)
           .choices(ROLE_CHOICES)
           .makeOptionMandatory()
       )
@@ -219,7 +221,10 @@ function buildTirProjectMemberCommand(
         "Change a member's project role or policies (member id from member list). A flag left out keeps the current value; --policy replaces the member's policies."
       )
       .addOption(
-        new Option('--role <role>', 'New project role.').choices(ROLE_CHOICES)
+        new Option(
+          '--role <role>',
+          `New project role. ${ROLE_LIMIT_HELP}`
+        ).choices(ROLE_CHOICES)
       )
       .option('--policy <name>', POLICY_HELP, collectValues)
   ).action(

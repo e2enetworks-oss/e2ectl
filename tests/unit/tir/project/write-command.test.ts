@@ -345,3 +345,28 @@ describe('tir project member add, update and remove', () => {
     });
   });
 });
+
+describe('tir project help', () => {
+  function help(...path: string[]): string {
+    let command = createProgram(createTestRuntime());
+    for (const name of ['tir', 'project', ...path]) {
+      command = command.commands.find((child) => child.name() === name)!;
+    }
+    return command.helpInformation().replaceAll(/\s+/g, ' ');
+  }
+
+  it('says who is added to a new project', () => {
+    expect(help('create')).toContain(
+      'the account Owner, its Admins and Team Leads are added to it, and so are you.'
+    );
+  });
+
+  it.each([['add'], ['update']])(
+    'says member %s can give only roles below your own',
+    (name) => {
+      expect(help('member', name)).toContain(
+        'You can give only a role below your own project role; the API refuses the rest.'
+      );
+    }
+  );
+});

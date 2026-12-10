@@ -153,8 +153,8 @@ e2ectl tir project delete <project-id>
 ```
 
 - These work in the account from `--account-id`, `E2E_TIR_ACCOUNT_ID` or `tir configure`.
-- `tir project create` makes a project that works in every location; you, the account Owner and its
-  Admins are added to it. A name is up to 50 letters, digits, underscores and hyphens, and no
+- `tir project create` makes a project that works in every location; the account Owner, its Admins
+  and Team Leads are added to it, and so are you. A name is up to 50 letters, digits, underscores and hyphens, and no
   other project in the account may have it. It prints the `tir configure` command that switches to
   the new project.
 - `tir project update` changes the name, the description or both; a flag left out keeps the
@@ -199,9 +199,9 @@ e2ectl tir project member remove <member-id>
   SSH keys they attached to resources stay until you remove them. In a terminal you type the
   member's email to confirm; anything else cancels. Scripts and `--json` pass `--force`.
 - Owner, Admin and Team Lead rows get their access from the account role and cannot be changed
-  here; change them under Identity & Access Management (IAM) in the console. Your own role decides
-  which roles you can give and which members you can change; the API refuses the rest with
-  `TIR_FORBIDDEN`.
+  here; change them under Identity & Access Management (IAM) in the console. You can give only a
+  role below your own project role, and change only members below you; the API refuses the rest
+  with `TIR_FORBIDDEN`.
 
 `member add --json` returns
 `{"action":"member-add","email":"ravi@example.com","invited":false,"member_id":70,"project_id":91011,"role":"Member"}`;
