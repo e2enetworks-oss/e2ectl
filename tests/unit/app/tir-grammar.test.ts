@@ -46,6 +46,7 @@ const REFERENCE_ID_FLAGS = new Set([
   '--alert-id',
   '--autoscale-group-id',
   '--certificate-id',
+  '--channel-id',
   '--committed-plan-id',
   '--container-id',
   '--control-plane-committed-plan-id',
