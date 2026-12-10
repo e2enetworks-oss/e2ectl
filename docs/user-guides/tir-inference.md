@@ -31,18 +31,29 @@ mode is not part of this release, so there is no copy-paste deploy command.
 
 ```bash
 e2ectl tir model create --name support-bot --storage-type new
-e2ectl tir model credential get 77
-e2ectl tir model object list 77
+e2ectl tir model object upload 77 --file ./config.json --folder weights/
+e2ectl tir model object list 77 --prefix weights/
 ```
 
-`credential get` prints the bucket endpoint, bucket, access key and secret key for
-`mc` or any S3 tool. It is the only command that prints those keys. Model storage is
-billed at the Object Storage rate.
+`model object upload` sends one file of up to 5 GB, under `--folder` (default: the top
+of the bucket); a file with the same name is replaced. Model storage is billed at the
+Object Storage rate. Check the files are there with `model object list` before you
+deploy with `--model-id`. E2E refuses an endpoint whose repository path has no files.
 
-The CLI does not upload files. Copy the model weights into the bucket with `mc` or
-any S3 tool, using the values from `credential get`, then check they are there with
-`model object list` before you deploy with `--model-id`. E2E refuses an endpoint
-whose repository path has no files.
+For model weights over 5 GB, or a whole folder, use `mc` or any S3 tool.
+`credential get` prints the bucket endpoint, bucket, access key and secret key for
+them. It is the only command that prints those keys.
+
+```bash
+e2ectl tir model credential get 77
+e2ectl tir model object download 77 --object-name weights/config.json --output ./config.json
+e2ectl tir model object delete 77 --object-name weights/config.json
+```
+
+`object download` never replaces a local file unless you pass `--force`. `object delete`
+asks first (pass `--force` in scripts) and checks that the name is in the bucket before
+and after, so a wrong name fails with `TIR_NOT_FOUND`. On a terminal, uploads and
+downloads show progress on stderr; the temporary links they use are never printed.
 
 For an external bucket, pass the secret from a file, never on the command line:
 
@@ -224,6 +235,11 @@ small CPU worker that bills only while a queue is non-empty.
 
 - A model repository cannot be deleted while a model endpoint uses it. Delete the
   endpoint first.
+- `TIR_FILE_TOO_LARGE`: upload files over 5 GB with `mc` or another S3 tool, using
+  `model credential get`. `TIR_FILE_EXISTS`: the local file exists; pass `--force` or
+  another `--output`. `TIR_TRANSFER_FAILED`: Object Storage refused the transfer; run
+  the command again. `TIR_OBJECT_NOT_DELETED`: the file is still listed after the
+  delete; check with `model object list`.
 - `inference not found` on a detail read means the id, project or location is wrong;
   check it with `e2ectl tir endpoint list`.
 - To call a deployed endpoint, create an API token with `e2ectl tir token create`. The
