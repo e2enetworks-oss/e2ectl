@@ -11,22 +11,25 @@ import {
   normalizeRequiredString
 } from '../../core/normalize.js';
 import { rebuildError, tirApiText } from '../api.js';
-import { toApiIntegrationType, type TirIntegrationClient } from './client.js';
 import {
-  formatTirIntegrationCommand,
+  toApiIntegrationType,
+  type TirExternalIntegrationClient
+} from './client.js';
+import {
+  formatTirExternalIntegrationCommand,
   integrationTypeLabel,
-  type TirIntegrationApiItem,
-  type TirIntegrationContextOptions,
-  type TirIntegrationCreateCommandResult,
-  type TirIntegrationCreateOptions,
-  type TirIntegrationCredentialOptions,
-  type TirIntegrationDeleteCommandResult,
-  type TirIntegrationDeleteOptions,
-  type TirIntegrationItem,
-  type TirIntegrationListCommandResult,
-  type TirIntegrationListOptions,
-  type TirIntegrationUpdateCommandResult,
-  type TirIntegrationUpdateOptions
+  type TirExternalIntegrationApiItem,
+  type TirExternalIntegrationContextOptions,
+  type TirExternalIntegrationCreateCommandResult,
+  type TirExternalIntegrationCreateOptions,
+  type TirExternalIntegrationCredentialOptions,
+  type TirExternalIntegrationDeleteCommandResult,
+  type TirExternalIntegrationDeleteOptions,
+  type TirExternalIntegrationItem,
+  type TirExternalIntegrationListCommandResult,
+  type TirExternalIntegrationListOptions,
+  type TirExternalIntegrationUpdateCommandResult,
+  type TirExternalIntegrationUpdateOptions
 } from './types.js';
 
 // The API's name rule (a full match), and the column holds 50 characters.
@@ -43,25 +46,25 @@ const TOKEN_LABELS: Record<string, string> = {
 // The console edits only these; a GitHub update fails on the API side.
 const UPDATABLE_TYPES = new Set(['hugging-face', 'weights-biases']);
 
-export interface TirIntegrationServiceDependencies {
+export interface TirExternalIntegrationServiceDependencies {
   confirm(message: string): Promise<boolean>;
-  createTirIntegrationClient(
+  createTirExternalIntegrationClient(
     credentials: ResolvedTirCredentials
-  ): TirIntegrationClient;
+  ): TirExternalIntegrationClient;
   isInteractive: boolean;
   promptSecret(message: string): Promise<string>;
   readText(path: string, flag: string): Promise<string>;
   store: CredentialResolutionStore;
 }
 
-export class TirIntegrationService {
+export class TirExternalIntegrationService {
   constructor(
-    private readonly dependencies: TirIntegrationServiceDependencies
+    private readonly dependencies: TirExternalIntegrationServiceDependencies
   ) {}
 
   async list(
-    options: TirIntegrationListOptions
-  ): Promise<TirIntegrationListCommandResult> {
+    options: TirExternalIntegrationListOptions
+  ): Promise<TirExternalIntegrationListCommandResult> {
     const client = await this.createClient(options);
     const rows = await client.listIntegrations(
       toApiIntegrationType(options.type)
@@ -69,19 +72,19 @@ export class TirIntegrationService {
 
     return {
       action: 'list',
-      items: rows.map(toTirIntegrationItem)
+      items: rows.map(toTirExternalIntegrationItem)
     };
   }
 
   async create(
-    options: TirIntegrationCreateOptions
-  ): Promise<TirIntegrationCreateCommandResult> {
+    options: TirExternalIntegrationCreateOptions
+  ): Promise<TirExternalIntegrationCreateCommandResult> {
     const name = normalizeName(options.name);
     const type = options.type;
     const { details, token } = await this.readCredentials(type, options);
     const client = await this.createClient(options);
 
-    let created: TirIntegrationApiItem;
+    let created: TirExternalIntegrationApiItem;
     try {
       created = await client.createIntegration({
         integration_details: details,
@@ -92,23 +95,23 @@ export class TirIntegrationService {
       throw explainWriteError(error, { name, token, type });
     }
 
-    return { action: 'create', items: [toTirIntegrationItem(created)] };
+    return { action: 'create', items: [toTirExternalIntegrationItem(created)] };
   }
 
   async update(
     integrationId: string,
-    options: TirIntegrationUpdateOptions
-  ): Promise<TirIntegrationUpdateCommandResult> {
+    options: TirExternalIntegrationUpdateOptions
+  ): Promise<TirExternalIntegrationUpdateCommandResult> {
     const id = normalizeIntegrationId(integrationId);
     const name =
       options.name === undefined ? undefined : normalizeName(options.name);
     const client = await this.createClient(options);
     const current = await readIntegration(client, id);
-    const type = toTirIntegrationItem(current).type;
+    const type = toTirExternalIntegrationItem(current).type;
     if (!UPDATABLE_TYPES.has(type)) {
       throw usage(
         `External integration ${id} is a ${integrationTypeLabel(type)} one, which cannot be updated.`,
-        `Only Hugging Face and Weights & Biases external integrations can be updated. Create a new one with a different --name, then delete this one with \`${formatTirIntegrationCommand(`delete ${id}`)}\`.`
+        `Only Hugging Face and Weights & Biases external integrations can be updated. Create a new one with a different --name, then delete this one with \`${formatTirExternalIntegrationCommand(`delete ${id}`)}\`.`
       );
     }
 
@@ -119,7 +122,7 @@ export class TirIntegrationService {
     );
     const newName = name ?? current.name;
 
-    let updated: TirIntegrationApiItem;
+    let updated: TirExternalIntegrationApiItem;
     try {
       updated = await client.updateIntegration(id, {
         integration_details: details,
@@ -133,17 +136,19 @@ export class TirIntegrationService {
     return {
       action: 'update',
       changed: true,
-      items: [toTirIntegrationItem(updated)]
+      items: [toTirExternalIntegrationItem(updated)]
     };
   }
 
   async delete(
     integrationId: string,
-    options: TirIntegrationDeleteOptions
-  ): Promise<TirIntegrationDeleteCommandResult> {
+    options: TirExternalIntegrationDeleteOptions
+  ): Promise<TirExternalIntegrationDeleteCommandResult> {
     const id = normalizeIntegrationId(integrationId);
     const client = await this.createClient(options);
-    const integration = toTirIntegrationItem(await readIntegration(client, id));
+    const integration = toTirExternalIntegrationItem(
+      await readIntegration(client, id)
+    );
     const confirmed = await confirmUnlessForced(
       this.dependencies,
       options.force,
@@ -177,7 +182,7 @@ export class TirIntegrationService {
   // asked for.
   private async readCredentials(
     type: string,
-    options: TirIntegrationCredentialOptions,
+    options: TirExternalIntegrationCredentialOptions,
     currentWandbProject?: string
   ): Promise<{ details: Record<string, string>; token: string }> {
     if (type !== 'weights-biases') {
@@ -265,21 +270,21 @@ export class TirIntegrationService {
   }
 
   private async createClient(
-    options: TirIntegrationContextOptions
-  ): Promise<TirIntegrationClient> {
+    options: TirExternalIntegrationContextOptions
+  ): Promise<TirExternalIntegrationClient> {
     const credentials = await resolveStoredTirCredentials(
       this.dependencies.store,
       options,
       'project'
     );
-    return this.dependencies.createTirIntegrationClient(credentials);
+    return this.dependencies.createTirExternalIntegrationClient(credentials);
   }
 }
 
 async function readIntegration(
-  client: TirIntegrationClient,
+  client: TirExternalIntegrationClient,
   id: number
-): Promise<TirIntegrationApiItem> {
+): Promise<TirExternalIntegrationApiItem> {
   try {
     return await client.getIntegration(id);
   } catch (error: unknown) {
@@ -289,7 +294,9 @@ async function readIntegration(
 
 // Only the three fields the caller needs. created_by and
 // integration_details never reach output.
-function toTirIntegrationItem(row: TirIntegrationApiItem): TirIntegrationItem {
+function toTirExternalIntegrationItem(
+  row: TirExternalIntegrationApiItem
+): TirExternalIntegrationItem {
   return {
     id: row.id,
     name: row.name,
@@ -298,7 +305,9 @@ function toTirIntegrationItem(row: TirIntegrationApiItem): TirIntegrationItem {
 }
 
 // The project name is kept in integration_details; the username and key are not.
-function currentWandbProject(row: TirIntegrationApiItem): string | undefined {
+function currentWandbProject(
+  row: TirExternalIntegrationApiItem
+): string | undefined {
   const details = row.integration_details;
   if (typeof details !== 'object' || details === null) {
     return undefined;
@@ -346,7 +355,7 @@ function explainNotFound(error: unknown, id: number): unknown {
     cause: error,
     code: 'TIR_NOT_FOUND',
     exitCode: EXIT_CODES.general,
-    suggestion: `Run \`${formatTirIntegrationCommand('list --type <type>')}\` to see the external integrations in this project.`
+    suggestion: `Run \`${formatTirExternalIntegrationCommand('list --type <type>')}\` to see the external integrations in this project.`
   });
 }
 
@@ -390,7 +399,7 @@ function explainWriteError(
       `An external integration named "${input.name}" already exists in this project.`,
       {
         cause: safe,
-        code: 'TIR_INTEGRATION_NAME_TAKEN',
+        code: 'TIR_EXTERNAL_INTEGRATION_NAME_TAKEN',
         exitCode: EXIT_CODES.general,
         suggestion:
           'Choose another --name. A deleted external integration keeps its name, so it cannot be reused.'
@@ -401,7 +410,7 @@ function explainWriteError(
   if (rejected !== undefined && TOKEN_REJECTED_PATTERN.test(text)) {
     return new CliError(rejected.message, {
       cause: safe,
-      code: 'TIR_INTEGRATION_TOKEN_REJECTED',
+      code: 'TIR_EXTERNAL_INTEGRATION_TOKEN_REJECTED',
       exitCode: EXIT_CODES.general,
       suggestion: rejected.suggestion
     });

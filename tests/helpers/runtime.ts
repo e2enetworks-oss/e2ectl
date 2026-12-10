@@ -61,7 +61,9 @@ export function createTestRuntime(
     createTirDatabaseClient: unexpectedClient('TirDatabase'),
     createTirModelLibraryClient: unexpectedClient('TirModelLibrary'),
     createTirModelClient: unexpectedClient('TirModel'),
-    createTirIntegrationClient: unexpectedClient('TirIntegration'),
+    createTirExternalIntegrationClient: unexpectedClient(
+      'TirExternalIntegration'
+    ),
     createTirEndpointClient: unexpectedClient('TirEndpoint'),
     createTirAutoscaleGroupClient: unexpectedClient('TirAutoscaleGroup'),
     createTirVmSnapshotClient: unexpectedClient('TirVmSnapshot'),

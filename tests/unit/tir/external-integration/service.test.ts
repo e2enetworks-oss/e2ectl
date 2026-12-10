@@ -1,11 +1,11 @@
 /* eslint-disable @typescript-eslint/unbound-method */
 import { ConfigStore } from '../../../../src/config/store.js';
 import { AppError, CliError } from '../../../../src/core/errors.js';
-import type { TirIntegrationClient } from '../../../../src/tir/integration/index.js';
+import type { TirExternalIntegrationClient } from '../../../../src/tir/external-integration/index.js';
 import {
-  TirIntegrationService,
-  type TirIntegrationServiceDependencies
-} from '../../../../src/tir/integration/service.js';
+  TirExternalIntegrationService,
+  type TirExternalIntegrationServiceDependencies
+} from '../../../../src/tir/external-integration/service.js';
 import { createTestConfigPath } from '../../../helpers/runtime.js';
 
 const TOKEN = 'hf_FAKEtoken0123456789';
@@ -26,8 +26,8 @@ const WANDB_ROW = {
 };
 
 function fakeClient(
-  overrides: Partial<TirIntegrationClient> = {}
-): TirIntegrationClient {
+  overrides: Partial<TirExternalIntegrationClient> = {}
+): TirExternalIntegrationClient {
   return {
     createIntegration: vi.fn((body: Record<string, unknown>) =>
       Promise.resolve({
@@ -52,9 +52,9 @@ function fakeClient(
 }
 
 async function service(
-  client: TirIntegrationClient,
-  overrides: Partial<TirIntegrationServiceDependencies> = {}
-): Promise<TirIntegrationService> {
+  client: TirExternalIntegrationClient,
+  overrides: Partial<TirExternalIntegrationServiceDependencies> = {}
+): Promise<TirExternalIntegrationService> {
   const store = new ConfigStore({
     configPath: createTestConfigPath('tir-integration-service')
   });
@@ -63,9 +63,9 @@ async function service(
     auth_token: 'token',
     tir: { account_id: '1', location: 'Delhi', project_id: '2' }
   });
-  return new TirIntegrationService({
+  return new TirExternalIntegrationService({
     confirm: vi.fn(() => Promise.resolve(true)),
-    createTirIntegrationClient: () => client,
+    createTirExternalIntegrationClient: () => client,
     isInteractive: false,
     promptSecret: vi.fn(() => Promise.resolve('')),
     readText: vi.fn(() => Promise.resolve(`${TOKEN}\n`)),
@@ -82,7 +82,7 @@ function apiError(status: number, errors: unknown, message = 'Bad Request') {
   });
 }
 
-describe('TirIntegrationService.create', () => {
+describe('TirExternalIntegrationService.create', () => {
   it('sends the Hugging Face token from the file in the console body', async () => {
     const client = fakeClient();
     const result = await (
@@ -233,7 +233,7 @@ describe('TirIntegrationService.create', () => {
         type: 'hugging-face'
       })
     ).rejects.toMatchObject({
-      code: 'TIR_INTEGRATION_NAME_TAKEN',
+      code: 'TIR_EXTERNAL_INTEGRATION_NAME_TAKEN',
       message:
         'An external integration named "hf-gated" already exists in this project.'
     });
@@ -273,7 +273,9 @@ describe('TirIntegrationService.create', () => {
           : {})
       })
       .catch((caught: unknown) => caught);
-    expect(error).toMatchObject({ code: 'TIR_INTEGRATION_TOKEN_REJECTED' });
+    expect(error).toMatchObject({
+      code: 'TIR_EXTERNAL_INTEGRATION_TOKEN_REJECTED'
+    });
     expect((error as Error).message).toContain(message);
   });
 
@@ -318,7 +320,7 @@ describe('TirIntegrationService.create', () => {
   });
 });
 
-describe('TirIntegrationService.update', () => {
+describe('TirExternalIntegrationService.update', () => {
   it('keeps the name and sends the new Hugging Face token', async () => {
     const client = fakeClient();
     const result = await (
@@ -423,11 +425,11 @@ describe('TirIntegrationService.update', () => {
         name: 'other',
         tokenFile: './f'
       })
-    ).rejects.toMatchObject({ code: 'TIR_INTEGRATION_NAME_TAKEN' });
+    ).rejects.toMatchObject({ code: 'TIR_EXTERNAL_INTEGRATION_NAME_TAKEN' });
   });
 });
 
-describe('TirIntegrationService.delete', () => {
+describe('TirExternalIntegrationService.delete', () => {
   it('asks with the name and type, then deletes', async () => {
     const client = fakeClient();
     const confirm = vi.fn(() => Promise.resolve(true));
@@ -486,7 +488,7 @@ describe('TirIntegrationService.delete', () => {
   });
 });
 
-describe('TirIntegrationService.list', () => {
+describe('TirExternalIntegrationService.list', () => {
   it('asks for the API spelling of the type', async () => {
     const client = fakeClient({
       listIntegrations: vi.fn(() => Promise.resolve([WANDB_ROW]))

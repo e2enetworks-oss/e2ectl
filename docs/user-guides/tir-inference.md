@@ -10,7 +10,7 @@ Run `e2ectl tir configure` first, or pass `--account-id`, `--project-id` and
 
 - Browse the public model catalogue with `tir model-library`.
 - Import your own model repository with `tir model`.
-- Connect your Hugging Face, GitHub or Weights & Biases account as an External Integration with `tir integration`.
+- Connect your Hugging Face, GitHub or Weights & Biases account as an External Integration with `tir external-integration`.
 - Deploy and manage model endpoints with `tir endpoint`.
 
 ## Browse the catalogue
@@ -59,11 +59,11 @@ external integration, and for a gated model such as `meta-llama/Llama-3.1-8B-Ins
 token must have access to that model.
 
 ```bash
-e2ectl tir integration create --type hugging-face --name hf-gated --token-file ./hf-token
-e2ectl tir integration create --type github --name ci-repos --token-file ./github-token
-e2ectl tir integration create --type weights-biases --name wandb-runs \
+e2ectl tir external-integration create --type hugging-face --name hf-gated --token-file ./hf-token
+e2ectl tir external-integration create --type github --name ci-repos --token-file ./github-token
+e2ectl tir external-integration create --type weights-biases --name wandb-runs \
   --wandb-username acme --wandb-project llm-finetune --token-file ./wandb-key
-e2ectl tir integration list --type hugging-face
+e2ectl tir external-integration list --type hugging-face
 ```
 
 The token is never a flag value. Pass `--token-file` with a file that holds it, or
@@ -77,9 +77,9 @@ username. Names use lowercase letters, digits and dashes, start with a letter,
 and must be unique in the project, including deleted external integrations.
 
 ```bash
-e2ectl tir integration update 812 --token-file ./hf-token
-e2ectl tir integration update 813 --name wandb-runs-2 --wandb-username acme --token-file ./wandb-key
-e2ectl tir integration delete 812
+e2ectl tir external-integration update 812 --token-file ./hf-token
+e2ectl tir external-integration update 813 --name wandb-runs-2 --wandb-username acme --token-file ./wandb-key
+e2ectl tir external-integration delete 812
 ```
 
 `update` renames an external integration or replaces its token; the token is always
@@ -94,7 +94,7 @@ or job still uses the external integration, so check before you delete it.
 ```bash
 e2ectl tir endpoint framework list
 e2ectl tir endpoint plan list --framework vllm
-e2ectl tir integration list --type hugging-face
+e2ectl tir external-integration list --type hugging-face
 e2ectl tir endpoint create --name qwen-chat --framework vllm \
   --framework-version-id <framework-version-id> --hugging-face-id Qwen/Qwen3-8B \
   --hf-integration-id <integration-id> \
@@ -108,9 +108,9 @@ plan that shows `Available: yes`.
 
 An hourly create states its rate and does not ask. A Hugging Face model needs
 `--hf-integration-id`: create the external integration first with
-`e2ectl tir integration create --type hugging-face --name <name> --token-file <path>`
+`e2ectl tir external-integration create --type hugging-face --name <name> --token-file <path>`
 (see [External Integrations](#external-integrations)),
-then pass its id, which `tir integration list --type hugging-face` also shows. E2E
+then pass its id, which `tir external-integration list --type hugging-face` also shows. E2E
 downloads the model with that external integration's token, and for a gated model, such as
 `meta-llama/Llama-3.1-8B-Instruct`, the token must have access to it.
 

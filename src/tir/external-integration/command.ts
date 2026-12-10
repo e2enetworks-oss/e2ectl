@@ -3,17 +3,17 @@ import { Command, Option } from 'commander';
 import { addTirContextOptions } from '../../app/context-options.js';
 import type { CliRuntime } from '../../app/runtime.js';
 import { readTextInput } from '../../core/text-input.js';
-import { renderTirIntegrationResult } from './formatter.js';
-import { TirIntegrationService } from './service.js';
+import { renderTirExternalIntegrationResult } from './formatter.js';
+import { TirExternalIntegrationService } from './service.js';
 import {
-  formatTirIntegrationCommand,
-  TIR_INTEGRATION_COMMAND,
-  TIR_INTEGRATION_TYPES,
-  type TirIntegrationCommandResult,
-  type TirIntegrationCreateOptions,
-  type TirIntegrationDeleteOptions,
-  type TirIntegrationListOptions,
-  type TirIntegrationUpdateOptions
+  formatTirExternalIntegrationCommand,
+  TIR_EXTERNAL_INTEGRATION_COMMAND,
+  TIR_EXTERNAL_INTEGRATION_TYPES,
+  type TirExternalIntegrationCommandResult,
+  type TirExternalIntegrationCreateOptions,
+  type TirExternalIntegrationDeleteOptions,
+  type TirExternalIntegrationListOptions,
+  type TirExternalIntegrationUpdateOptions
 } from './types.js';
 
 interface GlobalOptions {
@@ -23,15 +23,17 @@ interface GlobalOptions {
 const TOKEN_FILE_HELP =
   'File holding the Hugging Face token, GitHub access token or W&B key, or - to read stdin. Leave it out on a terminal to be asked with hidden input. Never pass the token itself on the command line.';
 
-const CREATE_HELP = `\nE2E checks the token with Hugging Face, GitHub or W&B before saving it. The token is never printed.\n\nExamples:\n  ${formatTirIntegrationCommand('create --type hugging-face --name hf-gated --token-file ./hf-token')}\n  ${formatTirIntegrationCommand('create --type github --name ci-repos --token-file -')}\n  ${formatTirIntegrationCommand('create --type weights-biases --name wandb-runs --wandb-username acme --wandb-project llm-finetune --token-file ./wandb-key')}\n`;
+const CREATE_HELP = `\nE2E checks the token with Hugging Face, GitHub or W&B before saving it. The token is never printed.\n\nExamples:\n  ${formatTirExternalIntegrationCommand('create --type hugging-face --name hf-gated --token-file ./hf-token')}\n  ${formatTirExternalIntegrationCommand('create --type github --name ci-repos --token-file -')}\n  ${formatTirExternalIntegrationCommand('create --type weights-biases --name wandb-runs --wandb-username acme --wandb-project llm-finetune --token-file ./wandb-key')}\n`;
 
-const UPDATE_HELP = `\nThe token is always asked for again, because E2E checks it on every update. A GitHub external integration cannot be updated; create a new one instead.\n\nExample:\n  ${formatTirIntegrationCommand('update 812 --name hf-gated-2 --token-file ./hf-token')}\n`;
+const UPDATE_HELP = `\nThe token is always asked for again, because E2E checks it on every update. A GitHub external integration cannot be updated; create a new one instead.\n\nExample:\n  ${formatTirExternalIntegrationCommand('update 812 --name hf-gated-2 --token-file ./hf-token')}\n`;
 
-export function buildTirIntegrationCommand(runtime: CliRuntime): Command {
-  const service = new TirIntegrationService({
+export function buildTirExternalIntegrationCommand(
+  runtime: CliRuntime
+): Command {
+  const service = new TirExternalIntegrationService({
     confirm: (message) => runtime.confirm(message),
-    createTirIntegrationClient: (credentials) =>
-      runtime.createTirIntegrationClient(credentials),
+    createTirExternalIntegrationClient: (credentials) =>
+      runtime.createTirExternalIntegrationClient(credentials),
     get isInteractive() {
       return runtime.isInteractive;
     },
@@ -39,15 +41,15 @@ export function buildTirIntegrationCommand(runtime: CliRuntime): Command {
     readText: readTextInput,
     store: runtime.store
   });
-  const command = new Command(TIR_INTEGRATION_COMMAND).description(
+  const command = new Command(TIR_EXTERNAL_INTEGRATION_COMMAND).description(
     'Manage the External Integrations of this project: Hugging Face, GitHub and Weights & Biases.'
   );
   const write = (
-    result: TirIntegrationCommandResult,
+    result: TirExternalIntegrationCommandResult,
     commandInstance: Command
   ) => {
     runtime.stdout.write(
-      renderTirIntegrationResult(
+      renderTirExternalIntegrationResult(
         result,
         commandInstance.optsWithGlobals<GlobalOptions>().json ?? false
       )
@@ -56,7 +58,7 @@ export function buildTirIntegrationCommand(runtime: CliRuntime): Command {
 
   command.helpCommand(
     'help [command]',
-    `Show help for a tir ${TIR_INTEGRATION_COMMAND} command`
+    `Show help for a tir ${TIR_EXTERNAL_INTEGRATION_COMMAND} command`
   );
 
   addTirContextOptions(
@@ -67,11 +69,14 @@ export function buildTirIntegrationCommand(runtime: CliRuntime): Command {
       )
       .addOption(
         new Option('--type <type>', 'Integration type.')
-          .choices([...TIR_INTEGRATION_TYPES])
+          .choices([...TIR_EXTERNAL_INTEGRATION_TYPES])
           .default('hugging-face')
       )
   ).action(
-    async (options: TirIntegrationListOptions, commandInstance: Command) => {
+    async (
+      options: TirExternalIntegrationListOptions,
+      commandInstance: Command
+    ) => {
       write(await service.list(options), commandInstance);
     }
   );
@@ -84,7 +89,7 @@ export function buildTirIntegrationCommand(runtime: CliRuntime): Command {
       )
       .addOption(
         new Option('--type <type>', 'Integration type.')
-          .choices([...TIR_INTEGRATION_TYPES])
+          .choices([...TIR_EXTERNAL_INTEGRATION_TYPES])
           .makeOptionMandatory()
       )
       .requiredOption(
@@ -102,7 +107,10 @@ export function buildTirIntegrationCommand(runtime: CliRuntime): Command {
       )
       .addHelpText('after', CREATE_HELP)
   ).action(
-    async (options: TirIntegrationCreateOptions, commandInstance: Command) => {
+    async (
+      options: TirExternalIntegrationCreateOptions,
+      commandInstance: Command
+    ) => {
       write(await service.create(options), commandInstance);
     }
   );
@@ -127,7 +135,7 @@ export function buildTirIntegrationCommand(runtime: CliRuntime): Command {
   ).action(
     async (
       integrationId: string,
-      options: TirIntegrationUpdateOptions,
+      options: TirExternalIntegrationUpdateOptions,
       commandInstance: Command
     ) => {
       write(await service.update(integrationId, options), commandInstance);
@@ -144,7 +152,7 @@ export function buildTirIntegrationCommand(runtime: CliRuntime): Command {
   ).action(
     async (
       integrationId: string,
-      options: TirIntegrationDeleteOptions,
+      options: TirExternalIntegrationDeleteOptions,
       commandInstance: Command
     ) => {
       write(await service.delete(integrationId, options), commandInstance);

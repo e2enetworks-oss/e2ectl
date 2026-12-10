@@ -120,9 +120,9 @@ import {
 } from '../tir/model-library/index.js';
 import { TirModelApiClient, type TirModelClient } from '../tir/model/index.js';
 import {
-  TirIntegrationApiClient,
-  type TirIntegrationClient
-} from '../tir/integration/index.js';
+  TirExternalIntegrationApiClient,
+  type TirExternalIntegrationClient
+} from '../tir/external-integration/index.js';
 import {
   TirEndpointApiClient,
   type TirEndpointClient
@@ -213,9 +213,9 @@ export interface CliRuntime {
     credentials: ResolvedTirCredentials
   ): TirModelLibraryClient;
   createTirModelClient(credentials: ResolvedTirCredentials): TirModelClient;
-  createTirIntegrationClient(
+  createTirExternalIntegrationClient(
     credentials: ResolvedTirCredentials
-  ): TirIntegrationClient;
+  ): TirExternalIntegrationClient;
   createTirEndpointClient(
     credentials: ResolvedTirCredentials
   ): TirEndpointClient;
@@ -384,8 +384,8 @@ export function createRuntime(): CliRuntime {
       new TirModelApiClient(
         createTirTransport(credentials, tirApiClientOptions)
       ),
-    createTirIntegrationClient: (credentials) =>
-      new TirIntegrationApiClient(
+    createTirExternalIntegrationClient: (credentials) =>
+      new TirExternalIntegrationApiClient(
         createTirTransport(credentials, tirApiClientOptions)
       ),
     createTirEndpointClient: (credentials) =>

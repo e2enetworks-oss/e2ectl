@@ -2,7 +2,7 @@
 import { createProgram } from '../../../../src/app/program.js';
 import type { CliRuntime } from '../../../../src/app/runtime.js';
 import { ConfigStore } from '../../../../src/config/store.js';
-import type { TirIntegrationClient } from '../../../../src/tir/integration/index.js';
+import type { TirExternalIntegrationClient } from '../../../../src/tir/external-integration/index.js';
 import {
   createTestConfigPath,
   createTestRuntime,
@@ -10,8 +10,8 @@ import {
 } from '../../../helpers/runtime.js';
 
 function client(
-  overrides: Partial<TirIntegrationClient> = {}
-): TirIntegrationClient {
+  overrides: Partial<TirExternalIntegrationClient> = {}
+): TirExternalIntegrationClient {
   return {
     createIntegration: vi.fn(() =>
       Promise.resolve({
@@ -41,7 +41,7 @@ function client(
 }
 
 async function run(
-  fake: TirIntegrationClient,
+  fake: TirExternalIntegrationClient,
   args: string[],
   overrides: Partial<CliRuntime> = {}
 ): Promise<string> {
@@ -56,7 +56,7 @@ async function run(
   const stdout = new MemoryWriter();
   const program = createProgram(
     createTestRuntime({
-      createTirIntegrationClient: () => fake,
+      createTirExternalIntegrationClient: () => fake,
       stdout,
       store,
       ...overrides
@@ -67,7 +67,7 @@ async function run(
   return stdout.buffer;
 }
 
-describe('tir integration list', () => {
+describe('tir external-integration list', () => {
   it('lists id, name and type and never the dropped fields', async () => {
     const fake = client({
       listIntegrations: () =>
@@ -82,7 +82,12 @@ describe('tir integration list', () => {
         ])
     });
 
-    const output = await run(fake, ['--json', 'tir', 'integration', 'list']);
+    const output = await run(fake, [
+      '--json',
+      'tir',
+      'external-integration',
+      'list'
+    ]);
     expect(JSON.parse(output)).toEqual({
       action: 'list',
       items: [{ id: 7, name: 'gated-models', type: 'hugging-face' }]
@@ -98,21 +103,27 @@ describe('tir integration list', () => {
           { id: 7, integration_type: 'hugging_face', name: 'gated-models' }
         ])
     });
-    const table = await run(fake, ['tir', 'integration', 'list']);
+    const table = await run(fake, ['tir', 'external-integration', 'list']);
     expect(table).toContain('gated-models');
     expect(table).toContain('Hugging Face');
   });
 
   it('asks the API for hugging_face by default and for another type', async () => {
     const fake = client();
-    await run(fake, ['tir', 'integration', 'list']);
-    await run(fake, ['tir', 'integration', 'list', '--type', 'github']);
+    await run(fake, ['tir', 'external-integration', 'list']);
+    await run(fake, [
+      'tir',
+      'external-integration',
+      'list',
+      '--type',
+      'github'
+    ]);
     expect(fake.listIntegrations).toHaveBeenNthCalledWith(1, 'hugging_face');
     expect(fake.listIntegrations).toHaveBeenNthCalledWith(2, 'github');
   });
 });
 
-describe('tir integration create', () => {
+describe('tir external-integration create', () => {
   it('reads the token from the hidden prompt and never prints it', async () => {
     const fake = client();
     const promptSecret = vi.fn(() => Promise.resolve('hf_FAKEtoken'));
@@ -120,7 +131,7 @@ describe('tir integration create', () => {
       fake,
       [
         'tir',
-        'integration',
+        'external-integration',
         'create',
         '--type',
         'hugging-face',
@@ -145,7 +156,7 @@ describe('tir integration create', () => {
       run(fake, [
         '--json',
         'tir',
-        'integration',
+        'external-integration',
         'create',
         '--type',
         'github',
@@ -157,14 +168,22 @@ describe('tir integration create', () => {
   });
 });
 
-describe('tir integration update and delete', () => {
+describe('tir external-integration update and delete', () => {
   it('updates with a prompted token on a terminal only', async () => {
     const fake = client();
     // --json means nothing is asked, so the token must come from a file.
     await expect(
       run(
         fake,
-        ['--json', 'tir', 'integration', 'update', '812', '--name', 'x'],
+        [
+          '--json',
+          'tir',
+          'external-integration',
+          'update',
+          '812',
+          '--name',
+          'x'
+        ],
         { isInteractive: true }
       )
     ).rejects.toMatchObject({ code: 'USAGE' });
@@ -172,7 +191,7 @@ describe('tir integration update and delete', () => {
 
     const output = await run(
       fake,
-      ['tir', 'integration', 'update', '812', '--name', 'hf-gated-2'],
+      ['tir', 'external-integration', 'update', '812', '--name', 'hf-gated-2'],
       {
         isInteractive: true,
         promptSecret: vi.fn(() => Promise.resolve('hf_NEW'))
@@ -192,7 +211,7 @@ describe('tir integration update and delete', () => {
     const output = await run(fake, [
       '--json',
       'tir',
-      'integration',
+      'external-integration',
       'delete',
       '812',
       '--force'
@@ -208,19 +227,27 @@ describe('tir integration update and delete', () => {
   it('refuses delete under --no-input without --force', async () => {
     const fake = client();
     await expect(
-      run(fake, ['--no-input', 'tir', 'integration', 'delete', '812'], {
-        isInteractive: true
-      })
+      run(
+        fake,
+        ['--no-input', 'tir', 'external-integration', 'delete', '812'],
+        {
+          isInteractive: true
+        }
+      )
     ).rejects.toMatchObject({ code: 'CONFIRMATION_REQUIRED' });
     expect(fake.deleteIntegration).not.toHaveBeenCalled();
   });
 
   it('cancels when the answer is no', async () => {
     const fake = client();
-    const output = await run(fake, ['tir', 'integration', 'delete', '812'], {
-      confirm: vi.fn(() => Promise.resolve(false)),
-      isInteractive: true
-    });
+    const output = await run(
+      fake,
+      ['tir', 'external-integration', 'delete', '812'],
+      {
+        confirm: vi.fn(() => Promise.resolve(false)),
+        isInteractive: true
+      }
+    );
     expect(output).toBe('Deletion cancelled.\n');
     expect(fake.deleteIntegration).not.toHaveBeenCalled();
   });

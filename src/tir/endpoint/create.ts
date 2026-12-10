@@ -8,7 +8,7 @@ import {
 } from '../../core/normalize.js';
 import { readTextInput } from '../../core/text-input.js';
 import { formatTirCommand } from '../api.js';
-import { formatTirIntegrationCommand } from '../integration/index.js';
+import { formatTirExternalIntegrationCommand } from '../external-integration/index.js';
 import { listTirPlans, type TirPlanItem } from '../plan/index.js';
 import {
   assertCreatableFramework,
@@ -294,7 +294,7 @@ function readLlmSource(input: {
     ) {
       throw usage(
         'PEFT needs --model-id, the base --hugging-face-id and --hf-integration-id.',
-        `Pass all three; find the external integration id with \`${formatTirIntegrationCommand('list --type hugging-face')}\`.`
+        `Pass all three; find the external integration id with \`${formatTirExternalIntegrationCommand('list --type hugging-face')}\`.`
       );
     }
     return {
@@ -324,7 +324,7 @@ function readLlmSource(input: {
   if (input.huggingFaceId !== undefined && input.integrationId === undefined) {
     throw usage(
       'A Hugging Face model needs --hf-integration-id: E2E downloads the model with that external integration.',
-      `Find the id with \`${formatTirIntegrationCommand('list --type hugging-face')}\`; if there is none, create one with \`${formatTirIntegrationCommand('create --type hugging-face --name <name> --token-file <path>')}\`.`
+      `Find the id with \`${formatTirExternalIntegrationCommand('list --type hugging-face')}\`; if there is none, create one with \`${formatTirExternalIntegrationCommand('create --type hugging-face --name <name> --token-file <path>')}\`.`
     );
   }
   return {

@@ -1,8 +1,8 @@
-import { renderTirIntegrationResult } from '../../../../src/tir/integration/formatter.js';
+import { renderTirExternalIntegrationResult } from '../../../../src/tir/external-integration/formatter.js';
 
 describe('integration formatter', () => {
   it('names each type as the console does', () => {
-    const text = renderTirIntegrationResult(
+    const text = renderTirExternalIntegrationResult(
       {
         action: 'list',
         items: [
@@ -22,12 +22,14 @@ describe('integration formatter', () => {
 
   it('points an empty list at create', () => {
     expect(
-      renderTirIntegrationResult({ action: 'list', items: [] }, false)
-    ).toContain('e2ectl tir integration create --type <type> --name <name>');
+      renderTirExternalIntegrationResult({ action: 'list', items: [] }, false)
+    ).toContain(
+      'e2ectl tir external-integration create --type <type> --name <name>'
+    );
   });
 
   it('shows the next deploy step after a Hugging Face create only', () => {
-    const hf = renderTirIntegrationResult(
+    const hf = renderTirExternalIntegrationResult(
       {
         action: 'create',
         items: [{ id: 812, name: 'hf-gated', type: 'hugging-face' }]
@@ -38,7 +40,7 @@ describe('integration formatter', () => {
       'Created Hugging Face external integration 812 (hf-gated).\nTo deploy a Hugging Face model with it, pass --hf-integration-id 812 to `e2ectl tir endpoint create`.\n'
     );
     expect(
-      renderTirIntegrationResult(
+      renderTirExternalIntegrationResult(
         {
           action: 'update',
           changed: true,
@@ -56,17 +58,17 @@ describe('integration formatter', () => {
       waited: false as const
     };
     expect(
-      renderTirIntegrationResult({ ...base, cancelled: false }, false)
+      renderTirExternalIntegrationResult({ ...base, cancelled: false }, false)
     ).toBe('Deleted external integration 812.\n');
     expect(
-      renderTirIntegrationResult({ ...base, cancelled: true }, false)
+      renderTirExternalIntegrationResult({ ...base, cancelled: true }, false)
     ).toBe('Deletion cancelled.\n');
   });
 
   it('prints the result as stable JSON', () => {
     expect(
       JSON.parse(
-        renderTirIntegrationResult(
+        renderTirExternalIntegrationResult(
           {
             action: 'delete',
             cancelled: false,

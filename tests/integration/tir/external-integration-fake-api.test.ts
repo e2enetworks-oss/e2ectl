@@ -63,14 +63,14 @@ async function runAgainst(
   }
 }
 
-describe('tir integration against a fake TIR API', () => {
+describe('tir external-integration against a fake TIR API', () => {
   it('creates a Hugging Face integration from a token file and never prints the token', async () => {
     const result = await runAgainst(
       { 'POST /gpu/integrations/': () => reply(ROW, 201) },
       (tokenPath) => [
         '--json',
         'tir',
-        'integration',
+        'external-integration',
         'create',
         '--type',
         'hugging-face',
@@ -111,7 +111,7 @@ describe('tir integration against a fake TIR API', () => {
       },
       () => [
         'tir',
-        'integration',
+        'external-integration',
         'create',
         '--type',
         'hugging-face',
@@ -145,7 +145,7 @@ describe('tir integration against a fake TIR API', () => {
       (tokenPath) => [
         '--json',
         'tir',
-        'integration',
+        'external-integration',
         'create',
         '--type',
         'github',
@@ -158,7 +158,7 @@ describe('tir integration against a fake TIR API', () => {
 
     expect(result.exitCode).toBe(1);
     expect(JSON.parse(result.stderr)).toMatchObject({
-      error: { code: 'TIR_INTEGRATION_NAME_TAKEN' }
+      error: { code: 'TIR_EXTERNAL_INTEGRATION_NAME_TAKEN' }
     });
     expect(result.stderr).not.toContain(TOKEN);
   });
@@ -169,7 +169,14 @@ describe('tir integration against a fake TIR API', () => {
         'DELETE /gpu/integrations/812/': () => reply({}),
         'GET /gpu/integrations/812/': () => reply(ROW, 201)
       },
-      () => ['--json', 'tir', 'integration', 'delete', '812', '--force']
+      () => [
+        '--json',
+        'tir',
+        'external-integration',
+        'delete',
+        '812',
+        '--force'
+      ]
     );
 
     expect(result.exitCode).toBe(0);
@@ -188,7 +195,7 @@ describe('tir integration against a fake TIR API', () => {
   it('refuses delete without --force under --json', async () => {
     const result = await runAgainst(
       { 'GET /gpu/integrations/812/': () => reply(ROW, 201) },
-      () => ['--json', 'tir', 'integration', 'delete', '812']
+      () => ['--json', 'tir', 'external-integration', 'delete', '812']
     );
 
     expect(result.exitCode).toBe(2);
@@ -206,7 +213,7 @@ describe('tir integration against a fake TIR API', () => {
         'GET /gpu/integrations/99/': () =>
           failure('Invalid Request! Integration not found', 404)
       },
-      () => ['--json', 'tir', 'integration', 'delete', '99', '--force']
+      () => ['--json', 'tir', 'external-integration', 'delete', '99', '--force']
     );
 
     expect(result.exitCode).toBe(1);

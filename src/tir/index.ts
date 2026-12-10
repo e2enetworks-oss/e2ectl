@@ -27,7 +27,7 @@ import { buildTirParameterGroupCommand } from './parameter-group/index.js';
 import { buildTirDatabaseCommand } from './database/index.js';
 import { buildTirModelLibraryCommand } from './model-library/index.js';
 import { buildTirModelCommand } from './model/index.js';
-import { buildTirIntegrationCommand } from './integration/index.js';
+import { buildTirExternalIntegrationCommand } from './external-integration/index.js';
 import { buildTirEndpointCommand } from './endpoint/index.js';
 import { buildTirAutoscaleGroupCommand } from './autoscale-group/index.js';
 import { buildTirLoadBalancerCommand } from './load-balancer/index.js';
@@ -63,7 +63,7 @@ export function buildTirCommand(runtime: CliRuntime): Command {
   command.addCommand(buildTirDatabaseCommand(runtime));
   command.addCommand(buildTirModelLibraryCommand(runtime));
   command.addCommand(buildTirModelCommand(runtime));
-  command.addCommand(buildTirIntegrationCommand(runtime));
+  command.addCommand(buildTirExternalIntegrationCommand(runtime));
   command.addCommand(buildTirEndpointCommand(runtime));
   command.addCommand(buildTirAutoscaleGroupCommand(runtime));
   command.addCommand(buildTirLoadBalancerCommand(runtime));

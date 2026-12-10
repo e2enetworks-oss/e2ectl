@@ -2,14 +2,14 @@ import { stableStringify, type JsonValue } from '../../core/json.js';
 import { buildTable } from '../../core/table.js';
 import { formatTirCommand } from '../api.js';
 import {
-  formatTirIntegrationCommand,
+  formatTirExternalIntegrationCommand,
   integrationTypeLabel,
-  type TirIntegrationCommandResult,
-  type TirIntegrationItem
+  type TirExternalIntegrationCommandResult,
+  type TirExternalIntegrationItem
 } from './types.js';
 
-export function renderTirIntegrationResult(
-  result: TirIntegrationCommandResult,
+export function renderTirExternalIntegrationResult(
+  result: TirExternalIntegrationCommandResult,
   json: boolean
 ): string {
   if (json) {
@@ -19,7 +19,7 @@ export function renderTirIntegrationResult(
   switch (result.action) {
     case 'list':
       return result.items.length === 0
-        ? `No external integrations of this type in this project. Create one with \`${formatTirIntegrationCommand('create --type <type> --name <name>')}\`.\n`
+        ? `No external integrations of this type in this project. Create one with \`${formatTirExternalIntegrationCommand('create --type <type> --name <name>')}\`.\n`
         : renderTable(result.items);
     case 'create':
       return renderWritten('Created', result.items[0]!);
@@ -32,7 +32,7 @@ export function renderTirIntegrationResult(
   }
 }
 
-function renderTable(items: TirIntegrationItem[]): string {
+function renderTable(items: TirExternalIntegrationItem[]): string {
   const table = buildTable({ head: ['ID', 'Name', 'Type'] });
   for (const item of items) {
     table.push([String(item.id), item.name, integrationTypeLabel(item.type)]);
@@ -40,7 +40,7 @@ function renderTable(items: TirIntegrationItem[]): string {
   return `${table.toString()}\n`;
 }
 
-function renderWritten(verb: string, item: TirIntegrationItem): string {
+function renderWritten(verb: string, item: TirExternalIntegrationItem): string {
   const line = `${verb} ${integrationTypeLabel(item.type)} external integration ${item.id} (${item.name}).\n`;
   return item.type === 'hugging-face'
     ? `${line}To deploy a Hugging Face model with it, pass --hf-integration-id ${item.id} to \`${formatTirCommand('endpoint create')}\`.\n`

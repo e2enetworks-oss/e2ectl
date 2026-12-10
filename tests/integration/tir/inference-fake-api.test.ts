@@ -243,7 +243,7 @@ describe('tir inference against a fake TIR API', () => {
             }
           ])
       },
-      ['--json', 'tir', 'integration', 'list']
+      ['--json', 'tir', 'external-integration', 'list']
     );
     expect(result.exitCode).toBe(0);
     expect((JSON.parse(result.stdout) as { items: unknown[] }).items).toEqual([

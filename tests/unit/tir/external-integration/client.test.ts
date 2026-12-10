@@ -1,5 +1,5 @@
 import type { ApiTransport } from '../../../../src/http/index.js';
-import { TirIntegrationApiClient } from '../../../../src/tir/integration/client.js';
+import { TirExternalIntegrationApiClient } from '../../../../src/tir/external-integration/client.js';
 
 function ok(data: unknown, extra: Record<string, unknown> = {}) {
   return { code: 200, data, errors: {}, message: 'OK', ...extra };
@@ -26,7 +26,7 @@ describe('integration API client', () => {
       .mockResolvedValueOnce(
         ok([{ id: 101, name: 'last' }], { total_count: 101 })
       );
-    const client = new TirIntegrationApiClient(transport(get));
+    const client = new TirExternalIntegrationApiClient(transport(get));
     const rows = await client.listIntegrations('hugging_face');
     expect(rows).toHaveLength(101);
     expect(get.mock.calls[0]?.[1]).toMatchObject({
@@ -36,7 +36,7 @@ describe('integration API client', () => {
 
   it('stops at a short page', async () => {
     const get = vi.fn(() => Promise.resolve(ok([{ id: 1, name: 'x' }])));
-    const client = new TirIntegrationApiClient(transport(get));
+    const client = new TirExternalIntegrationApiClient(transport(get));
     expect(await client.listIntegrations('hugging_face')).toEqual([
       { id: 1, name: 'x' }
     ]);
@@ -46,7 +46,7 @@ describe('integration API client', () => {
 
 describe('integration client extras', () => {
   it('tolerates a non-array reply and stops at total_count', async () => {
-    const nullClient = new TirIntegrationApiClient(
+    const nullClient = new TirExternalIntegrationApiClient(
       transport(vi.fn(() => Promise.resolve(ok(null))))
     );
     expect(await nullClient.listIntegrations('hugging_face')).toEqual([]);
@@ -56,7 +56,7 @@ describe('integration client extras', () => {
       name: 'n'
     }));
     const get = vi.fn(() => Promise.resolve(ok(hundred, { total_count: 100 })));
-    const client = new TirIntegrationApiClient(transport(get));
+    const client = new TirExternalIntegrationApiClient(transport(get));
     expect(await client.listIntegrations('hugging_face')).toHaveLength(100);
     expect(get).toHaveBeenCalledTimes(1);
   });
@@ -76,7 +76,9 @@ describe('integration client writes', () => {
 
   it('creates, reads, updates and deletes on the integration paths', async () => {
     const t = writeTransport();
-    const client = new TirIntegrationApiClient(t as unknown as ApiTransport);
+    const client = new TirExternalIntegrationApiClient(
+      t as unknown as ApiTransport
+    );
     const body = { integration_type: 'hugging_face', name: 'hf-gated' };
 
     expect(await client.createIntegration(body)).toEqual({
