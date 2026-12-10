@@ -74,7 +74,8 @@ function client(overrides: Partial<TirEndpointClient> = {}): TirEndpointClient {
     getAccessLog: () => Promise.resolve(['line']),
     getAsyncConfig: () => Promise.resolve({ async_enabled: false }),
     getEndpoint: () => Promise.resolve(RAW),
-    getLogs: () => Promise.resolve(['line']),
+    getLogs: () =>
+      Promise.resolve([{ container_name: 'main-container', lines: ['line'] }]),
     getMonitoring: () => Promise.resolve({}),
     getReplica: () =>
       Promise.resolve({
@@ -315,8 +316,8 @@ describe('endpoint service flows', () => {
 
   it('reads logs, replicas and access logs', async () => {
     const service = await makeService(client());
-    expect((await service.logList('5512', { pod: 'w' })).lines).toEqual([
-      'line'
+    expect((await service.logList('5512', { pod: 'w' })).containers).toEqual([
+      { container_name: 'main-container', lines: ['line'] }
     ]);
     expect((await service.accessLogList('5512', {})).items).toHaveLength(1);
     expect(
@@ -1193,8 +1194,8 @@ describe('endpoint service edges', () => {
       ).truncated
     ).toBe(false);
     expect(
-      (await service.logList('5512', { pod: 'w', seconds: '30' })).lines
-    ).toEqual(['line']);
+      (await service.logList('5512', { pod: 'w', seconds: '30' })).containers
+    ).toEqual([{ container_name: 'main-container', lines: ['line'] }]);
     expect((await service.accessLogList('5512', {})).items).toEqual([
       { name: '2026-12-01-05' },
       { name: '2026-12-01-06' }

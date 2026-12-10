@@ -8,7 +8,11 @@
 // - The monitoring window is capped at 7d by the backend.
 import type { ApiEnvelope, ApiTransport } from '../../http/index.js';
 import { asUpstreamFailure } from '../api.js';
-import type { TirEndpointApiItem, TirEndpointFrameworkApi } from './types.js';
+import type {
+  TirEndpointApiItem,
+  TirEndpointContainerLog,
+  TirEndpointFrameworkApi
+} from './types.js';
 
 const INFERENCE_PATH = '/serving/inference/';
 const PAGE_SIZE = 100;
@@ -52,7 +56,7 @@ export interface TirEndpointClient {
     id: number,
     podName: string,
     query: { lines?: number; seconds?: number }
-  ): Promise<string[]>;
+  ): Promise<TirEndpointContainerLog[]>;
   getMonitoring(
     id: number,
     section: 'gpu' | 'overview',
@@ -156,18 +160,26 @@ export class TirEndpointApiClient implements TirEndpointClient {
     }
   }
 
+  // The reply is the cluster's own JSON with no envelope: one entry per
+  // container, each with its lines.
   async getLogs(
     id: number,
     podName: string,
     query: { lines?: number; seconds?: number }
-  ): Promise<string[]> {
-    return await this.readLines(
-      id,
-      `logs/${encodeURIComponent(podName)}/`,
-      query.lines === undefined
-        ? { last_n_seconds: String(query.seconds ?? '') }
-        : { last_n_lines: String(query.lines) }
-    );
+  ): Promise<TirEndpointContainerLog[]> {
+    try {
+      return await this.transport.request<TirEndpointContainerLog[]>({
+        method: 'GET',
+        parseResponse: toContainerLogs,
+        path: `${INFERENCE_PATH}${id}/logs/${encodeURIComponent(podName)}/`,
+        query:
+          query.lines === undefined
+            ? { last_n_seconds: String(query.seconds ?? '') }
+            : { last_n_lines: String(query.lines) }
+      });
+    } catch (error: unknown) {
+      throw asUpstreamFailure(error, 'GET', UPSTREAM_PATTERNS);
+    }
   }
 
   async getMonitoring(
@@ -364,6 +376,28 @@ export class TirEndpointApiClient implements TirEndpointClient {
       throw asUpstreamFailure(error, 'GET', UPSTREAM_PATTERNS);
     }
   }
+}
+
+// {"logs": [{"container_name": ..., "logs": [...]}]}, also inside an
+// envelope; anything else is a shape this client cannot read.
+function toContainerLogs(payload: unknown): TirEndpointContainerLog[] {
+  const body =
+    isRecord(payload) && 'data' in payload && 'code' in payload
+      ? payload.data
+      : payload;
+  const groups = isRecord(body) ? body.logs : undefined;
+  if (!Array.isArray(groups)) {
+    throw new Error('Expected a logs list.');
+  }
+  return groups.filter(isRecord).map((group) => ({
+    container_name:
+      typeof group.container_name === 'string' ? group.container_name : '',
+    lines: toStringLines(group.logs)
+  }));
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
 // A logs reply is either a string or an array of strings; normalise both.

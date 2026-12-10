@@ -872,8 +872,8 @@ export class TirEndpointService {
           };
     return {
       action: 'log-list',
+      containers: await read.client.getLogs(id, pod, query),
       endpoint_id: id,
-      lines: await read.client.getLogs(id, pod, query),
       pod_name: pod
     };
   }

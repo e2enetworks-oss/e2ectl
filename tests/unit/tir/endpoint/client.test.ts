@@ -135,11 +135,49 @@ describe('endpoint API client', () => {
     });
   });
 
+  // The pod-log reply is the cluster's JSON with no envelope.
+  it('reads pod logs grouped by container', async () => {
+    const request = vi.fn(
+      (options: { parseResponse: (payload: unknown) => unknown }) =>
+        Promise.resolve(
+          options.parseResponse({
+            logs: [
+              { container_name: 'main-container', logs: ['a', 'b'] },
+              { container_name: 'sidecar', logs: 'c\nd\n' }
+            ]
+          })
+        )
+    );
+    const client = new TirEndpointApiClient(transport({ request }));
+    expect(await client.getLogs(1, 'is-1-0', { lines: 10 })).toEqual([
+      { container_name: 'main-container', lines: ['a', 'b'] },
+      { container_name: 'sidecar', lines: ['c', 'd'] }
+    ]);
+    expect(request).toHaveBeenCalledWith(
+      expect.objectContaining({
+        method: 'GET',
+        path: '/serving/inference/1/logs/is-1-0/',
+        query: { last_n_lines: '10' }
+      })
+    );
+    await client.getLogs(1, 'is-1-0', { seconds: 30 });
+    expect(request).toHaveBeenLastCalledWith(
+      expect.objectContaining({ query: { last_n_seconds: '30' } })
+    );
+
+    const parse = (
+      request.mock.calls[0]![0] as {
+        parseResponse: (payload: unknown) => unknown;
+      }
+    ).parseResponse;
+    expect(
+      parse(ok({ logs: [{ container_name: 'main-container', logs: ['x'] }] }))
+    ).toEqual([{ container_name: 'main-container', lines: ['x'] }]);
+    expect(() => parse(ok(['x']))).toThrow('Expected a logs list.');
+  });
+
   it('reads logs, monitoring and objects, normalising lines', async () => {
     const get = vi.fn((path: string) => {
-      if (path.endsWith('/logs/pod/')) {
-        return Promise.resolve(ok('a\nb\n'));
-      }
       if (path.includes('monitoring/gpu-compute')) {
         return Promise.resolve(ok({ charts: { cpu: [] } }));
       }
@@ -158,8 +196,6 @@ describe('endpoint API client', () => {
       return Promise.resolve(ok([{ name: 'f' }]));
     });
     const client = new TirEndpointApiClient(transport({ get }));
-    expect(await client.getLogs(1, 'pod', { lines: 10 })).toEqual(['a', 'b']);
-    expect(await client.getLogs(1, 'pod', { seconds: 30 })).toEqual(['a', 'b']);
     expect(
       await client.getMonitoring(1, 'gpu', { interval: '1h' })
     ).toMatchObject({

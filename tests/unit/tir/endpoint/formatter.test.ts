@@ -280,12 +280,25 @@ describe('endpoint formatter', () => {
   });
 
   it('renders logs, access logs and metrics', () => {
-    expect(render({ action: 'log-list', endpoint_id: 1, lines: [] })).toContain(
-      'No log lines'
-    );
     expect(
-      render({ action: 'log-list', endpoint_id: 1, lines: ['a', 'b'] })
-    ).toContain('a\nb');
+      render({
+        action: 'log-list',
+        containers: [{ container_name: 'main-container', lines: [] }],
+        endpoint_id: 1,
+        pod_name: 'is-1-0'
+      })
+    ).toBe('No log lines.\n');
+    expect(
+      render({
+        action: 'log-list',
+        containers: [
+          { container_name: 'main-container', lines: ['a', 'b'] },
+          { container_name: '', lines: [] }
+        ],
+        endpoint_id: 1,
+        pod_name: 'is-1-0'
+      })
+    ).toBe('==> main-container <==\na\nb\n\n==> container <==\n(no lines)\n');
     expect(
       render({ action: 'access-log-list', endpoint_id: 1, items: [] })
     ).toContain('No request-log');

@@ -253,7 +253,7 @@ export class HttpTransport implements ApiTransport {
           exitCode: retryExitCode(options.method),
           suggestion: retrySuggestion(
             options.method,
-            'Retry the command and inspect the API response if the issue persists.'
+            shapeSuggestion(parsedResponse)
           )
         }
       );
@@ -497,10 +497,7 @@ function parseCustomSuccessResponse<TResponse>(
         code: 'INVALID_API_RESPONSE',
         details,
         exitCode: retryExitCode(input.method),
-        suggestion: retrySuggestion(
-          input.method,
-          'Retry the command and inspect the API response if the issue persists.'
-        )
+        suggestion: retrySuggestion(input.method, shapeSuggestion(input))
       }
     );
   }
@@ -599,6 +596,15 @@ function retrySuggestionFor(
   return isRetryableStatus(status) && status !== 429
     ? retrySuggestion(input.method, suggestion)
     : suggestion;
+}
+
+// A body that is not JSON (an HTML error page, an empty reply) can be a
+// passing fault; JSON in a shape the client does not read comes back the
+// same every time.
+function shapeSuggestion(input: FallbackApiErrorInput): string {
+  return input.payload === undefined
+    ? 'Retry the command and inspect the API response if the issue persists.'
+    : 'Retrying will not help: the API answered in a form this version of e2ectl does not read. Update e2ectl; if it still fails, report the details above.';
 }
 
 function retrySuggestion(method: HttpMethod, getSuggestion: string): string {

@@ -278,6 +278,59 @@ describe('tir inference against a fake TIR API', () => {
     expect(result.stdout).not.toContain('platform-env-secret');
   });
 
+  // The pod-log reply is the cluster's JSON, with no envelope.
+  it('reads a worker log grouped by container', async () => {
+    const handlers = {
+      'GET /gpu/serving/inference/5512/': () => ok(ENDPOINT),
+      'GET /gpu/serving/inference/5512/logs/is-5512-0/': () => ({
+        body: {
+          logs: [
+            {
+              container_name: 'main-container',
+              logs: ['INFO starting server', 'ERROR no model found']
+            }
+          ]
+        },
+        status: 200
+      })
+    };
+    const json = await runAgainst(handlers, [
+      '--json',
+      'tir',
+      'endpoint',
+      'log',
+      'list',
+      '5512',
+      '--pod',
+      'is-5512-0'
+    ]);
+    expect(json.exitCode).toBe(0);
+    expect(JSON.parse(json.stdout)).toEqual({
+      action: 'log-list',
+      containers: [
+        {
+          container_name: 'main-container',
+          lines: ['INFO starting server', 'ERROR no model found']
+        }
+      ],
+      endpoint_id: 5512,
+      pod_name: 'is-5512-0'
+    });
+
+    const human = await runAgainst(handlers, [
+      'tir',
+      'endpoint',
+      'log',
+      'list',
+      '5512',
+      '--pod',
+      'is-5512-0'
+    ]);
+    expect(human.stdout).toBe(
+      '==> main-container <==\nINFO starting server\nERROR no model found\n'
+    );
+  });
+
   it('shows env values with --show-env but never the platform keys', async () => {
     const result = await runAgainst(
       {

@@ -289,6 +289,38 @@ describe('HttpTransport', () => {
     ).rejects.toThrow(/unexpected response shape/i);
   });
 
+  // The same JSON comes back on every retry, so the next step is not retry.
+  it('does not suggest a retry for JSON in an unexpected shape', async () => {
+    const transport = new HttpTransport(credentials, {
+      apiName: 'MyAccount',
+      baseUrl: MYACCOUNT_BASE_URL,
+      projectContext,
+      fetchFn: () => Promise.resolve(createFetchResponse({ logs: [] }))
+    });
+    const retryText = /^Retry the command/;
+
+    const plain = await transport
+      .get('/nodes/')
+      .catch((error: unknown) => error);
+    expect(plain).toMatchObject({
+      code: 'INVALID_API_RESPONSE',
+      suggestion: expect.stringContaining('Retrying will not help')
+    });
+    expect((plain as { suggestion: string }).suggestion).not.toMatch(retryText);
+
+    const parsed = await transport
+      .get('/nodes/', {
+        parseResponse: () => {
+          throw new Error('Expected a logs list.');
+        }
+      })
+      .catch((error: unknown) => error);
+    expect(parsed).toMatchObject({
+      code: 'INVALID_API_RESPONSE',
+      suggestion: expect.stringContaining('Retrying will not help')
+    });
+  });
+
   it('retries GET once on retryable 5xx responses and succeeds', async () => {
     vi.useFakeTimers();
 

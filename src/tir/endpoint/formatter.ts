@@ -60,9 +60,7 @@ export function renderTirEndpointResult(
     case 'security-group-detach':
       return formatAttach(result);
     case 'log-list':
-      return result.lines.length === 0
-        ? 'No log lines.\n'
-        : `${result.lines.join('\n')}\n`;
+      return formatLogs(result);
     case 'access-log-list':
       return result.items.length === 0
         ? 'No request-log files yet.\n'
@@ -298,6 +296,23 @@ function formatAttach(
       : `security group${(result.security_group_ids ?? []).length === 1 ? '' : 's'} ${(result.security_group_ids ?? []).join(', ')}`;
   const verb = result.action.endsWith('attach') ? 'Attached' : 'Detached';
   return `${verb} ${what} on model endpoint ${result.endpoint_id}.\n`;
+}
+
+// Each container's lines under its name, as the console shows one worker.
+function formatLogs(
+  result: Extract<TirEndpointCommandResult, { action: 'log-list' }>
+): string {
+  if (result.containers.every((group) => group.lines.length === 0)) {
+    return 'No log lines.\n';
+  }
+  return result.containers
+    .map(
+      (group) =>
+        `==> ${group.container_name || 'container'} <==\n${
+          group.lines.length === 0 ? '(no lines)' : group.lines.join('\n')
+        }\n`
+    )
+    .join('\n');
 }
 
 function formatAccessLogTable(

@@ -252,10 +252,15 @@ export interface TirEndpointAsyncRequest {
   status?: string | null;
 }
 
+export interface TirEndpointContainerLog {
+  container_name: string;
+  lines: string[];
+}
+
 export interface TirEndpointLogLineResult {
   action: 'log-list';
+  containers: TirEndpointContainerLog[];
   endpoint_id: number;
-  lines: string[];
   pod_name: string;
 }
 
