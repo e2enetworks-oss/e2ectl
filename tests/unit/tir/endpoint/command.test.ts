@@ -531,6 +531,8 @@ describe('endpoint command wiring', () => {
         '88',
         '--hugging-face-id',
         'meta/llama',
+        '--hf-integration-id',
+        '5',
         '--plan-id',
         '9001',
         '--billing-type',
@@ -668,6 +670,8 @@ describe('endpoint command wiring', () => {
         '88',
         '--hugging-face-id',
         'meta/llama',
+        '--hf-integration-id',
+        '5',
         '--plan-id',
         '9001'
       ],

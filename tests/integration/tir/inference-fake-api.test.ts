@@ -339,12 +339,15 @@ describe('tir inference against a fake TIR API', () => {
         '88',
         '--hugging-face-id',
         'meta-llama/Llama-3.1-8B-Instruct',
+        '--hf-integration-id',
+        '5',
         '--plan-id',
         '9001'
       ]
     );
     expect(result.exitCode).toBe(0);
     expect(posted).toMatchObject({
+      model_load_integration_id: 5,
       cluster_type: 'tir-cluster',
       disk_path: '/mnt/models',
       framework: 'vllm',
@@ -393,7 +396,7 @@ describe('tir inference against a fake TIR API', () => {
         '--command',
         '["python3","serve.py"]',
         '--args',
-        '--verbose',
+        '["--verbose"]',
         '--plan-id',
         '9001'
       ]
@@ -426,6 +429,8 @@ describe('tir inference against a fake TIR API', () => {
         '88',
         '--hugging-face-id',
         'Qwen/Qwen3-8B',
+        '--hf-integration-id',
+        '5',
         '--plan-id',
         '9001'
       ]

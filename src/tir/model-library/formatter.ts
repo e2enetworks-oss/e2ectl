@@ -62,7 +62,7 @@ function renderDetail(item: TirModelLibraryItem): string {
     `Provider: ${item.provider ?? ''}`,
     `Modality: ${item.modality ?? ''}`,
     `HF model: ${item.hf_model_id ?? 'none'}`,
-    `Requires HF integration: ${item.requires_hf_integration ? 'yes' : 'no'}`,
+    `Gated on Hugging Face: ${item.requires_hf_integration ? 'yes' : 'no'}`,
     `Fitting GPU sizes: ${item.runs_on.length === 0 ? 'any GPU plan' : item.runs_on.join(', ')}`
   ];
   if (item.description !== null && item.description !== '') {
@@ -78,13 +78,10 @@ function renderDetail(item: TirModelLibraryItem): string {
     '',
     'Next steps:',
     `  ${formatTirCommand('endpoint framework list')}   # pick a framework and version`,
-    `  ${formatTirCommand('endpoint plan list --framework vllm')}   # pick a GPU plan`
+    `  ${formatTirCommand('endpoint plan list --framework vllm')}   # pick a GPU plan`,
+    // endpoint create downloads any Hugging Face model with an integration.
+    `  ${formatTirCommand('integration list --type hugging-face')}   # find --hf-integration-id`
   );
-  if (item.requires_hf_integration) {
-    lines.push(
-      `  ${formatTirCommand('integration list --type hugging-face')}   # find --hf-integration-id`
-    );
-  }
   return `${lines.join('\n')}\n`;
 }
 

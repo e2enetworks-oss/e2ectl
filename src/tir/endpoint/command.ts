@@ -233,7 +233,7 @@ export function buildTirEndpointCommand(runtime: CliRuntime): Command {
           )
           .addHelpText(
             'after',
-            `\nExamples:\n  ${formatTirCommand('endpoint create --name qwen-chat --framework vllm --framework-version-id <framework-version-id> --hugging-face-id Qwen/Qwen3-8B --plan-id <plan-id> --min-workers 1 --max-workers 1 --wait')}\n  ${formatTirCommand('endpoint create --name reranker --framework custom --framework-version-id <framework-version-id> --image ghcr.io/acme/reranker:1.2 --plan-id <plan-id> --wait')}\nFind <framework-version-id> with ${formatTirCommand('endpoint framework list')} and <plan-id> with ${formatTirCommand('endpoint plan list --framework vllm')}.\n`
+            `\nExamples:\n  ${formatTirCommand('endpoint create --name qwen-chat --framework vllm --framework-version-id <framework-version-id> --hugging-face-id Qwen/Qwen3-8B --hf-integration-id <integration-id> --plan-id <plan-id> --min-workers 1 --max-workers 1 --wait')}\n  ${formatTirCommand('endpoint create --name reranker --framework custom --framework-version-id <framework-version-id> --image ghcr.io/acme/reranker:1.2 --plan-id <plan-id> --wait')}\nFind <framework-version-id> with ${formatTirCommand('endpoint framework list')}, <plan-id> with ${formatTirCommand('endpoint plan list --framework vllm')} and <integration-id> with ${formatTirCommand('integration list --type hugging-face')}.\n`
           )
           .requiredOption(
             '--name <name>',
@@ -268,11 +268,17 @@ export function buildTirEndpointCommand(runtime: CliRuntime): Command {
           .option('--hugging-face-id <org/name>', 'Hugging Face model id.')
           .option(
             '--hf-integration-id <id>',
-            'Hugging Face integration id, for a gated model or PEFT.'
+            'Hugging Face integration id; required with --hugging-face-id.'
           )
           .option('--image <ref>', 'Public image reference; custom only.')
-          .option('--command <cmd>', 'Container command; custom only.')
-          .option('--args <text>', 'Container args; custom only.')
+          .option(
+            '--command <cmd>',
+            'Container command as a JSON list; custom only.'
+          )
+          .option(
+            '--args <text>',
+            'Container args as a JSON list, one item per argument; custom only.'
+          )
           .option(
             '--engine-arg <KEY=VALUE>',
             'vllm/sglang engine arg, by field name from framework list. Repeat for more.',
@@ -441,8 +447,8 @@ export function buildTirEndpointCommand(runtime: CliRuntime): Command {
           'New name; on a custom endpoint, not with container or env changes.'
         )
         .option('--image <ref>', 'New image; custom only.')
-        .option('--command <cmd>', 'New command; custom only.')
-        .option('--args <text>', 'New args; custom only.')
+        .option('--command <cmd>', 'New command as a JSON list; custom only.')
+        .option('--args <text>', 'New args as a JSON list; custom only.')
         .option(
           '--env <KEY=VALUE>',
           'Replace the env set. Repeat for more.',

@@ -127,6 +127,17 @@ describe('model-library edges', () => {
     );
     expect(empty).toContain('No catalogue models found');
 
+    // endpoint create needs an integration for every Hugging Face model.
+    const open = await run(
+      ['tir', 'model-library', 'get', 'llama-3-1-8b-instruct'],
+      memoryClient({
+        getModel: () =>
+          Promise.resolve({ ...ROW, requires_hf_integration: false })
+      })
+    );
+    expect(open).toContain('Gated on Hugging Face: no');
+    expect(open).toContain('integration list --type hugging-face');
+
     const gated = await run(
       ['tir', 'model-library', 'get', 'llama-3-1-8b-instruct'],
       memoryClient({
@@ -139,7 +150,7 @@ describe('model-library edges', () => {
           })
       })
     );
-    expect(gated).toContain('Requires HF integration: yes');
+    expect(gated).toContain('Gated on Hugging Face: yes');
     expect(gated).toContain('integration list --type hugging-face');
   });
 

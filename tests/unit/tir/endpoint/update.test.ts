@@ -209,6 +209,15 @@ describe('endpoint update mapping', () => {
     ]);
   });
 
+  it('refuses --args or --command that is not a JSON list', () => {
+    expect(() =>
+      buildContainerConfigBody(RAW, { args: '--port 8080' })
+    ).toThrow('--args must be a JSON list');
+    expect(() =>
+      buildFullReplaceBody(RAW, 'patch', { command: 'serve' }, false)
+    ).toThrow('--command must be a JSON list');
+  });
+
   it('refuses a body without the required plan or container data', () => {
     expect(() =>
       buildFullReplaceBody({ ...RAW, sku_details: null }, 'patch', {}, false)

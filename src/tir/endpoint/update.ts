@@ -4,6 +4,7 @@
 // private_image_details, and resending that would wipe them.
 import { CliError, EXIT_CODES } from '../../core/errors.js';
 import { formatTirCommand } from '../api.js';
+import { encodeList } from './create.js';
 import type { TirEndpointApiItem, TirPostCommitBehavior } from './types.js';
 
 interface EnvVar {
@@ -81,11 +82,11 @@ export function buildFullReplaceBody(
       args:
         override.args === undefined
           ? encodeCurrent(detailed.args)
-          : encodeList(override.args),
+          : encodeList(override.args, '--args'),
       commands:
         override.command === undefined
           ? encodeCurrent(detailed.commands)
-          : encodeList(override.command)
+          : encodeList(override.command, '--command')
     },
     disk_path: stringOr(raw.disk_path),
     framework: raw.framework,
@@ -133,11 +134,11 @@ export function buildContainerConfigBody(
     args:
       override.args === undefined
         ? encodeCurrent(detailed.args)
-        : encodeList(override.args),
+        : encodeList(override.args, '--args'),
     commands:
       override.command === undefined
         ? encodeCurrent(detailed.commands)
-        : encodeList(override.command),
+        : encodeList(override.command, '--command'),
     container: containerOut,
     grpc_enabled: ced.grpc_enabled ?? false,
     http_ports: Array.isArray(ced.http_ports) ? ced.http_ports : [],
@@ -314,17 +315,6 @@ function encodeCurrent(value: unknown): string {
   return Array.isArray(value)
     ? Buffer.from(JSON.stringify(value.map(String))).toString('base64')
     : (stringOr(value) ?? '');
-}
-
-function encodeList(text: string): string {
-  let value: unknown;
-  try {
-    value = JSON.parse(text);
-  } catch {
-    value = [text];
-  }
-  const list = Array.isArray(value) ? value.map(String) : [String(value)];
-  return Buffer.from(JSON.stringify(list)).toString('base64');
 }
 
 function committedPolicy(behavior: TirPostCommitBehavior): string {

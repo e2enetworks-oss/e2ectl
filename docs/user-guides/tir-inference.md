@@ -10,7 +10,7 @@ Run `e2ectl tir configure` first, or pass `--account-id`, `--project-id` and
 
 - Browse the public model catalogue with `tir model-library`.
 - Import your own model repository with `tir model`.
-- Find a Hugging Face integration id for a gated model with `tir integration list`.
+- Find the Hugging Face integration id a Hugging Face model needs with `tir integration list`.
 - Deploy and manage model endpoints with `tir endpoint`.
 
 ## Browse the catalogue
@@ -56,8 +56,10 @@ e2ectl tir model create --name shared --storage-type external --bucket acme-buck
 ```bash
 e2ectl tir endpoint framework list
 e2ectl tir endpoint plan list --framework vllm
+e2ectl tir integration list --type hugging-face
 e2ectl tir endpoint create --name qwen-chat --framework vllm \
   --framework-version-id <framework-version-id> --hugging-face-id Qwen/Qwen3-8B \
+  --hf-integration-id <integration-id> \
   --plan-id <plan-id> --min-workers 1 --max-workers 1 --wait
 ```
 
@@ -66,10 +68,12 @@ version id with the release it runs, such as `79 (v0.11.0)`, and `<plan-id>`
 from `tir endpoint plan list`; both differ per project and location. Pick a GPU
 plan that shows `Available: yes`.
 
-An hourly create states its rate and does not ask. A gated model, such as
-`meta-llama/Llama-3.1-8B-Instruct`, also needs `--hf-integration-id` from
-`tir integration list --type hugging-face`. The CLI only lists Hugging Face
-integrations: add one with your Hugging Face token in the console first.
+An hourly create states its rate and does not ask. A Hugging Face model needs
+`--hf-integration-id` from `tir integration list --type hugging-face`: E2E
+downloads the model with that integration's token, and for a gated model, such as
+`meta-llama/Llama-3.1-8B-Instruct`, the token must have access to it. The CLI
+only lists Hugging Face integrations: add one with your Hugging Face token in the
+console first.
 
 ## Deploy from your repository or a container image
 
@@ -84,6 +88,10 @@ e2ectl tir endpoint create --name reranker --framework custom \
 ```
 
 `--model-serve-type peft` loads a PEFT adapter and is for `vllm` only.
+
+A `custom` container must serve HTTP on port 8080. `--command` and `--args` take
+a JSON list with one item per argument, for example
+`--args '["--host","0.0.0.0","--port","8080"]'`; nothing splits plain text.
 
 On `vllm` and `sglang`, `--engine-arg KEY=VALUE` (repeatable) sets an engine
 setting. KEY is a field name from the version's `engine_args` in

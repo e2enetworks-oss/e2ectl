@@ -132,13 +132,18 @@ function runtime(
   } as unknown as CliRuntime;
 }
 
-function options(
-  overrides: Partial<TirEndpointCreateOptions> = {}
-): TirEndpointCreateOptions {
-  return {
+// An override set to undefined drops that default, as an omitted flag.
+type Overrides = {
+  [K in keyof TirEndpointCreateOptions]?:
+    TirEndpointCreateOptions[K] | undefined;
+};
+
+function options(overrides: Overrides = {}): TirEndpointCreateOptions {
+  const merged: Overrides = {
     billingType: 'hourly',
     framework: 'vllm',
     frameworkVersionId: '88',
+    hfIntegrationId: '5',
     huggingFaceId: 'meta-llama/Llama-3.1-8B-Instruct',
     maxWorkers: '1',
     minWorkers: '1',
@@ -147,16 +152,74 @@ function options(
     waitTimeout: '30m',
     ...overrides
   };
+  return Object.fromEntries(
+    Object.entries(merged).filter(([, value]) => value !== undefined)
+  ) as unknown as TirEndpointCreateOptions;
 }
 
-async function build(
-  overrides: Partial<TirEndpointCreateOptions> = {},
-  rt: CliRuntime = runtime()
-) {
+async function build(overrides: Overrides = {}, rt: CliRuntime = runtime()) {
   return await prepareCreate(rt, credentials, options(overrides));
 }
 
 describe('endpoint create payload', () => {
+  // The console's Create Endpoint body for vLLM with a Hugging Face model,
+  // less the keys E2E ignores for vLLM: E2E starts vLLM with --model set to
+  // the Hugging Face id only when model_load_integration_id is sent (else to
+  // the empty model disk), and adds the readiness probe only when
+  // advance_config is present.
+  it('sends the console body for a vLLM Hugging Face deploy', async () => {
+    const prepared = await build({
+      huggingFaceId: 'Qwen/Qwen2.5-0.5B-Instruct',
+      name: 'qwen-chat'
+    });
+    expect(prepared.body).toEqual({
+      auto_scale_policy: {
+        initial_cooldown_period: 300,
+        is_hold_queue: false,
+        max_replicas: 1,
+        min_replicas: 1,
+        rules: [],
+        stability_period: 60
+      },
+      cluster_type: 'tir-cluster',
+      custom_endpoint_details: {
+        container: {
+          advance_config: {
+            image_pull_policy: 'Always',
+            is_liveness_probe_enabled: false,
+            is_readiness_probe_enabled: false
+          },
+          container_name: 'gpu-img',
+          container_type: 'public'
+        },
+        grpc_enabled: false,
+        http_ports: [8080],
+        resource_details: {
+          disk_size: 100,
+          env_variables: [{ key: 'HF_HOME', value: '/mnt/models/.cache' }],
+          mount_path: '/mnt/models'
+        },
+        service_type: 'external'
+      },
+      detailed_info: {
+        args: '',
+        commands: '',
+        hugging_face_id: 'Qwen/Qwen2.5-0.5B-Instruct',
+        model_serve_type: 'full-model'
+      },
+      disk_path: '/mnt/models',
+      framework: 'vllm',
+      framework_version_id: 88,
+      is_auto_scale_enabled: false,
+      model_load_integration_id: 5,
+      name: 'qwen-chat',
+      replica: 1,
+      service_type: 'external',
+      sku_item_price_id: 9001,
+      storage_type: 'disk'
+    });
+  });
+
   it('builds a framework-mode body with the model image and HF_HOME', async () => {
     const prepared = await build({ engineArg: ['max_model_len=8192'] });
     expect(prepared.body).toMatchObject({
@@ -395,6 +458,7 @@ describe('endpoint create extras', () => {
       env: ['API_KEY=abc', 'HF_HOME=/custom'],
       framework: 'custom',
       frameworkVersionId: '90',
+      hfIntegrationId: undefined,
       huggingFaceId: '',
       image: 'ghcr.io/acme/x:1'
     });
@@ -404,6 +468,11 @@ describe('endpoint create extras', () => {
       resource_details: { env_variables: unknown[] };
     };
     expect(ced.container).toEqual({
+      advance_config: {
+        image_pull_policy: 'Always',
+        is_liveness_probe_enabled: false,
+        is_readiness_probe_enabled: false
+      },
       container_name: 'ghcr.io/acme/x:1',
       container_type: 'public'
     });
@@ -519,7 +588,41 @@ describe('endpoint create extras', () => {
     [{ env: ['nope'] }, 'KEY=VALUE'],
     [{ envFile: '/does/not/exist' }, 'Could not read'],
     [{ command: '["x"]' }, 'only for the custom'],
-    [{ modelServeType: 'peft', modelId: '77' }, 'PEFT'],
+    [
+      { hfIntegrationId: undefined, modelId: '77', modelServeType: 'peft' },
+      'PEFT'
+    ],
+    [{ hfIntegrationId: undefined }, 'needs --hf-integration-id'],
+    [
+      {
+        framework: 'sglang',
+        frameworkVersionId: '92',
+        hfIntegrationId: undefined
+      },
+      'needs --hf-integration-id'
+    ],
+    [
+      {
+        args: '-m server --port 8080',
+        framework: 'custom',
+        frameworkVersionId: '90',
+        hfIntegrationId: undefined,
+        huggingFaceId: '',
+        image: 'i'
+      },
+      '--args must be a JSON list'
+    ],
+    [
+      {
+        command: '"python3"',
+        framework: 'custom',
+        frameworkVersionId: '90',
+        hfIntegrationId: undefined,
+        huggingFaceId: '',
+        image: 'i'
+      },
+      '--command must be a JSON list'
+    ],
     [
       {
         engineArg: ['nope=1'],

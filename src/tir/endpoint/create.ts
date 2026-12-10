@@ -318,6 +318,14 @@ function readLlmSource(input: {
       'Pass --model-serve-type full for a complete model.'
     );
   }
+  // E2E downloads a Hugging Face model only with an integration's token;
+  // without one the server starts with no model and never becomes ready.
+  if (input.huggingFaceId !== undefined && input.integrationId === undefined) {
+    throw usage(
+      'A Hugging Face model needs --hf-integration-id: E2E downloads the model with that integration.',
+      'Find the id with `e2ectl tir integration list --type hugging-face`; add a Hugging Face integration in the console if there is none.'
+    );
+  }
   return {
     huggingFaceId: input.huggingFaceId,
     image: undefined,
@@ -671,10 +679,10 @@ function buildDetailedInfo(
       source.serveType === 'peft' ? 'peft-model' : 'full-model';
   }
   if (options.command !== undefined) {
-    info.commands = encodeList(options.command);
+    info.commands = encodeList(options.command, '--command');
   }
   if (options.args !== undefined) {
-    info.args = encodeList(options.args);
+    info.args = encodeList(options.args, '--args');
   }
   if (
     framework === 'triton' ||
@@ -795,15 +803,22 @@ function engineArgValue(
   return text;
 }
 
-function encodeList(text: string): string {
+// Each list item is one argument with no shell in between, so plain text such
+// as "-m server --port 8080" would reach the container as a single argument.
+export function encodeList(text: string, flag: string): string {
   let value: unknown;
   try {
     value = JSON.parse(text);
   } catch {
-    value = [text];
+    value = undefined;
   }
-  const list = Array.isArray(value) ? value.map(String) : [String(value)];
-  return Buffer.from(JSON.stringify(list)).toString('base64');
+  if (!Array.isArray(value)) {
+    throw usage(
+      `${flag} must be a JSON list with one item per argument.`,
+      `Pass for example ${flag} '["--port","8080"]'.`
+    );
+  }
+  return Buffer.from(JSON.stringify(value.map(String))).toString('base64');
 }
 
 interface BodyInput {
@@ -876,7 +891,18 @@ function buildBody(input: BodyInput): Record<string, unknown> {
     },
     cluster_type: 'tir-cluster',
     custom_endpoint_details: {
-      container: { container_name: image, container_type: 'public' },
+      container: {
+        // As the console sends it: with advance_config present E2E adds the
+        // framework's readiness probe, so a worker is ready only once the
+        // model server answers.
+        advance_config: {
+          image_pull_policy: 'Always',
+          is_liveness_probe_enabled: false,
+          is_readiness_probe_enabled: false
+        },
+        container_name: image,
+        container_type: 'public'
+      },
       grpc_enabled: false,
       // The console serves HTTP on 8080 and gives no other port.
       http_ports: [8080],
