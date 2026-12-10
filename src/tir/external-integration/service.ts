@@ -83,8 +83,9 @@ export class TirExternalIntegrationService {
   ): Promise<TirExternalIntegrationCreateCommandResult> {
     const name = normalizeName(options.name);
     const type = options.type;
-    const { details, token } = await this.readCredentials(type, options);
+    // The project first, so the token is not asked for a request that cannot run.
     const client = await this.createClient(options);
+    const { details, token } = await this.readCredentials(type, options);
 
     let created: TirExternalIntegrationApiItem;
     try {

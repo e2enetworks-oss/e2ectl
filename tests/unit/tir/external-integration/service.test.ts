@@ -148,6 +148,27 @@ describe('TirExternalIntegrationService.create', () => {
     );
   });
 
+  it('needs the TIR project before it asks for the token', async () => {
+    const store = new ConfigStore({
+      configPath: createTestConfigPath('tir-integration-no-project')
+    });
+    await store.upsertProfile('default', {
+      api_key: 'key',
+      auth_token: 'token'
+    });
+    const promptSecret = vi.fn(() => Promise.resolve(TOKEN));
+    await expect(
+      (
+        await service(fakeClient(), {
+          isInteractive: true,
+          promptSecret,
+          store
+        })
+      ).create({ name: 'hf-gated', type: 'hugging-face' })
+    ).rejects.toMatchObject({ code: 'MISSING_TIR_ACCOUNT' });
+    expect(promptSecret).not.toHaveBeenCalled();
+  });
+
   it('refuses without a token file when nothing can be asked', async () => {
     const client = fakeClient();
     await expect(
