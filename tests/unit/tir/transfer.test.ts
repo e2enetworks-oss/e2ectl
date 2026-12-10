@@ -232,4 +232,24 @@ describe('uploadToUrl', () => {
     }
     expect(server.requests[0]?.body).toBe('abc');
   });
+
+  it('shows bytes, not a percent, for an empty file', async () => {
+    const server = await startTestHttpServer({
+      'PUT /x': () => ({ body: '', status: 200 })
+    });
+    const path = join(await tempDir(), 'empty.txt');
+    await writeFile(path, '');
+    const shown: string[] = [];
+    try {
+      await uploadToUrl(
+        `${server.baseUrl}/x`,
+        { path, size: 0 },
+        'empty.txt',
+        (text) => shown.push(text)
+      );
+    } finally {
+      await server.close();
+    }
+    expect(shown).toEqual(['\rUploading empty.txt: 0 B', '\n']);
+  });
 });

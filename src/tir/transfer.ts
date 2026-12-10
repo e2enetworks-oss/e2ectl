@@ -211,11 +211,10 @@ export async function downloadFromUrl(
     throw storageError('download', objectName, response.status);
   }
 
-  const length = Number(response.headers.get('content-length'));
   const meter = progressMeter(
     'Downloading',
     objectName,
-    Number.isFinite(length) && length > 0 ? length : undefined,
+    Number(response.headers.get('content-length')),
     progress
   );
   const partial = join(
@@ -256,13 +255,14 @@ interface ProgressMeter {
 }
 
 // Counts bytes as they pass and, on a terminal, redraws one line at each
-// whole percent (or each MB when the size is unknown).
+// whole percent (or each MB when the size is unknown: missing, NaN or 0).
 function progressMeter(
   verb: string,
   objectName: string,
-  total: number | undefined,
+  size: number,
   progress: TransferProgress | undefined
 ): ProgressMeter {
+  const total = size > 0 ? size : undefined;
   let done = 0;
   let shown = -1;
   let drawn = false;
