@@ -190,7 +190,8 @@ e2ectl tir project member remove <member-id>
 - `tir project member add` adds a user who is already in the account straight away. Any other
   email gets an invitation from E2E; the person joins the account and the project once they accept
   it, so the result says `"invited": true` and has no `member_id` yet. An email that is already a
-  member is refused; change that member's access with `member update` instead.
+  member is refused; change that member's access with `member update` instead, or under Identity &
+  Access Management (IAM) in the console for an Owner, Admin or Team Lead.
 - `tir project member update` changes the role, the policies or both; a flag left out keeps the
   current value, and `--policy` replaces the member's policies. Moving a lead or manager to
   `member` needs `--policy`.

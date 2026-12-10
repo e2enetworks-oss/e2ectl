@@ -448,6 +448,24 @@ describe('TirProjectService member add', () => {
     expect(mocks.addMember).not.toHaveBeenCalled();
   });
 
+  it('points at IAM when the email is an Owner, Admin or Team Lead row', async () => {
+    const { mocks, service } = createServiceFixture({
+      listMembers: vi.fn(() =>
+        Promise.resolve([member(2, 'TeamLead', 'lead@example.com')])
+      )
+    });
+
+    const error = await usageError(
+      service.addMember({ email: 'lead@example.com', role: 'project-lead' })
+    );
+
+    expect(error.code).toBe('TIR_PROJECT_MEMBER_EXISTS');
+    expect(error.suggestion).toBe(
+      'Change it under Identity & Access Management (IAM) in the console.'
+    );
+    expect(mocks.addMember).not.toHaveBeenCalled();
+  });
+
   it('needs a policy for the member role, before any call', async () => {
     const { service } = createServiceFixture();
 

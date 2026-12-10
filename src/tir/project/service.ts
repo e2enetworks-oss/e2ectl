@@ -47,6 +47,8 @@ const MEMBER_ROLE = TIR_PROJECT_ROLES.member;
 // the console offers no member actions on them.
 const EDITABLE_ROLES: readonly string[] = Object.values(TIR_PROJECT_ROLES);
 const POLICIES_PLACE = 'Project Settings > Policies in the console';
+const IAM_SUGGESTION =
+  'Change it under Identity & Access Management (IAM) in the console.';
 
 export interface TirProjectServiceDependencies {
   createTirProjectClient(credentials: ResolvedTirCredentials): TirProjectClient;
@@ -221,7 +223,9 @@ export class TirProjectService {
         {
           code: 'TIR_PROJECT_MEMBER_EXISTS',
           exitCode: EXIT_CODES.usage,
-          suggestion: `Change their access with \`${formatTirCommand(`project member update ${existing.id} --role <role>`)}\`.`
+          suggestion: EDITABLE_ROLES.includes(existing.role ?? '')
+            ? `Change their access with \`${formatTirCommand(`project member update ${existing.id} --role <role>`)}\`.`
+            : IAM_SUGGESTION
         }
       );
     }
@@ -527,8 +531,7 @@ function assertEditable(member: TirProjectMemberApiDetail): void {
     {
       code: 'TIR_PROJECT_MEMBER_NOT_EDITABLE',
       exitCode: EXIT_CODES.usage,
-      suggestion:
-        'Change it under Identity & Access Management (IAM) in the console.'
+      suggestion: IAM_SUGGESTION
     }
   );
 }
