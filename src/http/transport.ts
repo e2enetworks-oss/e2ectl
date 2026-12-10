@@ -846,7 +846,11 @@ export const SECRET_JSON_KEYS = [
   'secret_key',
   'private_key',
   'init_script',
-  'webhook_url'
+  'webhook_url',
+  // TIR integration tokens.
+  'hugging_face_token',
+  'github_token',
+  'wandB_key'
 ] as const;
 
 const SECRET_JSON_KEY_PATTERN = new RegExp(

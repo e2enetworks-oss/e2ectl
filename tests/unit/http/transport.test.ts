@@ -936,6 +936,16 @@ describe('HttpTransport', () => {
     }
   );
 
+  it('lists the TIR integration token keys as secrets', () => {
+    expect(SECRET_JSON_KEYS).toEqual(
+      expect.arrayContaining([
+        'hugging_face_token',
+        'github_token',
+        'wandB_key'
+      ])
+    );
+  });
+
   it('redacts an alert-group webhook URL in an unreadable reply', async () => {
     const transport = new HttpTransport(credentials, {
       apiName: 'MyAccount',
