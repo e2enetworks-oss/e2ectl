@@ -183,7 +183,14 @@ describe('endpoint formatter', () => {
         endpoint_id: 1,
         items: [{ name: 'w', node: 'n', status: 'ready' }]
       })
-    ).toContain('w');
+    ).toMatch(/Node[\s\S]*w.*ready.*n/);
+    expect(
+      render({
+        action: 'replica-list',
+        endpoint_id: 1,
+        items: [{ name: 'is-1-0', node: null, status: 'ready' }]
+      })
+    ).not.toContain('Node');
     expect(
       render({
         action: 'replica-get',

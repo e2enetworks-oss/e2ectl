@@ -228,9 +228,15 @@ function formatState(
 function formatReplicaTable(
   items: { name: string; node: string | null; status: string | null }[]
 ): string {
-  const table = buildTable({ head: ['Worker', 'Status', 'Node'] });
+  // E2E names the node only on a private cluster; elsewhere the column
+  // would always be empty.
+  const withNode = items.some((item) => item.node !== null);
+  const table = buildTable({
+    head: withNode ? ['Worker', 'Status', 'Node'] : ['Worker', 'Status']
+  });
   for (const item of items) {
-    table.push([item.name, item.status ?? '', item.node ?? '']);
+    const row = [item.name, item.status ?? ''];
+    table.push(withNode ? [...row, item.node ?? ''] : row);
   }
   return table.toString();
 }
