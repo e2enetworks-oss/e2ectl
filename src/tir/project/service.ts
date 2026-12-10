@@ -37,10 +37,10 @@ import {
   type TirProjectUpdateOptions
 } from './types.js';
 
-// The console's limits; the API also refuses a name it already has.
+// The console's name limits; the API also refuses a name it already has.
+// A description has no limit.
 const NAME_PATTERN = /^[A-Za-z0-9_-]+$/;
 const NAME_MAX_LENGTH = 50;
-const DESCRIPTION_MAX_LENGTH = 300;
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const MEMBER_ROLE = TIR_PROJECT_ROLES.member;
 // Owner, Admin and Team Lead rows get their access from the account role;
@@ -438,21 +438,7 @@ function normalizeProjectName(value: string): string {
 
 // Undefined leaves the description alone; an empty one clears it.
 function normalizeDescription(value: string | undefined): string | undefined {
-  const description = value?.trim();
-  if (
-    description !== undefined &&
-    description.length > DESCRIPTION_MAX_LENGTH
-  ) {
-    throw new CliError(
-      `Description must be up to ${DESCRIPTION_MAX_LENGTH} characters.`,
-      {
-        code: 'USAGE',
-        exitCode: EXIT_CODES.usage,
-        suggestion: 'Pass a shorter --description.'
-      }
-    );
-  }
-  return description;
+  return value?.trim();
 }
 
 function normalizeEmail(value: string): string {

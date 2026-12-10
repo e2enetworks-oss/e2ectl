@@ -208,14 +208,19 @@ describe('TirProjectService project create', () => {
     expect(error.exitCode).toBe(EXIT_CODES.usage);
   });
 
-  it('refuses a description over 300 characters', async () => {
-    const { service } = createServiceFixture();
-
-    const error = await usageError(
-      service.create({ description: 'x'.repeat(301), name: 'ok' })
+  it('sends a long description as it is, like the console', async () => {
+    const description = 'x'.repeat(1000);
+    const createProject = vi.fn(() =>
+      Promise.resolve({ ...PROJECT, description })
     );
+    const { service } = createServiceFixture({ createProject });
 
-    expect(error.message).toContain('300');
+    await service.create({ description, name: 'ok' });
+
+    expect(createProject).toHaveBeenCalledWith('11', 'Delhi', {
+      description,
+      project_name: 'ok'
+    });
   });
 });
 
