@@ -164,6 +164,59 @@ describe('model-library edges', () => {
     });
   });
 
+  it('shows the slug and the console facts for a model without its own', async () => {
+    const output = await run(
+      ['tir', 'model-library', 'list'],
+      memoryClient({
+        listModels: () =>
+          Promise.resolve([
+            {
+              ...ROW,
+              facts: [],
+              metadata: { context_length: 131072, parameter_count: '8B' },
+              variants: [{ vram_minimum_gb: 40 }, { vram_minimum_gb: 18 }]
+            }
+          ])
+      })
+    );
+    expect(output).toContain('llama-3-1-8b-instruct');
+    expect(output).toMatch(/8B.*128K.*18 GB/u);
+  });
+
+  it('lists only GPU plans as the hardware of a model', async () => {
+    const plan = (id: number) => ({
+      currency: 'INR',
+      sku_item_price_id: id,
+      sku_type: 'hourly',
+      unit_price: 1
+    });
+    const output = await run(
+      ['--json', 'tir', 'model-library', 'get', 'llama-3-1-8b-instruct'],
+      memoryClient({
+        getModel: () =>
+          Promise.resolve({
+            ...ROW,
+            hardware: {
+              CPU: [{ cpu: '4', name: 'C3.8GB', plans: [plan(97)], sku_id: 1 }],
+              GPU: [
+                {
+                  gpu: '1',
+                  gpu_card_type: 'H100',
+                  name: '1xH100',
+                  plans: [plan(6916)],
+                  sku_id: 2
+                }
+              ]
+            }
+          })
+      })
+    );
+    const hardware = (
+      JSON.parse(output) as { item: { hardware: Array<{ series: string }> } }
+    ).item.hardware;
+    expect(hardware.map((row) => row.series)).toEqual(['GPU']);
+  });
+
   it('treats a whitespace search as no search', async () => {
     const output = await run([
       '--json',

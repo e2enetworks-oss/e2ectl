@@ -9,6 +9,7 @@ import { flattenPlanGroups } from '../plan/index.js';
 import type { TirModelLibraryClient } from './client.js';
 import type {
   TirModelLibraryApiItem,
+  TirModelLibraryFact,
   TirModelLibraryGetCommandResult,
   TirModelLibraryItem,
   TirModelLibraryListCommandResult,
@@ -92,10 +93,10 @@ export function toTirModelLibraryItem(
 ): TirModelLibraryItem {
   return {
     description: row.description ?? null,
-    facts: (row.facts ?? []).map((fact) => ({
-      label: fact.label,
-      value: fact.value
-    })),
+    facts:
+      row.facts === undefined || row.facts === null || row.facts.length === 0
+        ? standardFacts(row)
+        : row.facts.map((fact) => ({ label: fact.label, value: fact.value })),
     hf_model_id: row.hf_model_id ?? null,
     modality: row.modality ?? null,
     name: row.name,
@@ -107,6 +108,33 @@ export function toTirModelLibraryItem(
   };
 }
 
+// A model without facts of its own is described, as the console does, by its
+// parameter count, context window and smallest variant footprint.
+// ponytail: min over every variant; the console also drops variants no TIR GPU
+// can serve, so this can show a smaller figure for such a model.
+function standardFacts(row: TirModelLibraryApiItem): TirModelLibraryFact[] {
+  const facts: TirModelLibraryFact[] = [];
+  const params = row.metadata?.parameter_count;
+  if (params !== undefined && params !== null && String(params) !== '') {
+    facts.push({ label: 'Parameters', value: String(params) });
+  }
+  const context = row.metadata?.context_length;
+  if (typeof context === 'number' && context > 0) {
+    const value =
+      context >= 1024 * 1024
+        ? `${Math.round(context / (1024 * 1024))}M`
+        : `${Math.round(context / 1024)}K`;
+    facts.push({ label: 'Context', value });
+  }
+  const vram = (row.variants ?? [])
+    .map((variant) => variant.vram_minimum_gb)
+    .filter((gb): gb is number => typeof gb === 'number' && gb > 0);
+  if (vram.length > 0) {
+    facts.push({ label: 'Min VRAM', value: `${Math.min(...vram)} GB` });
+  }
+  return facts;
+}
+
 function toTirModelLibraryDetail(
   row: TirModelLibraryApiItem
 ): TirModelLibraryItem {
@@ -116,8 +144,9 @@ function toTirModelLibraryDetail(
     hardware:
       planGroups === undefined || planGroups === null
         ? []
-        : flattenPlanGroups(planGroups).filter((plan) =>
-            /^(cpu|gpu)/i.test(plan.series)
+        : // A catalogue model runs on a GPU; the console offers no CPU plan.
+          flattenPlanGroups(planGroups).filter((plan) =>
+            /^gpu/i.test(plan.series)
           )
   };
 }

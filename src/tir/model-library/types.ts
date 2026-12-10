@@ -15,6 +15,10 @@ export interface TirModelLibraryApiItem {
   // Detail only: the SKU groups the model fits.
   hardware?: TirPlanApiGroups | null;
   hf_model_id?: string | null;
+  metadata?: {
+    context_length?: number | null;
+    parameter_count?: number | string | null;
+  } | null;
   modality?: string | null;
   name: string;
   provider?: string | null;
@@ -22,6 +26,7 @@ export interface TirModelLibraryApiItem {
   runs_on?: string[] | null;
   slug: string;
   tags?: string[] | null;
+  variants?: { vram_minimum_gb?: number | null }[] | null;
 }
 
 export interface TirModelLibraryItem {

@@ -28,6 +28,7 @@ function renderList(items: TirModelLibraryItem[]): string {
   const table = buildTable({
     head: [
       'Name',
+      'Slug',
       'Provider',
       'Modality',
       'GPUs',
@@ -40,6 +41,7 @@ function renderList(items: TirModelLibraryItem[]): string {
   for (const item of items) {
     table.push([
       item.name,
+      item.slug,
       item.provider ?? '',
       item.modality ?? '',
       item.runs_on.join(', '),
