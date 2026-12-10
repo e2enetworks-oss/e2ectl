@@ -52,5 +52,6 @@ The guides are split into two paths:
 - [TIR VM snapshots](./tir-vm-snapshots.md)
 - [TIR load balancers](./tir-load-balancer.md)
 - [TIR firewalls](./tir-firewall.md)
+- [TIR private clusters](./tir-private-cluster.md)
 
 Command-guide filenames match the CLI command families so you can jump from `e2ectl <command> --help` directly into the matching page.

@@ -4,7 +4,7 @@
 
 `e2ectl` is the command-line interface for [E2E Networks](https://www.e2enetworks.com/): the TIR AI platform and MyAccount, from the terminal.
 
-TIR commands (`e2ectl tir ...`) work in your TIR accounts and projects: containers, virtual machines and their snapshots, Auto Scaling Groups, load balancers, VPCs and their firewalls, Kubernetes clusters, Slurm training clusters, inference (model endpoints, models, the model library and external integrations), Token Factory, vector databases, PostgreSQL databases, storage (datasets, SFS, PFS), container registries, alerts and API tokens. MyAccount commands (`e2ectl myaccount ...`) manage compute nodes, databases, load balancers, networking, block and object storage, and access. Both use reusable profiles, a saved default context per platform, and deterministic `--json` output for automation.
+TIR commands (`e2ectl tir ...`) work in your TIR accounts and projects: projects and their members, containers, virtual machines and their snapshots, private clusters to run them on, Auto Scaling Groups, load balancers, VPCs and their firewalls, Kubernetes clusters, Slurm training clusters, inference (model endpoints, models with file upload and download, the model library and external integrations), Token Factory, vector databases, PostgreSQL databases, storage (datasets with file upload and download, SFS, PFS), container registries, alerts (email or Slack, by webhook or bot token) and API tokens. MyAccount commands (`e2ectl myaccount ...`) manage compute nodes, databases, load balancers, networking, block and object storage, and access. Both use reusable profiles, a saved default context per platform, and deterministic `--json` output for automation.
 
 ## Requirements
 
@@ -121,6 +121,7 @@ TIR guides:
 - [TIR VM snapshots](./docs/user-guides/tir-vm-snapshots.md)
 - [TIR load balancers](./docs/user-guides/tir-load-balancer.md)
 - [TIR firewalls](./docs/user-guides/tir-firewall.md)
+- [TIR private clusters](./docs/user-guides/tir-private-cluster.md)
 
 MyAccount and setup guides:
 

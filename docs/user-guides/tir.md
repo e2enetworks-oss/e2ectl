@@ -82,7 +82,9 @@ Each `tir container image list --json` item looks like this:
 `vm` for VM images.
 
 Running containers is covered in [TIR containers](./tir-containers.md), full virtual machines
-in [TIR VMs](./tir-vm.md), and Kubernetes clusters in [TIR Kubernetes](./tir-kubernetes.md).
+in [TIR VMs](./tir-vm.md), and Kubernetes clusters in [TIR Kubernetes](./tir-kubernetes.md). To run
+containers, VMs and endpoints on dedicated GPU nodes your account rents, see
+[TIR private clusters](./tir-private-cluster.md).
 
 Each `tir container plan list --json` item looks like this:
 
@@ -281,19 +283,22 @@ one entry per platform set up.
 - [TIR containers](./tir-containers.md)
 - [TIR VMs](./tir-vm.md)
 - [TIR Kubernetes](./tir-kubernetes.md)
-- [TIR storage](./tir-storage.md): datasets, SFS and PFS
+- [TIR storage](./tir-storage.md): datasets (with file upload and download), SFS and PFS
 - [TIR registry](./tir-registry.md): private container images
 - [TIR access](./tir-access.md)
 - [TIR training clusters](./tir-training-cluster.md): GPU clusters with Slurm
-- [TIR alerts](./tir-alerts.md)
+- [TIR alerts](./tir-alerts.md): email or Slack, by incoming webhook or bot token
 - [TIR API tokens](./tir-token.md)
 - [TIR Token Factory](./tir-token-factory.md): API keys for models billed by the token
 - [TIR vector databases](./tir-vector-db.md): managed Qdrant clusters
 - [TIR databases](./tir-database.md): managed PostgreSQL and parameter groups
-- [TIR inference](./tir-inference.md): model endpoints, models, model library and external integrations
+- [TIR inference](./tir-inference.md): model endpoints, models (with file upload and download),
+  model library and external integrations
 - [TIR Auto Scaling Groups](./tir-autoscale-group.md)
 - [TIR VM snapshots](./tir-vm-snapshots.md)
 - [TIR load balancers](./tir-load-balancer.md)
 - [TIR firewalls](./tir-firewall.md): a FortiGate for a VPC
+- [TIR private clusters](./tir-private-cluster.md): dedicated GPU nodes shared out to projects, to
+  run containers, VMs and endpoints on
 - [Config](./config.md)
 - [Automation cookbook](./automation.md)
