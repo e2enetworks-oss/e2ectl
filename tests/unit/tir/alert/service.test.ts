@@ -3,7 +3,11 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import { ConfigStore } from '../../../../src/config/store.js';
-import { AppError } from '../../../../src/core/errors.js';
+import {
+  AppError,
+  formatError,
+  formatErrorJson
+} from '../../../../src/core/errors.js';
 import {
   API_RESOURCE_TYPES,
   METRICS_BY_RESOURCE_TYPE,
@@ -827,7 +831,11 @@ describe('TirAlertService group test', () => {
     );
     await expect(
       service.testGroup({ url: 'https://hooks.slack.com/services/T/B/X' })
-    ).rejects.toBe(failure);
+    ).rejects.toMatchObject({
+      apiErrors: { detail: 'forbidden' },
+      code: 'API_REQUEST_FAILED',
+      httpStatus: 403
+    });
   });
 
   it('needs something to test', async () => {
@@ -838,5 +846,126 @@ describe('TirAlertService group test', () => {
       message: 'Nothing to test.'
     });
     expect(testSlack).not.toHaveBeenCalled();
+  });
+});
+
+const HOOK =
+  'https://hooks.slack.com/services/T0AAAAAAA/B0BBBBBBB/abcdefghijklmnop1234';
+const HOOK_PATH = '/services/T0AAAAAAA/B0BBBBBBB/abcdefghijklmnop1234';
+const TOKEN = 'xoxb-1111-2222-abcdef';
+
+// An API failure that names the secret in its message, details and errors.
+function echoing(secret: string, code = 'API_REQUEST_FAILED'): AppError {
+  return new AppError(`TIR API request failed: slack_test_failed: ${secret}`, {
+    apiErrors: { slack_test_failed: `url: ${secret}` },
+    code,
+    details: [`Errors: {"slack_test_failed":"url: ${secret}"}`],
+    httpStatus: code === 'API_REQUEST_FAILED' ? 400 : undefined
+  });
+}
+
+async function caught(promise: Promise<unknown>): Promise<AppError> {
+  try {
+    await promise;
+  } catch (error: unknown) {
+    return error as AppError;
+  }
+  throw new Error('Expected a failure.');
+}
+
+// Everything a user or script could see of an error.
+function printed(error: AppError): string {
+  return [
+    formatError(error),
+    formatErrorJson(error),
+    JSON.stringify(error.apiErrors)
+  ].join('\n');
+}
+
+describe('TirAlertService never prints a Slack secret', () => {
+  it('masks a webhook path and URL the test call fails with', async () => {
+    for (const secret of [HOOK_PATH, HOOK]) {
+      const service = await createService(
+        client({ testSlack: vi.fn(() => Promise.reject(echoing(secret))) })
+      );
+      const error = await caught(service.testGroup({ url: HOOK }));
+      expect(error.code).toBe('TIR_ALERT_SLACK_TEST_FAILED');
+      expect(printed(error)).not.toContain('abcdefghijklmnop');
+      expect(printed(error)).not.toContain('T0AAAAAAA');
+      expect(error.message).toContain('****1234');
+    }
+  });
+
+  it('masks a bot token the test call fails with', async () => {
+    const service = await createService(
+      client({ testSlack: vi.fn(() => Promise.reject(echoing(TOKEN))) })
+    );
+    const error = await caught(
+      service.testGroup({
+        channelId: 'C0123456789',
+        slackTokenFile: tokenFile()
+      })
+    );
+    expect(printed(error)).not.toContain('xoxb-');
+  });
+
+  it('masks a network failure that names the webhook', async () => {
+    const service = await createService(
+      client({
+        testSlack: vi.fn(() =>
+          Promise.reject(echoing(HOOK, 'API_NETWORK_ERROR'))
+        )
+      })
+    );
+    const error = await caught(service.testGroup({ url: HOOK }));
+    expect(error.code).toBe('API_NETWORK_ERROR');
+    expect(printed(error)).not.toContain('abcdefghijklmnop');
+  });
+
+  it("masks a secret in Slack's refusal reason", async () => {
+    const service = await createService(
+      client({
+        testSlack: vi.fn(() =>
+          Promise.resolve({
+            response: { raw_response: `no_service ${HOOK_PATH}` },
+            status_code: 404
+          })
+        )
+      })
+    );
+    const error = await caught(service.testGroup({ url: HOOK }));
+    expect(error.code).toBe('TIR_ALERT_SLACK_TEST_FAILED');
+    expect(printed(error)).not.toContain('abcdefghijklmnop');
+  });
+
+  it('prints neither on success', async () => {
+    const service = await createService(client());
+    const result = await service.testGroup({ url: HOOK });
+    expect(JSON.stringify(result)).not.toContain('hooks.slack.com');
+  });
+
+  it('masks the secret a group create or update fails with', async () => {
+    const service = await createService(
+      client({
+        createGroup: vi.fn(() => Promise.reject(echoing(HOOK))),
+        getGroup: vi.fn(() =>
+          Promise.resolve(
+            groupRow({ contact_point_type: 'slack', member_ids: [] })
+          )
+        ),
+        updateGroup: vi.fn(() => Promise.reject(echoing(TOKEN)))
+      })
+    );
+    const created = await caught(
+      service.createGroup({ name: 'ops', type: 'slack', url: HOOK })
+    );
+    expect(printed(created)).not.toContain('abcdefghijklmnop');
+    const updated = await caught(
+      service.updateGroup('3', {
+        channelId: 'C0123456789',
+        slackTokenFile: tokenFile()
+      })
+    );
+    expect(printed(updated)).not.toContain('xoxb-');
   });
 });

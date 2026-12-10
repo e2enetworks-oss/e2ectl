@@ -118,7 +118,7 @@ Each alert item looks like this:
 Each group item has `id`, `name`, `type` (`email`, `slack`, or `webhook` for old groups),
 `description`, `member_ids`, `alert_ids` and `url_host`, which is the host of a webhook URL
 (`null` otherwise). Member emails, Slack URLs, Slack bot tokens and webhook headers are never
-printed.
+printed; an error that would name a Slack URL or bot token shows only its last four characters.
 
 `e2ectl --json tir alert group test` prints
 `{"action":"group-test","mode":"token","status_code":200}`; `mode` is `webhook` or `token`.

@@ -11,6 +11,7 @@ import {
   normalizeRequiredString
 } from '../../core/normalize.js';
 import { readTextInput } from '../../core/text-input.js';
+import { hideSecretsIn } from '../../http/index.js';
 import { formatTirCommand, rebuildError } from '../api.js';
 import type { TirAlertClient } from './client.js';
 import type {
@@ -361,7 +362,10 @@ export class TirAlertService {
       );
     }
 
-    const row = await mapAlertErrors(client.createGroup(body));
+    const row = await hidingSlackSecrets(
+      config,
+      mapAlertErrors(client.createGroup(body))
+    );
     return {
       action: 'group-create',
       items: [toTirAlertGroupItem(row)],
@@ -428,7 +432,10 @@ export class TirAlertService {
       };
     }
 
-    await mapGroupErrors(client.updateGroup(groupId, body), groupId);
+    await hidingSlackSecrets(
+      config,
+      mapGroupErrors(client.updateGroup(groupId, body), groupId)
+    );
     return {
       action: 'group-update',
       alert_group_id: groupId,
@@ -449,24 +456,23 @@ export class TirAlertService {
       throw usageError('Nothing to test.', SLACK_FLAGS_HINT);
     }
     const { client } = await this.connect(options);
-    let reply;
     try {
-      reply = await client.testSlack(config);
+      const reply = await client.testSlack(config);
+      const status = reply.status_code ?? 0;
+      if (status < 200 || status > 299) {
+        throw new CliError(
+          `Slack refused the test message (status ${status}${slackReason(reply.response)}).`,
+          {
+            code: 'TIR_ALERT_SLACK_TEST_FAILED',
+            exitCode: EXIT_CODES.general,
+            suggestion: SLACK_TEST_HINT
+          }
+        );
+      }
+      return { action: 'group-test', mode: config.mode, status_code: status };
     } catch (error: unknown) {
-      throw explainSlackTestError(error);
+      throw hideSlackSecrets(explainSlackTestError(error), config);
     }
-    const status = reply.status_code ?? 0;
-    if (status < 200 || status > 299) {
-      throw new CliError(
-        `Slack refused the test message (status ${status}${slackReason(reply.response)}).`,
-        {
-          code: 'TIR_ALERT_SLACK_TEST_FAILED',
-          exitCode: EXIT_CODES.general,
-          suggestion: SLACK_TEST_HINT
-        }
-      );
-    }
-    return { action: 'group-test', mode: config.mode, status_code: status };
   }
 
   // Email groups take project member row ids. The only way to them is the
@@ -775,6 +781,41 @@ function explainSlackTestError(error: unknown): unknown {
     });
   }
   return error;
+}
+
+// A Slack webhook URL or bot token is a secret, but the API can echo it: a
+// failed test call returns the raw request error, which names the webhook
+// path. So every error from a call that sent one is masked.
+async function hidingSlackSecrets<T>(
+  config: TirAlertSlackConfig | undefined,
+  call: Promise<T>
+): Promise<T> {
+  try {
+    return await call;
+  } catch (error: unknown) {
+    throw hideSlackSecrets(error, config);
+  }
+}
+
+function hideSlackSecrets(
+  error: unknown,
+  config: TirAlertSlackConfig | undefined
+): unknown {
+  if (!isAppError(error) || config === undefined) {
+    return error;
+  }
+  // The full URL first, then its path, which is what a request error names.
+  const secrets =
+    config.mode === 'token'
+      ? [config.token]
+      : [config.webhook_url, new URL(config.webhook_url).pathname];
+  return rebuildError(error, {
+    apiErrors: hideSecretsIn(error.apiErrors, secrets),
+    code: error.code,
+    details: hideSecretsIn(error.details, secrets) as string[],
+    message: hideSecretsIn(error.message, secrets) as string,
+    suggestion: error.suggestion
+  });
 }
 
 // Slack's own reason: "error" from the bot API, the text from a webhook.
