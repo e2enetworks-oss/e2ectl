@@ -127,6 +127,18 @@ async function run(
 }
 
 describe('tir endpoint commands', () => {
+  it('states the allowed disk range in create help', () => {
+    const program = createProgram(createTestRuntime());
+    const create = program.commands
+      .find((command) => command.name() === 'tir')
+      ?.commands.find((command) => command.name() === 'endpoint')
+      ?.commands.find((command) => command.name() === 'create');
+
+    expect(create?.helpInformation().replaceAll(/\s+/g, ' ')).toContain(
+      'Disk per worker in GB, from 10 to 2000 (default 100).'
+    );
+  });
+
   it('lists only visible frameworks and versions, marking creatable ones', async () => {
     const output = await run(
       ['--json', 'tir', 'endpoint', 'framework', 'list'],

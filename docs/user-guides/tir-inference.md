@@ -142,6 +142,9 @@ to the default is left out.
 `--env KEY=VALUE` (repeatable) and `--env-file` work on every framework. Use
 `--env-file` for tokens so they stay out of shell history.
 
+`--disk` sets each worker's disk, where the model is downloaded: 10 to 2000 GB, 100 by
+default.
+
 ## Change the plan
 
 ```bash
