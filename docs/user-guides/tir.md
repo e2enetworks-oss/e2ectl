@@ -143,6 +143,70 @@ Each `tir project member list --json` item looks like this:
 A project id you cannot use and a role that cannot read members both exit 1 with `TIR_FORBIDDEN`;
 the API does not tell them apart.
 
+### Manage Projects
+
+```bash
+e2ectl tir project create --name research-team --description "Model training"
+e2ectl tir project update <project-id> --name vision
+e2ectl tir project update <project-id> --description ""
+e2ectl tir project delete <project-id>
+```
+
+- These work in the account from `--account-id`, `E2E_TIR_ACCOUNT_ID` or `tir configure`.
+- `tir project create` makes a project that works in every location; you, the account Owner and its
+  Admins are added to it. A name is up to 50 letters, digits, underscores and hyphens, and no
+  other project in the account may have it. It prints the `tir configure` command that switches to
+  the new project.
+- `tir project update` changes the name, the description or both; a flag left out keeps the
+  project's value, and `--description ""` clears it. Nothing is sent when the values are already
+  set (`"changed": false`).
+- `tir project delete` deletes the project and **every resource in it, in every location**:
+  containers, VMs, endpoints, datasets, training clusters and the rest. It does not refuse while
+  resources exist; they are deleted in the background after the command returns, and members lose
+  access at once. It asks first in a terminal; scripts pass `--force`. If your TIR context points
+  at the deleted project, it says so: choose another with `e2ectl tir configure`.
+
+`tir project create --json` returns
+`{"account_id":1234,"action":"create","items":[{"created_at":"...","description":"Model training","id":44,"name":"research-team"}]}`;
+`update` returns `{"action":"update","changed":true,"item":{...},"project_id":44}`, and `delete`
+returns `{"action":"delete","cancelled":false,"project_id":44,"waited":false}` with a `warnings`
+list when the deleted project is the one in your TIR context.
+
+### Manage Members
+
+```bash
+e2ectl tir project member add --email asha@example.com --role project-lead
+e2ectl tir project member add --email ravi@example.com --role member --policy notebook-users
+e2ectl tir project member update <member-id> --role project-manager
+e2ectl tir project member update <member-id> --policy readers --policy notebook-users
+e2ectl tir project member remove <member-id>
+```
+
+- Roles are `project-lead`, `project-manager` and `member`, as in the console. Leads and managers
+  get their access from the role. A `member` needs at least one project policy: pass `--policy`
+  with the policy's name as shown under Project Settings > Policies in the console, once per
+  policy. Policies are created in the console.
+- `tir project member add` adds a user who is already in the account straight away. Any other
+  email gets an invitation from E2E; the person joins the account and the project once they accept
+  it, so the result says `"invited": true` and has no `member_id` yet. An email that is already a
+  member is refused; change that member's access with `member update` instead.
+- `tir project member update` changes the role, the policies or both; a flag left out keeps the
+  current value, and `--policy` replaces the member's policies. Moving a lead or manager to
+  `member` needs `--policy`.
+- `tir project member remove` takes away the member's access to the project and its resources.
+  SSH keys they attached to resources stay until you remove them. It asks first in a terminal;
+  scripts pass `--force`.
+- Owner, Admin and Team Lead rows get their access from the account role and cannot be changed
+  here; change them under Identity & Access Management (IAM) in the console. Your own role decides
+  which roles you can give and which members you can change; the API refuses the rest with
+  `TIR_FORBIDDEN`.
+
+`member add --json` returns
+`{"action":"member-add","email":"ravi@example.com","invited":false,"member_id":70,"project_id":91011,"role":"Member"}`;
+`member update` returns `{"action":"member-update","changed":true,"item":{...},"project_id":91011}`
+with the member row as `member list` shows it, and `member remove` returns
+`{"action":"member-remove","cancelled":false,"member_id":7,"project_id":91011}`.
+
 ## Which Value Wins
 
 The same order as everywhere else in `e2ectl`: the flag, then the environment variable, then the
@@ -200,6 +264,11 @@ one entry per platform set up.
 | `TIR project <id> was not found in account <id>.`                | Pick an id from `e2ectl tir project list --account-id <id>`.                                                  |
 | `Unsupported location`                                           | Use Delhi or Chennai (any case).                                                                              |
 | `TIR does not know image version <id>.`                          | Pick a version id from `e2ectl tir container image list`.                                                     |
+| `Project with the same name already exists.`                     | Pick another `--name`; names are unique in an account.                                                        |
+| `<email> is already a member of TIR project <id> ...`            | Change their access with `e2ectl tir project member update <member-id>`.                                      |
+| `TIR project <id> has no policy named "<name>".`                 | Use a name from the list the error prints, or create the policy in the console.                               |
+| `A project member needs at least one policy.`                    | Add `--policy <name>`, or give a `project-lead` or `project-manager` role.                                    |
+| `Member <id> is the account's <role> ...`                        | Change Owner, Admin and Team Lead access under Identity & Access Management (IAM) in the console.             |
 | `Your TIR role or policy does not allow this ...`                | Ask a project Owner or Admin for access, or check the project and location.                                   |
 | `Exceeded free resource limit of <n>`                            | Stop or delete a running resource, or add a payment method in the console.                                    |
 | `Action not allowed due to incomplete KYC` (or unverified email) | Finish KYC or verify your email in the console, then retry.                                                   |
