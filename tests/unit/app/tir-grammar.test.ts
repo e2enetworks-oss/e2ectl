@@ -80,7 +80,8 @@ const REFERENCE_ID_FLAGS = new Set([
   '--vector-db-id',
   '--version-id',
   '--vm-id',
-  '--vpc-id'
+  '--vpc-id',
+  '--vpc-ip-id'
 ]);
 
 const BANNED_FLAGS = new Set([
