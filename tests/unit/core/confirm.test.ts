@@ -1,4 +1,7 @@
-import { confirmUnlessForced } from '../../../src/core/confirm.js';
+import {
+  confirmByTypingUnlessForced,
+  confirmUnlessForced
+} from '../../../src/core/confirm.js';
 
 describe('confirmUnlessForced', () => {
   it('skips the question with --force', async () => {
@@ -31,5 +34,35 @@ describe('confirmUnlessForced', () => {
       details: ['Delete it?'],
       suggestion: expect.stringContaining('--force') as string
     });
+  });
+});
+
+describe('confirmByTypingUnlessForced', () => {
+  it('goes ahead only when the name is typed', async () => {
+    const prompt = vi.fn(() => Promise.resolve(' gpu-pool '));
+    const io = { isInteractive: true, prompt };
+
+    expect(
+      await confirmByTypingUnlessForced(io, false, 'Go?', 'name', 'gpu-pool')
+    ).toBe(true);
+    expect(prompt).toHaveBeenCalledWith(
+      'Go?\nType the name to confirm (gpu-pool): '
+    );
+    expect(
+      await confirmByTypingUnlessForced(io, false, 'Go?', 'name', 'gpu')
+    ).toBe(false);
+  });
+
+  it('never matches an empty name, and --force skips the question', async () => {
+    const prompt = vi.fn(() => Promise.resolve(''));
+    const io = { isInteractive: true, prompt };
+
+    expect(
+      await confirmByTypingUnlessForced(io, false, 'Go?', 'name', '')
+    ).toBe(false);
+    expect(await confirmByTypingUnlessForced(io, true, 'Go?', 'name', '')).toBe(
+      true
+    );
+    expect(prompt).not.toHaveBeenCalled();
   });
 });

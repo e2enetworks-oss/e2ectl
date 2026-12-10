@@ -1,4 +1,4 @@
-import { confirmUnlessForced } from '../../core/confirm.js';
+import { confirmByTypingUnlessForced } from '../../core/confirm.js';
 import { CliError, EXIT_CODES } from '../../core/errors.js';
 import {
   normalizePositiveId,
@@ -154,7 +154,8 @@ export class TirProjectService {
     // Read first: the question names the project, and an id the key cannot
     // use is refused before anything is asked.
     const project = await client.getProject(accountId, id);
-    const confirmed = await this.confirmByTyping(
+    const confirmed = await confirmByTypingUnlessForced(
+      this.dependencies,
       options.force,
       `Delete TIR project ${id} (${project.project_name})? Every resource in it is deleted in every location, not only this one: containers, VMs, endpoints, datasets, training clusters and the rest. Its members lose access and its policies are deleted. This cannot be undone.`,
       'project name',
@@ -334,7 +335,8 @@ export class TirProjectService {
     assertEditable(current);
 
     const email = memberEmail(current);
-    const confirmed = await this.confirmByTyping(
+    const confirmed = await confirmByTypingUnlessForced(
+      this.dependencies,
       options.force,
       `Remove ${email} (member ${id}) from TIR project ${projectId}? They lose access to the project and its resources. SSH keys already attached to resources stay until you remove them.`,
       "member's email",
@@ -356,30 +358,6 @@ export class TirProjectService {
       member_id: id,
       project_id: projectId
     };
-  }
-
-  // The console's rule for these deletes: type the name shown to confirm;
-  // anything else cancels. --force skips the question.
-  private async confirmByTyping(
-    force: boolean | undefined,
-    warning: string,
-    label: string,
-    expected: string
-  ): Promise<boolean> {
-    return await confirmUnlessForced(
-      {
-        confirm: async (question) =>
-          expected !== '' &&
-          (
-            await this.dependencies.prompt(
-              `${question}\nType the ${label} to confirm (${expected}): `
-            )
-          ).trim() === expected,
-        isInteractive: this.dependencies.isInteractive
-      },
-      force,
-      warning
-    );
   }
 
   private async accountRequest(options: TirProjectContextOptions): Promise<{

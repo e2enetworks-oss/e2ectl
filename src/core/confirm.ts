@@ -31,3 +31,34 @@ export async function confirmUnlessForced(
 
   return await io.confirm(question);
 }
+
+export interface TypedConfirmIo {
+  isInteractive: boolean;
+  prompt(message: string): Promise<string>;
+}
+
+// The console's rule for its most destructive actions: type the name shown
+// to confirm; any other answer cancels. --force skips the question, and
+// without a terminal the command fails and says to add --force.
+export async function confirmByTypingUnlessForced(
+  io: TypedConfirmIo,
+  force: boolean | undefined,
+  question: string,
+  label: string,
+  expected: string
+): Promise<boolean> {
+  return await confirmUnlessForced(
+    {
+      confirm: async (message) =>
+        expected !== '' &&
+        (
+          await io.prompt(
+            `${message}\nType the ${label} to confirm (${expected}): `
+          )
+        ).trim() === expected,
+      isInteractive: io.isInteractive
+    },
+    force,
+    question
+  );
+}
