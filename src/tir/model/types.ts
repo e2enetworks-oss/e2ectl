@@ -25,9 +25,11 @@ export interface TirModelApiItem {
   updated_at?: string | null;
 }
 
+// One bucket entry as E2E Object Storage lists it. A folder's name ends
+// in "/" and every name is the full key.
 export interface TirModelObjectApiItem {
   is_dir?: boolean | null;
-  last_modified?: string | null;
+  lastModified?: string | null;
   name: string;
   size?: number | null;
 }

@@ -336,17 +336,29 @@ describe('model command edges', () => {
     const objects = memoryClient({
       listObjects: () =>
         Promise.resolve([
-          { is_dir: false, last_modified: 't', name: 'a.bin', size: 10 },
-          { is_dir: true, name: 'dir', size: null }
+          {
+            is_dir: false,
+            lastModified: '2026-12-10T10:59:00Z',
+            name: 'a.bin',
+            size: 10
+          },
+          { is_dir: true, name: 'dir/', size: null }
         ])
     });
     const listed = await run(
       ['--json', 'tir', 'model', 'object', 'list', '77'],
       objects
     );
-    expect(
-      (JSON.parse(listed.output) as { items: unknown[] }).items
-    ).toHaveLength(2);
+    // E2E names the time lastModified; the CLI prints last_modified.
+    expect((JSON.parse(listed.output) as { items: unknown[] }).items).toEqual([
+      {
+        is_dir: false,
+        last_modified: '2026-12-10T10:59:00Z',
+        name: 'a.bin',
+        size: 10
+      },
+      { is_dir: true, last_modified: null, name: 'dir/', size: null }
+    ]);
 
     const cancelled = await run(
       ['tir', 'model', 'object', 'delete', '77', '--object-name', 'x'],

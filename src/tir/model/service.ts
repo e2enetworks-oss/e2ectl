@@ -27,6 +27,7 @@ import type {
   TirModelObjectDeleteCommandResult,
   TirModelObjectDeleteOptions,
   TirModelObjectListCommandResult,
+  TirModelObjectApiItem,
   TirModelObjectListOptions,
   TirModelObjectItem,
   TirModelStorageType
@@ -395,15 +396,10 @@ function withCredentialHint(item: TirModelItem, id: number): TirModelItem {
   return { ...item, credential_hint: `e2ectl tir model credential get ${id}` };
 }
 
-function toTirModelObjectItem(row: {
-  is_dir?: boolean | null;
-  last_modified?: string | null;
-  name: string;
-  size?: number | null;
-}): TirModelObjectItem {
+function toTirModelObjectItem(row: TirModelObjectApiItem): TirModelObjectItem {
   return {
     is_dir: row.is_dir === true,
-    last_modified: row.last_modified ?? null,
+    last_modified: row.lastModified ?? null,
     name: row.name,
     size: row.size ?? null
   };
