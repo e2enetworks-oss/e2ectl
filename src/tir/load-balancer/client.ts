@@ -216,8 +216,11 @@ export class TirLoadBalancerApiClient implements TirLoadBalancerClient {
     try {
       return await this.transport.request<unknown>({
         method: 'GET',
+        // The logs arrive inside the cluster's own {code/status, data} envelope;
+        // take its data (undefined when the reply is a bare "Success" ack with
+        // no logs), and otherwise hand back the shape as it is.
         parseResponse: (payload) =>
-          isRecord(payload) && 'data' in payload && 'code' in payload
+          isRecord(payload) && ('code' in payload || 'status' in payload)
             ? payload.data
             : payload,
         path: `${lbPath(id)}logs/`,

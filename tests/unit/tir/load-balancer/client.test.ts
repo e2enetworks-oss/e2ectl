@@ -128,6 +128,14 @@ describe('TirLoadBalancerApiClient', () => {
     expect(seen.query).toEqual({ last_n_lines: '5' });
     expect(seen.parseResponse?.({ logs: ['a'] })).toEqual({ logs: ['a'] });
     expect(seen.parseResponse?.(['a'])).toEqual(['a']);
+    // A bare "Success" ack carries no logs: take its (absent) data, not the
+    // envelope, so the status word is never printed as a log line.
+    expect(
+      seen.parseResponse?.({ code: 200, status: 'Success' })
+    ).toBeUndefined();
+    expect(
+      seen.parseResponse?.({ status: 'Success', data: ['GET /api 200'] })
+    ).toEqual(['GET /api 200']);
   });
 
   it('makes upstream failures retryable on reads and uncertain on writes', async () => {

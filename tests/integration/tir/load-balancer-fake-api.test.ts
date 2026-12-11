@@ -820,6 +820,28 @@ describe('tir load-balancer against a fake TIR API', () => {
     }
   });
 
+  it('reports no logs instead of a bare upstream Success', async () => {
+    const fixture = await start({
+      // The cluster acks an empty read with a status envelope carrying no logs.
+      [`GET ${LB}logs/`]: () => ({
+        body: { code: 200, status: 'Success' },
+        status: 200
+      })
+    });
+    try {
+      const logs = await fixture.run(['log', 'list', '9001', '--lines', '20']);
+      expect(logs.exitCode).toBe(0);
+      expect(json(logs.stdout)).toEqual({
+        action: 'log-list',
+        items: [],
+        load_balancer_id: 9001
+      });
+      expect(logs.stdout).not.toContain('Success');
+    } finally {
+      await fixture.stop();
+    }
+  });
+
   it('reads the balancer before any alert route and maps the not-ready refusal', async () => {
     const fixture = await start({
       'GET /gpu/gateway/9009/': () => failed(404, 'Gateway not found'),
