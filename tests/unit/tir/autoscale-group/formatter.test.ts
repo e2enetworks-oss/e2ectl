@@ -61,6 +61,41 @@ describe('tir autoscale-group human output', () => {
     }
   });
 
+  it('shows the VM private and public IP columns, not a VPC IP column', () => {
+    // Default network, as the sweep saw it: only the VPC IP came back, so it
+    // must appear as the Private IP, with the public IP in its own column.
+    const defaultNet = toAutoscaleGroupItem(
+      group({
+        replicas: [
+          {
+            ...REPLICA,
+            private_ip: null,
+            public_ip: '205.147.102.76',
+            vpc_ip: '10.0.213.132'
+          }
+        ],
+        vpc_id: null
+      })
+    );
+    const text = human({ action: 'get', item: defaultNet });
+    expect(text).not.toContain('VPC IP');
+    expect(text).toContain('10.0.213.132');
+    expect(text).toContain('205.147.102.76');
+
+    // On a VPC the private column is the VPC IP.
+    const onVpc = toAutoscaleGroupItem(
+      group({
+        replicas: [
+          { ...REPLICA, private_ip: '172.16.0.9', vpc_ip: '172.20.0.8' }
+        ],
+        vpc_id: 12
+      })
+    );
+    const vpcText = human({ action: 'get', item: onVpc });
+    expect(vpcText).toContain('172.20.0.8');
+    expect(vpcText).not.toContain('172.16.0.9');
+  });
+
   it('prints the creating, failed, held and scheduled states', () => {
     const creating = toAutoscaleGroupItem(
       group({
