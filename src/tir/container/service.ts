@@ -31,6 +31,7 @@ import {
 import {
   assertNotSavingImage,
   describeTirStatus,
+  explainSavedImageDelete,
   explainWriteError,
   containerError,
   freeDiskForItem,
@@ -926,7 +927,11 @@ export class TirContainerService {
       return { ...result, cancelled: true };
     }
 
-    await context.client.deleteSavedImage(context.ref.id, sid);
+    try {
+      await context.client.deleteSavedImage(context.ref.id, sid);
+    } catch (error: unknown) {
+      throw explainSavedImageDelete(error, sid);
+    }
     return { ...result, cancelled: false };
   }
 

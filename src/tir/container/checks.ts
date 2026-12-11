@@ -556,6 +556,30 @@ const WRITE_FAILURES: WriteFailure[] = [
   }
 ];
 
+// A saved image cannot be deleted while a container or endpoint still runs it.
+// The API names the resources in parentheses; keep them and say how to proceed.
+export function explainSavedImageDelete(
+  error: unknown,
+  savedImageId: number
+): unknown {
+  if (!(error instanceof AppError) || error.httpStatus !== 400) {
+    return error;
+  }
+  const text = `${tirApiText(error)} ${error.message}`;
+  if (!/currently in use by one or more resources/i.test(text)) {
+    return error;
+  }
+  const names = /\(([^)]*)\)/.exec(text)?.[1];
+  return rebuildError(error, {
+    code: 'TIR_CONTAINER_SAVED_IMAGE_IN_USE',
+    message:
+      names === undefined || names === ''
+        ? `Saved image ${savedImageId} is still in use by another resource.`
+        : `Saved image ${savedImageId} is still in use by ${names}.`,
+    suggestion: `Point each resource at another image first with \`${formatTirCommand('container update <id> --image-version-id <id>')}\`, then delete the saved image again.`
+  });
+}
+
 export function explainWriteError(
   error: unknown,
   id: number | undefined

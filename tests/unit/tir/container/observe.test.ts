@@ -1,4 +1,5 @@
-import { createHarness, readsOf } from './harness.js';
+import { AppError } from '../../../../src/core/errors.js';
+import { createHarness, failureOf, readsOf } from './harness.js';
 
 const SAVED = {
   created_at: '2026-12-05T10:00:00Z',
@@ -359,12 +360,21 @@ describe('tir container saved-image', () => {
 
   it('waits for the container to come back after a restore', async () => {
     const harness = await createHarness({
-      notebooks: { getNotebook: readsOf({ status: 'waiting' }, { status: 'ready' }) }
+      notebooks: {
+        getNotebook: readsOf({ status: 'waiting' }, { status: 'ready' })
+      }
     });
     harness.notebooks.listSavedImages.mockResolvedValue([SAVED]);
 
     expect(
-      await harness.run(['saved-image', 'restore', '4821', '55', '--force', '--wait'])
+      await harness.run([
+        'saved-image',
+        'restore',
+        '4821',
+        '55',
+        '--force',
+        '--wait'
+      ])
     ).toMatchObject({
       action: 'saved-image-restore',
       item: { status: 'ready' },
@@ -379,7 +389,14 @@ describe('tir container saved-image', () => {
     harness.notebooks.listSavedImages.mockResolvedValue([SAVED]);
 
     expect(
-      await harness.run(['saved-image', 'restore', '4821', '55', '--force', '--wait'])
+      await harness.run([
+        'saved-image',
+        'restore',
+        '4821',
+        '55',
+        '--force',
+        '--wait'
+      ])
     ).toMatchObject({
       action: 'saved-image-restore',
       waited: false
@@ -408,6 +425,33 @@ describe('tir container saved-image', () => {
       waited: false
     });
     expect(harness.notebooks.deleteSavedImage).toHaveBeenCalledWith(4821, 55);
+  });
+
+  it('explains a saved image still in use by a resource', async () => {
+    const harness = await createHarness({
+      notebooks: {
+        deleteSavedImage: vi.fn(() =>
+          Promise.reject(
+            new AppError('TIR API request failed', {
+              apiErrors:
+                'Cannot delete this image as it is currently in use by one or more resources. (web-ctr)',
+              code: 'API_REQUEST_FAILED',
+              httpStatus: 400
+            })
+          )
+        )
+      }
+    });
+    harness.notebooks.listSavedImages.mockResolvedValue([SAVED]);
+
+    const error = await failureOf(
+      harness.run(['saved-image', 'delete', '4821', '55', '--force'])
+    );
+
+    expect(error).toMatchObject({
+      code: 'TIR_CONTAINER_SAVED_IMAGE_IN_USE',
+      message: 'Saved image 55 is still in use by web-ctr.'
+    });
   });
 
   it('prints the saved images table', async () => {
