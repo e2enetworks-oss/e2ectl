@@ -580,6 +580,17 @@ describe('tir kubernetes node pools', () => {
     expect(error.code).toBe('TIR_KUBERNETES_LAST_POOL');
     expect(error.suggestion).toContain('kubernetes delete 103');
   });
+
+  it('refuses to delete the control plane pool', async () => {
+    const harness = await createHarness();
+
+    const error = (await failureOf(
+      harness.run(['node-pool', 'delete', '103', '411', '--force'])
+    )) as AppError;
+    expect(error.code).toBe('TIR_KUBERNETES_CONTROL_PLANE_POOL');
+    expect(error.suggestion).toContain('kubernetes delete 103');
+    expect(harness.kubernetes.deleteNodePool).not.toHaveBeenCalled();
+  });
 });
 
 describe('tir kubernetes reserved IPs', () => {
