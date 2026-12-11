@@ -58,6 +58,30 @@ describe('tir container ssh-key attach and detach', () => {
     ).rejects.toMatchObject({ code: 'TIR_SSH_KEY_NOT_APPLIED' });
   });
 
+  it('explains a 412 SSH update failure with a clear next step', async () => {
+    const harness = await createHarness({
+      notebooks: {
+        updateSshKeys: vi.fn(() =>
+          Promise.reject(
+            new AppError('TIR API request failed: SSH updation failed', {
+              code: 'API_REQUEST_FAILED',
+              httpStatus: 412
+            })
+          )
+        )
+      }
+    });
+
+    const error = await failureOf(
+      harness.run(['ssh-key', 'attach', '4821', '--ssh-key-id', '77'])
+    );
+
+    expect(error).toMatchObject({
+      code: 'TIR_CONTAINER_SSH_UPDATE_FAILED',
+      message: 'Could not update the SSH keys on container 4821.'
+    });
+  });
+
   it('exits 1 with the key ids when the check read fails', async () => {
     const harness = await createHarness({
       notebooks: {

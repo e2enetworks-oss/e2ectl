@@ -94,7 +94,10 @@ export async function sshKeyAttach(
     );
   }
 
-  await addSshKeys(context, ids, { noun: 'container' });
+  await addSshKeys(context, ids, {
+    explain: (error) => explainSshKeyUpdate(error, context.ref.id),
+    noun: 'container'
+  });
 
   return {
     action: 'ssh-key-attach',
@@ -133,6 +136,7 @@ export async function sshKeyDetach(
   const removal = await removeSshKeys(context, ids, {
     all,
     detachNote: '',
+    explain: (error) => explainSshKeyUpdate(error, id),
     force: options.force,
     noun: 'container'
   });
@@ -1210,6 +1214,24 @@ function explainPublicIpDetach(error: unknown, id: number): unknown {
     return rebuildError(error, {
       code: 'API_REQUEST_FAILED',
       suggestion: 'Attach another reserved IP first.'
+    });
+  }
+  return error;
+}
+
+// The cluster answers a 412 "SSH updation failed" when it cannot push the key
+// change to a running container. Say what happened and that stopping it first
+// is the reliable way through.
+function explainSshKeyUpdate(error: unknown, id: number): unknown {
+  if (
+    error instanceof AppError &&
+    error.httpStatus === 412 &&
+    /ssh updation failed/i.test(`${error.message} ${tirApiText(error)}`)
+  ) {
+    return rebuildError(error, {
+      code: 'TIR_CONTAINER_SSH_UPDATE_FAILED',
+      message: `Could not update the SSH keys on container ${id}.`,
+      suggestion: `Try again, or stop it first with \`${formatTirCommand(`container stop ${id} --wait`)}\` and then run the command.`
     });
   }
   return error;
