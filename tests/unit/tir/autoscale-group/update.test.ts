@@ -116,7 +116,6 @@ describe('tir autoscale-group update', () => {
     ).toEqual({
       base_max_replicas: 8,
       base_min_replicas: 2,
-      policy_type: 'scheduled',
       scale_mode: 'scheduled',
       scheduled_policies: [
         {
@@ -128,6 +127,35 @@ describe('tir autoscale-group update', () => {
         }
       ]
     });
+  });
+
+  it('keeps the metric when switching to scheduled, so it survives a round-trip', async () => {
+    // A usage-based group tuned to cpu-memory 55/75. Switching to scheduled must
+    // not overwrite its metric policy_type, so switching back later restores it.
+    const tuned = group({
+      cpu_threshold_percent: 55,
+      memory_threshold_percent: 75,
+      policy_type: 'elastic_combined',
+      scale_mode: 'elastic'
+    });
+    const harness = await createHarness({
+      client: { getGroup: vi.fn(() => Promise.resolve(tuned)) }
+    });
+
+    await harness.run([
+      'update',
+      '501',
+      '--scaling',
+      'scheduled',
+      '--schedule',
+      '0 9 * * *|3|8h'
+    ]);
+
+    const body = bodyOf(harness.client.updateGroup);
+    expect(body).not.toHaveProperty('policy_type');
+    expect(body).not.toHaveProperty('cpu_threshold_percent');
+    expect(body).not.toHaveProperty('memory_threshold_percent');
+    expect(body).toMatchObject({ scale_mode: 'scheduled' });
   });
 
   it('needs a schedule to switch a group that has none', async () => {

@@ -645,7 +645,10 @@ export function updatePlan(
   );
   if (mode === 'scheduled') {
     assertNoUsageFlags(flags);
-    addChanges(body, raw, { policy_type: 'scheduled' });
+    // policy_type and its thresholds are left as they are: scale_mode carries
+    // "scheduled", and the backend keeps policy_type as a stored label it never
+    // hands to the scaler while scheduled. Overwriting it with "scheduled" would
+    // drop the metric a later switch back to usage-based needs to restore.
   } else {
     if (mode === 'elastic' && currentMode !== 'elastic') {
       questions.push(...removalQuestion(raw));
