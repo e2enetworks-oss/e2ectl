@@ -483,19 +483,40 @@ describe('tir container security groups', () => {
         'attach',
         '4821',
         '--security-group-id',
-        '11442',
+        '11443',
         '--security-group-id',
-        '11443'
+        '11444'
       ])
     ).toMatchObject({
       action: 'security-group-attach',
-      done_ids: [11442, 11443],
-      security_group_ids: [11442, 11443]
+      done_ids: [11443, 11444],
+      security_group_ids: [11443, 11444]
     });
     expect(harness.notebooks.attachSecurityGroups).toHaveBeenCalledWith(
       4821,
-      [11442, 11443]
+      [11443, 11444]
     );
+  });
+
+  it('is a no-op when every group is already attached', async () => {
+    const harness = await createHarness();
+
+    // 11442 is already on the container (see the harness default), so attaching
+    // it again must not call the API and must not fail -- an idempotent no-op.
+    expect(
+      await harness.run([
+        'security-group',
+        'attach',
+        '4821',
+        '--security-group-id',
+        '11442'
+      ])
+    ).toMatchObject({
+      action: 'security-group-attach',
+      done_ids: [],
+      security_group_ids: [11442]
+    });
+    expect(harness.notebooks.attachSecurityGroups).not.toHaveBeenCalled();
   });
 
   it('refuses more than five before any call', async () => {
@@ -534,12 +555,14 @@ describe('tir container security groups', () => {
             })
           )
         ),
-        listSecurityGroups: vi.fn(() =>
-          Promise.resolve([
+        // Empty on the pre-attach read, then 1 and 2 after the failed add.
+        listSecurityGroups: vi
+          .fn()
+          .mockResolvedValueOnce([])
+          .mockResolvedValue([
             { id: 1, name: 'one' },
             { id: 2, name: 'two' }
           ])
-        )
       }
     });
 

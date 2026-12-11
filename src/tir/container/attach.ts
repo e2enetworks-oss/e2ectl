@@ -185,18 +185,29 @@ export async function securityGroupAttach(
     );
   }
 
-  try {
-    await context.client.attachSecurityGroups(context.ref.id, ids);
-  } catch (error: unknown) {
-    // The API does not roll back a partial add, so say what landed.
-    throw withDoneIds(
-      error,
-      await landedSecurityGroups(context.client, context.ref.id, ids)
-    );
+  // Groups already on the container need no call; the API fails the whole add
+  // when any id is already attached, so leave those out and make the attach an
+  // idempotent no-op, as the VM command does.
+  const attached = new Set(
+    (await context.client.listSecurityGroups(context.ref.id)).map(
+      (group) => group.id
+    )
+  );
+  const toAttach = ids.filter((id) => !attached.has(id));
+  if (toAttach.length > 0) {
+    try {
+      await context.client.attachSecurityGroups(context.ref.id, toAttach);
+    } catch (error: unknown) {
+      // The API does not roll back a partial add, so say what landed.
+      throw withDoneIds(
+        error,
+        await landedSecurityGroups(context.client, context.ref.id, toAttach)
+      );
+    }
   }
   return {
     action: 'security-group-attach',
-    done_ids: ids,
+    done_ids: toAttach,
     container_id: context.ref.id,
     security_group_ids: ids
   };

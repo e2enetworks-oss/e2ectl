@@ -279,7 +279,11 @@ describe('security groups', () => {
   it('passes a plain failure through the attach cleaning path', async () => {
     const boom = new Error('socket closed');
     const { context } = build({
-      notebooks: { attachSecurityGroups: vi.fn(() => Promise.reject(boom)) }
+      notebooks: {
+        attachSecurityGroups: vi.fn(() => Promise.reject(boom)),
+        // Nothing attached yet, so the group is actually sent and fails.
+        listSecurityGroups: vi.fn(() => Promise.resolve([]))
+      }
     });
 
     await expect(

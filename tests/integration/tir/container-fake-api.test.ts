@@ -883,6 +883,7 @@ describe('tir container against a fake TIR API', () => {
 
   it('attaches security groups in one POST', async () => {
     const fixture = await start({
+      'GET /gpu/notebooks/4821/security-groups/': () => ok([]),
       'POST /gpu/notebooks/4821/security-groups/': () => ok({})
     });
     try {
