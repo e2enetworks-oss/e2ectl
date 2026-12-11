@@ -878,7 +878,10 @@ export class TirContainerService {
     }
 
     await context.client.restoreSavedImage(context.ref.id, sid);
-    const waits = running && timeoutMs !== undefined;
+    // A restore restarts the container, so --wait must poll until it is ready
+    // again -- unless it was stopped, which a restore leaves stopped.
+    const waits =
+      toTirStatus(context.raw.status) !== 'stopped' && timeoutMs !== undefined;
     return {
       ...base,
       cancelled: false,

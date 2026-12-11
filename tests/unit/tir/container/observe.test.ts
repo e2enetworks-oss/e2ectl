@@ -357,6 +357,35 @@ describe('tir container saved-image', () => {
     expect(harness.notebooks.restoreSavedImage).toHaveBeenCalledWith(4821, 55);
   });
 
+  it('waits for the container to come back after a restore', async () => {
+    const harness = await createHarness({
+      notebooks: { getNotebook: readsOf({ status: 'waiting' }, { status: 'ready' }) }
+    });
+    harness.notebooks.listSavedImages.mockResolvedValue([SAVED]);
+
+    expect(
+      await harness.run(['saved-image', 'restore', '4821', '55', '--force', '--wait'])
+    ).toMatchObject({
+      action: 'saved-image-restore',
+      item: { status: 'ready' },
+      waited: true
+    });
+  });
+
+  it('does not wait for a restore on a stopped container', async () => {
+    const harness = await createHarness({
+      notebooks: { getNotebook: readsOf({ status: 'stopped' }) }
+    });
+    harness.notebooks.listSavedImages.mockResolvedValue([SAVED]);
+
+    expect(
+      await harness.run(['saved-image', 'restore', '4821', '55', '--force', '--wait'])
+    ).toMatchObject({
+      action: 'saved-image-restore',
+      waited: false
+    });
+  });
+
   it('always asks before deleting a saved image', async () => {
     const harness = await createHarness();
     harness.notebooks.listSavedImages.mockResolvedValue([SAVED]);
