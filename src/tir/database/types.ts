@@ -189,6 +189,7 @@ export interface TirDatabaseApiConnect {
 
 export interface TirDatabaseApiUser {
   name?: string | null;
+  rolcanlogin?: boolean | null;
   rolname?: string | null;
   username?: string | null;
 }

@@ -69,7 +69,7 @@ describe('tir vm snapshot restore', () => {
     await harness.run(['restore', '9001'], { json: false });
 
     expect(harness.confirm).toHaveBeenCalledWith(
-      `${QUESTION} VM web-1 is stopped now; a local restore may start it again and bill it, so check \`e2ectl tir vm get 4102\` and stop it if needed. Continue?`
+      `${QUESTION} VM web-1 is stopped now; a restore may start it again and bill it, so check \`e2ectl tir vm get 4102\` and stop it if needed. Continue?`
     );
   });
 

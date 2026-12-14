@@ -409,7 +409,6 @@ export class TirTrainingClusterService {
     const id = assertClusterId(clusterId);
     const context = await this.context(options, id);
     const cluster = await this.read(context, id);
-    // The API lets read-only members delete, so the CLI always asks.
     const confirmed = await confirmByTypingUnlessForced(
       this.dependencies,
       options.force,

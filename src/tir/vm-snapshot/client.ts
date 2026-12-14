@@ -1,8 +1,7 @@
 // API quirks:
 // - There is no read by snapshot id: the lists are the reads, and every wait
 //   polls a list.
-// - The project list is read with `tier=local`, the snapshots the console
-//   lists.
+// - The project list is read with the same filter the console sends.
 // - The project list and delete work after the VM is deleted; every route
 //   under the VM id answers 404 once it is.
 // - The schedule is read at snapshots/schedule/ but saved with a PUT on

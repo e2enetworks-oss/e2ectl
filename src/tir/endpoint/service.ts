@@ -1921,8 +1921,8 @@ function toPlan(raw: TirEndpointApiItem): TirEndpointPlan {
   };
 }
 
-// Committed by the endpoint's current plan, as the API's is_committed() and
-// the console decide. committed_info is the latest term record of any plan,
+// Committed by the endpoint's current plan, as the console decides.
+// committed_info is the latest term record of any plan,
 // so it stays after a term ends on hourly billing.
 function isCommitted(raw: TirEndpointApiItem): boolean {
   return raw.sku_details?.plan?.sku_type === 'committed';

@@ -288,7 +288,8 @@ export function toExtensionItem(
 }
 
 // The platform's own roles, never offered to connect as or reset; the
-// console hides the same set. e2eadmin is the customer's admin login.
+// console hides the same set, and roles that cannot log in. e2eadmin is the
+// customer's admin login.
 const PLATFORM_ROLES = new Set(['postgres', 'replicator', 'e2emanaged']);
 
 export function toUserItem(
@@ -298,6 +299,7 @@ export function toUserItem(
   const trimmed = username.trim();
   if (
     trimmed === '' ||
+    api.rolcanlogin === false ||
     trimmed.startsWith('pg_') ||
     PLATFORM_ROLES.has(trimmed)
   ) {

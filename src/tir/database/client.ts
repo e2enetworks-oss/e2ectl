@@ -567,9 +567,8 @@ export class TirDatabaseApiClient implements TirDatabaseClient {
 
 type UsersPayload = TirDatabaseApiUser[] | { users?: TirDatabaseApiUser[] };
 
-// The users reply is passed through from the database service still wrapped
-// in its own envelope ({ code, data: { users } }), as the console's
-// unwrapProxied handles. Accept that, a bare { users } or a bare list.
+// The users reply comes wrapped twice ({ code, data: { users } } inside the
+// usual envelope). Accept that, a bare { users } or a bare list.
 function usersFrom(data: unknown): TirDatabaseApiUser[] {
   let payload = data as UsersPayload | { data?: unknown } | null | undefined;
   if (

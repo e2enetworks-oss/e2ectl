@@ -286,7 +286,7 @@ export class TirVmSnapshotService {
       `Restoring snapshot ${snapshot.name} (${id}) overwrites VM ${vm.name} (${vmId})'s disk. Changes since the snapshot was taken are permanently lost, and the VM stays offline until the restore finishes.`,
       ...(stopped
         ? [
-            `VM ${vm.name} is stopped now; a local restore may start it again and bill it, so check ${cmd(`vm get ${vmId}`)} and stop it if needed.`
+            `VM ${vm.name} is stopped now; a restore may start it again and bill it, so check ${cmd(`vm get ${vmId}`)} and stop it if needed.`
           ]
         : []),
       'Continue?'
