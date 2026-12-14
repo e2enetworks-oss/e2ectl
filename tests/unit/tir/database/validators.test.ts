@@ -85,7 +85,11 @@ describe('tir database validators', () => {
 
   it('checks cron expressions', () => {
     expect(normalizeCron('0 2 * * *')).toBe('0 2 * * *');
-    expect(normalizeCron('*/5 0-23 1,15 * 0-7')).toBe('*/5 0-23 1,15 * 0-7');
+    expect(normalizeCron('5 0-23 1,15 * 0-7')).toBe('5 0-23 1,15 * 0-7');
+    // The console refuses a cron that runs more than once an hour.
+    for (const cron of ['*/5 * * * *', '* 2 * * *', '0,30 * * * *']) {
+      expect(() => normalizeCron(cron)).toThrow(/once an hour/);
+    }
     expect(() => normalizeCron('bad')).toThrow();
     expect(() => normalizeCron('60 * * * *')).toThrow();
     expect(() => normalizeCron('* * * * * *')).toThrow();

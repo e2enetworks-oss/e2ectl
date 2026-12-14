@@ -209,6 +209,13 @@ export function normalizeCron(value: string): string {
       }
     }
   }
+  // A snapshot runs at most once an hour: the minute must be one number.
+  if (!/^\d+$/u.test(parts[0]!)) {
+    throw usageError(
+      'Snapshots run at most once an hour.',
+      'Set the minute to one number, like "30 * * * *" for hourly at :30.'
+    );
+  }
   return parts.join(' ');
 }
 

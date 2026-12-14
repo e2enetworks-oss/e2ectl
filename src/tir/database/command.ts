@@ -773,7 +773,7 @@ function buildScheduleCommand(
       )
       .option(
         '--cron <cron>',
-        'Five-field cron in IST. Daily "0 2 * * *", every 6 hours "0 */6 * * *", weekly "0 2 * * 0".'
+        'Five-field cron in IST, at most once an hour. Daily "0 2 * * *", every 6 hours "0 */6 * * *", weekly "0 2 * * 0".'
       )
       .option('--retention <count>', 'How many snapshots to keep, 1-60.')
       .option(
