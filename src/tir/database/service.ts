@@ -1487,6 +1487,14 @@ export class TirDatabaseService {
     } catch (error: unknown) {
       throw explainScheduleError(error, id);
     }
+    // Saving a schedule always turns it on, so a retention change alone
+    // would quietly restart a schedule that was turned off.
+    if (!currentSchedule.enabled && cron === undefined) {
+      throw usageError(
+        `The snapshot schedule of database ${id} is off.`,
+        'Pass --cron to turn it on again, with --retention if needed.'
+      );
+    }
     if (
       retention !== undefined &&
       currentSchedule.retention_count !== null &&

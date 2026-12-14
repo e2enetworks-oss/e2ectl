@@ -1988,6 +1988,28 @@ describe('tir database write and read failures', () => {
     expect(client.updateSchedule).not.toHaveBeenCalled();
   });
 
+  it('refuses a retention change alone on a schedule that is off', async () => {
+    const client = fakeClient({
+      getSchedule: vi.fn(async () => ({
+        cron_expression: '0 2 * * *',
+        enabled: false,
+        frequency: 'custom_cron',
+        retention_count: 7
+      }))
+    });
+    await expect(
+      fixture({ client }).run([
+        'snapshot',
+        'schedule',
+        'update',
+        '9101',
+        '--retention',
+        '3'
+      ])
+    ).rejects.toMatchObject({ code: 'USAGE' });
+    expect(client.updateSchedule).not.toHaveBeenCalled();
+  });
+
   it('rejects a user that does not exist and a weak password', async () => {
     await expect(
       fixture().run([
