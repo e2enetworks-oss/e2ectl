@@ -440,7 +440,9 @@ function normalizeRulesJson(content: string): SecurityGroupRuleInput[] {
       );
     }
 
-    normalizedRules.push(pickRuleFields(rule as Record<string, unknown>, index));
+    normalizedRules.push(
+      pickRuleFields(rule as Record<string, unknown>, index)
+    );
   });
 
   return normalizedRules;

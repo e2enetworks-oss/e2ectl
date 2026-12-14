@@ -326,10 +326,9 @@ export class TirModelService {
   ): Promise<boolean> {
     // The exact key as the prefix keeps the read to that name even in a folder
     // with more keys than one listing returns.
-    const rows = await this.runRead(
-      () => client.listObjects(id, objectName),
-      { id }
-    );
+    const rows = await this.runRead(() => client.listObjects(id, objectName), {
+      id
+    });
     return rows.some((row) => row.name === objectName);
   }
 
