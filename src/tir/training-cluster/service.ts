@@ -456,10 +456,12 @@ export class TirTrainingClusterService {
       return result;
     }
 
-    const confirmed = await confirmUnlessForced(
+    const confirmed = await confirmByTypingUnlessForced(
       this.dependencies,
       options.force,
-      `Terminate training cluster ${cluster.name} (${id})? Running jobs stop, nodes are released and billing stops. The record stays until you delete it.`
+      `Terminate training cluster ${cluster.name} (${id})? Running jobs stop, nodes are released and billing stops. The record stays until you delete it.`,
+      'training cluster name',
+      cluster.name
     );
     if (!confirmed) {
       return { ...result, cancelled: true };
@@ -1095,10 +1097,12 @@ export class TirTrainingClusterService {
       waited: false as const
     };
 
-    const confirmed = await confirmUnlessForced(
+    const confirmed = await confirmByTypingUnlessForced(
       this.dependencies,
       options.force,
-      `Delete partition ${saved.name} of training cluster ${cluster.name} (${id})? Running jobs keep running; queued jobs that name it will not be scheduled.${controllerRestarts(cluster)}`
+      `Delete partition ${saved.name} of training cluster ${cluster.name} (${id})? Running jobs keep running; queued jobs that name it will not be scheduled.${controllerRestarts(cluster)}`,
+      'partition name',
+      saved.name
     );
     if (!confirmed) {
       return { ...result, cancelled: true };

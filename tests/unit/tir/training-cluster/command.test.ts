@@ -721,6 +721,30 @@ describe('tir training-cluster prompts', () => {
   });
 });
 
+describe('tir training-cluster typed terminate', () => {
+  it('terminates once the cluster name is typed, and a wrong name cancels', async () => {
+    const mocks = clientMocks();
+    const wrong = await runCli([...TC, 'terminate', '501'], mocks, {
+      confirm: true,
+      runtime: { prompt: () => Promise.resolve('llm-train') }
+    });
+    expect(wrong.stdout).toContain('ancel');
+    expect(mocks.runAction).not.toHaveBeenCalled();
+
+    const prompt = vi.fn(() => Promise.resolve('llm-train-a'));
+    await runCli([...TC, 'terminate', '501'], mocks, {
+      confirm: false,
+      runtime: { prompt }
+    });
+    expect(prompt).toHaveBeenCalledWith(
+      expect.stringContaining(
+        'Type the training cluster name to confirm (llm-train-a)'
+      )
+    );
+    expect(mocks.runAction).toHaveBeenCalledTimes(1);
+  });
+});
+
 describe('tir training-cluster terminate, resize, restart, update', () => {
   it('terminates and re-reads the cluster', async () => {
     const mocks = clientMocks();

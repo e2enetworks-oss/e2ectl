@@ -639,6 +639,29 @@ describe('tir training-cluster partition', () => {
     expect(mocks.runAction).not.toHaveBeenCalled();
   });
 
+  it('deletes a partition once its name is typed, and a wrong name cancels', async () => {
+    const wrong = mocksFor();
+    const cancelled = await runCli(
+      [...TC, 'partition', 'delete', '501', '--name', 'debug'],
+      wrong,
+      { confirm: true, runtime: { prompt: () => Promise.resolve('gpu') } }
+    );
+    expect(cancelled.stdout).toContain('ancel');
+    expect(wrong.runAction).not.toHaveBeenCalled();
+
+    const typed = mocksFor();
+    await runCli(
+      [...TC, 'partition', 'delete', '501', '--name', 'debug'],
+      typed,
+      { confirm: false, runtime: { prompt: () => Promise.resolve('debug') } }
+    );
+    expect(
+      (sentConfig(typed).partitions as { name: string }[]).map(
+        (partition) => partition.name
+      )
+    ).not.toContain('debug');
+  });
+
   it('add reports the partition as sent when the reply is the old cluster', async () => {
     const mocks = mocksFor();
     mocks.runAction.mockResolvedValue(DETAIL);

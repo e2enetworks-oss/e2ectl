@@ -168,7 +168,8 @@ e2ectl tir training-cluster partition delete 501 --name debug --force
   that is disabled falls back to `all`. `update --enable` turns it back on.
 - Up to 20 partitions. The platform's names (`all`, `default`, `slinky`, `cpu-workers`, `llm`,
   `asr`, `vision`, `tts`) are reserved. Rename a partition by deleting it and adding it again.
-- `delete` asks first: queued jobs that name the partition will not be scheduled.
+- `delete` asks you to type the partition name, as the console does: queued jobs that name the
+  partition will not be scheduled.
 - Every partition change rewrites `slurm.conf` like `slurm-config update`. On some clusters it also
   restarts the controller; `add` and `update` then print a warning, and `delete` says so when it
   asks.
@@ -233,7 +234,8 @@ e2ectl tir training-cluster delete 501 --force
 ```
 
 - `terminate` stops billing and keeps the record (status `terminated`). Terminating a cluster that
-  is already terminating or terminated changes nothing.
+  is already terminating or terminated changes nothing. It asks you to type the cluster name, as
+  the console does.
 - `delete` removes the record. Deleting needs the Delete permission in your project. It asks you to
   type the cluster name, as the console does; any other answer cancels.
 - Storage is kept either way. A failed cluster keeps its name until you delete it.
