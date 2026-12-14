@@ -22,6 +22,20 @@ interface GlobalOptions {
   json?: boolean;
 }
 
+function addTicketTypeOptions<TCommand extends Command>(
+  command: TCommand
+): TCommand {
+  return command
+    .option(
+      '--soc-ticket',
+      'The ticket is a SOC ticket (category SOC in the ticket list).'
+    )
+    .option(
+      '--abuse-ticket',
+      'The ticket is an Abuse ticket (category Abuse in the ticket list).'
+    );
+}
+
 /**
  * Write a command result: any warnings go to stderr (so stdout stays a clean,
  * parseable payload — especially under --json), the result itself to stdout.
@@ -63,7 +77,7 @@ export function buildSupportTicketCommand(runtime: CliRuntime): Command {
       .option('--per-page <perPage>', 'Page size.')
       .option(
         '--category <category>',
-        'Filter by category. Repeat for multiple values (e.g. --category Cloud --category Billing). One or more of: Cloud, Network, Billing, Sales. Comma-separated values are also accepted for backward compatibility.',
+        'Filter by category. Repeat for multiple values (e.g. --category Cloud --category Billing). One or more of: Cloud, Network, Billing, Sales, SOC, Abuse. SOC and Abuse are sent as boolean filters. Comma-separated values are also accepted for backward compatibility.',
         collectValues,
         []
       )
@@ -103,17 +117,19 @@ export function buildSupportTicketCommand(runtime: CliRuntime): Command {
   );
 
   addContextOptions(
-    command
-      .command('get <ticketId>')
-      .description('Get details for one support ticket by its local id.')
-      .option(
-        '--contact-email <email>',
-        'Contact person email to scope the request.'
-      )
-      .option(
-        '--contact-type <type>',
-        'Contact person type: Technical Lead, Billing, Manager, or Admin.'
-      )
+    addTicketTypeOptions(
+      command
+        .command('get <ticketId>')
+        .description('Get details for one support ticket by its local id.')
+        .option(
+          '--contact-email <email>',
+          'Contact person email to scope the request.'
+        )
+        .option(
+          '--contact-type <type>',
+          'Contact person type: Technical Lead, Billing, Manager, or Admin.'
+        )
+    )
   ).action(
     async (
       ticketId: string,
@@ -281,19 +297,21 @@ function buildSupportTicketReplyCommand(
   });
 
   addContextOptions(
-    command
-      .command('list <ticketId>')
-      .description(
-        'List the conversation threads (comments + replies) on a ticket.'
-      )
-      .option(
-        '--contact-email <email>',
-        'Contact person email to scope the request.'
-      )
-      .option(
-        '--contact-type <type>',
-        'Contact person type: Technical Lead, Billing, Manager, or Admin.'
-      )
+    addTicketTypeOptions(
+      command
+        .command('list <ticketId>')
+        .description(
+          'List the conversation threads (comments + replies) on a ticket.'
+        )
+        .option(
+          '--contact-email <email>',
+          'Contact person email to scope the request.'
+        )
+        .option(
+          '--contact-type <type>',
+          'Contact person type: Technical Lead, Billing, Manager, or Admin.'
+        )
+    )
   ).action(
     async (
       ticketId: string,
@@ -310,24 +328,26 @@ function buildSupportTicketReplyCommand(
   );
 
   addContextOptions(
-    command
-      .command('create <ticketId>')
-      .description('Post a reply on an existing support ticket.')
-      .requiredOption('--comment <comment>', 'Reply body (<= 250 chars).')
-      .option(
-        '--attachment <path>',
-        'Attach a file (read from disk and base64-encoded). Repeat for multiple attachments.',
-        collectValues,
-        []
-      )
-      .option(
-        '--contact-email <email>',
-        'Contact person email scope for the reply.'
-      )
-      .option(
-        '--contact-type <type>',
-        'Contact person type: Technical Lead, Billing, Manager, or Admin.'
-      )
+    addTicketTypeOptions(
+      command
+        .command('create <ticketId>')
+        .description('Post a reply on an existing support ticket.')
+        .requiredOption('--comment <comment>', 'Reply body (<= 250 chars).')
+        .option(
+          '--attachment <path>',
+          'Attach a file (read from disk and base64-encoded). Repeat for multiple attachments.',
+          collectValues,
+          []
+        )
+        .option(
+          '--contact-email <email>',
+          'Contact person email scope for the reply.'
+        )
+        .option(
+          '--contact-type <type>',
+          'Contact person type: Technical Lead, Billing, Manager, or Admin.'
+        )
+    )
   ).action(
     async (
       ticketId: string,

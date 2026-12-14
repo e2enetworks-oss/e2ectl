@@ -11,6 +11,9 @@ export type SupportTicketPriority = 'High' | 'Low' | 'Medium';
 
 export type SupportTicketCategory = 'Billing' | 'Cloud' | 'Network' | 'Sales';
 
+export type SupportTicketFilterCategory =
+  SupportTicketCategory | 'Abuse' | 'SOC';
+
 export interface SupportTicketResource {
   id?: string;
   ip_address?: string;
@@ -91,11 +94,13 @@ export interface SupportTicketCreateRequest {
 }
 
 export interface SupportTicketReplyRequest {
+  abuse_ticket: boolean;
   comment: string;
   contact_person_email: string;
   contact_person_type: SupportTicketContactPersonType | '';
   file_name?: string[];
   imagedata?: string[];
+  soc_ticket?: boolean;
 }
 
 export interface SupportTicketCloseRequest {
@@ -134,8 +139,10 @@ export interface SupportTicketTimelineEvent {
 }
 
 export interface SupportTicketGetQuery {
+  abuse_ticket?: boolean;
   contact_person_email?: string;
   contact_person_type?: string;
+  soc_ticket?: boolean;
 }
 
 export interface SupportTicketThreadAuthor {

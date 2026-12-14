@@ -169,7 +169,7 @@ describe('SupportTicketService', () => {
     });
   });
 
-  it('forwards standard categories as ticket_category', async () => {
+  it('splits SOC/Abuse out of --category and forwards remaining categories as ticket_category', async () => {
     const { listTickets, service } = createServiceFixture();
 
     listTickets.mockResolvedValue({
@@ -186,20 +186,14 @@ describe('SupportTicketService', () => {
 
     await service.listTickets({
       profile: 'prod',
-      category: ['cloud,billing']
+      category: ['cloud,SOC,Abuse,billing']
     });
 
-    expect(listTickets).toHaveBeenCalledWith({ category: 'Cloud,Billing' });
-  });
-
-  it('rejects SOC/Abuse category filters that are not offered', async () => {
-    const { listTickets, service } = createServiceFixture();
-
-    await expect(
-      service.listTickets({ profile: 'prod', category: ['SOC'] })
-    ).rejects.toMatchObject({ code: 'INVALID_ENUM_INPUT' });
-
-    expect(listTickets).not.toHaveBeenCalled();
+    expect(listTickets).toHaveBeenCalledWith({
+      abuseTicket: true,
+      category: 'Cloud,Billing',
+      socTicket: true
+    });
   });
 
   it('expands --status open/resolved and --priority urgent presets', async () => {
@@ -960,9 +954,11 @@ describe('SupportTicketService', () => {
     });
 
     expect(replyTicket).toHaveBeenCalledWith(42, {
+      abuse_ticket: false,
       comment: 'Any update?',
       contact_person_email: '',
-      contact_person_type: ''
+      contact_person_type: '',
+      soc_ticket: false
     });
     expect(result).toEqual({
       action: 'reply-create',
@@ -981,13 +977,14 @@ describe('SupportTicketService', () => {
     expect(replyTicket).not.toHaveBeenCalled();
   });
 
-  it('reply forwards contact filters and base64-encoded attachments', async () => {
+  it('reply forwards contact filters, abuse_ticket, and base64-encoded attachments', async () => {
     const { readAttachmentFile, replyTicket, service } = createServiceFixture();
 
     replyTicket.mockResolvedValue({ message: 'Reply posted.' });
     readAttachmentFile.mockResolvedValueOnce(Buffer.from([0xff, 0xd8, 0xff]));
 
     await service.replyTicket('466', {
+      abuseTicket: true,
       profile: 'prod',
       attachment: ['/tmp/photo.jpg'],
       comment: 'hi',
@@ -996,12 +993,49 @@ describe('SupportTicketService', () => {
     });
 
     expect(replyTicket).toHaveBeenCalledWith(466, {
+      abuse_ticket: true,
       comment: 'hi',
       contact_person_email: 'me@example.com',
       contact_person_type: 'Admin',
       file_name: ['photo.jpg'],
-      imagedata: ['data:image/jpeg;base64,/9j/']
+      imagedata: ['data:image/jpeg;base64,/9j/'],
+      soc_ticket: false
     });
+  });
+
+  it('routes a reply to the SOC ticket table when --soc-ticket is set', async () => {
+    const { replyTicket, service } = createServiceFixture();
+
+    replyTicket.mockResolvedValue({ message: 'Reply posted.' });
+
+    await service.replyTicket('466', {
+      profile: 'prod',
+      comment: 'hi',
+      socTicket: true
+    });
+
+    expect(replyTicket).toHaveBeenCalledWith(466, {
+      abuse_ticket: false,
+      comment: 'hi',
+      contact_person_email: '',
+      contact_person_type: '',
+      soc_ticket: true
+    });
+  });
+
+  it('rejects a reply that sets both --soc-ticket and --abuse-ticket', async () => {
+    const { replyTicket, service } = createServiceFixture();
+
+    await expect(
+      service.replyTicket('466', {
+        abuseTicket: true,
+        profile: 'prod',
+        comment: 'hi',
+        socTicket: true
+      })
+    ).rejects.toMatchObject({ code: 'INVALID_INPUT_COMBINATION' });
+
+    expect(replyTicket).not.toHaveBeenCalled();
   });
 
   it('closes a ticket with a trimmed comment and optional contact filters', async () => {
@@ -1285,21 +1319,14 @@ describe('SupportTicketService', () => {
     expect(result.warnings[0]).toContain('truncated');
   });
 
-  it('forwards contact filters to listReplies as query params', async () => {
+  it('forwards the SOC/abuse flags to listReplies as query params', async () => {
     const { listReplies, service } = createServiceFixture();
 
     listReplies.mockResolvedValue([]);
 
-    await service.getReplies('466', {
-      profile: 'prod',
-      contactEmail: 'me@example.com',
-      contactType: 'Admin'
-    });
+    await service.getReplies('466', { abuseTicket: true, profile: 'prod' });
 
-    expect(listReplies).toHaveBeenCalledWith(466, {
-      contact_person_email: 'me@example.com',
-      contact_person_type: 'Admin'
-    });
+    expect(listReplies).toHaveBeenCalledWith(466, { abuse_ticket: true });
   });
 
   it('caps concurrent getThread calls at THREAD_EXPANSION_CONCURRENCY when many summaries are truncated', async () => {

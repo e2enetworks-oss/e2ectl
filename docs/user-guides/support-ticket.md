@@ -38,7 +38,7 @@ e2ectl myaccount support-ticket list --page-no 2 --per-page 25
 
 - `--status open` covers `Open`, `On Hold`, `Waiting on Customer`, and `Escalated`; `--status resolved` covers `Resolved` and `Closed`. You can also pass exact statuses (`New`, `Open`, `On Hold`, `Waiting on Customer`, `Escalated`, `Resolved`, `Closed`).
 - `--priority urgent` covers `High` and `Medium`; or pass `High`, `Medium`, or `Low` directly.
-- `--category` accepts `Cloud`, `Network`, `Billing`, and `Sales`.
+- `--category` accepts `Cloud`, `Network`, `Billing`, `Sales`, `SOC`, and `Abuse`.
 - Repeat any of these flags to combine values, e.g. `--status Open --status Escalated`.
 
 ### Read The Reply Thread
@@ -104,6 +104,18 @@ e2ectl myaccount support-ticket timeline <ticket-id> --month 5 --year 2026
 ```
 
 Lists the ticket's activity (creation, status changes, comments) in chronological order. Narrow the view with the optional `--month` (1-12) and `--year` filters.
+
+### Work With SOC And Abuse Tickets
+
+A ticket listed with category `SOC` or `Abuse` (find them with `--category SOC` or `--category Abuse`) needs the matching flag on `get`, `reply list`, and `reply create`:
+
+```bash
+e2ectl myaccount support-ticket get <ticket-id> --soc-ticket
+e2ectl myaccount support-ticket reply list <ticket-id> --abuse-ticket
+e2ectl myaccount support-ticket reply create <ticket-id> --abuse-ticket --comment "..."
+```
+
+`--soc-ticket` and `--abuse-ticket` are mutually exclusive.
 
 ## Examples
 

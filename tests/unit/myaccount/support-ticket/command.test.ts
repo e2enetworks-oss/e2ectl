@@ -1,5 +1,4 @@
 import { Command } from 'commander';
-
 import { CLI_COMMAND_NAME } from '../../../../src/app/metadata.js';
 import { createProgram } from '../../../../src/app/program.js';
 import type { CliRuntime } from '../../../../src/app/runtime.js';
@@ -212,7 +211,9 @@ describe('support-ticket commands', () => {
       '--category',
       'Cloud',
       '--category',
-      'Billing',
+      'SOC',
+      '--category',
+      'Abuse',
       '--status',
       'New',
       '--status',
@@ -226,8 +227,10 @@ describe('support-ticket commands', () => {
     ]);
 
     expect(supportTicketStub.listTickets).toHaveBeenCalledWith({
-      category: 'Cloud,Billing',
+      abuseTicket: true,
+      category: 'Cloud',
       priority: 'High,Low',
+      socTicket: true,
       status: 'New,Closed',
       year: 2026
     });
@@ -247,7 +250,7 @@ describe('support-ticket commands', () => {
       '--profile',
       'prod',
       '--category',
-      'Cloud,Billing',
+      'Cloud,SOC,Abuse',
       '--status',
       'open',
       '--priority',
@@ -257,8 +260,10 @@ describe('support-ticket commands', () => {
     ]);
 
     expect(supportTicketStub.listTickets).toHaveBeenCalledWith({
-      category: 'Cloud,Billing',
+      abuseTicket: true,
+      category: 'Cloud',
       priority: 'High,Medium',
+      socTicket: true,
       status: 'Open,On Hold,Waiting on Customer,Escalated',
       year: 2026
     });
@@ -280,7 +285,7 @@ describe('support-ticket commands', () => {
       '--category',
       'Cloud,Billing',
       '--category',
-      'Sales',
+      'SOC',
       '--status',
       'open',
       '--status',
@@ -288,7 +293,8 @@ describe('support-ticket commands', () => {
     ]);
 
     expect(supportTicketStub.listTickets).toHaveBeenCalledWith({
-      category: 'Cloud,Billing,Sales',
+      category: 'Cloud,Billing',
+      socTicket: true,
       status: 'Open,On Hold,Waiting on Customer,Escalated,Closed'
     });
   });
@@ -360,34 +366,6 @@ describe('support-ticket commands', () => {
     expect(stdout.buffer).toContain('Asha Iyer');
   });
 
-  it('no longer offers the removed ticket routing flags', async () => {
-    const flagCases: string[][] = [
-      ['get', '42', '--soc-ticket'],
-      ['get', '42', '--abuse-ticket'],
-      ['reply', 'list', '42', '--soc-ticket'],
-      ['reply', 'create', '42', '--comment', 'hi', '--abuse-ticket']
-    ];
-
-    for (const extra of flagCases) {
-      const { runtime } = createRuntimeFixture();
-      await seedProfile(runtime);
-      const program = createProgram(runtime);
-      exitOverrideAll(program);
-
-      await expect(
-        program.parseAsync([
-          'node',
-          CLI_COMMAND_NAME,
-          'myaccount',
-          'support-ticket',
-          ...extra,
-          '--profile',
-          'prod'
-        ])
-      ).rejects.toMatchObject({ code: 'commander.unknownOption' });
-    }
-  });
-
   it('no longer offers --channel or --priority-ticket on create and reply', async () => {
     const createCase = [
       'create',
@@ -433,7 +411,29 @@ describe('support-ticket commands', () => {
     }
   });
 
-  it('rejects SOC and Abuse category filters', async () => {
+  it('passes the SOC ticket flag through to getTicket', async () => {
+    const { runtime, supportTicketStub } = createRuntimeFixture();
+    await seedProfile(runtime);
+    const program = createProgram(runtime);
+
+    await program.parseAsync([
+      'node',
+      CLI_COMMAND_NAME,
+      'myaccount',
+      'support-ticket',
+      'get',
+      '42',
+      '--profile',
+      'prod',
+      '--soc-ticket'
+    ]);
+
+    expect(supportTicketStub.getTicket).toHaveBeenCalledWith(42, {
+      soc_ticket: true
+    });
+  });
+
+  it('rejects passing both --soc-ticket and --abuse-ticket', async () => {
     const { runtime } = createRuntimeFixture();
     await seedProfile(runtime);
     const program = createProgram(runtime);
@@ -445,13 +445,14 @@ describe('support-ticket commands', () => {
         CLI_COMMAND_NAME,
         'myaccount',
         'support-ticket',
-        'list',
+        'get',
+        '42',
         '--profile',
         'prod',
-        '--category',
-        'SOC'
+        '--soc-ticket',
+        '--abuse-ticket'
       ])
-    ).rejects.toMatchObject({ code: 'INVALID_ENUM_INPUT' });
+    ).rejects.toMatchObject({ code: 'INVALID_INPUT_COMBINATION' });
   });
 
   it('lists ticket departments with their ids', async () => {
@@ -565,9 +566,11 @@ describe('support-ticket commands', () => {
     ]);
 
     expect(supportTicketStub.replyTicket).toHaveBeenCalledWith(42, {
+      abuse_ticket: false,
       comment: 'Any update?',
       contact_person_email: '',
-      contact_person_type: ''
+      contact_person_type: '',
+      soc_ticket: false
     });
     expect(stdout.buffer).toBe(
       `${stableStringify({

@@ -14,6 +14,7 @@ export type {
   SupportTicketCreateResult,
   SupportTicketDepartment,
   SupportTicketDetail,
+  SupportTicketFilterCategory,
   SupportTicketGetQuery,
   SupportTicketPriority,
   SupportTicketReopenRequest,

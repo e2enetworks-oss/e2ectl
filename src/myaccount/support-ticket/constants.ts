@@ -1,6 +1,7 @@
 import type {
   SupportTicketCategory,
   SupportTicketContactPersonType,
+  SupportTicketFilterCategory,
   SupportTicketPriority,
   SupportTicketStatus
 } from './types/index.js';
@@ -9,6 +10,15 @@ export const VALID_TICKET_CATEGORIES: readonly SupportTicketCategory[] = [
   'Billing',
   'Cloud',
   'Network',
+  'Sales'
+];
+
+export const VALID_FILTER_CATEGORIES: readonly SupportTicketFilterCategory[] = [
+  'Abuse',
+  'Billing',
+  'Cloud',
+  'Network',
+  'SOC',
   'Sales'
 ];
 

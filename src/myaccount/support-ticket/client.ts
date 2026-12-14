@@ -41,12 +41,14 @@ export interface SupportTicketListPage {
 }
 
 export interface SupportTicketListQuery {
+  abuseTicket?: boolean;
   category?: string;
   contactEmail?: string;
   contactType?: string;
   pageNo?: number;
   perPage?: number;
   priority?: string;
+  socTicket?: boolean;
   status?: string;
   year?: number;
 }
@@ -261,10 +263,16 @@ export class SupportTicketApiClient implements SupportTicketClient {
     ticketRowId: number,
     body: SupportTicketReplyRequest
   ): Promise<SupportTicketReplyResult> {
+    // The reply call reads the SOC and Abuse markers from the request body,
+    // not the query string.
     const response = await this.transport.post<
       ApiEnvelope<{ message?: string } | null>
     >(`${TICKET_REPLY_PATH}${ticketRowId}/`, {
-      body
+      body: {
+        ...body,
+        abuse_ticket: body.abuse_ticket === true,
+        soc_ticket: body.soc_ticket === true
+      }
     });
 
     const dataMessage =
@@ -293,8 +301,10 @@ function buildGetQuery(
   query: SupportTicketGetQuery
 ): Record<string, string | undefined> {
   return {
+    abuse_ticket: query.abuse_ticket === true ? 'true' : undefined,
     contact_person_email: query.contact_person_email,
-    contact_person_type: query.contact_person_type
+    contact_person_type: query.contact_person_type,
+    soc_ticket: query.soc_ticket === true ? 'true' : undefined
   };
 }
 
@@ -302,11 +312,13 @@ function buildListQuery(
   query: SupportTicketListQuery
 ): Record<string, string | undefined> {
   return {
+    abuse_ticket: query.abuseTicket === true ? 'true' : undefined,
     contact_person_email: query.contactEmail,
     contact_person_type: query.contactType,
     page_no: query.pageNo === undefined ? undefined : String(query.pageNo),
     per_page: query.perPage === undefined ? undefined : String(query.perPage),
     priority: query.priority,
+    soc_ticket: query.socTicket === true ? 'true' : undefined,
     status: query.status,
     ticket_category: query.category,
     year: query.year === undefined ? undefined : String(query.year)

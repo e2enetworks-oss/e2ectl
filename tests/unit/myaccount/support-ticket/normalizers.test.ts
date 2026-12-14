@@ -222,37 +222,51 @@ describe('expandRepeatableList', () => {
 });
 
 describe('parseCategoryFilter', () => {
-  it('returns undefined when no value is passed', () => {
-    expect(parseCategoryFilter(undefined)).toBeUndefined();
-    expect(parseCategoryFilter([])).toBeUndefined();
+  it('returns all-undefined when no value is passed', () => {
+    expect(parseCategoryFilter(undefined)).toEqual({
+      abuseTicket: false,
+      category: undefined,
+      socTicket: false
+    });
+    expect(parseCategoryFilter([])).toEqual({
+      abuseTicket: false,
+      category: undefined,
+      socTicket: false
+    });
   });
 
-  it('dedupes categories from repeated flags', () => {
-    expect(parseCategoryFilter(['Cloud', 'billing', 'cloud'])).toBe(
-      'Cloud,Billing'
-    );
+  it('splits SOC/Abuse into boolean flags and dedupes standard categories from repeated flags', () => {
+    expect(
+      parseCategoryFilter(['Cloud', 'SOC', 'Abuse', 'billing', 'cloud'])
+    ).toEqual({
+      abuseTicket: true,
+      category: 'Cloud,Billing',
+      socTicket: true
+    });
   });
 
   it('accepts the legacy comma-separated form', () => {
-    expect(parseCategoryFilter(['Cloud,Billing,cloud'])).toBe('Cloud,Billing');
+    expect(parseCategoryFilter(['Cloud,SOC,Abuse,billing,cloud'])).toEqual({
+      abuseTicket: true,
+      category: 'Cloud,Billing',
+      socTicket: true
+    });
   });
 
   it('accepts mixed repeat + comma-separated usage', () => {
-    expect(parseCategoryFilter(['Cloud,Billing', 'sales'])).toBe(
-      'Cloud,Billing,Sales'
-    );
+    expect(parseCategoryFilter(['Cloud,Billing', 'SOC'])).toEqual({
+      abuseTicket: false,
+      category: 'Cloud,Billing',
+      socTicket: true
+    });
   });
 
-  it('rejects internal ticket categories that are not offered', () => {
-    expect(() => parseCategoryFilter(['SOC'])).toThrowError(
-      /Unsupported value for --category/
-    );
-    expect(() => parseCategoryFilter(['Abuse'])).toThrowError(
-      /Unsupported value for --category/
-    );
-    expect(() => parseCategoryFilter(['Cloud,SOC'])).toThrowError(
-      /Unsupported value for --category/
-    );
+  it('returns category undefined when only SOC/Abuse are passed', () => {
+    expect(parseCategoryFilter(['SOC', 'Abuse'])).toEqual({
+      abuseTicket: true,
+      category: undefined,
+      socTicket: true
+    });
   });
 
   it('rejects unknown category values', () => {
