@@ -43,7 +43,7 @@ export function buildTirModelLibraryCommand(runtime: CliRuntime): Command {
     command
       .command('list')
       .description(
-        'List the catalogue models visible to this account, with a client-side --search over name, provider and slug.'
+        'List the catalogue models visible to this account. --search matches name, provider and slug.'
       )
       .option(
         '--search <text>',

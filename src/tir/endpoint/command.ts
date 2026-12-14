@@ -697,7 +697,7 @@ export function buildTirEndpointCommand(runtime: CliRuntime): Command {
       .addOption(
         new Option(
           '--interval <interval>',
-          'Window (the backend caps it at 7d).'
+          'Time window.'
         )
           .choices([...METRIC_INTERVALS])
           .default('5m')
@@ -728,7 +728,7 @@ export function buildTirEndpointCommand(runtime: CliRuntime): Command {
       .addOption(
         new Option(
           '--interval <interval>',
-          'Window (the backend caps it at 7d).'
+          'Time window.'
         )
           .choices([...METRIC_INTERVALS])
           .default('5m')
@@ -823,7 +823,7 @@ export function buildTirEndpointCommand(runtime: CliRuntime): Command {
   addTirContextOptions(
     securityGroup
       .command('attach <endpointId>')
-      .description('Attach security groups, one POST per id.')
+      .description('Attach security groups to a model endpoint.')
       .requiredOption(
         '--security-group-id <id>',
         'Security group id. Repeat for more.',

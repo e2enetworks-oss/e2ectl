@@ -14,7 +14,8 @@ export interface SupportTicketItem {
   due_date: string | null;
   email: string | null;
   emails_cc_on_ticket: string[];
-  id: number;
+  // null only on a new ticket whose row was not found in the first list page.
+  id: number | null;
   is_priority_ticket: boolean;
   priority: string | null;
   reply_option: boolean | null;

@@ -100,8 +100,8 @@ export function buildDetailFromCreateResult(
   rowId: number | undefined
 ): SupportTicketDetailItem {
   return {
-    // Without a row id the item has none, as before the list lookup existed.
-    ...normalizeSupportTicketItem({ id: rowId } as SupportTicketSummary),
+    ...normalizeSupportTicketItem({} as SupportTicketSummary),
+    id: rowId ?? null,
     crn: null,
     customer_type: null,
     ticket_id: trimmedStringOrNull(result.ticket_id),

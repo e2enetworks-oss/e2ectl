@@ -399,6 +399,34 @@ describe('SupportTicketService', () => {
     });
   });
 
+  it('reports id null when the new ticket is not in the first list page', async () => {
+    const { createTicket, getTicket, listTickets, service } =
+      createServiceFixture();
+    // The real create reply has no row id.
+    createTicket.mockResolvedValue({
+      ticket_id: 'ZD-123',
+      ticket_number: 'T-100042'
+    });
+    listTickets.mockResolvedValue({ items: [], total_count: 0 });
+
+    const result = await service.createTicket({
+      profile: 'prod',
+      component: 'Auto Scaling',
+      departmentId: '101',
+      description: 'VM is unreachable.',
+      priority: 'High',
+      subject: 'Cannot reach my VM',
+      category: 'Cloud'
+    });
+
+    expect(getTicket).not.toHaveBeenCalled();
+    expect(result.ticket.id).toBeNull();
+    expect(JSON.parse(JSON.stringify(result.ticket))).toHaveProperty(
+      'id',
+      null
+    );
+  });
+
   it('still succeeds (with a warning) when the post-create detail fetch fails', async () => {
     const { createTicket, getTicket, service } = createServiceFixture();
 

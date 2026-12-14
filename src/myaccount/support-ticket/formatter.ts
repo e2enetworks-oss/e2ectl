@@ -55,11 +55,11 @@ function renderSupportTicketHuman(result: SupportTicketCommandResult): string {
 function renderCreateHuman(result: SupportTicketCreateCommandResult): string {
   // A create whose row id could not be found carries none (see the create
   // service); then point at the list instead of a get with no id.
-  const id = result.ticket.id as number | undefined;
+  const id = result.ticket.id;
   const reference = result.ticket.ticket_number ?? String(id ?? '');
   const heading = `Created support ticket ${reference}.\n`;
   const next =
-    id === undefined
+    id === null
       ? `\nNext: run ${formatMyAccountCommand('support-ticket list')} to find the ticket.\n`
       : `\nNext: run ${formatMyAccountCommand('support-ticket get ' + String(id))} to inspect the ticket.\n`;
 
@@ -72,7 +72,7 @@ function renderCreateHuman(result: SupportTicketCreateCommandResult): string {
 
   return (
     heading +
-    (id === undefined ? '' : `ID: ${id}\n`) +
+    (id === null ? '' : `ID: ${id}\n`) +
     `Ticket Number: ${result.ticket.ticket_number ?? '--'}\n` +
     next
   );
@@ -529,7 +529,7 @@ function normalizeSupportTicketDetailJson(
 function sortSupportTicketItems(
   items: SupportTicketItem[]
 ): SupportTicketItem[] {
-  return [...items].sort((left, right) => right.id - left.id);
+  return [...items].sort((left, right) => (right.id ?? 0) - (left.id ?? 0));
 }
 
 function formatReplyOption(value: boolean | null): string {

@@ -567,7 +567,7 @@ describe('support-ticket formatter', () => {
 
   it('points at the ticket list, never "undefined", when the row id is unknown', () => {
     const ticket = { ...sampleDetail({ ticket_number: 'T-100042' }) };
-    delete (ticket as { id?: number }).id;
+    ticket.id = null;
     const output = renderSupportTicketResult(
       sampleCreate({ detail_loaded: false, ticket }),
       false
