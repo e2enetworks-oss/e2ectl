@@ -173,11 +173,13 @@ function explainCatalogueError(
     );
   }
 
-  if (
-    error.httpStatus === 401 ||
-    error.httpStatus === 412 ||
-    error.code === 'API_REQUEST_FAILED'
-  ) {
+  // A 401 is about the saved key or token, not the catalogue: keep the
+  // shared auth message and next step.
+  if (error.httpStatus === 401) {
+    return error;
+  }
+
+  if (error.httpStatus === 412 || error.code === 'API_REQUEST_FAILED') {
     return new CliError('The model catalogue is not available right now.', {
       cause: error,
       code: 'API_REQUEST_FAILED',

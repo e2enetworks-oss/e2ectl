@@ -172,10 +172,32 @@ describe('model-library edges', () => {
           new AppError('forbidden', { code: 'FORBIDDEN', httpStatus: 401 })
         )
     });
+    // A 401 is a credential problem; it must keep its own code and advice
+    // instead of being rewritten as a catalogue outage.
     await expect(
       run(['tir', 'model-library', 'list'], unavailable)
     ).rejects.toMatchObject({
-      code: 'API_REQUEST_FAILED'
+      code: 'FORBIDDEN',
+      httpStatus: 401
+    });
+  });
+
+  it('still maps a catalogue 412 to a retryable failure', async () => {
+    const { AppError } = await import('../../../../src/core/errors.js');
+    const unavailable = memoryClient({
+      listModels: () =>
+        Promise.reject(
+          new AppError('upstream', {
+            code: 'API_REQUEST_FAILED',
+            httpStatus: 412
+          })
+        )
+    });
+    await expect(
+      run(['tir', 'model-library', 'list'], unavailable)
+    ).rejects.toMatchObject({
+      code: 'API_REQUEST_FAILED',
+      message: 'The model catalogue is not available right now.'
     });
   });
 
