@@ -498,6 +498,13 @@ export class TirEndpointService {
     }
 
     const committed = readUpgradeBilling(options, target, currentMin(read.raw));
+    // A stopped endpoint runs no workers, and a committed plan needs one.
+    if (stopped && committed !== undefined) {
+      throw usage(
+        'A stopped endpoint cannot move to a committed plan.',
+        `Start it with \`e2ectl tir endpoint start ${id}\`, then upgrade.`
+      );
+    }
     if (
       (committed !== undefined &&
         !(await this.ask(committed.question, options.force))) ||

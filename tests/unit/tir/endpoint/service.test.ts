@@ -1595,6 +1595,23 @@ describe('endpoint service remaining edges', () => {
         waitTimeout: '1m'
       })
     ).rejects.toMatchObject({ code: 'USAGE' });
+
+    // A committed plan needs a running worker; refuse before asking (a
+    // declined question would resolve as cancelled instead).
+    const stopped = await makeService(
+      client({
+        getEndpoint: () => Promise.resolve({ ...RAW, status: 'Stopped' })
+      }),
+      { confirm: false }
+    );
+    await expect(
+      stopped.upgrade('5512', {
+        billingType: 'committed',
+        committedPlanId: '9100',
+        planId: '9001',
+        waitTimeout: '1m'
+      })
+    ).rejects.toThrow('A stopped endpoint cannot move to a committed plan.');
   });
 });
 
