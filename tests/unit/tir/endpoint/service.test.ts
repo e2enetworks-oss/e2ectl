@@ -501,7 +501,7 @@ describe('endpoint service flows', () => {
     );
     const update = await service.asyncUpdate('5512', {
       enabled: 'false',
-      queue: ['QUEUE_1:v1/completions']
+      queue: ['v1/completions']
     });
     expect(body?.async_target_routes).toEqual(routes);
     expect(update.item.queues).toEqual(['QUEUE_1:v1/completions']);
@@ -1504,7 +1504,11 @@ describe('endpoint service remaining edges', () => {
   it('rejects a bad queue and a clashing rename', async () => {
     const service = await makeService(client());
     await expect(
-      service.asyncUpdate('5512', { enabled: 'false', queue: ['bad'] })
+      service.asyncUpdate('5512', { enabled: 'false', queue: [' '] })
+    ).rejects.toMatchObject({ code: 'USAGE' });
+    // Only the console's worker counts are offered.
+    await expect(
+      service.asyncUpdate('5512', { concurrentWorkers: '3', enabled: 'false' })
     ).rejects.toMatchObject({ code: 'USAGE' });
 
     const clashing = client({

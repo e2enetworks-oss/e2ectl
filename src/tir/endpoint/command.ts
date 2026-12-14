@@ -5,7 +5,7 @@ import type { CliRuntime } from '../../app/runtime.js';
 import { formatTirCommand } from '../api.js';
 import { formatTirExternalIntegrationCommand } from '../external-integration/index.js';
 import { addTirPrivateClusterLaunchOptions } from '../private-cluster/index.js';
-import { METRIC_INTERVALS } from './checks.js';
+import { ASYNC_WORKER_CHOICES, METRIC_INTERVALS } from './checks.js';
 import { renderTirEndpointResult } from './formatter.js';
 import { TirEndpointService } from './service.js';
 import type {
@@ -937,11 +937,16 @@ export function buildTirEndpointCommand(runtime: CliRuntime): Command {
         'Dataset destination, required when enabled.'
       )
       .option(
-        '--queue <NAME:ROUTE>',
-        'Queue target route. Repeat for more.',
+        '--queue <route>',
+        'Queue target route, such as api/v1/completion. Repeat for more; they are named QUEUE_1, QUEUE_2 and so on in order.',
         collect
       )
-      .option('--concurrent-workers <n>', 'Concurrent async workers.')
+      .addOption(
+        new Option(
+          '--concurrent-workers <n>',
+          'Concurrent async workers.'
+        ).choices([...ASYNC_WORKER_CHOICES])
+      )
   ).action(
     async (
       endpointId: string,

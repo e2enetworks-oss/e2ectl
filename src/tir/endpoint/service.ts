@@ -51,6 +51,7 @@ import {
   buildEndpointUrl,
   filterInferencePlans,
   isRunningStatus,
+  ASYNC_WORKER_CHOICES,
   METRIC_INTERVALS,
   toRawStatus,
   toVisibleFrameworks,
@@ -1395,18 +1396,16 @@ export class TirEndpointService {
     if (datasetId !== undefined) {
       await this.assertDataset(read.credentials, datasetId);
     }
-    const queues = (options.queue ?? []).map(parseQueue);
+    const queues = (options.queue ?? []).map((route, index) => ({
+      route_name: `QUEUE_${index + 1}`,
+      route_value: parseRoute(route)
+    }));
     const body = {
       action: 'update_async_configuration',
       async_concurrent_workers:
         options.concurrentWorkers === undefined
           ? undefined
-          : normalizeMinimumInteger(
-              options.concurrentWorkers,
-              'Concurrent workers',
-              '--concurrent-workers',
-              0
-            ),
+          : normalizeWorkers(options.concurrentWorkers),
       async_dataset_id: datasetId ?? null,
       async_destination_type: 'dataset',
       async_enabled: enabled,
@@ -2422,18 +2421,25 @@ function assertMetricsAvailable(id: number, raw: TirEndpointApiItem): void {
   }
 }
 
-function parseQueue(value: string): {
-  route_name: string;
-  route_value: string;
-} {
-  const match = /^([^:]+):(.+)$/.exec(value);
-  if (match === null) {
+function parseRoute(value: string): string {
+  const route = value.trim();
+  if (route === '') {
     throw usage(
-      `--queue ${value} is not NAME:ROUTE.`,
-      'Pass a queue name and route, such as QUEUE_1:/infer.'
+      '--queue needs a route.',
+      'Pass a route, such as api/v1/completion.'
     );
   }
-  return { route_name: match[1]!, route_value: match[2]! };
+  return route;
+}
+
+function normalizeWorkers(value: string): number {
+  if (!(ASYNC_WORKER_CHOICES as readonly string[]).includes(value)) {
+    throw usage(
+      `--concurrent-workers ${value} is not offered.`,
+      `Use one of ${ASYNC_WORKER_CHOICES.join(', ')}.`
+    );
+  }
+  return Number(value);
 }
 
 function readBoolean(value: string): boolean {

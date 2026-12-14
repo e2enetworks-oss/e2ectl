@@ -159,16 +159,17 @@ export function findFrameworkVersion(
   return { framework, version };
 }
 
-export const METRIC_INTERVALS = [
-  '5m',
-  '15m',
-  '30m',
-  '1h',
-  '3h',
-  '6h',
-  '12h',
-  '1d',
-  '7d'
+export const METRIC_INTERVALS = ['5m', '15m', '30m', '1h', '1d', '7d'] as const;
+
+// The console's concurrency choices for async workers.
+export const ASYNC_WORKER_CHOICES = [
+  '1',
+  '2',
+  '4',
+  '8',
+  '16',
+  '32',
+  '64'
 ] as const;
 
 export const ASYNC_INTERVALS = ['1h', '1d', '7d', '30d'] as const;
