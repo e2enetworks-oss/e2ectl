@@ -474,6 +474,13 @@ describe('support-ticket formatter', () => {
     const id = String(sampleDetail().id);
     expect(output).toContain(`reply list ${id} --soc-ticket`);
     expect(output).toContain(`reply create ${id} --soc-ticket`);
+
+    const reply = renderSupportTicketResult(
+      { action: 'reply-create', message: 'Sent', ticket_id: 466 },
+      false,
+      ' --abuse-ticket'
+    );
+    expect(reply).toContain('reply list 466 --abuse-ticket');
   });
 
   it('renders a get result without an account manager row when none is provided', () => {

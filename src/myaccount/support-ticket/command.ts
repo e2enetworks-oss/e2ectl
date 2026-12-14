@@ -53,6 +53,18 @@ function writeSupportTicketResult(
   runtime.stdout.write(renderSupportTicketResult(result, json, typeFlag));
 }
 
+// The flag the next-step hints repeat so they reach the same SOC or Abuse
+// ticket.
+function typeFlagOf(options: {
+  abuseTicket?: boolean;
+  socTicket?: boolean;
+}): string {
+  if (options.socTicket === true) {
+    return ' --soc-ticket';
+  }
+  return options.abuseTicket === true ? ' --abuse-ticket' : '';
+}
+
 export function buildSupportTicketCommand(runtime: CliRuntime): Command {
   const service = new SupportTicketService({
     createSupportTicketClient: (credentials) =>
@@ -141,11 +153,7 @@ export function buildSupportTicketCommand(runtime: CliRuntime): Command {
         runtime,
         result,
         commandInstance.optsWithGlobals<GlobalOptions>().json ?? false,
-        options.socTicket === true
-          ? ' --soc-ticket'
-          : options.abuseTicket === true
-            ? ' --abuse-ticket'
-            : ''
+        typeFlagOf(options)
       );
     }
   );
@@ -171,7 +179,8 @@ export function buildSupportTicketCommand(runtime: CliRuntime): Command {
       writeSupportTicketResult(
         runtime,
         result,
-        commandInstance.optsWithGlobals<GlobalOptions>().json ?? false
+        commandInstance.optsWithGlobals<GlobalOptions>().json ?? false,
+        typeFlagOf(options)
       );
     }
   );
@@ -297,7 +306,8 @@ function buildSupportTicketReplyCommand(
       writeSupportTicketResult(
         runtime,
         result,
-        commandInstance.optsWithGlobals<GlobalOptions>().json ?? false
+        commandInstance.optsWithGlobals<GlobalOptions>().json ?? false,
+        typeFlagOf(options)
       );
     }
   );
@@ -333,7 +343,8 @@ function buildSupportTicketReplyCommand(
       writeSupportTicketResult(
         runtime,
         result,
-        commandInstance.optsWithGlobals<GlobalOptions>().json ?? false
+        commandInstance.optsWithGlobals<GlobalOptions>().json ?? false,
+        typeFlagOf(options)
       );
     }
   );

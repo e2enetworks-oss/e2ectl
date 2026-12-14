@@ -42,15 +42,15 @@ function renderSupportTicketHuman(
     case 'list':
       return renderListHuman(result);
     case 'reply-create':
-      return renderReplyHuman(result);
+      return renderReplyHuman(result, typeFlag);
     case 'close':
       return renderCloseHuman(result);
     case 'reopen':
       return renderReopenHuman(result);
     case 'timeline':
-      return renderTimelineHuman(result);
+      return renderTimelineHuman(result, typeFlag);
     case 'reply-list':
-      return renderRepliesHuman(result);
+      return renderRepliesHuman(result, typeFlag);
   }
 }
 
@@ -107,12 +107,15 @@ function renderListHuman(result: SupportTicketListCommandResult): string {
   );
 }
 
-function renderReplyHuman(result: SupportTicketReplyCommandResult): string {
+function renderReplyHuman(
+  result: SupportTicketReplyCommandResult,
+  typeFlag: string
+): string {
   return (
     `Replied to support ticket ${result.ticket_id}.\n` +
     `Message: ${result.message || '--'}\n` +
     formatHint(
-      `view the full conversation with ${formatMyAccountCommand('support-ticket reply list ' + String(result.ticket_id))}.`
+      `view the full conversation with ${formatMyAccountCommand(`support-ticket reply list ${result.ticket_id}${typeFlag}`)}.`
     )
   );
 }
@@ -139,7 +142,8 @@ function renderReopenHuman(result: SupportTicketReopenCommandResult): string {
 }
 
 function renderTimelineHuman(
-  result: SupportTicketTimelineCommandResult
+  result: SupportTicketTimelineCommandResult,
+  typeFlag: string
 ): string {
   if (result.events.length === 0) {
     return `No timeline events on support ticket ${result.ticket_id}.\n`;
@@ -148,12 +152,15 @@ function renderTimelineHuman(
   return (
     `Timeline for support ticket ${result.ticket_id}:\n${formatSupportTicketTimelineTable(result.events)}\n` +
     formatHint(
-      `view the ticket's current details with ${formatMyAccountCommand('support-ticket get ' + String(result.ticket_id))}.`
+      `view the ticket's current details with ${formatMyAccountCommand(`support-ticket get ${result.ticket_id}${typeFlag}`)}.`
     )
   );
 }
 
-function renderRepliesHuman(result: SupportTicketRepliesCommandResult): string {
+function renderRepliesHuman(
+  result: SupportTicketRepliesCommandResult,
+  typeFlag: string
+): string {
   if (result.threads.length === 0) {
     return `No replies on support ticket ${result.ticket_id}.\n`;
   }
@@ -161,7 +168,7 @@ function renderRepliesHuman(result: SupportTicketRepliesCommandResult): string {
   return (
     `Replies on support ticket ${result.ticket_id}:\n${formatSupportTicketRepliesTable(result.threads)}\n` +
     formatHint(
-      `respond to this ticket with ${formatMyAccountCommand('support-ticket reply create ' + String(result.ticket_id))}.`
+      `respond to this ticket with ${formatMyAccountCommand(`support-ticket reply create ${result.ticket_id}${typeFlag}`)}.`
     )
   );
 }
