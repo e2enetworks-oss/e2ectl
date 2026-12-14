@@ -186,13 +186,18 @@ function parsePartition(
 }
 
 // Partitions select nodes, so a new cluster cannot have any yet; without
-// partitions the create serializer rejects any default_partition too.
+// partitions the create serializer accepts only the built-in "all" partition
+// as the default.
+const BUILT_IN_PARTITION = 'all';
+
 export function assertCreatable(
   config: Partial<TirTrainingClusterSlurmConfig>
 ): void {
   const defaultPartition = config.default_partition;
   const hasDefault =
-    typeof defaultPartition === 'string' && defaultPartition.trim() !== '';
+    typeof defaultPartition === 'string' &&
+    defaultPartition.trim() !== '' &&
+    defaultPartition.trim().toLowerCase() !== BUILT_IN_PARTITION;
   if ((config.partitions ?? []).length > 0 || hasDefault) {
     throw usageError(
       '--slurm-config-file: a new cluster cannot have partitions or a default_partition yet.',
