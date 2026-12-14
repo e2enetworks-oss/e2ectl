@@ -186,7 +186,8 @@ running group.
 e2ectl tir autoscale-group delete 501 --wait
 ```
 
-`delete` asks first, then removes the group with every VM and disk in it. `--wait` (default 10m)
+`delete` asks you to type the group name, as the console does (any other answer cancels), then
+removes the group with every VM and disk in it. `--wait` (default 10m)
 waits until the group is gone. A source snapshot is kept, and billed until you delete it with
 `e2ectl tir vm snapshot delete <snapshot-id>`. If the delete does not start, run it again.
 

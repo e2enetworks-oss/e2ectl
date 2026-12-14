@@ -49,6 +49,7 @@ function runtimeWith(
     createTirVmSnapshotClient: unused,
     createTirVpcClient: unused,
     isInteractive: false,
+    prompt: () => Promise.resolve(''),
     stderr: new MemoryWriter(),
     store: config
   };

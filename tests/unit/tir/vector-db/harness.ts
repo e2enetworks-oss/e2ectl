@@ -221,11 +221,14 @@ export interface HarnessOptions {
   confirm?: boolean;
   interactive?: boolean;
   plan?: TirPlanClient;
+  // What is typed at a type-the-name question.
+  typed?: string;
 }
 
 export interface Harness {
   client: FakeVectorDbClient;
   confirm: Mock<(message: string) => Promise<boolean>>;
+  prompt: Mock<(message: string) => Promise<string>>;
   run(args: string[]): Promise<{ stderr: string; stdout: string }>;
   stderr: MemoryWriter;
   stdout: MemoryWriter;
@@ -252,12 +255,16 @@ export async function createHarness(
   const confirm = vi.fn((_message: string) =>
     Promise.resolve(options.confirm ?? true)
   );
+  const prompt = vi.fn((_message: string) =>
+    Promise.resolve(options.typed ?? '')
+  );
   const runtime: CliRuntime & { pollIntervalMs: number } = {
     ...createTestRuntime({
       confirm,
       createTirPlanClient: () => plan,
       createTirVectorDbClient: () => client,
       isInteractive: options.interactive ?? true,
+      prompt,
       stderr,
       stdout,
       store
@@ -269,6 +276,7 @@ export async function createHarness(
   return {
     client,
     confirm,
+    prompt,
     stderr,
     stdout,
     async run(args: string[]) {

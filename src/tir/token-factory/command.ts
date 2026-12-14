@@ -34,6 +34,7 @@ export function buildTirTokenFactoryCommand(runtime: CliRuntime): Command {
     note: (message) => {
       runtime.stderr.write(`${message}\n`);
     },
+    prompt: (message) => runtime.prompt(message),
     store: runtime.store
   });
   const write: Write = (result, commandInstance) => {

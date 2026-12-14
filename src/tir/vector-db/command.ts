@@ -60,6 +60,7 @@ export function buildTirVectorDbCommand(runtime: CliRuntime): Command {
     progress: (line) => {
       runtime.stderr.write(line);
     },
+    prompt: (message) => runtime.prompt(message),
     store: runtime.store
   });
   const command = new Command('vector-db').description(

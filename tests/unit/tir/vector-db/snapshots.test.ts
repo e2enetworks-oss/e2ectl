@@ -391,11 +391,22 @@ describe('tir vector-db snapshot delete', () => {
     });
   });
 
-  it('asks and honours a refusal', async () => {
-    const harness = await createHarness({ confirm: false });
+  it('cancels when the typed name is wrong', async () => {
+    const harness = await createHarness({ typed: '9001' });
     const { stdout } = await harness.run(args);
     expect(harness.client.deleteSnapshot).not.toHaveBeenCalled();
     expect(stdout).toContain('Deletion cancelled');
+  });
+
+  it('deletes once the snapshot name is typed', async () => {
+    const harness = await createHarness({ typed: 'Snapshot-9001' });
+    await harness.run(args);
+    expect(harness.prompt).toHaveBeenCalledWith(
+      expect.stringContaining(
+        'Type the snapshot name to confirm (Snapshot-9001)'
+      )
+    );
+    expect(harness.client.deleteSnapshot).toHaveBeenCalledWith(7001, 9001);
   });
 
   it('deletes while the database is stopped, with no status gate', async () => {

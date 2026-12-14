@@ -214,7 +214,8 @@ last group opens the load balancer to anyone again, and `security-group detach` 
 e2ectl tir load-balancer delete 9001 --wait
 ```
 
-`delete` asks first and removes the listeners, backend groups and rules. The load balancer keeps
+`delete` asks you to type the load balancer name, as the console does (any other answer cancels),
+and removes the listeners, backend groups and rules. The load balancer keeps
 billing until deletion finishes, which `--wait` waits for (default 10m). Its status does not change
 while it is being deleted. Running `delete` again while it is deleting is reported as possibly
 already deleting; check `get` in a minute. Deleting one that is still starting can still bill if it

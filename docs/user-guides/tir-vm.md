@@ -224,7 +224,8 @@ e2ectl tir vm startup-script detach <id> --startup-script-id 61 --force
 e2ectl tir vm delete <id> --wait
 ```
 
-Delete removes the VM and its disk. It asks first, and the disk cannot be recovered. Billing
+Delete removes the VM and its disk. It asks you to type the VM name, as the console does (any
+other answer cancels), and the disk cannot be recovered. Billing
 closes when the delete starts. The VM's snapshots are kept and still billed; delete them with
 `e2ectl tir vm snapshot delete <snapshot-id>`. `--wait` returns when the VM is gone. To keep the public
 address, add `--reserve-public-ip`. If the VM is already being deleted, the command notes that

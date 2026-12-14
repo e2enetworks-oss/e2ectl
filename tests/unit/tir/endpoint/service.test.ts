@@ -142,7 +142,12 @@ function client(overrides: Partial<TirEndpointClient> = {}): TirEndpointClient {
 
 async function makeService(
   fake: TirEndpointClient,
-  options: { confirm?: boolean; vpcIps?: TirVpcIpApiItem[] } = {}
+  options: {
+    confirm?: boolean;
+    // What is typed at a type-the-name question.
+    typed?: string;
+    vpcIps?: TirVpcIpApiItem[];
+  } = {}
 ): Promise<TirEndpointService> {
   const store = new ConfigStore({
     configPath: createTestConfigPath('endpoint-service')
@@ -198,6 +203,7 @@ async function makeService(
     progress: (line) => {
       new MemoryWriter().write(line);
     },
+    prompt: () => Promise.resolve(options.typed ?? 'llama-chat'),
     store
   });
 }
@@ -519,10 +525,7 @@ describe('endpoint service flows', () => {
       tir: { account_id: '1', location: 'Delhi', project_id: '2' }
     });
     const service = new TirEndpointService({
-      confirm: (message) => {
-        asked = message;
-        return Promise.resolve(false);
-      },
+      confirm: () => Promise.resolve(true),
       createTirDatasetClient: () => ({}) as unknown as TirDatasetClient,
       createTirEndpointClient: () =>
         client({
@@ -541,29 +544,33 @@ describe('endpoint service flows', () => {
         }) as unknown as TirReservedIpClient,
       isInteractive: true,
       progress: () => undefined,
+      prompt: (message) => {
+        asked = message;
+        return Promise.resolve('');
+      },
       store
     });
     expect((await service.delete('5512', {})).cancelled).toBe(true);
     expect(asked).toBe(
-      'Delete model endpoint llama-chat? Its workers stop and its address is released. Its VPC IP 10.20.0.15 is detached.'
+      'Delete model endpoint llama-chat? Its workers stop and its address is released. Its VPC IP 10.20.0.15 is detached.\nType the endpoint name to confirm (llama-chat): '
     );
   });
 
-  it('deletes after confirmation and skips when cancelled', async () => {
+  it('deletes once the name is typed and skips on a wrong name', async () => {
     let deleted = 0;
-    const service = await makeService(
-      client({
-        deleteEndpoint: () => {
-          deleted += 1;
-          return Promise.resolve();
-        }
-      })
-    );
+    const deletes = client({
+      deleteEndpoint: () => {
+        deleted += 1;
+        return Promise.resolve();
+      }
+    });
+    const service = await makeService(deletes);
     expect((await service.delete('5512', {})).cancelled).toBe(false);
     expect(deleted).toBe(1);
 
-    const cancelled = await makeService(client(), { confirm: false });
+    const cancelled = await makeService(deletes, { typed: 'llama' });
     expect((await cancelled.delete('5512', {})).cancelled).toBe(true);
+    expect(deleted).toBe(1);
   });
 
   it('updates and upgrades with the full-replace mapping', async () => {

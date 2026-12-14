@@ -3,7 +3,10 @@ import {
   type CredentialResolutionStore,
   type ResolvedTirCredentials
 } from '../../config/index.js';
-import { confirmUnlessForced } from '../../core/confirm.js';
+import {
+  confirmByTypingUnlessForced,
+  confirmUnlessForced
+} from '../../core/confirm.js';
 import { AppError, CliError, EXIT_CODES } from '../../core/errors.js';
 import {
   normalizeListFilter,
@@ -163,6 +166,7 @@ export interface TirDatabaseServiceDependencies {
   // Test-only: how often --wait polls, in milliseconds.
   pollIntervalMs?: number;
   progress(line: string): void;
+  prompt(message: string): Promise<string>;
   promptSecret(message: string): Promise<string>;
   readText(path: string, flag: string): Promise<string>;
   store: CredentialResolutionStore;
@@ -604,10 +608,12 @@ export class TirDatabaseService {
     const id = normalizeDatabaseId(databaseId);
     const { client } = await this.createClient(options);
     const current = await this.readItem(client, id);
-    const confirmed = await confirmUnlessForced(
+    const confirmed = await confirmByTypingUnlessForced(
       this.dependencies,
       options.force,
-      `Delete database ${id} (${current.name}) and all its data? Its snapshots are deleted too and cannot be recovered. Billing continues until the delete finishes. Continue?`
+      `Delete database ${id} (${current.name}) and all its data? Its snapshots are deleted too and cannot be recovered. Billing continues until the delete finishes. Continue?`,
+      'database name',
+      current.name
     );
     if (!confirmed) {
       return {
@@ -1347,10 +1353,13 @@ export class TirDatabaseService {
     const found = (await client.listSnapshots(id))
       .map(toSnapshotItem)
       .find((item) => item.id === snapshot);
-    const confirmed = await confirmUnlessForced(
+    // Without a name to type (the snapshot is not listed), type its ID.
+    const confirmed = await confirmByTypingUnlessForced(
       this.dependencies,
       options.force,
-      `Delete snapshot ${snapshot}${found === undefined ? '' : ` (${found.name})`}? This cannot be undone. Continue?`
+      `Delete snapshot ${snapshot}${found === undefined ? '' : ` (${found.name})`}? This cannot be undone. Continue?`,
+      found === undefined ? 'snapshot ID' : 'snapshot name',
+      found === undefined ? String(snapshot) : found.name
     );
     if (!confirmed) {
       return {

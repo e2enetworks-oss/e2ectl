@@ -81,7 +81,8 @@ key is never listed again; only the masked form is shown. Revoked keys are not l
   200 characters).
 - `unblock` restores a key this project blocked. A key blocked by Token Factory support stays
   blocked; contact support.
-- `delete` revokes the key permanently. It asks first; `--force` skips the question. Requests with
+- `delete` revokes the key permanently. It asks you to type the key name, as the console does;
+  any other answer cancels and `--force` skips the question. Requests with
   the key fail at once, and revoking does not refund charges already made.
 
 `<id>` is the 64-character key ID shown by `api-key list`.

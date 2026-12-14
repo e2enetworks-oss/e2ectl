@@ -3,7 +3,10 @@ import {
   type CredentialResolutionStore,
   type ResolvedTirCredentials
 } from '../../config/index.js';
-import { confirmUnlessForced } from '../../core/confirm.js';
+import {
+  confirmByTypingUnlessForced,
+  confirmUnlessForced
+} from '../../core/confirm.js';
 import {
   AppError,
   CliError,
@@ -87,6 +90,7 @@ export interface TirTokenFactoryServiceDependencies {
   isInteractive: boolean;
   // Notes for people: written to stderr, so --json keeps one document on stdout.
   note(message: string): void;
+  prompt(message: string): Promise<string>;
   store: CredentialResolutionStore;
 }
 
@@ -277,10 +281,12 @@ export class TirTokenFactoryService {
       if (existing === undefined) {
         throw keyNotFoundError(apiKeyId);
       }
-      const confirmed = await confirmUnlessForced(
+      const confirmed = await confirmByTypingUnlessForced(
         this.dependencies,
         false,
-        revokeQuestion(apiKeyId, existing)
+        revokeQuestion(apiKeyId, existing),
+        'API key name',
+        existing.name
       );
       if (!confirmed) {
         return {

@@ -234,7 +234,8 @@ e2ectl tir training-cluster delete 501 --force
 
 - `terminate` stops billing and keeps the record (status `terminated`). Terminating a cluster that
   is already terminating or terminated changes nothing.
-- `delete` removes the record. Deleting needs the Delete permission in your project.
+- `delete` removes the record. Deleting needs the Delete permission in your project. It asks you to
+  type the cluster name, as the console does; any other answer cancels.
 - Storage is kept either way. A failed cluster keeps its name until you delete it.
 
 To keep the cluster's login address before you delete it:

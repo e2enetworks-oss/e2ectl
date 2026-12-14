@@ -352,11 +352,14 @@ interface FixtureOptions {
   parameterGroupClient?: TirParameterGroupClient;
   planClient?: TirPlanClient;
   readText?: (path: string, flag: string) => Promise<string>;
+  // What is typed at a type-the-name question.
+  typed?: string;
 }
 
 interface Fixture {
   client: TirDatabaseClient;
   confirm: ReturnType<typeof vi.fn>;
+  prompt: ReturnType<typeof vi.fn>;
   run(args: string[]): Promise<{ stderr: string; stdout: string }>;
 }
 
@@ -368,6 +371,7 @@ function fixture(options: FixtureOptions = {}): Fixture {
   const stdout = new MemoryWriter();
   const stderr = new MemoryWriter();
   const confirm = vi.fn(() => Promise.resolve(options.confirm ?? true));
+  const prompt = vi.fn(() => Promise.resolve(options.typed ?? ''));
   const program = createProgram(
     createTestRuntime({
       confirm,
@@ -376,6 +380,7 @@ function fixture(options: FixtureOptions = {}): Fixture {
         options.parameterGroupClient ?? fakeParameterGroupClient(),
       createTirPlanClient: () => options.planClient ?? fakePlanClient(),
       isInteractive: options.interactive ?? false,
+      prompt,
       stderr,
       stdout,
       store
@@ -384,6 +389,7 @@ function fixture(options: FixtureOptions = {}): Fixture {
   return {
     client,
     confirm,
+    prompt,
     async run(args) {
       await store.upsertProfile('default', {
         api_key: 'key',
@@ -659,8 +665,15 @@ describe('tir database lifecycle', () => {
         .mockResolvedValueOnce(database())
         .mockRejectedValue(notFound)
     });
-    const { run } = fixture({ client, interactive: true });
+    const { prompt, run } = fixture({
+      client,
+      interactive: true,
+      typed: 'orders'
+    });
     const { stdout } = await run(['delete', '9101', '--wait']);
+    expect(prompt).toHaveBeenCalledWith(
+      expect.stringContaining('Type the database name to confirm (orders)')
+    );
     expect(stdout).toContain('Deleted database 9101');
     expect(client.deleteDatabase).toHaveBeenCalledWith(9101);
   });
@@ -672,7 +685,7 @@ describe('tir database lifecycle', () => {
         .mockResolvedValueOnce(database())
         .mockResolvedValue(database({ status: 'Failed' }))
     });
-    const { run } = fixture({ client, interactive: true });
+    const { run } = fixture({ client, interactive: true, typed: 'orders' });
     await expect(run(['delete', '9101', '--wait'])).rejects.toMatchObject({
       code: 'TIR_DATABASE_DELETE_FAILED',
       suggestion: expect.stringContaining(
@@ -681,12 +694,12 @@ describe('tir database lifecycle', () => {
     });
   });
 
-  it('does not delete when the confirmation is declined', async () => {
+  it('does not delete when the typed name is wrong', async () => {
     const client = fakeClient();
     const { stdout } = await fixture({
       client,
-      confirm: false,
-      interactive: true
+      interactive: true,
+      typed: 'order'
     }).run(['delete', '9101']);
     expect(stdout).toContain('Deletion cancelled');
     expect(client.deleteDatabase).not.toHaveBeenCalled();
@@ -1039,13 +1052,23 @@ describe('tir database snapshots', () => {
 
   it('deletes a snapshot after confirmation', async () => {
     const client = fakeClient();
-    const { stdout } = await fixture({ client, interactive: true }).run([
-      'snapshot',
-      'delete',
-      '9101',
-      '5501'
-    ]);
+    const { stdout } = await fixture({
+      client,
+      interactive: true,
+      typed: 'before-upgrade'
+    }).run(['snapshot', 'delete', '9101', '5501']);
     expect(stdout).toContain('Deleted snapshot 5501');
+  });
+
+  it('keeps a snapshot when the typed name is wrong', async () => {
+    const client = fakeClient();
+    const { stdout } = await fixture({
+      client,
+      interactive: true,
+      typed: 'before'
+    }).run(['snapshot', 'delete', '9101', '5501']);
+    expect(stdout).toContain('cancelled');
+    expect(client.deleteSnapshot).not.toHaveBeenCalled();
   });
 
   it('restores a completed snapshot and warns about the empty allowlist', async () => {

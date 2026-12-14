@@ -2,7 +2,10 @@ import {
   resolveStoredTirCredentials,
   type ResolvedTirCredentials
 } from '../../config/index.js';
-import { confirmUnlessForced } from '../../core/confirm.js';
+import {
+  confirmByTypingUnlessForced,
+  confirmUnlessForced
+} from '../../core/confirm.js';
 import { AppError, EXIT_CODES } from '../../core/errors.js';
 import {
   normalizeIdList,
@@ -364,7 +367,15 @@ export class TirAutoscaleGroupService {
       vms === 0
         ? `Deleting "${group.raw.name}" removes the group and every VM in it; their disks are deleted. This cannot be undone. Continue?`
         : `Deleting "${group.raw.name}" terminates its ${vms} VM(s) and removes the group. Anything stored on their disks is deleted. This cannot be undone. Continue?`;
-    if (!(await this.confirm(options.force, question))) {
+    if (
+      !(await confirmByTypingUnlessForced(
+        this.runtime,
+        options.force,
+        question,
+        'autoscale group name',
+        group.raw.name
+      ))
+    ) {
       return {
         action: 'delete',
         autoscale_group_id: id,

@@ -2,7 +2,10 @@ import {
   resolveStoredTirCredentials,
   type ResolvedTirCredentials
 } from '../../config/index.js';
-import { confirmUnlessForced } from '../../core/confirm.js';
+import {
+  confirmByTypingUnlessForced,
+  confirmUnlessForced
+} from '../../core/confirm.js';
 import { AppError, CliError, EXIT_CODES } from '../../core/errors.js';
 import {
   normalizeIdList,
@@ -614,7 +617,15 @@ export class TirLoadBalancerService {
         : [])
     ].join(' ');
     const result = { action: 'delete' as const, load_balancer_id: id };
-    if (!(await this.confirm(options.force, question))) {
+    if (
+      !(await confirmByTypingUnlessForced(
+        this.runtime,
+        options.force,
+        question,
+        'load balancer name',
+        raw.name
+      ))
+    ) {
       return { ...result, cancelled: true, waited: false };
     }
     try {

@@ -913,7 +913,7 @@ describe('tir load-balancer upgrade', () => {
 
 describe('tir load-balancer delete', () => {
   it('asks, deletes and waits until the balancer is gone', async () => {
-    const harness = await createHarness({ interactive: true });
+    const harness = await createHarness({ interactive: true, typed: 'web' });
     harness.client.getLoadBalancer
       .mockResolvedValueOnce(lb())
       .mockResolvedValueOnce(lb())
@@ -923,8 +923,8 @@ describe('tir load-balancer delete', () => {
       json: false
     });
 
-    expect(harness.confirm).toHaveBeenCalledWith(
-      'Delete load balancer 9001 (web) with its listeners, backend groups and routing rules? This cannot be undone and it keeps billing until deletion finishes.'
+    expect(harness.prompt).toHaveBeenCalledWith(
+      'Delete load balancer 9001 (web) with its listeners, backend groups and routing rules? This cannot be undone and it keeps billing until deletion finishes.\nType the load balancer name to confirm (web): '
     );
     expect(harness.client.deleteLoadBalancer).toHaveBeenCalledWith(9001);
     expect(output).toBe('Deleted load balancer 9001.\n');
@@ -933,8 +933,8 @@ describe('tir load-balancer delete', () => {
     );
   });
 
-  it('adds the committed and still-starting lines to the question', async () => {
-    const harness = await createHarness({ confirm: false, interactive: true });
+  it('adds the committed and still-starting lines to the question; a wrong name cancels', async () => {
+    const harness = await createHarness({ interactive: true, typed: 'Web' });
     harness.client.getLoadBalancer.mockResolvedValue(
       lb({ plan_type: 'committed', status: 'Initializing' })
     );
@@ -942,7 +942,7 @@ describe('tir load-balancer delete', () => {
     expect(await harness.run(['delete', '9001'], { json: false })).toBe(
       'Deletion cancelled.\n'
     );
-    const question = harness.confirm.mock.calls[0]?.[0] as string;
+    const question = harness.prompt.mock.calls[0]?.[0] as string;
     expect(question).toContain('The remaining committed term is not refunded.');
     expect(question).toContain('It is still starting');
     expect(harness.client.deleteLoadBalancer).not.toHaveBeenCalled();

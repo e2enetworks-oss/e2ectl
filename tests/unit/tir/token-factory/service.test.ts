@@ -117,7 +117,8 @@ interface Harness {
 
 async function makeService(
   client: TirTokenFactoryClient,
-  options: { confirm?: boolean; isInteractive?: boolean } = {}
+  // typed: what is typed at a type-the-name question.
+  options: { confirm?: boolean; isInteractive?: boolean; typed?: string } = {}
 ): Promise<Harness> {
   const store = new ConfigStore({
     configPath: createTestConfigPath('tir-token-factory-service-test')
@@ -133,6 +134,7 @@ async function makeService(
     createTirTokenFactoryClient: () => client,
     isInteractive: options.isInteractive ?? true,
     note: (message) => notes.push(message),
+    prompt: () => Promise.resolve(options.typed ?? ''),
     store
   });
   return { client, notes, service };
@@ -602,14 +604,29 @@ describe('TirTokenFactoryService', () => {
     });
   });
 
-  it('returns cancelled when the revoke prompt is declined', async () => {
+  it('revokes once the key name is typed', async () => {
+    const deleteApiKey = vi.fn(() => Promise.resolve());
+    const { service } = await makeService(
+      clientFake({
+        deleteApiKey,
+        listApiKeys: vi.fn(() => Promise.resolve([apiKey()]))
+      }),
+      { typed: 'production' }
+    );
+
+    const result = await service.deleteApiKey(DIGEST, {});
+    expect(result).toMatchObject({ cancelled: false });
+    expect(deleteApiKey).toHaveBeenCalledWith(DIGEST);
+  });
+
+  it('returns cancelled when the typed key name is wrong', async () => {
     const deleteApiKey = vi.fn(() => Promise.reject(new Error('unexpected')));
     const { service } = await makeService(
       clientFake({
         deleteApiKey,
         listApiKeys: vi.fn(() => Promise.resolve([apiKey()]))
       }),
-      { confirm: false }
+      { typed: 'prod' }
     );
 
     const result = await service.deleteApiKey(DIGEST, {});

@@ -71,6 +71,7 @@ export function buildTirDatabaseCommand(runtime: CliRuntime): Command {
     progress: (line) => {
       runtime.stderr.write(line);
     },
+    prompt: (message) => runtime.prompt(message),
     promptSecret: (message) => runtime.promptSecret(message),
     readText: readTextInput,
     store: runtime.store

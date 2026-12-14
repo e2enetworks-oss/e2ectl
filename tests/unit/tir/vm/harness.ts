@@ -301,6 +301,8 @@ export interface Harness {
   notebooks: FakeNotebookClient;
   plans: { listPlans: ReturnType<typeof vi.fn> };
   privateClusters: { listProjectAllocations: ReturnType<typeof vi.fn> };
+  // Answers a type-the-name question.
+  prompt: ReturnType<typeof vi.fn>;
   reservedIps: { listReservedIps: ReturnType<typeof vi.fn> };
   run(args: string[], options?: { json?: boolean }): Promise<unknown>;
   securityGroups: {
@@ -358,6 +360,7 @@ export async function createHarness(
       )
     },
     notebooks: fakeNotebookClient(options.notebooks, options.attachedScripts),
+    prompt: vi.fn(() => Promise.resolve('')),
     plans: { listPlans: vi.fn(() => Promise.resolve(PLANS)) },
     // The project's slice 77 of private cluster 31.
     privateClusters: {
@@ -468,6 +471,7 @@ export async function createHarness(
         }) as unknown as TirVmSnapshotClient,
       createTirVpcClient: () => harness.vpc as unknown as TirVpcClient,
       isInteractive: options.interactive ?? false,
+      prompt: harness.prompt,
       stderr: harness.stderr,
       stdout: harness.stdout,
       store

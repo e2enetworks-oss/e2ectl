@@ -435,6 +435,7 @@ export type TirLoadBalancerRuntime = Pick<
   | 'createTirPlanClient'
   | 'createTirSecurityGroupClient'
   | 'isInteractive'
+  | 'prompt'
   | 'promptSecret'
   | 'stderr'
   | 'store'

@@ -3,7 +3,10 @@ import {
   type CredentialResolutionStore,
   type ResolvedTirCredentials
 } from '../../config/index.js';
-import { confirmUnlessForced } from '../../core/confirm.js';
+import {
+  confirmByTypingUnlessForced,
+  confirmUnlessForced
+} from '../../core/confirm.js';
 import { AppError, CliError, EXIT_CODES } from '../../core/errors.js';
 import {
   normalizePositiveId,
@@ -40,6 +43,7 @@ export interface TirParameterGroupServiceDependencies {
     credentials: ResolvedTirCredentials
   ): TirParameterGroupClient;
   isInteractive: boolean;
+  prompt(message: string): Promise<string>;
   store: CredentialResolutionStore;
 }
 
@@ -219,10 +223,12 @@ export class TirParameterGroupService {
       });
     }
 
-    const confirmed = await confirmUnlessForced(
+    const confirmed = await confirmByTypingUnlessForced(
       this.dependencies,
       options.force,
-      `Delete parameter group ${id} (${current.name})? This cannot be undone.`
+      `Delete parameter group ${id} (${current.name})? This cannot be undone.`,
+      'parameter group name',
+      current.name
     );
     if (!confirmed) {
       return {

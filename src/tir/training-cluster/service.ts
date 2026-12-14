@@ -3,7 +3,10 @@ import {
   type CredentialResolutionStore,
   type ResolvedTirCredentials
 } from '../../config/index.js';
-import { confirmUnlessForced } from '../../core/confirm.js';
+import {
+  confirmByTypingUnlessForced,
+  confirmUnlessForced
+} from '../../core/confirm.js';
 import { AppError, CliError, EXIT_CODES } from '../../core/errors.js';
 import {
   normalizeMinimumInteger,
@@ -227,6 +230,7 @@ export interface TirTrainingClusterServiceDependencies {
   // Tests shorten the wait between reads.
   pollIntervalMs?: number;
   progress(line: string): void;
+  prompt(message: string): Promise<string>;
   store: CredentialResolutionStore;
 }
 
@@ -406,10 +410,12 @@ export class TirTrainingClusterService {
     const context = await this.context(options, id);
     const cluster = await this.read(context, id);
     // The API lets read-only members delete, so the CLI always asks.
-    const confirmed = await confirmUnlessForced(
+    const confirmed = await confirmByTypingUnlessForced(
       this.dependencies,
       options.force,
-      `Delete training cluster ${cluster.name} (${id})? Running jobs stop, nodes are released and billing stops. Mounted storage is kept.`
+      `Delete training cluster ${cluster.name} (${id})? Running jobs stop, nodes are released and billing stops. Mounted storage is kept.`,
+      'training cluster name',
+      cluster.name
     );
     if (!confirmed) {
       return deleteResult(id, true);

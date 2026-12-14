@@ -559,6 +559,7 @@ export type TirAutoscaleGroupRuntime = Pick<
   | 'createTirSshKeyClient'
   | 'createTirVpcClient'
   | 'isInteractive'
+  | 'prompt'
   | 'stderr'
   | 'store'
 > & {

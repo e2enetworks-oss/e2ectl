@@ -26,6 +26,7 @@ export function buildTirParameterGroupCommand(runtime: CliRuntime): Command {
     get isInteractive() {
       return runtime.isInteractive;
     },
+    prompt: (message) => runtime.prompt(message),
     store: runtime.store
   });
   const command = new Command('parameter-group').description(

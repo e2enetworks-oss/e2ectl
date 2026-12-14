@@ -3,7 +3,10 @@ import {
   type CredentialResolutionStore,
   type ResolvedTirCredentials
 } from '../../config/index.js';
-import { confirmUnlessForced } from '../../core/confirm.js';
+import {
+  confirmByTypingUnlessForced,
+  confirmUnlessForced
+} from '../../core/confirm.js';
 import {
   AppError,
   CliError,
@@ -162,6 +165,7 @@ export interface TirVectorDbServiceDependencies {
   // Test-only: how often --wait polls, in milliseconds.
   pollIntervalMs?: number;
   progress(line: string): void;
+  prompt(message: string): Promise<string>;
   store: CredentialResolutionStore;
 }
 
@@ -437,10 +441,13 @@ export class TirVectorDbService {
 
     const target =
       name === undefined ? `vector database ${id}` : `vector database ${name}`;
-    const confirmed = await confirmUnlessForced(
+    // Without a name to type (it could not be read), type its ID.
+    const confirmed = await confirmByTypingUnlessForced(
       this.dependencies,
       options.force,
-      `Delete ${target}? Every collection and snapshot is deleted, the data cannot be recovered, and all charges for it stop. Continue?`
+      `Delete ${target}? Every collection and snapshot is deleted, the data cannot be recovered, and all charges for it stop. Continue?`,
+      name === undefined ? 'vector database ID' : 'vector database name',
+      name ?? String(id)
     );
     if (!confirmed) {
       return {
@@ -632,10 +639,12 @@ export class TirVectorDbService {
       throw snapshotNotReadyToDeleteError(sid, snapshot);
     }
 
-    const confirmed = await confirmUnlessForced(
+    const confirmed = await confirmByTypingUnlessForced(
       this.dependencies,
       options.force,
-      `Delete snapshot ${sid}? Its stored copy is removed and cannot be restored. Continue?`
+      `Delete snapshot ${sid}? Its stored copy is removed and cannot be restored. Continue?`,
+      'snapshot name',
+      snapshot.name
     );
     if (!confirmed) {
       return {

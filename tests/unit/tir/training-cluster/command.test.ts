@@ -685,7 +685,7 @@ describe('tir training-cluster prompts', () => {
     expect(mocks.rebootNode).not.toHaveBeenCalled();
   });
 
-  it('deletes with --force and reports cancelled when declined', async () => {
+  it('deletes with --force and reports cancelled on a wrong typed name', async () => {
     const mocks = clientMocks();
     expect(
       json(await runCli(['--json', ...TC, 'delete', '501', '--force'], mocks))
@@ -698,9 +698,25 @@ describe('tir training-cluster prompts', () => {
     });
 
     const declined = await runCli([...TC, 'delete', '501'], mocks, {
-      confirm: false
+      confirm: true,
+      runtime: { prompt: () => Promise.resolve('llm-train') }
     });
     expect(declined.stdout).toBe('Deletion cancelled.\n');
+    expect(mocks.deleteCluster).toHaveBeenCalledTimes(1);
+  });
+
+  it('deletes once the cluster name is typed', async () => {
+    const mocks = clientMocks();
+    const prompt = vi.fn(() => Promise.resolve('llm-train-a'));
+    await runCli([...TC, 'delete', '501'], mocks, {
+      confirm: false,
+      runtime: { prompt }
+    });
+    expect(prompt).toHaveBeenCalledWith(
+      expect.stringContaining(
+        'Type the training cluster name to confirm (llm-train-a)'
+      )
+    );
     expect(mocks.deleteCluster).toHaveBeenCalledTimes(1);
   });
 });

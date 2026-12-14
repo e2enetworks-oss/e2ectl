@@ -3,7 +3,10 @@ import {
   type CredentialResolutionStore,
   type ResolvedTirCredentials
 } from '../../config/index.js';
-import { confirmUnlessForced } from '../../core/confirm.js';
+import {
+  confirmByTypingUnlessForced,
+  confirmUnlessForced
+} from '../../core/confirm.js';
 import { AppError, CliError, EXIT_CODES } from '../../core/errors.js';
 import {
   normalizeListFilter,
@@ -58,6 +61,7 @@ export interface TirModelServiceDependencies {
   confirm(message: string): Promise<boolean>;
   createTirModelClient(credentials: ResolvedTirCredentials): TirModelClient;
   isInteractive: boolean;
+  prompt(message: string): Promise<string>;
   promptSecret(message: string): Promise<string>;
   readText(path: string, flag: string): Promise<string>;
   store: CredentialResolutionStore;
@@ -127,10 +131,12 @@ export class TirModelService {
     const id = normalizeModelId(modelId);
     const client = await this.createClient(options);
     const model = await this.readModel(client, id);
-    const confirmed = await confirmUnlessForced(
+    const confirmed = await confirmByTypingUnlessForced(
       this.dependencies,
       options.force,
-      deleteQuestion(model)
+      deleteQuestion(model),
+      'model repository name',
+      model.name
     );
     if (!confirmed) {
       return { action: 'delete', cancelled: true, model_id: id, waited: false };

@@ -34,6 +34,7 @@ async function createService(mocks: ClientMocks) {
     isInteractive: false,
     pollIntervalMs: 1,
     progress: (line) => progress.push(line),
+    prompt: () => Promise.resolve(''),
     store: await createStore()
   });
   return { progress, service };

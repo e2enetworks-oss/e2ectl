@@ -161,7 +161,8 @@ e2ectl tir database delete 9101 --force --wait
 
 Stop keeps the data and storage and drops every connection. Stopping does not end charges; charges
 run until you delete the database. Delete removes the nodes, storage and snapshots and is billed
-until it finishes.
+until it finishes. `delete` and `snapshot delete` ask you to type the database or snapshot name, as
+the console does; any other answer cancels. Add `--force` in scripts and with `--json`.
 
 ## JSON for scripts
 

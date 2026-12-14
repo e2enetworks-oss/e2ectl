@@ -3,7 +3,10 @@ import {
   type CredentialResolutionStore,
   type ResolvedTirCredentials
 } from '../../config/index.js';
-import { confirmUnlessForced } from '../../core/confirm.js';
+import {
+  confirmByTypingUnlessForced,
+  confirmUnlessForced
+} from '../../core/confirm.js';
 import { AppError, CliError, EXIT_CODES } from '../../core/errors.js';
 import {
   normalizeListFilter,
@@ -152,6 +155,7 @@ export interface TirEndpointServiceDependencies {
   now?: () => Date;
   pollIntervalMs?: number;
   progress(line: string): void;
+  prompt(message: string): Promise<string>;
   store: CredentialResolutionStore;
 }
 
@@ -584,10 +588,12 @@ export class TirEndpointService {
       ...vpcIps.map((ip) => `Its VPC IP ${ip} is detached.`),
       ...(committed ? ['The committed charge is not refunded.'] : [])
     ].join(' ');
-    const confirmed = await confirmUnlessForced(
+    const confirmed = await confirmByTypingUnlessForced(
       this.dependencies,
       options.force,
-      question
+      question,
+      'endpoint name',
+      read.raw.name
     );
     if (!confirmed) {
       return {

@@ -371,12 +371,15 @@ export interface HarnessOptions {
   plans?: unknown;
   promptSecret?: (message: string) => Promise<string>;
   securityGroup?: unknown;
+  // What is typed at a type-the-name question.
+  typed?: string;
 }
 
 export interface Harness {
   autoscale: Fake<TirAutoscaleGroupClient>;
   client: FakeLoadBalancerClient;
   confirm: ReturnType<typeof vi.fn>;
+  prompt: ReturnType<typeof vi.fn>;
   endpoint: Fake<TirEndpointClient>;
   notebook: Fake<TirNotebookClient>;
   run(args: string[], runOptions?: { json?: boolean }): Promise<unknown>;
@@ -443,6 +446,7 @@ export async function createHarness(
     listPlans: vi.fn(() => Promise.resolve(options.plans ?? PLANS))
   } as unknown as TirPlanClient;
   const confirm = vi.fn(() => Promise.resolve(options.confirm ?? true));
+  const prompt = vi.fn(() => Promise.resolve(options.typed ?? ''));
   const stderr = new MemoryWriter();
   const stdout = new MemoryWriter();
   const runtime: CliRuntime & { pollIntervalMs: number } = {
@@ -455,6 +459,7 @@ export async function createHarness(
       createTirPlanClient: () => plans,
       createTirSecurityGroupClient: () => securityGroups,
       isInteractive: options.interactive ?? false,
+      prompt,
       ...(options.promptSecret === undefined
         ? {}
         : { promptSecret: options.promptSecret }),
@@ -471,6 +476,7 @@ export async function createHarness(
     confirm,
     endpoint,
     notebook,
+    prompt,
     securityGroups,
     stderr,
     stdout,

@@ -76,7 +76,8 @@ interface Fixture {
 
 function fixture(
   client: TirParameterGroupClient,
-  options: { confirm?: boolean; interactive?: boolean } = {}
+  // typed: what is typed at a type-the-name question.
+  options: { confirm?: boolean; interactive?: boolean; typed?: string } = {}
 ): Fixture {
   const store = new ConfigStore({
     configPath: createTestConfigPath('tir-parameter-group-test')
@@ -89,6 +90,7 @@ function fixture(
       confirm,
       createTirParameterGroupClient: () => client,
       isInteractive: options.interactive ?? false,
+      prompt: () => Promise.resolve(options.typed ?? ''),
       stderr,
       stdout,
       store
@@ -272,12 +274,20 @@ describe('tir parameter-group commands', () => {
     });
   });
 
-  it('deletes after confirmation', async () => {
+  it('deletes once the group name is typed', async () => {
     const client = fakeClient();
-    const { run } = fixture(client, { interactive: true });
+    const { run } = fixture(client, { interactive: true, typed: 'fast-pg' });
     const { stdout } = await run(['delete', '88']);
     expect(stdout).toContain('Deleted parameter group 88');
     expect(client.deleteParameterGroup).toHaveBeenCalledWith(88);
+  });
+
+  it('keeps the group when the typed name is wrong', async () => {
+    const client = fakeClient();
+    const { run } = fixture(client, { interactive: true, typed: 'fast' });
+    const { stdout } = await run(['delete', '88']);
+    expect(stdout).toContain('cancelled');
+    expect(client.deleteParameterGroup).not.toHaveBeenCalled();
   });
 
   it('lists templates and shows one with its tunables', async () => {

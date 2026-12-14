@@ -321,8 +321,8 @@ describe('tir vector-db delete', () => {
     });
   });
 
-  it('asks for confirmation and honours a refusal', async () => {
-    const harness = await createHarness({ confirm: false });
+  it('cancels when the typed name is wrong', async () => {
+    const harness = await createHarness({ typed: 'qdrant' });
     const { stdout } = await harness.run([
       'tir',
       'vector-db',
@@ -332,6 +332,18 @@ describe('tir vector-db delete', () => {
 
     expect(harness.client.deleteVectorDb).not.toHaveBeenCalled();
     expect(stdout).toContain('Deletion cancelled');
+  });
+
+  it('deletes once the name is typed', async () => {
+    const harness = await createHarness({ typed: 'qdrant-search' });
+    await harness.run(['tir', 'vector-db', 'delete', '7001']);
+
+    expect(harness.prompt).toHaveBeenCalledWith(
+      expect.stringContaining(
+        'Type the vector database name to confirm (qdrant-search)'
+      )
+    );
+    expect(harness.client.deleteVectorDb).toHaveBeenCalledWith(7001);
   });
 
   it('needs --force when it cannot prompt', async () => {

@@ -280,16 +280,25 @@ describe('tir autoscale-group lifecycle', () => {
     });
   });
 
-  it('asks before a delete, naming the VMs and disks', async () => {
-    const harness = await createHarness({ interactive: true, confirm: false });
+  it('asks before a delete, naming the VMs and disks; a wrong name cancels', async () => {
+    const harness = await createHarness({ interactive: true, typed: 'web' });
 
     expect(await harness.run(['delete', '501'], { json: false })).toBe(
       'Deletion cancelled.\n'
     );
-    expect(harness.confirm).toHaveBeenCalledWith(
-      'Deleting "web-pool" terminates its 2 VM(s) and removes the group. Anything stored on their disks is deleted. This cannot be undone. Continue?'
+    expect(harness.prompt).toHaveBeenCalledWith(
+      'Deleting "web-pool" terminates its 2 VM(s) and removes the group. Anything stored on their disks is deleted. This cannot be undone. Continue?\nType the autoscale group name to confirm (web-pool): '
     );
     expect(harness.client.deleteGroup).not.toHaveBeenCalled();
+  });
+
+  it('deletes once the group name is typed', async () => {
+    const harness = await createHarness({
+      interactive: true,
+      typed: 'web-pool'
+    });
+    await harness.run(['delete', '501'], { json: false });
+    expect(harness.client.deleteGroup).toHaveBeenCalled();
   });
 
   it('asks with the empty-group text and needs --force under --json', async () => {
@@ -300,8 +309,10 @@ describe('tir autoscale-group lifecycle', () => {
       interactive: true
     });
     await empty.run(['delete', '501'], { json: false });
-    expect(empty.confirm).toHaveBeenCalledWith(
-      'Deleting "web-pool" removes the group and every VM in it; their disks are deleted. This cannot be undone. Continue?'
+    expect(empty.prompt).toHaveBeenCalledWith(
+      expect.stringContaining(
+        'Deleting "web-pool" removes the group and every VM in it; their disks are deleted. This cannot be undone. Continue?'
+      )
     );
 
     const scripted = await createHarness();

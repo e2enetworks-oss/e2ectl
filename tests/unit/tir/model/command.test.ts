@@ -48,7 +48,9 @@ function memoryClient(overrides: Partial<TirModelClient>): TirModelClient {
 async function run(
   args: string[],
   client: TirModelClient = memoryClient({}),
-  confirm = false
+  confirm = false,
+  // What is typed at a type-the-name question.
+  typed = ''
 ): Promise<{ output: string; client: TirModelClient }> {
   const store = new ConfigStore({
     configPath: createTestConfigPath('tir-model-test')
@@ -64,6 +66,7 @@ async function run(
       confirm: () => Promise.resolve(confirm),
       createTirModelClient: () => client,
       isInteractive: true,
+      prompt: () => Promise.resolve(typed),
       stdout,
       store
     })
@@ -318,7 +321,7 @@ describe('model command edges', () => {
     });
   });
 
-  it('deletes a managed repository when confirmed', async () => {
+  it('deletes a managed repository once its name is typed', async () => {
     let deleted = 0;
     const client = memoryClient({
       deleteModel: () => {
@@ -329,7 +332,8 @@ describe('model command edges', () => {
     const { output } = await run(
       ['tir', 'model', 'delete', '77'],
       client,
-      true
+      false,
+      'support-bot'
     );
     expect(deleted).toBe(1);
     expect(output).toContain('Deleted model repository');
@@ -337,9 +341,11 @@ describe('model command edges', () => {
     const cancelled = await run(
       ['tir', 'model', 'delete', '77'],
       client,
-      false
+      true,
+      'support'
     );
     expect(cancelled.output).toContain('cancelled');
+    expect(deleted).toBe(1);
   });
 
   it('lists objects and cancels an object delete', async () => {

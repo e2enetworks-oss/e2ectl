@@ -121,7 +121,8 @@ e2ectl tir vector-db snapshot delete 7001 9002 --force
 ```
 
 Deleting a snapshot removes its stored copy and ends its charge. A snapshot does not outlive its
-database.
+database. `snapshot delete` asks you to type the snapshot name (`Snapshot-<id>`, as the console
+shows it); any other answer cancels.
 
 ## Monitoring
 
@@ -147,7 +148,8 @@ e2ectl tir vector-db delete 7001
 ```
 
 This deletes the database, every collection and every snapshot. The data cannot be recovered and all
-charges for it stop when the delete succeeds. The CLI asks first; `--force` skips the prompt.
+charges for it stop when the delete succeeds. The CLI asks you to type the database name, as the
+console does; any other answer cancels and `--force` skips the prompt.
 
 ## Costs
 

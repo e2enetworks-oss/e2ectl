@@ -36,6 +36,7 @@ export function buildTirModelCommand(runtime: CliRuntime): Command {
     get isInteractive() {
       return runtime.isInteractive;
     },
+    prompt: (message) => runtime.prompt(message),
     promptSecret: (message) => runtime.promptSecret(message),
     readText: readTextInput,
     store: runtime.store,

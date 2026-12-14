@@ -30,6 +30,7 @@ export type TirVmRuntime = Pick<
   | 'createTirVmSnapshotClient'
   | 'createTirVpcClient'
   | 'isInteractive'
+  | 'prompt'
   | 'stderr'
   | 'store'
 > & {

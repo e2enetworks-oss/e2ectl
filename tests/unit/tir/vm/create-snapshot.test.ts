@@ -187,7 +187,7 @@ describe('tir vm create --snapshot-id', () => {
 
     await harness.run(['delete', '4102'], { json: false });
 
-    expect(harness.confirm).toHaveBeenCalledWith(
+    expect(harness.prompt).toHaveBeenCalledWith(
       expect.stringContaining(
         'Its snapshots are kept and still billed; delete them with `e2ectl tir vm snapshot delete`.'
       )

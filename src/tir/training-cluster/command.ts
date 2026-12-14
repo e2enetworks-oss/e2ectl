@@ -50,6 +50,7 @@ export function buildTirTrainingClusterCommand(runtime: CliRuntime): Command {
     progress: (line) => {
       runtime.stderr.write(line);
     },
+    prompt: (message) => runtime.prompt(message),
     store: runtime.store
   });
   const command = new Command('training-cluster').description(
