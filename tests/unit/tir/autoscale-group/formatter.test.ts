@@ -29,6 +29,8 @@ describe('tir autoscale-group human output', () => {
 
   it('prints the list and the empty list', () => {
     const text = human({ action: 'list', items: [ITEM] });
+    expect(text).toContain('Group');
+    expect(text).not.toContain('Pool');
     expect(text).toContain('web-pool-7f3a9c');
     expect(text).toContain('2-5');
     expect(human({ action: 'list', items: [] })).toBe(

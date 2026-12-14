@@ -369,4 +369,21 @@ describe('tir project help', () => {
       );
     }
   );
+
+  it('uses a placeholder policy in the member add example', () => {
+    let command = createProgram(createTestRuntime());
+    for (const name of ['tir', 'project', 'member', 'add']) {
+      command = command.commands.find((child) => child.name() === name)!;
+    }
+    let text = '';
+    command.configureOutput({
+      writeErr: () => undefined,
+      writeOut: (chunk) => {
+        text += chunk;
+      }
+    });
+    command.outputHelp();
+    expect(text.replaceAll(/\s+/g, ' ')).toContain('--policy <policy-name>');
+    expect(text).not.toContain('notebook');
+  });
 });
