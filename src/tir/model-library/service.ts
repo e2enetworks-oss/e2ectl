@@ -86,8 +86,7 @@ export class TirModelLibraryService {
   }
 }
 
-// The catalogue card. Staff-only fields (optimized_profiles,
-// optimised_framework_version_id) never reach output.
+// The catalogue card, with only the fields the console shows.
 export function toTirModelLibraryItem(
   row: TirModelLibraryApiItem
 ): TirModelLibraryItem {

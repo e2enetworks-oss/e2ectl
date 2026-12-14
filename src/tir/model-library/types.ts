@@ -6,9 +6,8 @@ export interface TirModelLibraryFact {
   value: string;
 }
 
-// What the API returns. Staff-only optimized_profiles and
-// optimised_framework_version_id arrive too and are stripped by the
-// normalizer; the recipe framework is not offered by the CLI.
+// What the API returns. The normalizer keeps only the fields the console
+// shows; the recipe framework is not offered by the CLI.
 export interface TirModelLibraryApiItem {
   description?: string | null;
   facts?: TirModelLibraryFact[] | null;
