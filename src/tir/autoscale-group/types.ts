@@ -303,7 +303,6 @@ export interface TirAutoscaleGroupNode {
   observed_at: string | null;
   ordinal: number | null;
   phase: string | null;
-  private_ip: string | null;
   public_ip: string | null;
   ready: boolean;
   status: string | null;
@@ -431,7 +430,6 @@ export interface TirAutoscaleGroupNodeMetricsItem {
   network_traffic: TirAutoscaleGroupPoint[];
   nodes: {
     name: string;
-    private_ip: string | null;
     public_ip: string | null;
     status: string | null;
   }[];

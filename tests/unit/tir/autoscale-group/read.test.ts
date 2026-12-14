@@ -220,9 +220,12 @@ describe('tir autoscale-group reads', () => {
       }
     });
 
-    expect(await harness.run(['node', 'list', '501'])).toMatchObject({
+    const listed = await harness.run(['node', 'list', '501']);
+    expect(listed).toMatchObject({
       items: [{ name: 'web-pool-7f3a9c-0', vpc_ip: '192.168.1.10' }]
     });
+    // The pod IP is internal: never in the output.
+    expect(JSON.stringify(listed)).not.toContain('172.16.0.9');
   });
 
   it('lists active and terminated VMs', async () => {
@@ -285,6 +288,7 @@ describe('tir autoscale-group reads', () => {
       '24h',
       'web-pool-7f3a9c-0'
     );
+    expect(JSON.stringify(result)).not.toContain('private_ip');
     expect(result).toMatchObject({
       action: 'node-metric-list',
       autoscale_group_id: 501,

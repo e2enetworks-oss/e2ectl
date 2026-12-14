@@ -382,11 +382,10 @@ function lastValue(points: TirAutoscaleGroupPoint[]): string {
 
 function renderNodeMetrics(item: TirAutoscaleGroupNodeMetricsItem): string {
   const roster = renderTable(
-    ['Name', 'Status', 'Private IP', 'Public IP'],
+    ['Name', 'Status', 'Public IP'],
     item.nodes.map((node) => [
       node.name,
       node.status ?? '',
-      node.private_ip ?? '',
       node.public_ip ?? ''
     ]),
     'No VMs are running in this group.'

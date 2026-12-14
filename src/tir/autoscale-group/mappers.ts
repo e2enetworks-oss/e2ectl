@@ -323,7 +323,8 @@ export function toNode(
     observed_at: nul(raw.observed_at),
     ordinal: nul(raw.ordinal),
     phase: nul(raw.phase),
-    private_ip: nul(raw.private_ip),
+    // The pod IP is internal and the console never shows it; the VM's private
+    // address is its VPC IP.
     public_ip: nul(raw.public_ip),
     ready: raw.ready === true,
     status: statusOf(raw.status),
@@ -374,7 +375,6 @@ export function toNodeMetrics(
     network_traffic: toPoints(raw.network_traffic),
     nodes: (raw.nodes ?? []).map((node) => ({
       name: node.name,
-      private_ip: nul(node.private_ip),
       public_ip: nul(node.public_ip),
       status: statusOf(node.status)
     })),
