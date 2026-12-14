@@ -63,6 +63,7 @@ import {
   algorithm,
   assertDistinctMembers,
   buildHealthCheck,
+  healthFlagsGiven,
   buildMatch,
   GROUP_DEFAULTS,
   groupProtocol,
@@ -701,7 +702,11 @@ export class TirLoadBalancerService {
     assertDistinctMembers(members, port);
     const body: Record<string, unknown> = {
       algorithm: algorithm(options.algorithm) ?? 'ROUND_ROBIN',
-      health_check_config: buildHealthCheck(options, protocol, undefined),
+      // The console's health check toggle: off sends null.
+      health_check_config:
+        !healthFlagsGiven(options) && options.healthCheck === false
+          ? null
+          : buildHealthCheck(options, protocol, undefined),
       name,
       port,
       protocol,
@@ -808,17 +813,17 @@ export class TirLoadBalancerService {
       body.retry_attempts = retries;
     }
     // The health check is replaced whole: every flag left out keeps its
-    // current value. A protocol change re-checks the probe it allows.
-    const healthGiven = [
-      options.healthCheckProtocol,
-      options.healthCheckPath,
-      options.healthCheckStatusCodes,
-      options.healthCheckInterval,
-      options.healthCheckTimeout,
-      options.healthyThreshold,
-      options.unhealthyThreshold
-    ].some((value) => value !== undefined);
-    if (healthGiven || body.protocol !== undefined) {
+    // current value. A protocol change re-checks the probe it allows, but
+    // leaves a check that is off turned off.
+    const healthGiven = healthFlagsGiven(options);
+    const healthOn =
+      current.health_check_config !== null &&
+      current.health_check_config !== undefined;
+    if (options.healthCheck === false) {
+      if (healthOn) {
+        body.health_check_config = null;
+      }
+    } else if (healthGiven || (body.protocol !== undefined && healthOn)) {
       const health = buildHealthCheck(
         options,
         protocol ?? currentProtocol,

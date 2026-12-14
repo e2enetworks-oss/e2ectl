@@ -236,6 +236,52 @@ describe('tir load-balancer cancelled and refused writes', () => {
     });
   });
 
+  it('leaves a health check that is off turned off on a protocol change', async () => {
+    const harness = await createHarness({
+      client: {
+        getGroup: vi.fn(() =>
+          Promise.resolve(backendGroup({ health_check_config: null }))
+        )
+      }
+    });
+    await harness.run([
+      'backend-group',
+      'update',
+      '9001',
+      '7001',
+      '--protocol',
+      'grpc'
+    ]);
+    expect(bodyOf(harness.client.updateGroup)).not.toHaveProperty(
+      'health_check_config'
+    );
+  });
+
+  it('turns the health check off with --no-health-check, as the console toggle does', async () => {
+    const harness = await createHarness();
+    await harness.run([
+      'backend-group',
+      'update',
+      '9001',
+      '7001',
+      '--no-health-check'
+    ]);
+    expect(bodyOf(harness.client.updateGroup)).toEqual({
+      health_check_config: null
+    });
+    await expect(
+      harness.run([
+        'backend-group',
+        'update',
+        '9001',
+        '7001',
+        '--no-health-check',
+        '--health-check-interval',
+        '5'
+      ])
+    ).rejects.toMatchObject({ code: 'USAGE' });
+  });
+
   it('keeps going when the backend lists for target ids fail', async () => {
     const harness = await createHarness({
       autoscale: {

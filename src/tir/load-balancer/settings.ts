@@ -234,6 +234,28 @@ export function algorithm(value: string | undefined): string | undefined {
   return api;
 }
 
+// Whether any health check flag was given; refuses them with --no-health-check.
+export function healthFlagsGiven(
+  options: TirLoadBalancerGroupOptions
+): boolean {
+  const given = [
+    options.healthCheckProtocol,
+    options.healthCheckPath,
+    options.healthCheckStatusCodes,
+    options.healthCheckInterval,
+    options.healthCheckTimeout,
+    options.healthyThreshold,
+    options.unhealthyThreshold
+  ].some((value) => value !== undefined);
+  if (given && options.healthCheck === false) {
+    throw usageError(
+      '--no-health-check cannot be used with health check flags.',
+      'Leave out --no-health-check, or the health check flags.'
+    );
+  }
+  return given;
+}
+
 // The full health check to send: every flag given, and the rest from the
 // group's current check (or the console defaults for a new group).
 // eslint-disable-next-line eslint/complexity
