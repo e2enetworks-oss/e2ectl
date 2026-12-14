@@ -550,11 +550,11 @@ describe('startup scripts', () => {
   });
 
   it('refuses a script that is not attached, before any write', async () => {
-    const { context } = build({});
+    const { context, notebooks } = build({});
     await expect(
       startupScriptDetach(context, { startupScriptId: ['9', '999'] })
     ).rejects.toThrow('Startup scripts 999 are not attached');
-    expect(context.client.detachStartupScripts).not.toHaveBeenCalled();
+    expect(notebooks.detachStartupScripts).not.toHaveBeenCalled();
   });
 });
 
