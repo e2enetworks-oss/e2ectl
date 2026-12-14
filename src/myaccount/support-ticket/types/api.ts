@@ -57,7 +57,7 @@ export interface SupportTicketDetail extends SupportTicketSummary {
 
 /**
  * Shape returned by the create endpoint. The API only echoes the local DB id
- * plus the Zoho identifiers — it does NOT return the full ticket detail.
+ * plus the ticket reference — it does NOT return the full ticket detail.
  * The CLI fetches the populated detail in a follow-up request keyed off `id`.
  */
 export interface SupportTicketCreateResult {
