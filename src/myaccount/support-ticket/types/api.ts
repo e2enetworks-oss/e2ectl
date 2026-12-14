@@ -11,9 +11,6 @@ export type SupportTicketPriority = 'High' | 'Low' | 'Medium';
 
 export type SupportTicketCategory = 'Billing' | 'Cloud' | 'Network' | 'Sales';
 
-export type SupportTicketFilterCategory =
-  SupportTicketCategory | 'Abuse' | 'SOC';
-
 export interface SupportTicketResource {
   id?: string;
   ip_address?: string;
@@ -59,8 +56,8 @@ export interface SupportTicketDetail extends SupportTicketSummary {
 }
 
 /**
- * Shape returned by the create endpoint. The backend only echoes the local DB
- * id plus the Zoho identifiers — it does NOT return the full ticket detail.
+ * Shape returned by the create endpoint. The API only echoes the local DB id
+ * plus the Zoho identifiers — it does NOT return the full ticket detail.
  * The CLI fetches the populated detail in a follow-up request keyed off `id`.
  */
 export interface SupportTicketCreateResult {
@@ -87,7 +84,6 @@ export interface SupportTicketCreateRequest {
   description: string;
   file_name: string[];
   imagedata: string[];
-  is_priority_ticket?: boolean;
   priority?: SupportTicketPriority | null;
   resource?: SupportTicketResource[] | null;
   subject: string;
@@ -95,14 +91,11 @@ export interface SupportTicketCreateRequest {
 }
 
 export interface SupportTicketReplyRequest {
-  abuse_ticket: boolean;
-  channel?: string;
   comment: string;
   contact_person_email: string;
   contact_person_type: SupportTicketContactPersonType | '';
   file_name?: string[];
   imagedata?: string[];
-  soc_ticket?: boolean;
 }
 
 export interface SupportTicketCloseRequest {
@@ -123,7 +116,7 @@ export interface SupportTicketTimelineQuery {
 }
 
 /**
- * One entry returned by the ticket-timeline endpoint. The backend mixes a few
+ * One entry returned by the ticket-timeline endpoint. The API mixes a few
  * field names across event types, so the optional aliases below are normalized
  * down to a single shape by `normalizeSupportTicketTimelineEvent`.
  */
@@ -141,10 +134,8 @@ export interface SupportTicketTimelineEvent {
 }
 
 export interface SupportTicketGetQuery {
-  abuse_ticket?: boolean;
   contact_person_email?: string;
   contact_person_type?: string;
-  soc_ticket?: boolean;
 }
 
 export interface SupportTicketThreadAuthor {

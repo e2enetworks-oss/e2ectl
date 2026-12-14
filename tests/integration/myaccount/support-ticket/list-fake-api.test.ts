@@ -144,9 +144,9 @@ describe('support-ticket list against a fake MyAccount API', () => {
           '--category',
           'Cloud',
           '--category',
-          'SOC',
+          'Billing',
           '--category',
-          'Abuse',
+          'Sales',
           '--status',
           'New',
           '--status',
@@ -166,11 +166,9 @@ describe('support-ticket list against a fake MyAccount API', () => {
 
       expect(result.exitCode).toBe(0);
       expect(server.requests[0]?.query).toMatchObject({
-        abuse_ticket: 'true',
         priority: 'High,Low',
-        soc_ticket: 'true',
         status: 'New,Closed',
-        ticket_category: 'Cloud'
+        ticket_category: 'Cloud,Billing,Sales'
       });
     } finally {
       await server.close();
@@ -178,35 +176,15 @@ describe('support-ticket list against a fake MyAccount API', () => {
     }
   });
 
-  it('translates SOC/Abuse categories into boolean filters on the query string', async () => {
-    const server = await startTestHttpServer({
-      'GET /myaccount/api/v1/ticket_management/tickets/filter/': () => ({
-        body: {
-          account_manager: null,
-          code: 200,
-          data: [],
-          errors: {},
-          message: 'Success'
-        }
-      })
-    });
+  it('rejects SOC and Abuse category filters', async () => {
+    const server = await startTestHttpServer({});
     const tempHome = await createTempHome();
 
     try {
       await seedDefaultProfile(tempHome);
 
       const result = await runBuiltCli(
-        [
-          'myaccount',
-          'support-ticket',
-          'list',
-          '--category',
-          'Cloud,SOC,Abuse',
-          '--status',
-          'open',
-          '--priority',
-          'urgent'
-        ],
+        ['myaccount', 'support-ticket', 'list', '--category', 'Cloud,SOC'],
         {
           env: {
             HOME: tempHome.path,
@@ -215,15 +193,9 @@ describe('support-ticket list against a fake MyAccount API', () => {
         }
       );
 
-      expect(result.exitCode).toBe(0);
-      expect(result.stdout).toBe('No support tickets found.\n');
-      expect(server.requests[0]?.query).toMatchObject({
-        abuse_ticket: 'true',
-        priority: 'High,Medium',
-        soc_ticket: 'true',
-        status: 'Open,On Hold,Waiting on Customer,Escalated',
-        ticket_category: 'Cloud'
-      });
+      expect(result.exitCode).not.toBe(0);
+      expect(result.stderr).toContain('Unsupported value for --category');
+      expect(server.requests).toHaveLength(0);
     } finally {
       await server.close();
       await tempHome.cleanup();

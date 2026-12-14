@@ -84,13 +84,11 @@ describe('SupportTicketApiClient', () => {
       '/ticket_management/tickets/filter/',
       {
         query: {
-          abuse_ticket: undefined,
           contact_person_email: undefined,
           contact_person_type: undefined,
           page_no: '1',
           per_page: '25',
           priority: undefined,
-          soc_ticket: undefined,
           status: undefined,
           ticket_category: undefined,
           year: undefined
@@ -127,13 +125,11 @@ describe('SupportTicketApiClient', () => {
       '/ticket_management/tickets/filter/',
       {
         query: {
-          abuse_ticket: undefined,
           contact_person_email: undefined,
           contact_person_type: undefined,
           page_no: undefined,
           per_page: undefined,
           priority: undefined,
-          soc_ticket: undefined,
           status: undefined,
           ticket_category: undefined,
           year: undefined
@@ -142,7 +138,7 @@ describe('SupportTicketApiClient', () => {
     );
   });
 
-  it('forwards SOC/Abuse as boolean query params and filters via ticket_category', async () => {
+  it('forwards filters and sends the category as ticket_category', async () => {
     const transport = new StubTransport();
     const client = new SupportTicketApiClient(transport);
 
@@ -154,12 +150,10 @@ describe('SupportTicketApiClient', () => {
     });
 
     await client.listTickets({
-      abuseTicket: true,
       category: 'Cloud,Billing',
       contactEmail: 'me@example.com',
       contactType: 'Technical Lead',
       priority: 'High,Medium',
-      socTicket: true,
       status: 'Open,On Hold',
       year: 2026
     });
@@ -168,13 +162,11 @@ describe('SupportTicketApiClient', () => {
       '/ticket_management/tickets/filter/',
       {
         query: {
-          abuse_ticket: 'true',
           contact_person_email: 'me@example.com',
           contact_person_type: 'Technical Lead',
           page_no: undefined,
           per_page: undefined,
           priority: 'High,Medium',
-          soc_ticket: 'true',
           status: 'Open,On Hold',
           ticket_category: 'Cloud,Billing',
           year: '2026'
@@ -201,10 +193,8 @@ describe('SupportTicketApiClient', () => {
       '/ticket_management/ticket/42/',
       {
         query: {
-          abuse_ticket: undefined,
           contact_person_email: undefined,
-          contact_person_type: undefined,
-          soc_ticket: undefined
+          contact_person_type: undefined
         }
       }
     );
@@ -212,33 +202,6 @@ describe('SupportTicketApiClient', () => {
       account_manager: 'Asha Iyer',
       ticket: sampleTicket()
     });
-  });
-
-  it('forwards SOC/Abuse flags as query params on getTicket', async () => {
-    const transport = new StubTransport();
-    const client = new SupportTicketApiClient(transport);
-
-    transport.getMock.mockResolvedValue({
-      account_manager: null,
-      code: 200,
-      data: sampleTicket(),
-      errors: {},
-      message: 'Success'
-    });
-
-    await client.getTicket(42, { soc_ticket: true });
-
-    expect(transport.getMock).toHaveBeenCalledWith(
-      '/ticket_management/ticket/42/',
-      {
-        query: {
-          abuse_ticket: undefined,
-          contact_person_email: undefined,
-          contact_person_type: undefined,
-          soc_ticket: 'true'
-        }
-      }
-    );
   });
 
   it('lists departments without project context', async () => {
@@ -315,7 +278,6 @@ describe('SupportTicketApiClient', () => {
     });
 
     const result = await client.replyTicket(42, {
-      abuse_ticket: false,
       comment: 'Any update?',
       contact_person_email: '',
       contact_person_type: ''
@@ -325,47 +287,13 @@ describe('SupportTicketApiClient', () => {
       '/ticket_management/ticket-reply/42/',
       {
         body: {
-          abuse_ticket: false,
           comment: 'Any update?',
           contact_person_email: '',
-          contact_person_type: '',
-          soc_ticket: false
+          contact_person_type: ''
         }
       }
     );
     expect(result).toEqual({ message: 'Reply posted.' });
-  });
-
-  it('sends abuse_ticket/soc_ticket in the request body (where the backend reads them)', async () => {
-    const transport = new StubTransport();
-    const client = new SupportTicketApiClient(transport);
-
-    transport.postMock.mockResolvedValue({
-      code: 200,
-      data: null,
-      errors: {},
-      message: 'Reply posted.'
-    });
-
-    await client.replyTicket(42, {
-      abuse_ticket: true,
-      comment: 'flag this',
-      contact_person_email: '',
-      contact_person_type: ''
-    });
-
-    expect(transport.postMock).toHaveBeenCalledWith(
-      '/ticket_management/ticket-reply/42/',
-      {
-        body: {
-          abuse_ticket: true,
-          comment: 'flag this',
-          contact_person_email: '',
-          contact_person_type: '',
-          soc_ticket: false
-        }
-      }
-    );
   });
 
   it('prefers data.message over envelope.message on reply when present', async () => {
@@ -380,7 +308,6 @@ describe('SupportTicketApiClient', () => {
     });
 
     const result = await client.replyTicket(42, {
-      abuse_ticket: false,
       comment: 'Any update?',
       contact_person_email: '',
       contact_person_type: ''
@@ -559,10 +486,8 @@ describe('SupportTicketApiClient', () => {
       '/ticket_management/ticket-conservation/466/',
       {
         query: {
-          abuse_ticket: undefined,
           contact_person_email: undefined,
-          contact_person_type: undefined,
-          soc_ticket: undefined
+          contact_person_type: undefined
         }
       }
     );

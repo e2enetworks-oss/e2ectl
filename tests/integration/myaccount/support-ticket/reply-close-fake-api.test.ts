@@ -56,7 +56,6 @@ describe('support-ticket reply/close against a fake MyAccount API', () => {
         unknown
       >;
       expect(body).toMatchObject({
-        abuse_ticket: false,
         comment: 'Any update?',
         contact_person_email: '',
         contact_person_type: ''
@@ -67,7 +66,7 @@ describe('support-ticket reply/close against a fake MyAccount API', () => {
     }
   });
 
-  it('reply forwards --abuse-ticket in the request body and includes the file attachment payload', async () => {
+  it('reply includes the file attachment payload and no routing flags', async () => {
     const server = await startTestHttpServer({
       'POST /myaccount/api/v1/ticket_management/ticket-reply/466/': () => ({
         body: {
@@ -96,7 +95,6 @@ describe('support-ticket reply/close against a fake MyAccount API', () => {
           '466',
           '--comment',
           'see attached',
-          '--abuse-ticket',
           '--attachment',
           attachmentPath
         ],
@@ -114,16 +112,14 @@ describe('support-ticket reply/close against a fake MyAccount API', () => {
       expect(result.stdout).toContain('Reply posted.');
 
       const body = JSON.parse(server.requests[0]?.body ?? '{}') as {
-        abuse_ticket: boolean;
+        abuse_ticket?: boolean;
         file?: string;
         file_name: string[];
         imagedata: string[];
-        soc_ticket: boolean;
+        soc_ticket?: boolean;
       };
-      // The backend reads abuse_ticket/soc_ticket from the request body, so the
-      // flag must travel there (not in the query string).
-      expect(body.abuse_ticket).toBe(true);
-      expect(body.soc_ticket).toBe(false);
+      expect(body.abuse_ticket).toBeUndefined();
+      expect(body.soc_ticket).toBeUndefined();
       expect(body.file).toBeUndefined();
       expect(body.file_name).toEqual(['photo.jpg']);
       expect(body.imagedata[0]).toMatch(/^data:image\/jpeg;base64,/);

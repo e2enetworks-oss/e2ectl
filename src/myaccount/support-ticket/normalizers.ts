@@ -11,9 +11,9 @@ import {
   PRIORITY_PRESETS,
   STATUS_PRESETS,
   VALID_CONTACT_PERSON_TYPES,
-  VALID_FILTER_CATEGORIES,
   VALID_PRIORITIES,
-  VALID_STATUSES
+  VALID_STATUSES,
+  VALID_TICKET_CATEGORIES
 } from './constants.js';
 import type {
   SupportTicketCategory,
@@ -46,38 +46,6 @@ export function parseContactContext(options: {
   };
 }
 
-export interface SupportTicketTypeFlags {
-  abuseTicket: boolean;
-  socTicket: boolean;
-}
-
-/**
- * Resolve the mutually-exclusive `--soc-ticket` / `--abuse-ticket` flags. A
- * ticket is at most one of SOC, Abuse, or a regular ticket, so passing both is a
- * usage error.
- */
-export function parseTicketTypeFlags(options: {
-  abuseTicket?: boolean;
-  socTicket?: boolean;
-}): SupportTicketTypeFlags {
-  const socTicket = options.socTicket === true;
-  const abuseTicket = options.abuseTicket === true;
-
-  if (socTicket && abuseTicket) {
-    throw new CliError(
-      'Pass only one of --soc-ticket or --abuse-ticket, not both.',
-      {
-        code: 'INVALID_INPUT_COMBINATION',
-        exitCode: EXIT_CODES.usage,
-        suggestion:
-          'A ticket is either a SOC ticket or an Abuse ticket — choose one.'
-      }
-    );
-  }
-
-  return { abuseTicket, socTicket };
-}
-
 export function assertPositiveInteger(value: string, flagName: string): number {
   const trimmed = value.trim();
 
@@ -96,8 +64,8 @@ export function assertPositiveInteger(value: string, flagName: string): number {
 
 export interface AssertNonEmptyTrimmedOptions {
   // When true, the trimmed value must contain only printable ASCII characters
-  // (`^[\x20-\x7E]+$`). Used for the subject, which the frontend/API reject when
-  // they contain Unicode-only or non-printable characters.
+  // (`^[\x20-\x7E]+$`). Used for the subject, which the API rejects when it
+  // contains Unicode-only or non-printable characters.
   asciiPrintableOnly?: boolean;
 }
 
@@ -276,48 +244,36 @@ export function expandRepeatableList(
   return items;
 }
 
-export function parseCategoryFilter(values: string[] | undefined): {
-  abuseTicket: boolean;
-  category: string | undefined;
-  socTicket: boolean;
-} {
+export function parseCategoryFilter(
+  values: string[] | undefined
+): string | undefined {
   const raw = expandRepeatableList(values, '--category');
   if (raw === undefined) {
-    return { abuseTicket: false, category: undefined, socTicket: false };
+    return undefined;
   }
 
-  const standard: SupportTicketCategory[] = [];
-  let abuse = false;
-  let soc = false;
+  const categories: SupportTicketCategory[] = [];
 
   for (const item of raw) {
-    const match = VALID_FILTER_CATEGORIES.find(
+    const match = VALID_TICKET_CATEGORIES.find(
       (candidate) => candidate.toLowerCase() === item.toLowerCase()
     );
 
     if (match === undefined) {
       throw new CliError(`Unsupported value for --category: "${item}".`, {
         code: 'INVALID_ENUM_INPUT',
-        details: [`Expected one of: ${VALID_FILTER_CATEGORIES.join(', ')}`],
+        details: [`Expected one of: ${VALID_TICKET_CATEGORIES.join(', ')}`],
         exitCode: EXIT_CODES.usage,
         suggestion: 'Pass a supported value with --category.'
       });
     }
 
-    if (match === 'Abuse') {
-      abuse = true;
-    } else if (match === 'SOC') {
-      soc = true;
-    } else if (!standard.includes(match)) {
-      standard.push(match);
+    if (!categories.includes(match)) {
+      categories.push(match);
     }
   }
 
-  return {
-    abuseTicket: abuse,
-    category: standard.length === 0 ? undefined : standard.join(','),
-    socTicket: soc
-  };
+  return categories.length === 0 ? undefined : categories.join(',');
 }
 
 export function parseStatusFilter(

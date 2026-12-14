@@ -1,3 +1,5 @@
+import { Command } from 'commander';
+
 import { CLI_COMMAND_NAME } from '../../../../src/app/metadata.js';
 import { createProgram } from '../../../../src/app/program.js';
 import type { CliRuntime } from '../../../../src/app/runtime.js';
@@ -157,6 +159,14 @@ describe('support-ticket commands', () => {
     });
   }
 
+  function exitOverrideAll(command: Command): void {
+    command.exitOverride();
+
+    for (const child of command.commands) {
+      exitOverrideAll(child);
+    }
+  }
+
   it('lists tickets in deterministic JSON mode using profile defaults', async () => {
     const { receivedCredentials, runtime, stdout } = createRuntimeFixture();
     await seedProfile(runtime);
@@ -202,9 +212,7 @@ describe('support-ticket commands', () => {
       '--category',
       'Cloud',
       '--category',
-      'SOC',
-      '--category',
-      'Abuse',
+      'Billing',
       '--status',
       'New',
       '--status',
@@ -218,10 +226,8 @@ describe('support-ticket commands', () => {
     ]);
 
     expect(supportTicketStub.listTickets).toHaveBeenCalledWith({
-      abuseTicket: true,
-      category: 'Cloud',
+      category: 'Cloud,Billing',
       priority: 'High,Low',
-      socTicket: true,
       status: 'New,Closed',
       year: 2026
     });
@@ -241,7 +247,7 @@ describe('support-ticket commands', () => {
       '--profile',
       'prod',
       '--category',
-      'Cloud,SOC,Abuse',
+      'Cloud,Billing',
       '--status',
       'open',
       '--priority',
@@ -251,10 +257,8 @@ describe('support-ticket commands', () => {
     ]);
 
     expect(supportTicketStub.listTickets).toHaveBeenCalledWith({
-      abuseTicket: true,
-      category: 'Cloud',
+      category: 'Cloud,Billing',
       priority: 'High,Medium',
-      socTicket: true,
       status: 'Open,On Hold,Waiting on Customer,Escalated',
       year: 2026
     });
@@ -276,7 +280,7 @@ describe('support-ticket commands', () => {
       '--category',
       'Cloud,Billing',
       '--category',
-      'SOC',
+      'Sales',
       '--status',
       'open',
       '--status',
@@ -284,8 +288,7 @@ describe('support-ticket commands', () => {
     ]);
 
     expect(supportTicketStub.listTickets).toHaveBeenCalledWith({
-      category: 'Cloud,Billing',
-      socTicket: true,
+      category: 'Cloud,Billing,Sales',
       status: 'Open,On Hold,Waiting on Customer,Escalated,Closed'
     });
   });
@@ -357,29 +360,80 @@ describe('support-ticket commands', () => {
     expect(stdout.buffer).toContain('Asha Iyer');
   });
 
-  it('passes the SOC ticket flag through to getTicket', async () => {
-    const { runtime, supportTicketStub } = createRuntimeFixture();
-    await seedProfile(runtime);
-    const program = createProgram(runtime);
+  it('no longer offers the removed ticket routing flags', async () => {
+    const flagCases: string[][] = [
+      ['get', '42', '--soc-ticket'],
+      ['get', '42', '--abuse-ticket'],
+      ['reply', 'list', '42', '--soc-ticket'],
+      ['reply', 'create', '42', '--comment', 'hi', '--abuse-ticket']
+    ];
 
-    await program.parseAsync([
-      'node',
-      CLI_COMMAND_NAME,
-      'myaccount',
-      'support-ticket',
-      'get',
-      '42',
-      '--profile',
-      'prod',
-      '--soc-ticket'
-    ]);
+    for (const extra of flagCases) {
+      const { runtime } = createRuntimeFixture();
+      await seedProfile(runtime);
+      const program = createProgram(runtime);
+      exitOverrideAll(program);
 
-    expect(supportTicketStub.getTicket).toHaveBeenCalledWith(42, {
-      soc_ticket: true
-    });
+      await expect(
+        program.parseAsync([
+          'node',
+          CLI_COMMAND_NAME,
+          'myaccount',
+          'support-ticket',
+          ...extra,
+          '--profile',
+          'prod'
+        ])
+      ).rejects.toMatchObject({ code: 'commander.unknownOption' });
+    }
   });
 
-  it('rejects passing both --soc-ticket and --abuse-ticket', async () => {
+  it('no longer offers --channel or --priority-ticket on create and reply', async () => {
+    const createCase = [
+      'create',
+      '--department-id',
+      '1',
+      '--subject',
+      'subj',
+      '--description',
+      'desc',
+      '--category',
+      'Network',
+      '--channel',
+      'Email'
+    ];
+    const priorityCase = [...createCase.slice(0, -2), '--priority-ticket'];
+    const replyCase = [
+      'reply',
+      'create',
+      '42',
+      '--comment',
+      'hi',
+      '--channel',
+      'Web'
+    ];
+
+    for (const extra of [createCase, priorityCase, replyCase]) {
+      const { runtime } = createRuntimeFixture();
+      await seedProfile(runtime);
+      const program = createProgram(runtime);
+      exitOverrideAll(program);
+
+      await expect(
+        program.parseAsync([
+          'node',
+          CLI_COMMAND_NAME,
+          'myaccount',
+          'support-ticket',
+          ...extra,
+          '--profile',
+          'prod'
+        ])
+      ).rejects.toMatchObject({ code: 'commander.unknownOption' });
+    }
+  });
+
+  it('rejects SOC and Abuse category filters', async () => {
     const { runtime } = createRuntimeFixture();
     await seedProfile(runtime);
     const program = createProgram(runtime);
@@ -391,14 +445,13 @@ describe('support-ticket commands', () => {
         CLI_COMMAND_NAME,
         'myaccount',
         'support-ticket',
-        'get',
-        '42',
+        'list',
         '--profile',
         'prod',
-        '--soc-ticket',
-        '--abuse-ticket'
+        '--category',
+        'SOC'
       ])
-    ).rejects.toMatchObject({ code: 'INVALID_INPUT_COMBINATION' });
+    ).rejects.toMatchObject({ code: 'INVALID_ENUM_INPUT' });
   });
 
   it('lists ticket departments with their ids', async () => {
@@ -512,11 +565,9 @@ describe('support-ticket commands', () => {
     ]);
 
     expect(supportTicketStub.replyTicket).toHaveBeenCalledWith(42, {
-      abuse_ticket: false,
       comment: 'Any update?',
       contact_person_email: '',
-      contact_person_type: '',
-      soc_ticket: false
+      contact_person_type: ''
     });
     expect(stdout.buffer).toBe(
       `${stableStringify({

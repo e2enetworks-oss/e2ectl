@@ -35,7 +35,6 @@ import {
   parsePriorityFilter,
   parseResources,
   parseStatusFilter,
-  parseTicketTypeFlags,
   readAndEncodeAttachments,
   type AttachmentPayload,
   type SupportTicketContactContext
@@ -84,7 +83,7 @@ export class SupportTicketService {
 
     const client = await this.createClient(options);
     const created = await client.createTicket(
-      buildCreateTicketRequest(input, attachments, options.isPriorityTicket)
+      buildCreateTicketRequest(input, attachments)
     );
 
     return loadCreatedTicket(client, created, input);
@@ -110,11 +109,10 @@ export class SupportTicketService {
   ): Promise<SupportTicketGetCommandResult> {
     const normalizedTicketId = assertPositiveInteger(ticketId, '<ticketId>');
     const { contactEmail, contactType } = parseContactContext(options);
-    const typeFlags = parseTicketTypeFlags(options);
     const client = await this.createClient(options);
     const { account_manager, ticket } = await client.getTicket(
       normalizedTicketId,
-      buildGetQuery(contactEmail, contactType, typeFlags)
+      buildGetQuery(contactEmail, contactType)
     );
 
     return {
@@ -139,23 +137,19 @@ export class SupportTicketService {
       options.year === undefined
         ? undefined
         : assertPositiveInteger(options.year, '--year');
-    const { category, abuseTicket, socTicket } = parseCategoryFilter(
-      options.category
-    );
+    const category = parseCategoryFilter(options.category);
     const status = parseStatusFilter(options.status);
     const priority = parsePriorityFilter(options.priority);
     const { contactEmail, contactType } = parseContactContext(options);
 
     const client = await this.createClient(options);
     const page = await client.listTickets({
-      ...(abuseTicket ? { abuseTicket: true } : {}),
       ...(category === undefined ? {} : { category }),
       ...(contactEmail === undefined ? {} : { contactEmail }),
       ...(contactType === undefined ? {} : { contactType }),
       ...(pageNo === undefined ? {} : { pageNo }),
       ...(perPage === undefined ? {} : { perPage }),
       ...(priority === undefined ? {} : { priority }),
-      ...(socTicket ? { socTicket: true } : {}),
       ...(status === undefined ? {} : { status }),
       ...(year === undefined ? {} : { year })
     });
@@ -173,9 +167,7 @@ export class SupportTicketService {
       '--comment',
       COMMENT_MAX_LENGTH
     );
-    const channel = normalizeOptionalString(options.channel);
     const { contactEmail, contactType } = parseContactContext(options);
-    const { abuseTicket, socTicket } = parseTicketTypeFlags(options);
     const attachments = await readAndEncodeAttachments(
       options.attachment,
       (path) => this.dependencies.readAttachmentFile(path)
@@ -183,9 +175,6 @@ export class SupportTicketService {
 
     const client = await this.createClient(options);
     const result = await client.replyTicket(normalizedTicketId, {
-      abuse_ticket: abuseTicket,
-      soc_ticket: socTicket,
-      ...(channel === undefined ? {} : { channel }),
       comment,
       contact_person_email: contactEmail ?? '',
       contact_person_type: contactType ?? '',
@@ -295,11 +284,10 @@ export class SupportTicketService {
   ): Promise<SupportTicketRepliesCommandResult> {
     const normalizedTicketId = assertPositiveInteger(ticketId, '<ticketId>');
     const { contactEmail, contactType } = parseContactContext(options);
-    const typeFlags = parseTicketTypeFlags(options);
     const client = await this.createClient(options);
     const threads = await client.listReplies(
       normalizedTicketId,
-      buildGetQuery(contactEmail, contactType, typeFlags)
+      buildGetQuery(contactEmail, contactType)
     );
 
     const expandedThreads = await mapWithConcurrency(
@@ -356,7 +344,6 @@ export class SupportTicketService {
 
 interface CreateTicketInput extends SupportTicketContactContext {
   ccEmails: string[] | undefined;
-  channel: string;
   component: string | undefined;
   department: number;
   description: string;
@@ -396,7 +383,6 @@ function parseCreateTicketInput(
   const { contactEmail, contactType } = parseContactContext(options);
   const ccEmails = normalizeCcEmails(options.cc);
   const component = normalizeOptionalString(options.component);
-  const channel = normalizeOptionalString(options.channel) ?? DEFAULT_CHANNEL;
   const resources = parseResources(options.resource);
 
   assertCreateTicketCategoryRules(
@@ -408,7 +394,6 @@ function parseCreateTicketInput(
 
   return {
     ccEmails,
-    channel,
     component,
     contactEmail,
     contactType,
@@ -487,13 +472,12 @@ function resolveCategoryFields(input: CreateTicketInput): {
 
 function buildCreateTicketRequest(
   input: CreateTicketInput,
-  attachments: AttachmentPayload | undefined,
-  isPriorityTicket: boolean | undefined
+  attachments: AttachmentPayload | undefined
 ): SupportTicketCreateRequest {
   const categoryFields = resolveCategoryFields(input);
   return {
     cc_email_list: input.ccEmails ?? [],
-    channel: input.channel,
+    channel: DEFAULT_CHANNEL,
     ...(categoryFields.component === undefined
       ? {}
       : { component: categoryFields.component }),
@@ -503,9 +487,6 @@ function buildCreateTicketRequest(
     description: input.description,
     file_name: attachments?.fileNames ?? [],
     imagedata: attachments?.imagedata ?? [],
-    ...(isPriorityTicket === undefined
-      ? {}
-      : { is_priority_ticket: isPriorityTicket }),
     ...(categoryFields.priority === undefined
       ? {}
       : { priority: categoryFields.priority }),
@@ -528,10 +509,7 @@ async function loadCreatedTicket(
   try {
     const { account_manager, ticket } = await client.getTicket(
       created.id,
-      buildGetQuery(contactEmail, contactType, {
-        abuseTicket: false,
-        socTicket: false
-      })
+      buildGetQuery(contactEmail, contactType)
     );
 
     return {
@@ -556,16 +534,13 @@ async function loadCreatedTicket(
 
 function buildGetQuery(
   contactEmail: string | undefined,
-  contactType: string | undefined,
-  typeFlags: { abuseTicket: boolean; socTicket: boolean }
+  contactType: string | undefined
 ): SupportTicketGetQuery {
   return {
-    ...(typeFlags.abuseTicket ? { abuse_ticket: true } : {}),
     ...(contactEmail === undefined
       ? {}
       : { contact_person_email: contactEmail }),
-    ...(contactType === undefined ? {} : { contact_person_type: contactType }),
-    ...(typeFlags.socTicket ? { soc_ticket: true } : {})
+    ...(contactType === undefined ? {} : { contact_person_type: contactType })
   };
 }
 

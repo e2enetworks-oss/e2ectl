@@ -1,7 +1,6 @@
 import type {
   SupportTicketCategory,
   SupportTicketContactPersonType,
-  SupportTicketFilterCategory,
   SupportTicketPriority,
   SupportTicketStatus
 } from './types/index.js';
@@ -10,15 +9,6 @@ export const VALID_TICKET_CATEGORIES: readonly SupportTicketCategory[] = [
   'Billing',
   'Cloud',
   'Network',
-  'Sales'
-];
-
-export const VALID_FILTER_CATEGORIES: readonly SupportTicketFilterCategory[] = [
-  'Abuse',
-  'Billing',
-  'Cloud',
-  'Network',
-  'SOC',
   'Sales'
 ];
 
@@ -67,9 +57,9 @@ export const COMMENT_MAX_LENGTH = 250;
 
 export const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-// Subjects must be printable ASCII only (matches the frontend's
-// `^[\x20-\x7E]+$` rule). Unicode-only or non-printable characters that the
-// CLI would otherwise accept are rejected server-side, so we reject them here.
+// Subjects must be printable ASCII only (matches the API's `^[\x20-\x7E]+$`
+// rule). Unicode-only or non-printable characters that the CLI would otherwise
+// accept are rejected server-side, so we reject them here.
 export const ASCII_PRINTABLE_PATTERN = /^[\x20-\x7E]+$/;
 
 export const ALLOWED_ATTACHMENT_EXTENSIONS: ReadonlySet<string> = new Set([

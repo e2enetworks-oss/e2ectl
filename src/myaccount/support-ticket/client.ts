@@ -41,14 +41,12 @@ export interface SupportTicketListPage {
 }
 
 export interface SupportTicketListQuery {
-  abuseTicket?: boolean;
   category?: string;
   contactEmail?: string;
   contactType?: string;
   pageNo?: number;
   perPage?: number;
   priority?: string;
-  socTicket?: boolean;
   status?: string;
   year?: number;
 }
@@ -263,17 +261,10 @@ export class SupportTicketApiClient implements SupportTicketClient {
     ticketRowId: number,
     body: SupportTicketReplyRequest
   ): Promise<SupportTicketReplyResult> {
-    // The reply endpoint routes SOC/Abuse tickets to their own tables based on
-    // the `soc_ticket` / `abuse_ticket` flags read from the request BODY (not
-    // the query string), so they must travel in the body.
     const response = await this.transport.post<
       ApiEnvelope<{ message?: string } | null>
     >(`${TICKET_REPLY_PATH}${ticketRowId}/`, {
-      body: {
-        ...body,
-        abuse_ticket: body.abuse_ticket === true,
-        soc_ticket: body.soc_ticket === true
-      }
+      body
     });
 
     const dataMessage =
@@ -302,10 +293,8 @@ function buildGetQuery(
   query: SupportTicketGetQuery
 ): Record<string, string | undefined> {
   return {
-    abuse_ticket: query.abuse_ticket === true ? 'true' : undefined,
     contact_person_email: query.contact_person_email,
-    contact_person_type: query.contact_person_type,
-    soc_ticket: query.soc_ticket === true ? 'true' : undefined
+    contact_person_type: query.contact_person_type
   };
 }
 
@@ -313,13 +302,11 @@ function buildListQuery(
   query: SupportTicketListQuery
 ): Record<string, string | undefined> {
   return {
-    abuse_ticket: query.abuseTicket === true ? 'true' : undefined,
     contact_person_email: query.contactEmail,
     contact_person_type: query.contactType,
     page_no: query.pageNo === undefined ? undefined : String(query.pageNo),
     per_page: query.perPage === undefined ? undefined : String(query.perPage),
     priority: query.priority,
-    soc_ticket: query.socTicket === true ? 'true' : undefined,
     status: query.status,
     ticket_category: query.category,
     year: query.year === undefined ? undefined : String(query.year)
