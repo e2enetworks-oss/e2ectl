@@ -46,10 +46,6 @@ export function noChangeNote(
       return `Training cluster ${id} already has ${result.nodes.before} nodes; nothing changed.`;
     case 'update':
       return `Training cluster ${id} already runs image version ${result.item?.image?.version_id ?? ''}; nothing changed.`;
-    case 'slurm-config-update':
-      return `The Slurm configuration of training cluster ${id} already matches; nothing changed.`;
-    case 'partition-update':
-      return `Partition ${result.item.name} of training cluster ${id} already has those settings; nothing changed.`;
     default:
       return undefined;
   }
@@ -143,12 +139,16 @@ function renderSlurmResult(result: TirTrainingClusterCommandResult): string {
     case 'slurm-config-get':
       return renderSlurmConfig(result.item);
     case 'slurm-config-update':
-      return `Applied the Slurm configuration to training cluster ${id}; Slurm is reloading slurm.conf.\n`;
+      return result.changed
+        ? `Applied the Slurm configuration to training cluster ${id}; Slurm is reloading slurm.conf.\n`
+        : `The Slurm configuration of training cluster ${id} already matches; nothing changed.\n`;
     case 'partition-list':
       return renderPartitions(result.items);
     case 'partition-add':
     case 'partition-update':
-      return `${result.action === 'partition-add' ? 'Added' : 'Updated'} partition ${result.item.name} on training cluster ${id}; Slurm is reloading slurm.conf.\n`;
+      return result.changed
+        ? `${result.action === 'partition-add' ? 'Added' : 'Updated'} partition ${result.item.name} on training cluster ${id}; Slurm is reloading slurm.conf.\n`
+        : `Partition ${result.item.name} of training cluster ${id} already has those settings; nothing changed.\n`;
     case 'partition-delete':
       return `Deleted partition ${result.name} from training cluster ${id}; Slurm is reloading slurm.conf.\n`;
     case 'log-list':

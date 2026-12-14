@@ -159,7 +159,8 @@ describe('tir training-cluster slurm-config', () => {
       [...TC, 'slurm-config', 'update', '501', '--slurm-config-file', same],
       mocks
     );
-    expect(output.stderr).toContain('already matches; nothing changed.');
+    expect(output.stdout).toContain('already matches; nothing changed.');
+    expect(output.stderr).not.toContain('already matches; nothing changed.');
     expect(mocks.runAction).not.toHaveBeenCalled();
 
     mocks.getCluster.mockResolvedValue({
@@ -631,7 +632,10 @@ describe('tir training-cluster partition', () => {
       [...TC, 'partition', 'update', '501', '--name', 'debug', '--state', 'up'],
       mocks
     );
-    expect(output.stderr).toContain(
+    expect(output.stdout).toContain(
+      'Partition debug of training cluster 501 already has those settings'
+    );
+    expect(output.stderr).not.toContain(
       'Partition debug of training cluster 501 already has those settings'
     );
     expect(mocks.runAction).not.toHaveBeenCalled();
