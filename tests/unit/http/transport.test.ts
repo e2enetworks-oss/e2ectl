@@ -1492,6 +1492,31 @@ describe('HttpTransport', () => {
       expect(error.apiErrors).toEqual(errors);
     });
 
+    it('reads the failed field of a bundled edit reply', async () => {
+      const error = await failure(
+        failingTransport(
+          {
+            code: 400,
+            results: {
+              disk_size: {
+                code: 400,
+                data: {},
+                errors: 'Disk size can only be increased.',
+                message: 'Bad Request'
+              }
+            },
+            updated: ['disk_size']
+          },
+          400,
+          'Bad Request'
+        )
+      );
+
+      expect(error.message).toBe(
+        'MyAccount API request failed: Disk size can only be increased.'
+      );
+    });
+
     it('flattens a bare field-error body instead of "Unexpected API error"', async () => {
       const body = {
         non_field_errors: ['Subnet is busy.'],

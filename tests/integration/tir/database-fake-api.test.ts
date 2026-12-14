@@ -302,9 +302,51 @@ describe('tir database against a fake TIR API', () => {
     }
   });
 
+  it('shows the reason when the edit route refuses a resize', async () => {
+    const fixture = await start({
+      'POST /gpu/dbaas/9101/update/': () => ({
+        body: {
+          code: 412,
+          results: {
+            disk_size: {
+              code: 412,
+              data: {},
+              errors: 'Database is not running.',
+              message: 'Precondition Failed'
+            }
+          },
+          updated: ['disk_size']
+        },
+        status: 412
+      })
+    });
+    try {
+      const result = await fixture.run([
+        'tir',
+        'database',
+        'resize',
+        '9101',
+        '--disk',
+        '250'
+      ]);
+      expect(result.exitCode).not.toBe(0);
+      expect(result.stderr).toContain('Database is not running.');
+    } finally {
+      await stop(fixture);
+    }
+  });
+
   it('resizes through the update route and refuses a smaller size locally', async () => {
     const fixture = await start({
-      'POST /gpu/dbaas/9101/update/': () => ok({ ...DATABASE, disk_size: 250 })
+      // The edit route's real reply: no envelope, the field's reply under results.
+      'POST /gpu/dbaas/9101/update/': () => ({
+        body: {
+          code: 200,
+          results: { disk_size: { code: 200, data: {}, message: 'Success' } },
+          updated: ['disk_size']
+        },
+        status: 200
+      })
     });
     try {
       const result = await fixture.run([
@@ -316,14 +358,12 @@ describe('tir database against a fake TIR API', () => {
         '--disk',
         '250'
       ]);
+      expect(result.stderr).toBe('');
       expect(result.exitCode).toBe(0);
       const scale = fixture.server.requests.find(
         (request) => request.method === 'POST'
       );
-      expect(JSON.parse(scale?.body ?? '{}')).toEqual({
-        action: 'scale',
-        disk_size: 250
-      });
+      expect(JSON.parse(scale?.body ?? '{}')).toEqual({ disk_size: 250 });
 
       const smaller = await fixture.run([
         'tir',

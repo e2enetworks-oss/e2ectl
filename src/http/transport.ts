@@ -505,7 +505,8 @@ function parseCustomSuccessResponse<TResponse>(
 function buildFallbackApiError(
   input: FallbackApiErrorInput
 ): AppError | undefined {
-  const { bodyDetail, path, payload, response } = input;
+  const { bodyDetail, path, response } = input;
+  const payload = failedEditResult(input.payload) ?? input.payload;
   const shouldTreatAsApiFailure =
     !response.ok ||
     (isRecord(payload) &&
@@ -628,6 +629,24 @@ function chooseFallbackApiMessage(
   }
 
   return flattenApiErrors(extractApiErrors(payload)) ?? message;
+}
+
+// A bundled edit reply, { code, updated, results }, carries each field's own
+// reply under results; a failure's message and errors are in the failed one.
+function failedEditResult(payload: unknown): unknown {
+  if (
+    !isRecord(payload) ||
+    !Array.isArray(payload.updated) ||
+    !isRecord(payload.results)
+  ) {
+    return undefined;
+  }
+  return Object.values(payload.results).find(
+    (result) =>
+      isRecord(result) &&
+      typeof result.code === 'number' &&
+      (result.code < 200 || result.code >= 300)
+  );
 }
 
 // The reply's errors field, or the whole body when it is a bare field-error

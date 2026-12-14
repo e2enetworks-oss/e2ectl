@@ -64,8 +64,8 @@ describe('TirDatabaseApiClient', () => {
     await client.attachParameterGroup(9101, 88);
     await client.detachParameterGroup(9101);
     await client.addExtensions(9101, ['pg_trgm']);
-    await client.attachVpc(9101, { vpc_action: 'attach', vpc_id: 12 });
-    await client.detachVpc(9101, 12);
+    await client.attachVpc(9101, { vpc_id: 12 });
+    await client.detachVpc(9101);
     await client.listSnapshots(9101);
     await client.createSnapshot(9101, 'before-upgrade');
     await client.deleteSnapshot(9101, 5501);
@@ -86,6 +86,34 @@ describe('TirDatabaseApiClient', () => {
     await client.detachAlert(9101, 77);
     await client.listEngineVersions('postgresql');
     await client.listExtensions('postgresql');
+  });
+
+  it('sends edits as the console does: the changed field only, no action', async () => {
+    const post = vi.fn(async (_path: string, _options: unknown) => ({
+      code: 200,
+      results: {
+        extensions: { code: 200, data: { already_installed: ['pg_trgm'] } }
+      },
+      updated: ['extensions']
+    }));
+    const client = new TirDatabaseApiClient({
+      post
+    } as unknown as ApiTransport);
+
+    await client.resizeDatabase(9101, 40);
+    await client.attachVpc(9101, { subnet_id: 7, vpc_id: 12 });
+    await client.detachVpc(9101);
+    expect(await client.addExtensions(9101, ['pg_trgm'])).toEqual({
+      already_installed: ['pg_trgm']
+    });
+    expect(
+      post.mock.calls.map((call) => (call[1] as { body: unknown }).body)
+    ).toEqual([
+      { disk_size: 40 },
+      { subnet_id: 7, vpc_id: 12 },
+      { vpc_id: null },
+      { extensions: ['pg_trgm'] }
+    ]);
   });
 
   it('accepts the object shapes the API also returns', async () => {

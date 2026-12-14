@@ -1193,7 +1193,6 @@ export class TirDatabaseService {
         : undefined;
     try {
       await client.attachVpc(id, {
-        vpc_action: 'attach',
         vpc_id: vpcId,
         ...(subnetId === undefined ? {} : { subnet_id: subnetId })
       });
@@ -1267,7 +1266,7 @@ export class TirDatabaseService {
         ? parseWaitTimeout(options.waitTimeout ?? DATABASE_VPC_WAIT_TIMEOUT)
         : undefined;
     try {
-      await client.detachVpc(id, vpcId);
+      await client.detachVpc(id);
     } catch (error: unknown) {
       throw explainDatabaseError(error, id, 'vpc');
     }

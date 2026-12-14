@@ -1,8 +1,8 @@
 // API quirks:
-// - Resize goes through `update/` with the scale action, the route the
-//   console's edit page saves to.
-// - The bundled `update/` route answers `{code,updated,results}` without an
-//   envelope when no action is sent; this client always sends one action.
+// - Resize, extensions and VPC changes go through `update/` as the console's
+//   edit page sends them: only the changed field. The reply is
+//   `{code,updated,results}` with no envelope; each field's own reply is under
+//   `results`.
 // - `configuration/` may wrap its payload twice; the normaliser unwraps by shape.
 import type {
   ApiEnvelope,
@@ -64,16 +64,13 @@ export interface TirDatabaseCreateRequest {
   vpc_id?: number;
 }
 
-// The bundled update route takes its own `action`; these are request payloads,
-// not CLI result envelopes.
-const UPDATE_ACTION_EXTENSIONS = 'extensions';
-const UPDATE_ACTION_SCALE = 'scale';
-const UPDATE_ACTION_VPC = 'vpc';
-
 export interface TirDatabaseVpcRequest {
   subnet_id?: number;
-  vpc_action: 'attach' | 'detach';
   vpc_id: number;
+}
+
+interface TirDatabaseEditReply<T> {
+  results?: Record<string, { data?: T } | undefined>;
 }
 
 export interface TirDatabaseScheduleRequest {
@@ -102,7 +99,7 @@ export interface TirDatabaseClient {
   deleteSnapshot(id: number, snapshotId: number): Promise<void>;
   detachAlert(id: number, attachmentId: number): Promise<void>;
   detachParameterGroup(id: number): Promise<void>;
-  detachVpc(id: number, vpcId: number): Promise<unknown>;
+  detachVpc(id: number): Promise<unknown>;
   getAllowlist(id: number): Promise<TirDatabaseAllowlistResponse>;
   getConfiguration(id: number): Promise<TirDatabaseApiConfiguration>;
   getDatabase(id: number): Promise<TirDatabaseApiItem>;
@@ -130,7 +127,7 @@ export interface TirDatabaseClient {
   relaunch(id: number): Promise<void>;
   removeReplica(id: number, name: string): Promise<TirDatabaseApiItem>;
   resetPassword(id: number, username: string, password: string): Promise<void>;
-  resizeDatabase(id: number, diskSize: number): Promise<TirDatabaseApiItem>;
+  resizeDatabase(id: number, diskSize: number): Promise<unknown>;
   restartDatabase(id: number): Promise<void>;
   restoreSnapshot(
     id: number,
@@ -182,18 +179,8 @@ export class TirDatabaseApiClient implements TirDatabaseClient {
     });
   }
 
-  async resizeDatabase(
-    id: number,
-    diskSize: number
-  ): Promise<TirDatabaseApiItem> {
-    return this.run('POST', async () => {
-      const response = await this.transport.post<
-        ApiEnvelope<TirDatabaseApiItem>
-      >(`${DATABASE_PATH}${id}/update/`, {
-        body: { action: UPDATE_ACTION_SCALE, disk_size: diskSize }
-      });
-      return response.data;
-    });
+  async resizeDatabase(id: number, diskSize: number): Promise<unknown> {
+    return this.edit(id, 'disk_size', { disk_size: diskSize });
   }
 
   async deleteDatabase(id: number): Promise<void> {
@@ -326,33 +313,48 @@ export class TirDatabaseApiClient implements TirDatabaseClient {
     id: number,
     names: string[]
   ): Promise<TirDatabaseExtensionsResponse> {
-    return this.run('POST', async () => {
-      const response = await this.transport.post<
-        ApiEnvelope<TirDatabaseExtensionsResponse>
-      >(`${DATABASE_PATH}${id}/update/`, {
-        body: { action: UPDATE_ACTION_EXTENSIONS, extensions: names }
-      });
-      return response.data;
-    });
+    const reply = await this.edit<TirDatabaseExtensionsResponse>(
+      id,
+      'extensions',
+      { extensions: names }
+    );
+    return (
+      reply ?? {
+        already_installed: [],
+        extensions: [],
+        failed: {},
+        installed: []
+      }
+    );
   }
 
   async attachVpc(
     id: number,
     request: TirDatabaseVpcRequest
   ): Promise<unknown> {
-    return this.run('POST', async () => {
-      const response = await this.transport.post<ApiEnvelope<unknown>>(
-        `${DATABASE_PATH}${id}/update/`,
-        { body: { action: UPDATE_ACTION_VPC, ...request } }
-      );
-      return response.data;
-    });
+    return this.edit(id, 'vpc_id', { ...request });
   }
 
-  async detachVpc(id: number, vpcId: number): Promise<unknown> {
-    return this.attachVpc(id, {
-      vpc_action: 'detach',
-      vpc_id: vpcId
+  // A null vpc_id returns the database to the project default, as the
+  // console's edit page does.
+  async detachVpc(id: number): Promise<unknown> {
+    return this.edit(id, 'vpc_id', { vpc_id: null });
+  }
+
+  private async edit<T>(
+    id: number,
+    field: string,
+    body: Record<string, unknown>
+  ): Promise<T | undefined> {
+    return this.run('POST', async () => {
+      const reply = await this.transport.post<TirDatabaseEditReply<T>>(
+        `${DATABASE_PATH}${id}/update/`,
+        {
+          body,
+          parseResponse: (payload) => payload as TirDatabaseEditReply<T>
+        }
+      );
+      return reply.results?.[field]?.data;
     });
   }
 
