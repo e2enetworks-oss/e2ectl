@@ -54,7 +54,6 @@ import {
 } from './mappers.js';
 import {
   filterLogItems,
-  L4_METRIC_KEYS,
   METRIC_UNITS,
   toLogItems,
   toMetricItems,
@@ -1511,17 +1510,6 @@ export class TirLoadBalancerService {
     // A required option, checked against the metric keys by Commander.
     const metric = options.metric ?? '';
     const balancer = await this.readyBalancer(loadBalancerId, options);
-    // An HTTP metric on an L4/network load balancer has no query on the
-    // server: it answers 412, which reads as a retryable upstream failure.
-    if (
-      isLegacyOrL4(balancer.raw) &&
-      !(L4_METRIC_KEYS as readonly string[]).includes(metric)
-    ) {
-      throw usageError(
-        `${metric} is an HTTP metric; load balancer ${balancer.id} is an L4/network load balancer.`,
-        `Choose one of ${L4_METRIC_KEYS.join(', ')}.`
-      );
-    }
     const requestedAt = new Date();
     const series = await read(
       () => balancer.client.getMetric(balancer.id, metric, interval),
