@@ -494,8 +494,6 @@ export interface TirLoadBalancerGroupOptions extends TirContextOptions {
   algorithm?: string;
   autoscaleGroupId?: string[];
   endpointId?: string[];
-  // false with --no-health-check.
-  healthCheck?: boolean;
   healthCheckInterval?: string;
   healthCheckPath?: string;
   healthCheckProtocol?: string;

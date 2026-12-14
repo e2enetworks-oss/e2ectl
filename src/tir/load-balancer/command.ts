@@ -111,10 +111,6 @@ function addGroupOptions(command: Command, create: boolean): Command {
       `A running Auto Scaling Group from ${formatTirCommand('autoscale-group list')}; traffic follows its scaling. Repeat for more.${create ? '' : ' Replaces every member.'}`,
       collect
     )
-    .option(
-      '--no-health-check',
-      `Turn the health check off; every backend takes traffic.${create ? '' : ' Any health check flag turns it on again.'}`
-    )
     .addOption(
       new Option(
         '--health-check-protocol <protocol>',

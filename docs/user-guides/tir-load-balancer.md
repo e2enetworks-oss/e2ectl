@@ -86,9 +86,7 @@ e2ectl tir load-balancer backend-group create 9001 --name pool --port 80 --autos
 - The health check defaults to an HTTP request to `/` every 10 seconds that expects 200. Change it
   with `--health-check-protocol` (`tcp` or `http`; `tcp` or `grpc` for a gRPC group),
   `--health-check-path`, `--health-check-status-codes`, `--health-check-interval`,
-  `--health-check-timeout`, `--healthy-threshold` and `--unhealthy-threshold`. `--no-health-check`
-  turns it off, so every backend takes traffic; on `backend-group update`, any health check flag
-  turns it on again.
+  `--health-check-timeout`, `--healthy-threshold` and `--unhealthy-threshold`.
 - `--request-timeout` defaults to 300 seconds, long enough for inference; `--retry-attempts`
   defaults to 0.
 
