@@ -365,7 +365,7 @@ export function buildTirAutoscaleGroupCommand(runtime: CliRuntime): Command {
       command
         .command('relaunch <groupId>')
         .description(
-          'Retry a failed launch of a group that never ran. Its VMs are billed once they start.'
+          'Retry a stuck Creating launch or a failed launch of a group that never ran. Its VMs are billed once they start.'
         ),
       AUTOSCALE_GROUP_CREATE_WAIT_TIMEOUT,
       'Wait until the group is running.'

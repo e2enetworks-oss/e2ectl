@@ -221,7 +221,7 @@ const RULES: Rule[] = [
     code: 'TIR_AUTOSCALE_GROUP_NOT_RELAUNCHABLE',
     pattern: /can be relaunched|no usable backup snapshot/i,
     suggestion: () =>
-      'Only a failed group that never ran can be relaunched. Otherwise delete it and create it again.'
+      'Only a stuck Creating group or a failed group that never ran can be relaunched. Otherwise delete it and create it again.'
   },
   {
     code: 'TIR_AUTOSCALE_GROUP_DELETE_PENDING',

@@ -633,6 +633,7 @@ describe('tir autoscale-group create', () => {
       doneIds: [501],
       message: 'Auto Scaling Group 501 still exists and is billed.'
     });
+    expect(error.suggestion).toContain('relaunch 501');
     expect(harness.stdout.buffer).toBe('');
   });
 

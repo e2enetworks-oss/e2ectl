@@ -110,6 +110,29 @@ describe('tir autoscale-group lifecycle', () => {
     });
   });
 
+  it('relaunches a stuck creating group that never ran', async () => {
+    const harness = await createHarness({
+      client: {
+        getGroup: vi.fn(() =>
+          Promise.resolve(
+            group({
+              can_relaunch: true,
+              has_ever_reached_running_state: false,
+              status: 'Creating'
+            })
+          )
+        )
+      }
+    });
+
+    expect(await harness.run(['relaunch', '501'])).toMatchObject({
+      action: 'relaunch',
+      changed: true,
+      item: { status: 'creating' }
+    });
+    expect(harness.client.relaunchGroup).toHaveBeenCalledWith(501);
+  });
+
   it('relaunches only a failed group that never ran', async () => {
     const harness = await createHarness({
       client: {

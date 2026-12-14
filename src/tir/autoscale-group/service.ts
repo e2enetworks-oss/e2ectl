@@ -272,7 +272,14 @@ export class TirAutoscaleGroupService {
       timeoutMs === undefined
         ? toAutoscaleGroupItem(created)
         : await afterWrite(id, () =>
-            this.waitFor(client, id, 'running', timeoutMs, SLOW_INTERVAL_MS)
+            this.waitFor(
+              client,
+              id,
+              'running',
+              timeoutMs,
+              SLOW_INTERVAL_MS,
+              `If it is stuck creating and never ran, retry it with \`${formatTirCommand(`${PRODUCT} relaunch ${id}`)}\`.`
+            )
           );
     return {
       action: 'create',
@@ -454,14 +461,18 @@ export class TirAutoscaleGroupService {
   ): Promise<TirAutoscaleGroupStateCommandResult> {
     const timeoutMs = readTimeout(options, AUTOSCALE_GROUP_CREATE_WAIT_TIMEOUT);
     const group = await this.group(groupId, options);
+    // The platform relaunches a stuck launch that is still Creating as well as
+    // a Failed one, but only while the group never ran.
+    const stuckOrFailed =
+      group.item.status === 'failed' || group.item.status === 'creating';
     if (
-      group.item.status !== 'failed' ||
+      !stuckOrFailed ||
       !group.item.can_relaunch ||
       group.item.has_ever_reached_running_state
     ) {
       throw groupError(
         'TIR_AUTOSCALE_GROUP_NOT_RELAUNCHABLE',
-        `${NOUN} ${group.id} cannot be relaunched: only a failed group that never ran can be.`,
+        `${NOUN} ${group.id} cannot be relaunched: only a stuck Creating group or a failed group that never ran can be.`,
         `Delete it with \`${formatTirCommand(`${PRODUCT} delete ${group.id}`)}\` and create it again.`
       );
     }
@@ -1226,7 +1237,8 @@ export class TirAutoscaleGroupService {
     id: number,
     goal: Goal,
     timeoutMs: number,
-    intervalMs: number
+    intervalMs: number,
+    timeoutNote?: string
   ): Promise<TirAutoscaleGroupItem> {
     let snapshotShown = false;
     const result = await waitForStatus<TirAutoscaleGroupItem>({
@@ -1260,7 +1272,12 @@ export class TirAutoscaleGroupService {
           `Compute billing stopped when the stop began. Check \`${formatTirCommand(`${PRODUCT} get ${id}`)}\`.`
         );
       }
-      throw tirWaitTimeoutError({ id, noun: NOUN, product: PRODUCT });
+      throw tirWaitTimeoutError({
+        id,
+        noun: NOUN,
+        product: PRODUCT,
+        ...(timeoutNote === undefined ? {} : { note: timeoutNote })
+      });
     }
     if (result.failed) {
       throw launchFailure(result.value);
