@@ -98,7 +98,7 @@ Lists the ticket's activity (creation, status changes, comments) in chronologica
 
 ### Work With SOC And Abuse Tickets
 
-A ticket listed with category `SOC` or `Abuse` (find them with `--category SOC` or `--category Abuse`) needs the matching flag on `get`, `reply list`, and `reply create`:
+A ticket listed with category `SOC` or `Abuse` (find them with `--category SOC` or `--category Abuse`) needs the matching flag on `get`, `timeline`, `reply list`, and `reply create`:
 
 ```bash
 e2ectl myaccount support-ticket get <ticket-id> --soc-ticket

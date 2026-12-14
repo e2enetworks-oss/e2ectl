@@ -42,14 +42,15 @@ function addTicketTypeOptions<TCommand extends Command>(
 function writeSupportTicketResult(
   runtime: CliRuntime,
   result: SupportTicketCommandResult,
-  json: boolean
+  json: boolean,
+  typeFlag = ''
 ): void {
   const warnings = 'warnings' in result ? result.warnings : [];
   for (const warning of warnings) {
     runtime.stderr.write(`Warning: ${warning}\n`);
   }
 
-  runtime.stdout.write(renderSupportTicketResult(result, json));
+  runtime.stdout.write(renderSupportTicketResult(result, json, typeFlag));
 }
 
 export function buildSupportTicketCommand(runtime: CliRuntime): Command {
@@ -139,7 +140,12 @@ export function buildSupportTicketCommand(runtime: CliRuntime): Command {
       writeSupportTicketResult(
         runtime,
         result,
-        commandInstance.optsWithGlobals<GlobalOptions>().json ?? false
+        commandInstance.optsWithGlobals<GlobalOptions>().json ?? false,
+        options.socTicket === true
+          ? ' --soc-ticket'
+          : options.abuseTicket === true
+            ? ' --abuse-ticket'
+            : ''
       );
     }
   );

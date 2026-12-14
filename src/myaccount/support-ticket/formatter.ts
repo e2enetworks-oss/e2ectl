@@ -18,21 +18,27 @@ import type {
   SupportTicketTimelineEventItem
 } from './types/index.js';
 
+// typeFlag (' --soc-ticket' or ' --abuse-ticket') is carried into the
+// suggested next commands, which need it to find the same ticket.
 export function renderSupportTicketResult(
   result: SupportTicketCommandResult,
-  json: boolean
+  json: boolean,
+  typeFlag = ''
 ): string {
   return json
     ? renderSupportTicketJson(result)
-    : renderSupportTicketHuman(result);
+    : renderSupportTicketHuman(result, typeFlag);
 }
 
-function renderSupportTicketHuman(result: SupportTicketCommandResult): string {
+function renderSupportTicketHuman(
+  result: SupportTicketCommandResult,
+  typeFlag: string
+): string {
   switch (result.action) {
     case 'create':
       return renderCreateHuman(result);
     case 'get':
-      return renderGetHuman(result);
+      return renderGetHuman(result, typeFlag);
     case 'list':
       return renderListHuman(result);
     case 'reply-create':
@@ -74,8 +80,11 @@ function renderCreateHuman(result: SupportTicketCreateCommandResult): string {
   );
 }
 
-function renderGetHuman(result: SupportTicketGetCommandResult): string {
-  const id = String(result.ticket.id);
+function renderGetHuman(
+  result: SupportTicketGetCommandResult,
+  typeFlag: string
+): string {
+  const id = `${result.ticket.id}${typeFlag}`;
   return (
     `${formatSupportTicketDetailTable(result.ticket, result.account_manager)}\n` +
     formatHint(

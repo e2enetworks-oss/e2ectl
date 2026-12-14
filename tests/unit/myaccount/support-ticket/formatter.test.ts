@@ -465,6 +465,17 @@ describe('support-ticket formatter', () => {
     expect(parsed.items[0]?.is_summary_complete).toBe(true);
   });
 
+  it('keeps the SOC flag in the suggested next commands', () => {
+    const output = renderSupportTicketResult(
+      { account_manager: null, action: 'get', ticket: sampleDetail() },
+      false,
+      ' --soc-ticket'
+    );
+    const id = String(sampleDetail().id);
+    expect(output).toContain(`reply list ${id} --soc-ticket`);
+    expect(output).toContain(`reply create ${id} --soc-ticket`);
+  });
+
   it('renders a get result without an account manager row when none is provided', () => {
     const output = renderSupportTicketResult(
       {
