@@ -567,7 +567,7 @@ export class TirAutoscaleGroupService {
       };
     }
     // The live roster carries no VPC IP; the group's own replica rows do, so
-    // take each VM's VPC IP from there, as the console's instances table does.
+    // take each VM's VPC IP from there, as the console's VM table does.
     const [rows, group] = await Promise.all([
       read(() => client.listNodes(id, false), { id }),
       read(() => client.getGroup(id), { id })
