@@ -646,17 +646,15 @@ describe('model prompts, warnings and error pass-through', () => {
     });
   });
 
-  it('maps a 404 on the repository list to TIR_NOT_FOUND', async () => {
+  it('passes a 404 on the repository list through, naming no repository', async () => {
+    const notFound = new AppError('gone', {
+      code: 'NOT_FOUND',
+      httpStatus: 404
+    });
     const client = memoryClient({
-      listModels: () =>
-        Promise.reject(
-          new AppError('gone', { code: 'NOT_FOUND', httpStatus: 404 })
-        )
+      listModels: () => Promise.reject(notFound)
     });
-    await expect(run(['tir', 'model', 'list'], client)).rejects.toMatchObject({
-      code: 'TIR_NOT_FOUND',
-      suggestion: expect.stringContaining('e2ectl tir model list')
-    });
+    await expect(run(['tir', 'model', 'list'], client)).rejects.toBe(notFound);
   });
 
   it('passes other API and non-API failures through unchanged', async () => {

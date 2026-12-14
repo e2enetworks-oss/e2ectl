@@ -542,8 +542,9 @@ function explainReadError(error: unknown, context: { id?: number }): unknown {
   if (!(error instanceof AppError)) {
     return error;
   }
-  if (error.httpStatus === 404) {
-    return new CliError(`Model repository ${context.id ?? ''} was not found.`, {
+  // A 404 names a missing repository only when the read was for one.
+  if (error.httpStatus === 404 && context.id !== undefined) {
+    return new CliError(`Model repository ${context.id} was not found.`, {
       cause: error,
       code: 'TIR_NOT_FOUND',
       exitCode: EXIT_CODES.general,
