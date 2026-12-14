@@ -302,9 +302,9 @@ describe('tir database against a fake TIR API', () => {
     }
   });
 
-  it('resizes with a PATCH body and refuses a smaller size locally', async () => {
+  it('resizes through the update route and refuses a smaller size locally', async () => {
     const fixture = await start({
-      'PATCH /gpu/dbaas/9101/': () => ok({ ...DATABASE, disk_size: 250 })
+      'POST /gpu/dbaas/9101/update/': () => ok({ ...DATABASE, disk_size: 250 })
     });
     try {
       const result = await fixture.run([
@@ -317,10 +317,13 @@ describe('tir database against a fake TIR API', () => {
         '250'
       ]);
       expect(result.exitCode).toBe(0);
-      const patch = fixture.server.requests.find(
-        (request) => request.method === 'PATCH'
+      const scale = fixture.server.requests.find(
+        (request) => request.method === 'POST'
       );
-      expect(JSON.parse(patch?.body ?? '{}')).toEqual({ disk_size: 250 });
+      expect(JSON.parse(scale?.body ?? '{}')).toEqual({
+        action: 'scale',
+        disk_size: 250
+      });
 
       const smaller = await fixture.run([
         'tir',

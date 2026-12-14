@@ -1,6 +1,6 @@
 // API quirks:
-// - Resize is a PATCH; the shared transport's method union is GET/POST/PUT/
-//   DELETE, so the call is cast here rather than widening shared types.
+// - Resize goes through `update/` with the scale action, the route the
+//   console's edit page saves to.
 // - The bundled `update/` route answers `{code,updated,results}` without an
 //   envelope when no action is sent; this client always sends one action.
 // - `configuration/` may wrap its payload twice; the normaliser unwraps by shape.
@@ -67,6 +67,7 @@ export interface TirDatabaseCreateRequest {
 // The bundled update route takes its own `action`; these are request payloads,
 // not CLI result envelopes.
 const UPDATE_ACTION_EXTENSIONS = 'extensions';
+const UPDATE_ACTION_SCALE = 'scale';
 const UPDATE_ACTION_VPC = 'vpc';
 
 export interface TirDatabaseVpcRequest {
@@ -185,13 +186,11 @@ export class TirDatabaseApiClient implements TirDatabaseClient {
     id: number,
     diskSize: number
   ): Promise<TirDatabaseApiItem> {
-    return this.run('PATCH' as unknown as HttpMethod, async () => {
-      const response = await this.transport.request<
+    return this.run('POST', async () => {
+      const response = await this.transport.post<
         ApiEnvelope<TirDatabaseApiItem>
-      >({
-        body: { disk_size: diskSize },
-        method: 'PATCH' as never,
-        path: `${DATABASE_PATH}${id}/`
+      >(`${DATABASE_PATH}${id}/update/`, {
+        body: { action: UPDATE_ACTION_SCALE, disk_size: diskSize }
       });
       return response.data;
     });
