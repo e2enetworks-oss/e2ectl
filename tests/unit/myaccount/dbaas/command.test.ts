@@ -366,9 +366,9 @@ describe('dbaas commands', () => {
     const createHelp = await renderHelp(['dbaas', 'create', '--help']);
     const resetHelp = await renderHelp(['dbaas', 'reset-password', '--help']);
 
-    expect(createHelp).toContain('12-64 characters');
-    expect(createHelp).toContain('digit, and a symbol');
-    expect(resetHelp).toContain('12-64 characters');
+    expect(createHelp).toContain('16-30 characters');
+    expect(createHelp).toContain('#?!@$%^&|,.:<>{}()');
+    expect(resetHelp).toContain('16-30 characters');
     expect(createHelp).not.toContain('frontend');
     expect(resetHelp).not.toContain('frontend');
   });
