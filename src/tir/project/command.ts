@@ -193,6 +193,22 @@ function buildTirProjectMemberCommand(
 
   addTirContextOptions(
     command
+      .command('get <memberId>')
+      .description(
+        "Show one member's role and current policies (member id from member list)."
+      )
+  ).action(
+    async (
+      memberId: string,
+      options: TirProjectContextOptions,
+      commandInstance: Command
+    ) => {
+      write(await service.getMember(memberId, options), commandInstance);
+    }
+  );
+
+  addTirContextOptions(
+    command
       .command('add')
       .description(
         'Give someone access to the project. A user already in the account is added now; any other email gets an invitation and joins once they accept it.'

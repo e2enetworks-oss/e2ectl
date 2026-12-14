@@ -44,8 +44,20 @@ export interface TirProjectMemberListCommandResult {
   project_id: number;
 }
 
+export interface TirProjectMemberDetailItem extends TirProjectMemberItem {
+  // Current policy names and ids; empty for roles that take none.
+  policies: { id: number; name: string }[];
+}
+
+export interface TirProjectMemberGetCommandResult {
+  action: 'member-get';
+  item: TirProjectMemberDetailItem;
+  project_id: number;
+}
+
 export type TirProjectMemberCommandResult =
   | TirProjectMemberAddCommandResult
+  | TirProjectMemberGetCommandResult
   | TirProjectMemberListCommandResult
   | TirProjectMemberRemoveCommandResult
   | TirProjectMemberUpdateCommandResult;

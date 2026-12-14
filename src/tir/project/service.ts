@@ -26,6 +26,7 @@ import {
   type TirProjectMemberAddCommandResult,
   type TirProjectMemberAddOptions,
   type TirProjectMemberApiDetail,
+  type TirProjectMemberGetCommandResult,
   type TirProjectMemberApiItem,
   type TirProjectMemberItem,
   type TirProjectMemberListCommandResult,
@@ -198,6 +199,30 @@ export class TirProjectService {
       items: members
         .map(toTirProjectMemberItem)
         .sort((left, right) => left.id - right.id),
+      project_id: projectId
+    };
+  }
+
+  async getMember(
+    memberId: string,
+    options: TirProjectContextOptions
+  ): Promise<TirProjectMemberGetCommandResult> {
+    const id = normalizeMemberId(memberId);
+    const { client, projectId } = await this.memberRequest(options);
+    const current = await client.getMember(String(projectId), id);
+    const policyIds = current.policies ?? [];
+    const known =
+      policyIds.length === 0 ? [] : await client.listPolicies().catch(() => []);
+    const names = new Map(known.map((policy) => [policy.id, policy.name]));
+    return {
+      action: 'member-get',
+      item: {
+        ...toTirProjectMemberItem(current),
+        policies: policyIds.map((policyId) => ({
+          id: policyId,
+          name: names.get(policyId) ?? String(policyId)
+        }))
+      },
       project_id: projectId
     };
   }

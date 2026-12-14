@@ -8,6 +8,7 @@ import type {
   TirProjectListCommandResult,
   TirProjectMemberAddCommandResult,
   TirProjectMemberCommandResult,
+  TirProjectMemberGetCommandResult,
   TirProjectMemberItem,
   TirProjectMemberListCommandResult
 } from './types.js';
@@ -49,6 +50,8 @@ export function renderTirProjectMemberResult(
   switch (result.action) {
     case 'member-list':
       return renderMemberList(result);
+    case 'member-get':
+      return renderMemberGet(result);
     case 'member-add':
       return renderMemberAdd(result);
     case 'member-update':
@@ -87,6 +90,17 @@ function renderMemberAdd(result: TirProjectMemberAddCommandResult): string {
   }
 
   return `Added ${result.email} to TIR project ${result.project_id} as ${result.role} (member ${result.member_id}).\n`;
+}
+
+function renderMemberGet(result: TirProjectMemberGetCommandResult): string {
+  const { item } = result;
+  const policies =
+    item.policies.length === 0
+      ? 'none'
+      : item.policies
+          .map((policy) => `${policy.name} (${policy.id})`)
+          .join(', ');
+  return `Member ${item.id} of TIR project ${result.project_id}\n  Name: ${item.name}\n  Email: ${item.email}\n  Role: ${item.role}\n  Policies: ${policies}\n`;
 }
 
 function renderMemberList(result: TirProjectMemberListCommandResult): string {

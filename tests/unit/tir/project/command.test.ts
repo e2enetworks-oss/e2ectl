@@ -11,6 +11,7 @@ import {
 } from '../../../helpers/runtime.js';
 
 interface Harness {
+  getMember: TirProjectClient['getMember'];
   listMembers: TirProjectClient['listMembers'];
   listProjects: TirProjectClient['listProjects'];
   output: string;
@@ -79,8 +80,29 @@ async function runTir(
       }
     ])
   );
+  const getMember = vi.fn(() =>
+    Promise.resolve({
+      id: 8,
+      policies: [501, 502],
+      project_id: 33,
+      role: 'Member',
+      team_member: {
+        iam_user: {
+          added_user: { email: 'ravi@example.com', name: 'Ravi' }
+        }
+      }
+    })
+  );
+  const listPolicies = vi.fn(() =>
+    Promise.resolve([
+      { id: 501, name: 'read' },
+      { id: 502, name: 'write' }
+    ])
+  );
   const projectClient = {
+    getMember,
     listMembers,
+    listPolicies,
     listProjects
   } as unknown as TirProjectClient;
   const program = createProgram(
@@ -95,6 +117,7 @@ async function runTir(
   await program.parseAsync(['node', 'e2ectl', ...args]);
 
   return {
+    getMember,
     listMembers,
     listProjects,
     output: stdout.buffer,
@@ -231,6 +254,35 @@ describe('tir configure', () => {
 
     expect(error.code).toBe('PROFILE_NOT_FOUND');
     expect(error.suggestion).toContain('e2ectl configure');
+  });
+});
+
+describe('tir project member get', () => {
+  it("shows a member's current policy names", async () => {
+    const { getMember, output } = await runTir(
+      ['tir', 'project', 'member', 'get', '8'],
+      { tir: { account_id: '11', location: 'Delhi', project_id: '33' } }
+    );
+
+    expect(getMember).toHaveBeenCalledWith('33', 8);
+    expect(output).toContain('Policies: read (501), write (502)');
+  });
+
+  it('emits the current policies in --json', async () => {
+    const { output } = await runTir(
+      ['--json', 'tir', 'project', 'member', 'get', '8'],
+      { tir: { account_id: '11', location: 'Delhi', project_id: '33' } }
+    );
+    expect(JSON.parse(output)).toMatchObject({
+      action: 'member-get',
+      item: {
+        id: 8,
+        policies: [
+          { id: 501, name: 'read' },
+          { id: 502, name: 'write' }
+        ]
+      }
+    });
   });
 });
 
