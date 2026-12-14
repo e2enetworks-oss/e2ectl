@@ -142,6 +142,38 @@ describe('TirDatabaseApiClient', () => {
     expect(await alerts.listAlerts(9101)).toEqual([{ id: 77 }]);
   });
 
+  it('returns an empty list for a reply with nothing usable in it', async () => {
+    const empty = new TirDatabaseApiClient(transport({}));
+    expect(await empty.listNodes(9101)).toEqual([]);
+    expect(await empty.listAlerts(9101)).toEqual([]);
+    expect(await empty.listUsers(9101)).toEqual([]);
+
+    const nullUsers = new TirDatabaseApiClient(transport({ users: null }));
+    expect(await nullUsers.listUsers(9101)).toEqual([]);
+
+    const wrappedText = new TirDatabaseApiClient(
+      transport({ code: 200, data: 'no users' })
+    );
+    expect(await wrappedText.listUsers(9101)).toEqual([]);
+  });
+
+  it('reads an edit reply as it comes, before picking the field', async () => {
+    const reply = {
+      code: 200,
+      results: { disk_size: { code: 200, data: { disk_size: 40 } } }
+    };
+    const post = vi.fn(
+      async (
+        _path: string,
+        options: { parseResponse: (payload: unknown) => unknown }
+      ) => options.parseResponse(reply)
+    );
+    const client = new TirDatabaseApiClient({
+      post
+    } as unknown as ApiTransport);
+    expect(await client.resizeDatabase(9101, 40)).toEqual({ disk_size: 40 });
+  });
+
   it('calls every parameter-group endpoint', async () => {
     const client = new TirParameterGroupApiClient(transport([]));
     await client.listParameterGroups();

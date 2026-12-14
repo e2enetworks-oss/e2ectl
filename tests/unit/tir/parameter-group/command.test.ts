@@ -472,6 +472,161 @@ describe('tir parameter-group validation and failures', () => {
   });
 });
 
+describe('tir parameter-group edge cases', () => {
+  const failure = (status: number): AppError =>
+    new AppError('upstream', { code: 'API', httpStatus: status });
+
+  it('renames and redescribes a group, sending only what changed', async () => {
+    const client = fakeClient();
+    await fixture(client).run([
+      'update',
+      '88',
+      '--name',
+      'slow-pg',
+      '--description',
+      'slow settings'
+    ]);
+    expect(client.updateParameterGroup).toHaveBeenCalledWith(88, {
+      description: 'slow settings',
+      name: 'slow-pg'
+    });
+  });
+
+  it('unsets a parameter on its own', async () => {
+    const client = fakeClient();
+    await fixture(client).run([
+      'update',
+      '88',
+      '--unset-parameter',
+      'max_connections'
+    ]);
+    expect(client.updateParameterGroup).toHaveBeenCalledWith(88, {
+      parameters: {}
+    });
+  });
+
+  it('names each attached database when refusing a delete', async () => {
+    const client = fakeClient({
+      getParameterGroup: vi.fn(async () =>
+        group({
+          attached_databases: [
+            { id: 9101, name: 'orders' },
+            { id: 9102, name: 'billing' }
+          ],
+          is_attached: true
+        })
+      )
+    });
+    await expect(
+      fixture(client).run(['delete', '88', '--force'])
+    ).rejects.toMatchObject({
+      code: 'TIR_DATABASE_PARAMETER_GROUP_IN_USE',
+      details: ['9101: orders', '9102: billing'],
+      suggestion: expect.stringMatching(
+        /database parameter-group detach 9101.*database parameter-group detach 9102/su
+      )
+    });
+    expect(client.deleteParameterGroup).not.toHaveBeenCalled();
+  });
+
+  it('passes failures that are not a missing group or template on', async () => {
+    const deleteFailure = failure(500);
+    await expect(
+      fixture(
+        fakeClient({
+          deleteParameterGroup: vi.fn(async () => {
+            throw deleteFailure;
+          })
+        })
+      ).run(['delete', '88', '--force'])
+    ).rejects.toBe(deleteFailure);
+
+    for (const thrown of [failure(500), new Error('socket hang up')]) {
+      await expect(
+        fixture(
+          fakeClient({
+            getTemplate: vi.fn(async () => {
+              throw thrown;
+            })
+          })
+        ).run(['template', 'get', '7'])
+      ).rejects.toBe(thrown);
+      await expect(
+        fixture(
+          fakeClient({
+            getParameterGroup: vi.fn(async () => {
+              throw thrown;
+            })
+          })
+        ).run(['get', '88'])
+      ).rejects.toBe(thrown);
+    }
+  });
+
+  it('refuses an assignment with a blank name', async () => {
+    const client = fakeClient();
+    await expect(
+      fixture(client).run([
+        'create',
+        '--name',
+        'fast-pg',
+        '--template-id',
+        '7',
+        '--parameter',
+        ' =5'
+      ])
+    ).rejects.toMatchObject({
+      code: 'USAGE',
+      message: '--parameter " =5" has no name.'
+    });
+    expect(client.createParameterGroup).not.toHaveBeenCalled();
+  });
+
+  it('accepts a listed value and any value for a parameter with no limits', async () => {
+    const client = fakeClient({
+      getTemplate: vi.fn(async () => ({
+        engine: 'postgresql',
+        engine_version: '16',
+        family: 'postgresql-16',
+        id: 7,
+        parameters: [
+          { allowedValues: 'on, off', parameterName: 'switch' },
+          { parameterName: 'search_path' }
+        ]
+      }))
+    });
+    await fixture(client).run([
+      'create',
+      '--name',
+      'fast-pg',
+      '--template-id',
+      '7',
+      '--parameter',
+      'switch=off',
+      '--parameter',
+      'search_path=app,public'
+    ]);
+    expect(client.createParameterGroup).toHaveBeenCalledWith(
+      expect.objectContaining({
+        parameters: { search_path: 'app,public', switch: 'off' }
+      })
+    );
+  });
+
+  it('keeps a family without a version as the engine', async () => {
+    const { stdout } = await fixture(
+      fakeClient({
+        listParameterGroups: vi.fn(async () => [group({ family: 'custom' })])
+      })
+    ).run(['--json', 'list']);
+    expect(JSON.parse(stdout).items[0]).toMatchObject({
+      engine: 'custom',
+      engine_version: '',
+      family: 'custom'
+    });
+  });
+});
+
 describe('tir parameter-group group help', () => {
   it('shows help for the group and its template group', async () => {
     const write = vi

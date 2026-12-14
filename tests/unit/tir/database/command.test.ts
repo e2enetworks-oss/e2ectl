@@ -351,6 +351,8 @@ interface FixtureOptions {
   interactive?: boolean;
   parameterGroupClient?: TirParameterGroupClient;
   planClient?: TirPlanClient;
+  // What is typed at a hidden password question.
+  promptSecret?: string;
   readText?: (path: string, flag: string) => Promise<string>;
   // What is typed at a type-the-name question.
   typed?: string;
@@ -381,6 +383,7 @@ function fixture(options: FixtureOptions = {}): Fixture {
       createTirPlanClient: () => options.planClient ?? fakePlanClient(),
       isInteractive: options.interactive ?? false,
       prompt,
+      promptSecret: () => Promise.resolve(options.promptSecret ?? ''),
       stderr,
       stdout,
       store
@@ -2102,5 +2105,897 @@ describe('tir database group help', () => {
         write.mockRestore();
       }
     }
+  });
+});
+
+describe('tir database state guards', () => {
+  const WRITES: (keyof TirDatabaseClient)[] = [
+    'addExtensions',
+    'addReplica',
+    'attachAlert',
+    'attachParameterGroup',
+    'attachVpc',
+    'createSnapshot',
+    'detachParameterGroup',
+    'detachVpc',
+    'removeReplica',
+    'resetPassword',
+    'resizeDatabase',
+    'restartDatabase',
+    'updateAllowlist'
+  ];
+
+  it('refuses every running-only action on a stopped database', async () => {
+    const password = await passwordFile();
+    const cases: string[][] = [
+      ['restart', '9101'],
+      ['resize', '9101', '--disk', '250'],
+      ['connect', '9101'],
+      ['replica', 'add', '9101', '--force'],
+      ['replica', 'remove', '9101', '--replica', 'pg-9101-r1', '--force'],
+      ['allowlist', 'update', '9101', '--cidr', '198.51.100.7', '--force'],
+      ['parameter-group', 'attach', '9101', '--parameter-group-id', '88'],
+      ['parameter-group', 'detach', '9101'],
+      ['extension', 'add', '9101', '--extension', 'pg_trgm'],
+      ['vpc', 'attach', '9101', '--vpc-id', '12', '--force'],
+      ['vpc', 'detach', '9101', '--vpc-id', '12', '--force'],
+      ['snapshot', 'create', '9101', '--name', 'before-upgrade'],
+      ['user', 'list', '9101'],
+      ['user', 'reset-password', '9101', 'admin', '--password-file', password],
+      ['node', 'list', '9101'],
+      ['metric', 'list', '9101'],
+      ['metric', 'get', '9101', '--metric', 'cpu_utilization'],
+      ['alert', 'attach', '9101', '--alert-id', '301']
+    ];
+    for (const args of cases) {
+      const client = fakeClient({
+        getDatabase: vi.fn(async () => database({ status: 'Stopped' }))
+      });
+      await expect(
+        fixture({ client }).run(args),
+        args.join(' ')
+      ).rejects.toMatchObject({
+        code: 'TIR_NOT_RUNNING',
+        exitCode: 1,
+        message: 'Database 9101 must be running for this; it is stopped.',
+        suggestion: expect.stringContaining('database start 9101 --wait')
+      });
+      for (const write of WRITES) {
+        expect(
+          client[write],
+          `${args.join(' ')}: ${write}`
+        ).not.toHaveBeenCalled();
+      }
+    }
+  });
+
+  it('refuses to start a failed database and leaves a stopped one alone', async () => {
+    const failed = fakeClient({
+      getDatabase: vi.fn(async () => database({ status: 'Failed' }))
+    });
+    await expect(
+      fixture({ client: failed }).run(['start', '9101'])
+    ).rejects.toMatchObject({
+      code: 'TIR_DATABASE_WRONG_STATE',
+      message:
+        'Database 9101 must be in the right state to start (it is failed).'
+    });
+    expect(failed.startDatabase).not.toHaveBeenCalled();
+
+    const stopped = fakeClient({
+      getDatabase: vi.fn(async () => database({ status: 'Stopped' }))
+    });
+    const { stdout } = await fixture({ client: stopped }).run(['stop', '9101']);
+    expect(stdout).toBe('Database 9101 is already stopped; nothing changed.\n');
+    expect(stopped.stopDatabase).not.toHaveBeenCalled();
+  });
+
+  it('refuses a schedule change while the database is terminating or failed', async () => {
+    for (const status of ['Terminating', 'Failed']) {
+      const client = fakeClient({
+        getDatabase: vi.fn(async () => database({ status }))
+      });
+      await expect(
+        fixture({ client }).run([
+          'snapshot',
+          'schedule',
+          'update',
+          '9101',
+          '--disable'
+        ])
+      ).rejects.toMatchObject({
+        code: 'TIR_DATABASE_WRONG_STATE',
+        message: `The snapshot schedule cannot change while database 9101 is ${status.toLowerCase()}.`
+      });
+      expect(client.deleteSchedule).not.toHaveBeenCalled();
+    }
+  });
+
+  it('explains a stopped database to node list, not the degraded advice', async () => {
+    const client = fakeClient({
+      getDatabase: vi.fn(async () => database({ status: 'Stopped' }))
+    });
+    await expect(
+      fixture({ client }).run(['node', 'list', '9101'])
+    ).rejects.toMatchObject({
+      code: 'TIR_NOT_RUNNING',
+      message: 'Database 9101 must be running for this; it is stopped.'
+    });
+    expect(client.listNodes).not.toHaveBeenCalled();
+  });
+});
+
+describe('tir database --wait', () => {
+  function sequence(
+    ...items: TirDatabaseApiItem[]
+  ): TirDatabaseClient['getDatabase'] {
+    const fn = vi.fn();
+    for (const item of items.slice(0, -1)) {
+      fn.mockResolvedValueOnce(item);
+    }
+    return fn.mockResolvedValue(items.at(-1));
+  }
+
+  it('waits for each lifecycle action to settle', async () => {
+    const cases: [string[], TirDatabaseApiItem[], keyof TirDatabaseClient][] = [
+      [
+        ['start', '9101'],
+        [database({ status: 'Stopped' }), database()],
+        'startDatabase'
+      ],
+      [
+        ['stop', '9101'],
+        [database(), database({ status: 'Stopped' })],
+        'stopDatabase'
+      ],
+      [['restart', '9101'], [database()], 'restartDatabase'],
+      [
+        ['resize', '9101', '--disk', '250'],
+        [database(), database({ disk_size: 250 })],
+        'resizeDatabase'
+      ],
+      [
+        ['relaunch', '9101'],
+        [database({ status: 'Failed' }), database()],
+        'relaunch'
+      ],
+      [
+        ['replica', 'add', '9101', '--force'],
+        [database(), database({ replicas: 2 })],
+        'addReplica'
+      ],
+      [
+        ['replica', 'remove', '9101', '--replica', 'pg-9101-r1', '--force'],
+        [database({ replicas: 2 }), database({ replicas: 1 })],
+        'removeReplica'
+      ]
+    ];
+    for (const [args, items, write] of cases) {
+      const client = fakeClient({ getDatabase: sequence(...items) });
+      const { stderr, stdout } = await fixture({ client }).run([
+        '--json',
+        ...args,
+        '--wait'
+      ]);
+      const parsed = JSON.parse(stdout);
+      expect(parsed.waited, args.join(' ')).toBe(true);
+      expect(parsed.item.status).toBe(
+        args[0] === 'stop' ? 'stopped' : 'running'
+      );
+      expect(stderr).toContain('Database 9101: ');
+      expect(client[write]).toHaveBeenCalledTimes(1);
+    }
+  });
+
+  it('restarts after a parameter group change and waits, without the restart hint', async () => {
+    const attach = fakeClient();
+    const attached = await fixture({ client: attach }).run([
+      '--json',
+      'parameter-group',
+      'attach',
+      '9101',
+      '--parameter-group-id',
+      '88',
+      '--restart',
+      '--force',
+      '--wait'
+    ]);
+    const parsedAttach = JSON.parse(attached.stdout);
+    expect(parsedAttach.done_ids).toEqual([9101]);
+    expect(parsedAttach.warnings).toBeUndefined();
+    expect(attach.attachParameterGroup).toHaveBeenCalledWith(9101, 88);
+    expect(attach.restartDatabase).toHaveBeenCalledWith(9101);
+    expect(attached.stderr).toContain('Database 9101: running');
+
+    const detach = fakeClient({
+      getDatabase: vi.fn(async () => database({ parameter_group_id: 88 }))
+    });
+    const detached = await fixture({ client: detach }).run([
+      '--json',
+      'parameter-group',
+      'detach',
+      '9101',
+      '--restart',
+      '--force',
+      '--wait'
+    ]);
+    expect(JSON.parse(detached.stdout).warnings).toBeUndefined();
+    expect(detach.detachParameterGroup).toHaveBeenCalledWith(9101);
+    expect(detach.restartDatabase).toHaveBeenCalledWith(9101);
+    expect(detached.stderr).toContain('Database 9101: running');
+
+    // --restart without --wait restarts and reads once.
+    const noWait = fakeClient();
+    await fixture({ client: noWait }).run([
+      'parameter-group',
+      'attach',
+      '9101',
+      '--parameter-group-id',
+      '88',
+      '--restart',
+      '--force'
+    ]);
+    expect(noWait.restartDatabase).toHaveBeenCalledWith(9101);
+
+    const noWaitDetach = fakeClient({
+      getDatabase: vi.fn(async () => database({ parameter_group_id: 88 }))
+    });
+    await fixture({ client: noWaitDetach }).run([
+      'parameter-group',
+      'detach',
+      '9101',
+      '--restart',
+      '--force'
+    ]);
+    expect(noWaitDetach.detachParameterGroup).toHaveBeenCalledWith(9101);
+    expect(noWaitDetach.restartDatabase).toHaveBeenCalledWith(9101);
+  });
+
+  it('waits for a VPC to detach and for an attach that starts with no status', async () => {
+    const detach = fakeClient({
+      getDatabase: sequence(
+        database({ vpc_id: 12 }),
+        database({ vpc: null, vpc_id: null })
+      )
+    });
+    const detached = await fixture({ client: detach }).run([
+      '--json',
+      'vpc',
+      'detach',
+      '9101',
+      '--vpc-id',
+      '12',
+      '--force',
+      '--wait'
+    ]);
+    expect(JSON.parse(detached.stdout).done_ids).toEqual([9101]);
+    expect(detached.stderr).toContain('Database 9101: detached');
+
+    const attach = fakeClient({
+      getDatabase: sequence(
+        database(),
+        database({ vpc: { status: null }, vpc_private_ip: null }),
+        database({
+          vpc: {
+            ip_address: '10.0.12.9',
+            status: 'Attached',
+            subnet_name: 'app',
+            vpc_name: 'backend'
+          },
+          vpc_private_ip: '10.0.12.9'
+        })
+      )
+    });
+    const attached = await fixture({ client: attach }).run([
+      '--json',
+      'vpc',
+      'attach',
+      '9101',
+      '--vpc-id',
+      '12',
+      '--subnet-id',
+      '7',
+      '--force',
+      '--wait'
+    ]);
+    expect(attach.attachVpc).toHaveBeenCalledWith(9101, {
+      subnet_id: 7,
+      vpc_id: 12
+    });
+    expect(attached.stderr).toContain('Database 9101: attaching');
+    expect(JSON.parse(attached.stdout).private_ip).toBe('10.0.12.9');
+  });
+
+  it('waits for a restored database to run', async () => {
+    const client = fakeClient();
+    const { stdout } = await fixture({ client }).run([
+      '--json',
+      'snapshot',
+      'restore',
+      '9101',
+      '5501',
+      '--name',
+      'orders-restored',
+      '--wait'
+    ]);
+    const parsed = JSON.parse(stdout);
+    expect(parsed.waited).toBe(true);
+    expect(client.restoreSnapshot).toHaveBeenCalledWith(
+      9101,
+      5501,
+      'orders-restored'
+    );
+    expect(client.getDatabase).toHaveBeenLastCalledWith(9200);
+  });
+
+  it('creates a snapshot and deletes a database without waiting', async () => {
+    const client = fakeClient();
+    const snap = await fixture({ client }).run([
+      '--json',
+      'snapshot',
+      'create',
+      '9101',
+      '--name',
+      'before-upgrade'
+    ]);
+    expect(JSON.parse(snap.stdout)).toMatchObject({
+      items: [{ status: 'creating' }],
+      waited: false
+    });
+    expect(client.listSnapshots).not.toHaveBeenCalled();
+
+    const gone = await fixture({ client }).run([
+      '--json',
+      'delete',
+      '9101',
+      '--force'
+    ]);
+    expect(JSON.parse(gone.stdout)).toEqual({
+      action: 'delete',
+      cancelled: false,
+      database_id: 9101,
+      waited: false
+    });
+  });
+});
+
+describe('tir database edge inputs', () => {
+  const failure = (message = 'other', status = 400): AppError =>
+    new AppError(message, { code: 'API', httpStatus: status });
+
+  it('falls back to the free and unpriced plans, unpriced last', async () => {
+    const planClient: TirPlanClient = {
+      listPlans: vi.fn(async () => ({
+        cpu: [
+          {
+            name: 'DB-FREE',
+            plans: [
+              { sku_item_price_id: 4101, sku_type: 'hourly', unit_price: 0 }
+            ],
+            series: 'cpu'
+          },
+          {
+            name: 'DB-UNPRICED',
+            plans: [
+              { sku_item_price_id: 4105, sku_type: 'hourly', unit_price: null }
+            ],
+            series: 'cpu'
+          },
+          {
+            name: 'DB-FREE2',
+            plans: [
+              { sku_item_price_id: 4107, sku_type: 'hourly', unit_price: 0 }
+            ],
+            series: 'cpu'
+          },
+          {
+            name: 'DB-COMMITTED',
+            plans: [
+              { sku_item_price_id: 4106, sku_type: 'committed', unit_price: 1 }
+            ],
+            series: 'cpu'
+          }
+        ]
+      }))
+    } as unknown as TirPlanClient;
+    const { stdout } = await fixture({ planClient }).run([
+      '--json',
+      'plan',
+      'list'
+    ]);
+    expect(
+      JSON.parse(stdout).items.map((item: { name: string }) => item.name)
+    ).toEqual(['DB-FREE', 'DB-FREE2', 'DB-UNPRICED']);
+  });
+
+  it('creates with explicit options and words the rate from the plan', async () => {
+    const password = await passwordFile();
+    const planClient: TirPlanClient = {
+      listPlans: vi.fn(async () => ({
+        cpu: [
+          {
+            name: 'DB-NOCUR',
+            plans: [
+              { sku_item_price_id: 4103, sku_type: 'hourly', unit_price: 7 }
+            ],
+            series: 'cpu'
+          },
+          {
+            name: 'DB-UNPRICED',
+            plans: [
+              { sku_item_price_id: 4105, sku_type: 'hourly', unit_price: null }
+            ],
+            series: 'cpu'
+          }
+        ]
+      }))
+    } as unknown as TirPlanClient;
+    const base = [
+      '--json',
+      'create',
+      '--name',
+      'orders',
+      '--engine',
+      'postgresql',
+      '--db-version',
+      '16',
+      '--disk',
+      '200',
+      '--cidr',
+      '203.0.113.42',
+      '--admin-password-file',
+      password,
+      '--parameter-group-id',
+      '88',
+      '--vpc-id',
+      '12',
+      '--extension',
+      'pg_trgm',
+      '--extension',
+      ' pg_trgm'
+    ];
+    const client = fakeClient();
+    const priced = await fixture({ client, planClient }).run([
+      ...base,
+      '--plan-id',
+      '4103'
+    ]);
+    expect(JSON.parse(priced.stdout).warnings[0]).toContain(
+      'is billed at 7 per hour from creation'
+    );
+    expect(client.createDatabase).toHaveBeenCalledWith(
+      expect.objectContaining({
+        disk_size: 200,
+        extensions: ['pg_trgm'],
+        parameter_group_id: 88,
+        pgvector_enabled: false,
+        sku_item_price_id: 4103,
+        vpc_id: 12
+      })
+    );
+
+    const unpriced = await fixture({ planClient }).run([
+      ...base,
+      '--plan-id',
+      '4105'
+    ]);
+    expect(JSON.parse(unpriced.stdout).warnings[0]).toContain(
+      'is billed at its plan rate from creation'
+    );
+  });
+
+  it('asks for the admin password on a terminal', async () => {
+    const client = fakeClient();
+    await fixture({
+      client,
+      interactive: true,
+      promptSecret: PASSWORD
+    }).run([
+      'create',
+      '--name',
+      'orders',
+      '--db-version',
+      '16',
+      '--plan-id',
+      '4102',
+      '--cidr',
+      '203.0.113.42',
+      '--no-default-extensions'
+    ]);
+    expect(client.createDatabase).toHaveBeenCalledWith(
+      expect.objectContaining({ admin_password: PASSWORD })
+    );
+  });
+
+  it('rejects a blank version or no --cidr before any call', async () => {
+    const password = await passwordFile();
+    const args = [
+      'create',
+      '--name',
+      'orders',
+      '--plan-id',
+      '4102',
+      '--admin-password-file',
+      password
+    ];
+    const client = fakeClient();
+    await expect(
+      fixture({ client }).run([
+        ...args,
+        '--db-version',
+        ' ',
+        '--cidr',
+        '203.0.113.42'
+      ])
+    ).rejects.toMatchObject({ code: 'USAGE', message: 'Give --db-version.' });
+    await expect(
+      fixture({ client }).run([...args, '--db-version', '16'])
+    ).rejects.toMatchObject({ code: 'USAGE' });
+    await expect(
+      fixture({ client }).run(['allowlist', 'update', '9101'])
+    ).rejects.toMatchObject({ code: 'USAGE' });
+    expect(client.createDatabase).not.toHaveBeenCalled();
+    expect(client.updateAllowlist).not.toHaveBeenCalled();
+  });
+
+  it('reads a database with no extensions field and no live configuration', async () => {
+    const client = fakeClient({
+      getConfiguration: vi.fn(async () => ({})),
+      getDatabase: vi.fn(async () => {
+        const row = database();
+        delete row.extensions;
+        return row;
+      })
+    });
+    const { stdout } = await fixture({ client }).run(['--json', 'get', '9101']);
+    expect(JSON.parse(stdout).item.extensions).toEqual([]);
+  });
+
+  it('reports reporting with no replica count as no replica', async () => {
+    await expect(
+      fixture({
+        client: fakeClient({
+          getDatabase: vi.fn(async () => database({ replicas: null }))
+        })
+      }).run(['connect', '9101', '--purpose', 'reporting'])
+    ).rejects.toMatchObject({ code: 'TIR_DATABASE_NO_REPLICA' });
+  });
+
+  it('adds a replica to a plan-less database and survives a node list failure', async () => {
+    const client = fakeClient({
+      getDatabase: vi.fn(async () => database({ sku_details: null })),
+      listNodes: vi.fn(async () => {
+        throw failure();
+      })
+    });
+    const { stdout } = await fixture({ client }).run([
+      '--json',
+      'replica',
+      'add',
+      '9101',
+      '--force'
+    ]);
+    const parsed = JSON.parse(stdout);
+    expect(parsed.nodes).toEqual([]);
+    expect(parsed.warnings).toEqual(['It adds another node to the bill.']);
+
+    const unnamed = fakeClient({
+      listNodes: vi.fn(async () => [{ name: null }, { name: 'pg-9101-r1' }])
+    });
+    const named = await fixture({ client: unnamed }).run([
+      '--json',
+      'replica',
+      'add',
+      '9101',
+      '--force'
+    ]);
+    expect(JSON.parse(named.stdout).nodes).toEqual(['pg-9101-r1']);
+  });
+
+  it('refuses to remove the last replica', async () => {
+    // No replica count reads as the primary alone.
+    const client = fakeClient({
+      getDatabase: vi.fn(async () => database({ replicas: null }))
+    });
+    await expect(
+      fixture({ client }).run([
+        'replica',
+        'remove',
+        '9101',
+        '--replica',
+        'pg-9101-r1',
+        '--force'
+      ])
+    ).rejects.toMatchObject({
+      code: 'TIR_DATABASE_REPLICA_INVALID',
+      message: 'Cannot remove the last replica (primary).'
+    });
+    expect(client.removeReplica).not.toHaveBeenCalled();
+  });
+
+  it('adds allowlist entries without asking and names each removed one', async () => {
+    const client = fakeClient();
+    const added = await fixture({ client }).run([
+      '--json',
+      'allowlist',
+      'update',
+      '9101',
+      '--cidr',
+      '203.0.113.42',
+      '--cidr',
+      '198.51.100.7'
+    ]);
+    expect(JSON.parse(added.stdout).changed).toBe(true);
+    expect(client.updateAllowlist).toHaveBeenCalledWith(9101, [
+      { cidr: '203.0.113.42/32', label: '' },
+      { cidr: '198.51.100.7/32', label: '' }
+    ]);
+
+    const two = fakeClient({
+      getDatabase: vi.fn(async () =>
+        database({
+          ip_allowlist: [
+            { cidr: '203.0.113.42/32', label: '' },
+            { cidr: '203.0.113.43/32', label: '' }
+          ]
+        })
+      )
+    });
+    const { confirm, run } = fixture({ client: two, interactive: true });
+    await run(['allowlist', 'update', '9101', '--cidr', '198.51.100.7']);
+    expect(confirm).toHaveBeenCalledWith(
+      expect.stringContaining(
+        'removes 2 existing entries (203.0.113.42/32, 203.0.113.43/32)'
+      )
+    );
+  });
+
+  it('checks extension names before adding them', async () => {
+    const client = fakeClient({
+      // The reply may leave out the lists it has nothing for.
+      addExtensions: vi.fn(
+        async () =>
+          ({ installed: ['pg_trgm'] }) as Awaited<
+            ReturnType<TirDatabaseClient['addExtensions']>
+          >
+      )
+    });
+    for (const extra of [[], ['--extension', ' ']]) {
+      await expect(
+        fixture({ client }).run(['extension', 'add', '9101', ...extra])
+      ).rejects.toMatchObject({
+        code: 'USAGE',
+        message: 'Give at least one --extension.'
+      });
+    }
+    await expect(
+      fixture({ client }).run([
+        'extension',
+        'add',
+        '9101',
+        '--extension',
+        'nope'
+      ])
+    ).rejects.toMatchObject({
+      code: 'USAGE',
+      message: 'Extension nope is not available for postgresql.'
+    });
+    expect(client.addExtensions).not.toHaveBeenCalled();
+
+    const { stdout } = await fixture({ client }).run([
+      '--json',
+      'extension',
+      'add',
+      '9101',
+      '--extension',
+      'pg_trgm'
+    ]);
+    expect(JSON.parse(stdout)).toMatchObject({
+      already_installed: [],
+      failed: {},
+      installed: ['pg_trgm']
+    });
+  });
+
+  it('restores only a listed snapshot', async () => {
+    const client = fakeClient();
+    await expect(
+      fixture({ client }).run([
+        'snapshot',
+        'restore',
+        '9101',
+        '5599',
+        '--name',
+        'orders-restored'
+      ])
+    ).rejects.toMatchObject({
+      code: 'TIR_DATABASE_SNAPSHOT_NOT_FOUND',
+      message: 'Snapshot 5599 was not found.'
+    });
+    expect(client.restoreSnapshot).not.toHaveBeenCalled();
+  });
+
+  it('guards schedule updates', async () => {
+    const client = fakeClient();
+    await expect(
+      fixture({ client }).run(['snapshot', 'schedule', 'update', '9101'])
+    ).rejects.toMatchObject({
+      code: 'USAGE',
+      message: 'Give --cron, --retention or --disable.'
+    });
+
+    const unreadable = fakeClient({
+      getSchedule: vi.fn(async () => {
+        throw failure('bad schedule', 400);
+      })
+    });
+    await expect(
+      fixture({ client: unreadable }).run([
+        'snapshot',
+        'schedule',
+        'update',
+        '9101',
+        '--retention',
+        '3'
+      ])
+    ).rejects.toMatchObject({ code: 'TIR_DATABASE_SCHEDULE_INVALID' });
+    expect(unreadable.updateSchedule).not.toHaveBeenCalled();
+
+    // Fewer scheduled snapshots than the new retention: nothing to ask.
+    const few = fakeClient({
+      listSnapshots: vi.fn(async () => [
+        snapshot({ backup_type: 'scheduled', id: 1 })
+      ])
+    });
+    const fewRun = fixture({ client: few, interactive: true });
+    await fewRun.run([
+      'snapshot',
+      'schedule',
+      'update',
+      '9101',
+      '--retention',
+      '5'
+    ]);
+    expect(fewRun.confirm).not.toHaveBeenCalled();
+    expect(few.updateSchedule).toHaveBeenCalledWith(9101, {
+      retention_count: 5
+    });
+
+    const many = fakeClient({
+      listSnapshots: vi.fn(async () => [
+        snapshot({ backup_type: 'scheduled', id: 1 }),
+        snapshot({ backup_type: 'scheduled', id: 2 })
+      ])
+    });
+    const manyRun = fixture({ client: many, interactive: true });
+    await manyRun.run([
+      'snapshot',
+      'schedule',
+      'update',
+      '9101',
+      '--retention',
+      '1'
+    ]);
+    expect(manyRun.confirm).toHaveBeenCalledWith(
+      expect.stringContaining('1 scheduled snapshots older than the newest 1')
+    );
+    expect(many.updateSchedule).toHaveBeenCalledWith(9101, {
+      retention_count: 1
+    });
+  });
+
+  it('refuses a blank username and passes user and metric read failures on', async () => {
+    await expect(
+      fixture().run([
+        'user',
+        'reset-password',
+        '9101',
+        ' ',
+        '--password-file',
+        '-'
+      ])
+    ).rejects.toMatchObject({ code: 'USAGE', message: 'Give a username.' });
+
+    const listFailure = failure('upstream down', 500);
+    await expect(
+      fixture({
+        client: fakeClient({
+          listUsers: vi.fn(async () => {
+            throw listFailure;
+          })
+        })
+      }).run(['user', 'list', '9101'])
+    ).rejects.toBe(listFailure);
+
+    await expect(
+      fixture({
+        client: fakeClient({
+          getMetrics: vi.fn(async () => {
+            throw failure();
+          })
+        })
+      }).run(['metric', 'get', '9101', '--metric', 'cpu_utilization'])
+    ).rejects.toBeInstanceOf(AppError);
+
+    await expect(
+      fixture({
+        client: fakeClient({ getMetrics: vi.fn(async () => ({})) })
+      }).run(['metric', 'get', '9101', '--metric', 'cpu_utilization'])
+    ).rejects.toMatchObject({
+      code: 'USAGE',
+      message: 'Metric "cpu_utilization" is not available for a database.'
+    });
+  });
+
+  it('pages through activity until a short page when the limit is 0', async () => {
+    const full = Array.from({ length: 50 }, (_, index) => ({
+      id: index + 1,
+      title: `event ${index + 1}`
+    }));
+    const listEvents = vi
+      .fn()
+      .mockResolvedValueOnce({ events: full })
+      .mockResolvedValueOnce({});
+    const client = fakeClient({ listEvents });
+    const { stdout } = await fixture({ client }).run([
+      '--json',
+      'activity',
+      'list',
+      '9101',
+      '--limit',
+      '0'
+    ]);
+    const parsed = JSON.parse(stdout);
+    expect(parsed.items).toHaveLength(50);
+    expect(parsed.limit).toBe(0);
+    expect(parsed.truncated).toBe(false);
+    expect(listEvents).toHaveBeenCalledTimes(2);
+    expect(listEvents).toHaveBeenLastCalledWith(9101, {
+      page: 2,
+      perPage: 50
+    });
+  });
+
+  it('passes allowlist and alert failures on and can decline an alert detach', async () => {
+    await expect(
+      fixture({
+        client: fakeClient({
+          getAllowlist: vi.fn(async () => {
+            throw failure();
+          })
+        })
+      }).run(['allowlist', 'list', '9101'])
+    ).rejects.toBeInstanceOf(AppError);
+
+    await expect(
+      fixture({
+        client: fakeClient({
+          listAlerts: vi.fn(async () => {
+            throw failure('x', 404);
+          })
+        })
+      }).run(['alert', 'detach', '9101', '--alert-id', '301', '--force'])
+    ).rejects.toMatchObject({ code: 'TIR_DATABASE_ALERT_NOT_FOUND' });
+
+    const client = fakeClient();
+    const { stdout } = await fixture({
+      client,
+      confirm: false,
+      interactive: true
+    }).run(['alert', 'detach', '9101', '--alert-id', '301']);
+    expect(stdout).toBe('Detachment cancelled.\n');
+    expect(client.detachAlert).not.toHaveBeenCalled();
+  });
+
+  it('surfaces a replica add failure', async () => {
+    await expect(
+      fixture({
+        client: fakeClient({
+          addReplica: vi.fn(async () => {
+            throw failure();
+          })
+        })
+      }).run(['replica', 'add', '9101', '--force'])
+    ).rejects.toBeInstanceOf(AppError);
   });
 });

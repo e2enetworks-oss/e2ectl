@@ -319,6 +319,19 @@ describe('tir database error explanations', () => {
     ).toBe('TIR_NOT_FOUND');
   });
 
+  it('passes a value that is not an API failure through unchanged', () => {
+    const plain = new Error('socket hang up');
+    for (const explain of [
+      explainAlertError,
+      explainExtensionError,
+      explainScheduleError,
+      explainSnapshotError,
+      explainUserError
+    ]) {
+      expect(explain(plain, 9101)).toBe(plain);
+    }
+  });
+
   it('unwraps the three configuration shapes', () => {
     expect(liveExtensions({ extensions: ['a'] })).toEqual(['a']);
     expect(

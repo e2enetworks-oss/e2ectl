@@ -624,3 +624,157 @@ describe('tir parameter-group formatter', () => {
     }
   });
 });
+
+describe('tir database formatter wording', () => {
+  const render = (result: TirDatabaseCommandResult): string =>
+    renderTirDatabaseResult(result, false);
+  const BARE: TirDatabaseItem = {
+    ...ITEM,
+    ip_allowlist: [],
+    public_endpoint_enabled: false
+  };
+  delete BARE.provisioning;
+
+  it('says nothing changed for each no-op', () => {
+    const noOp = {
+      changed: false,
+      database_id: 9101,
+      item: { ...ITEM, status: 'stopped' },
+      waited: false
+    } as const;
+    expect(render({ action: 'stop', ...noOp })).toBe(
+      'Database 9101 is already stopped; nothing changed.\n'
+    );
+    expect(render({ action: 'restart', ...noOp })).toBe(
+      'Database 9101 is already restarting; nothing changed.\n'
+    );
+    expect(render({ action: 'resize', disk_size_gb: 100, ...noOp })).toBe(
+      'Database 9101 is already 100 GB; nothing changed.\n'
+    );
+    expect(
+      render({
+        action: 'allowlist-update',
+        changed: false,
+        database_id: 9101,
+        items: []
+      })
+    ).toBe(
+      'The allowlist for database 9101 already matches; nothing changed.\nNo allowlist entries.\n'
+    );
+  });
+
+  it('words a replica add with an unknown count and its nodes', () => {
+    expect(
+      render({
+        action: 'replica-add',
+        changed: true,
+        database_id: 9101,
+        item: ITEM,
+        nodes: ['pg-9101', 'pg-9101-r1'],
+        replica_count_after: null,
+        waited: false,
+        warnings: []
+      })
+    ).toBe(
+      'Added a read replica to database 9101; it now has ? nodes.\nNodes: pg-9101, pg-9101-r1\n'
+    );
+    expect(
+      render({
+        action: 'replica-add',
+        changed: true,
+        database_id: 9101,
+        item: ITEM,
+        nodes: [],
+        replica_count_after: 2,
+        waited: false,
+        warnings: []
+      })
+    ).toBe('Added a read replica to database 9101; it now has 2 nodes.\n');
+  });
+
+  it('renders an empty allowlist, a bare get, an empty install and a non-default version', () => {
+    expect(
+      render({
+        action: 'allowlist-list',
+        database_id: 9101,
+        items: [],
+        public_endpoint_enabled: false
+      })
+    ).toBe('No allowlist entries.\nPublic endpoint: off.\n');
+
+    const get = render({ action: 'get', item: BARE });
+    expect(get).toContain('Public access: off');
+    expect(get).not.toContain('CIDR');
+    expect(get).not.toContain('Launch:');
+
+    expect(
+      render({
+        action: 'extension-add',
+        already_installed: ['vector'],
+        database_id: 9101,
+        extensions: ['vector'],
+        failed: {},
+        installed: []
+      })
+    ).toContain('Installed: -\nAlready installed: vector');
+
+    expect(
+      render({
+        action: 'engine-list',
+        items: [
+          {
+            engine: 'postgresql',
+            is_default: false,
+            version: '15'
+          }
+        ]
+      })
+    ).toMatch(/postgresql\s*│\s*15\s*│\s*no/u);
+  });
+});
+
+describe('tir parameter-group formatter wording', () => {
+  it('names attached databases and leaves a missing default blank', () => {
+    const get = renderTirParameterGroupResult(
+      {
+        action: 'get',
+        item: {
+          attached_databases: [
+            { id: 9101, name: 'orders' },
+            { id: 9102, name: 'billing' }
+          ],
+          description: '',
+          engine: 'postgresql',
+          engine_version: '16',
+          family: 'postgresql-16',
+          id: 88,
+          is_attached: true,
+          name: 'fast-pg',
+          parameters: {},
+          template_id: 7
+        }
+      },
+      false
+    );
+    expect(get).toContain('Attached: orders (9101), billing (9102)');
+
+    const template = renderTirParameterGroupResult(
+      {
+        action: 'template-get',
+        item: {
+          engine: 'postgresql',
+          engine_version: '16',
+          family: 'postgresql-16',
+          id: 7,
+          parameters: [
+            { parameterName: 'work_mem', parameterValue: null },
+            { parameterName: 'shared_buffers' }
+          ]
+        }
+      },
+      false
+    );
+    expect(template).toMatch(/work_mem\s*│\s*│/u);
+    expect(template).toMatch(/shared_buffers\s*│\s*│/u);
+  });
+});

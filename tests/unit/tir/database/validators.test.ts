@@ -95,6 +95,16 @@ describe('tir database validators', () => {
     expect(() => normalizeCron('* * * * * *')).toThrow();
     expect(() => normalizeCron('*/0 * * * *')).toThrow();
     expect(() => normalizeCron('5-1 * * * *')).toThrow();
+    // An empty list item, a double step and a day name are refused.
+    expect(() => normalizeCron('0 1,,2 * * *')).toThrow(/Cron field "1,,2"/);
+    expect(() => normalizeCron('0 */2/3 * * *')).toThrow(/Cron field/);
+    expect(() => normalizeCron('0 2 * * MON')).toThrow(/Cron field "MON"/);
+  });
+
+  it('accepts a /0 CIDR as the whole IPv4 range', () => {
+    expect(normalizeAllowlist(['10.1.2.3/0'])).toEqual([
+      { cidr: '0.0.0.0/0', label: '' }
+    ]);
   });
 
   it('checks retention, replica names and metrics', () => {
