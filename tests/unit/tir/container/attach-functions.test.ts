@@ -556,6 +556,33 @@ describe('startup scripts', () => {
     ).rejects.toThrow('Startup scripts 999 are not attached');
     expect(notebooks.detachStartupScripts).not.toHaveBeenCalled();
   });
+
+  it('fails when the scripts are still attached after the detach', async () => {
+    const { context, notebooks } = build({
+      notebooks: { detachStartupScripts: vi.fn(() => Promise.resolve()) }
+    });
+    await expect(
+      startupScriptDetach(context, { startupScriptId: ['9'] })
+    ).rejects.toMatchObject({
+      code: 'USAGE',
+      message: 'Startup scripts 9 are still attached to container 4821.'
+    });
+    expect(notebooks.detachStartupScripts).toHaveBeenCalledWith(4821, [9]);
+  });
+
+  it('counts every script done when the re-read lists none', async () => {
+    const { context } = build({
+      notebooks: {
+        getNotebook: vi
+          .fn()
+          .mockResolvedValueOnce({ ...NOTEBOOK, init_scripts: [{ id: 9 }] })
+          .mockResolvedValueOnce({ ...NOTEBOOK, init_scripts: undefined })
+      }
+    });
+    await expect(
+      startupScriptDetach(context, { startupScriptId: ['9'] })
+    ).resolves.toMatchObject({ cancelled: false, done_ids: [9] });
+  });
 });
 
 describe('alerts', () => {

@@ -570,6 +570,56 @@ describe('TirTokenFactoryService', () => {
     expect(result).toMatchObject({ action: 'api-key-unblock', changed: true });
   });
 
+  it('marks a failed unblock write as uncertain with a list next step', async () => {
+    const { service } = await makeService(
+      clientFake({
+        listApiKeys: vi.fn(() =>
+          Promise.resolve([
+            apiKey({ blocked_by: 'project', status: 'blocked' })
+          ])
+        ),
+        unblockApiKey: vi.fn(() =>
+          Promise.reject(
+            new AppError('The request may have reached TIR.', {
+              code: 'TIR_WRITE_UNCERTAIN',
+              exitCode: EXIT_CODES.network
+            })
+          )
+        )
+      })
+    );
+
+    await expect(service.unblockApiKey(DIGEST, {})).rejects.toMatchObject({
+      code: 'TIR_WRITE_UNCERTAIN',
+      exitCode: EXIT_CODES.general,
+      suggestion:
+        'Run `e2ectl tir token-factory api-key list` to check the key before retrying.'
+    });
+  });
+
+  it('sends no reason when --reason is only spaces', async () => {
+    const blockApiKey = vi.fn(() =>
+      Promise.resolve(apiKey({ blocked_by: 'project', status: 'blocked' }))
+    );
+    const { service } = await makeService(
+      clientFake({
+        blockApiKey,
+        listApiKeys: vi.fn(() => Promise.resolve([apiKey()]))
+      })
+    );
+
+    await service.blockApiKey(DIGEST, { reason: '   ' });
+    expect(blockApiKey).toHaveBeenCalledWith(DIGEST, undefined);
+  });
+
+  it('leaves a 404 that names neither a model nor a key alone', async () => {
+    const gone = apiError(404, 'Gone.');
+    const { service } = await makeService(
+      clientFake({ listApiKeys: vi.fn(() => Promise.reject(gone)) })
+    );
+    await expect(service.listApiKeys({})).rejects.toBe(gone);
+  });
+
   it('reports a key that is not in the list as not found', async () => {
     const { service } = await makeService(
       clientFake({ listApiKeys: vi.fn(() => Promise.resolve([])) })
@@ -960,14 +1010,14 @@ describe('TirTokenFactoryService edge paths', () => {
       listModels: vi.fn(() =>
         Promise.resolve([
           apiModel({
-            billable_model_parameters: priced(10),
-            id: 1,
-            name: 'priced'
-          }),
-          apiModel({
             billable_model_parameters: [],
             id: 2,
             name: 'free-a'
+          }),
+          apiModel({
+            billable_model_parameters: priced(10),
+            id: 1,
+            name: 'priced'
           }),
           apiModel({
             billable_model_parameters: [],

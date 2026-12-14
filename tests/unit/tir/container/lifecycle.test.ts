@@ -336,6 +336,23 @@ describe('tir container delete', () => {
     expect(harness.notebooks.deleteNotebook).not.toHaveBeenCalled();
   });
 
+  it('says committed time is not refunded for a committed container', async () => {
+    const harness = await createHarness({
+      notebooks: {
+        getNotebook: readsOf({
+          sku_details: { plan: { sku_type: 'committed' } }
+        } as never)
+      }
+    });
+
+    await expect(harness.run(['delete', '4821'])).rejects.toMatchObject({
+      code: 'CONFIRMATION_REQUIRED',
+      details: [
+        'Delete container 4821 (train-1) and its workspace? The workspace cannot be recovered, and committed time is not refunded.'
+      ]
+    });
+  });
+
   it('keeps the public IP when asked', async () => {
     const harness = await createHarness();
 

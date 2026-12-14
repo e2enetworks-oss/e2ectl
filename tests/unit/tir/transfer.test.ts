@@ -156,6 +156,54 @@ describe('downloadFromUrl', () => {
     expect(await readdir(dir)).toEqual([]);
   });
 
+  it('names the dropped connection when the body stops after the headers', async () => {
+    const server = createServer((_request, response) => {
+      response.writeHead(200, { 'Content-Length': '100' });
+      response.write('only part', () => {
+        setTimeout(() => response.destroy(), 20);
+      });
+    });
+    await new Promise<void>((resolve) => {
+      server.listen(0, '127.0.0.1', resolve);
+    });
+    const address = server.address();
+    const port =
+      typeof address === 'object' && address !== null ? address.port : 0;
+    const dir = await tempDir();
+    try {
+      const error = (await downloadFromUrl(
+        `http://127.0.0.1:${port}/x?sig=SIGNED`,
+        join(dir, 'x.bin'),
+        'x.bin',
+        undefined
+      ).catch((caught: unknown) => caught)) as {
+        code: string;
+        details: string[];
+      };
+      expect(error.code).toBe('API_NETWORK_ERROR');
+      expect(error.details.join(' ')).not.toContain('SIGNED');
+    } finally {
+      server.close();
+    }
+    expect(await readdir(dir)).toEqual([]);
+  });
+
+  it('gives a generic reason when the failure carries no code', async () => {
+    vi.stubGlobal('fetch', () => Promise.reject(new Error('socket gone')));
+    try {
+      const error = (await downloadFromUrl(
+        'http://127.0.0.1:9/x?sig=SIGNED',
+        join(await tempDir(), 'x.bin'),
+        'x.bin',
+        undefined
+      ).catch((caught: unknown) => caught)) as { details: string[] };
+      expect(error).toMatchObject({ code: 'API_NETWORK_ERROR' });
+      expect(error.details).toEqual(['Reason: connection failed']);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it('keeps the file it would replace when the download drops', async () => {
     const server = createServer((_request, response) => {
       response.writeHead(200, { 'Content-Length': '100' });

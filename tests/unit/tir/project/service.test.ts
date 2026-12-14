@@ -5,6 +5,7 @@ import {
   EXIT_CODES
 } from '../../../../src/core/errors.js';
 import type { TirProjectClient } from '../../../../src/tir/project/index.js';
+import { renderTirProjectMemberResult } from '../../../../src/tir/project/formatter.js';
 import { TirProjectService } from '../../../../src/tir/project/service.js';
 
 function createConfig(): ConfigFile {
@@ -730,5 +731,71 @@ describe('TirProjectService member remove', () => {
 
     expect(error.code).toBe('TIR_PROJECT_MEMBER_NOT_EDITABLE');
     expect(prompt).not.toHaveBeenCalled();
+  });
+});
+
+describe('TirProjectService member edges', () => {
+  it('shows no policies without reading the policy list', async () => {
+    const { mocks, service } = createServiceFixture({
+      getMember: vi.fn(() =>
+        Promise.resolve(member(8, 'ProjectLead', 'asha@example.com'))
+      )
+    });
+
+    const result = await service.getMember('8', {});
+
+    expect(result.item.policies).toEqual([]);
+    expect(mocks.listPolicies).not.toHaveBeenCalled();
+    expect(renderTirProjectMemberResult(result, false)).toContain(
+      'Policies: none'
+    );
+  });
+
+  it('names a policy by its id when the policy list cannot be read', async () => {
+    const { service } = createServiceFixture({
+      getMember: vi.fn(() =>
+        Promise.resolve(member(8, 'Member', 'ravi@example.com', [501]))
+      ),
+      listPolicies: vi.fn(() => Promise.reject(new Error('forbidden')))
+    });
+
+    const result = await service.getMember('8', {});
+
+    expect(result.item.policies).toEqual([{ id: 501, name: '501' }]);
+  });
+
+  it('invites past account users and members that carry no email', async () => {
+    const inviteUser = vi.fn(() => Promise.resolve());
+    const { service } = createServiceFixture({
+      inviteUser,
+      listAccountUsers: vi.fn(() => Promise.resolve([{ id: 9 }])),
+      listMembers: vi.fn(() =>
+        Promise.resolve([{ id: 4, project_id: 33, role: 'Member' }])
+      )
+    });
+
+    const result = await service.addMember({
+      email: 'new@example.com',
+      role: 'project-lead'
+    });
+
+    expect(inviteUser).toHaveBeenCalled();
+    expect(result).toMatchObject({ invited: true });
+  });
+
+  it('refuses a member row with no role', async () => {
+    const { role: _role, ...noRole } = member(3, 'Member', 'x@example.com');
+    const { service } = createServiceFixture({
+      getMember: vi.fn(() => Promise.resolve(noRole))
+    });
+
+    const error = await usageError(
+      service.updateMember('3', { role: 'member', policy: ['x'] })
+    );
+
+    expect(error.code).toBe('TIR_PROJECT_MEMBER_NOT_EDITABLE');
+    expect(error.message).toBe(
+      "Member 3 is the account's unknown role; their project access comes from that role."
+    );
   });
 });

@@ -9,6 +9,7 @@ import {
   readAdminSources,
   TirFirewallService
 } from '../../../../src/tir/firewall/service.js';
+import { renderTirFirewallResult } from '../../../../src/tir/firewall/formatter.js';
 import type { TirPlanApiGroups } from '../../../../src/tir/plan/index.js';
 import {
   createTestConfigPath,
@@ -1135,5 +1136,129 @@ describe('tir firewall', () => {
         path: '/firewall/9/admin-access/password/'
       }
     ]);
+  });
+});
+
+describe('tir firewall edges', () => {
+  const PLAN = {
+    currency: 'INR',
+    name: 'FW-1',
+    service_package: 'FC',
+    sku_item_price_id: 812,
+    unit_price: 12.5
+  };
+
+  it('names a firewall that went away during an update or port change', async () => {
+    const mocks = firewallMocks();
+    mocks.setAdminSources.mockRejectedValueOnce(
+      apiError(404, 'Firewall not found')
+    );
+    await expect(
+      run(
+        ['tir', 'firewall', 'update', '9', '--admin-source', '198.51.100.0/24'],
+        mocks
+      )
+    ).rejects.toMatchObject({
+      code: 'TIR_NOT_FOUND',
+      message: 'Firewall 9 was not found.'
+    });
+
+    mocks.setPublishedPorts.mockRejectedValueOnce(
+      apiError(404, 'Firewall not found')
+    );
+    await expect(
+      run(['tir', 'firewall', 'port', 'add', '9', '--port', '80'], mocks)
+    ).rejects.toMatchObject({ code: 'TIR_NOT_FOUND' });
+  });
+
+  it('shows no ports when the port write answers nothing', async () => {
+    const mocks = firewallMocks();
+    mocks.setPublishedPorts.mockResolvedValueOnce(null as never);
+    const result = await json(['port', 'add', '9', '--port', '80'], mocks);
+    expect(result).toMatchObject({ item: { ip: '', ports: [] } });
+  });
+
+  it('asks to delete a firewall with no public IP without naming one', async () => {
+    const mocks = firewallMocks([{ public_ip: null }]);
+    const { prompt } = await run(['tir', 'firewall', 'delete', '9'], mocks, {
+      typed: 'nope'
+    });
+    expect(prompt).toHaveBeenCalledWith(
+      expect.stringContaining(
+        'Its reserved IP is kept, and billed, until you delete it.'
+      )
+    );
+  });
+
+  it('calls the user admin when the API gives no username', async () => {
+    const mocks = firewallMocks([
+      { admin_access: { ...FIREWALL.admin_access, username: null } }
+    ]);
+    const { confirm } = await run(
+      ['tir', 'firewall', 'credential', 'get', '9'],
+      mocks,
+      { confirm: false }
+    );
+    expect(confirm).toHaveBeenCalledWith(
+      expect.stringContaining('Show the admin password for admin on firewall')
+    );
+  });
+
+  it('states no price for a plan without one, and a price without a currency', async () => {
+    const startedWith = (plan: NonNullable<TirFirewallApiItem['plan']>) => {
+      const mocks = firewallMocks([{ status: 'Stopped' }]);
+      mocks.runAction.mockResolvedValueOnce({
+        ...FIREWALL,
+        plan,
+        status: 'Starting'
+      });
+      return mocks;
+    };
+    const noPrice = await run(
+      ['tir', 'firewall', 'start', '9'],
+      startedWith({ ...PLAN, unit_price: null })
+    );
+    expect(noPrice.stderr).not.toContain('Billed');
+
+    const priced = await run(
+      ['tir', 'firewall', 'start', '9'],
+      startedWith({ ...PLAN, currency: null })
+    );
+    expect(priced.stderr).toContain('Billed 12.5 per hour');
+  });
+
+  it('shows a firewall the API sends without admin access or a known licence', async () => {
+    const mocks = firewallMocks([
+      {
+        admin_access: null,
+        plan: { ...PLAN, service_package: 'XYZ' }
+      }
+    ]);
+    const { stdout } = await run(['tir', 'firewall', 'get', '9'], mocks);
+    expect(stdout).toContain('none (the FortiGate UI is closed)');
+    expect(stdout).toContain('XYZ');
+  });
+
+  it('prints nothing for a create that returned no firewall', () => {
+    expect(
+      renderTirFirewallResult(
+        { action: 'create', items: [], waited: false },
+        false
+      )
+    ).toBe('');
+  });
+
+  it('prints help when the group is run without a command', async () => {
+    const write = vi
+      .spyOn(process.stdout, 'write')
+      .mockImplementation(() => true);
+    try {
+      await run(['tir', 'firewall']);
+      expect(write).toHaveBeenCalledWith(
+        expect.stringContaining('Usage: e2ectl tir firewall')
+      );
+    } finally {
+      write.mockRestore();
+    }
   });
 });

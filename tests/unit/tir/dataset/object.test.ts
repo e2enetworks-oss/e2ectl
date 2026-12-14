@@ -770,3 +770,95 @@ describe('TirDatasetApiClient objects', () => {
     });
   });
 });
+
+describe('tir dataset object edges', () => {
+  const notFound = () =>
+    new AppError('TIR API request failed: Dataset not found', {
+      apiErrors: 'Dataset not found',
+      code: 'API_REQUEST_FAILED',
+      httpStatus: 404
+    });
+
+  it('names the dataset when the delete or the link request is not found', async () => {
+    const deleting = client({
+      deleteObject: () => Promise.reject(notFound()),
+      listObjects: vi.fn(() =>
+        Promise.resolve([{ is_dir: false, name: 'logs/run.log' }])
+      )
+    });
+    await expect(
+      run(
+        [
+          'tir',
+          'dataset',
+          'object',
+          'delete',
+          '31',
+          '--object-name',
+          'logs/run.log',
+          '--force'
+        ],
+        deleting
+      )
+    ).rejects.toMatchObject({ code: 'TIR_NOT_FOUND' });
+
+    await expect(
+      run(
+        [
+          'tir',
+          'dataset',
+          'object',
+          'download',
+          '31',
+          '--object-name',
+          'train.csv',
+          '--destination',
+          join(await tempDir(), 'train.csv')
+        ],
+        client({ getObjectUrl: () => Promise.reject(notFound()) })
+      )
+    ).rejects.toMatchObject({ code: 'TIR_NOT_FOUND' });
+  });
+
+  it('treats a dataset with no status as not ready to empty', async () => {
+    const { status: _status, ...noStatus } = EOS;
+    await expect(
+      run(
+        ['tir', 'dataset', 'empty', '31', '--force'],
+        client({ getDataset: () => Promise.resolve(noStatus) })
+      )
+    ).rejects.toMatchObject({ code: 'TIR_DATASET_NOT_READY' });
+  });
+
+  it('passes a non-API empty failure through', async () => {
+    const boom = new Error('socket closed');
+    await expect(
+      run(
+        ['tir', 'dataset', 'empty', '31', '--force'],
+        client({ emptyDataset: () => Promise.reject(boom) })
+      )
+    ).rejects.toBe(boom);
+  });
+
+  it('reads a page that is not a list as empty', async () => {
+    const api = new TirDatasetApiClient({
+      ...createStubTransport().transport,
+      get: vi.fn().mockResolvedValue({ data: null, total_count: 0 })
+    });
+    expect(await api.listObjects(31, '')).toEqual([]);
+  });
+
+  it('prints help when the object group is run without a command', async () => {
+    const write = vi
+      .spyOn(process.stdout, 'write')
+      .mockImplementation(() => true);
+    try {
+      await run(['tir', 'dataset', 'object'], client());
+      expect(write).toHaveBeenCalledWith(
+        expect.stringContaining('Usage: e2ectl tir dataset object')
+      );
+    } finally {
+      write.mockRestore();
+    }
+  });
+});

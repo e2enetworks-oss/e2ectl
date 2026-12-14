@@ -236,6 +236,10 @@ describe('runCli', () => {
     [
       ['tir', 'alert', 'list', '--resource-type', 'instance'],
       'Error: --resource-type instance is now --resource-type container.\n\nNext step: Run e2ectl tir alert list --help to see the resource types.\n'
+    ],
+    [
+      ['tir', 'alert', 'list', 'help', '--resource-type', 'instance'],
+      'Error: --resource-type instance is now --resource-type container.\n\nNext step: Run e2ectl tir alert list --help to see the resource types.\n'
     ]
   ])('hints the container spelling for %j', async (args, expected) => {
     const { runtime, stderr, stdout } = createRuntimeFixture();

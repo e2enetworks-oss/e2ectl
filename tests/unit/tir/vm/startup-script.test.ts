@@ -74,6 +74,34 @@ describe('tir vm startup-script', () => {
     });
   });
 
+  it('counts the scripts detached when the re-read lists none', async () => {
+    let detached = false;
+    const harness = await createHarness({
+      notebooks: {
+        detachStartupScripts: vi.fn(() => {
+          detached = true;
+          return Promise.resolve();
+        }),
+        getNotebook: vi.fn(() =>
+          Promise.resolve(
+            detached
+              ? { ...VM, init_scripts: undefined }
+              : { ...VM, init_scripts: [{ id: 61, name: '61' }] }
+          )
+        )
+      }
+    });
+    const result = await harness.run([
+      'startup-script',
+      'detach',
+      '4102',
+      '--startup-script-id',
+      '61',
+      '--force'
+    ]);
+    expect(result).toMatchObject({ done_ids: [61], cancelled: false });
+  });
+
   it('needs --force to detach without a prompt', async () => {
     const harness = await createHarness({ attachedScripts: [61] });
     await expect(

@@ -313,6 +313,20 @@ describe('TirAlertService groups', () => {
     });
   });
 
+  it('passes an email group create failure through, with nothing to hide', async () => {
+    const failure = appError(500, { detail: 'boom' });
+    const service = await createService(
+      client({ createGroup: vi.fn(() => Promise.reject(failure)) })
+    );
+    await expect(
+      service.createGroup({
+        memberEmail: ['owner@example.com'],
+        name: 'oncall',
+        type: 'email'
+      })
+    ).rejects.toBe(failure);
+  });
+
   it('creates a Slack group with a webhook config', async () => {
     const createGroup = vi.fn(() => Promise.resolve(groupRow()));
     const service = await createService(client({ createGroup }));
@@ -807,6 +821,23 @@ describe('TirAlertService group test', () => {
     ).rejects.toMatchObject({
       message: 'Slack refused the test message (status 0).'
     });
+  });
+
+  it('drops an empty or non-text Slack reason', async () => {
+    for (const response of [{ error: '' }, { error: 42 }]) {
+      const service = await createService(
+        client({
+          testSlack: vi.fn(() =>
+            Promise.resolve({ response, status_code: 500 })
+          )
+        })
+      );
+      await expect(
+        service.testGroup({ url: 'https://hooks.slack.com/services/T/B/X' })
+      ).rejects.toMatchObject({
+        message: 'Slack refused the test message (status 500).'
+      });
+    }
   });
 
   it('names a refused bot token', async () => {

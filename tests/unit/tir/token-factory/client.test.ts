@@ -195,6 +195,21 @@ describe('TirTokenFactoryApiClient', () => {
     const client = new TirTokenFactoryApiClient(rejectTransport(plain));
     await expect(client.listModels()).rejects.toBe(plain);
   });
+
+  it('wraps a thrown value that is not an Error', async () => {
+    // A rejection that is not an Error, as a broken transport could give.
+    // eslint-disable-next-line typescript/prefer-promise-reject-errors
+    const reject = () => Promise.reject('socket closed');
+    const client = new TirTokenFactoryApiClient({
+      delete: reject,
+      get: reject,
+      post: reject,
+      request: reject
+    });
+    await expect(client.listModels()).rejects.toThrow(
+      'The Token Factory request failed.'
+    );
+  });
 });
 
 function failure(httpStatus: number, text: string): AppError {

@@ -419,6 +419,29 @@ describe('support-ticket commands', () => {
     });
   });
 
+  it('repeats --abuse-ticket in the next-step hints of an abuse ticket', async () => {
+    const { runtime, stdout, supportTicketStub } = createRuntimeFixture();
+    await seedProfile(runtime);
+    const program = createProgram(runtime);
+
+    await program.parseAsync([
+      'node',
+      CLI_COMMAND_NAME,
+      'myaccount',
+      'support-ticket',
+      'get',
+      '42',
+      '--profile',
+      'prod',
+      '--abuse-ticket'
+    ]);
+
+    expect(supportTicketStub.getTicket).toHaveBeenCalledWith(42, {
+      abuse_ticket: true
+    });
+    expect(stdout.buffer).toContain('42 --abuse-ticket');
+  });
+
   it('rejects passing both --soc-ticket and --abuse-ticket', async () => {
     const { runtime } = createRuntimeFixture();
     await seedProfile(runtime);

@@ -8,11 +8,13 @@ import {
   chargeQuestion,
   committedPlanRequest,
   describeTirStatus,
+  explainSavedImageDelete,
   explainWriteError,
   findCommittedPrice,
   findHourlyPlan,
   findPlanOfPrice,
   freeDiskFor,
+  freeDiskForItem,
   normalizeAddOns,
   normalizeBilling,
   normalizeDiskSize,
@@ -359,5 +361,47 @@ describe('status and write errors', () => {
       code: 'TIR_CONTAINER_SPOT_PREEMPTED',
       suggestion: expect.stringContaining('<containerId>')
     });
+  });
+});
+
+describe('free disk of a read container', () => {
+  it('derives the workspace from the plan specs when the reply has none', () => {
+    const item = (specs: Record<string, unknown> | undefined) =>
+      ({ sku_details: { specs } }) as never;
+    expect(freeDiskForItem({ free_disk_size_in_gb: 75 } as never)).toBe(75);
+    expect(freeDiskForItem(item(undefined))).toBeUndefined();
+    expect(freeDiskForItem(item({ series: 'CPU' }))).toBe(30);
+    expect(freeDiskForItem(item({ gpu: 1, series: 'GPU' }))).toBe(200);
+    expect(freeDiskForItem(item({ gpu: 1, series: 'MIG' }))).toBe(30);
+  });
+});
+
+describe('explainSavedImageDelete', () => {
+  const inUse = (text: string, httpStatus = 400) =>
+    new AppError(`TIR API request failed: ${text}`, {
+      apiErrors: text,
+      code: 'API_REQUEST_FAILED',
+      httpStatus
+    });
+
+  it('names the resources that still use the image', () => {
+    expect(
+      explainSavedImageDelete(
+        inUse('Image is currently in use by one or more resources (nb-1)'),
+        7
+      )
+    ).toMatchObject({
+      code: 'TIR_CONTAINER_SAVED_IMAGE_IN_USE',
+      message: 'Saved image 7 is still in use by nb-1.'
+    });
+  });
+
+  it('leaves other failures alone', () => {
+    const plain = new Error('socket closed');
+    const notFound = inUse('currently in use by one or more resources', 404);
+    const other = inUse('Something else went wrong');
+    expect(explainSavedImageDelete(plain, 7)).toBe(plain);
+    expect(explainSavedImageDelete(notFound, 7)).toBe(notFound);
+    expect(explainSavedImageDelete(other, 7)).toBe(other);
   });
 });

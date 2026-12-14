@@ -415,6 +415,36 @@ describe('renderTirTokenFactoryResult', () => {
     expect(unreached).toContain('Latency p50: > 60s');
   });
 
+  it('shows latency in seconds and minutes', () => {
+    const output = render({
+      action: 'model-metric-list',
+      item: metrics({
+        summary: { ...metrics().summary, p50_ms: 1500, p95_ms: 90_000 }
+      })
+    });
+    expect(output).toContain('Latency p50: 1.5s');
+    expect(output).toContain('Latency p95: 1.5m');
+  });
+
+  it('prices per million tokens when the block size is not given', () => {
+    const table = render({
+      action: 'model-list',
+      items: [
+        {
+          ...MODEL,
+          billable_model_parameters: MODEL.billable_model_parameters.map(
+            (parameter) => ({
+              ...parameter,
+              pricing: { cost_per_n_params: 1.5, currency: 'INR' }
+            })
+          )
+        }
+      ]
+    });
+    expect(table).toContain('1.50 INR / 1.50 INR');
+    expect(table).not.toContain('tokens');
+  });
+
   it('renders every account block reason', () => {
     expect(
       render({

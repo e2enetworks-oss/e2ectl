@@ -144,3 +144,14 @@ describe('tir vpc', () => {
     expect(harness.vpc.updateVpc).not.toHaveBeenCalled();
   });
 });
+
+describe('tir vpc delete in a terminal', () => {
+  it('asks for the VPC name and cancels when it is not typed', async () => {
+    const harness = await createHarness({ interactive: true });
+
+    const output = await harness.run(['delete', '12'], { json: false });
+
+    expect(output).toContain('cancelled');
+    expect(harness.vpc.deleteVpc).not.toHaveBeenCalled();
+  });
+});

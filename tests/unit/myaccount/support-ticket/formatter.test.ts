@@ -172,6 +172,45 @@ describe('support-ticket formatter', () => {
     expect(output).toContain('support-ticket get 42');
   });
 
+  it('points a create with no ticket number or row id at the list', () => {
+    const output = renderSupportTicketResult(
+      sampleCreate({
+        ticket: sampleDetail({ id: null, ticket_number: null })
+      }),
+      false
+    );
+
+    expect(output).toContain('Created support ticket .');
+    expect(output).toContain('support-ticket list');
+    expect(output).not.toContain('support-ticket get');
+  });
+
+  it('sorts list items without an id last', () => {
+    const output = renderSupportTicketResult(
+      {
+        account_manager: null,
+        action: 'list',
+        items: [
+          sampleItem({ id: null, ticket_number: 'T-NOID' }),
+          sampleItem({ id: 41, ticket_number: 'T-100041' }),
+          sampleItem({ id: null, ticket_number: 'T-NOID2' })
+        ],
+        page: {
+          open_count: null,
+          page_no: null,
+          per_page: null,
+          resolved_count: null,
+          total_pages: null,
+          total_records: null,
+          urgent_count: null
+        }
+      },
+      false
+    );
+
+    expect(output.indexOf('T-100041')).toBeLessThan(output.indexOf('T-NOID'));
+  });
+
   it('marks truncated reply summaries in the human table', () => {
     const output = renderSupportTicketResult(
       sampleReplies({

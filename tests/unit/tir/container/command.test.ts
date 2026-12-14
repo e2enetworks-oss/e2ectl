@@ -36,7 +36,8 @@ const GROUPS = [
   ['sfs'],
   ['pfs'],
   ['startup-script'],
-  ['alert']
+  ['alert'],
+  ['vpc-ip']
 ];
 
 describe('tir container command groups', () => {

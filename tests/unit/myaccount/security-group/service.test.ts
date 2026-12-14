@@ -474,6 +474,55 @@ describe('SecurityGroupService', () => {
     expect(createSecurityGroupClient).not.toHaveBeenCalled();
   });
 
+  it.each([
+    [
+      { network_size: 2.5 },
+      'Rule 1: network_size must be a whole number of at least 1.'
+    ],
+    [
+      { network_size: 0 },
+      'Rule 1: network_size must be a whole number of at least 1.'
+    ],
+    [{ protocol_name: 6 }, 'Rule 1: protocol_name must be a string.']
+  ])('refuses %j in a rule', async (field, message) => {
+    const { createSecurityGroupClient, readRulesFile, service } =
+      createServiceFixture();
+
+    readRulesFile.mockResolvedValue(
+      JSON.stringify([{ ...sampleRules()[0], ...field }])
+    );
+
+    await expect(
+      service.createSecurityGroup({
+        profile: 'prod',
+        name: 'web-sg',
+        rulesFile: '/tmp/rules.json'
+      })
+    ).rejects.toMatchObject({ code: 'INVALID_RULES_FILE', message });
+    expect(createSecurityGroupClient).not.toHaveBeenCalled();
+  });
+
+  it('sends a whole-number network_size from the rules file', async () => {
+    const { createSecurityGroup, readRulesFile, service } =
+      createServiceFixture();
+
+    readRulesFile.mockResolvedValue(
+      JSON.stringify([{ ...sampleRules()[0], network_size: 24 }])
+    );
+
+    await service.createSecurityGroup({
+      profile: 'prod',
+      name: 'web-sg',
+      rulesFile: '/tmp/rules.json'
+    });
+
+    expect(createSecurityGroup).toHaveBeenCalledWith(
+      expect.objectContaining({
+        rules: [{ ...sampleRules()[0], network_size: 24 }]
+      })
+    );
+  });
+
   it('drops id and vpc_id copied from get --json instead of sending them', async () => {
     const { createSecurityGroup, readRulesFile, service } =
       createServiceFixture();

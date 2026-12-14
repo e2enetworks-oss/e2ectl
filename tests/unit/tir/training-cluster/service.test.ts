@@ -215,3 +215,17 @@ describe('training cluster waits', () => {
     });
   });
 });
+
+describe('TirTrainingClusterService security group ids', () => {
+  it('refuses an empty list the parser would not let through', async () => {
+    const mocks = clientMocks();
+    const { service } = await createService(mocks);
+    await expect(
+      service.securityGroupAttach('501', { securityGroupId: [] })
+    ).rejects.toMatchObject({
+      code: 'USAGE',
+      message: 'Pass at least one --security-group-id.'
+    });
+    expect(mocks.runAction).not.toHaveBeenCalled();
+  });
+});
