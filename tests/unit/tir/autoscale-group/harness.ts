@@ -314,6 +314,8 @@ export function fakeClient(
 export interface HarnessOptions {
   client?: Partial<Record<keyof TirAutoscaleGroupClient, unknown>>;
   confirm?: boolean;
+  // Leave the poll interval to the service's own default.
+  defaultPollInterval?: boolean;
   interactive?: boolean;
   plans?: unknown;
   securityGroups?: unknown[];
@@ -376,7 +378,7 @@ export async function createHarness(
   const prompt = vi.fn(() => Promise.resolve(options.typed ?? ''));
   const stderr = new MemoryWriter();
   const stdout = new MemoryWriter();
-  const runtime: CliRuntime & { pollIntervalMs: number } = {
+  const runtime: CliRuntime & { pollIntervalMs?: number } = {
     ...createTestRuntime({
       confirm,
       createTirAutoscaleGroupClient: () => client,
@@ -390,7 +392,7 @@ export async function createHarness(
       stdout,
       store
     }),
-    pollIntervalMs: 1
+    ...(options.defaultPollInterval === true ? {} : { pollIntervalMs: 1 })
   };
 
   return {
