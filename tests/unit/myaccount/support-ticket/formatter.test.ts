@@ -565,6 +565,20 @@ describe('support-ticket formatter', () => {
     expect(output).not.toContain('Status:');
   });
 
+  it('points at the ticket list, never "undefined", when the row id is unknown', () => {
+    const ticket = { ...sampleDetail({ ticket_number: 'T-100042' }) };
+    delete (ticket as { id?: number }).id;
+    const output = renderSupportTicketResult(
+      sampleCreate({ detail_loaded: false, ticket }),
+      false
+    );
+
+    expect(output).toContain('Created support ticket T-100042.');
+    expect(output).toContain('support-ticket list');
+    expect(output).not.toContain('undefined');
+    expect(output).not.toContain('ID:');
+  });
+
   it('joins CC emails with a comma in the get table', () => {
     const output = renderSupportTicketResult(
       {

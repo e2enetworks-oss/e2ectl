@@ -53,9 +53,15 @@ function renderSupportTicketHuman(result: SupportTicketCommandResult): string {
 }
 
 function renderCreateHuman(result: SupportTicketCreateCommandResult): string {
-  const reference = result.ticket.ticket_number ?? String(result.ticket.id);
+  // A create whose row id could not be found carries none (see the create
+  // service); then point at the list instead of a get with no id.
+  const id = result.ticket.id as number | undefined;
+  const reference = result.ticket.ticket_number ?? String(id ?? '');
   const heading = `Created support ticket ${reference}.\n`;
-  const next = `\nNext: run ${formatMyAccountCommand('support-ticket get ' + String(result.ticket.id))} to inspect the ticket.\n`;
+  const next =
+    id === undefined
+      ? `\nNext: run ${formatMyAccountCommand('support-ticket list')} to find the ticket.\n`
+      : `\nNext: run ${formatMyAccountCommand('support-ticket get ' + String(id))} to inspect the ticket.\n`;
 
   // When the full detail loaded, show it (real values, no nulls). When it
   // didn't, show only what the create response actually returned so we never
@@ -66,7 +72,7 @@ function renderCreateHuman(result: SupportTicketCreateCommandResult): string {
 
   return (
     heading +
-    `ID: ${result.ticket.id}\n` +
+    (id === undefined ? '' : `ID: ${id}\n`) +
     `Ticket Number: ${result.ticket.ticket_number ?? '--'}\n` +
     next
   );
