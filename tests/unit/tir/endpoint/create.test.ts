@@ -401,6 +401,7 @@ describe('endpoint create payload', () => {
 
   it.each([
     [{ framework: 'riva' }, 'cannot deploy'],
+    [{ framework: 'nemo' }, 'cannot deploy'],
     [{ name: 'Bad_Name' }, 'not allowed'],
     [{ minWorkers: '3', maxWorkers: '2' }, 'greater than'],
     [{ maxWorkers: '65' }, 'at most'],
@@ -560,7 +561,7 @@ describe('endpoint create extras', () => {
     expect(renew.body.next_sku_item_price_id).toBe(9100);
   });
 
-  it('uses nemo default commands and warns when the plan has no inventory', async () => {
+  it('warns when the plan has no inventory', async () => {
     const nonAvailable = {
       GPU: [
         {

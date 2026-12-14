@@ -12,7 +12,6 @@ import type {
 // (riva, vllm_pd, nemo_rag, ...) are refused before any call.
 export const CREATE_FRAMEWORKS = new Set([
   'custom',
-  'nemo',
   'pytorch',
   'sglang',
   'tensorrt',
@@ -88,7 +87,7 @@ export function assertCreatableFramework(name: string): void {
   if (!CREATE_FRAMEWORKS.has(name)) {
     throw usage(
       `tir endpoint create cannot deploy the ${name} framework.`,
-      'Deploy it from the console, or pick vllm, sglang, custom, tensorrt, pytorch, triton or nemo.'
+      'Deploy it from the console, or pick vllm, sglang, custom, tensorrt, pytorch or triton.'
     );
   }
 }

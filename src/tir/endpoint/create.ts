@@ -776,12 +776,6 @@ function buildDetailedInfo(
         ? ''
         : Buffer.from(version.default_commands.default).toString('base64');
   }
-  if (framework === 'nemo') {
-    info.commands =
-      version.default_commands === null
-        ? ''
-        : Buffer.from(version.default_commands.default).toString('base64');
-  }
   if (framework === 'vllm' || framework === 'sglang') {
     const engineArgs = readEngineArgs(options.engineArg ?? [], version);
     if (Object.keys(engineArgs).length > 0) {
