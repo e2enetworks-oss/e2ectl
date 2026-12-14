@@ -73,7 +73,7 @@ async function run(
   mocks = registryMocks(),
   confirm?: (question: string) => Promise<boolean>,
   stderr = new MemoryWriter(),
-  typed = ''
+  typed: string | ((question: string) => Promise<string>) = ''
 ): Promise<string> {
   const store = new ConfigStore({
     configPath: createTestConfigPath('tir-registry-command-test')
@@ -89,7 +89,7 @@ async function run(
       confirm: confirm ?? (() => Promise.resolve(false)),
       createTirRegistryClient: () => mocks,
       isInteractive: confirm !== undefined,
-      prompt: () => Promise.resolve(typed),
+      prompt: typeof typed === 'string' ? () => Promise.resolve(typed) : typed,
       stderr,
       stdout,
       store
@@ -390,27 +390,37 @@ describe('tir registry', () => {
   it('names the sibling tags and tag-pinned containers before deleting a tag', async () => {
     const mocks = registryMocks();
     const questions: string[] = [];
-    const answer = (question: string) => {
+    const typed = (question: string) => {
       questions.push(question);
-      return Promise.resolve(true);
+      return Promise.resolve('1.4');
     };
+    const args = [
+      'tir',
+      'registry',
+      'tag',
+      'delete',
+      '12',
+      '--repository',
+      'trainer',
+      '--tag',
+      '1.4'
+    ];
+
+    // The console asks for the tag to be typed; any other answer cancels.
+    expect(
+      await run(args, mocks, () => Promise.resolve(true), undefined, 'latest')
+    ).toContain('cancelled');
+    expect(mocks.deleteArtifact).not.toHaveBeenCalled();
 
     const output = await run(
-      [
-        'tir',
-        'registry',
-        'tag',
-        'delete',
-        '12',
-        '--repository',
-        'trainer',
-        '--tag',
-        '1.4'
-      ],
+      args,
       mocks,
-      answer
+      () => Promise.resolve(true),
+      undefined,
+      typed
     );
 
+    expect(questions[0]).toContain('Type the tag to confirm (1.4)');
     expect(questions[0]).toContain('Its other tags go too: latest.');
     expect(questions[0]).toContain(
       'Containers started from trainer:1.4 by tag cannot restart after this.'
@@ -535,6 +545,32 @@ describe('tir registry', () => {
         mocks
       )
     ).toBe('Deleted repository trainer.\n');
+    expect(mocks.deleteRepository).toHaveBeenCalledWith(12, 'trainer');
+  });
+
+  it('deletes a repository once its full name is typed, as the console shows it', async () => {
+    const mocks = registryMocks();
+    mocks.listRepositories.mockResolvedValue({
+      repositories: [{ name: 'teamimages1/trainer' }],
+      totalCount: 1
+    });
+    const args = [
+      'tir',
+      'registry',
+      'repository',
+      'delete',
+      '12',
+      '--repository',
+      'trainer'
+    ];
+    const asked = () => Promise.resolve(true);
+
+    expect(await run(args, mocks, asked, undefined, 'trainer')).toContain(
+      'cancelled'
+    );
+    expect(mocks.deleteRepository).not.toHaveBeenCalled();
+
+    await run(args, mocks, asked, undefined, 'teamimages1/trainer');
     expect(mocks.deleteRepository).toHaveBeenCalledWith(12, 'trainer');
   });
 

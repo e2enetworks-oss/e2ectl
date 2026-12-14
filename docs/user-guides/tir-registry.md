@@ -47,8 +47,9 @@ e2ectl tir registry repository delete <registry-id> --repository trainer
 
 A tag names an image; deleting the tag deletes the image, and every other tag on the same image
 goes too. The question lists them. Containers started from an image by tag (not by digest) cannot
-restart after it is deleted. Each delete asks first; `registry delete` asks you to type the
-registry name, as the console does, and any other answer cancels. Pass `--force` in scripts. With `--force`,
+restart after it is deleted. Each delete asks you to type a name, as the console does: the tag for
+`tag delete`, the full repository name (`<registry-name>/<repository>`) for `repository delete`,
+and the registry name for `registry delete`. Any other answer cancels. Pass `--force` in scripts. With `--force`,
 the other tags that went too are printed on stderr, and in `--json` the result carries `digest`
 and, when there were other tags, `warnings`.
 

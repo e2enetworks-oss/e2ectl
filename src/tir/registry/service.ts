@@ -3,10 +3,7 @@ import {
   type CredentialResolutionStore,
   type ResolvedTirCredentials
 } from '../../config/index.js';
-import {
-  confirmByTypingUnlessForced,
-  confirmUnlessForced
-} from '../../core/confirm.js';
+import { confirmByTypingUnlessForced } from '../../core/confirm.js';
 import { AppError, CliError, EXIT_CODES } from '../../core/errors.js';
 import {
   normalizePositiveId,
@@ -238,10 +235,12 @@ export class TirRegistryService {
       );
     }
 
-    const confirmed = await confirmUnlessForced(
+    const confirmed = await confirmByTypingUnlessForced(
       this.dependencies,
       options.force,
-      `Delete repository ${repository} and every image and tag in it? This cannot be undone.`
+      `Delete repository ${repository} and every image and tag in it? This cannot be undone.`,
+      'repository name',
+      `${registry.namespace}/${repository}`
     );
     const result = {
       action: 'repository-delete' as const,
@@ -297,7 +296,7 @@ export class TirRegistryService {
         (row) => row.digest === digest && row.tag !== null && row.tag !== tag
       )
       .map((row) => row.tag);
-    const confirmed = await confirmUnlessForced(
+    const confirmed = await confirmByTypingUnlessForced(
       this.dependencies,
       options.force,
       [
@@ -306,7 +305,9 @@ export class TirRegistryService {
           ? []
           : [`Its other tags go too: ${siblings.join(', ')}.`]),
         `Containers started from ${repository}:${tag} by tag cannot restart after this. This cannot be undone.`
-      ].join(' ')
+      ].join(' '),
+      'tag',
+      tag
     );
     const result = {
       action: 'tag-delete' as const,
