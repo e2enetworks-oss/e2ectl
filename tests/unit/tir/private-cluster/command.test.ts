@@ -273,7 +273,7 @@ describe('tir private-cluster create', () => {
     );
   });
 
-  it('moves an IndiaAI commitment to its standard hourly plan and never renews it', async () => {
+  it('defaults an IndiaAI commitment to hourly, or delete without a counterpart', async () => {
     const client = clientMocks();
     const base = [
       '--json',
@@ -289,10 +289,45 @@ describe('tir private-cluster create', () => {
       '--force'
     ];
 
-    await expect(run(base, { client })).rejects.toMatchObject({
-      code: 'USAGE',
-      message: expect.stringContaining('cannot renew automatically')
-    });
+    // No --post-commit-behavior: the console derives hourly from the plan.
+    await run(base, { client });
+    expect(client.getIndiaAiCounterpart).toHaveBeenCalledWith(91);
+    expect(client.createCluster).toHaveBeenCalledWith(
+      expect.objectContaining({
+        committed_instance_policy: 'convert_to_hourly_billing',
+        next_sku_item_price_id: 812,
+        sku_item_price_id: 915
+      })
+    );
+
+    // Without a standard counterpart the console default is delete.
+    client.getIndiaAiCounterpart.mockResolvedValueOnce(null as never);
+    client.createCluster.mockClear();
+    await run(base, { client });
+    expect(client.createCluster).toHaveBeenCalledWith(
+      expect.objectContaining({
+        committed_instance_policy: 'auto_terminate',
+        next_sku_item_price_id: null,
+        sku_item_price_id: 915
+      })
+    );
+  });
+
+  it('moves an explicit IndiaAI hourly choice to its standard plan', async () => {
+    const client = clientMocks();
+    const base = [
+      '--json',
+      'tir',
+      'private-cluster',
+      'create',
+      '--name',
+      'gov',
+      '--billing-type',
+      'committed',
+      '--committed-plan-id',
+      '915',
+      '--force'
+    ];
 
     await run([...base, '--post-commit-behavior', 'hourly'], { client });
     expect(client.getIndiaAiCounterpart).toHaveBeenCalledWith(91);

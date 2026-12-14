@@ -96,6 +96,17 @@ type BillingChoice =
       type: 'committed';
     };
 
+// Before the plan is looked up, the end-of-term policy may be omitted; an
+// IndiaAI plan's default needs the standard counterpart, which is a read.
+type ParsedBilling =
+  | { planId: number; type: 'hourly' }
+  | {
+      behavior: TirPostCommitBehavior | undefined;
+      committedPlanId: number;
+      planId: number | undefined;
+      type: 'committed';
+    };
+
 export class TirPrivateClusterService {
   constructor(
     private readonly dependencies: TirPrivateClusterServiceDependencies
@@ -142,14 +153,25 @@ export class TirPrivateClusterService {
       '--nodes',
       1
     );
-    const billing = parseCreateBilling(options);
+    const parsedBilling = parseCreateBilling(options);
     const context = await this.context(options);
 
     const plans = privateClusterPlans(
       await this.listPlans(context.credentials)
     );
-    const sku = findSku(plans, billing);
+    const sku = findSku(plans, parsedBilling);
     assertCapacity(sku, nodes);
+    // The console picks the policy from the plan when the user does not:
+    // auto-renew normally, and hourly/delete on an IndiaAI plan.
+    const billing: BillingChoice =
+      parsedBilling.type === 'committed'
+        ? {
+            ...parsedBilling,
+            behavior:
+              parsedBilling.behavior ??
+              (await defaultCommittedBehavior(context, sku))
+          }
+        : parsedBilling;
 
     const body: TirPrivateClusterCreateBody = {
       is_mig_enabled: false,
@@ -464,7 +486,7 @@ function assertName(value: string): string {
 
 function parseCreateBilling(
   options: TirPrivateClusterCreateOptions
-): BillingChoice {
+): ParsedBilling {
   const planId =
     options.planId === undefined
       ? undefined
@@ -478,7 +500,10 @@ function parseCreateBilling(
       );
     }
     return {
-      behavior: parseBehavior(options.postCommitBehavior),
+      behavior:
+        options.postCommitBehavior === undefined
+          ? undefined
+          : parseBehavior(options.postCommitBehavior),
       committedPlanId: normalizePositiveId(
         options.committedPlanId,
         'Committed plan ID',
@@ -525,7 +550,7 @@ function parseBehavior(value: string | undefined): TirPostCommitBehavior {
 
 function findSku(
   plans: TirPlanApiItem[],
-  billing: BillingChoice
+  billing: ParsedBilling
 ): TirPlanApiItem {
   const owner = (planId: number, skuType: string) =>
     plans.find((plan) =>
@@ -622,6 +647,25 @@ function assertRemovable(
       }
     );
   }
+}
+
+// The console's default end-of-term policy when the flag is omitted: IndiaAI
+// plans cannot renew, so use the counterpart's hourly plan if it exists, else
+// terminate.
+async function defaultCommittedBehavior(
+  context: Context,
+  sku: TirPlanApiItem
+): Promise<TirPostCommitBehavior> {
+  if (sku.variant?.toLowerCase() !== 'indiaai') {
+    return 'auto-renew';
+  }
+  const counterpart =
+    sku.sku_id === undefined || sku.sku_id === null
+      ? null
+      : await call(() => context.client.getIndiaAiCounterpart(sku.sku_id!), {});
+  return counterpart?.plans?.some((plan) => plan.sku_type === 'hourly')
+    ? 'hourly'
+    : 'delete';
 }
 
 // What happens at the end of the term, as the API spells it.
