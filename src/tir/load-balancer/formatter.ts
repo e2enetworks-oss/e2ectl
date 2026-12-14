@@ -245,8 +245,19 @@ function renderLoadBalancer(item: TirLoadBalancerItem): string {
     ['Domain', text(item.domain)],
     ['Created', text(item.created_at)],
     ['Updated', text(item.updated_at)],
-    ['Requests/sec', text(item.capacity.rate_limit)],
-    ['Connections', text(item.capacity.connection_limit)],
+    ...(item.type === 'l4'
+      ? ([
+          [
+            'Throughput',
+            item.capacity.bandwidth_mbps === null
+              ? ''
+              : `${item.capacity.bandwidth_mbps} Mbps`
+          ]
+        ] as [string, string][])
+      : ([
+          ['Requests/sec', text(item.capacity.rate_limit)],
+          ['Connections', text(item.capacity.connection_limit)]
+        ] as [string, string][])),
     ['Instances', String(item.node_count)],
     ['Billing', text(item.billing.billing_type)],
     ['Plan', `${text(item.billing.plan)} (${text(item.billing.plan_id)})`],

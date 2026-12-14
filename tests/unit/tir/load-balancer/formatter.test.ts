@@ -131,6 +131,16 @@ describe('load balancer human output', () => {
     ).toContain('Network Traffic (TCP)');
   });
 
+  it('shows an L4 bandwidth instead of the web capacity', async () => {
+    const l4 = await item({ bandwidth_mbps: 500, lb_type: 'L4' });
+    const output = renderTirLoadBalancerResult(
+      { action: 'get', item: l4 },
+      false
+    );
+    expect(output).toMatch(/Throughput:\s+500 Mbps/);
+    expect(output).not.toContain('Requests/sec');
+  });
+
   it('keeps the human-only total out of --json', () => {
     const json = renderTirLoadBalancerResult(
       {

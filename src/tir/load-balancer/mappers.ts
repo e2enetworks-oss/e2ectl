@@ -107,6 +107,7 @@ export function toLoadBalancerItem(
           : null
     },
     capacity: {
+      bandwidth_mbps: nul(raw.bandwidth_mbps),
       connection_limit: nul(raw.connection_limit),
       rate_limit: nul(raw.rate_limit)
     },

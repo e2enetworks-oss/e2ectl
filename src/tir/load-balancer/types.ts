@@ -125,6 +125,8 @@ export interface TirLoadBalancerApiProgressStep {
 }
 
 export interface TirLoadBalancerApiItem {
+  // The L4/network tier's capacity; the web tiers use rate and connection limits.
+  bandwidth_mbps?: number | null;
   became_ready_at?: string | null;
   certificate?: TirLoadBalancerApiCertificateSummary | null;
   client_timeout?: number | null;
@@ -250,7 +252,11 @@ export interface TirLoadBalancerItem {
   backend_group_count: number;
   backend_groups?: TirLoadBalancerGroupItem[];
   billing: TirLoadBalancerBilling;
-  capacity: { connection_limit: number | null; rate_limit: number | null };
+  capacity: {
+    bandwidth_mbps: number | null;
+    connection_limit: number | null;
+    rate_limit: number | null;
+  };
   certificate: TirLoadBalancerCertificateSummary | null;
   configuration_state: { detail: string; state: string } | null;
   created_at: string | null;
