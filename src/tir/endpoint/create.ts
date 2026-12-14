@@ -38,6 +38,8 @@ const DEFAULT_DISK_GB = 100;
 const MIN_DISK_GB = 10;
 const MAX_DISK_GB = 2000;
 const MAX_WORKERS = 64;
+// The console allows more workers on a private cluster (deployment.ts).
+const MAX_PRIVATE_CLUSTER_WORKERS = 512;
 const DEFAULT_STABILITY_PERIOD = 60;
 const DEFAULT_INITIAL_COOLDOWN = 300;
 const DISK_PATH = '/mnt/models';
@@ -77,10 +79,13 @@ export async function prepareCreate(
     '--framework-version-id'
   );
   const name = normalizeEndpointName(options.name);
-  const workers = readWorkers(options);
+  const cluster = readCluster(options);
+  const workers = readWorkers(
+    options,
+    cluster === undefined ? MAX_WORKERS : MAX_PRIVATE_CLUSTER_WORKERS
+  );
   const source = readSource(frameworkName, options);
   const autoscale = readAutoscale(options, workers);
-  const cluster = readCluster(options);
 
   const endpointClient = runtime.createTirEndpointClient(credentials);
   const frameworks = toVisibleFrameworks(await endpointClient.listFrameworks());
@@ -213,7 +218,10 @@ interface Workers {
   min: number;
 }
 
-function readWorkers(options: TirEndpointCreateOptions): Workers {
+function readWorkers(
+  options: TirEndpointCreateOptions,
+  maxWorkers: number
+): Workers {
   const min = normalizeMinimumInteger(
     options.minWorkers,
     'Minimum workers',
@@ -226,10 +234,10 @@ function readWorkers(options: TirEndpointCreateOptions): Workers {
     '--max-workers',
     1
   );
-  if (max > MAX_WORKERS) {
+  if (max > maxWorkers) {
     throw usage(
-      `--max-workers can be at most ${MAX_WORKERS}.`,
-      `Pass --max-workers ${MAX_WORKERS} or less.`
+      `--max-workers can be at most ${maxWorkers}.`,
+      `Pass --max-workers ${maxWorkers} or less.`
     );
   }
   if (min > max) {

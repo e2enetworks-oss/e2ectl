@@ -702,6 +702,40 @@ describe('endpoint create on a private cluster', () => {
     });
   });
 
+  it('allows 512 workers on a private cluster, not 513', async () => {
+    const prepared = await build(
+      {
+        cpu: '26',
+        gpu: '1',
+        maxWorkers: '512',
+        memory: '250',
+        metric: 'concurrency',
+        minWorkers: '1',
+        planId: undefined,
+        privateClusterId: '31',
+        threshold: '2'
+      },
+      clusterRuntime(vi.fn(() => Promise.resolve(capacity)))
+    );
+    expect(prepared.body).toMatchObject({
+      auto_scale_policy: { max_replicas: 512 }
+    });
+
+    await expect(
+      build(
+        {
+          cpu: '26',
+          gpu: '1',
+          maxWorkers: '513',
+          memory: '250',
+          planId: undefined,
+          privateClusterId: '31'
+        },
+        clusterRuntime(vi.fn(() => Promise.resolve(capacity)))
+      )
+    ).rejects.toMatchObject({ message: '--max-workers can be at most 512.' });
+  });
+
   it('runs the CPU image without GPUs', async () => {
     const prepared = await build(
       {
