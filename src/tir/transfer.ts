@@ -67,13 +67,6 @@ export function uploadObjectName(
   return prefix === '' ? name : `${prefix}/${name}`;
 }
 
-// The folder a bucket listing must show to find this name: "a/b.txt" is
-// listed under "a/", and "a/" under the root.
-export function objectFolder(objectName: string): string {
-  const trimmed = objectName.replace(/\/+$/, '');
-  return trimmed.slice(0, trimmed.lastIndexOf('/') + 1);
-}
-
 // A listing can trail a delete for a moment, so look again before calling a
 // delete failed.
 const DELETE_RECHECK: PollOptions = { attempts: 3, intervalMs: 1000 };

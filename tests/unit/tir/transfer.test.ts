@@ -7,7 +7,6 @@ import {
   downloadFromUrl,
   expectObjectGone,
   formatBytes,
-  objectFolder,
   resolveDownloadPath,
   uploadObjectName,
   uploadToUrl
@@ -36,13 +35,6 @@ describe('object names', () => {
     expect(uploadObjectName('/tmp/a.csv', '/logs/2026//')).toBe(
       'logs/2026/a.csv'
     );
-  });
-
-  it('finds the folder a listing shows a name in', () => {
-    expect(objectFolder('a.csv')).toBe('');
-    expect(objectFolder('logs/a.csv')).toBe('logs/');
-    expect(objectFolder('logs/')).toBe('');
-    expect(objectFolder('logs/2026/')).toBe('logs/');
   });
 
   it('formats sizes', () => {

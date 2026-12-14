@@ -63,39 +63,42 @@ function sentConfig(mocks: ClientMocks): Record<string, unknown> {
 }
 
 describe('tir training-cluster create with a Slurm file', () => {
-  it('refuses a default_partition before the charge or the call', async () => {
-    const mocks = mocksFor();
-    const file = await configFile({ default_partition: 'gpu' });
-    await expect(
-      runCli(
-        [
-          '--json',
-          ...TC,
-          'create',
-          '--name',
-          'llm-train-b',
-          '--plan-id',
-          '9001',
-          '--nodes',
-          '2',
-          '--image-version-id',
-          '12',
-          '--ssh-key-id',
-          '301',
-          '--sfs-id',
-          '77:/shared',
-          '--slurm-config-file',
-          file,
-          '--force'
-        ],
-        mocks
-      )
-    ).rejects.toMatchObject({
-      code: 'USAGE',
-      message: expect.stringContaining('default_partition')
-    });
-    expect(mocks.createCluster).not.toHaveBeenCalled();
-  });
+  it.each(['gpu', ' all '])(
+    'refuses default_partition %j before the charge or the call',
+    async (defaultPartition) => {
+      const mocks = mocksFor();
+      const file = await configFile({ default_partition: defaultPartition });
+      await expect(
+        runCli(
+          [
+            '--json',
+            ...TC,
+            'create',
+            '--name',
+            'llm-train-b',
+            '--plan-id',
+            '9001',
+            '--nodes',
+            '2',
+            '--image-version-id',
+            '12',
+            '--ssh-key-id',
+            '301',
+            '--sfs-id',
+            '77:/shared',
+            '--slurm-config-file',
+            file,
+            '--force'
+          ],
+          mocks
+        )
+      ).rejects.toMatchObject({
+        code: 'USAGE',
+        message: expect.stringContaining('default_partition')
+      });
+      expect(mocks.createCluster).not.toHaveBeenCalled();
+    }
+  );
 
   it('accepts the built-in "all" default partition, as the API does', async () => {
     const mocks = mocksFor();

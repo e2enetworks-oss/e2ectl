@@ -197,7 +197,8 @@ export function assertCreatable(
   const hasDefault =
     typeof defaultPartition === 'string' &&
     defaultPartition.trim() !== '' &&
-    defaultPartition.trim().toLowerCase() !== BUILT_IN_PARTITION;
+    // The API lower-cases the name but does not trim it.
+    defaultPartition.toLowerCase() !== BUILT_IN_PARTITION;
   if ((config.partitions ?? []).length > 0 || hasDefault) {
     throw usageError(
       '--slurm-config-file: a new cluster cannot have partitions or a default_partition yet.',
