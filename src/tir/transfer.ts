@@ -129,8 +129,27 @@ export async function resolveDownloadPath(
     });
   }
 
+  // A trailing separator means "put it in this folder", even when the folder
+  // is missing; resolving would drop the slash and turn it into a file name.
+  const folderIntent = destination !== undefined && /[/\\]$/.test(destination);
   let target = resolve(destination ?? name);
-  if ((await kindOf(target)) === 'directory') {
+  const destinationKind = await kindOf(target);
+  if (folderIntent && destinationKind !== 'directory') {
+    throw new CliError(
+      destinationKind === 'file'
+        ? `${target} is a file, not a folder.`
+        : `The folder ${target} does not exist.`,
+      {
+        code: 'TIR_FOLDER_NOT_FOUND',
+        exitCode: EXIT_CODES.usage,
+        suggestion:
+          destinationKind === 'file'
+            ? 'Drop the trailing slash, or pass another folder.'
+            : 'Create the folder first, or pass --destination with a file path.'
+      }
+    );
+  }
+  if (destinationKind === 'directory') {
     target = join(target, name);
   }
 

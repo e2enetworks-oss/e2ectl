@@ -400,6 +400,32 @@ describe('tir dataset object download', () => {
     );
   });
 
+  it('treats a trailing slash as a folder that must exist', async () => {
+    const dir = await tempDir();
+    const missing = `${join(dir, 'out')}/`;
+    const mocks = client();
+    await expect(
+      run(
+        [
+          'tir',
+          'dataset',
+          'object',
+          'download',
+          '31',
+          '--object-name',
+          'logs/run.log',
+          '--destination',
+          missing
+        ],
+        mocks
+      )
+    ).rejects.toMatchObject({
+      code: 'TIR_FOLDER_NOT_FOUND',
+      message: expect.stringContaining(join(dir, 'out'))
+    });
+    expect(mocks.getObjectUrl).not.toHaveBeenCalled();
+  });
+
   it('keeps an existing file unless --force', async () => {
     const server = await storage({
       'GET /imagenet-sub/train.csv': () => ({ body: 'new', status: 200 })
