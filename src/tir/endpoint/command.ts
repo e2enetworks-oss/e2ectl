@@ -695,10 +695,7 @@ export function buildTirEndpointCommand(runtime: CliRuntime): Command {
           .default('overview')
       )
       .addOption(
-        new Option(
-          '--interval <interval>',
-          'Time window.'
-        )
+        new Option('--interval <interval>', 'Time window.')
           .choices([...METRIC_INTERVALS])
           .default('5m')
       )
@@ -726,10 +723,7 @@ export function buildTirEndpointCommand(runtime: CliRuntime): Command {
           .default('overview')
       )
       .addOption(
-        new Option(
-          '--interval <interval>',
-          'Time window.'
-        )
+        new Option('--interval <interval>', 'Time window.')
           .choices([...METRIC_INTERVALS])
           .default('5m')
       )
