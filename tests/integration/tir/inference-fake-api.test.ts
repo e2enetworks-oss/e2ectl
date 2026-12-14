@@ -348,7 +348,14 @@ describe('tir inference against a fake TIR API', () => {
     const result = await runAgainst(
       {
         'GET /gpu/serving/inference/5512/': () =>
-          ok({ ...ENDPOINT, committed_info: { end_date: '2027-01-01' } })
+          ok({
+            ...ENDPOINT,
+            committed_info: { end_date: '2027-01-01' },
+            sku_details: {
+              ...ENDPOINT.sku_details,
+              plan: { ...ENDPOINT.sku_details.plan, sku_type: 'committed' }
+            }
+          })
       },
       ['--json', 'tir', 'endpoint', 'stop', '5512']
     );
