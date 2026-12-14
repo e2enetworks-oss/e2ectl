@@ -184,6 +184,8 @@ export interface TirEndpointItem {
   status: string | null;
   updated_at?: string | null;
   url: string | null;
+  // Detail only: the VPC IPs attached to the endpoint.
+  vpc_ips?: TirEndpointVpcIp[];
 }
 
 export interface TirEndpointFrameworkVersion {
@@ -373,6 +375,41 @@ export interface TirEndpointAttachCommandResult {
   security_group_ids?: number[];
 }
 
+export interface TirEndpointVpcIp {
+  connection_status: string | null;
+  egress_ip: string | null;
+  id: number;
+  ip_address: string | null;
+  name: string | null;
+}
+
+export interface TirEndpointVpcAttachOptions extends TirContextOptions {
+  vpcId: string;
+}
+
+export interface TirEndpointVpcDetachOptions extends TirContextOptions {
+  force?: boolean;
+  vpcId: string;
+}
+
+export interface TirEndpointVpcAttachCommandResult {
+  action: 'vpc-attach';
+  // The connection is scheduled; this is its status when the call returns.
+  connection_status: string | null;
+  done_ids: number[];
+  endpoint_id: number;
+  vpc_ip_ids: number[];
+}
+
+export interface TirEndpointVpcDetachCommandResult {
+  action: 'vpc-detach';
+  cancelled: boolean;
+  changed: boolean;
+  done_ids: number[];
+  endpoint_id: number;
+  vpc_ip_ids: number[];
+}
+
 export interface TirEndpointReplicaRestartCommandResult {
   action: 'replica-restart';
   cancelled: boolean;
@@ -462,7 +499,9 @@ export type TirEndpointCommandResult =
   | TirEndpointReplicaListCommandResult
   | TirEndpointReplicaRestartCommandResult
   | TirEndpointSecurityGroupListCommandResult
-  | TirEndpointStateCommandResult;
+  | TirEndpointStateCommandResult
+  | TirEndpointVpcAttachCommandResult
+  | TirEndpointVpcDetachCommandResult;
 
 export type TirEndpointContextOptions = TirContextOptions;
 

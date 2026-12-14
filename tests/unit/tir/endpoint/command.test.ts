@@ -70,11 +70,13 @@ function baseClient(
   return {
     attachAlert: () => Promise.resolve({}),
     attachSecurityGroup: () => Promise.resolve({}),
+    attachVpcIp: () => Promise.resolve({}),
     createEndpoint: () => Promise.resolve(RAW),
     deleteEndpoint: () => Promise.resolve(),
     deleteReplica: () => Promise.resolve(),
     detachAlert: () => Promise.resolve(),
     detachSecurityGroup: () => Promise.resolve(),
+    detachVpcIp: () => Promise.resolve(),
     endpointAction: () => Promise.resolve({}),
     getAccessLog: () => Promise.resolve([]),
     getAsyncConfig: () => Promise.resolve({}),
@@ -112,6 +114,23 @@ async function run(
   const program = createProgram(
     createTestRuntime({
       createTirEndpointClient: () => client,
+      createTirReservedIpClient: () =>
+        ({
+          listVpcIps: () =>
+            Promise.resolve([
+              {
+                connection_status: 'Connecting',
+                created_at: '2026-12-01T10:00:00Z',
+                id: 4,
+                ip_address: '10.20.0.15',
+                location: 'Delhi',
+                service_id: null,
+                service_name: '',
+                service_type: '',
+                status: 'Available'
+              }
+            ])
+        }) as unknown as TirReservedIpClient,
       ...(planClient === undefined
         ? {}
         : { createTirPlanClient: () => planClient }),
@@ -413,6 +432,36 @@ describe('endpoint command wiring', () => {
       const output = await run(args);
       expect(output.length).toBeGreaterThan(0);
     }
+  });
+
+  it('wires VPC attach and detach', async () => {
+    const attachable = baseClient({
+      listSecurityGroups: () => Promise.resolve([{ id: 3, name: 'g' }])
+    });
+    expect(
+      await run(
+        ['tir', 'endpoint', 'vpc', 'attach', '5512', '--vpc-id', '4'],
+        attachable
+      )
+    ).toContain('VPC IP 4 attach scheduled');
+    const withVpc = baseClient({
+      getEndpoint: () => Promise.resolve({ ...RAW, vpc_ips: [{ id: 4 }] })
+    });
+    expect(
+      await run(
+        [
+          'tir',
+          'endpoint',
+          'vpc',
+          'detach',
+          '5512',
+          '--vpc-id',
+          '4',
+          '--force'
+        ],
+        withVpc
+      )
+    ).toContain('Detached VPC IP 4');
   });
 
   it('runs the write commands', async () => {

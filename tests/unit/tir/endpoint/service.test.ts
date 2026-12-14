@@ -13,6 +13,10 @@ import {
   getEndpointRef,
   TirEndpointService
 } from '../../../../src/tir/endpoint/service.js';
+import type {
+  TirReservedIpClient,
+  TirVpcIpApiItem
+} from '../../../../src/tir/reserved-ip/index.js';
 import {
   createTestConfigPath,
   MemoryWriter
@@ -65,11 +69,13 @@ function client(overrides: Partial<TirEndpointClient> = {}): TirEndpointClient {
   return {
     attachAlert: () => Promise.resolve({}),
     attachSecurityGroup: () => Promise.resolve({}),
+    attachVpcIp: () => Promise.resolve({}),
     createEndpoint: () => Promise.resolve(RAW),
     deleteEndpoint: () => Promise.resolve(),
     deleteReplica: () => Promise.resolve(),
     detachAlert: () => Promise.resolve(),
     detachSecurityGroup: () => Promise.resolve(),
+    detachVpcIp: () => Promise.resolve(),
     endpointAction: () => Promise.resolve({}),
     getAccessLog: () => Promise.resolve(['line']),
     getAsyncConfig: () => Promise.resolve({ async_enabled: false }),
@@ -135,7 +141,7 @@ function client(overrides: Partial<TirEndpointClient> = {}): TirEndpointClient {
 
 async function makeService(
   fake: TirEndpointClient,
-  options: { confirm?: boolean } = {}
+  options: { confirm?: boolean; vpcIps?: TirVpcIpApiItem[] } = {}
 ): Promise<TirEndpointService> {
   const store = new ConfigStore({
     configPath: createTestConfigPath('endpoint-service')
@@ -180,6 +186,10 @@ async function makeService(
           ]
         })
     }),
+    createTirReservedIpClient: () =>
+      ({
+        listVpcIps: () => Promise.resolve(options.vpcIps ?? [])
+      }) as unknown as TirReservedIpClient,
     isInteractive: true,
     pollIntervalMs: 1,
     progress: (line) => {
@@ -520,6 +530,10 @@ describe('endpoint service flows', () => {
             })
         }),
       createTirPlanClient: () => ({ listPlans: () => Promise.resolve({}) }),
+      createTirReservedIpClient: () =>
+        ({
+          listVpcIps: () => Promise.resolve([])
+        }) as unknown as TirReservedIpClient,
       isInteractive: true,
       progress: () => undefined,
       store
@@ -1539,5 +1553,280 @@ describe('endpoint service remaining edges', () => {
         waitTimeout: '1m'
       })
     ).rejects.toMatchObject({ code: 'USAGE' });
+  });
+});
+
+describe('endpoint VPC IP', () => {
+  const vpcIp: TirVpcIpApiItem = {
+    connection_status: 'Connecting',
+    created_at: '2026-12-01T10:00:00Z',
+    id: 4,
+    ip_address: '10.20.0.15',
+    location: 'Delhi',
+    service_id: null,
+    service_name: '',
+    service_type: '',
+    status: 'Available'
+  };
+
+  function withVpcIps(rows: Record<string, unknown>[]) {
+    return client({
+      getEndpoint: () => Promise.resolve({ ...RAW, vpc_ips: rows })
+    });
+  }
+
+  it('attaches a reserved VPC IP and reads its status', async () => {
+    const attachVpcIp = vi.fn(() => Promise.resolve({}));
+    const service = await makeService(client({ attachVpcIp }), {
+      vpcIps: [vpcIp]
+    });
+
+    await expect(service.vpcAttach('5512', { vpcId: '4' })).resolves.toEqual({
+      action: 'vpc-attach',
+      connection_status: 'Connecting',
+      done_ids: [4],
+      endpoint_id: 5512,
+      vpc_ip_ids: [4]
+    });
+    expect(attachVpcIp).toHaveBeenCalledWith(5512, 4);
+  });
+
+  it('reports a VPC IP that is already attached without attaching again', async () => {
+    const attachVpcIp = vi.fn(() => Promise.resolve({}));
+    const service = await makeService(
+      client({
+        attachVpcIp,
+        getEndpoint: () =>
+          Promise.resolve({
+            ...RAW,
+            vpc_ips: [{ connection_status: 'Connected', id: 4 }]
+          })
+      }),
+      { vpcIps: [vpcIp] }
+    );
+
+    const result = await service.vpcAttach('5512', { vpcId: '4' });
+    expect(result.connection_status).toBe('Connected');
+    expect(attachVpcIp).not.toHaveBeenCalled();
+  });
+
+  it('refuses a second VPC IP on the same endpoint', async () => {
+    const service = await makeService(withVpcIps([{ id: 9 }]));
+    await expect(
+      service.vpcAttach('5512', { vpcId: '4' })
+    ).rejects.toMatchObject({ code: 'TIR_ENDPOINT_VPC_ALREADY_ATTACHED' });
+  });
+
+  it('needs a security group before attaching a VPC IP', async () => {
+    const service = await makeService(
+      client({ listSecurityGroups: () => Promise.resolve([]) }),
+      { vpcIps: [vpcIp] }
+    );
+    await expect(
+      service.vpcAttach('5512', { vpcId: '4' })
+    ).rejects.toMatchObject({ code: 'TIR_ENDPOINT_VPC_SECURITY_GROUP' });
+  });
+
+  it('lists the VPC IPs there are when the id is unknown', async () => {
+    const service = await makeService(client(), { vpcIps: [vpcIp] });
+    await expect(
+      service.vpcAttach('5512', { vpcId: '99' })
+    ).rejects.toMatchObject({
+      code: 'TIR_NOT_FOUND',
+      suggestion: expect.stringContaining('4 (10.20.0.15, Available)') as string
+    });
+
+    const empty = await makeService(client(), { vpcIps: [] });
+    await expect(
+      empty.vpcAttach('5512', { vpcId: '99' })
+    ).rejects.toMatchObject({
+      code: 'TIR_NOT_FOUND',
+      suggestion: expect.stringContaining('Reserve a VPC IP') as string
+    });
+  });
+
+  it('explains a VPC attach that the API refuses', async () => {
+    const fail = (message: string, httpStatus: number) =>
+      client({
+        attachVpcIp: () =>
+          Promise.reject(
+            new AppError(message, {
+              code: 'API_REQUEST_FAILED',
+              httpStatus
+            })
+          )
+      });
+
+    await expect(
+      (
+        await makeService(fail('VPC IP not found', 404), { vpcIps: [vpcIp] })
+      ).vpcAttach('5512', { vpcId: '4' })
+    ).rejects.toMatchObject({ code: 'TIR_NOT_FOUND' });
+    await expect(
+      (
+        await makeService(
+          fail(
+            'At least one security group must be attached to the inference while attaching VPC.',
+            400
+          ),
+          { vpcIps: [vpcIp] }
+        )
+      ).vpcAttach('5512', { vpcId: '4' })
+    ).rejects.toMatchObject({ code: 'TIR_ENDPOINT_VPC_SECURITY_GROUP' });
+    await expect(
+      (
+        await makeService(
+          fail('A VPC is already attached to the instance.', 400),
+          { vpcIps: [vpcIp] }
+        )
+      ).vpcAttach('5512', { vpcId: '4' })
+    ).rejects.toMatchObject({ code: 'TIR_ENDPOINT_VPC_ALREADY_ATTACHED' });
+    await expect(
+      (
+        await makeService(fail('Failed to attach VPC IP.', 412), {
+          vpcIps: [vpcIp]
+        })
+      ).vpcAttach('5512', { vpcId: '4' })
+    ).rejects.toMatchObject({ code: 'API_REQUEST_FAILED' });
+  });
+
+  it('detaches after confirmation', async () => {
+    const detachVpcIp = vi.fn(() => Promise.resolve());
+    const service = await makeService(
+      client({
+        detachVpcIp,
+        getEndpoint: () =>
+          Promise.resolve({
+            ...RAW,
+            vpc_ips: [
+              {
+                connection_status: 'Connected',
+                id: 4,
+                ip_address: '10.20.0.15'
+              }
+            ]
+          })
+      })
+    );
+
+    await expect(
+      service.vpcDetach('5512', { vpcId: '4' })
+    ).resolves.toMatchObject({
+      action: 'vpc-detach',
+      cancelled: false,
+      changed: true,
+      done_ids: [4]
+    });
+    expect(detachVpcIp).toHaveBeenCalledWith(5512, 4);
+  });
+
+  it('cancels a VPC detach when the question is declined', async () => {
+    const detachVpcIp = vi.fn(() => Promise.resolve());
+    const service = await makeService(
+      client({
+        detachVpcIp,
+        getEndpoint: () => Promise.resolve({ ...RAW, vpc_ips: [{ id: 4 }] })
+      }),
+      { confirm: false }
+    );
+    await expect(
+      service.vpcDetach('5512', { vpcId: '4' })
+    ).resolves.toMatchObject({
+      action: 'vpc-detach',
+      cancelled: true,
+      changed: false,
+      done_ids: []
+    });
+    expect(detachVpcIp).not.toHaveBeenCalled();
+  });
+
+  it('refuses to detach a VPC IP that is not attached', async () => {
+    const service = await makeService(client());
+    await expect(
+      service.vpcDetach('5512', { vpcId: '4' })
+    ).rejects.toMatchObject({ code: 'TIR_ENDPOINT_VPC_IP_NOT_ATTACHED' });
+  });
+
+  it('explains a VPC detach that the API refuses', async () => {
+    await expect(
+      (
+        await makeService(
+          client({
+            detachVpcIp: () =>
+              Promise.reject(
+                new AppError('not found', {
+                  code: 'API_REQUEST_FAILED',
+                  httpStatus: 404
+                })
+              ),
+            getEndpoint: () => Promise.resolve({ ...RAW, vpc_ips: [{ id: 4 }] })
+          })
+        )
+      ).vpcDetach('5512', { vpcId: '4' })
+    ).rejects.toMatchObject({ code: 'TIR_ENDPOINT_VPC_IP_NOT_ATTACHED' });
+    await expect(
+      (
+        await makeService(
+          client({
+            detachVpcIp: () =>
+              Promise.reject(
+                new AppError('VPC IP cannot be detached in Connecting state.', {
+                  code: 'API_REQUEST_FAILED',
+                  httpStatus: 400
+                })
+              ),
+            getEndpoint: () => Promise.resolve({ ...RAW, vpc_ips: [{ id: 4 }] })
+          })
+        )
+      ).vpcDetach('5512', { vpcId: '4' })
+    ).rejects.toMatchObject({ code: 'TIR_ENDPOINT_VPC_CONNECTING' });
+    await expect(
+      (
+        await makeService(
+          client({
+            detachVpcIp: () =>
+              Promise.reject(
+                new AppError('Failed to detach VPC IP.', {
+                  code: 'API_REQUEST_FAILED',
+                  httpStatus: 412
+                })
+              ),
+            getEndpoint: () => Promise.resolve({ ...RAW, vpc_ips: [{ id: 4 }] })
+          })
+        )
+      ).vpcDetach('5512', { vpcId: '4' })
+    ).rejects.toMatchObject({ code: 'API_REQUEST_FAILED' });
+  });
+
+  it('shows the attached VPC IPs on get', async () => {
+    const service = await makeService(
+      withVpcIps([
+        {
+          connection_status: 'Connected',
+          egress_ip: '10.20.0.99',
+          id: 4,
+          ip_address: '10.20.0.15',
+          vpc_details: { name: 'prod-vpc' }
+        },
+        {}
+      ])
+    );
+    const result = await service.get('5512', {});
+    expect(result.item.vpc_ips).toEqual([
+      {
+        connection_status: 'Connected',
+        egress_ip: '10.20.0.99',
+        id: 4,
+        ip_address: '10.20.0.15',
+        name: 'prod-vpc'
+      },
+      {
+        connection_status: null,
+        egress_ip: null,
+        id: 0,
+        ip_address: null,
+        name: null
+      }
+    ]);
   });
 });

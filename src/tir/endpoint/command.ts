@@ -31,7 +31,9 @@ import type {
   TirEndpointSecurityGroupDetachOptions,
   TirEndpointStateOptions,
   TirEndpointUpdateOptions,
-  TirEndpointUpgradeOptions
+  TirEndpointUpgradeOptions,
+  TirEndpointVpcAttachOptions,
+  TirEndpointVpcDetachOptions
 } from './types.js';
 
 interface GlobalOptions {
@@ -861,6 +863,48 @@ export function buildTirEndpointCommand(runtime: CliRuntime): Command {
     securityGroup.outputHelp();
   });
   command.addCommand(securityGroup);
+
+  const vpc = new Command('vpc').description(
+    'The VPC IP attached to a model endpoint.'
+  );
+  addTirContextOptions(
+    vpc
+      .command('attach <endpointId>')
+      .description(
+        'Connect a reserved VPC IP so the endpoint is reachable on your VPC.'
+      )
+      .requiredOption(
+        '--vpc-id <id>',
+        'VPC IP id to connect, from the VPC settings of the endpoint or your reserved VPC IPs.'
+      )
+  ).action(
+    async (
+      endpointId: string,
+      options: TirEndpointVpcAttachOptions,
+      commandInstance: Command
+    ) => {
+      write(await service.vpcAttach(endpointId, options), commandInstance);
+    }
+  );
+  addTirContextOptions(
+    vpc
+      .command('detach <endpointId>')
+      .description('Disconnect the VPC IP. Always asks first.')
+      .requiredOption('--vpc-id <id>', 'VPC IP id to disconnect.')
+      .option('--force', 'Skip the confirmation prompt.')
+  ).action(
+    async (
+      endpointId: string,
+      options: TirEndpointVpcDetachOptions,
+      commandInstance: Command
+    ) => {
+      write(await service.vpcDetach(endpointId, options), commandInstance);
+    }
+  );
+  vpc.action(() => {
+    vpc.outputHelp();
+  });
+  command.addCommand(vpc);
 
   // --- async ---------------------------------------------------------------
   const asyncCommand = new Command('async').description('Async invocations.');

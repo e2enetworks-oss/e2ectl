@@ -437,3 +437,74 @@ describe('endpoint formatter', () => {
     );
   });
 });
+
+describe('endpoint VPC output', () => {
+  it('prints VPC attach and detach outcomes', () => {
+    expect(
+      render({
+        action: 'vpc-attach',
+        connection_status: null,
+        done_ids: [4],
+        endpoint_id: 1,
+        vpc_ip_ids: [4]
+      })
+    ).toContain('VPC IP 4 attach scheduled');
+    expect(
+      render({
+        action: 'vpc-attach',
+        connection_status: 'Connected',
+        done_ids: [4],
+        endpoint_id: 1,
+        vpc_ip_ids: [4]
+      })
+    ).toContain('(Connected)');
+    expect(
+      render({
+        action: 'vpc-detach',
+        cancelled: true,
+        changed: false,
+        done_ids: [],
+        endpoint_id: 1,
+        vpc_ip_ids: [4]
+      })
+    ).toContain('Cancelled');
+    expect(
+      render({
+        action: 'vpc-detach',
+        cancelled: false,
+        changed: true,
+        done_ids: [4],
+        endpoint_id: 1,
+        vpc_ip_ids: [4]
+      })
+    ).toContain('Detached VPC IP 4');
+  });
+
+  it('shows the attached VPC IPs on a detail', () => {
+    const detail = render({
+      action: 'get',
+      item: {
+        ...ITEM,
+        vpc_ips: [
+          {
+            connection_status: 'Connected',
+            egress_ip: '10.0.0.9',
+            id: 4,
+            ip_address: '10.0.0.5',
+            name: 'prod-vpc'
+          },
+          {
+            connection_status: null,
+            egress_ip: null,
+            id: 5,
+            ip_address: null,
+            name: null
+          }
+        ]
+      }
+    });
+    expect(detail).toContain(
+      'VPC IPs: prod-vpc 10.0.0.5 (Connected), VPC - (unknown)'
+    );
+  });
+});

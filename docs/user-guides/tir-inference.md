@@ -238,18 +238,28 @@ e2ectl tir endpoint async request list 5512 --interval 1d
 An alert can be attached only while the endpoint is `ready`. Async invocations use one
 small CPU worker that bills only while a queue is non-empty.
 
+Attach a reserved VPC IP to reach the endpoint from your VPC. The endpoint needs a
+security group first; attach one with `endpoint security-group attach`, then connect the
+VPC IP whose id the console's VPC settings show. `endpoint get` lists the attached VPC
+IP, its VPC name and its connection status.
+
+```bash
+e2ectl tir endpoint vpc attach 5512 --vpc-id <vpc-ip-id>
+e2ectl tir endpoint vpc detach 5512 --vpc-id <vpc-ip-id>
+```
+
 ## Troubleshooting
 
 - `--wait` keeps reading through `error`: a worker that stops is restarted and the
   endpoint goes back to `deploying`, so only `--wait-timeout` ends the wait. If the
   status keeps returning to `error`, `tir endpoint replica list` names the worker and
-  `tir endpoint log list <endpoint-id> --pod <pod>` shows why it stops.
+  `tir endpoint log list <endpoint-id> --worker <worker>` shows why it stops.
 
 - A model repository cannot be deleted while a model endpoint uses it. Delete the
   endpoint first.
 - `TIR_FILE_TOO_LARGE`: upload files over 5 GB with `mc` or another S3 tool, using
   `model credential get`. `TIR_FILE_EXISTS`: the local file exists; pass `--force` or
-  another `--output`. `TIR_TRANSFER_FAILED`: Object Storage refused the transfer; run
+  another `--destination`. `TIR_TRANSFER_FAILED`: Object Storage refused the transfer; run
   the command again. `TIR_OBJECT_NOT_DELETED`: the file is still listed after the
   delete; check with `model object list`.
 - `inference not found` on a detail read means the id, project or location is wrong;

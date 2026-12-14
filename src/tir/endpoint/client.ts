@@ -39,11 +39,13 @@ export interface TirEndpointListQuery {
 export interface TirEndpointClient {
   attachAlert(id: number, alertId: number): Promise<unknown>;
   attachSecurityGroup(id: number, securityGroupId: number): Promise<unknown>;
+  attachVpcIp(id: number, vpcIpId: number): Promise<unknown>;
   createEndpoint(body: Record<string, unknown>): Promise<TirEndpointApiItem>;
   deleteEndpoint(id: number): Promise<void>;
   deleteReplica(id: number, podName: string): Promise<void>;
   detachAlert(id: number, attachmentId: number): Promise<void>;
   detachSecurityGroup(id: number, securityGroupId: number): Promise<void>;
+  detachVpcIp(id: number, vpcIpId: number): Promise<void>;
   endpointAction(
     id: number,
     body: Record<string, unknown>,
@@ -94,6 +96,13 @@ export class TirEndpointApiClient implements TirEndpointClient {
     );
   }
 
+  async attachVpcIp(id: number, vpcIpId: number): Promise<unknown> {
+    return await this.transport.post(
+      `${INFERENCE_PATH}${id}/vpc_ips/${vpcIpId}/`,
+      { body: {} }
+    );
+  }
+
   async createEndpoint(
     body: Record<string, unknown>
   ): Promise<TirEndpointApiItem> {
@@ -127,6 +136,10 @@ export class TirEndpointApiClient implements TirEndpointClient {
     await this.transport.delete(
       `${INFERENCE_PATH}${id}/security-groups/${securityGroupId}/`
     );
+  }
+
+  async detachVpcIp(id: number, vpcIpId: number): Promise<void> {
+    await this.transport.delete(`${INFERENCE_PATH}${id}/vpc_ips/${vpcIpId}/`);
   }
 
   async endpointAction(

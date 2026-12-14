@@ -114,10 +114,12 @@ describe('endpoint API client', () => {
     await client.createEndpoint({ name: 'e' });
     await client.attachAlert(1, 2);
     await client.attachSecurityGroup(1, 3);
+    await client.attachVpcIp(1, 4);
     await client.deleteEndpoint(1);
     await client.deleteReplica(1, 'pod');
     await client.detachAlert(1, 2);
     await client.detachSecurityGroup(1, 3);
+    await client.detachVpcIp(1, 4);
     await client.endpointAction(1, { action: 'start' });
     await client.endpointAction(1, { action: 'x' }, '/custom/');
     await client.updateEndpoint(1, { name: 'n' });
@@ -128,6 +130,10 @@ describe('endpoint API client', () => {
     expect(post).toHaveBeenCalledWith(
       '/serving/inference/1/security-groups/3/'
     );
+    expect(post).toHaveBeenCalledWith('/serving/inference/1/vpc_ips/4/', {
+      body: {}
+    });
+    expect(del).toHaveBeenCalledWith('/serving/inference/1/vpc_ips/4/');
     expect(request).toHaveBeenCalledWith({
       body: { action: 'x' },
       method: 'PUT',

@@ -25,6 +25,10 @@ import {
 import type { TirPlanItem } from '../plan/index.js';
 import type { TirDatasetClient } from '../dataset/index.js';
 import type { TirModelClient } from '../model/index.js';
+import {
+  type TirReservedIpClient,
+  type TirVpcIpApiItem
+} from '../reserved-ip/index.js';
 import { listTirPlans, type TirPlanClient } from '../plan/index.js';
 import {
   normalizeEndpointName,
@@ -106,7 +110,12 @@ import type {
   TirEndpointStateCommandResult,
   TirEndpointStateOptions,
   TirEndpointUpdateOptions,
-  TirEndpointUpgradeOptions
+  TirEndpointUpgradeOptions,
+  TirEndpointVpcAttachCommandResult,
+  TirEndpointVpcAttachOptions,
+  TirEndpointVpcDetachCommandResult,
+  TirEndpointVpcDetachOptions,
+  TirEndpointVpcIp
 } from './types.js';
 
 const ENDPOINT_POLL_INTERVAL_MS = 20_000;
@@ -1227,6 +1236,126 @@ export class TirEndpointService {
     };
   }
 
+  async vpcAttach(
+    endpointId: string,
+    options: TirEndpointVpcAttachOptions
+  ): Promise<TirEndpointVpcAttachCommandResult> {
+    const id = assertEndpointId(endpointId);
+    const vpcIpId = normalizePositiveId(options.vpcId, 'VPC IP ID', '--vpc-id');
+    const read = await this.preRead(id, options);
+    const attached = readVpcIps(read.raw);
+    const existing = attached.find((row) => row.id === vpcIpId);
+    if (existing !== undefined) {
+      return {
+        action: 'vpc-attach',
+        connection_status: existing.connection_status,
+        done_ids: [vpcIpId],
+        endpoint_id: id,
+        vpc_ip_ids: [vpcIpId]
+      };
+    }
+    if (attached.length > 0) {
+      throw new CliError(
+        `Model endpoint ${id} already has a VPC IP attached.`,
+        {
+          code: 'TIR_ENDPOINT_VPC_ALREADY_ATTACHED',
+          exitCode: EXIT_CODES.general,
+          suggestion: `Detach VPC IP ${attached[0]!.id} first with \`${formatTirCommand(`endpoint vpc detach ${id} --vpc-id ${attached[0]!.id}`)}\`.`
+        }
+      );
+    }
+    // The console asks for a security group before connecting a VPC.
+    if ((await read.client.listSecurityGroups(id)).length === 0) {
+      throw new CliError(
+        `Attach a security group before adding a VPC IP to endpoint ${id}.`,
+        {
+          code: 'TIR_ENDPOINT_VPC_SECURITY_GROUP',
+          exitCode: EXIT_CODES.general,
+          suggestion: `Run \`${formatTirCommand(`endpoint security-group attach ${id} --security-group-id <id>`)}\`, then retry.`
+        }
+      );
+    }
+    const vpcIps = await this.reservedIps(read.credentials);
+    const target = vpcIps.find((row) => row.id === vpcIpId);
+    if (target === undefined) {
+      throw new CliError(
+        `VPC IP ${vpcIpId} was not found in this project and location.`,
+        {
+          code: 'TIR_NOT_FOUND',
+          exitCode: EXIT_CODES.general,
+          suggestion:
+            vpcIps.length === 0
+              ? 'Reserve a VPC IP from one of your MyAccount VPCs in the TIR console (Reserved IPs, Reserve IP, Reserve from VPC), then run this again with its id.'
+              : `VPC IPs here: ${vpcIps.map((row) => `${row.id} (${row.ip_address ?? '-'}, ${row.status})`).join(', ')}.`
+        }
+      );
+    }
+    try {
+      await read.client.attachVpcIp(id, vpcIpId);
+    } catch (error: unknown) {
+      throw explainVpcAttachError(error, id, vpcIpId);
+    }
+    const status = await afterWrite(vpcIpId, async () => {
+      const rows = await this.reservedIps(read.credentials);
+      return rows.find((row) => row.id === vpcIpId)?.connection_status ?? null;
+    });
+    return {
+      action: 'vpc-attach',
+      connection_status: status,
+      done_ids: [vpcIpId],
+      endpoint_id: id,
+      vpc_ip_ids: [vpcIpId]
+    };
+  }
+
+  async vpcDetach(
+    endpointId: string,
+    options: TirEndpointVpcDetachOptions
+  ): Promise<TirEndpointVpcDetachCommandResult> {
+    const id = assertEndpointId(endpointId);
+    const vpcIpId = normalizePositiveId(options.vpcId, 'VPC IP ID', '--vpc-id');
+    const read = await this.preRead(id, options);
+    const address = readVpcIps(read.raw).find((row) => row.id === vpcIpId);
+    if (address === undefined) {
+      throw new CliError(
+        `VPC IP ${vpcIpId} is not attached to endpoint ${id}.`,
+        {
+          code: 'TIR_ENDPOINT_VPC_IP_NOT_ATTACHED',
+          exitCode: EXIT_CODES.general,
+          suggestion: `Check \`${formatTirCommand(`endpoint get ${id}`)}\`.`
+        }
+      );
+    }
+    const confirmed = await confirmUnlessForced(
+      this.dependencies,
+      options.force,
+      `Detach VPC IP ${vpcIpId} (${address.ip_address ?? '-'}) from ${read.raw.name}? The endpoint loses its VPC connection; the IP stays reserved.`
+    );
+    if (!confirmed) {
+      return {
+        action: 'vpc-detach',
+        cancelled: true,
+        changed: false,
+        done_ids: [],
+        endpoint_id: id,
+        vpc_ip_ids: [vpcIpId]
+      };
+    }
+    try {
+      await read.client.detachVpcIp(id, vpcIpId);
+    } catch (error: unknown) {
+      throw explainVpcDetachError(error, id, vpcIpId);
+    }
+    return {
+      action: 'vpc-detach',
+      cancelled: false,
+      changed: true,
+      done_ids: [vpcIpId],
+      endpoint_id: id,
+      vpc_ip_ids: [vpcIpId]
+    };
+  }
+
   async asyncGet(
     endpointId: string,
     options: TirEndpointContextOptions
@@ -1465,6 +1594,14 @@ export class TirEndpointService {
     }));
   }
 
+  private async reservedIps(
+    credentials: ResolvedTirCredentials
+  ): Promise<TirVpcIpApiItem[]> {
+    return await this.dependencies
+      .createTirReservedIpClient(credentials)
+      .listVpcIps();
+  }
+
   private async assertDataset(
     credentials: ResolvedTirCredentials,
     id: number
@@ -1681,7 +1818,8 @@ export class TirEndpointService {
           url === null || served === null ? null : sampleRequest(url, served),
         served_model: served,
         storage: toStorage(raw),
-        updated_at: raw.updated_at ?? null
+        updated_at: raw.updated_at ?? null,
+        vpc_ips: readVpcIps(raw)
       };
     }
     return base;
@@ -1988,6 +2126,103 @@ function numberOr(value: unknown): number | undefined {
     return Number.isFinite(parsed) ? parsed : undefined;
   }
   return undefined;
+}
+
+function asRecord(value: unknown): Record<string, unknown> {
+  return typeof value === 'object' && value !== null
+    ? (value as Record<string, unknown>)
+    : {};
+}
+
+function readVpcIps(raw: TirEndpointApiItem): TirEndpointVpcIp[] {
+  const rows: unknown[] = Array.isArray(raw.vpc_ips) ? raw.vpc_ips : [];
+  return rows.map((value) => {
+    const row = asRecord(value);
+    const details = asRecord(row.vpc_details);
+    return {
+      connection_status: stringField(row.connection_status) || null,
+      egress_ip: stringField(row.egress_ip) || null,
+      id: numberOr(row.id) ?? 0,
+      ip_address: stringField(row.ip_address) || null,
+      name: stringField(details.name) || null
+    };
+  });
+}
+
+function explainVpcAttachError(
+  error: unknown,
+  id: number,
+  vpcIpId: number
+): unknown {
+  if (!(error instanceof AppError)) {
+    return error;
+  }
+  const text = `${error.message} ${tirApiText(error)}`;
+  if (error.httpStatus === 404) {
+    return new CliError(
+      `VPC IP ${vpcIpId} was not found in this project and location.`,
+      {
+        cause: error,
+        code: 'TIR_NOT_FOUND',
+        exitCode: EXIT_CODES.general,
+        suggestion: 'Pick a reserved VPC IP from this project and location.'
+      }
+    );
+  }
+  if (/security group/i.test(text)) {
+    return new CliError(
+      `Attach a security group before adding a VPC IP to endpoint ${id}.`,
+      {
+        cause: error,
+        code: 'TIR_ENDPOINT_VPC_SECURITY_GROUP',
+        exitCode: EXIT_CODES.general,
+        suggestion: `Run \`${formatTirCommand(`endpoint security-group attach ${id} --security-group-id <id>`)}\`, then retry.`
+      }
+    );
+  }
+  if (/already attached/i.test(text)) {
+    return new CliError(`Model endpoint ${id} already has a VPC IP attached.`, {
+      cause: error,
+      code: 'TIR_ENDPOINT_VPC_ALREADY_ATTACHED',
+      exitCode: EXIT_CODES.general,
+      suggestion: `Run \`${formatTirCommand(`endpoint get ${id}`)}\` to see it.`
+    });
+  }
+  return error;
+}
+
+function explainVpcDetachError(
+  error: unknown,
+  id: number,
+  vpcIpId: number
+): unknown {
+  if (!(error instanceof AppError)) {
+    return error;
+  }
+  const text = `${error.message} ${tirApiText(error)}`;
+  if (error.httpStatus === 404) {
+    return new CliError(
+      `VPC IP ${vpcIpId} is not attached to endpoint ${id}.`,
+      {
+        cause: error,
+        code: 'TIR_ENDPOINT_VPC_IP_NOT_ATTACHED',
+        exitCode: EXIT_CODES.general,
+        suggestion: `Check \`${formatTirCommand(`endpoint get ${id}`)}\`.`
+      }
+    );
+  }
+  if (/connecting state/i.test(text)) {
+    return new CliError(
+      `VPC IP ${vpcIpId} is still connecting to endpoint ${id}.`,
+      {
+        cause: error,
+        code: 'TIR_ENDPOINT_VPC_CONNECTING',
+        exitCode: EXIT_CODES.general,
+        suggestion: 'Wait for it to connect, then detach it.'
+      }
+    );
+  }
+  return error;
 }
 
 function currentMin(raw: TirEndpointApiItem): number {

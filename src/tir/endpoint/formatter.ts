@@ -50,6 +50,12 @@ export function renderTirEndpointResult(
         : `${formatReplicaTable(result.items)}\n`;
     case 'replica-get':
       return formatReplica(result.item);
+    case 'vpc-attach':
+      return `VPC IP ${result.vpc_ip_ids[0]} attach scheduled for endpoint ${result.endpoint_id} (${result.connection_status ?? 'connecting'}).\n`;
+    case 'vpc-detach':
+      return result.cancelled
+        ? 'Cancelled.\n'
+        : `Detached VPC IP ${result.vpc_ip_ids[0]} from endpoint ${result.endpoint_id}.\n`;
     case 'alert-list':
       return result.items.length === 0
         ? 'No alerts attached.\n'
@@ -167,6 +173,16 @@ function formatDetail(item: TirEndpointItem): string {
     for (const entry of item.env) {
       lines.push(`  ${entry.key}=***`);
     }
+  }
+  if (item.vpc_ips !== undefined && item.vpc_ips.length > 0) {
+    lines.push(
+      `VPC IPs: ${item.vpc_ips
+        .map(
+          (vpc) =>
+            `${vpc.name ?? 'VPC'} ${vpc.ip_address ?? '-'} (${vpc.connection_status ?? 'unknown'})`
+        )
+        .join(', ')}`
+    );
   }
   if (item.sample_request !== undefined && item.sample_request !== null) {
     lines.push(
