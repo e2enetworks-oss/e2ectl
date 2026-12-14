@@ -6,8 +6,41 @@
 
 ## Before You Start
 
-- Prepare a backend-compatible JSON rules document before you create or update a security group.
+- Prepare a security-group rules JSON document before you create or update a security group.
 - Use `--rules-file -` only when stdin is the safest way to supply the rules content in your environment.
+
+## Rules File Format
+
+The rules file is a JSON array of rule objects. Each rule accepts:
+
+| Field           | Meaning                                                           |
+| --------------- | ----------------------------------------------------------------- |
+| `rule_type`     | `Inbound` or `Outbound`.                                          |
+| `protocol_name` | Protocol, e.g. `TCP`, `UDP`, `ICMP`, or `Custom_TCP`.             |
+| `port_range`    | Port or port range the rule applies to, e.g. `22` or `8000-8010`. |
+| `network`       | Source or destination, e.g. `any` or `custom`.                    |
+| `network_cidr`  | CIDR when `network` is `custom`, e.g. `203.0.113.0`.              |
+| `network_size`  | Prefix size that pairs with `network_cidr`.                       |
+| `vpc_id`        | Optional VPC the rule is scoped to.                               |
+| `description`   | Optional free-text note for the rule.                             |
+
+For example:
+
+```json
+[
+  {
+    "description": "SSH from office",
+    "network": "custom",
+    "network_cidr": "203.0.113.0",
+    "network_size": 24,
+    "port_range": "22",
+    "protocol_name": "TCP",
+    "rule_type": "Inbound"
+  }
+]
+```
+
+`update` replaces the whole rule set with the file's contents, so include every rule you want to keep.
 
 ## Common Tasks
 

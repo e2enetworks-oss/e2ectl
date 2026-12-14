@@ -423,7 +423,9 @@ describe('SecurityGroupService', () => {
         rulesFile: '/tmp/bad-rules.json'
       })
     ).rejects.toMatchObject({
-      message: 'Rules content is not valid JSON.'
+      message: 'Rules content is not valid JSON.',
+      suggestion:
+        'Fix the JSON syntax so the file contains a valid array of security-group rule objects.'
     });
 
     expect(createSecurityGroupClient).not.toHaveBeenCalled();
@@ -512,13 +514,14 @@ describe('SecurityGroupService', () => {
         rulesFile: '/tmp/object-rules.json'
       })
     ).rejects.toMatchObject({
-      message: 'Rules content must be a JSON array.'
+      message: 'Rules content must be a JSON array.',
+      suggestion: 'Provide a JSON array of security-group rule objects.'
     });
 
     expect(createSecurityGroupClient).not.toHaveBeenCalled();
   });
 
-  it('rejects rule entries that are not backend-compatible objects', async () => {
+  it('rejects rule entries that are not security-group rule objects', async () => {
     const { createSecurityGroupClient, readRulesFile, service } =
       createServiceFixture();
 
@@ -532,7 +535,9 @@ describe('SecurityGroupService', () => {
       })
     ).rejects.toMatchObject({
       message:
-        'Rule 1 must be a JSON object compatible with the backend rule schema.'
+        'Rule 1 must be a JSON object describing one security-group rule.',
+      suggestion:
+        'Each rule entry should be an object, for example {"network":"any","rule_type":"Inbound","protocol_name":"Custom_TCP","port_range":"22"}.'
     });
 
     expect(createSecurityGroupClient).not.toHaveBeenCalled();

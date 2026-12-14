@@ -362,6 +362,17 @@ describe('dbaas commands', () => {
     );
   });
 
+  it('describes the password policy in customer terms', async () => {
+    const createHelp = await renderHelp(['dbaas', 'create', '--help']);
+    const resetHelp = await renderHelp(['dbaas', 'reset-password', '--help']);
+
+    expect(createHelp).toContain('12-64 characters');
+    expect(createHelp).toContain('digit, and a symbol');
+    expect(resetHelp).toContain('12-64 characters');
+    expect(createHelp).not.toContain('frontend');
+    expect(resetHelp).not.toContain('frontend');
+  });
+
   it('creates DBaaS clusters through the command surface in json mode', async () => {
     const { runtime, stdout } = createRuntimeFixture();
     await seedProfile(runtime);

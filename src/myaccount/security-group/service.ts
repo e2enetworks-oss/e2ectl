@@ -406,8 +406,7 @@ function normalizeRulesJson(content: string): SecurityGroupRuleInput[] {
     throw new CliError('Rules content cannot be empty.', {
       code: 'EMPTY_RULES_FILE',
       exitCode: EXIT_CODES.usage,
-      suggestion:
-        'Provide a JSON array of backend-compatible security-group rule objects.'
+      suggestion: 'Provide a JSON array of security-group rule objects.'
     });
   }
 
@@ -422,8 +421,7 @@ function normalizeRulesJson(content: string): SecurityGroupRuleInput[] {
     throw new CliError('Rules content must be a JSON array.', {
       code: 'INVALID_RULES_FILE',
       exitCode: EXIT_CODES.usage,
-      suggestion:
-        'Provide a JSON array of backend-compatible security-group rule objects.'
+      suggestion: 'Provide a JSON array of security-group rule objects.'
     });
   }
 
@@ -432,7 +430,7 @@ function normalizeRulesJson(content: string): SecurityGroupRuleInput[] {
   parsed.forEach((rule, index) => {
     if (rule === null || Array.isArray(rule) || typeof rule !== 'object') {
       throw new CliError(
-        `Rule ${index + 1} must be a JSON object compatible with the backend rule schema.`,
+        `Rule ${index + 1} must be a JSON object describing one security-group rule.`,
         {
           code: 'INVALID_RULES_FILE',
           exitCode: EXIT_CODES.usage,
@@ -534,7 +532,7 @@ function wrapRulesParseError(error: unknown): CliError {
     details: [`Reason: ${reason}`],
     exitCode: EXIT_CODES.usage,
     suggestion:
-      'Fix the JSON syntax so the file contains a valid array of backend-compatible security-group rule objects.'
+      'Fix the JSON syntax so the file contains a valid array of security-group rule objects.'
   });
 }
 
