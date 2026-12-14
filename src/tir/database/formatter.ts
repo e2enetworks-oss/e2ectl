@@ -50,6 +50,9 @@ export function renderTirDatabaseResult(
     case 'connect':
       return renderConnect(result.item);
     case 'replica-add':
+      if (result.cancelled === true) {
+        return 'Cancelled; no replica added.\n';
+      }
       return `Added a read replica to database ${result.database_id}; it now has ${result.replica_count_after ?? '?'} nodes.\n${result.nodes.length === 0 ? '' : `Nodes: ${result.nodes.join(', ')}\n`}`;
     case 'replica-remove':
       if (result.cancelled === true) {

@@ -723,11 +723,25 @@ describe('tir database connect and replicas', () => {
   it('adds a replica with the rate warning and node names', async () => {
     const client = fakeClient();
     const { run } = fixture({ client });
-    const { stderr, stdout } = await run(['replica', 'add', '9101']);
+    const { stderr, stdout } = await run(['replica', 'add', '9101', '--force']);
     expect(stdout).toContain('Added a read replica');
     expect(stdout).toContain('pg-9101');
     expect(stderr).toContain('9.5 INR/hr');
     expect(client.addReplica).toHaveBeenCalledWith(9101);
+  });
+
+  it('asks with the rate before adding a replica, as the console does', async () => {
+    const client = fakeClient();
+    await expect(
+      fixture({ client }).run(['replica', 'add', '9101'])
+    ).rejects.toMatchObject({ code: 'CONFIRMATION_REQUIRED' });
+    const declined = await fixture({
+      client,
+      confirm: false,
+      interactive: true
+    }).run(['replica', 'add', '9101']);
+    expect(declined.stdout).toBe('Cancelled; no replica added.\n');
+    expect(client.addReplica).not.toHaveBeenCalled();
   });
 
   it('removes a named replica after confirmation', async () => {

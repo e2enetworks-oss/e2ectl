@@ -440,7 +440,9 @@ export interface TirDatabaseConnectOptions extends TirDatabaseContextOptions {
 }
 
 export interface TirDatabaseReplicaAddOptions
-  extends TirDatabaseContextOptions, TirDatabaseWaitOptions {}
+  extends TirDatabaseContextOptions, TirDatabaseWaitOptions {
+  force?: boolean;
+}
 
 export interface TirDatabaseReplicaRemoveOptions
   extends TirDatabaseContextOptions, TirDatabaseWaitOptions {
@@ -607,7 +609,9 @@ export interface TirDatabaseConnectCommandResult {
 
 export interface TirDatabaseReplicaAddCommandResult {
   action: 'replica-add';
-  changed: true;
+  // true when the question was declined; nothing was sent.
+  cancelled?: boolean;
+  changed: boolean;
   database_id: number;
   item: TirDatabaseItem;
   nodes: string[];

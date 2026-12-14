@@ -717,6 +717,25 @@ export class TirDatabaseService {
       current.plan?.unit_price === undefined
         ? 'It adds another node to the bill.'
         : `Adds about ${current.plan.unit_price} ${current.plan.currency ?? ''}/hr; storage is billed separately.`.trim();
+    // The console asks before adding a billed node.
+    const confirmed = await confirmUnlessForced(
+      this.dependencies,
+      options.force,
+      `Add a read replica to database ${id} (${current.name})? ${warning} Continue?`
+    );
+    if (!confirmed) {
+      return {
+        action: 'replica-add',
+        cancelled: true,
+        changed: false,
+        database_id: id,
+        item: current,
+        nodes: [],
+        replica_count_after: current.replicas,
+        waited: false,
+        warnings: []
+      };
+    }
     try {
       await client.addReplica(id);
     } catch (error: unknown) {

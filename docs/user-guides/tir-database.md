@@ -72,7 +72,8 @@ e2ectl tir database node list 9101
 e2ectl tir database replica remove 9101 --replica pg-9101-r1 --wait
 ```
 
-A replica runs the same plan and storage and adds to the bill. Node names come from `node list` while
+A replica runs the same plan and storage and adds to the bill; `replica add` asks first with the
+hourly rate (`--force` skips the question). Node names come from `node list` while
 the database is running, or from the `replica add` output; the CLI never removes "the latest" one
 silently.
 

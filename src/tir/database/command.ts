@@ -445,8 +445,9 @@ function buildReplicaCommand(
       command
         .command('add <databaseId>')
         .description(
-          'Add one read replica on the primary plan and storage. It adds another node to the bill; storage is billed separately.'
-        ),
+          'Add one read replica on the primary plan and storage. It adds another node to the bill; storage is billed separately. Always asks first.'
+        )
+        .option('--force', 'Skip the confirmation prompt.'),
       DATABASE_RESIZE_WAIT_TIMEOUT
     )
   ).action(

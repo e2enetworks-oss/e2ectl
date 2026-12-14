@@ -388,7 +388,8 @@ describe('tir database against a fake TIR API', () => {
         'database',
         'replica',
         'add',
-        '9101'
+        '9101',
+        '--force'
       ]);
       expect(add.exitCode).toBe(0);
       expect(add.stderr).toContain('storage is billed separately');
