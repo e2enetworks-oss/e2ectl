@@ -111,10 +111,10 @@ function renderRestore(result: TirVmSnapshotRestoreCommandResult): string {
     return 'Restore cancelled.\n';
   }
   if (!result.waited) {
-    return `Restore started for VM ${result.vm_id} from snapshot ${result.snapshot_id}. The VM is offline until it finishes and then runs; check \`${formatTirCommand(`vm get ${result.vm_id}`)}\`.\n`;
+    return `Restore started for VM ${result.vm_id} from snapshot ${result.snapshot_id}. The VM stays offline until it finishes; check \`${formatTirCommand(`vm get ${result.vm_id}`)}\` for its state.\n`;
   }
   const took = duration(result.item?.started_at, result.item?.finished_at);
-  return `VM ${result.vm_id} restored from snapshot ${result.snapshot_id} and is running${took === undefined ? '' : `, in ${took}`}.\n`;
+  return `VM ${result.vm_id} restored from snapshot ${result.snapshot_id}${took === undefined ? '' : `, in ${took}`}; check \`${formatTirCommand(`vm get ${result.vm_id}`)}\` for its state.\n`;
 }
 
 function renderSchedule(item: TirVmSnapshotScheduleItem): string {

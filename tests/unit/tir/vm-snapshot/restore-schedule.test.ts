@@ -44,7 +44,7 @@ const RESTORED = {
 };
 
 const QUESTION =
-  "Restoring snapshot pre-upgrade (9001) overwrites VM web-1 (4102)'s disk. Changes since the snapshot was taken are permanently lost, and the VM stays offline until the restore finishes, then it runs again.";
+  "Restoring snapshot pre-upgrade (9001) overwrites VM web-1 (4102)'s disk. Changes since the snapshot was taken are permanently lost, and the VM stays offline until the restore finishes. If the restore falls back to the snapshot's object-storage copy, the VM must stay stopped and it stays stopped afterwards.";
 
 describe('tir vm snapshot restore', () => {
   it('asks, starts the restore and reads nothing without --wait', async () => {
@@ -56,11 +56,11 @@ describe('tir vm snapshot restore', () => {
     expect(harness.client.restoreSnapshot).toHaveBeenCalledWith(4102, 9001);
     expect(harness.client.listRestores).toHaveBeenCalledTimes(1);
     expect(output).toBe(
-      'Restore started for VM 4102 from snapshot 9001. The VM is offline until it finishes and then runs; check `e2ectl tir vm get 4102`.\n'
+      'Restore started for VM 4102 from snapshot 9001. The VM stays offline until it finishes; check `e2ectl tir vm get 4102` for its state.\n'
     );
   });
 
-  it('says a stopped VM is started and billed', async () => {
+  it('warns that a stopped VM may be started and billed', async () => {
     const harness = await createHarness({
       interactive: true,
       vm: () => Promise.resolve(vm({ status: 'stopped' }))
@@ -69,7 +69,7 @@ describe('tir vm snapshot restore', () => {
     await harness.run(['restore', '9001'], { json: false });
 
     expect(harness.confirm).toHaveBeenCalledWith(
-      `${QUESTION} VM web-1 is stopped now; the restore starts it, and it bills as running until you stop it again. Continue?`
+      `${QUESTION} VM web-1 is stopped now; a local restore may start it again and bill it, so check \`e2ectl tir vm get 4102\` and stop it if needed. Continue?`
     );
   });
 
@@ -293,7 +293,9 @@ describe('tir vm snapshot restore', () => {
       await harness.run(['restore', '9001', '--force', '--wait'], {
         json: false
       })
-    ).toBe('VM 4102 restored from snapshot 9001 and is running, in 1m 12s.\n');
+    ).toBe(
+      'VM 4102 restored from snapshot 9001, in 1m 12s; check `e2ectl tir vm get 4102` for its state.\n'
+    );
   });
 
   it('stops on a failed restore with its reason and the run done', async () => {

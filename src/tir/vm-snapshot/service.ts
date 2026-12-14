@@ -283,10 +283,10 @@ export class TirVmSnapshotService {
 
     const stopped = toTirStatus(vm.status) === 'stopped';
     const question = [
-      `Restoring snapshot ${snapshot.name} (${id}) overwrites VM ${vm.name} (${vmId})'s disk. Changes since the snapshot was taken are permanently lost, and the VM stays offline until the restore finishes, then it runs again.`,
+      `Restoring snapshot ${snapshot.name} (${id}) overwrites VM ${vm.name} (${vmId})'s disk. Changes since the snapshot was taken are permanently lost, and the VM stays offline until the restore finishes. If the restore falls back to the snapshot's object-storage copy, the VM must stay stopped and it stays stopped afterwards.`,
       ...(stopped
         ? [
-            `VM ${vm.name} is stopped now; the restore starts it, and it bills as running until you stop it again.`
+            `VM ${vm.name} is stopped now; a local restore may start it again and bill it, so check ${cmd(`vm get ${vmId}`)} and stop it if needed.`
           ]
         : []),
       'Continue?'
