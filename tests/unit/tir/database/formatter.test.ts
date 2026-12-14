@@ -463,6 +463,28 @@ describe('tir database formatter', () => {
       expect(JSON.parse(json)).toMatchObject({ action: result.action });
     }
   });
+
+  it('points metric list at metric get for the series', () => {
+    const result = {
+      action: 'metric-list' as const,
+      database_id: 9101,
+      interval: '1h',
+      items: [
+        {
+          avg: 36.25,
+          current: 30,
+          label: 'CPU Utilization',
+          metric: 'cpu_utilization',
+          min: 30,
+          peak: 42.5,
+          unit: 'percent'
+        }
+      ]
+    };
+    expect(renderTirDatabaseResult(result, false)).toContain(
+      'database metric get 9101 --metric <key>'
+    );
+  });
 });
 
 const GROUP_RESULTS: TirParameterGroupCommandResult[] = [

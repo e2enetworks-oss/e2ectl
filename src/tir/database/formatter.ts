@@ -1,6 +1,7 @@
 /* eslint-disable complexity */
 import { stableStringify, type JsonValue } from '../../core/json.js';
 import { buildTable } from '../../core/table.js';
+import { formatTirCommand } from '../api.js';
 import { renderTirPlanTable } from '../plan/index.js';
 import type {
   TirDatabaseAllowlistEntry,
@@ -120,7 +121,7 @@ export function renderTirDatabaseResult(
     case 'node-list':
       return renderNodes(result.items);
     case 'metric-list':
-      return renderMetrics(result.items);
+      return renderMetrics(result);
     case 'metric-get':
       return renderMetricSeries(result.metric, result.items, result.unit);
     case 'activity-list':
@@ -340,8 +341,9 @@ function renderNodes(
 }
 
 function renderMetrics(
-  items: Extract<TirDatabaseCommandResult, { action: 'metric-list' }>['items']
+  result: Extract<TirDatabaseCommandResult, { action: 'metric-list' }>
 ): string {
+  const { database_id: id, items } = result;
   if (items.length === 0) {
     return 'No metrics reported.\n';
   }
@@ -358,7 +360,7 @@ function renderMetrics(
       item.unit ?? ''
     ]);
   }
-  return `${table.toString()}\nUse --json for the series.\n`;
+  return `${table.toString()}\nFor the series, run \`${formatTirCommand(`database metric get ${id} --metric <key>`)}\`.\n`;
 }
 
 function renderMetricSeries(
