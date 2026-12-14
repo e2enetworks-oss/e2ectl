@@ -1,14 +1,14 @@
 // API quirks:
 // - There is no read by snapshot id: the lists are the reads, and every wait
 //   polls a list.
-// - The project list returns every tier unless `tier=local` is sent; the
-//   object-storage copies it would add are not offered here.
+// - The project list is read with `tier=local`, the snapshots the console
+//   lists.
 // - The project list and delete work after the VM is deleted; every route
 //   under the VM id answers 404 once it is.
 // - The schedule is read at snapshots/schedule/ but saved with a PUT on
 //   snapshots/, as a full replace.
-// - A restore answers {id: snapshot, restore_id: run}, except the
-//   object-storage fallback, which answers the run as `id`.
+// - A restore answers {id: snapshot, restore_id: run}, or the run as `id`
+//   alone.
 import { asUpstreamFailure } from '../api.js';
 import type {
   ApiEnvelope,

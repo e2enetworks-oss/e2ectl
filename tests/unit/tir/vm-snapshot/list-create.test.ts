@@ -60,7 +60,6 @@ describe('tir vm snapshot list', () => {
           status: 'ready',
           stored_bytes: 7625000000,
           taken_at: '2026-12-08T09:13:02Z',
-          tier: 'local',
           vm_deleted: false,
           vm_id: 4102,
           vm_name: 'web-1'

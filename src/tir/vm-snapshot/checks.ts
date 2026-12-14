@@ -234,7 +234,7 @@ const RULES: Rule[] = [
   {
     code: 'TIR_VM_SNAPSHOT_GONE',
     message: () =>
-      'This snapshot no longer exists on the platform and has no object-storage copy, so there is nothing left to restore from.',
+      'This snapshot no longer exists on the platform, so there is nothing left to restore from.',
     pattern: /nothing left to restore from/i,
     status: is(412),
     suggestion: (context) =>
@@ -242,8 +242,7 @@ const RULES: Rule[] = [
   },
   {
     code: 'TIR_VM_SNAPSHOT_VM_NOT_STOPPED',
-    message: () =>
-      'Restoring from the object-storage copy needs the VM stopped.',
+    message: () => 'This restore needs the VM stopped.',
     pattern: /must be stopped before restoring/i,
     status: is(400),
     suggestion: (context) =>
@@ -258,15 +257,14 @@ const RULES: Rule[] = [
   },
   {
     code: 'TIR_VM_SNAPSHOT_NOT_READY',
-    message: () => 'The object-storage copy is not ready yet.',
+    message: () => 'The snapshot is not ready to restore yet.',
     pattern: /not in a restorable/i,
     status: is(400),
-    suggestion: () => 'Wait for the copy to finish, then try again.'
+    suggestion: () => 'Wait for it to finish, then try again.'
   },
   {
     code: 'TIR_VM_SNAPSHOT_BUSY',
-    message: () =>
-      'A copy of this snapshot is still being written to object storage.',
+    message: () => 'This snapshot is still being saved.',
     pattern: /backup is already in progress/i,
     status: is(400),
     suggestion: () => 'Wait for it to finish, then try again.'

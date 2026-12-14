@@ -1,5 +1,5 @@
 // API snapshot, restore and schedule objects as the CLI prints them. Owner
-// fields, the cluster reference and object-storage ids are never read.
+// fields and internal references are never read.
 import { toTirStatus } from '../api.js';
 import { publicText } from './checks.js';
 import type {
@@ -66,7 +66,6 @@ export function toSnapshotItem(raw: TirVmSnapshotApiItem): TirVmSnapshotItem {
     status: toTirStatus(raw.status ?? ''),
     stored_bytes: nul(raw.stored_bytes),
     taken_at: nul(raw.taken_at),
-    tier: nul(raw.tier),
     vm_deleted: raw.vm_deleted === true,
     vm_id: nul(raw.vm_id),
     vm_name: nul(raw.vm_name)
@@ -115,7 +114,6 @@ export function toRestoreItem(
     snapshot_id: nul(raw.snapshot),
     started_at: nul(raw.started_at),
     status: toTirStatus(raw.status ?? ''),
-    tier: nul(raw.tier),
     vm_id: nul(raw.vm_id)
   };
 }

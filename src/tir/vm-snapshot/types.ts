@@ -70,8 +70,7 @@ export interface TirVmSnapshotApiRestore {
   vm_id?: number | null;
 }
 
-// A local restore answers the snapshot id and the run; the object-storage
-// fallback answers the run as `id` alone.
+// A restore answers the snapshot id and the run, or the run as `id` alone.
 export interface TirVmSnapshotApiRestoreStart {
   id: number;
   restore_id?: number | null;
@@ -145,7 +144,6 @@ export interface TirVmSnapshotItem {
   // null while unmeasured, never 0.
   stored_bytes: number | null;
   taken_at: string | null;
-  tier: string | null;
   vm_deleted: boolean;
   vm_id: number | null;
   vm_name: string | null;
@@ -170,7 +168,6 @@ export interface TirVmSnapshotRestoreItem {
   snapshot_id: number | null;
   started_at: string | null;
   status: string;
-  tier: string | null;
   vm_id: number | null;
 }
 

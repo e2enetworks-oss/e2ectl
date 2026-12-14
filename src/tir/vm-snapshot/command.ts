@@ -161,7 +161,7 @@ export function buildTirVmSnapshotCommand(runtime: CliRuntime): Command {
       command
         .command('restore <snapshotId>')
         .description(
-          "Replace the VM's disk with the snapshot. Changes since it was taken are lost and the VM stays offline until it finishes; check `vm get` afterwards, because a local restore may start it and an object-storage restore leaves it stopped. Always asks first."
+          "Replace the VM's disk with the snapshot. Changes since it was taken are lost and the VM stays offline until it finishes; check `vm get` afterwards, because the restore may start it or leave it stopped. Always asks first."
         )
         .option('--force', 'Skip the confirmation prompt.')
         .addHelpText('after', example('restore 9001 --force --wait')),

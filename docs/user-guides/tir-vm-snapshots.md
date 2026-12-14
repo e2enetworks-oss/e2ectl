@@ -70,8 +70,6 @@ VM that was stopped starts it, so it is billed as running until you stop it agai
   VM's own status goes through stopping, stopped and starting; it never reads restoring.
 - A restore needs free capacity in the region, like a launch. If it fails, the VM may be offline:
   check it with `e2ectl tir vm get <vm-id>` and try again when the region has capacity.
-- If the snapshot's data is only left as an object-storage copy, the restore runs from that copy and
-  needs the VM stopped first: `e2ectl tir vm stop <vm-id> --wait`.
 
 ## Rename And Delete
 
@@ -154,10 +152,9 @@ own id, because it outlives its VM.
 - `TIR_VM_SNAPSHOT_NOT_READY`: the snapshot is not ready yet. Wait, or choose a ready one.
 - `TIR_VM_SNAPSHOT_VM_GONE`: the snapshot's VM was deleted. Launch a VM from it or delete it.
 - `TIR_VM_SNAPSHOT_RESTORE_IN_PROGRESS`: a restore is already running on the VM.
-- `TIR_VM_SNAPSHOT_VM_NOT_STOPPED`: the restore runs from the object-storage copy; stop the VM
-  first.
-- `TIR_VM_SNAPSHOT_BUSY`: a copy of the snapshot is still being written to object storage. Wait,
-  then try again.
+- `TIR_VM_SNAPSHOT_VM_NOT_STOPPED`: this restore needs the VM stopped; stop it with
+  `e2ectl tir vm stop <vm-id> --wait` first.
+- `TIR_VM_SNAPSHOT_BUSY`: the snapshot is still being saved. Wait, then try again.
 - `TIR_VM_SNAPSHOT_RESTORE_FAILED`: the restore failed. The VM may be offline; check it with
   `e2ectl tir vm get <vm-id>`.
 - `TIR_VM_SNAPSHOT_FAILED`: the snapshot failed. Delete it and take it again.

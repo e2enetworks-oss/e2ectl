@@ -44,7 +44,7 @@ const RESTORED = {
 };
 
 const QUESTION =
-  "Restoring snapshot pre-upgrade (9001) overwrites VM web-1 (4102)'s disk. Changes since the snapshot was taken are permanently lost, and the VM stays offline until the restore finishes. If the restore falls back to the snapshot's object-storage copy, the VM must stay stopped and it stays stopped afterwards.";
+  "Restoring snapshot pre-upgrade (9001) overwrites VM web-1 (4102)'s disk. Changes since the snapshot was taken are permanently lost, and the VM stays offline until the restore finishes.";
 
 describe('tir vm snapshot restore', () => {
   it('asks, starts the restore and reads nothing without --wait', async () => {
@@ -87,7 +87,7 @@ describe('tir vm snapshot restore', () => {
     });
   });
 
-  it('takes the run id from `id` on the object-storage path', async () => {
+  it('takes the run id from `id` when the reply has no restore_id', async () => {
     const harness = await createHarness({
       client: { restoreSnapshot: () => Promise.resolve({ id: 7002 }) }
     });
@@ -268,7 +268,6 @@ describe('tir vm snapshot restore', () => {
         snapshot_id: 9001,
         started_at: '2026-12-08T10:00:00Z',
         status: 'restored',
-        tier: 'local',
         vm_id: 4102
       },
       restore_id: 7001,
