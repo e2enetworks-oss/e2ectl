@@ -12,7 +12,6 @@ export type {
   SupportTicketContactPersonType,
   SupportTicketCreateRequest,
   SupportTicketCreateResult,
-  SupportTicketDepartment,
   SupportTicketDetail,
   SupportTicketFilterCategory,
   SupportTicketGetQuery,

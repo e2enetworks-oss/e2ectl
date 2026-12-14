@@ -13,6 +13,12 @@ export const VALID_TICKET_CATEGORIES: readonly SupportTicketCategory[] = [
   'Sales'
 ];
 
+// The department a new ticket goes to, as the console derives it from the
+// category.
+export const CATEGORY_DEPARTMENTS: Readonly<
+  Record<SupportTicketCategory, number>
+> = { Billing: 2, Cloud: 1, Network: 1, Sales: 6 };
+
 export const VALID_FILTER_CATEGORIES: readonly SupportTicketFilterCategory[] = [
   'Abuse',
   'Billing',

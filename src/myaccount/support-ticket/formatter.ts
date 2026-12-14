@@ -6,8 +6,6 @@ import type {
   SupportTicketCloseCommandResult,
   SupportTicketCommandResult,
   SupportTicketCreateCommandResult,
-  SupportTicketDepartmentItem,
-  SupportTicketDepartmentsCommandResult,
   SupportTicketDetailItem,
   SupportTicketGetCommandResult,
   SupportTicketItem,
@@ -35,8 +33,6 @@ function renderSupportTicketHuman(result: SupportTicketCommandResult): string {
       return renderCreateHuman(result);
     case 'get':
       return renderGetHuman(result);
-    case 'department-list':
-      return renderDepartmentsHuman(result);
     case 'list':
       return renderListHuman(result);
     case 'reply-create':
@@ -85,21 +81,6 @@ function renderGetHuman(result: SupportTicketGetCommandResult): string {
     formatHint(
       `read the conversation with ${formatMyAccountCommand('support-ticket reply list ' + id)}, ` +
         `or respond with ${formatMyAccountCommand('support-ticket reply create ' + id)}.`
-    )
-  );
-}
-
-function renderDepartmentsHuman(
-  result: SupportTicketDepartmentsCommandResult
-): string {
-  if (result.departments.length === 0) {
-    return 'No support ticket departments found.\n';
-  }
-
-  return (
-    `${formatSupportTicketDepartmentsTable(result.departments)}\n` +
-    formatHint(
-      `pass an id from the ID column as ${formatMyAccountCommand('support-ticket create --department-id <department-id>')} to route a new ticket.`
     )
   );
 }
@@ -199,17 +180,6 @@ function normalizeSupportTicketJson(
         action: 'create',
         detail_loaded: result.detail_loaded,
         ticket: normalizeSupportTicketDetailJson(result.ticket)
-      };
-    case 'department-list':
-      return {
-        action: 'department-list',
-        items: result.departments.map((department) => ({
-          description: department.description,
-          id: department.id,
-          is_default: department.is_default,
-          is_enabled: department.is_enabled,
-          name: department.name
-        }))
       };
     case 'get':
       return {
@@ -364,25 +334,6 @@ function formatSupportTicketTimelineTable(
       event.description ?? '--'
     ]);
   });
-
-  return table.toString();
-}
-
-function formatSupportTicketDepartmentsTable(
-  departments: SupportTicketDepartmentItem[]
-): string {
-  const table = buildTable({ head: ['ID', 'Name', 'Description', 'Default'] });
-
-  [...departments]
-    .sort((left, right) => left.id - right.id)
-    .forEach((department) => {
-      table.push([
-        String(department.id),
-        department.name ?? '--',
-        department.description ?? '--',
-        department.is_default ? 'yes' : 'no'
-      ]);
-    });
 
   return table.toString();
 }

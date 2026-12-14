@@ -7,8 +7,6 @@ import {
 } from './normalizers.js';
 import type {
   SupportTicketCreateResult,
-  SupportTicketDepartment,
-  SupportTicketDepartmentItem,
   SupportTicketDetail,
   SupportTicketDetailItem,
   SupportTicketItem,
@@ -106,18 +104,6 @@ export function buildDetailFromCreateResult(
     customer_type: null,
     ticket_id: trimmedStringOrNull(result.ticket_id),
     ticket_number: trimmedStringOrNull(result.ticket_number)
-  };
-}
-
-export function normalizeSupportTicketDepartment(
-  department: SupportTicketDepartment
-): SupportTicketDepartmentItem {
-  return {
-    description: trimmedStringOrNull(department.description),
-    id: department.id,
-    is_default: department.is_default === true,
-    is_enabled: department.is_enabled === true,
-    name: trimmedStringOrNull(department.name)
   };
 }
 

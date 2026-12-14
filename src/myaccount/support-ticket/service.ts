@@ -6,6 +6,7 @@ import {
   CATEGORIES_REQUIRING_COMPONENT,
   CATEGORIES_REQUIRING_PRIORITY,
   COMMENT_MAX_LENGTH,
+  CATEGORY_DEPARTMENTS,
   DEFAULT_CHANNEL,
   DESCRIPTION_MAX_LENGTH,
   SUBJECT_MAX_LENGTH,
@@ -18,7 +19,6 @@ import {
   buildListResult,
   extractThreadText,
   isSummaryTruncated,
-  normalizeSupportTicketDepartment,
   normalizeSupportTicketDetail,
   normalizeSupportTicketThread,
   normalizeSupportTicketTimelineEvent
@@ -49,7 +49,6 @@ import type {
   SupportTicketCreateOptions,
   SupportTicketCreateRequest,
   SupportTicketCreateResult,
-  SupportTicketDepartmentsCommandResult,
   SupportTicketGetCommandResult,
   SupportTicketGetOptions,
   SupportTicketGetQuery,
@@ -88,20 +87,6 @@ export class SupportTicketService {
     );
 
     return loadCreatedTicket(client, created, input);
-  }
-
-  async listDepartments(
-    options: SupportTicketContextOptions
-  ): Promise<SupportTicketDepartmentsCommandResult> {
-    const client = await this.createClient(options);
-    const departments = await client.listDepartments();
-
-    return {
-      action: 'department-list',
-      departments: departments.map((department) =>
-        normalizeSupportTicketDepartment(department)
-      )
-    };
   }
 
   async getTicket(
@@ -377,15 +362,13 @@ function parseCreateTicketInput(
     '--description',
     DESCRIPTION_MAX_LENGTH
   );
-  const department = assertPositiveInteger(
-    options.departmentId,
-    '--department-id'
-  );
   const ticketCategory = assertEnum(
     options.category,
     VALID_TICKET_CATEGORIES,
     '--category'
   );
+  // The console sets the department from the category; it has no picker.
+  const department = CATEGORY_DEPARTMENTS[ticketCategory];
   const priority =
     options.priority === undefined
       ? undefined

@@ -21,7 +21,6 @@ export interface SupportTicketCreateOptions extends SupportTicketContextOptions 
   component?: string;
   contactEmail?: string;
   contactType?: string;
-  departmentId: string;
   description: string;
   priority?: string;
   resource?: string[];

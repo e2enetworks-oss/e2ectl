@@ -3,7 +3,6 @@ import {
   buildListResult,
   extractThreadText,
   isSummaryTruncated,
-  normalizeSupportTicketDepartment,
   normalizeSupportTicketDetail,
   normalizeSupportTicketItem,
   normalizeSupportTicketThread,
@@ -142,25 +141,6 @@ describe('buildDetailFromCreateResult', () => {
       subject: null,
       ticket_id: 'ZD-123',
       ticket_number: 'T-100042'
-    });
-  });
-});
-
-describe('normalizeSupportTicketDepartment', () => {
-  it('coerces optional fields and defaults booleans', () => {
-    expect(
-      normalizeSupportTicketDepartment({
-        description: '  Infra  ',
-        id: 101,
-        is_default: true,
-        name: 'Cloud Support'
-      })
-    ).toEqual({
-      description: 'Infra',
-      id: 101,
-      is_default: true,
-      is_enabled: false,
-      name: 'Cloud Support'
     });
   });
 });

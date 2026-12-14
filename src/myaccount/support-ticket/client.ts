@@ -4,7 +4,6 @@ import type {
   SupportTicketCloseRequest,
   SupportTicketCreateRequest,
   SupportTicketCreateResult,
-  SupportTicketDepartment,
   SupportTicketDetail,
   SupportTicketGetQuery,
   SupportTicketReopenRequest,
@@ -26,7 +25,6 @@ const TICKET_REOPEN_PATH = '/ticket_management/ticket-comment-reopen/';
 const TICKET_CONVERSATION_PATH = '/ticket_management/ticket-conservation/';
 const TICKET_THREAD_PATH = '/ticket_management/ticket-thread-conservation/';
 const TICKET_TIMELINE_PATH = '/ticket_management/ticket-timeline/';
-const DEPARTMENTS_PATH = '/ticket_management/departments/';
 
 export interface SupportTicketListPage {
   account_manager: string | null;
@@ -83,7 +81,6 @@ export interface SupportTicketClient {
   createTicket(
     body: SupportTicketCreateRequest
   ): Promise<SupportTicketCreateResult>;
-  listDepartments(): Promise<SupportTicketDepartment[]>;
   getThread(
     ticketId: number,
     threadId: string
@@ -124,18 +121,6 @@ export class SupportTicketApiClient implements SupportTicketClient {
     });
 
     return response.data;
-  }
-
-  async listDepartments(): Promise<SupportTicketDepartment[]> {
-    const response = await this.transport.get<
-      ApiEnvelope<SupportTicketDepartment[]>
-    >(DEPARTMENTS_PATH, {
-      // The departments catalogue is account-global; it is not scoped to a
-      // project, so do not require/append project context for this call.
-      includeProjectContext: false
-    });
-
-    return Array.isArray(response.data) ? response.data : [];
   }
 
   async getTicket(

@@ -172,41 +172,6 @@ describe('support-ticket formatter', () => {
     expect(output).toContain('support-ticket get 42');
   });
 
-  it('renders a departments table and deterministic JSON', () => {
-    const result = {
-      action: 'department-list' as const,
-      departments: [
-        {
-          description: 'Infra issues',
-          id: 101,
-          is_default: true,
-          is_enabled: true,
-          name: 'Cloud Support'
-        }
-      ]
-    };
-
-    const human = renderSupportTicketResult(result, false);
-    expect(human).toContain('Cloud Support');
-    expect(human).toContain('101');
-
-    const json = JSON.parse(renderSupportTicketResult(result, true)) as {
-      action: string;
-      items: Array<{ id: number; name: string }>;
-    };
-    expect(json.action).toBe('department-list');
-    expect(json.items[0]?.id).toBe(101);
-  });
-
-  it('renders an empty departments message', () => {
-    expect(
-      renderSupportTicketResult(
-        { action: 'department-list', departments: [] },
-        false
-      )
-    ).toBe('No support ticket departments found.\n');
-  });
-
   it('marks truncated reply summaries in the human table', () => {
     const output = renderSupportTicketResult(
       sampleReplies({

@@ -64,14 +64,6 @@ export interface SupportTicketThreadItem {
   visibility: string | null;
 }
 
-export interface SupportTicketDepartmentItem {
-  description: string | null;
-  id: number;
-  is_default: boolean;
-  is_enabled: boolean;
-  name: string | null;
-}
-
 export interface SupportTicketListCommandResult {
   account_manager: string | null;
   action: 'list';
@@ -91,11 +83,6 @@ export interface SupportTicketGetCommandResult {
   account_manager: string | null;
   action: 'get';
   ticket: SupportTicketDetailItem;
-}
-
-export interface SupportTicketDepartmentsCommandResult {
-  action: 'department-list';
-  departments: SupportTicketDepartmentItem[];
 }
 
 export interface SupportTicketCreateCommandResult {
@@ -154,7 +141,6 @@ export interface SupportTicketRepliesCommandResult {
 export type SupportTicketCommandResult =
   | SupportTicketCloseCommandResult
   | SupportTicketCreateCommandResult
-  | SupportTicketDepartmentsCommandResult
   | SupportTicketGetCommandResult
   | SupportTicketListCommandResult
   | SupportTicketRepliesCommandResult

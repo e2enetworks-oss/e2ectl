@@ -1,7 +1,6 @@
 import { readFile } from 'node:fs/promises';
 
 import { Command } from 'commander';
-import { formatMyAccountCommand } from '../api.js';
 
 import { addContextOptions } from '../../app/context-options.js';
 import type { CliRuntime } from '../../app/index.js';
@@ -145,34 +144,6 @@ export function buildSupportTicketCommand(runtime: CliRuntime): Command {
     }
   );
 
-  const departmentCommand = command
-    .command('department')
-    .description('Discover support ticket departments.');
-  departmentCommand.helpCommand(
-    'help [command]',
-    'Show help for a support-ticket department command'
-  );
-  departmentCommand.action(() => {
-    departmentCommand.outputHelp();
-  });
-
-  addContextOptions(
-    departmentCommand
-      .command('list')
-      .description(
-        'List the support ticket departments and their ids (use the id with create --department-id).'
-      )
-  ).action(
-    async (options: SupportTicketListOptions, commandInstance: Command) => {
-      const result = await service.listDepartments(options);
-      writeSupportTicketResult(
-        runtime,
-        result,
-        commandInstance.optsWithGlobals<GlobalOptions>().json ?? false
-      );
-    }
-  );
-
   addContextOptions(
     command
       .command('timeline <ticketId>')
@@ -216,10 +187,6 @@ function buildSupportTicketCreateCommand(
   const command = new Command('create')
     .description('Open a new support ticket.')
     .requiredOption(
-      '--department-id <departmentId>',
-      `Numeric department id. Run ${formatMyAccountCommand('support-ticket department list')} to discover valid ids.`
-    )
-    .requiredOption(
       '--subject <subject>',
       'Ticket subject (<= 60 printable ASCII chars).'
     )
@@ -229,7 +196,7 @@ function buildSupportTicketCreateCommand(
     )
     .requiredOption(
       '--category <category>',
-      'One of: Cloud, Network, Billing, Sales.'
+      'One of: Cloud, Network, Billing, Sales. The category picks the team the ticket goes to.'
     )
     .option(
       '--component <component>',

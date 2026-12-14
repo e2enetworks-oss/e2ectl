@@ -37,7 +37,6 @@ function createSupportTicketStub(): {
   getThread: ReturnType<typeof vi.fn>;
   getTicket: ReturnType<typeof vi.fn>;
   getTimeline: ReturnType<typeof vi.fn>;
-  listDepartments: ReturnType<typeof vi.fn>;
   listReplies: ReturnType<typeof vi.fn>;
   listTickets: ReturnType<typeof vi.fn>;
   reopenTicket: ReturnType<typeof vi.fn>;
@@ -52,17 +51,6 @@ function createSupportTicketStub(): {
       account_manager: 'Asha Iyer',
       ticket: sampleTicket()
     })
-  );
-  const listDepartments = vi.fn(() =>
-    Promise.resolve([
-      {
-        description: 'Infra and platform issues',
-        id: 101,
-        is_default: true,
-        is_enabled: true,
-        name: 'Cloud Support'
-      }
-    ])
   );
   const listTickets = vi.fn(() =>
     Promise.resolve({
@@ -96,7 +84,6 @@ function createSupportTicketStub(): {
     getThread,
     getTicket,
     getTimeline,
-    listDepartments,
     listReplies,
     listTickets,
     reopenTicket,
@@ -107,7 +94,6 @@ function createSupportTicketStub(): {
       getThread,
       getTicket,
       getTimeline,
-      listDepartments,
       listReplies,
       listTickets,
       reopenTicket,
@@ -369,8 +355,6 @@ describe('support-ticket commands', () => {
   it('no longer offers --channel or --priority-ticket on create and reply', async () => {
     const createCase = [
       'create',
-      '--department-id',
-      '1',
       '--subject',
       'subj',
       '--description',
@@ -381,6 +365,8 @@ describe('support-ticket commands', () => {
       'Email'
     ];
     const priorityCase = [...createCase.slice(0, -2), '--priority-ticket'];
+    // The console derives the department from the category.
+    const departmentCase = [...createCase.slice(0, -2), '--department-id', '1'];
     const replyCase = [
       'reply',
       'create',
@@ -391,7 +377,7 @@ describe('support-ticket commands', () => {
       'Web'
     ];
 
-    for (const extra of [createCase, priorityCase, replyCase]) {
+    for (const extra of [createCase, priorityCase, departmentCase, replyCase]) {
       const { runtime } = createRuntimeFixture();
       await seedProfile(runtime);
       const program = createProgram(runtime);
@@ -455,41 +441,6 @@ describe('support-ticket commands', () => {
     ).rejects.toMatchObject({ code: 'INVALID_INPUT_COMBINATION' });
   });
 
-  it('lists ticket departments with their ids', async () => {
-    const { runtime, stdout, supportTicketStub } = createRuntimeFixture();
-    await seedProfile(runtime);
-    const program = createProgram(runtime);
-
-    await program.parseAsync([
-      'node',
-      CLI_COMMAND_NAME,
-      '--json',
-      'myaccount',
-      'support-ticket',
-      'department',
-      'list',
-      '--profile',
-      'prod'
-    ]);
-
-    expect(supportTicketStub.listDepartments).toHaveBeenCalledTimes(1);
-    const parsed = JSON.parse(stdout.buffer) as {
-      action: string;
-      items: Array<{ id: number; name: string }>;
-    };
-    expect(parsed.action).toBe('department-list');
-    expect(parsed).not.toHaveProperty('departments');
-    expect(parsed.items).toEqual([
-      {
-        description: 'Infra and platform issues',
-        id: 101,
-        is_default: true,
-        is_enabled: true,
-        name: 'Cloud Support'
-      }
-    ]);
-  });
-
   it('creates a ticket from required + optional flags and posts a normalized payload', async () => {
     const { runtime, stdout, supportTicketStub } = createRuntimeFixture();
     await seedProfile(runtime);
@@ -504,8 +455,6 @@ describe('support-ticket commands', () => {
       'create',
       '--profile',
       'prod',
-      '--department-id',
-      '101',
       '--subject',
       'Cannot reach my VM',
       '--description',
@@ -530,7 +479,7 @@ describe('support-ticket commands', () => {
       component: 'Auto Scaling',
       contact_person_email: '',
       contact_person_type: '',
-      department: 101,
+      department: 1,
       description: 'VM is unreachable.',
       file_name: [],
       imagedata: [],

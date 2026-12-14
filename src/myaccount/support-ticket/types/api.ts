@@ -69,14 +69,6 @@ export interface SupportTicketCreateResult {
   ticket_number?: string | null;
 }
 
-export interface SupportTicketDepartment {
-  description?: string | null;
-  id: number;
-  is_default?: boolean;
-  is_enabled?: boolean;
-  name?: string | null;
-}
-
 export interface SupportTicketCreateRequest {
   cc_email_list: string[];
   channel?: string;
