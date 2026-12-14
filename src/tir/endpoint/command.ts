@@ -99,6 +99,8 @@ export function buildTirEndpointCommand(runtime: CliRuntime): Command {
       runtime.createTirModelClient(credentials),
     createTirPlanClient: (credentials) =>
       runtime.createTirPlanClient(credentials),
+    createTirPrivateClusterClient: (credentials) =>
+      runtime.createTirPrivateClusterClient(credentials),
     createTirReservedIpClient: (credentials) =>
       runtime.createTirReservedIpClient(credentials),
     get isInteractive() {

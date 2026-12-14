@@ -42,6 +42,15 @@ const DEFAULT_STABILITY_PERIOD = 60;
 const DEFAULT_INITIAL_COOLDOWN = 300;
 const DISK_PATH = '/mnt/models';
 
+// The runtime factories prepareCreate needs. It is a slice of CliRuntime so the
+// service cannot pass a runtime that is missing one of the client factories.
+export type TirEndpointCreateRuntime = Pick<
+  CliRuntime,
+  | 'createTirEndpointClient'
+  | 'createTirPlanClient'
+  | 'createTirPrivateClusterClient'
+>;
+
 export interface PreparedCreate {
   billing: TirEndpointBilling | undefined;
   body: Record<string, unknown>;
@@ -52,7 +61,7 @@ export interface PreparedCreate {
 }
 
 export async function prepareCreate(
-  runtime: CliRuntime,
+  runtime: TirEndpointCreateRuntime,
   credentials: ResolvedTirCredentials,
   options: TirEndpointCreateOptions
 ): Promise<PreparedCreate> {
@@ -176,7 +185,7 @@ function readCluster(
 }
 
 async function findPlan(
-  runtime: CliRuntime,
+  runtime: TirEndpointCreateRuntime,
   credentials: ResolvedTirCredentials,
   frameworkName: string,
   planIdText: string | undefined

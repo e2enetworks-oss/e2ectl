@@ -3,7 +3,6 @@ import {
   type CredentialResolutionStore,
   type ResolvedTirCredentials
 } from '../../config/index.js';
-import type { CliRuntime } from '../../app/runtime.js';
 import { confirmUnlessForced } from '../../core/confirm.js';
 import { AppError, CliError, EXIT_CODES } from '../../core/errors.js';
 import {
@@ -30,12 +29,14 @@ import {
   type TirVpcIpApiItem
 } from '../reserved-ip/index.js';
 import { listTirPlans, type TirPlanClient } from '../plan/index.js';
+import type { TirPrivateClusterClient } from '../private-cluster/index.js';
 import {
   normalizeEndpointName,
   parseEnvFlags,
   parseEnvLines,
   prepareCreate,
-  readDefaultedInteger
+  readDefaultedInteger,
+  type TirEndpointCreateRuntime
 } from './create.js';
 import {
   buildContainerConfigBody,
@@ -140,6 +141,9 @@ export interface TirEndpointServiceDependencies {
     credentials: ResolvedTirCredentials
   ): TirModelClient | undefined;
   createTirPlanClient(credentials: ResolvedTirCredentials): TirPlanClient;
+  createTirPrivateClusterClient(
+    credentials: ResolvedTirCredentials
+  ): TirPrivateClusterClient;
   createTirReservedIpClient(
     credentials: ResolvedTirCredentials
   ): TirReservedIpClient;
@@ -1463,11 +1467,10 @@ export class TirEndpointService {
 
   // Exported for tir load-balancer: resolves an endpoint to the target it
   // sends. Refuses unless the endpoint is ready.
-  private runtime(): CliRuntime {
-    // prepareCreate only needs the client factories. The command builds the
-    // dependency object from the runtime; this keeps the public signature
-    // small for tests.
-    return this.dependencies as unknown as CliRuntime;
+  private runtime(): TirEndpointCreateRuntime {
+    // prepareCreate only needs the client factories; the dependency interface
+    // carries them, so the command wiring is checked by the type, not a cast.
+    return this.dependencies;
   }
 
   private async plainClient(

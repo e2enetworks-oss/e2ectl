@@ -424,6 +424,72 @@ describe('tir inference against a fake TIR API', () => {
     expect(created?.url).toContain('/endpoint/is-5512');
   });
 
+  // The private-cluster path needs the private-cluster client as well as the
+  // endpoint and plan clients; run it through the built command wiring so a
+  // missing factory in TirEndpointServiceDependencies fails here.
+  it('creates an endpoint on a private cluster slice', async () => {
+    let posted: Record<string, unknown> | undefined;
+    const result = await runAgainst(
+      {
+        ...CREATE_READS,
+        'GET /gpu/node-allocations/': () =>
+          ok([
+            {
+              free_nodes_count: 1,
+              id: 77,
+              nodes_count: 2,
+              parent_private_cluster_id: 31,
+              private_cluster_name: 'gpu-pool',
+              sku_details: { specs: { gpu_card_type: 'H100' } }
+            }
+          ]),
+        'GET /gpu/gpu_service/sku/': () =>
+          ok({
+            private_cloud_details: {
+              max_available_cpu: 52,
+              max_available_gpu: 2,
+              max_available_memory: 500
+            }
+          }),
+        'POST /gpu/serving/inference/': createEndpointRoute((body) => {
+          posted = body;
+        })
+      },
+      [
+        '--json',
+        'tir',
+        'endpoint',
+        'create',
+        '--name',
+        'qwen-private',
+        '--framework',
+        'vllm',
+        '--framework-version-id',
+        '88',
+        '--hugging-face-id',
+        'Qwen/Qwen3-8B',
+        '--hf-integration-id',
+        '5',
+        '--private-cluster-id',
+        '31',
+        '--cpu',
+        '26',
+        '--memory',
+        '250',
+        '--gpu',
+        '1'
+      ]
+    );
+    expect(result.stderr).not.toContain('is not a function');
+    expect(result.exitCode).toBe(0);
+    expect(posted).toMatchObject({
+      cluster_type: 'private-cluster',
+      custom_sku: { cpu: 26, gpu: 1, memory: 250, type: 'custom' },
+      private_cloud_id: 77
+    });
+    expect(posted).not.toHaveProperty('sku_item_price_id');
+  });
+
   it('sends a custom command and args the API can parse', async () => {
     let posted: Record<string, unknown> | undefined;
     const result = await runAgainst(
