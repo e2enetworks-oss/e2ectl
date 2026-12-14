@@ -87,7 +87,7 @@ describe('tir model object delete', () => {
         'e2ectl tir model object list 77'
       ) as string
     });
-    expect(mocks.listObjects).toHaveBeenCalledWith(77, '');
+    expect(mocks.listObjects).toHaveBeenCalledWith(77, 'hello.txt');
     expect(mocks.deleteObject).not.toHaveBeenCalled();
   });
 

@@ -227,7 +227,7 @@ describe('tir model commands', () => {
       client
     );
     expect(called).toEqual({ id: 77, name: 'weights/a.bin' });
-    expect(folders).toEqual(['weights/', 'weights/']);
+    expect(folders).toEqual(['weights/a.bin', 'weights/a.bin']);
     expect(JSON.parse(output) as Record<string, unknown>).toMatchObject({
       action: 'object-delete',
       cancelled: false,

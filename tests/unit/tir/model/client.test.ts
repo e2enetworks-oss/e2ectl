@@ -110,4 +110,17 @@ describe('model client extras', () => {
     expect(await objectClient.listObjects(1, undefined)).toHaveLength(100);
     expect(objectGet).toHaveBeenCalledTimes(1);
   });
+
+  it('fails instead of silently truncating a repository past the page cap', async () => {
+    const hundred = Array.from({ length: 100 }, (_, index) => ({
+      name: `o${index}`
+    }));
+    // No total_count, and every page full: the count never proves the end.
+    const objectGet = vi.fn(() => Promise.resolve(ok(hundred)));
+    const objectClient = new TirModelApiClient(transport({ get: objectGet }));
+    await expect(objectClient.listObjects(1, undefined)).rejects.toMatchObject({
+      code: 'TIR_MODEL_LIST_TOO_LARGE'
+    });
+    expect(objectGet).toHaveBeenCalledTimes(1000);
+  });
 });

@@ -14,7 +14,6 @@ import { formatTirCommand, tirApiText, toTirStatus } from '../api.js';
 import {
   downloadFromUrl,
   expectObjectGone,
-  objectFolder,
   objectNotFound,
   readUploadFile,
   resolveDownloadPath,
@@ -325,8 +324,10 @@ export class TirModelService {
     id: number,
     objectName: string
   ): Promise<boolean> {
+    // The exact key as the prefix keeps the read to that name even in a folder
+    // with more keys than one listing returns.
     const rows = await this.runRead(
-      () => client.listObjects(id, objectFolder(objectName)),
+      () => client.listObjects(id, objectName),
       { id }
     );
     return rows.some((row) => row.name === objectName);
