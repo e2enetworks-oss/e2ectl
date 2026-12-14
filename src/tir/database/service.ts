@@ -2147,15 +2147,22 @@ function readTestPollIntervalMs(): number | undefined {
 }
 
 function notRunningError(id: number, status: string): CliError {
-  return new CliError(`Database ${id} is ${status}, not running.`, {
-    code: 'TIR_NOT_RUNNING',
-    exitCode: EXIT_CODES.general,
-    // Only a stopped database can be started; any other state settles on its own.
-    suggestion:
-      status === 'stopped'
-        ? `Start it with \`${formatTirCommand(`database start ${id} --wait`)}\`.`
-        : `Wait until \`${formatTirCommand(`database get ${id}`)}\` shows running, then retry.`
-  });
+  // A race after the pre-read answers 412 without naming the state; the
+  // call sites that read a state pass it through.
+  const known = status !== 'not running';
+  return new CliError(
+    known
+      ? `Database ${id} must be running for this; it is ${status}.`
+      : `Database ${id} must be running for this.`,
+    {
+      code: 'TIR_NOT_RUNNING',
+      exitCode: EXIT_CODES.general,
+      suggestion:
+        status === 'stopped'
+          ? `Start it with \`${formatTirCommand(`database start ${id} --wait`)}\`.`
+          : `Check it with \`${formatTirCommand(`database get ${id}`)}\`; if it is stopped, start it with \`${formatTirCommand(`database start ${id} --wait`)}\`.`
+    }
+  );
 }
 
 function wrongStateError(id: number, action: string, status: string): CliError {

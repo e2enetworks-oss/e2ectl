@@ -1,5 +1,5 @@
 /* eslint-disable @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-member-access, @typescript-eslint/require-await, @typescript-eslint/unbound-method */
-import { AppError } from '../../../../src/core/errors.js';
+import { AppError, CliError } from '../../../../src/core/errors.js';
 import {
   explainAlertError,
   explainCreateError,
@@ -290,6 +290,16 @@ describe('tir database error explanations', () => {
         codeOf(explainDatabaseError(failed(message, status), 9101, 'read'))
       ).toBe(code);
     }
+    // The 412 names no state, so the message must not say "not running" twice,
+    // and the next step must both read the state and offer the start.
+    const notRunning = explainDatabaseError(
+      failed('Database NOT in RUNNING state. Please try again later.', 412),
+      9101,
+      'read'
+    ) as CliError;
+    expect(notRunning.message).toBe('Database 9101 must be running for this.');
+    expect(notRunning.suggestion).toContain('database get 9101');
+    expect(notRunning.suggestion).toContain('database start 9101 --wait');
     const other = failed('other', 500);
     expect(explainDatabaseError(other, 9101, 'read')).toBe(other);
     expect(explainDatabaseError('plain', 9101, 'read')).toBe('plain');
