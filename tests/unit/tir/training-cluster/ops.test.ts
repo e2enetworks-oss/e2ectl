@@ -63,7 +63,7 @@ function sentConfig(mocks: ClientMocks): Record<string, unknown> {
 }
 
 describe('tir training-cluster create with a Slurm file', () => {
-  it.each(['gpu', ' all '])(
+  it.each(['gpu', ' debug '])(
     'refuses default_partition %j before the charge or the call',
     async (defaultPartition) => {
       const mocks = mocksFor();
@@ -100,34 +100,37 @@ describe('tir training-cluster create with a Slurm file', () => {
     }
   );
 
-  it('accepts the built-in "all" default partition, as the API does', async () => {
-    const mocks = mocksFor();
-    const file = await configFile({ default_partition: 'all' });
-    await runCli(
-      [
-        '--json',
-        ...TC,
-        'create',
-        '--name',
-        'llm-train-b',
-        '--plan-id',
-        '9001',
-        '--nodes',
-        '2',
-        '--image-version-id',
-        '12',
-        '--ssh-key-id',
-        '301',
-        '--sfs-id',
-        '77:/shared',
-        '--slurm-config-file',
-        file,
-        '--force'
-      ],
-      mocks
-    );
-    expect(mocks.createCluster).toHaveBeenCalledTimes(1);
-  });
+  it.each(['all', ' ALL '])(
+    'accepts the built-in default partition %j, as the API does',
+    async (defaultPartition) => {
+      const mocks = mocksFor();
+      const file = await configFile({ default_partition: defaultPartition });
+      await runCli(
+        [
+          '--json',
+          ...TC,
+          'create',
+          '--name',
+          'llm-train-b',
+          '--plan-id',
+          '9001',
+          '--nodes',
+          '2',
+          '--image-version-id',
+          '12',
+          '--ssh-key-id',
+          '301',
+          '--sfs-id',
+          '77:/shared',
+          '--slurm-config-file',
+          file,
+          '--force'
+        ],
+        mocks
+      );
+      expect(mocks.createCluster).toHaveBeenCalledTimes(1);
+    }
+  );
 });
 
 describe('tir training-cluster slurm-config', () => {
