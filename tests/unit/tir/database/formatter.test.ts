@@ -295,6 +295,7 @@ const RESULTS: TirDatabaseCommandResult[] = [
     action: 'snapshot-schedule-update',
     changed: true,
     database_id: 9101,
+    enabled: false,
     item: null
   },
   {

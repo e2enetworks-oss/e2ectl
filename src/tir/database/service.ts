@@ -1465,6 +1465,7 @@ export class TirDatabaseService {
         action: 'snapshot-schedule-update',
         changed: true,
         database_id: id,
+        enabled: false,
         item: null
       };
     }

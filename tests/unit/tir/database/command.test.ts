@@ -1094,6 +1094,20 @@ describe('tir database snapshot schedule', () => {
     ]);
     expect(stdout).toContain('Automatic snapshots are off');
     expect(client.deleteSchedule).toHaveBeenCalledWith(9101);
+
+    const json = await fixture({ client }).run([
+      '--json',
+      'snapshot',
+      'schedule',
+      'update',
+      '9101',
+      '--disable'
+    ]);
+    expect(JSON.parse(json.stdout)).toMatchObject({
+      action: 'snapshot-schedule-update',
+      database_id: 9101,
+      enabled: false
+    });
   });
 
   it('updates the cron and retention', async () => {
@@ -1171,11 +1185,14 @@ describe('tir database users, nodes and metrics', () => {
       }).run(['allowlist', 'update', '9101', '--cidr', '198.51.100.0/24']);
     const creating = await at('Creating').catch((error: unknown) => error);
     expect(creating).toMatchObject({ code: 'TIR_NOT_RUNNING' });
-    expect((creating as { suggestion: string }).suggestion).toContain(
-      'shows running'
+    expect((creating as { message: string }).message).toBe(
+      'Database 9101 must be running for this; it is creating.'
     );
-    expect((creating as { suggestion: string }).suggestion).not.toContain(
-      'database start'
+    expect((creating as { suggestion: string }).suggestion).toContain(
+      'database get 9101'
+    );
+    expect((creating as { suggestion: string }).suggestion).toContain(
+      'database start 9101 --wait'
     );
     await expect(at('Stopped')).rejects.toMatchObject({
       suggestion: expect.stringContaining('database start 9101') as string

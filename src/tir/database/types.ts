@@ -734,6 +734,8 @@ export interface TirDatabaseScheduleUpdateCommandResult {
   cancelled?: boolean;
   changed: boolean;
   database_id: number;
+  // false after --disable, the machine-readable signal that it is off now.
+  enabled?: boolean;
   // null after --disable: there is no schedule any more.
   item: TirDatabaseSchedule | null;
 }
