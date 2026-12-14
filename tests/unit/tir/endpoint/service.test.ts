@@ -9,6 +9,7 @@ import type {
   TirEndpointApiItem,
   TirEndpointClient
 } from '../../../../src/tir/endpoint/index.js';
+import type { TirPrivateClusterClient } from '../../../../src/tir/private-cluster/index.js';
 import {
   getEndpointRef,
   TirEndpointService
@@ -158,6 +159,8 @@ async function makeService(
         listDatasets: () => Promise.resolve([])
       }) as unknown as TirDatasetClient,
     createTirEndpointClient: () => fake,
+    createTirPrivateClusterClient: () =>
+      ({}) as unknown as TirPrivateClusterClient,
     createTirPlanClient: () => ({
       listPlans: () =>
         Promise.resolve({
@@ -529,6 +532,8 @@ describe('endpoint service flows', () => {
               vpc_ips: [{ id: 4, ip_address: '10.20.0.15' }]
             })
         }),
+      createTirPrivateClusterClient: () =>
+        ({}) as unknown as TirPrivateClusterClient,
       createTirPlanClient: () => ({ listPlans: () => Promise.resolve({}) }),
       createTirReservedIpClient: () =>
         ({

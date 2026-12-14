@@ -128,7 +128,9 @@ describe('tir vm startup-script', () => {
       ])
     );
     expect(error).toMatchObject({ code: 'USAGE' });
-    expect(error.message).toContain('not in this project');
+    expect((error as { message: string }).message).toContain(
+      'not in this project'
+    );
   });
 
   it('reports only the ids that landed', async () => {
@@ -173,7 +175,7 @@ describe('tir vm startup-script', () => {
       ])
     );
     expect(error).toMatchObject({ code: 'USAGE' });
-    expect(error.message).toContain('not attached');
+    expect((error as { message: string }).message).toContain('not attached');
   });
 
   it('reports a refused change with no ids done', async () => {

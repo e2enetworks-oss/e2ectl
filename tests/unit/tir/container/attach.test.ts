@@ -1061,7 +1061,9 @@ describe('tir container startup scripts and alerts', () => {
       ])
     );
     expect(error).toMatchObject({ code: 'USAGE' });
-    expect(error.message).toContain('not in this project');
+    expect((error as { message: string }).message).toContain(
+      'not in this project'
+    );
   });
 
   it('needs a running container for an alert', async () => {
