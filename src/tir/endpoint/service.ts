@@ -357,10 +357,7 @@ export class TirEndpointService {
       }
       // The backend reads the endpoint's committed term without checking
       // that one exists.
-      if (
-        read.raw.committed_info === undefined ||
-        read.raw.committed_info === null
-      ) {
+      if (!isCommitted(read.raw)) {
         throw usage(
           '--post-commit-behavior is only for a committed endpoint.',
           'Use `e2ectl tir endpoint upgrade --billing-type committed` to start a committed term.'
@@ -467,10 +464,7 @@ export class TirEndpointService {
   ): Promise<TirEndpointStateCommandResult> {
     const id = assertEndpointId(endpointId);
     const read = await this.preRead(id, options);
-    if (
-      read.raw.committed_info !== undefined &&
-      read.raw.committed_info !== null
-    ) {
+    if (isCommitted(read.raw)) {
       throw usage(
         'Committed endpoints keep their plan until the term ends.',
         'Use `e2ectl tir endpoint update --post-commit-behavior`, or delete it.'
@@ -569,8 +563,7 @@ export class TirEndpointService {
   ): Promise<TirEndpointDeleteCommandResult> {
     const id = assertEndpointId(endpointId);
     const read = await this.preRead(id, options);
-    const committed =
-      read.raw.committed_info !== undefined && read.raw.committed_info !== null;
+    const committed = isCommitted(read.raw);
     const vpcIps = (
       Array.isArray(read.raw.vpc_ips)
         ? (read.raw.vpc_ips as Record<string, unknown>[])
@@ -618,10 +611,7 @@ export class TirEndpointService {
     const id = assertEndpointId(endpointId);
     const read = await this.preRead(id, options);
     const status = normalizedStatus(read.raw);
-    if (
-      read.raw.committed_info !== undefined &&
-      read.raw.committed_info !== null
-    ) {
+    if (isCommitted(read.raw)) {
       throw new CliError('Committed model endpoints cannot be stopped.', {
         code: 'TIR_ENDPOINT_COMMITTED',
         exitCode: EXIT_CODES.general,
@@ -1919,9 +1909,16 @@ function toPlan(raw: TirEndpointApiItem): TirEndpointPlan {
   };
 }
 
+// Committed by the endpoint's current plan, as the API's is_committed() and
+// the console decide. committed_info is the latest term record of any plan,
+// so it stays after a term ends on hourly billing.
+function isCommitted(raw: TirEndpointApiItem): boolean {
+  return raw.sku_details?.plan?.sku_type === 'committed';
+}
+
 function toCommitted(raw: TirEndpointApiItem): TirEndpointCommitted | null {
   const info = raw.committed_info;
-  if (info === undefined || info === null) {
+  if (info === undefined || info === null || !isCommitted(raw)) {
     return null;
   }
   return {

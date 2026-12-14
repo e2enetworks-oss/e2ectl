@@ -293,7 +293,14 @@ describe('tir endpoint commands', () => {
   it('refuses to stop a committed endpoint', async () => {
     const client = baseClient({
       getEndpoint: () =>
-        Promise.resolve({ ...RAW, committed_info: { end_date: '2027-01-01' } })
+        Promise.resolve({
+          ...RAW,
+          committed_info: { end_date: '2027-01-01' },
+          sku_details: {
+            ...RAW.sku_details,
+            plan: { ...RAW.sku_details?.plan, sku_type: 'committed' }
+          }
+        })
     });
     await expect(
       run(['tir', 'endpoint', 'stop', '5512'], client)
@@ -374,7 +381,14 @@ describe('tir endpoint commands', () => {
         return Promise.resolve({});
       },
       getEndpoint: () =>
-        Promise.resolve({ ...RAW, committed_info: { end_date: '2027-01-01' } })
+        Promise.resolve({
+          ...RAW,
+          committed_info: { end_date: '2027-01-01' },
+          sku_details: {
+            ...RAW.sku_details,
+            plan: { ...RAW.sku_details?.plan, sku_type: 'committed' }
+          }
+        })
     });
     const output = await run(
       [

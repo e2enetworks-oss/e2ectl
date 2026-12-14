@@ -594,10 +594,41 @@ describe('endpoint service flows', () => {
     expect(body).toMatchObject({ sku_item_price_id: 9001 });
   });
 
+  it('stops an endpoint whose committed term ended on hourly billing', async () => {
+    // The term record stays after conversion; the plan is hourly now.
+    let action: unknown;
+    const converted = client({
+      endpointAction: (_id, body) => {
+        action = body;
+        return Promise.resolve({});
+      },
+      getEndpoint: () =>
+        Promise.resolve({
+          ...RAW,
+          committed_info: { end_date: '2026-11-01' },
+          sku_details: {
+            ...RAW.sku_details,
+            plan: { ...RAW.sku_details?.plan, sku_type: 'hourly' }
+          }
+        })
+    });
+    const service = await makeService(converted);
+    const result = await service.stop('5512', { waitTimeout: '1m' });
+    expect(result.changed).toBe(true);
+    expect(action).toBeDefined();
+  });
+
   it('refuses unsafe operations before any write', async () => {
     const committed = client({
       getEndpoint: () =>
-        Promise.resolve({ ...RAW, committed_info: { end_date: 'x' } })
+        Promise.resolve({
+          ...RAW,
+          committed_info: { end_date: 'x' },
+          sku_details: {
+            ...RAW.sku_details,
+            plan: { ...RAW.sku_details?.plan, sku_type: 'committed' }
+          }
+        })
     });
     const committedService = await makeService(committed);
     await expect(
