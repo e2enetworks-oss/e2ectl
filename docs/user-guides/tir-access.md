@@ -2,15 +2,15 @@
 
 ## What This Guide Covers
 
-The TIR resources you set up before you create an instance, VM or training cluster:
+The TIR resources you set up before you create a container, VM or training cluster:
 
 - `tir ssh-key`: your SSH public keys.
 - `tir security-group`: firewall rules for a project and location.
 - `tir reserved-ip`: public IPs that stay yours while you keep them.
-- `tir startup-script`: Bash scripts an instance or VM runs at every start.
+- `tir startup-script`: Bash scripts a container or VM runs at every start.
 
 You attach these to a resource from the resource's own commands, for example
-`e2ectl tir instance reserved-ip attach <instanceId> --reserved-ip-id <id>`.
+`e2ectl tir container reserved-ip attach <containerId> --reserved-ip-id <id>`.
 
 ## Before You Start
 
@@ -19,9 +19,11 @@ You attach these to a resource from the resource's own commands, for example
 - The other three work inside the TIR project and location you chose with `tir configure` (see the
   [TIR guide](./tir.md)). Each takes `--account-id`, `--project-id` and `--location` for one
   command.
-- Every delete asks first, and so does `reserved-ip create` (it charges a month at once). In a
-  script, or with `--json`, add `--force`; without it the command exits 2 with
-  `CONFIRMATION_REQUIRED` and changes nothing.
+- Every delete asks first, and so does `reserved-ip create` (it charges a month at once). Deleting
+  a security group or startup script asks you to type its name, and releasing a reserved IP asks
+  you to type the address, as the console does; any other answer cancels. In a script, or with
+  `--json`, add `--force`; without it the command exits 2 with `CONFIRMATION_REQUIRED` and
+  changes nothing.
 
 ## Add Your SSH Key
 
@@ -37,7 +39,7 @@ e2ectl tir ssh-key get <sshKeyId>
 - If the same key is already saved (the comment at the end does not count), `create` returns that
   key with `"created": false` and adds nothing. The saved name is kept; a different `--name` gives a
   warning (on stderr, and in `warnings` with `--json`).
-- `get` shows the instances, VMs and training clusters that use the key.
+- `get` shows the containers, VMs and training clusters that use the key.
 - `delete` refuses a key that something still uses. Remove it from those resources first.
 
 ## Choose A Security Group
@@ -113,17 +115,17 @@ e2ectl tir reserved-ip delete <reservedIpId>
   the first month at once and that charge is not refunded, so it asks first. Each location has a
   limit; `list` shows how many you have left.
 - `status` is `available` (free) or `unavailable` (attached), and `attached_to` says what holds
-  it: `compute` (an instance or VM), `training-cluster`, `kubernetes` or `endpoint`.
+  it: `compute` (a container or VM), `training-cluster`, `kubernetes` or `endpoint`.
 - There is no `get`. Pick one IP from the list with `jq`:
   `e2ectl --json tir reserved-ip list | jq '.items[] | select(.id == 77)'`.
 - `delete` refuses an attached IP and says which command detaches it.
 - `reserve` keeps the address a resource has now as a reserved IP. Pass exactly one of
-  `--instance-id <id>`, `--vm-id <id>` and `--training-cluster-id <id>`, so the IP survives a stop
+  `--container-id <id>`, `--vm-id <id>` and `--training-cluster-id <id>`, so the IP survives a stop
   or a delete. It counts toward your limit and is billed monthly, so it asks first; `--force` skips
   the question, and without `--force` a script gets exit 2 `CONFIRMATION_REQUIRED`. When you
   decline, it prints "Reservation cancelled." and `--json` returns `cancelled: true` with a null
   `item`. `--json` names the flag you used:
-  `{"action": "reserve", "cancelled": false, "instance_id": <id>, "item": {...}}` (or `vm_id`,
+  `{"action": "reserve", "cancelled": false, "container_id": <id>, "item": {...}}` (or `vm_id`,
   `training_cluster_id`).
 
 ## Run A Script At Every Start
@@ -140,8 +142,8 @@ e2ectl tir startup-script delete <startupScriptId>
 - Give the script with `--file` (or `--file -` for stdin) or `--script`, not both.
 - Names start with a letter, end with a letter or digit, and use letters, digits, `-` and `_`, up to
   50 characters. Names are unique in a project.
-- New text reaches every instance and VM that uses the script and runs at their next start.
-- `delete` is refused while an instance or VM uses the script.
+- New text reaches every container and VM that uses the script and runs at their next start.
+- `delete` is refused while a container or VM uses the script.
 - After `TIR_WRITE_UNCERTAIN`, run the same update again. To go back to the old text, the command
   sees no change; edit the script, for example add a blank line, so it is sent.
 
@@ -160,7 +162,7 @@ Every command follows the same shapes:
 `changed` is `false` when nothing differs; then nothing is written. `<noun>_id` is
 `ssh_key_id`, `security_group_id`, `reserved_ip_id` or `startup_script_id`.
 
-A security group's `attached` entries are `{"type","id","name"}`, where `type` is `instance`,
+A security group's `attached` entries are `{"type","id","name"}`, where `type` is `container`,
 `vm`, `job` (an older training job), `inference` or `training-cluster`.
 
 ## Errors And What To Do

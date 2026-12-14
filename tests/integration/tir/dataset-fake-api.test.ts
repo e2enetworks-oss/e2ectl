@@ -1,3 +1,7 @@
+import { mkdtemp, readFile, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
 import { TIR_BASE_URL_ENV_VAR } from '../../../src/app/runtime.js';
 import {
   startTestHttpServer,
@@ -31,10 +35,19 @@ function ok(data: unknown, code = 200): ReturnType<HttpRouteHandler> {
 }
 
 async function runAgainst(
-  handlers: Record<string, HttpRouteHandler>,
+  handlers:
+    | Record<string, HttpRouteHandler>
+    | ((baseUrl: string) => Record<string, HttpRouteHandler>),
   args: string[]
 ) {
-  const server = await startTestHttpServer(handlers);
+  // The same server stands in for TIR and for the presigned storage links;
+  // it reads the routes at request time, so they can name its address.
+  const routes: Record<string, HttpRouteHandler> = {};
+  const server = await startTestHttpServer(routes);
+  Object.assign(
+    routes,
+    typeof handlers === 'function' ? handlers(server.baseUrl) : handlers
+  );
   const tempHome = await createTempHome();
 
   try {
@@ -123,4 +136,94 @@ describe('tir dataset against a fake TIR API', () => {
       expect(result.stdout).not.toContain('acme@example.com');
     }
   });
+
+  it('uploads and downloads a file through presigned links it never prints', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'e2ectl-dataset-transfer-'));
+    const file = join(dir, 'train.csv');
+    await writeFile(file, 'a,b\n1,2\n');
+    let stored = '';
+    const handlers = (baseUrl: string) => ({
+      'GET /gpu/datasets/31/': () => ok({ ...DATASET, status: 'OK' }),
+      'GET /gpu/datasets/31/objects/urls/': () =>
+        ok(
+          `${baseUrl}/store/imagenet-sub/data/train.csv?X-Amz-Signature=LINK-SECRET`
+        ),
+      'GET /store/imagenet-sub/data/train.csv': () => ({
+        body: stored,
+        status: 200
+      }),
+      'PUT /store/imagenet-sub/data/train.csv': (request: { body: string }) => {
+        stored = request.body;
+        return { body: '', status: 200 };
+      }
+    });
+
+    const upload = await runAgainst(handlers, [
+      '--json',
+      'tir',
+      'dataset',
+      'object',
+      'upload',
+      '31',
+      '--file',
+      file,
+      '--folder',
+      'data'
+    ]);
+    expect(upload.exitCode).toBe(0);
+    expect(JSON.parse(upload.stdout)).toEqual({
+      action: 'object-upload',
+      dataset_id: 31,
+      object_name: 'data/train.csv',
+      size_bytes: 8
+    });
+    expect(stored).toBe('a,b\n1,2\n');
+    const urlCall = upload.requests.find((request) =>
+      request.pathname.endsWith('/objects/urls/')
+    );
+    expect(urlCall?.query).toMatchObject({
+      action: 'upload',
+      file_name: 'data/train.csv'
+    });
+    const put = upload.requests.find((request) => request.method === 'PUT');
+    expect(put?.headers.authorization).toBeUndefined();
+    expect(put?.query.apikey).toBeUndefined();
+
+    const output = join(dir, 'copy.csv');
+    const download = await runAgainst(handlers, [
+      'tir',
+      'dataset',
+      'object',
+      'download',
+      '31',
+      '--object-name',
+      'data/train.csv',
+      '--destination',
+      output
+    ]);
+    expect(download.exitCode).toBe(0);
+    expect(download.stdout).toBe(`Saved data/train.csv to ${output} (8 B).\n`);
+    expect(await readFile(output, 'utf8')).toBe('a,b\n1,2\n');
+
+    const again = await runAgainst(handlers, [
+      'tir',
+      'dataset',
+      'object',
+      'download',
+      '31',
+      '--object-name',
+      'data/train.csv',
+      '--destination',
+      output
+    ]);
+    expect(again.exitCode).toBe(2);
+    expect(again.stderr).toContain('--force');
+
+    // No terminal here, so no progress line either.
+    expect(upload.stderr).toBe('');
+    expect(download.stderr).toBe('');
+    for (const result of [upload, download, again]) {
+      expect(`${result.stdout}${result.stderr}`).not.toContain('LINK-SECRET');
+    }
+  }, 30_000);
 });

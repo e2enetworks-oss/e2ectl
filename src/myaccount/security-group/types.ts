@@ -6,8 +6,6 @@ export interface SecurityGroupRuleInput {
   port_range?: string;
   protocol_name?: string;
   rule_type?: string;
-  vpc_id?: number | null;
-  [key: string]: unknown;
 }
 
 export interface SecurityGroupRuleSummary {

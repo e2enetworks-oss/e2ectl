@@ -1,5 +1,5 @@
 // The --sfs-id, --pfs-id and --dataset-id values of TIR compute commands:
-// "<id>[:<path>]". Instances and VMs have a default path; training clusters
+// "<id>[:<path>]". Containers and VMs have a default path; training clusters
 // need one. Paths a notebook cannot use (/datasets, /mnt/local,
 // /home/jovyan) are refused by the notebook commands, not here.
 import { CliError, EXIT_CODES } from '../core/errors.js';

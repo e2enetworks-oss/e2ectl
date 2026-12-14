@@ -50,20 +50,20 @@ Every `tir` command that works inside a project takes `--account-id`, `--project
 
 ### See Images And Plans
 
-Each compute product lists its own images and plans. For instances:
+Each compute product lists its own images and plans. For containers:
 
 ```bash
-e2ectl tir instance image list
-e2ectl tir instance plan list --image-version-id <version-id>
+e2ectl tir container image list
+e2ectl tir container plan list --image-version-id <version-id>
 ```
 
-- `tir instance image list` shows one row per image version, and whether it runs on CPU and GPU
-  plans. The version id is what an instance starts from.
-- `tir instance plan list` shows CPU, GPU and spot plans with their hourly price and the plan
+- `tir container image list` shows one row per image version, and whether it runs on CPU and GPU
+  plans. The version id is what a container starts from.
+- `tir container plan list` shows CPU, GPU and spot plans with their hourly price and the plan
   ids for hourly and committed billing. Pass `--image-version-id` to see only the plans that fit
   that image. Committed plan ids and prices are in `--json`.
 
-Each `tir instance image list --json` item looks like this:
+Each `tir container image list --json` item looks like this:
 
 ```json
 {
@@ -78,13 +78,15 @@ Each `tir instance image list --json` item looks like this:
 }
 ```
 
-`version_id` is what `--image-version-id` takes; `app` is `jupyter_labs` for notebook images and
+`version_id` is what `--image-version-id` takes; `app` is `jupyter_labs` for container images and
 `vm` for VM images.
 
-Running instances is covered in [TIR instances](./tir-instances.md), full virtual machines
-in [TIR VMs](./tir-vm.md), and Kubernetes clusters in [TIR Kubernetes](./tir-kubernetes.md).
+Running containers is covered in [TIR containers](./tir-containers.md), full virtual machines
+in [TIR VMs](./tir-vm.md), and Kubernetes clusters in [TIR Kubernetes](./tir-kubernetes.md). To run
+containers, VMs and endpoints on dedicated GPU nodes your account rents, see
+[TIR private clusters](./tir-private-cluster.md).
 
-Each `tir instance plan list --json` item looks like this:
+Each `tir container plan list --json` item looks like this:
 
 ```json
 {
@@ -143,6 +145,72 @@ Each `tir project member list --json` item looks like this:
 A project id you cannot use and a role that cannot read members both exit 1 with `TIR_FORBIDDEN`;
 the API does not tell them apart.
 
+### Manage Projects
+
+```bash
+e2ectl tir project create --name research-team --description "Model training"
+e2ectl tir project update <project-id> --name vision
+e2ectl tir project update <project-id> --description ""
+e2ectl tir project delete <project-id>
+```
+
+- These work in the account from `--account-id`, `E2E_TIR_ACCOUNT_ID` or `tir configure`.
+- `tir project create` makes a project that works in every location; the account Owner, its Admins
+  and Team Leads are added to it, and so are you. A name is up to 50 letters, digits, underscores and hyphens, and no
+  other project in the account may have it. It prints the `tir configure` command that switches to
+  the new project.
+- `tir project update` changes the name, the description or both; a flag left out keeps the
+  project's value, and `--description ""` clears it. Nothing is sent when the values are already
+  set (`"changed": false`).
+- `tir project delete` deletes the project and **every resource in it, in every location**:
+  containers, VMs, endpoints, datasets, training clusters and the rest. It does not refuse while
+  resources exist; they are deleted in the background after the command returns, and members lose
+  access at once. In a terminal you type the project name to confirm, as in the console; anything
+  else cancels. Scripts and `--json` pass `--force`. If your TIR context points at the deleted
+  project, it says so: choose another with `e2ectl tir configure`.
+
+`tir project create --json` returns
+`{"account_id":1234,"action":"create","items":[{"created_at":"...","description":"Model training","id":44,"name":"research-team"}]}`;
+`update` returns `{"action":"update","changed":true,"item":{...},"project_id":44}`, and `delete`
+returns `{"action":"delete","cancelled":false,"project_id":44,"waited":false}` with a `warnings`
+list when the deleted project is the one in your TIR context.
+
+### Manage Members
+
+```bash
+e2ectl tir project member add --email asha@example.com --role project-lead
+e2ectl tir project member add --email ravi@example.com --role member --policy <policy-name>
+e2ectl tir project member update <member-id> --role project-manager
+e2ectl tir project member update <member-id> --policy <policy-name>
+e2ectl tir project member remove <member-id>
+```
+
+- Roles are `project-lead`, `project-manager` and `member`, as in the console. Leads and managers
+  get their access from the role. A `member` needs at least one project policy: pass `--policy`
+  with the policy's name as shown under Project Settings > Policies in the console, once per
+  policy. Policies are created in the console.
+- `tir project member add` adds a user who is already in the account straight away. Any other
+  email gets an invitation from E2E; the person joins the account and the project once they accept
+  it, so the result says `"invited": true` and has no `member_id` yet. An email that is already a
+  member is refused; change that member's access with `member update` instead, or under Identity &
+  Access Management (IAM) in the console for an Owner, Admin or Team Lead.
+- `tir project member update` changes the role, the policies or both; a flag left out keeps the
+  current value, and `--policy` replaces the member's policies. Moving a lead or manager to
+  `member` needs `--policy`.
+- `tir project member remove` takes away the member's access to the project and its resources.
+  SSH keys they attached to resources stay until you remove them. In a terminal you type the
+  member's email to confirm; anything else cancels. Scripts and `--json` pass `--force`.
+- Owner, Admin and Team Lead rows get their access from the account role and cannot be changed
+  here; change them under Identity & Access Management (IAM) in the console. You can give only a
+  role below your own project role, and change only members below you; the API refuses the rest
+  with `TIR_FORBIDDEN`.
+
+`member add --json` returns
+`{"action":"member-add","email":"ravi@example.com","invited":false,"member_id":70,"project_id":91011,"role":"Member"}`;
+`member update` returns `{"action":"member-update","changed":true,"item":{...},"project_id":91011}`
+with the member row as `member list` shows it, and `member remove` returns
+`{"action":"member-remove","cancelled":false,"member_id":7,"project_id":91011}`.
+
 ## Which Value Wins
 
 The same order as everywhere else in `e2ectl`: the flag, then the environment variable, then the
@@ -165,8 +233,8 @@ In CI, set the three `E2E_TIR_*` variables instead of running `tir configure`.
 e2ectl --json tir account list
 e2ectl --json tir project list --account-id <account-id>
 e2ectl --json tir configure --account-id <account-id> --project-id <project-id> --location Delhi
-e2ectl --json tir instance image list
-e2ectl --json tir instance plan list --image-version-id <version-id>
+e2ectl --json tir container image list
+e2ectl --json tir container plan list --image-version-id <version-id>
 e2ectl --json tir project member list
 ```
 
@@ -199,7 +267,12 @@ one entry per platform set up.
 | `TIR is not turned on for account <id>.`                         | Pick another account, or ask its owner to turn TIR on.                                                        |
 | `TIR project <id> was not found in account <id>.`                | Pick an id from `e2ectl tir project list --account-id <id>`.                                                  |
 | `Unsupported location`                                           | Use Delhi or Chennai (any case).                                                                              |
-| `TIR does not know image version <id>.`                          | Pick a version id from `e2ectl tir instance image list`.                                                      |
+| `TIR does not know image version <id>.`                          | Pick a version id from `e2ectl tir container image list`.                                                     |
+| `Project with the same name already exists.`                     | Pick another `--name`; names are unique in an account.                                                        |
+| `<email> is already a member of TIR project <id> ...`            | Change their access with `e2ectl tir project member update <member-id>`.                                      |
+| `TIR project <id> has no policy named "<name>".`                 | Use a name from the list the error prints, or create the policy in the console.                               |
+| `A project member needs at least one policy.`                    | Add `--policy <name>`, or give a `project-lead` or `project-manager` role.                                    |
+| `Member <id> is the account's <role> ...`                        | Change Owner, Admin and Team Lead access under Identity & Access Management (IAM) in the console.             |
 | `Your TIR role or policy does not allow this ...`                | Ask a project Owner or Admin for access, or check the project and location.                                   |
 | `Exceeded free resource limit of <n>`                            | Stop or delete a running resource, or add a payment method in the console.                                    |
 | `Action not allowed due to incomplete KYC` (or unverified email) | Finish KYC or verify your email in the console, then retry.                                                   |
@@ -207,14 +280,25 @@ one entry per platform set up.
 
 ## Related Guides
 
-- [TIR instances](./tir-instances.md)
+- [TIR containers](./tir-containers.md)
 - [TIR VMs](./tir-vm.md)
 - [TIR Kubernetes](./tir-kubernetes.md)
-- [TIR storage](./tir-storage.md): datasets, SFS and PFS
+- [TIR storage](./tir-storage.md): datasets (with file upload and download), SFS and PFS
 - [TIR registry](./tir-registry.md): private container images
 - [TIR access](./tir-access.md)
 - [TIR training clusters](./tir-training-cluster.md): GPU clusters with Slurm
-- [TIR alerts](./tir-alerts.md)
+- [TIR alerts](./tir-alerts.md): email or Slack, by incoming webhook or bot token
 - [TIR API tokens](./tir-token.md)
+- [TIR Token Factory](./tir-token-factory.md): API keys for models billed by the token
+- [TIR vector databases](./tir-vector-db.md): managed Qdrant clusters
+- [TIR databases](./tir-database.md): managed PostgreSQL and parameter groups
+- [TIR inference](./tir-inference.md): model endpoints, models (with file upload and download),
+  model library and external integrations
+- [TIR Auto Scaling Groups](./tir-autoscale-group.md)
+- [TIR VM snapshots](./tir-vm-snapshots.md)
+- [TIR load balancers](./tir-load-balancer.md)
+- [TIR firewalls](./tir-firewall.md): a FortiGate for a VPC
+- [TIR private clusters](./tir-private-cluster.md): dedicated GPU nodes shared out to projects, to
+  run containers, VMs and endpoints on
 - [Config](./config.md)
 - [Automation cookbook](./automation.md)

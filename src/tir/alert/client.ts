@@ -8,12 +8,19 @@
 //   member list.
 // - The group PUT reply holds the members as they were before the call;
 //   re-read with GET.
+// - A group's Slack URL and bot token are never returned; config keeps the
+//   mode and, in token mode, the channel id.
+// - The Slack test sends a sample alert from the API. A webhook Slack
+//   refuses still answers 200 with Slack's status inside; a refused bot
+//   token answers 400.
 import type { ApiEnvelope, ApiTransport } from '../../http/index.js';
 import type {
   TirAlertApiItem,
   TirAlertCreateRequest,
   TirAlertGroupApiItem,
   TirAlertGroupRequest,
+  TirAlertSlackConfig,
+  TirAlertSlackTestApiReply,
   TirAlertUpdateRequest,
   TirProjectMemberApiItem
 } from './types.js';
@@ -30,6 +37,7 @@ export interface TirAlertClient {
   listAlerts(resourceType?: string): Promise<TirAlertApiItem[]>;
   listGroups(): Promise<TirAlertGroupApiItem[]>;
   listProjectMembers(projectId: string): Promise<TirProjectMemberApiItem[]>;
+  testSlack(config: TirAlertSlackConfig): Promise<TirAlertSlackTestApiReply>;
   updateAlert(
     alertId: number,
     body: TirAlertUpdateRequest
@@ -98,6 +106,15 @@ export class TirAlertApiClient implements TirAlertClient {
     const response = await this.transport.get<
       ApiEnvelope<TirProjectMemberApiItem[]>
     >(`/projects/${projectId}/members/`);
+    return response.data;
+  }
+
+  async testSlack(
+    config: TirAlertSlackConfig
+  ): Promise<TirAlertSlackTestApiReply> {
+    const response = await this.transport.post<
+      ApiEnvelope<TirAlertSlackTestApiReply>
+    >(`${GROUPS_PATH}test-slack/`, { body: { config } });
     return response.data;
   }
 

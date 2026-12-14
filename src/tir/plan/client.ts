@@ -1,5 +1,5 @@
 // API quirks:
-// - service picks the product: notebook (container instances), vm or
+// - service picks the product: notebook (containers), vm or
 //   kubernetes. kind=storage lists storage prices instead of machines.
 // - The reply is grouped by series, with yes/no flags mixed in; see
 //   TirPlanApiGroups.
@@ -21,11 +21,16 @@ export class TirPlanApiClient implements TirPlanClient {
       PLANS_PATH,
       {
         query: {
+          framework: query.framework,
           image_version_id:
             query.imageVersionId === undefined
               ? undefined
               : String(query.imageVersionId),
           kind: query.kind,
+          private_cloud_id:
+            query.privateCloudId === undefined
+              ? undefined
+              : String(query.privateCloudId),
           service: query.service
         }
       }

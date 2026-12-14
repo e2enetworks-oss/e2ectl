@@ -80,6 +80,7 @@ async function service(
       }) as never,
     createTirReservedIpClient: () => client,
     isInteractive: true,
+    prompt: () => Promise.resolve(''),
     store
   });
 }
@@ -239,14 +240,14 @@ describe('TirReservedIpService create and reserve failures', () => {
     ).rejects.toBe(boom);
   });
 
-  it('passes a plain instance reserve failure through', async () => {
+  it('passes a plain container reserve failure through', async () => {
     const boom = new Error('socket closed');
     const client = fakeClient([row({ id: 17 })], {
       reserveNotebookIp: vi.fn(() => Promise.reject(boom))
     });
 
     await expect(
-      (await service(client)).reserve({ force: true, instanceId: '5513' })
+      (await service(client)).reserve({ force: true, containerId: '5513' })
     ).rejects.toBe(boom);
   });
 

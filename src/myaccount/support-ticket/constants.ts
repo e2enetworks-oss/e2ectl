@@ -13,6 +13,12 @@ export const VALID_TICKET_CATEGORIES: readonly SupportTicketCategory[] = [
   'Sales'
 ];
 
+// The department a new ticket goes to, as the console derives it from the
+// category.
+export const CATEGORY_DEPARTMENTS: Readonly<
+  Record<SupportTicketCategory, number>
+> = { Billing: 2, Cloud: 1, Network: 1, Sales: 6 };
+
 export const VALID_FILTER_CATEGORIES: readonly SupportTicketFilterCategory[] = [
   'Abuse',
   'Billing',
@@ -67,9 +73,9 @@ export const COMMENT_MAX_LENGTH = 250;
 
 export const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-// Subjects must be printable ASCII only (matches the frontend's
-// `^[\x20-\x7E]+$` rule). Unicode-only or non-printable characters that the
-// CLI would otherwise accept are rejected server-side, so we reject them here.
+// Subjects must be printable ASCII only (matches the API's `^[\x20-\x7E]+$`
+// rule). Unicode-only or non-printable characters that the CLI would otherwise
+// accept are rejected server-side, so we reject them here.
 export const ASCII_PRINTABLE_PATTERN = /^[\x20-\x7E]+$/;
 
 export const ALLOWED_ATTACHMENT_EXTENSIONS: ReadonlySet<string> = new Set([

@@ -2087,6 +2087,21 @@ describe('node commands', () => {
     ).rejects.toThrow(/Node ID must be numeric/i);
   });
 
+  it('describes the saved-image flag without the raw API field name', () => {
+    const { runtime } = createRuntimeFixture();
+    const program = createProgram(runtime);
+    const nodeCommand = program.commands
+      .find((c) => c.name() === 'myaccount')
+      ?.commands.find((command) => command.name() === 'node');
+    const createHelp =
+      nodeCommand?.commands
+        .find((command) => command.name() === 'create')
+        ?.helpInformation() ?? '';
+
+    expect(createHelp).toContain('its Template ID from');
+    expect(createHelp).not.toContain('template_id');
+  });
+
   it('shows node help with the state verbs and the os, plan and image namespaces', () => {
     const { runtime } = createRuntimeFixture();
     const program = createProgram(runtime);

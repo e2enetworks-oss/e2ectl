@@ -1,7 +1,6 @@
 import { readFile } from 'node:fs/promises';
 
 import { Command } from 'commander';
-import { formatMyAccountCommand } from '../api.js';
 
 import { addContextOptions } from '../../app/context-options.js';
 import type { CliRuntime } from '../../app/index.js';
@@ -28,11 +27,11 @@ function addTicketTypeOptions<TCommand extends Command>(
   return command
     .option(
       '--soc-ticket',
-      'Treat the target as a SOC ticket (routes to the SOC ticket table).'
+      'The ticket is a SOC ticket (category SOC in the ticket list).'
     )
     .option(
       '--abuse-ticket',
-      'Treat the target as an abuse ticket (routes to the abuse ticket table).'
+      'The ticket is an Abuse ticket (category Abuse in the ticket list).'
     );
 }
 
@@ -43,14 +42,27 @@ function addTicketTypeOptions<TCommand extends Command>(
 function writeSupportTicketResult(
   runtime: CliRuntime,
   result: SupportTicketCommandResult,
-  json: boolean
+  json: boolean,
+  typeFlag = ''
 ): void {
   const warnings = 'warnings' in result ? result.warnings : [];
   for (const warning of warnings) {
     runtime.stderr.write(`Warning: ${warning}\n`);
   }
 
-  runtime.stdout.write(renderSupportTicketResult(result, json));
+  runtime.stdout.write(renderSupportTicketResult(result, json, typeFlag));
+}
+
+// The flag the next-step hints repeat so they reach the same SOC or Abuse
+// ticket.
+function typeFlagOf(options: {
+  abuseTicket?: boolean;
+  socTicket?: boolean;
+}): string {
+  if (options.socTicket === true) {
+    return ' --soc-ticket';
+  }
+  return options.abuseTicket === true ? ' --abuse-ticket' : '';
 }
 
 export function buildSupportTicketCommand(runtime: CliRuntime): Command {
@@ -77,7 +89,7 @@ export function buildSupportTicketCommand(runtime: CliRuntime): Command {
       .option('--per-page <perPage>', 'Page size.')
       .option(
         '--category <category>',
-        'Filter by category. Repeat for multiple values (e.g. --category Cloud --category Billing). One or more of: Cloud, Network, Billing, Sales, SOC, Abuse. SOC and Abuse are sent as boolean filters. Comma-separated values are also accepted for backward compatibility.',
+        'Filter by category. Repeat for multiple values (e.g. --category Cloud --category Billing). One or more of: Cloud, Network, Billing, Sales, SOC, Abuse. Comma-separated values are also accepted for backward compatibility.',
         collectValues,
         []
       )
@@ -140,48 +152,23 @@ export function buildSupportTicketCommand(runtime: CliRuntime): Command {
       writeSupportTicketResult(
         runtime,
         result,
-        commandInstance.optsWithGlobals<GlobalOptions>().json ?? false
-      );
-    }
-  );
-
-  const departmentCommand = command
-    .command('department')
-    .description('Discover support ticket departments.');
-  departmentCommand.helpCommand(
-    'help [command]',
-    'Show help for a support-ticket department command'
-  );
-  departmentCommand.action(() => {
-    departmentCommand.outputHelp();
-  });
-
-  addContextOptions(
-    departmentCommand
-      .command('list')
-      .description(
-        'List the support ticket departments and their ids (use the id with create --department-id).'
-      )
-  ).action(
-    async (options: SupportTicketListOptions, commandInstance: Command) => {
-      const result = await service.listDepartments(options);
-      writeSupportTicketResult(
-        runtime,
-        result,
-        commandInstance.optsWithGlobals<GlobalOptions>().json ?? false
+        commandInstance.optsWithGlobals<GlobalOptions>().json ?? false,
+        typeFlagOf(options)
       );
     }
   );
 
   addContextOptions(
-    command
-      .command('timeline <ticketId>')
-      .description('Show the activity timeline for a support ticket.')
-      .option(
-        '--month <month>',
-        'Restrict the timeline to a calendar month (1-12).'
-      )
-      .option('--year <year>', 'Restrict the timeline to a calendar year.')
+    addTicketTypeOptions(
+      command
+        .command('timeline <ticketId>')
+        .description('Show the activity timeline for a support ticket.')
+        .option(
+          '--month <month>',
+          'Restrict the timeline to a calendar month (1-12).'
+        )
+        .option('--year <year>', 'Restrict the timeline to a calendar year.')
+    )
   ).action(
     async (
       ticketId: string,
@@ -192,7 +179,8 @@ export function buildSupportTicketCommand(runtime: CliRuntime): Command {
       writeSupportTicketResult(
         runtime,
         result,
-        commandInstance.optsWithGlobals<GlobalOptions>().json ?? false
+        commandInstance.optsWithGlobals<GlobalOptions>().json ?? false,
+        typeFlagOf(options)
       );
     }
   );
@@ -216,10 +204,6 @@ function buildSupportTicketCreateCommand(
   const command = new Command('create')
     .description('Open a new support ticket.')
     .requiredOption(
-      '--department-id <departmentId>',
-      `Numeric department id. Run ${formatMyAccountCommand('support-ticket department list')} to discover valid ids.`
-    )
-    .requiredOption(
       '--subject <subject>',
       'Ticket subject (<= 60 printable ASCII chars).'
     )
@@ -229,7 +213,7 @@ function buildSupportTicketCreateCommand(
     )
     .requiredOption(
       '--category <category>',
-      'One of: Cloud, Network, Billing, Sales.'
+      'One of: Cloud, Network, Billing, Sales. The category picks the team the ticket goes to.'
     )
     .option(
       '--component <component>',
@@ -264,12 +248,7 @@ function buildSupportTicketCreateCommand(
     .option(
       '--contact-type <type>',
       'Contact person type: Technical Lead, Billing, Manager, or Admin.'
-    )
-    .option(
-      '--priority-ticket',
-      'Mark this ticket as a priority (chat) ticket.'
-    )
-    .option('--channel <channel>', 'Origin channel (defaults to Web).');
+    );
   addContextOptions(command);
 
   command.action(
@@ -327,7 +306,8 @@ function buildSupportTicketReplyCommand(
       writeSupportTicketResult(
         runtime,
         result,
-        commandInstance.optsWithGlobals<GlobalOptions>().json ?? false
+        commandInstance.optsWithGlobals<GlobalOptions>().json ?? false,
+        typeFlagOf(options)
       );
     }
   );
@@ -338,7 +318,6 @@ function buildSupportTicketReplyCommand(
         .command('create <ticketId>')
         .description('Post a reply on an existing support ticket.')
         .requiredOption('--comment <comment>', 'Reply body (<= 250 chars).')
-        .option('--channel <channel>', 'Reply channel (e.g. Email, Web).')
         .option(
           '--attachment <path>',
           'Attach a file (read from disk and base64-encoded). Repeat for multiple attachments.',
@@ -364,7 +343,8 @@ function buildSupportTicketReplyCommand(
       writeSupportTicketResult(
         runtime,
         result,
-        commandInstance.optsWithGlobals<GlobalOptions>().json ?? false
+        commandInstance.optsWithGlobals<GlobalOptions>().json ?? false,
+        typeFlagOf(options)
       );
     }
   );

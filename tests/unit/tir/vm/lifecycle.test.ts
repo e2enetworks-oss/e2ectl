@@ -51,7 +51,7 @@ describe('tir vm list and get', () => {
     });
 
     await expect(harness.run(['get', '4102'])).rejects.toMatchObject({
-      code: 'TIR_IS_INSTANCE',
+      code: 'TIR_IS_CONTAINER',
       exitCode: 1
     });
   });
@@ -105,6 +105,34 @@ describe('tir vm lifecycle', () => {
       changed: true,
       item: { status: 'stopped' },
       waited: true
+    });
+  });
+
+  it('asks before a stop erases local NVMe, and honours --force', async () => {
+    const declined = await createHarness({
+      notebooks: { getNotebook: readsOf({ node_local_storage: 500 }) },
+      interactive: true
+    });
+    declined.confirm.mockResolvedValue(false);
+    expect(await declined.run(['stop', '4102'], { json: false })).toBe(
+      'Cancelled; nothing changed.\n'
+    );
+    expect(declined.confirm).toHaveBeenCalledWith(
+      'Stop VM 4102? Its local NVMe storage at /mnt/local is erased.'
+    );
+    expect(declined.notebooks.runAction).not.toHaveBeenCalled();
+
+    const script = await createHarness({
+      notebooks: { getNotebook: readsOf({ node_local_storage: 500 }) }
+    });
+    await expect(script.run(['stop', '4102'])).rejects.toMatchObject({
+      code: 'CONFIRMATION_REQUIRED'
+    });
+    expect(script.notebooks.runAction).not.toHaveBeenCalled();
+    expect(await script.run(['stop', '4102', '--force'])).toMatchObject({
+      action: 'stop',
+      cancelled: false,
+      changed: true
     });
   });
 
@@ -262,7 +290,7 @@ describe('tir vm plan and billing changes', () => {
     expect(harness.notebooks.updatePlan).not.toHaveBeenCalled();
   });
 
-  it('renames after checking VMs and instances', async () => {
+  it('renames after checking VMs and containers', async () => {
     const harness = await createHarness();
 
     expect(

@@ -49,6 +49,7 @@ async function run(
   runtimeOverrides: {
     confirm?: () => Promise<boolean>;
     isInteractive?: boolean;
+    prompt?: (message: string) => Promise<string>;
   } = {}
 ): Promise<{ stderr: string; stdout: string }> {
   const store = new ConfigStore({
@@ -184,14 +185,14 @@ describe('tir token', () => {
   });
 
   it('puts the in-use warning in the question', async () => {
-    const confirm = vi.fn(() => Promise.resolve(false));
+    const prompt = vi.fn(() => Promise.resolve(''));
     const client = fakeClient();
     const { stdout } = await run(client, ['tir', 'token', 'delete', '3'], {
-      confirm,
-      isInteractive: true
+      isInteractive: true,
+      prompt
     });
 
-    expect(confirm).toHaveBeenCalledWith(
+    expect(prompt).toHaveBeenCalledWith(
       expect.stringContaining('This is the token e2ectl is using now.')
     );
     expect(client.deleteToken).not.toHaveBeenCalled();

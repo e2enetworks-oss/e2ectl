@@ -49,9 +49,11 @@ src/
     dbaas/ eos/ image/ load-balancer/ node/ project/ reserved-ip/
     security-group/ snapshot/ ssh-key/ ssl/ support-ticket/ volume/ vpc/
   tir/          `e2ectl tir ...`: api.ts, index.ts and one folder per product
-    account/ alert/ dataset/ image/ instance/ kubernetes/ notebook/ pfs/ plan/ project/
-    registry/ reserved-ip/ security-group/ sfs/ ssh-key/ startup-script/ token/
-    training-cluster/ vm/ vpc/
+    account/ alert/ autoscale-group/ container/ database/ dataset/ endpoint/ firewall/
+    image/ external-integration/ kubernetes/ load-balancer/ model/ model-library/
+    notebook/ parameter-group/ pfs/ plan/ private-cluster/ project/ registry/
+    reserved-ip/ security-group/ sfs/ ssh-key/ startup-script/ token/ token-factory/
+    training-cluster/ vector-db/ vm/ vm-snapshot/ vpc/
 docs/
   user-guides/
   maintainers/
@@ -97,9 +99,9 @@ Every `tir` product uses these instead of its own copy:
 - Storage and registry helpers for compute products, through each product's `index.ts`: `assertPfsLocation()` (`src/tir/pfs`) for every `--pfs-id`; `getTirSfsName()`, `getTirPfsName()`, `getTirDatasetName()` for training mounts; `buildImageRef()` (`src/tir/registry`) for `--registry-image <repo>:<tag>`, pinned by digest.
 - For compute creates: `resolveSshKeys()` (`src/tir/ssh-key`) turns key ids into the caller's saved key text, `findSshGroup()` (`src/tir/security-group`) finds the project's default SSH group, and `assertUsableReservedIp()` (`src/tir/reserved-ip`) checks a `--reserved-ip-id` is free here. Import them through each product's `index.ts`.
 - `readTextInput()` (`src/core/text-input.ts`) reads a file flag, or stdin when the value is `-`.
-- Instances and VMs share `src/tir/notebook` (through its `index.ts`): the one `/notebooks/` client, `readCompute()` (the guard every command runs first: not found, the other kind, `TIR_LOCKED`, `TIR_BLOCKED` with `allowBlocked` for stop, VM recovery mode), `toTirNotebookItem()` (the instance/VM object), `parseNotebookMountFlag()` (the notebook-only mount paths) and `tirNotebookStatusLabel()` for tables.
+- Containers and VMs share `src/tir/notebook` (through its `index.ts`): the one `/notebooks/` client, `readCompute()` (the guard every command runs first: not found, the other kind, `TIR_LOCKED`, `TIR_BLOCKED` with `allowBlocked` for stop, VM recovery mode), `toTirNotebookItem()` (the container/VM object), `parseNotebookMountFlag()` (the notebook-only mount paths) and `tirNotebookStatusLabel()` for tables.
 - Plans and images are libraries, not commands: each compute command lists them with `listTirPlans()` / `renderTirPlanTable()` (`src/tir/plan`) and `toTirImageItems()` / `renderTirImageTable()` (`src/tir/image`).
-- Fake-API tests shorten every TIR instance poll with `E2ECTL_TEST_TIR_POLL_INTERVAL_MS`; values below 1000 ms are floored to 1000.
+- Fake-API tests shorten every TIR container poll with `E2ECTL_TEST_TIR_POLL_INTERVAL_MS`; values below 1000 ms are floored to 1000.
 
 ## Verification Before Review
 

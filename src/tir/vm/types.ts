@@ -10,6 +10,7 @@ import type {
   TirPostCommitBehavior
 } from '../notebook/index.js';
 import type { TirPlanItem } from '../plan/index.js';
+import type { TirPrivateClusterLaunchOptions } from '../private-cluster/index.js';
 
 export type TirVmContextOptions = TirContextOptions;
 
@@ -22,11 +23,14 @@ export type TirVmRuntime = Pick<
   | 'createTirImageClient'
   | 'createTirNotebookClient'
   | 'createTirPlanClient'
+  | 'createTirPrivateClusterClient'
   | 'createTirReservedIpClient'
   | 'createTirSecurityGroupClient'
   | 'createTirSshKeyClient'
+  | 'createTirVmSnapshotClient'
   | 'createTirVpcClient'
   | 'isInteractive'
+  | 'prompt'
   | 'stderr'
   | 'store'
 > & {
@@ -81,15 +85,18 @@ export interface TirVmCreateOptions
     TirContextOptions,
     TirVmBillingOptions,
     TirVmForceOptions,
-    TirVmWaitOptions {
+    TirVmWaitOptions,
+    TirPrivateClusterLaunchOptions {
   count?: string;
   datasetId?: string[];
   disk?: string;
-  imageVersionId: string;
+  imageVersionId?: string;
   name: string;
-  planId: string;
+  // Required unless --private-cluster-id.
+  planId?: string;
   reservedIpId?: string;
   securityGroupId?: string;
+  snapshotId?: string;
   sshKeyId?: string[];
   startupScriptId?: string[];
   vpcId?: string;
@@ -154,6 +161,11 @@ export interface TirVmMountOptions extends TirContextOptions {
 export interface TirVmAlertOptions extends TirContextOptions {
   alertId: string[];
   force?: boolean;
+}
+
+export interface TirVmStartupScriptOptions extends TirContextOptions {
+  force?: boolean;
+  startupScriptId: string[];
 }
 
 export interface TirVmReservedIpOptions extends TirContextOptions {
@@ -286,10 +298,12 @@ export type TirVmSideAction =
   | 'pfs-attach'
   | 'pfs-detach'
   | 'sfs-attach'
-  | 'sfs-detach';
+  | 'sfs-detach'
+  | 'startup-script-attach'
+  | 'startup-script-detach';
 
-// Attach/detach envelopes for storage and alerts. Only the side's ids key
-// is set: dataset_ids, sfs_ids, pfs_ids or alert_ids.
+// Attach/detach envelopes for storage, alerts and startup scripts. Only the side's ids key
+// is set: dataset_ids, sfs_ids, pfs_ids, alert_ids or startup_script_ids.
 export interface TirVmSideChangeCommandResult {
   action: TirVmSideAction;
   alert_ids?: number[];
@@ -300,6 +314,7 @@ export interface TirVmSideChangeCommandResult {
   pfs_ids?: number[];
   read_only?: boolean;
   sfs_ids?: number[];
+  startup_script_ids?: number[];
   vm_id: number;
   warnings?: string[];
 }
@@ -319,3 +334,11 @@ export type TirVmCommandResult =
   | TirVmSshKeyChangeCommandResult
   | TirVmStateCommandResult
   | TirVmVpcChangeCommandResult;
+
+// What a load balancer needs to address a VM backend.
+export interface TirVmRef {
+  id: number;
+  name: string;
+  slug_name: string | null;
+  status: string;
+}

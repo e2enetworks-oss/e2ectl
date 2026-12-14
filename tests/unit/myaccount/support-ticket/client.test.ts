@@ -241,26 +241,6 @@ describe('SupportTicketApiClient', () => {
     );
   });
 
-  it('lists departments without project context', async () => {
-    const transport = new StubTransport();
-    const client = new SupportTicketApiClient(transport);
-
-    transport.getMock.mockResolvedValue({
-      code: 200,
-      data: [{ id: 101, name: 'Cloud Support' }],
-      errors: {},
-      message: 'Success'
-    });
-
-    const result = await client.listDepartments();
-
-    expect(transport.getMock).toHaveBeenCalledWith(
-      '/ticket_management/departments/',
-      { includeProjectContext: false }
-    );
-    expect(result).toEqual([{ id: 101, name: 'Cloud Support' }]);
-  });
-
   it('creates tickets through the tickets collection path', async () => {
     const transport = new StubTransport();
     const client = new SupportTicketApiClient(transport);
@@ -602,7 +582,14 @@ describe('SupportTicketApiClient', () => {
 
     expect(transport.getMock).toHaveBeenCalledWith(
       '/ticket_management/ticket-thread-conservation/466/thread-9/',
-      undefined
+      { query: { abuse_ticket: undefined, soc_ticket: undefined } }
+    );
+
+    // A SOC ticket's thread is read with the SOC marker.
+    await client.getThread(466, 'thread-9', { soc_ticket: true });
+    expect(transport.getMock).toHaveBeenLastCalledWith(
+      '/ticket_management/ticket-thread-conservation/466/thread-9/',
+      { query: { abuse_ticket: undefined, soc_ticket: 'true' } }
     );
     expect(result).toEqual({
       content: '<div>full body</div>',

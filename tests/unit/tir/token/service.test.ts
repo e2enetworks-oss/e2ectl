@@ -24,7 +24,7 @@ function client(overrides: Partial<TirTokenClient> = {}): TirTokenClient {
 
 async function createService(
   fake: TirTokenClient,
-  options: { confirm?: boolean } = {}
+  options: { typed?: string } = {}
 ): Promise<TirTokenService> {
   const store = new ConfigStore({
     configPath: createTestConfigPath('tir-token-service-test')
@@ -35,9 +35,10 @@ async function createService(
     tir: { account_id: '1', location: 'Delhi', project_id: '2' }
   });
   return new TirTokenService({
-    confirm: () => Promise.resolve(options.confirm ?? true),
+    confirm: () => Promise.resolve(true),
     createTirTokenClient: () => fake,
     isInteractive: true,
+    prompt: () => Promise.resolve(options.typed ?? ''),
     store
   });
 }
@@ -59,13 +60,22 @@ describe('TirTokenService', () => {
     });
   });
 
-  it('returns a token to delete as cancelled when declined', async () => {
+  it('returns a token to delete as cancelled when a wrong name is typed', async () => {
     const deleteToken = vi.fn(() => Promise.resolve());
     const service = await createService(client({ deleteToken }), {
-      confirm: false
+      typed: 'mai'
     });
     expect(await service.delete('1', {})).toMatchObject({ cancelled: true });
     expect(deleteToken).not.toHaveBeenCalled();
+  });
+
+  it('revokes once the token name is typed', async () => {
+    const deleteToken = vi.fn(() => Promise.resolve());
+    const service = await createService(client({ deleteToken }), {
+      typed: 'main'
+    });
+    expect(await service.delete('1', {})).toMatchObject({ cancelled: false });
+    expect(deleteToken).toHaveBeenCalledWith(1);
   });
 
   it('warns when revoking the token in use', async () => {
@@ -75,7 +85,7 @@ describe('TirTokenService', () => {
     });
   });
 
-  it('maps a create name clash and an uncertain create', async () => {
+  it('maps a create name clash and a failed API access setup', async () => {
     const clash = await createService(
       client({
         createToken: vi.fn(() =>
@@ -93,22 +103,46 @@ describe('TirTokenService', () => {
       code: 'TIR_TOKEN_NAME_TAKEN'
     });
 
-    const uncertain = await createService(
+    // E2E removes the new key before answering: a definite failure, and the
+    // API's internal wording reaches neither the message nor the details.
+    const setup = await createService(
       client({
         createToken: vi.fn(() =>
           Promise.reject(
-            new AppError('failed', {
-              apiErrors: 'error in account creation in kubernetes',
-              code: 'X',
-              httpStatus: 400
-            })
+            new AppError(
+              'TIR API request failed: Error in Account Creation in Kubernetes',
+              {
+                apiErrors: 'Error in Account Creation in Kubernetes',
+                code: 'API_REQUEST_FAILED',
+                details: [
+                  'HTTP status: 400 ',
+                  'Path: /auth-token/',
+                  'API code: 400',
+                  'Errors: "Error in Account Creation in Kubernetes"'
+                ],
+                exitCode: 1,
+                httpStatus: 400
+              }
+            )
           )
         )
       })
     );
-    await expect(uncertain.create({ name: 'main' })).rejects.toMatchObject({
-      code: 'TIR_WRITE_UNCERTAIN'
+    const failure = (await setup
+      .create({ name: 'main' })
+      .catch((caught: unknown) => caught)) as AppError;
+    expect(failure).toMatchObject({
+      code: 'TIR_TOKEN_SETUP_FAILED',
+      details: ['HTTP status: 400 ', 'Path: /auth-token/', 'API code: 400'],
+      exitCode: 1,
+      message:
+        'E2E could not set up API access for this project, so no token was created.',
+      suggestion:
+        'Nothing was saved; `e2ectl tir token list` will not show it. Try again later with a new name, and contact E2E support if it keeps failing.'
     });
+    expect(
+      `${failure.message} ${failure.details.join(' ')} ${failure.suggestion ?? ''}`
+    ).not.toMatch(/kubernetes|account creation/i);
 
     const plain = new Error('boom');
     const quiet = await createService(

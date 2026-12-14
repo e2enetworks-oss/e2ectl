@@ -30,7 +30,7 @@ export interface TirComputeRef {
 }
 
 export interface ReadComputeOptions {
-  // stop still works on an instance with an abuse flag.
+  // stop still works on a container with an abuse flag.
   allowBlocked?: boolean;
   // VPC attach/detach is not blocked by the admin action lock.
   allowLocked?: boolean;
@@ -41,20 +41,20 @@ export interface ReadComputeOptions {
 }
 
 interface KindWords {
-  // "instance" or "VM", inside a sentence.
+  // "container" or "VM", inside a sentence.
   noun: string;
-  // The command group: "instance" or "vm".
+  // The command group: "container" or "vm".
   product: string;
-  // "Instance" or "VM", at the start of a sentence.
+  // "Container" or "VM", at the start of a sentence.
   title: string;
 }
 
 const KIND_WORDS: Record<TirNotebookKind, KindWords> = {
-  container: { noun: 'instance', product: 'instance', title: 'Instance' },
+  container: { noun: 'container', product: 'container', title: 'Container' },
   vm: { noun: 'VM', product: 'vm', title: 'VM' }
 };
 
-// Every instance and VM command reads its notebook here first, in the
+// Every container and VM command reads its notebook here first, in the
 // current project and location, and checks in one order: not found, the
 // other kind, locked by E2E, abuse flag (writes other than stop), recovery
 // mode (VM writes). Commands then check their own preconditions.
@@ -106,10 +106,10 @@ function assertKind(notebook: TirNotebookApiItem, ref: TirComputeRef): void {
   const actual = KIND_WORDS[kind];
   throw new CliError(
     kind === 'vm'
-      ? `${ref.id} is a TIR virtual machine, not an instance.`
-      : `${ref.id} is a TIR instance, not a VM.`,
+      ? `${ref.id} is a TIR virtual machine, not a container.`
+      : `${ref.id} is a TIR container, not a VM.`,
     {
-      code: kind === 'vm' ? 'TIR_IS_VM' : 'TIR_IS_INSTANCE',
+      code: kind === 'vm' ? 'TIR_IS_VM' : 'TIR_IS_CONTAINER',
       exitCode: EXIT_CODES.general,
       suggestion: `Run \`${formatTirCommand(`${actual.product} get ${ref.id}`)}\`.`
     }
@@ -158,7 +158,7 @@ function assertWritable(
 // Paths a notebook keeps for itself, on top of the shared mount rules.
 const RESERVED_MOUNT_PATHS = ['/mnt/local', '/home/jovyan'];
 
-// --sfs-id and --pfs-id on an instance or VM: "<id>[:<path>]" with the
+// --sfs-id and --pfs-id on a container or VM: "<id>[:<path>]" with the
 // notebook's default path, never /datasets (or below), /mnt/local or
 // /home/jovyan.
 export function parseNotebookMountFlag(
@@ -177,7 +177,7 @@ export function parseNotebookMountFlag(
         code: 'INVALID_MOUNT_PATH',
         exitCode: EXIT_CODES.usage,
         suggestion:
-          '/datasets and paths below it, /mnt/local and /home/jovyan are kept for the instance.'
+          '/datasets and paths below it, /mnt/local and /home/jovyan are kept for the container.'
       }
     );
   }
@@ -197,7 +197,7 @@ export const TIR_COMMITTED_POLICIES: Record<TirPostCommitBehavior, string> = {
   hourly: 'convert_to_hourly_billing'
 };
 
-// The one instance and VM object. Owner fields are never read.
+// The one container and VM object. Owner fields are never read.
 export function toTirNotebookItem(raw: TirNotebookApiItem): TirNotebookItem {
   const status = toTirStatus(raw.status);
   const reservedIps = raw.reserve_ip ?? [];
@@ -218,6 +218,7 @@ export function toTirNotebookItem(raw: TirNotebookApiItem): TirNotebookItem {
     created_at: raw.created_at ?? null,
     disk_free_gb: raw.free_disk_size_in_gb ?? null,
     disk_size_gb: raw.disk_size_in_gb ?? null,
+    egress_ip: emptyToNull(raw.egress_gateway_ip),
     id: raw.id,
     image: toImage(raw),
     internet_blocked: raw.is_internet_blocked === true,

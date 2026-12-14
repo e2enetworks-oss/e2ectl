@@ -23,7 +23,7 @@ function clientReturning(
 }
 
 describe('toTirNotebookItem', () => {
-  it('builds the instance object from the API detail', () => {
+  it('builds the container object from the API detail', () => {
     expect(toTirNotebookItem(NOTEBOOK)).toEqual({
       actions_locked: false,
       add_ons: [
@@ -34,6 +34,7 @@ describe('toTirNotebookItem', () => {
       created_at: '2026-12-04T09:35:18Z',
       disk_free_gb: 200,
       disk_size_gb: 200,
+      egress_ip: '198.51.100.7',
       id: 4821,
       image: {
         app: 'jupyter_labs',
@@ -79,8 +80,18 @@ describe('toTirNotebookItem', () => {
     });
   });
 
+  it('maps the egress gateway address, and an empty one to null', () => {
+    expect(toTirNotebookItem(NOTEBOOK).egress_ip).toBe('198.51.100.7');
+    expect(
+      toTirNotebookItem({ ...NOTEBOOK, egress_gateway_ip: '' }).egress_ip
+    ).toBeNull();
+    expect(
+      toTirNotebookItem({ id: 1, name: 'bare', status: 'ready' }).egress_ip
+    ).toBeNull();
+  });
+
   it('reads the same notebook object for a VM without diverging', () => {
-    const instance = toTirNotebookItem(NOTEBOOK);
+    const container = toTirNotebookItem(NOTEBOOK);
     const vm = toTirNotebookItem({
       ...NOTEBOOK,
       kind: 'vm',
@@ -127,11 +138,11 @@ describe('toTirNotebookItem', () => {
       'recovery_mode',
       'vpc'
     ];
-    const withoutVmKeys = (item: typeof instance): Record<string, unknown> =>
+    const withoutVmKeys = (item: typeof container): Record<string, unknown> =>
       Object.fromEntries(
         Object.entries(item).filter(([key]) => !vmOnlyKeys.includes(key))
       );
-    expect(withoutVmKeys(vm)).toEqual(withoutVmKeys(instance));
+    expect(withoutVmKeys(vm)).toEqual(withoutVmKeys(container));
   });
 
   it('never carries owner fields, including the nested ones', () => {
@@ -239,11 +250,11 @@ describe('readCompute', () => {
     await expect(readCompute(client, REF)).rejects.toMatchObject({
       code: 'TIR_NOT_FOUND',
       exitCode: 1,
-      message: 'Instance 4821 was not found in project 91011 (Delhi).'
+      message: 'Container 4821 was not found in project 91011 (Delhi).'
     });
   });
 
-  it('refuses a VM id on an instance command, and the reverse', async () => {
+  it('refuses a VM id on a container command, and the reverse', async () => {
     const vm = clientReturning(() =>
       Promise.resolve({ ...NOTEBOOK, kind: 'vm' })
     );
@@ -255,7 +266,7 @@ describe('readCompute', () => {
     const container = clientReturning(() => Promise.resolve(NOTEBOOK));
     await expect(
       readCompute(container, { ...REF, kind: 'vm' })
-    ).rejects.toMatchObject({ code: 'TIR_IS_INSTANCE' });
+    ).rejects.toMatchObject({ code: 'TIR_IS_CONTAINER' });
   });
 
   it('refuses a write on a locked notebook before the abuse flag', async () => {
@@ -272,7 +283,7 @@ describe('readCompute', () => {
       readCompute(client, REF, { allowBlocked: true, write: true })
     ).rejects.toMatchObject({
       code: 'TIR_LOCKED',
-      message: 'Actions on instance 4821 are locked by E2E Networks.'
+      message: 'Actions on container 4821 are locked by E2E Networks.'
     });
   });
 
@@ -352,6 +363,7 @@ describe('toTirNotebookItem optional fields', () => {
         created_at: null,
         disk_free_gb: null,
         disk_size_gb: null,
+        egress_ip: null,
         id: 1,
         image: {
           app: null,

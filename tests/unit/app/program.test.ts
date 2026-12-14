@@ -115,7 +115,6 @@ const EXPECTED_COMMANDS = [
   'myaccount support-ticket list',
   'myaccount support-ticket get',
   'myaccount support-ticket reply list',
-  'myaccount support-ticket department list',
   'myaccount support-ticket timeline',
   'myaccount support-ticket create',
   'myaccount support-ticket reply create',
@@ -124,25 +123,25 @@ const EXPECTED_COMMANDS = [
   'tir account list',
   'tir project list',
   'tir configure',
-  'tir instance image list',
-  'tir instance plan list',
-  'tir instance list',
-  'tir instance get',
-  'tir instance create',
-  'tir instance update',
-  'tir instance upgrade',
-  'tir instance resize',
-  'tir instance start',
-  'tir instance stop',
-  'tir instance restart',
-  'tir instance delete',
-  'tir instance log list',
-  'tir instance event list',
-  'tir instance metric list',
-  'tir instance saved-image list',
-  'tir instance saved-image create',
-  'tir instance saved-image restore',
-  'tir instance saved-image delete'
+  'tir container image list',
+  'tir container plan list',
+  'tir container list',
+  'tir container get',
+  'tir container create',
+  'tir container update',
+  'tir container upgrade',
+  'tir container resize',
+  'tir container start',
+  'tir container stop',
+  'tir container restart',
+  'tir container delete',
+  'tir container log list',
+  'tir container event list',
+  'tir container metric list',
+  'tir container saved-image list',
+  'tir container saved-image create',
+  'tir container saved-image restore',
+  'tir container saved-image delete'
 ];
 
 function listRunnableCommands(
@@ -173,7 +172,7 @@ describe('createProgram', () => {
   it('registers every command under its expected name', () => {
     const commands = listRunnableCommands(createProgram());
 
-    expect(EXPECTED_COMMANDS).toHaveLength(137);
+    expect(EXPECTED_COMMANDS).toHaveLength(136);
     // Contains rather than equals, so the generator check in CI can add a
     // sample product without failing this test.
     expect(commands).toEqual(expect.arrayContaining(EXPECTED_COMMANDS));

@@ -1,6 +1,7 @@
 // Everything VM create checks and looks up before it sends the create:
 // flags first, then the lookups in parallel.
 import type { ResolvedTirCredentials } from '../../config/index.js';
+import { AppError } from '../../core/errors.js';
 import {
   normalizePositiveId,
   normalizePositiveIds
@@ -9,12 +10,25 @@ import { formatTirCommand, toTirStatus } from '../api.js';
 import type { TirDatasetApiItem, TirDatasetClient } from '../dataset/index.js';
 import type { TirNotebookCreateRequest } from '../notebook/index.js';
 import type { TirPlanItem } from '../plan/index.js';
+import {
+  assertNoPlanOnPrivateCluster,
+  describeTirPrivateClusterBilling,
+  readTirPrivateClusterLaunchFlags,
+  resolveTirPrivateClusterLaunch,
+  type TirPrivateClusterLaunch,
+  type TirPrivateClusterLaunchFlags
+} from '../private-cluster/index.js';
 import { assertUsableReservedIp } from '../reserved-ip/index.js';
 import {
   findSshGroup,
   type TirSecurityGroupClient
 } from '../security-group/index.js';
 import { resolveSshKeys } from '../ssh-key/index.js';
+import type { TirImageApiVersion, TirImageClient } from '../image/index.js';
+import {
+  getSnapshotLaunchSource,
+  type TirVmSnapshotLaunchSource
+} from '../vm-snapshot/index.js';
 import { getVpc, type TirVpcItem } from '../vpc/index.js';
 import {
   assertCountNameFits,
@@ -24,13 +38,14 @@ import {
   findHourlyPlan,
   findVmImageVersion,
   freeDiskFor,
+  freeDiskForGpus,
   listVmPlans,
   normalizeBilling,
   normalizeVmCount,
   normalizeVmDisk,
   normalizeVmName,
   usageError,
-  type CommittedChoice,
+  vmError,
   type NormalizedBilling
 } from './checks.js';
 import type {
@@ -39,9 +54,12 @@ import type {
   TirVmRuntime
 } from './types.js';
 
+// The create body, plus the snapshot a VM's disk is cloned from.
+type VmCreateBody = TirNotebookCreateRequest & { snapshot_id?: number };
+
 export interface PreparedVmCreate {
   billing: TirVmBilling | undefined;
-  body: TirNotebookCreateRequest;
+  body: VmCreateBody;
   question: string | undefined;
   // Set when the project's SSH group was picked for the caller.
   securityGroupId: number | undefined;
@@ -50,14 +68,17 @@ export interface PreparedVmCreate {
 
 interface CreateFlags {
   billing: NormalizedBilling | undefined;
+  // Set with --private-cluster-id, which takes the place of a plan.
+  cluster: TirPrivateClusterLaunchFlags | undefined;
   count: number;
   datasetIds: number[];
   disk: number | undefined;
-  imageVersionId: number;
+  imageVersionId: number | undefined;
   name: string;
   planId: number;
   reservedIpId: number | undefined;
   securityGroupId: number | undefined;
+  snapshotId: number | undefined;
   sshKeyIds: number[];
   startupScriptIds: number[];
   vpcId: number | undefined;
@@ -70,7 +91,9 @@ interface SecurityGroupChoice {
 }
 
 interface CreateLookups {
+  cluster: TirPrivateClusterLaunch | undefined;
   imageVersion: number;
+  snapshot: TirVmSnapshotLaunchSource | undefined;
   keys: string[];
   plans: TirPlanItem[];
   securityGroup: SecurityGroupChoice;
@@ -84,10 +107,13 @@ export async function prepareCreate(
 ): Promise<PreparedVmCreate> {
   const flags = readCreateFlags(options);
   const lookups = await lookUp(runtime, credentials, flags);
+  if (lookups.cluster !== undefined) {
+    return prepareClusterCreate(flags, lookups, lookups.cluster);
+  }
   const plan = findHourlyPlan(
     lookups.plans,
     flags.planId,
-    flags.imageVersionId
+    lookups.imageVersion
   );
   const committed =
     flags.billing === undefined
@@ -108,7 +134,14 @@ export async function prepareCreate(
             committed_plan_id: committed.committedPlanId,
             post_commit_behavior: committed.postCommitBehavior
           },
-    body: buildBody(flags, lookups, plan, committed),
+    body: buildBody(
+      flags,
+      lookups,
+      committed === undefined
+        ? { sku_item_price_id: flags.planId }
+        : committedPlanRequest(committed),
+      freeDiskFor(plan)
+    ),
     question:
       committed === undefined
         ? undefined
@@ -117,6 +150,32 @@ export async function prepareCreate(
       ? lookups.securityGroup.id
       : undefined,
     warnings: collectWarnings(lookups)
+  };
+}
+
+// On a private cluster: no plan and no commitment.
+function prepareClusterCreate(
+  flags: CreateFlags,
+  lookups: CreateLookups,
+  cluster: TirPrivateClusterLaunch
+): PreparedVmCreate {
+  checkVpc(flags, lookups.vpc);
+  const freeDisk = freeDiskForGpus(cluster.body.custom_sku.gpu);
+  return {
+    billing: undefined,
+    body: buildBody(flags, lookups, cluster.body, freeDisk),
+    question: undefined,
+    securityGroupId: lookups.securityGroup.defaulted
+      ? lookups.securityGroup.id
+      : undefined,
+    warnings: [
+      ...collectWarnings(lookups),
+      describeTirPrivateClusterBilling(
+        cluster,
+        flags.count > 1 ? 'Each VM' : 'The VM',
+        { freeGb: freeDisk, label: 'Its disk' }
+      )
+    ]
   };
 }
 
@@ -140,26 +199,50 @@ function readCreateFlags(options: TirVmCreateOptions): CreateFlags {
   }
   const name = normalizeVmName(options.name);
   assertCountNameFits(name, count);
+  if (
+    options.imageVersionId === undefined &&
+    options.snapshotId === undefined
+  ) {
+    throw usageError(
+      'Give `--image-version-id` or `--snapshot-id`.',
+      `Pick an image version from \`${formatTirCommand('vm image list')}\`, or a ready snapshot from \`${formatTirCommand('vm snapshot list')}\`.`
+    );
+  }
+
+  const cluster = readTirPrivateClusterLaunchFlags(options);
+  if (cluster !== undefined) {
+    assertNoPlanOnPrivateCluster(options);
+  } else if (options.planId === undefined) {
+    throw usageError(
+      'Pick a plan with --plan-id.',
+      `Find one with \`${formatTirCommand('vm plan list')}\`, or launch on a private cluster with --private-cluster-id, --cpu and --memory.`
+    );
+  }
 
   return {
-    billing: normalizeBilling(options),
+    billing: cluster === undefined ? normalizeBilling(options) : undefined,
+    cluster,
     count,
     datasetIds,
     disk:
       options.disk === undefined ? undefined : normalizeVmDisk(options.disk),
-    imageVersionId: normalizePositiveId(
+    imageVersionId: optionalId(
       options.imageVersionId,
       'Image version ID',
       '--image-version-id'
     ),
     name,
-    planId: normalizePositiveId(options.planId, 'Plan ID', '--plan-id'),
+    planId:
+      options.planId === undefined
+        ? 0
+        : normalizePositiveId(options.planId, 'Plan ID', '--plan-id'),
     reservedIpId,
     securityGroupId: optionalId(
       options.securityGroupId,
       'Security group ID',
       '--security-group-id'
     ),
+    snapshotId: optionalId(options.snapshotId, 'Snapshot ID', '--snapshot-id'),
     sshKeyIds: normalizePositiveIds(
       options.sshKeyId ?? [],
       'SSH key ID',
@@ -195,12 +278,32 @@ async function lookUp(
       `Add one with \`${formatTirCommand('ssh-key create --name <name> --public-key-file <path>')}\` if \`${formatTirCommand('ssh-key list')}\` is empty.`
     );
   }
+  const snapshot =
+    flags.snapshotId === undefined
+      ? undefined
+      : await getSnapshotLaunchSource(
+          runtime.createTirVmSnapshotClient(credentials),
+          flags.snapshotId
+        );
+  const imageVersionId = launchImageVersion(flags, snapshot);
+  const planClient = runtime.createTirPlanClient(credentials);
   const [imageVersion, plans, keys, securityGroup, vpc] = await Promise.all([
-    findVmImageVersion(
+    findLaunchImage(
       runtime.createTirImageClient(credentials),
-      flags.imageVersionId
+      imageVersionId,
+      snapshot !== undefined
     ),
-    listVmPlans(runtime.createTirPlanClient(credentials), flags.imageVersionId),
+    flags.cluster === undefined
+      ? listVmPlans(planClient, imageVersionId)
+      : resolveTirPrivateClusterLaunch(
+          {
+            plan: planClient,
+            privateCluster: runtime.createTirPrivateClusterClient(credentials)
+          },
+          flags.cluster,
+          { imageVersionId, service: 'vm' },
+          { location: credentials.location, projectId: credentials.project_id }
+        ),
     resolveSshKeys(runtime.createTirSshKeyClient(credentials), flags.sshKeyIds),
     chooseSecurityGroup(
       runtime.createTirSecurityGroupClient(credentials),
@@ -219,12 +322,66 @@ async function lookUp(
   ]);
 
   return {
+    cluster: Array.isArray(plans) ? undefined : plans,
     imageVersion: imageVersion.image_version_id,
     keys: keys.map((key) => key.text),
-    plans,
+    plans: Array.isArray(plans) ? plans : [],
     securityGroup,
+    snapshot,
     vpc
   };
+}
+
+// A launch from a snapshot runs the snapshot's own image version, and its
+// disk cannot be smaller than the snapshot's.
+function launchImageVersion(
+  flags: CreateFlags,
+  snapshot: TirVmSnapshotLaunchSource | undefined
+): number {
+  if (snapshot === undefined) {
+    // readCreateFlags refuses a create with neither.
+    return flags.imageVersionId ?? 0;
+  }
+  if (
+    flags.imageVersionId !== undefined &&
+    flags.imageVersionId !== snapshot.image_version_id
+  ) {
+    throw usageError(
+      `Snapshot ${snapshot.id} was taken from image version ${snapshot.image_version_id}.`,
+      `Use the snapshot's source image version ${snapshot.image_version_id}, or omit --image-version-id.`
+    );
+  }
+  if (
+    flags.disk !== undefined &&
+    snapshot.disk_floor_gb !== null &&
+    flags.disk < snapshot.disk_floor_gb
+  ) {
+    throw usageError(
+      `--disk must be at least ${snapshot.disk_floor_gb} GB, the snapshot's source disk.`,
+      `Use --disk ${snapshot.disk_floor_gb} or more.`
+    );
+  }
+  return snapshot.image_version_id;
+}
+
+// A snapshot's image version can be retired after it was taken.
+async function findLaunchImage(
+  client: TirImageClient,
+  versionId: number,
+  fromSnapshot: boolean
+): Promise<TirImageApiVersion> {
+  try {
+    return await findVmImageVersion(client, versionId);
+  } catch (error: unknown) {
+    if (fromSnapshot && error instanceof AppError && error.code === 'USAGE') {
+      throw vmError(
+        'TIR_VM_SNAPSHOT_NO_IMAGE',
+        "This snapshot's image version is no longer available, so it can't be launched.",
+        `Choose another snapshot from \`${formatTirCommand('vm snapshot list')}\`.`
+      );
+    }
+    throw error;
+  }
 }
 
 // With keys and no group, the project's SSH group, as the console picks it.
@@ -324,19 +481,19 @@ function collectWarnings(lookups: CreateLookups): string[] {
     : [lookups.securityGroup.warning];
 }
 
+// compute is the plan, or on a private cluster the cluster and resources.
 function buildBody(
   flags: CreateFlags,
   lookups: CreateLookups,
-  plan: TirPlanItem,
-  committed: CommittedChoice | undefined
-): TirNotebookCreateRequest {
+  compute: Partial<VmCreateBody>,
+  freeDisk: number
+): VmCreateBody {
   return {
-    ...(committed === undefined
-      ? { sku_item_price_id: flags.planId }
-      : committedPlanRequest(committed)),
-    ...optionalFields(flags, lookups),
     cluster_type: 'tir-cluster',
-    disk_size_in_gb: flags.disk ?? freeDiskFor(plan),
+    ...compute,
+    ...optionalFields(flags, lookups),
+    disk_size_in_gb:
+      flags.disk ?? Math.max(freeDisk, lookups.snapshot?.disk_floor_gb ?? 0),
     image_type: 'pre-built',
     image_version_id: lookups.imageVersion,
     instance_type: 'paid_usage',
@@ -349,7 +506,7 @@ function buildBody(
 function optionalFields(
   flags: CreateFlags,
   lookups: CreateLookups
-): Partial<TirNotebookCreateRequest> {
+): Partial<VmCreateBody> {
   return {
     ...(flags.datasetIds.length > 0
       ? { dataset_id_list: flags.datasetIds }
@@ -365,6 +522,9 @@ function optionalFields(
       ? {}
       : { reserve_ip_id: flags.reservedIpId }),
     ...(flags.count > 1 ? { quantity: flags.count } : {}),
+    ...(lookups.snapshot === undefined
+      ? {}
+      : { snapshot_id: lookups.snapshot.id }),
     ...(lookups.vpc === undefined
       ? {}
       : {

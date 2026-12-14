@@ -33,6 +33,8 @@ export function buildTirTrainingClusterCommand(runtime: CliRuntime): Command {
       runtime.createTirDatasetClient(credentials),
     createTirPfsClient: (credentials) =>
       runtime.createTirPfsClient(credentials),
+    createTirReservedIpClient: (credentials) =>
+      runtime.createTirReservedIpClient(credentials),
     createTirSecurityGroupClient: (credentials) =>
       runtime.createTirSecurityGroupClient(credentials),
     createTirSfsClient: (credentials) =>
@@ -48,6 +50,7 @@ export function buildTirTrainingClusterCommand(runtime: CliRuntime): Command {
     progress: (line) => {
       runtime.stderr.write(line);
     },
+    prompt: (message) => runtime.prompt(message),
     store: runtime.store
   });
   const command = new Command('training-cluster').description(
@@ -123,6 +126,8 @@ export function buildTirTrainingClusterCommand(runtime: CliRuntime): Command {
   for (const type of ['sfs', 'pfs', 'dataset'] as const) {
     addStorageCommands(command, service, run, type);
   }
+  addSlurmCommands(command, service, run);
+  addNetworkCommands(command, service, run);
 
   command.action(() => {
     command.outputHelp();
@@ -210,6 +215,10 @@ function addCreateCommand(
         '--lifecycle-script-file <path>',
         'Script to run on the nodes as they start; - reads stdin.'
       )
+      .option(
+        '--slurm-config-file <path>',
+        'Slurm configuration as JSON (extra slurm.conf, prolog and epilog scripts), like the item of slurm-config get --json without partitions; - reads stdin.'
+      )
       .option('--wait', 'Wait until every worker has joined (status running).')
       .option(
         '--wait-timeout <duration>',
@@ -222,7 +231,7 @@ function addCreateCommand(
       )
       .addHelpText(
         'after',
-        `\nExample:\n  ${formatTirCommand('training-cluster create --name llm-train-a --plan-id 9001 --nodes 2 --image-version-id 12 --ssh-key-id 301 --sfs-id 77:/shared --wait')}\n`
+        `\nExample:\n  ${formatTirCommand('training-cluster create --name llm-train-a --plan-id <plan-id> --nodes 2 --image-version-id <image-version-id> --ssh-key-id <ssh-key-id> --sfs-id <sfs-id>:/shared --wait')}\nFind <plan-id> with ${formatTirCommand('training-cluster plan list')}, <image-version-id> with ${formatTirCommand('training-cluster image list')}, <ssh-key-id> with ${formatTirCommand('ssh-key list')} and <sfs-id> with ${formatTirCommand('sfs list')}.\n`
       )
   ).action(
     run((options: Parameters<TirTrainingClusterService['create']>[0]) =>
@@ -318,6 +327,19 @@ function addLifecycleCommands(
         clusterId: string,
         options: Parameters<TirTrainingClusterService['restart']>[1]
       ) => service.restart(clusterId, options)
+    )
+  );
+
+  addTirContextOptions(
+    command
+      .command('reconfigure <clusterId>')
+      .description(
+        "Apply the cluster's saved settings to it again (the console's Reconfigure Cluster), from Creating until Running."
+      )
+      .option('--force', FORCE_HELP)
+  ).action(
+    run((clusterId: string, options: object) =>
+      service.reconfigure(clusterId, options)
     )
   );
 
@@ -496,4 +518,241 @@ function addStorageCommands(
     )
   );
   command.addCommand(group);
+}
+
+function addSlurmCommands(
+  command: Command,
+  service: TirTrainingClusterService,
+  run: Run
+): void {
+  const slurmConfig = new Command('slurm-config').description(
+    "A cluster's Slurm configuration: extra slurm.conf settings, prolog and epilog scripts, partitions and the default partition."
+  );
+  addTirContextOptions(
+    slurmConfig
+      .command('get <clusterId>')
+      .description('Show the saved Slurm configuration.')
+  ).action(
+    run((clusterId: string, options: object) =>
+      service.slurmConfigGet(clusterId, options)
+    )
+  );
+  addTirContextOptions(
+    slurmConfig
+      .command('update <clusterId>')
+      .description(
+        'Apply a Slurm configuration to a running cluster. Fields the file leaves out keep their value; partitions replace the saved list.'
+      )
+      .requiredOption(
+        '--slurm-config-file <path>',
+        'The configuration as JSON, like the item of slurm-config get --json; - reads stdin.'
+      )
+      .option('--force', FORCE_HELP)
+  ).action(
+    run(
+      (
+        clusterId: string,
+        options: Parameters<TirTrainingClusterService['slurmConfigUpdate']>[1]
+      ) => service.slurmConfigUpdate(clusterId, options)
+    )
+  );
+  command.addCommand(slurmConfig);
+
+  const partition = new Command('partition').description(
+    'Slurm partitions of a running cluster. Each change rewrites slurm.conf; running jobs keep running.'
+  );
+  addTirContextOptions(
+    partition
+      .command('list <clusterId>')
+      .description(
+        "List the partitions: Slurm's live ones, the platform's, and saved ones Slurm does not show."
+      )
+  ).action(
+    run((clusterId: string, options: object) =>
+      service.partitionList(clusterId, options)
+    )
+  );
+  for (const verb of ['add', 'update'] as const) {
+    const sub = partition
+      .command(`${verb} <clusterId>`)
+      .description(
+        verb === 'add'
+          ? 'Add a partition (up to 20).'
+          : 'Change a partition. A partition is renamed by deleting it and adding it again.'
+      )
+      .requiredOption('--name <name>', 'Partition name.');
+    const nodeHelp =
+      'Slurm node, like slinky-0 or slinky-[0-3]; ALL for every node. Repeat for more.';
+    if (verb === 'add') {
+      sub.requiredOption('--node <name>', nodeHelp, collect);
+    } else {
+      sub.option('--node <name>', `${nodeHelp} Replaces the list.`, collect);
+    }
+    sub
+      .option(
+        '--state <state>',
+        `UP, DOWN, DRAIN or INACTIVE${verb === 'add' ? ' (default UP)' : ''}.`
+      )
+      .option(
+        '--max-time <time>',
+        `Longest job, like 24:00:00 or UNLIMITED${verb === 'add' ? ' (the default)' : ''}.`
+      )
+      .option('--default-time <time>', 'Time limit of a job that sets none.')
+      .option(
+        '--extra-config <text>',
+        'Extra Slurm partition options, one Key=Value per line (DefCpuPerGPU, AllowGroups, ...).'
+      )
+      .option('--default', 'Make it the default partition.')
+      .option('--disable', 'Keep it saved but out of slurm.conf.');
+    if (verb === 'update') {
+      sub
+        .option(
+          '--no-default',
+          'Make the platform partition the default again.'
+        )
+        .option('--enable', 'Put a disabled partition back in slurm.conf.');
+    }
+    addTirContextOptions(sub).action(
+      run(
+        (
+          clusterId: string,
+          options: Parameters<TirTrainingClusterService['partitionAdd']>[1]
+        ) =>
+          verb === 'add'
+            ? service.partitionAdd(clusterId, options)
+            : service.partitionUpdate(clusterId, options)
+      )
+    );
+  }
+  addTirContextOptions(
+    partition
+      .command('delete <clusterId>')
+      .description(
+        'Delete a partition. Queued jobs that name it will not be scheduled.'
+      )
+      .requiredOption('--name <name>', 'Partition name.')
+      .option('--force', FORCE_HELP)
+  ).action(
+    run(
+      (
+        clusterId: string,
+        options: Parameters<TirTrainingClusterService['partitionDelete']>[1]
+      ) => service.partitionDelete(clusterId, options)
+    )
+  );
+  command.addCommand(partition);
+
+  const log = new Command('log').description(
+    "Training cluster logs: the login and worker pods' output."
+  );
+  addTirContextOptions(
+    log
+      .command('list <clusterId>')
+      .description("Print one pod's log, the first pod unless --pod names one.")
+      .option('--pod <name>', 'Pod, like slurm-login or worker-0.')
+  ).action(
+    run(
+      (
+        clusterId: string,
+        options: Parameters<TirTrainingClusterService['logList']>[1]
+      ) => service.logList(clusterId, options)
+    )
+  );
+  command.addCommand(log);
+}
+
+function addNetworkCommands(
+  command: Command,
+  service: TirTrainingClusterService,
+  run: Run
+): void {
+  const securityGroup = new Command('security-group').description(
+    "A running cluster's security groups; their inbound rules are its open ports."
+  );
+  addTirContextOptions(
+    securityGroup
+      .command('list <clusterId>')
+      .description('List the security groups attached to a cluster.')
+  ).action(
+    run((clusterId: string, options: object) =>
+      service.securityGroupList(clusterId, options)
+    )
+  );
+  addTirContextOptions(
+    securityGroup
+      .command('attach <clusterId>')
+      .description(
+        'Attach up to five security groups. After a failure, reports which landed.'
+      )
+      .requiredOption(
+        '--security-group-id <id>',
+        `Security group from ${formatTirCommand('security-group list')}. Repeat for up to five.`,
+        collect
+      )
+  ).action(
+    run(
+      (
+        clusterId: string,
+        options: Parameters<TirTrainingClusterService['securityGroupAttach']>[1]
+      ) => service.securityGroupAttach(clusterId, options)
+    )
+  );
+  addTirContextOptions(
+    securityGroup
+      .command('detach <clusterId>')
+      .description('Detach security groups. At least one must stay.')
+      .requiredOption(
+        '--security-group-id <id>',
+        'Attached security group id. Repeat for more.',
+        collect
+      )
+      .option('--force', FORCE_HELP)
+  ).action(
+    run(
+      (
+        clusterId: string,
+        options: Parameters<TirTrainingClusterService['securityGroupDetach']>[1]
+      ) => service.securityGroupDetach(clusterId, options)
+    )
+  );
+  command.addCommand(securityGroup);
+
+  const reservedIp = new Command('reserved-ip').description(
+    "A running cluster's reserved public IPs. Reserve one with tir reserved-ip reserve."
+  );
+  addTirContextOptions(
+    reservedIp
+      .command('attach <clusterId>')
+      .description(
+        'Attach an available reserved IP from this project and location.'
+      )
+      .requiredOption(
+        '--reserved-ip-id <id>',
+        `Available IP from ${formatTirCommand('reserved-ip list')}.`
+      )
+  ).action(
+    run(
+      (
+        clusterId: string,
+        options: Parameters<TirTrainingClusterService['reservedIpAttach']>[1]
+      ) => service.reservedIpAttach(clusterId, options)
+    )
+  );
+  addTirContextOptions(
+    reservedIp
+      .command('detach <clusterId>')
+      .description(
+        'Detach a reserved IP; it stays reserved and billed. The cluster must keep one public IP.'
+      )
+      .requiredOption('--reserved-ip-id <id>', 'Attached reserved IP id.')
+      .option('--force', FORCE_HELP)
+  ).action(
+    run(
+      (
+        clusterId: string,
+        options: Parameters<TirTrainingClusterService['reservedIpDetach']>[1]
+      ) => service.reservedIpDetach(clusterId, options)
+    )
+  );
+  command.addCommand(reservedIp);
 }

@@ -3,7 +3,7 @@
 ## What This Command Group Does
 
 `e2ectl tir vm` runs TIR virtual machines: a full operating system with root SSH access on a
-CPU or GPU plan. Use a VM when you need your own kernel, systemd and disk. Use a TIR instance
+CPU or GPU plan. Use a VM when you need your own kernel, systemd and disk. Use a TIR container
 when a ready-made container is enough.
 
 Every command works in the TIR project and location chosen with `tir configure` (see
@@ -29,7 +29,7 @@ e2ectl tir vm plan list --image-version-id <version-id>
 
 - `vm image list` shows one row per VM image version, with whether it runs on CPU and GPU
   plans. The version id is what `--image-version-id` takes. `--json` items have the same
-  shape as `tir instance image list`.
+  shape as `tir container image list`.
 - `vm plan list` shows the VM plans with the hourly plan id and price and whether there is
   capacity now (`available`). Committed plan ids and prices are in `--json` under `committed`.
 - Plan ids are per product and location: take them from this product's `plan list`, never
@@ -40,12 +40,16 @@ e2ectl tir vm plan list --image-version-id <version-id>
 ## Create A VM
 
 ```bash
-e2ectl tir vm create --name web-1 --image-version-id 98 --plan-id <plan-id> \
+e2ectl tir vm create --name web-1 --image-version-id <image-version-id> --plan-id <plan-id> \
   --ssh-key-id 701 --wait
 ```
 
 - `--disk` is the disk size in GB, 30 to 2000. The plan includes 30 GB (CPU and MIG plans) or
   200 GB (whole-GPU plans), which is also the default; only the rest is billed.
+- `--snapshot-id` launches the VM from a ready snapshot instead: its disk is cloned from the
+  snapshot, also one whose VM was deleted. The image version comes from the snapshot, so
+  `--image-version-id` can be left out, and the disk is at least the snapshot's size. See
+  [TIR VM snapshots](./tir-vm-snapshots.md).
 - `--vpc-id` joins a TIR VPC at boot. Without it the VM joins the project's private network.
 - `--dataset-id` attaches a Block disk dataset at boot. Attach object storage after the VM is
   running with `vm dataset attach`; see below.
@@ -62,6 +66,15 @@ e2ectl tir vm create --name web-1 --image-version-id 98 --plan-id <plan-id> \
   to 20 minutes; change that with `--wait-timeout 30m`. Progress goes to stderr, one line per
   change, and shows the launch stage and percent when the platform reports them (for example
   `VM 4102: waiting (provisioning_disk 40%)`), so stdout holds only the result.
+
+On a private cluster your project holds nodes of, give the cluster and the resources in place of
+a plan; its plan covers the compute, so only disk beyond the free size is billed (see the
+[private cluster guide](./tir-private-cluster.md#run-containers-vms-and-endpoints-on-it)):
+
+```bash
+e2ectl tir vm create --name gpu-1 --image-version-id <image-version-id> \
+  --private-cluster-id 31 --cpu 26 --memory 250 --gpu 1 --ssh-key-id 701
+```
 
 If a create `--wait` runs out, the VM still exists and is billed, and it can take hours to
 start if it is waiting for capacity. Check it with `e2ectl tir vm get <id>`.
@@ -82,7 +95,9 @@ e2ectl tir vm restart <id> --wait
 ```
 
 - Stopping a VM stops compute billing. The disk is kept, and the part above the free size is
-  still billed. `vm stop` does not ask.
+  still billed. `vm stop` asks first only on a VM with local NVMe storage at `/mnt/local`, whose
+  contents are erased on stop (`vm get` shows it under Disk); pass `--force` to skip the question
+  in a script.
 - Restarting needs a running VM.
 - `vm relaunch` retries a launch that failed or is stuck. It works only for a launch that can
   be retried.
@@ -147,7 +162,8 @@ e2ectl tir vm vpc detach <id> --vpc-id 12 --wait
 - `vpc create` accepts a private IPv4 range with a `/16` to `/28` prefix. The range is checked
   before anything is created, and free ranges are shown when it is refused. A VPC is billed
   while it exists.
-- `vpc delete` refuses a VPC that still has attached resources. It asks first.
+- `vpc delete` refuses a VPC that still has attached resources. It asks you to type the VPC name,
+  as the console does; any other answer cancels.
 - A VM can join a VPC at boot with `--vpc-id` on any plan. Attaching a VPC to a running VM
   restarts it and asks first. Detaching returns the VM to the project's private network and
   always asks.
@@ -169,8 +185,10 @@ e2ectl tir vm delete <id> --reserve-public-ip --force --wait
 - To keep the address a VM already has, use `e2ectl tir reserved-ip reserve --vm-id <id>`.
   See [TIR access](./tir-access.md).
 - `delete --reserve-public-ip` keeps the VM's public IP as a reserved IP.
+- `vm get` also shows the Egress IP: the address outbound traffic leaves from, which you can
+  allow-list in another service.
 
-## Attach Storage And Alerts
+## Attach Storage, Alerts And Startup Scripts
 
 ```bash
 e2ectl tir vm dataset attach <id> --dataset-id 65
@@ -181,6 +199,8 @@ e2ectl tir vm pfs attach <id> --pfs-id 5:/mnt/pfs
 e2ectl tir vm pfs detach <id> --pfs-id 5 --force
 e2ectl tir vm alert attach <id> --alert-id 14
 e2ectl tir vm alert detach <id> --alert-id 14 --force
+e2ectl tir vm startup-script attach <id> --startup-script-id 61
+e2ectl tir vm startup-script detach <id> --startup-script-id 61 --force
 ```
 
 - A Block disk dataset attaches as a raw disk without a restart. Find it inside the VM by its
@@ -194,6 +214,10 @@ e2ectl tir vm alert detach <id> --alert-id 14 --force
 - An SFS or PFS attach returns a `mounts` list of `{"id","path"}`; a detach returns no mount
   path, because the path is not needed to unmount.
 - Alerts attach only to a running VM. Detaching asks.
+- Startup scripts come from `e2ectl tir startup-script list`. A script attached to a running VM
+  runs at its next start or restart; `e2ectl tir vm get <id>` lists the attached scripts.
+  Detaching asks. The API ignores a script id that is not in the project, so check `get`
+  after attaching.
 
 ## Delete
 
@@ -201,8 +225,10 @@ e2ectl tir vm alert detach <id> --alert-id 14 --force
 e2ectl tir vm delete <id> --wait
 ```
 
-Delete removes the VM and its disk. It asks first, and the disk cannot be recovered. Billing
-closes when the delete starts. `--wait` returns when the VM is gone. To keep the public
+Delete removes the VM and its disk. It asks you to type the VM name, as the console does (any
+other answer cancels), and the disk cannot be recovered. Billing
+closes when the delete starts. The VM's snapshots are kept and still billed; delete them with
+`e2ectl tir vm snapshot delete <snapshot-id>`. `--wait` returns when the VM is gone. To keep the public
 address, add `--reserve-public-ip`. If the VM is already being deleted, the command notes that
 on stderr and exits 0. If `--wait` runs out, the VM is still being deleted; billing stopped
 when the delete began. Check `e2ectl tir vm get <id>`.
@@ -222,8 +248,10 @@ With `--json`, each command prints exactly one JSON document on stdout:
 "mounts":[{"id":9,"path":"/mnt/sfs"}]}` for SFS and PFS; a detach has no `mounts`
 - `{"action":"dataset-attach","vm_id":4102,"dataset_ids":[65],"done_ids":[65],
 "cancelled":false}` for datasets and alerts, with `warnings` when a restart is implied
+- `{"action":"startup-script-detach","vm_id":4102,"startup_script_ids":[61],"done_ids":[61],
+"cancelled":false}` for startup scripts; an attach has no `cancelled`
 
-A VM item is the shared notebook item. The keys that matter to scripts are `id`, `name`,
+A VM item has the same shape as a container item. The keys that matter to scripts are `id`, `name`,
 `status`, `ssh.command`, `public_ip`, `private_ip`, `vpc`, `progress`, `plan`, `image`,
 `committed`, `reserved_ips`, `vpc_ips`, `ssh_keys`, `startup_scripts`, `actions_locked`,
 `internet_blocked`, `recovery_mode`, `launch_flow` and `local_storage_gb`. `ssh.command` is
@@ -263,7 +291,8 @@ command that needs confirmation exits 2 and asks for `--force`.
 ## Related Guides
 
 - [TIR](./tir.md)
-- [TIR instances](./tir-instances.md)
+- [TIR containers](./tir-containers.md)
 - [TIR access](./tir-access.md): SSH keys, security groups, reserved IPs, startup scripts
 - [TIR storage](./tir-storage.md): datasets, SFS and PFS
 - [TIR alerts](./tir-alerts.md)
+- [TIR VM snapshots](./tir-vm-snapshots.md)

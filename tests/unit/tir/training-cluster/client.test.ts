@@ -120,6 +120,40 @@ describe('TirTrainingClusterApiClient', () => {
   });
 });
 
+describe('TirTrainingClusterApiClient Slurm, logs and security groups', () => {
+  it('calls the read routes and unwraps their lists', async () => {
+    const { calls, transport } = createStubTransport({
+      partitions: [{ partition_name: 'all' }],
+      pods: [{ alias: 'worker-0', name: 'w' }]
+    });
+    const client = new TirTrainingClusterApiClient(transport);
+
+    expect(await client.listSlurmPartitions(501)).toEqual([
+      { partition_name: 'all' }
+    ]);
+    expect(await client.listPods(501)).toEqual([
+      { alias: 'worker-0', name: 'w' }
+    ]);
+    await client.getPodLogs(501, 'pod/0');
+    await client.listSecurityGroups(501);
+
+    expect(calls.map((call) => call.path)).toEqual([
+      '/distributed_jobs_v2/cluster/501/slurm-partitions/',
+      '/distributed_jobs_v2/cluster/501/pods/',
+      '/distributed_jobs_v2/cluster/501/pods/pod%2F0/logs/',
+      '/distributed_jobs_v2/cluster/501/security-groups/'
+    ]);
+  });
+
+  it('reads missing partition and pod lists as empty', async () => {
+    const client = new TirTrainingClusterApiClient(
+      createStubTransport({}).transport
+    );
+    expect(await client.listSlurmPartitions(501)).toEqual([]);
+    expect(await client.listPods(501)).toEqual([]);
+  });
+});
+
 describe('TirReservedIpApiClient reserve', () => {
   it('keeps a training cluster address through the cluster action route', async () => {
     const { calls, transport } = createStubTransport({ id: 9 });

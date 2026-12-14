@@ -4,7 +4,6 @@ import type {
   SupportTicketCloseRequest,
   SupportTicketCreateRequest,
   SupportTicketCreateResult,
-  SupportTicketDepartment,
   SupportTicketDetail,
   SupportTicketGetQuery,
   SupportTicketReopenRequest,
@@ -26,7 +25,6 @@ const TICKET_REOPEN_PATH = '/ticket_management/ticket-comment-reopen/';
 const TICKET_CONVERSATION_PATH = '/ticket_management/ticket-conservation/';
 const TICKET_THREAD_PATH = '/ticket_management/ticket-thread-conservation/';
 const TICKET_TIMELINE_PATH = '/ticket_management/ticket-timeline/';
-const DEPARTMENTS_PATH = '/ticket_management/departments/';
 
 export interface SupportTicketListPage {
   account_manager: string | null;
@@ -83,10 +81,10 @@ export interface SupportTicketClient {
   createTicket(
     body: SupportTicketCreateRequest
   ): Promise<SupportTicketCreateResult>;
-  listDepartments(): Promise<SupportTicketDepartment[]>;
   getThread(
     ticketId: number,
-    threadId: string
+    threadId: string,
+    query?: SupportTicketGetQuery
   ): Promise<SupportTicketThreadDetail>;
   getTicket(
     ticketId: number,
@@ -126,18 +124,6 @@ export class SupportTicketApiClient implements SupportTicketClient {
     return response.data;
   }
 
-  async listDepartments(): Promise<SupportTicketDepartment[]> {
-    const response = await this.transport.get<
-      ApiEnvelope<SupportTicketDepartment[]>
-    >(DEPARTMENTS_PATH, {
-      // The departments catalogue is account-global; it is not scoped to a
-      // project, so do not require/append project context for this call.
-      includeProjectContext: false
-    });
-
-    return Array.isArray(response.data) ? response.data : [];
-  }
-
   async getTicket(
     ticketId: number,
     query: SupportTicketGetQuery = {}
@@ -170,11 +156,18 @@ export class SupportTicketApiClient implements SupportTicketClient {
 
   async getThread(
     ticketId: number,
-    threadId: string
+    threadId: string,
+    query: SupportTicketGetQuery = {}
   ): Promise<SupportTicketThreadDetail> {
+    // SOC and Abuse threads are read with the same marker as the ticket.
     const response = await this.transport.get<
       ApiEnvelope<SupportTicketThreadDetail>
-    >(`${TICKET_THREAD_PATH}${ticketId}/${threadId}/`);
+    >(`${TICKET_THREAD_PATH}${ticketId}/${threadId}/`, {
+      query: {
+        abuse_ticket: query.abuse_ticket === true ? 'true' : undefined,
+        soc_ticket: query.soc_ticket === true ? 'true' : undefined
+      }
+    });
 
     return response.data;
   }
@@ -263,9 +256,8 @@ export class SupportTicketApiClient implements SupportTicketClient {
     ticketRowId: number,
     body: SupportTicketReplyRequest
   ): Promise<SupportTicketReplyResult> {
-    // The reply endpoint routes SOC/Abuse tickets to their own tables based on
-    // the `soc_ticket` / `abuse_ticket` flags read from the request BODY (not
-    // the query string), so they must travel in the body.
+    // The reply call reads the SOC and Abuse markers from the request body,
+    // not the query string.
     const response = await this.transport.post<
       ApiEnvelope<{ message?: string } | null>
     >(`${TICKET_REPLY_PATH}${ticketRowId}/`, {
@@ -293,7 +285,9 @@ function buildTimelineQuery(
   query: SupportTicketTimelineQuery
 ): Record<string, string | undefined> {
   return {
+    abuse_ticket: query.abuse_ticket === true ? 'true' : undefined,
     month: query.month === undefined ? undefined : String(query.month),
+    soc_ticket: query.soc_ticket === true ? 'true' : undefined,
     year: query.year === undefined ? undefined : String(query.year)
   };
 }

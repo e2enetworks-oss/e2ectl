@@ -207,6 +207,7 @@ describe('tir reserved-ip create', () => {
         createTirNotebookClient: () => ({}) as never,
         createTirReservedIpClient: () => client,
         isInteractive: true,
+        prompt: () => Promise.resolve(''),
         store
       }).create({})
     ).toEqual({ action: 'create', cancelled: true, items: [], waited: false });
@@ -258,7 +259,7 @@ describe('tir reserved-ip delete', () => {
       message:
         'Reserved IP 78 (203.0.113.11) is attached to compute 5512 (trainer).',
       suggestion: expect.stringContaining(
-        'tir instance reserved-ip detach 5512 --reserved-ip-id 78'
+        'tir container reserved-ip detach 5512 --reserved-ip-id 78'
       ) as string
     });
     expect(client.deleteReservedIp).not.toHaveBeenCalled();
@@ -270,7 +271,7 @@ describe('tir reserved-ip delete', () => {
     ).rejects.toMatchObject({ code: 'TIR_NOT_FOUND' });
   });
 
-  it('needs --force without a terminal, and reports a declined prompt', async () => {
+  it('needs --force without a terminal, and cancels on a wrong typed address', async () => {
     const client = fakeClient();
     await expect(
       run(client, ['--json', 'tir', 'reserved-ip', 'delete', '77'])
@@ -278,11 +279,27 @@ describe('tir reserved-ip delete', () => {
 
     expect(
       await run(client, ['tir', 'reserved-ip', 'delete', '77'], {
-        confirm: vi.fn(() => Promise.resolve(false)),
-        isInteractive: true
+        isInteractive: true,
+        prompt: vi.fn(() => Promise.resolve('203.0.113.1'))
       })
     ).toBe('Deletion cancelled.\n');
     expect(client.deleteReservedIp).not.toHaveBeenCalled();
+  });
+
+  it('releases once the address is typed', async () => {
+    const client = fakeClient();
+    const prompt = vi.fn(() => Promise.resolve('203.0.113.10'));
+    await run(client, ['tir', 'reserved-ip', 'delete', '77'], {
+      isInteractive: true,
+      prompt
+    });
+
+    expect(prompt).toHaveBeenCalledWith(
+      expect.stringContaining(
+        'Type the reserved IP address to confirm (203.0.113.10)'
+      )
+    );
+    expect(client.deleteReservedIp).toHaveBeenCalledWith(77);
   });
 
   it('releases a free IP with --force', async () => {
@@ -339,11 +356,17 @@ describe('TirReservedIpApiClient', () => {
     await client.createReservedIp();
     await client.listReservedIps();
     await client.deleteReservedIp(77);
+    await client.listVpcIps();
 
     expect(calls).toEqual([
       { method: 'POST', options: { body: {} }, path: '/reserved_ips/' },
       { method: 'GET', options: undefined, path: '/reserved_ips/' },
-      { method: 'DELETE', options: undefined, path: '/reserved_ips/77/' }
+      { method: 'DELETE', options: undefined, path: '/reserved_ips/77/' },
+      {
+        method: 'GET',
+        options: undefined,
+        path: '/reserved_ips/private-ip/'
+      }
     ]);
   });
 });
@@ -505,7 +528,7 @@ describe('tir reserved-ip reserve', () => {
     return { getNotebook: vi.fn(() => Promise.resolve(NOTEBOOK)) };
   }
 
-  it('keeps an instance public IP and names instance_id', async () => {
+  it('keeps a container public IP and names container_id', async () => {
     const client = fakeClient();
     const notebooks = notebookClient();
 
@@ -516,7 +539,7 @@ describe('tir reserved-ip reserve', () => {
         'tir',
         'reserved-ip',
         'reserve',
-        '--instance-id',
+        '--container-id',
         '5513',
         '--force'
       ],
@@ -528,7 +551,7 @@ describe('tir reserved-ip reserve', () => {
     expect(JSON.parse(output)).toMatchObject({
       action: 'reserve',
       cancelled: false,
-      instance_id: 5513,
+      container_id: 5513,
       item: { id: 78, status: 'unavailable' }
     });
   });
@@ -546,11 +569,11 @@ describe('tir reserved-ip reserve', () => {
     );
 
     expect(JSON.parse(output)).toMatchObject({ vm_id: 5513 });
-    expect(JSON.parse(output)).not.toHaveProperty('instance_id');
+    expect(JSON.parse(output)).not.toHaveProperty('container_id');
   });
 
-  it.each(['Public IP not found', 'Invalid request, instance does not exist'])(
-    'says the instance has no public IP on a 404 "%s"',
+  it.each(['Public IP not found', 'Invalid request, container does not exist'])(
+    'says the container has no public IP on a 404 "%s"',
     async (text) => {
       const client = fakeClient({
         reserveNotebookIp: () => Promise.reject(apiError(404, text))
@@ -559,12 +582,19 @@ describe('tir reserved-ip reserve', () => {
       await expect(
         run(
           client,
-          ['tir', 'reserved-ip', 'reserve', '--instance-id', '5513', '--force'],
+          [
+            'tir',
+            'reserved-ip',
+            'reserve',
+            '--container-id',
+            '5513',
+            '--force'
+          ],
           { createTirNotebookClient: () => notebookClient() as never }
         )
       ).rejects.toMatchObject({
         code: 'TIR_RESERVED_IP_NO_PUBLIC_IP',
-        message: 'Instance 5513 has no public IP to keep.'
+        message: 'Container 5513 has no public IP to keep.'
       });
     }
   );
@@ -599,7 +629,7 @@ describe('tir reserved-ip reserve', () => {
         'tir',
         'reserved-ip',
         'reserve',
-        '--instance-id',
+        '--container-id',
         '5513',
         '--vm-id',
         '5514',
@@ -615,7 +645,7 @@ describe('tir reserved-ip reserve', () => {
 
     const output = await run(
       client,
-      ['tir', 'reserved-ip', 'reserve', '--instance-id', '5513'],
+      ['tir', 'reserved-ip', 'reserve', '--container-id', '5513'],
       {
         confirm,
         createTirNotebookClient: () => notebookClient() as never,

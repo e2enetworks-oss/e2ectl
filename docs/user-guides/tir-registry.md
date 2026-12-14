@@ -3,7 +3,7 @@
 ## What This Command Group Does
 
 `e2ectl tir registry` manages private container registries in the current TIR project and
-location. You push images to a registry with Docker, then run them on TIR instances. Public
+location. You push images to a registry with Docker, then run them on TIR containers. Public
 images need no registry. Registry storage is billed per GB.
 
 ## Common Tasks
@@ -46,8 +46,10 @@ e2ectl tir registry repository delete <registry-id> --repository trainer
 ```
 
 A tag names an image; deleting the tag deletes the image, and every other tag on the same image
-goes too. The question lists them. Instances started from an image by tag (not by digest) cannot
-restart after it is deleted. Each delete asks first; pass `--force` in scripts. With `--force`,
+goes too. The question lists them. Containers started from an image by tag (not by digest) cannot
+restart after it is deleted. Each delete asks you to type a name, as the console does: the tag for
+`tag delete`, the full repository name (`<registry-name>/<repository>`) for `repository delete`,
+and the registry name for `registry delete`. Any other answer cancels. Pass `--force` in scripts. With `--force`,
 the other tags that went too are printed on stderr, and in `--json` the result carries `digest`
 and, when there were other tags, `warnings`.
 

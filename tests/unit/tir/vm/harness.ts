@@ -9,9 +9,11 @@ import type {
   TirNotebookClient
 } from '../../../../src/tir/notebook/index.js';
 import type { TirPlanApiGroups } from '../../../../src/tir/plan/index.js';
+import type { TirPrivateClusterClient } from '../../../../src/tir/private-cluster/index.js';
 import type { TirReservedIpClient } from '../../../../src/tir/reserved-ip/index.js';
 import type { TirSecurityGroupClient } from '../../../../src/tir/security-group/index.js';
 import type { TirSshKeyClient } from '../../../../src/tir/ssh-key/index.js';
+import type { TirVmSnapshotClient } from '../../../../src/tir/vm-snapshot/index.js';
 import type { TirVpcClient } from '../../../../src/tir/vpc/index.js';
 import {
   createTestConfigPath,
@@ -206,8 +208,12 @@ export type FakeNotebookClient = {
 };
 
 export function fakeNotebookClient(
-  overrides: Partial<Record<keyof TirNotebookClient, unknown>> = {}
+  overrides: Partial<Record<keyof TirNotebookClient, unknown>> = {},
+  attachedScripts: number[] = []
 ): FakeNotebookClient {
+  // The real API answers 200 for an unknown startup-script id and skips it, so
+  // the fake tracks what actually attached and shows it on the next read.
+  const startupScriptIds: number[] = [...attachedScripts];
   const defaults: Record<keyof TirNotebookClient, unknown> = {
     createNotebook: vi.fn(() => Promise.resolve({ ...VM, status: 'waiting' })),
     createSavedImage: vi.fn(() => Promise.resolve({})),
@@ -217,7 +223,12 @@ export function fakeNotebookClient(
     getEvents: vi.fn(() => Promise.resolve([])),
     getLogs: vi.fn(() => Promise.resolve([])),
     getMetrics: vi.fn(() => Promise.resolve({})),
-    getNotebook: vi.fn(() => Promise.resolve(VM)),
+    getNotebook: vi.fn(() =>
+      Promise.resolve({
+        ...VM,
+        init_scripts: startupScriptIds.map((id) => ({ id, name: String(id) }))
+      })
+    ),
     listNotebooks: vi.fn(() => Promise.resolve([VM])),
     listSavedImages: vi.fn(() => Promise.resolve([])),
     resizeDisk: vi.fn(() => Promise.resolve()),
@@ -228,11 +239,28 @@ export function fakeNotebookClient(
     attachAlert: vi.fn(() => Promise.resolve()),
     attachDatasets: vi.fn(() => Promise.resolve()),
     attachSecurityGroups: vi.fn(() => Promise.resolve()),
-    attachStartupScripts: vi.fn(() => Promise.resolve()),
+    attachStartupScripts: vi.fn((_id: number, ids: number[]) => {
+      for (const id of ids) {
+        if (!startupScriptIds.includes(id)) {
+          startupScriptIds.push(id);
+        }
+      }
+      return Promise.resolve();
+    }),
+    attachVpcIp: vi.fn(() => Promise.resolve()),
     detachAlert: vi.fn(() => Promise.resolve()),
     detachDatasets: vi.fn(() => Promise.resolve()),
     detachSecurityGroup: vi.fn(() => Promise.resolve()),
-    detachStartupScripts: vi.fn(() => Promise.resolve()),
+    detachStartupScripts: vi.fn((_id: number, ids: number[]) => {
+      for (const id of ids) {
+        const index = startupScriptIds.indexOf(id);
+        if (index !== -1) {
+          startupScriptIds.splice(index, 1);
+        }
+      }
+      return Promise.resolve();
+    }),
+    detachVpcIp: vi.fn(() => Promise.resolve()),
     listAttachedAlerts: vi.fn(() =>
       Promise.resolve([{ alert: { id: 14 }, id: 501 }])
     ),
@@ -272,6 +300,9 @@ export interface Harness {
   images: { listImages: ReturnType<typeof vi.fn> };
   notebooks: FakeNotebookClient;
   plans: { listPlans: ReturnType<typeof vi.fn> };
+  privateClusters: { listProjectAllocations: ReturnType<typeof vi.fn> };
+  // Answers a type-the-name question.
+  prompt: ReturnType<typeof vi.fn>;
   reservedIps: { listReservedIps: ReturnType<typeof vi.fn> };
   run(args: string[], options?: { json?: boolean }): Promise<unknown>;
   securityGroups: {
@@ -289,10 +320,14 @@ export interface Harness {
 }
 
 export interface HarnessOptions {
+  // Startup scripts already attached to the VM.
+  attachedScripts?: number[];
   interactive?: boolean;
   location?: string;
   notebooks?: Partial<Record<keyof TirNotebookClient, unknown>>;
   pollIntervalMs?: number;
+  // The project's snapshots, for vm create --snapshot-id.
+  snapshots?: unknown[];
 }
 
 export async function createHarness(
@@ -324,8 +359,17 @@ export async function createHarness(
         )
       )
     },
-    notebooks: fakeNotebookClient(options.notebooks),
+    notebooks: fakeNotebookClient(options.notebooks, options.attachedScripts),
+    prompt: vi.fn(() => Promise.resolve('')),
     plans: { listPlans: vi.fn(() => Promise.resolve(PLANS)) },
+    // The project's slice 77 of private cluster 31.
+    privateClusters: {
+      listProjectAllocations: vi.fn(() =>
+        Promise.resolve([
+          { id: 77, nodes_count: 2, parent_private_cluster_id: 31 }
+        ])
+      )
+    },
     reservedIps: {
       listReservedIps: vi.fn(() =>
         Promise.resolve({
@@ -413,14 +457,21 @@ export async function createHarness(
       createTirImageClient: () => harness.images,
       createTirNotebookClient: () => harness.notebooks,
       createTirPlanClient: () => harness.plans,
+      createTirPrivateClusterClient: () =>
+        harness.privateClusters as unknown as TirPrivateClusterClient,
       createTirReservedIpClient: () =>
         harness.reservedIps as unknown as TirReservedIpClient,
       createTirSecurityGroupClient: () =>
         harness.securityGroups as unknown as TirSecurityGroupClient,
       createTirSshKeyClient: () =>
         harness.sshKeys as unknown as TirSshKeyClient,
+      createTirVmSnapshotClient: () =>
+        ({
+          listProjectSnapshots: () => Promise.resolve(options.snapshots ?? [])
+        }) as unknown as TirVmSnapshotClient,
       createTirVpcClient: () => harness.vpc as unknown as TirVpcClient,
       isInteractive: options.interactive ?? false,
+      prompt: harness.prompt,
       stderr: harness.stderr,
       stdout: harness.stdout,
       store

@@ -1035,7 +1035,8 @@ describe('VolumeService.listVolumePlans — edge cases', () => {
       service.listVolumePlans({ profile: 'prod' })
     ).rejects.toMatchObject({
       code: 'INVALID_API_RESPONSE',
-      message: 'Volume plan discovery returned an invalid size value.'
+      message: 'Volume plan discovery returned an invalid size value.',
+      suggestion: 'Retry the command. If the issue persists, contact support.'
     });
 
     listVolumePlans.mockResolvedValue([
@@ -1078,7 +1079,9 @@ describe('VolumeService.listVolumePlans — edge cases', () => {
     ).rejects.toMatchObject({
       code: 'INVALID_API_RESPONSE',
       message:
-        'Volume plan discovery returned conflicting committed plan details for plan id 31.'
+        'Volume plan discovery returned conflicting committed plan details for plan id 31.',
+      suggestion:
+        'Retry the command. If the conflict persists, contact support with this plan id.'
     });
   });
 

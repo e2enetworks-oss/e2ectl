@@ -129,7 +129,7 @@ describe('tir alert and token against a fake TIR API', () => {
         '--name',
         'gpu-hot',
         '--resource-type',
-        'instance',
+        'container',
         '--metric',
         'gpu_temperature',
         '--operator',
@@ -148,7 +148,7 @@ describe('tir alert and token against a fake TIR API', () => {
     expect(alert.exitCode).toBe(0);
     expect(JSON.parse(alert.stdout)).toMatchObject({
       action: 'create',
-      items: [{ id: 14, resource_type: 'instance', severity: 'warning' }],
+      items: [{ id: 14, resource_type: 'container', severity: 'warning' }],
       waited: false
     });
 
@@ -294,6 +294,132 @@ describe('tir alert and token against a fake TIR API', () => {
         message: expect.stringContaining('same name already exists') as unknown
       }
     });
+  });
+
+  it('reads a Slack bot token from stdin and never prints it', async () => {
+    const env = await start({
+      'POST /gpu/alerts/monitoring-groups/': () =>
+        ok(
+          {
+            alerts: [],
+            config: { channel_id: 'C0123456789', mode: 'token' },
+            contact_point_type: 'slack',
+            description: null,
+            id: 5,
+            member_ids: [],
+            name: 'ops-slack'
+          },
+          201
+        ),
+      'POST /gpu/alerts/monitoring-groups/test-slack/': () =>
+        ok({ response: { ok: false, error: 'not_in_channel' }, status_code: 0 })
+    });
+
+    const created = await runBuiltCli(
+      [
+        '--json',
+        'tir',
+        'alert',
+        'group',
+        'create',
+        '--name',
+        'ops-slack',
+        '--type',
+        'slack',
+        '--slack-token-file',
+        '-',
+        '--channel-id',
+        'C0123456789'
+      ],
+      { env, stdin: 'xoxb-1111-2222-abcdef\n' }
+    );
+    expect(created.exitCode).toBe(0);
+    expect(JSON.parse(created.stdout)).toMatchObject({
+      action: 'group-create',
+      items: [{ id: 5, type: 'slack' }]
+    });
+    expect(`${created.stdout}${created.stderr}`).not.toContain('xoxb-');
+    expect(JSON.parse(server!.requests[0]?.body ?? '')).toEqual({
+      config: {
+        channel_id: 'C0123456789',
+        mode: 'token',
+        token: 'xoxb-1111-2222-abcdef'
+      },
+      contact_point_type: 'slack',
+      name: 'ops-slack'
+    });
+
+    const tested = await runBuiltCli(
+      [
+        'tir',
+        'alert',
+        'group',
+        'test',
+        '--slack-token-file',
+        '-',
+        '--channel-id',
+        'C0123456789'
+      ],
+      { env, stdin: 'xoxb-1111-2222-abcdef' }
+    );
+    expect(tested.exitCode).toBe(1);
+    expect(tested.stderr).toContain(
+      'Slack refused the test message (status 0: not_in_channel).'
+    );
+    expect(`${tested.stdout}${tested.stderr}`).not.toContain('xoxb-');
+  });
+
+  it('never prints a webhook URL or bot token when the test call fails', async () => {
+    const hook =
+      'https://hooks.slack.com/services/T0AAAAAAA/B0BBBBBBB/abcdefghijklmnop1234';
+    const token = 'xoxb-1111-2222-abcdefghijklmnop';
+    // The API returns the raw request error, which names the webhook path
+    // (and, for defence, one that names the token).
+    const env = await start({
+      'POST /gpu/alerts/monitoring-groups/test-slack/': (request) => ({
+        body: {
+          code: 400,
+          data: {},
+          errors: {
+            slack_test_failed: request.body.includes('xoxb-')
+              ? `invalid_auth for ${token}`
+              : "HTTPSConnectionPool(host='hooks.slack.com', port=443): Max retries exceeded with url: /services/T0AAAAAAA/B0BBBBBBB/abcdefghijklmnop1234 (Caused by NameResolutionError)"
+          },
+          message: 'Bad Request'
+        },
+        status: 400
+      })
+    });
+
+    const runs = [
+      [['tir', 'alert', 'group', 'test', '--url', hook], undefined],
+      [['--json', 'tir', 'alert', 'group', 'test', '--url', hook], undefined],
+      [
+        [
+          '--json',
+          'tir',
+          'alert',
+          'group',
+          'test',
+          '--slack-token-file',
+          '-',
+          '--channel-id',
+          'C0123456789'
+        ],
+        token
+      ]
+    ] as const;
+    for (const [args, stdin] of runs) {
+      const result = await runBuiltCli([...args], {
+        env,
+        ...(stdin === undefined ? {} : { stdin })
+      });
+      const output = `${result.stdout}${result.stderr}`;
+      expect(result.exitCode).toBe(1);
+      expect(output).toContain('****');
+      expect(output).not.toContain('abcdefghijklmnop');
+      expect(output).not.toContain('T0AAAAAAA');
+    }
   });
 
   it('has no webhook group type', async () => {

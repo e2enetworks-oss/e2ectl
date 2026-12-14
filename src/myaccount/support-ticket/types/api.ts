@@ -59,22 +59,14 @@ export interface SupportTicketDetail extends SupportTicketSummary {
 }
 
 /**
- * Shape returned by the create endpoint. The backend only echoes the local DB
- * id plus the Zoho identifiers — it does NOT return the full ticket detail.
- * The CLI fetches the populated detail in a follow-up request keyed off `id`.
+ * Shape returned by the create endpoint: only the ticket reference and number,
+ * not the full detail and not the row id that `get` takes. The CLI finds the
+ * row id in the ticket list, then fetches the detail with it.
  */
 export interface SupportTicketCreateResult {
-  id: number;
+  id?: number;
   ticket_id?: string | null;
   ticket_number?: string | null;
-}
-
-export interface SupportTicketDepartment {
-  description?: string | null;
-  id: number;
-  is_default?: boolean;
-  is_enabled?: boolean;
-  name?: string | null;
 }
 
 export interface SupportTicketCreateRequest {
@@ -87,7 +79,6 @@ export interface SupportTicketCreateRequest {
   description: string;
   file_name: string[];
   imagedata: string[];
-  is_priority_ticket?: boolean;
   priority?: SupportTicketPriority | null;
   resource?: SupportTicketResource[] | null;
   subject: string;
@@ -96,7 +87,6 @@ export interface SupportTicketCreateRequest {
 
 export interface SupportTicketReplyRequest {
   abuse_ticket: boolean;
-  channel?: string;
   comment: string;
   contact_person_email: string;
   contact_person_type: SupportTicketContactPersonType | '';
@@ -118,12 +108,14 @@ export interface SupportTicketReopenRequest {
 }
 
 export interface SupportTicketTimelineQuery {
+  abuse_ticket?: boolean;
   month?: number;
+  soc_ticket?: boolean;
   year?: number;
 }
 
 /**
- * One entry returned by the ticket-timeline endpoint. The backend mixes a few
+ * One entry returned by the ticket-timeline endpoint. The API mixes a few
  * field names across event types, so the optional aliases below are normalized
  * down to a single shape by `normalizeSupportTicketTimelineEvent`.
  */

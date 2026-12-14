@@ -23,6 +23,15 @@ export interface TirDatasetApiItem {
   storage_type?: string | null;
 }
 
+// One bucket entry as E2E Object Storage lists it. A folder's name ends
+// in "/" and every name is the full key.
+export interface TirDatasetObjectApiItem {
+  is_dir?: boolean | null;
+  lastModified?: string | null;
+  name: string;
+  size?: number | null;
+}
+
 export interface TirBucketAvailability {
   is_available?: boolean;
   reason?: string | null;
@@ -54,6 +63,13 @@ export interface TirDatasetCredential {
   secret_key: string;
 }
 
+export interface TirDatasetObjectItem {
+  is_dir: boolean;
+  last_modified: string | null;
+  name: string;
+  size: number | null;
+}
+
 export interface TirDatasetListOptions extends TirContextOptions {
   type?: TirDatasetType;
 }
@@ -76,6 +92,30 @@ export interface TirDatasetUpdateOptions extends TirContextOptions {
 
 export interface TirDatasetDeleteOptions extends TirContextOptions {
   force?: boolean;
+}
+
+export interface TirDatasetEmptyOptions extends TirContextOptions {
+  force?: boolean;
+}
+
+export interface TirDatasetObjectListOptions extends TirContextOptions {
+  prefix?: string;
+}
+
+export interface TirDatasetObjectUploadOptions extends TirContextOptions {
+  file: string;
+  folder?: string;
+}
+
+export interface TirDatasetObjectDownloadOptions extends TirContextOptions {
+  force?: boolean;
+  objectName: string;
+  destination?: string;
+}
+
+export interface TirDatasetObjectDeleteOptions extends TirContextOptions {
+  force?: boolean;
+  objectName: string;
 }
 
 export interface TirDatasetListCommandResult {
@@ -116,10 +156,55 @@ export interface TirDatasetCredentialCommandResult {
   item: TirDatasetCredential;
 }
 
+// Emptying is queued: the objects go in the background.
+export interface TirDatasetEmptyCommandResult {
+  action: 'empty';
+  cancelled: boolean;
+  dataset_id: number;
+  waited: false;
+}
+
+export interface TirDatasetObjectListCommandResult {
+  action: 'object-list';
+  dataset_id: number;
+  items: TirDatasetObjectItem[];
+}
+
+export interface TirDatasetObjectUploadCommandResult {
+  action: 'object-upload';
+  dataset_id: number;
+  object_name: string;
+  size_bytes: number;
+}
+
+export interface TirDatasetObjectDownloadCommandResult {
+  action: 'object-download';
+  dataset_id: number;
+  object_name: string;
+  path: string;
+  size_bytes: number;
+}
+
+export interface TirDatasetObjectDeleteCommandResult {
+  action: 'object-delete';
+  cancelled: boolean;
+  dataset_id: number;
+  object_name: string;
+  waited: false;
+}
+
+export type TirDatasetObjectCommandResult =
+  | TirDatasetObjectDeleteCommandResult
+  | TirDatasetObjectDownloadCommandResult
+  | TirDatasetObjectListCommandResult
+  | TirDatasetObjectUploadCommandResult;
+
 export type TirDatasetCommandResult =
   | TirDatasetCreateCommandResult
   | TirDatasetCredentialCommandResult
   | TirDatasetDeleteCommandResult
+  | TirDatasetEmptyCommandResult
   | TirDatasetGetCommandResult
   | TirDatasetListCommandResult
+  | TirDatasetObjectCommandResult
   | TirDatasetUpdateCommandResult;

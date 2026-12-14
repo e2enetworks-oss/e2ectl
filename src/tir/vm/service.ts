@@ -2,7 +2,10 @@ import {
   resolveStoredTirCredentials,
   type ResolvedTirCredentials
 } from '../../config/index.js';
-import { confirmUnlessForced } from '../../core/confirm.js';
+import {
+  confirmByTypingUnlessForced,
+  confirmUnlessForced
+} from '../../core/confirm.js';
 import { AppError, CliError, EXIT_CODES } from '../../core/errors.js';
 import {
   normalizeMinimumInteger,
@@ -25,6 +28,7 @@ import {
   type TirComputeRef,
   type TirNotebookApiItem,
   type TirNotebookBatchCreateApiItem,
+  type TirNotebookClient,
   type TirNotebookItem
 } from '../notebook/index.js';
 import type { TirPlanItem } from '../plan/index.js';
@@ -45,7 +49,9 @@ import {
   sfsAttach,
   sfsDetach,
   sshKeyAttach,
-  sshKeyDetach
+  sshKeyDetach,
+  startupScriptAttach,
+  startupScriptDetach
 } from './attach.js';
 import {
   assertHourly,
@@ -88,6 +94,7 @@ import type {
   TirVmPlanListCommandResult,
   TirVmPlanListOptions,
   TirVmPublicIpDetachCommandResult,
+  TirVmRef,
   TirVmReservedIpChangeCommandResult,
   TirVmReservedIpOptions,
   TirVmResizeOptions,
@@ -98,6 +105,7 @@ import type {
   TirVmSideChangeCommandResult,
   TirVmSshKeyChangeCommandResult,
   TirVmSshKeyOptions,
+  TirVmStartupScriptOptions,
   TirVmStateCommandResult,
   TirVmStateOptions,
   TirVmTask,
@@ -359,6 +367,16 @@ export class TirVmService {
       return { ...unchanged('stop', context.raw), cancelled: false };
     }
     assertHourlyForPower(context.raw, context.ref.id);
+    // Only a stop that loses data asks: local NVMe is erased.
+    if (
+      (context.raw.node_local_storage ?? 0) > 0 &&
+      !(await this.confirm(
+        options.force,
+        `Stop VM ${context.ref.id}? Its local NVMe storage at /mnt/local is erased.`
+      ))
+    ) {
+      return { ...unchanged('stop', context.raw), cancelled: true };
+    }
     return {
       ...(await this.runStateAction(
         context,
@@ -439,13 +457,21 @@ export class TirVmService {
     }
 
     const committed = raw.sku_details?.plan?.sku_type === 'committed';
-    const question = `Delete VM ${ref.id} (${raw.name}) and its disk? The disk cannot be recovered${committed ? ', and committed time is not refunded' : ''}.`;
+    const question = `Delete VM ${ref.id} (${raw.name}) and its disk? The disk cannot be recovered${committed ? ', and committed time is not refunded' : ''}. Its snapshots are kept and still billed; delete them with \`${formatTirCommand('vm snapshot delete')}\`.`;
     const result = {
       action: 'delete' as const,
       vm_id: ref.id,
       waited: false
     };
-    if (!(await this.confirm(options.force, question))) {
+    if (
+      !(await confirmByTypingUnlessForced(
+        this.runtime,
+        options.force,
+        question,
+        'VM name',
+        raw.name
+      ))
+    ) {
       return { ...result, cancelled: true, reserved_public_ip: null };
     }
 
@@ -767,6 +793,22 @@ export class TirVmService {
   ): Promise<TirVmSideChangeCommandResult> {
     const task = await this.task(vmId, options, undefined, {});
     return await alertDetach(task, options);
+  }
+
+  async startupScriptAttach(
+    vmId: string,
+    options: TirVmStartupScriptOptions
+  ): Promise<TirVmSideChangeCommandResult> {
+    const task = await this.task(vmId, options, undefined, {});
+    return await startupScriptAttach(task, options);
+  }
+
+  async startupScriptDetach(
+    vmId: string,
+    options: TirVmStartupScriptOptions
+  ): Promise<TirVmSideChangeCommandResult> {
+    const task = await this.task(vmId, options, undefined, {});
+    return await startupScriptDetach(task, options);
   }
 
   // Polls the VM by id until it reaches the goal.
@@ -1102,7 +1144,7 @@ async function rename(
   if (taken) {
     throw vmError(
       'TIR_VM_NAME_TAKEN',
-      `A VM or instance named ${name} already exists in this location.`,
+      `A VM or container named ${name} already exists in this location.`,
       'Pick another --name.'
     );
   }
@@ -1522,7 +1564,7 @@ function explainCreateError(error: unknown, name: string): unknown {
     const text = `${tirApiText(error)} ${error.message}`;
     if (/same name already exists/i.test(text)) {
       return new CliError(
-        `A VM or instance named ${name} already exists in this project.`,
+        `A VM or container named ${name} already exists in this project.`,
         {
           cause: error,
           code: 'TIR_VM_NAME_TAKEN',
@@ -1636,4 +1678,31 @@ function explainVpcChangeError(
     });
   }
   return error;
+}
+
+// For load balancer targets: a VM's name, the name the load balancer
+// addresses it by, and its status. The caller checks the status.
+export async function getVmRef(
+  client: TirNotebookClient,
+  ref: { id: number; location: string; projectId: string }
+): Promise<TirVmRef> {
+  return toVmRef(await readCompute(client, { ...ref, kind: 'vm' }));
+}
+
+// Every VM's reference, to show which VM a load balancer target is.
+export async function listVmRefs(
+  client: TirNotebookClient
+): Promise<TirVmRef[]> {
+  return (await client.listNotebooks('vm')).map(toVmRef);
+}
+
+function toVmRef(
+  raw: TirNotebookApiItem & { slug_name?: string | null }
+): TirVmRef {
+  return {
+    id: raw.id,
+    name: raw.name,
+    slug_name: raw.slug_name ?? null,
+    status: toTirStatus(raw.status)
+  };
 }

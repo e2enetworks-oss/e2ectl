@@ -18,13 +18,10 @@ export interface SupportTicketListOptions extends SupportTicketContextOptions {
 export interface SupportTicketCreateOptions extends SupportTicketContextOptions {
   attachment?: string[];
   cc?: string[];
-  channel?: string;
   component?: string;
   contactEmail?: string;
   contactType?: string;
-  departmentId: string;
   description: string;
-  isPriorityTicket?: boolean;
   priority?: string;
   resource?: string[];
   subject: string;
@@ -41,7 +38,6 @@ export interface SupportTicketGetOptions extends SupportTicketContextOptions {
 export interface SupportTicketReplyOptions extends SupportTicketContextOptions {
   abuseTicket?: boolean;
   attachment?: string[];
-  channel?: string;
   comment: string;
   contactEmail?: string;
   contactType?: string;
@@ -61,6 +57,8 @@ export interface SupportTicketReopenOptions extends SupportTicketContextOptions 
 }
 
 export interface SupportTicketTimelineOptions extends SupportTicketContextOptions {
+  abuseTicket?: boolean;
   month?: string;
+  socTicket?: boolean;
   year?: string;
 }

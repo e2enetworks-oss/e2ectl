@@ -40,7 +40,7 @@ export interface WaitForStatusOptions<TValue> {
   describe(value: TValue): string;
   isDone(value: TValue): boolean;
   isFailed(value: TValue): boolean;
-  // Names the resource in progress lines, for example "Instance 4821".
+  // Names the resource in progress lines, for example "Container 4821".
   label: string;
   // Read every intervalMs until timeoutMs has passed since the start.
   poll: { intervalMs: number; timeoutMs: number };

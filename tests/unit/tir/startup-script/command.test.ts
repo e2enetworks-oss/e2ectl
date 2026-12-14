@@ -79,6 +79,7 @@ async function service(client: TirStartupScriptClient, fileText = '') {
     confirm: vi.fn(),
     createTirStartupScriptClient: () => client,
     isInteractive: false,
+    prompt: vi.fn(),
     readText: () => Promise.resolve(fileText),
     store: await createStore()
   });
@@ -246,12 +247,12 @@ describe('tir startup-script update', () => {
       startup_script_id: 9,
       waited: false,
       warnings: [
-        'Instances and VMs that use this script get the new text; it runs at their next start.'
+        'Containers and VMs that use this script get the new text; it runs at their next start.'
       ]
     });
   });
 
-  it('says a part-way failure may have reached some instances', async () => {
+  it('says a part-way failure may have reached some containers', async () => {
     const reject = (message: string) =>
       fakeClient({
         updateStartupScript: vi.fn(() =>
@@ -264,17 +265,22 @@ describe('tir startup-script update', () => {
         )
       });
 
-    await expect(
-      (await service(reject('Failed to update init-script configmap'))).update(
-        '9',
-        { script: 'echo new' }
-      )
-    ).rejects.toMatchObject({
+    let failure: { message?: string } | undefined;
+    try {
+      await (
+        await service(reject('Failed to update init-script'))
+      ).update('9', { script: 'echo new' });
+    } catch (caught: unknown) {
+      failure = caught as { message?: string };
+    }
+    expect(failure).toMatchObject({
       code: 'TIR_WRITE_UNCERTAIN',
       exitCode: 1,
-      suggestion:
-        'Some instances or VMs may already have the new text; run the update again.'
+      suggestion: 'Run the update again to finish it.'
     });
+    expect(failure?.message).toBe(
+      'Some containers or VMs may already have the new text, but the update did not finish.'
+    );
     await expect(
       (await service(reject('Something else went wrong'))).update('9', {
         script: 'echo new'
@@ -317,7 +323,7 @@ describe('tir startup-script delete', () => {
       code: 'API_REQUEST_FAILED',
       exitCode: 1,
       suggestion: expect.stringContaining(
-        'tir instance startup-script detach <instanceId> --startup-script-id 9'
+        'tir container startup-script detach <containerId> --startup-script-id 9'
       ) as string
     });
   });
@@ -340,6 +346,33 @@ describe('tir startup-script delete', () => {
       startup_script_id: 9,
       waited: false
     });
+  });
+
+  it('deletes once the script name is typed', async () => {
+    const client = fakeClient();
+    const prompt = vi.fn(() => Promise.resolve('setup-env'));
+    await run(client, ['tir', 'startup-script', 'delete', '9'], {
+      isInteractive: true,
+      prompt
+    });
+
+    expect(prompt).toHaveBeenCalledWith(
+      expect.stringContaining(
+        'Type the startup script name to confirm (setup-env)'
+      )
+    );
+    expect(client.deleteStartupScript).toHaveBeenCalledWith(9);
+  });
+
+  it('cancels when a wrong name is typed', async () => {
+    const client = fakeClient();
+    const output = await run(client, ['tir', 'startup-script', 'delete', '9'], {
+      isInteractive: true,
+      prompt: () => Promise.resolve('setup')
+    });
+
+    expect(output).toBe('Deletion cancelled.\n');
+    expect(client.deleteStartupScript).not.toHaveBeenCalled();
   });
 });
 

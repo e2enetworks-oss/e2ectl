@@ -704,9 +704,22 @@ export class TirKubernetesService {
       options,
       KUBERNETES_NODE_POOL_DELETE_WAIT_TIMEOUT
     );
+    const client = await this.client(options);
+    const cluster = await this.readCluster(client, id);
+    assertClusterSettled(cluster.status, id);
+    const pool = findPool(cluster, id, poolId);
+    // The console only deletes worker pools; the control plane cannot be removed
+    // on its own.
+    if (pool.role === 'control_plane') {
+      throw kubernetesError(
+        'TIR_KUBERNETES_CONTROL_PLANE_POOL',
+        `Node pool ${poolId} is the control plane of cluster ${id} and cannot be deleted.`,
+        `Only worker pools can be deleted. To remove the whole cluster, run \`${formatTirCommand(`kubernetes delete ${id}`)}\`.`
+      );
+    }
     const confirmed = await this.confirm(
       options.force,
-      `Delete node pool ${poolId} from cluster ${id}?`
+      `Delete worker pool ${poolId} from cluster ${id}?`
     );
     if (!confirmed) {
       return {
@@ -718,10 +731,6 @@ export class TirKubernetesService {
       };
     }
 
-    const client = await this.client(options);
-    const cluster = await this.readCluster(client, id);
-    assertClusterSettled(cluster.status, id);
-    findPool(cluster, id, poolId);
     try {
       await client.deleteNodePool(id, poolId);
     } catch (error: unknown) {

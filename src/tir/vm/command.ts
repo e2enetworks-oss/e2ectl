@@ -4,6 +4,8 @@ import { addTirContextOptions } from '../../app/context-options.js';
 import type { CliRuntime } from '../../app/runtime.js';
 import { formatTirCommand } from '../api.js';
 import { tirNotebookStatusLabel } from '../notebook/index.js';
+import { addTirPrivateClusterLaunchOptions } from '../private-cluster/index.js';
+import { buildTirVmSnapshotCommand } from '../vm-snapshot/index.js';
 import { renderTirVmResult } from './formatter.js';
 import {
   TirVmService,
@@ -26,6 +28,7 @@ import type {
   TirVmResizeOptions,
   TirVmSecurityGroupOptions,
   TirVmSshKeyOptions,
+  TirVmStartupScriptOptions,
   TirVmStateOptions,
   TirVmUpdateOptions,
   TirVmUpgradeOptions,
@@ -231,8 +234,9 @@ export function buildTirVmCommand(runtime: CliRuntime): Command {
       command
         .command('stop <vmId>')
         .description(
-          'Stop an hourly VM. Compute billing stops; the disk is kept. Does not ask.'
-        ),
+          'Stop an hourly VM. Compute billing stops; the disk is kept. Asks first only when local NVMe storage would be erased.'
+        )
+        .option('--force', 'Skip the confirmation prompt.'),
       VM_STOP_WAIT_TIMEOUT,
       'Wait until the VM is stopped.'
     )
@@ -280,7 +284,9 @@ export function buildTirVmCommand(runtime: CliRuntime): Command {
     addWaitOptions(
       command
         .command('delete <vmId>')
-        .description('Delete a VM and its disk. Always asks first.')
+        .description(
+          `Delete a VM and its disk. Always asks first. Its snapshots are kept and still billed; delete them with \`${formatTirCommand('vm snapshot delete')}\`.`
+        )
         .option(
           '--reserve-public-ip',
           'Keep the public IP as a reserved IP (needs permission to reserve IPs).'
@@ -312,6 +318,8 @@ export function buildTirVmCommand(runtime: CliRuntime): Command {
     buildStorageCommand(service, write, 'pfs', 'PFS (Delhi only)')
   );
   command.addCommand(buildAlertCommand(service, write));
+  command.addCommand(buildStartupScriptCommand(service, write));
+  command.addCommand(buildTirVmSnapshotCommand(runtime));
 
   command.action(() => {
     command.outputHelp();
@@ -326,17 +334,24 @@ function buildCreateCommand(command: Command): Command {
   const create = command
     .command('create')
     .description(
-      'Launch one VM, or up to 10 with --count, from a VM image on a plan. Asks first on a committed plan.'
+      'Launch one VM, or up to 10 with --count, from a VM image or a snapshot on a plan, or on a private cluster with --private-cluster-id. Asks first on a committed plan.'
     )
     .requiredOption(
       '--name <name>',
       'Name: starts with a letter; letters, digits, - and _; up to 50.'
     )
-    .requiredOption(
+    .option(
       '--image-version-id <imageVersionId>',
-      `Image version from \`${formatTirCommand('vm image list')}\`.`
+      `Image version from \`${formatTirCommand('vm image list')}\`. Optional with --snapshot-id, which sets it.`
     )
-    .requiredOption('--plan-id <planId>', PLAN_ID_HELP)
+    .option(
+      '--snapshot-id <snapshotId>',
+      `Ready snapshot from \`${formatTirCommand('vm snapshot list')}\` to clone the disk from; its VM may be deleted. The disk defaults to at least the snapshot's size.`
+    )
+    .option(
+      '--plan-id <planId>',
+      `${PLAN_ID_HELP} Required unless --private-cluster-id.`
+    )
     .option(
       '--ssh-key-id <sshKeyId>',
       `Your SSH key from \`${formatTirCommand('ssh-key list')}\`. Repeat for more.`,
@@ -368,9 +383,10 @@ function buildCreateCommand(command: Command): Command {
     .option('--force', 'Skip the confirmation prompt.')
     .addHelpText(
       'after',
-      `\nExample:\n  ${formatTirCommand('vm create --name web-1 --image-version-id 98 --plan-id 1565 --ssh-key-id 701 --wait')}\n`
+      `\nExamples:\n  ${formatTirCommand('vm create --name web-1 --image-version-id <image-version-id> --plan-id <plan-id> --ssh-key-id <ssh-key-id> --wait')}\n  ${formatTirCommand('vm create --name web-2 --snapshot-id <snapshot-id> --plan-id <plan-id> --ssh-key-id <ssh-key-id> --wait')}\n  ${formatTirCommand('vm create --name gpu-1 --image-version-id <image-version-id> --private-cluster-id <private-cluster-id> --cpu 26 --memory 250 --gpu 1 --ssh-key-id <ssh-key-id>')}\nFind <image-version-id> with ${formatTirCommand('vm image list')}, <plan-id> with ${formatTirCommand('vm plan list')}, <private-cluster-id> with ${formatTirCommand('private-cluster list')}, <ssh-key-id> with ${formatTirCommand('ssh-key list')} and <snapshot-id> with ${formatTirCommand('vm snapshot list')}.\n`
     );
   addBillingOptions(create, 'hourly');
+  addTirPrivateClusterLaunchOptions(create);
   create.option(
     '--disk <GB>',
     'Disk size in GB, 30 to 2000 (default: the size the plan includes, 200 with whole GPUs, else 30).'
@@ -699,6 +715,55 @@ function buildAlertCommand(service: TirVmService, write: Write): Command {
     }
   );
   return alert;
+}
+
+function buildStartupScriptCommand(
+  service: TirVmService,
+  write: Write
+): Command {
+  const script = new Command('startup-script').description(
+    "A VM's startup scripts, which run when it starts."
+  );
+  addTirContextOptions(
+    script
+      .command('attach <vmId>')
+      .description(
+        'Attach startup scripts. One attached to a running VM runs at its next start or restart.'
+      )
+      .requiredOption(
+        '--startup-script-id <startupScriptId>',
+        `Startup script from \`${formatTirCommand('startup-script list')}\`. Repeat for more.`,
+        collect
+      )
+  ).action(
+    async (
+      vmId: string,
+      options: TirVmStartupScriptOptions,
+      context: Command
+    ) => {
+      write(await service.startupScriptAttach(vmId, options), context);
+    }
+  );
+  addTirContextOptions(
+    script
+      .command('detach <vmId>')
+      .description('Detach startup scripts from the VM. Asks first.')
+      .requiredOption(
+        '--startup-script-id <startupScriptId>',
+        'Startup script id. Repeat for more.',
+        collect
+      )
+      .option('--force', 'Skip the confirmation prompt.')
+  ).action(
+    async (
+      vmId: string,
+      options: TirVmStartupScriptOptions,
+      context: Command
+    ) => {
+      write(await service.startupScriptDetach(vmId, options), context);
+    }
+  );
+  return script;
 }
 
 // Notes for people on stderr: warnings (--json carries them in the

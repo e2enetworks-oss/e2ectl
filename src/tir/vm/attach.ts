@@ -1,5 +1,5 @@
 // VM attach and detach commands that do not wait: SSH keys, security
-// groups, reserved and floating IPs, storage and alerts. VPC attach is in
+// groups, reserved and floating IPs, storage, alerts and startup scripts. VPC attach is in
 // the service because it waits for the restart.
 import { AppError } from '../../core/errors.js';
 import { normalizePositiveIds } from '../../core/normalize.js';
@@ -27,6 +27,7 @@ import type {
   TirVmSideAction,
   TirVmSshKeyChangeCommandResult,
   TirVmSshKeyOptions,
+  TirVmStartupScriptOptions,
   TirVmTask
 } from './types.js';
 
@@ -658,6 +659,97 @@ export async function alertDetach(
     done.push(row.alertId);
   }
   return { ...result, done_ids: done };
+}
+
+// The API skips an id that is not in the project and still answers 200, so a
+// re-read decides which ids actually landed.
+export async function startupScriptAttach(
+  task: TirVmTask,
+  options: TirVmStartupScriptOptions
+): Promise<TirVmSideChangeCommandResult> {
+  const id = task.ref.id;
+  const ids = normalizeIds(
+    options.startupScriptId,
+    'Startup script ID',
+    '--startup-script-id'
+  );
+  try {
+    await task.client.attachStartupScripts(id, ids);
+  } catch (error: unknown) {
+    throw withDoneIds(explainWriteError(error, id), []);
+  }
+  const landed = await readStartupScriptIds(task.client, id);
+  const done = ids.filter((scriptId) => landed.includes(scriptId));
+  if (done.length === 0) {
+    throw usageError(
+      `Startup scripts ${ids.join(', ')} are not in this project, so none were attached to VM ${id}.`,
+      `Check the ids with \`${formatTirCommand('startup-script list')}\`.`
+    );
+  }
+  return {
+    action: 'startup-script-attach',
+    done_ids: done,
+    startup_script_ids: done,
+    vm_id: id
+  };
+}
+
+export async function startupScriptDetach(
+  task: TirVmTask,
+  options: TirVmStartupScriptOptions
+): Promise<TirVmSideChangeCommandResult> {
+  const id = task.ref.id;
+  const ids = normalizeIds(
+    options.startupScriptId,
+    'Startup script ID',
+    '--startup-script-id'
+  );
+  const result = {
+    action: 'startup-script-detach' as const,
+    cancelled: false,
+    done_ids: [] as number[],
+    startup_script_ids: ids,
+    vm_id: id
+  };
+  // Only attached scripts can be detached, as in the console's list.
+  const attached = await readStartupScriptIds(task.client, id);
+  const missing = ids.filter((scriptId) => !attached.includes(scriptId));
+  if (missing.length > 0) {
+    throw usageError(
+      `Startup scripts ${missing.join(', ')} are not attached to VM ${id}.`,
+      `Check the attached scripts with \`${formatTirCommand(`vm get ${id}`)}\`.`
+    );
+  }
+  const confirmed = await task.confirm(
+    options.force,
+    `Detach startup scripts ${ids.join(', ')} from VM ${id}? They no longer run when it starts.`
+  );
+  if (!confirmed) {
+    return { ...result, cancelled: true };
+  }
+
+  try {
+    await task.client.detachStartupScripts(id, ids);
+  } catch (error: unknown) {
+    throw withDoneIds(explainWriteError(error, id), []);
+  }
+  const landed = await readStartupScriptIds(task.client, id);
+  const done = ids.filter((scriptId) => !landed.includes(scriptId));
+  if (done.length === 0) {
+    throw usageError(
+      `Startup scripts ${ids.join(', ')} are still attached to VM ${id}.`,
+      `Check the attached scripts with \`${formatTirCommand(`vm get ${id}`)}\`.`
+    );
+  }
+  return { ...result, done_ids: done, startup_script_ids: done };
+}
+
+async function readStartupScriptIds(
+  client: TirVmTask['client'],
+  id: number
+): Promise<number[]> {
+  const item = await client.getNotebook(id);
+  return (item.init_scripts ?? []).map((script) => script.id);
 }
 
 function sideResult(

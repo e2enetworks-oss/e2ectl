@@ -164,7 +164,7 @@ export function buildDbaasCommand(runtime: CliRuntime): Command {
       )
       .option(
         '--password <password>',
-        'Initial admin password that matches the frontend DBaaS policy.'
+        'Initial admin password. Must be 16-30 characters and include an uppercase letter, a lowercase letter, a digit, and one of #?!@$%^&|,.:<>{}().'
       )
       .option(
         '--password-file <path>',
@@ -383,7 +383,7 @@ export function buildDbaasCommand(runtime: CliRuntime): Command {
       .description('Reset the admin password for a supported DBaaS cluster.')
       .option(
         '--password <password>',
-        'New admin password that matches the frontend DBaaS policy.'
+        'New admin password. Must be 16-30 characters and include an uppercase letter, a lowercase letter, a digit, and one of #?!@$%^&|,.:<>{}().'
       )
       .option(
         '--password-file <path>',

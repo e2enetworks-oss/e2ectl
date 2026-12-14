@@ -1,4 +1,4 @@
-// Internal: the /notebooks/ client and the checks every instance and VM
+// Internal: the /notebooks/ client and the checks every container and VM
 // command shares. No commands of its own.
 export { TirNotebookApiClient, type TirNotebookClient } from './client.js';
 export {

@@ -35,7 +35,7 @@ The guides are split into two paths:
 - [SSH key](./ssh-key.md)
 - [Support ticket](./support-ticket.md)
 - [TIR](./tir.md)
-- [TIR instances](./tir-instances.md)
+- [TIR containers](./tir-containers.md)
 - [TIR VMs](./tir-vm.md)
 - [TIR Kubernetes](./tir-kubernetes.md)
 - [TIR storage](./tir-storage.md)
@@ -44,5 +44,14 @@ The guides are split into two paths:
 - [TIR training clusters](./tir-training-cluster.md)
 - [TIR alerts](./tir-alerts.md)
 - [TIR API tokens](./tir-token.md)
+- [TIR Token Factory](./tir-token-factory.md)
+- [TIR vector databases](./tir-vector-db.md)
+- [TIR databases](./tir-database.md)
+- [TIR inference](./tir-inference.md)
+- [TIR Auto Scaling Groups](./tir-autoscale-group.md)
+- [TIR VM snapshots](./tir-vm-snapshots.md)
+- [TIR load balancers](./tir-load-balancer.md)
+- [TIR firewalls](./tir-firewall.md)
+- [TIR private clusters](./tir-private-cluster.md)
 
 Command-guide filenames match the CLI command families so you can jump from `e2ectl <command> --help` directly into the matching page.

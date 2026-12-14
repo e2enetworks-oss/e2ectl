@@ -6,8 +6,6 @@ import type {
   SupportTicketCloseCommandResult,
   SupportTicketCommandResult,
   SupportTicketCreateCommandResult,
-  SupportTicketDepartmentItem,
-  SupportTicketDepartmentsCommandResult,
   SupportTicketDetailItem,
   SupportTicketGetCommandResult,
   SupportTicketItem,
@@ -20,42 +18,52 @@ import type {
   SupportTicketTimelineEventItem
 } from './types/index.js';
 
+// typeFlag (' --soc-ticket' or ' --abuse-ticket') is carried into the
+// suggested next commands, which need it to find the same ticket.
 export function renderSupportTicketResult(
   result: SupportTicketCommandResult,
-  json: boolean
+  json: boolean,
+  typeFlag = ''
 ): string {
   return json
     ? renderSupportTicketJson(result)
-    : renderSupportTicketHuman(result);
+    : renderSupportTicketHuman(result, typeFlag);
 }
 
-function renderSupportTicketHuman(result: SupportTicketCommandResult): string {
+function renderSupportTicketHuman(
+  result: SupportTicketCommandResult,
+  typeFlag: string
+): string {
   switch (result.action) {
     case 'create':
       return renderCreateHuman(result);
     case 'get':
-      return renderGetHuman(result);
-    case 'department-list':
-      return renderDepartmentsHuman(result);
+      return renderGetHuman(result, typeFlag);
     case 'list':
       return renderListHuman(result);
     case 'reply-create':
-      return renderReplyHuman(result);
+      return renderReplyHuman(result, typeFlag);
     case 'close':
       return renderCloseHuman(result);
     case 'reopen':
       return renderReopenHuman(result);
     case 'timeline':
-      return renderTimelineHuman(result);
+      return renderTimelineHuman(result, typeFlag);
     case 'reply-list':
-      return renderRepliesHuman(result);
+      return renderRepliesHuman(result, typeFlag);
   }
 }
 
 function renderCreateHuman(result: SupportTicketCreateCommandResult): string {
-  const reference = result.ticket.ticket_number ?? String(result.ticket.id);
+  // A create whose row id could not be found carries none (see the create
+  // service); then point at the list instead of a get with no id.
+  const id = result.ticket.id;
+  const reference = result.ticket.ticket_number ?? String(id ?? '');
   const heading = `Created support ticket ${reference}.\n`;
-  const next = `\nNext: run ${formatMyAccountCommand('support-ticket get ' + String(result.ticket.id))} to inspect the ticket.\n`;
+  const next =
+    id === null
+      ? `\nNext: run ${formatMyAccountCommand('support-ticket list')} to find the ticket.\n`
+      : `\nNext: run ${formatMyAccountCommand('support-ticket get ' + String(id))} to inspect the ticket.\n`;
 
   // When the full detail loaded, show it (real values, no nulls). When it
   // didn't, show only what the create response actually returned so we never
@@ -66,34 +74,22 @@ function renderCreateHuman(result: SupportTicketCreateCommandResult): string {
 
   return (
     heading +
-    `ID: ${result.ticket.id}\n` +
+    (id === null ? '' : `ID: ${id}\n`) +
     `Ticket Number: ${result.ticket.ticket_number ?? '--'}\n` +
     next
   );
 }
 
-function renderGetHuman(result: SupportTicketGetCommandResult): string {
-  const id = String(result.ticket.id);
+function renderGetHuman(
+  result: SupportTicketGetCommandResult,
+  typeFlag: string
+): string {
+  const id = `${result.ticket.id}${typeFlag}`;
   return (
     `${formatSupportTicketDetailTable(result.ticket, result.account_manager)}\n` +
     formatHint(
       `read the conversation with ${formatMyAccountCommand('support-ticket reply list ' + id)}, ` +
         `or respond with ${formatMyAccountCommand('support-ticket reply create ' + id)}.`
-    )
-  );
-}
-
-function renderDepartmentsHuman(
-  result: SupportTicketDepartmentsCommandResult
-): string {
-  if (result.departments.length === 0) {
-    return 'No support ticket departments found.\n';
-  }
-
-  return (
-    `${formatSupportTicketDepartmentsTable(result.departments)}\n` +
-    formatHint(
-      `pass an id from the ID column as ${formatMyAccountCommand('support-ticket create --department-id <department-id>')} to route a new ticket.`
     )
   );
 }
@@ -111,12 +107,15 @@ function renderListHuman(result: SupportTicketListCommandResult): string {
   );
 }
 
-function renderReplyHuman(result: SupportTicketReplyCommandResult): string {
+function renderReplyHuman(
+  result: SupportTicketReplyCommandResult,
+  typeFlag: string
+): string {
   return (
     `Replied to support ticket ${result.ticket_id}.\n` +
     `Message: ${result.message || '--'}\n` +
     formatHint(
-      `view the full conversation with ${formatMyAccountCommand('support-ticket reply list ' + String(result.ticket_id))}.`
+      `view the full conversation with ${formatMyAccountCommand(`support-ticket reply list ${result.ticket_id}${typeFlag}`)}.`
     )
   );
 }
@@ -143,7 +142,8 @@ function renderReopenHuman(result: SupportTicketReopenCommandResult): string {
 }
 
 function renderTimelineHuman(
-  result: SupportTicketTimelineCommandResult
+  result: SupportTicketTimelineCommandResult,
+  typeFlag: string
 ): string {
   if (result.events.length === 0) {
     return `No timeline events on support ticket ${result.ticket_id}.\n`;
@@ -152,12 +152,15 @@ function renderTimelineHuman(
   return (
     `Timeline for support ticket ${result.ticket_id}:\n${formatSupportTicketTimelineTable(result.events)}\n` +
     formatHint(
-      `view the ticket's current details with ${formatMyAccountCommand('support-ticket get ' + String(result.ticket_id))}.`
+      `view the ticket's current details with ${formatMyAccountCommand(`support-ticket get ${result.ticket_id}${typeFlag}`)}.`
     )
   );
 }
 
-function renderRepliesHuman(result: SupportTicketRepliesCommandResult): string {
+function renderRepliesHuman(
+  result: SupportTicketRepliesCommandResult,
+  typeFlag: string
+): string {
   if (result.threads.length === 0) {
     return `No replies on support ticket ${result.ticket_id}.\n`;
   }
@@ -165,7 +168,7 @@ function renderRepliesHuman(result: SupportTicketRepliesCommandResult): string {
   return (
     `Replies on support ticket ${result.ticket_id}:\n${formatSupportTicketRepliesTable(result.threads)}\n` +
     formatHint(
-      `respond to this ticket with ${formatMyAccountCommand('support-ticket reply create ' + String(result.ticket_id))}.`
+      `respond to this ticket with ${formatMyAccountCommand(`support-ticket reply create ${result.ticket_id}${typeFlag}`)}.`
     )
   );
 }
@@ -193,17 +196,6 @@ function normalizeSupportTicketJson(
         action: 'create',
         detail_loaded: result.detail_loaded,
         ticket: normalizeSupportTicketDetailJson(result.ticket)
-      };
-    case 'department-list':
-      return {
-        action: 'department-list',
-        items: result.departments.map((department) => ({
-          description: department.description,
-          id: department.id,
-          is_default: department.is_default,
-          is_enabled: department.is_enabled,
-          name: department.name
-        }))
       };
     case 'get':
       return {
@@ -362,25 +354,6 @@ function formatSupportTicketTimelineTable(
   return table.toString();
 }
 
-function formatSupportTicketDepartmentsTable(
-  departments: SupportTicketDepartmentItem[]
-): string {
-  const table = buildTable({ head: ['ID', 'Name', 'Description', 'Default'] });
-
-  [...departments]
-    .sort((left, right) => left.id - right.id)
-    .forEach((department) => {
-      table.push([
-        String(department.id),
-        department.name ?? '--',
-        department.description ?? '--',
-        department.is_default ? 'yes' : 'no'
-      ]);
-    });
-
-  return table.toString();
-}
-
 function normalizeSupportTicketThreadJson(
   thread: SupportTicketThreadItem
 ): JsonValue {
@@ -523,7 +496,7 @@ function normalizeSupportTicketDetailJson(
 function sortSupportTicketItems(
   items: SupportTicketItem[]
 ): SupportTicketItem[] {
-  return [...items].sort((left, right) => right.id - left.id);
+  return [...items].sort((left, right) => (right.id ?? 0) - (left.id ?? 0));
 }
 
 function formatReplyOption(value: boolean | null): string {

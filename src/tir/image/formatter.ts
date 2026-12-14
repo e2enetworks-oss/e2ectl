@@ -3,7 +3,7 @@ import { formatTirCommand } from '../api.js';
 import type { TirImageItem } from './types.js';
 
 // The human table of a product's image list. planListCommand is the
-// product's plan list, such as "instance plan list".
+// product's plan list, such as "container plan list".
 export function renderTirImageTable(
   items: TirImageItem[],
   planListCommand: string

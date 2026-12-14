@@ -6,8 +6,30 @@
 
 ## Before You Start
 
-- Prepare a backend-compatible JSON rules document before you create or update a security group.
+- Prepare a security-group rules JSON document before you create or update a security group.
 - Use `--rules-file -` only when stdin is the safest way to supply the rules content in your environment.
+
+## Rules File Format
+
+The rules file is a JSON array where each entry is one rule object. A rule can set `rule_type`, `protocol_name`, `port_range`, `network`, `network_cidr`, `network_size`, and `description`, the fields the console's rule form sets. Every rule needs `rule_type`, `network` and `protocol_name`, and a group needs at least one Inbound and one Outbound rule; any other field you omit is left out and the API uses its default. To allow a VPC, set `network_cidr` to `vpc_<networkId>`. A rule copied from `get --json` may keep `id` and `vpc_id`; they are not sent. Any other field is refused. For example:
+
+```json
+[
+  {
+    "network": "any",
+    "port_range": "22",
+    "protocol_name": "Custom_TCP",
+    "rule_type": "Inbound"
+  },
+  {
+    "network": "any",
+    "protocol_name": "All",
+    "rule_type": "Outbound"
+  }
+]
+```
+
+`update` replaces the whole rule set with the file's contents, so include every rule you want to keep.
 
 ## Common Tasks
 
