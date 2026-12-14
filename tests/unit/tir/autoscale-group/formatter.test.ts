@@ -44,7 +44,7 @@ describe('tir autoscale-group human output', () => {
     const text = human({ action: 'get', item: ITEM });
     for (const line of [
       'Auto Scaling Group 501',
-      '  Pool name: web-pool-7f3a9c',
+      '  Group name: web-pool-7f3a9c',
       '  Status: running',
       '  Plan: 4 vCPU · 8 GB RAM (plan 1565)',
       '  Image: web-image-2026-12-01, Ubuntu 22.04 (snapshot 8801)',
@@ -315,7 +315,7 @@ describe('tir autoscale-group human output', () => {
         window_avg_peak: null
       }
     });
-    expect(pool).toContain('Pool averages over 7d:');
+    expect(pool).toContain('Group averages over 7d:');
     expect(pool).toContain('Memory: -');
     expect(pool).toContain('Network: 1500 bytes/s per VM');
     expect(pool).toContain('VMs: 3');

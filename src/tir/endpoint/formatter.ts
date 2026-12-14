@@ -153,7 +153,7 @@ function formatDetail(item: TirEndpointItem): string {
     item.replicas.committed > 0
       ? `Committed workers: ${item.replicas.committed}`
       : '',
-    `URL: ${item.url ?? '(none: private or internal endpoint)'}`,
+    `URL: ${item.url ?? '(none: private endpoint)'}`,
     item.committed === undefined || item.committed === null
       ? ''
       : `Committed: until ${item.committed.end_up_to ?? '(unknown)'} (then ${item.committed.renewal ?? 'auto-renew'})`,

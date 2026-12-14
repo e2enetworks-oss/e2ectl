@@ -99,6 +99,8 @@ export function buildTirEndpointCommand(runtime: CliRuntime): Command {
       runtime.createTirModelClient(credentials),
     createTirPlanClient: (credentials) =>
       runtime.createTirPlanClient(credentials),
+    createTirReservedIpClient: (credentials) =>
+      runtime.createTirReservedIpClient(credentials),
     get isInteractive() {
       return runtime.isInteractive;
     },
@@ -563,8 +565,8 @@ export function buildTirEndpointCommand(runtime: CliRuntime): Command {
       .command('list <endpointId>')
       .description("One worker's log lines.")
       .requiredOption(
-        '--pod <name>',
-        'Worker pod name, from `endpoint replica list`.'
+        '--worker <name>',
+        'Worker name, from `endpoint replica list`.'
       )
       .option('--lines <n>', 'Number of lines (1 or more).')
       .option('--seconds <n>', 'Lines from the last seconds (1 or more).')
@@ -638,24 +640,24 @@ export function buildTirEndpointCommand(runtime: CliRuntime): Command {
   );
   addTirContextOptions(
     replica
-      .command('get <endpointId> <podName>')
+      .command('get <endpointId> <workerName>')
       .description('Show one worker, including its events.')
   ).action(
     async (
       endpointId: string,
-      podName: string,
+      workerName: string,
       options: TirEndpointContextOptions,
       commandInstance: Command
     ) => {
       write(
-        await service.replicaGet(endpointId, podName, options),
+        await service.replicaGet(endpointId, workerName, options),
         commandInstance
       );
     }
   );
   addTirContextOptions(
     replica
-      .command('restart <endpointId> <podName>')
+      .command('restart <endpointId> <workerName>')
       .description(
         'Remove one worker so a new one takes its place. Always asks first.'
       )
@@ -663,12 +665,12 @@ export function buildTirEndpointCommand(runtime: CliRuntime): Command {
   ).action(
     async (
       endpointId: string,
-      podName: string,
+      workerName: string,
       options: TirEndpointReplicaRestartOptions,
       commandInstance: Command
     ) => {
       write(
-        await service.replicaRestart(endpointId, podName, options),
+        await service.replicaRestart(endpointId, workerName, options),
         commandInstance
       );
     }

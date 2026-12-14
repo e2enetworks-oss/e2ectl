@@ -184,7 +184,7 @@ function renderList(items: TirAutoscaleGroupItem[]): string {
     [
       'ID',
       'Name',
-      'Pool',
+      'Group',
       'Status',
       'Plan',
       'Capacity',
@@ -234,7 +234,7 @@ function sourceLines(item: TirAutoscaleGroupItem): string[] {
   return [
     `Auto Scaling Group ${item.id}`,
     `  Name: ${item.name}`,
-    `  Pool name: ${show(item.pool_name)}`,
+    `  Group name: ${show(item.pool_name)}`,
     `  Status: ${statusLine(item)}`,
     `  Plan: ${show(plan.size)}${plan.id === null ? '' : ` (plan ${plan.id})`}`,
     `  Image: ${[image.name, image.os].filter(Boolean).join(', ')}${image.snapshot_id === null ? '' : ` (snapshot ${image.snapshot_id})`}`,
@@ -412,7 +412,7 @@ function renderNodeMetrics(item: TirAutoscaleGroupNodeMetricsItem): string {
 
 function renderGroupMetrics(item: TirAutoscaleGroupMetricsItem): string {
   return [
-    `Pool averages over ${item.interval}:`,
+    `Group averages over ${item.interval}:`,
     `  CPU: ${percent(item.current_cpu_percent)}`,
     `  Memory: ${percent(item.current_memory_percent)}`,
     `  Network: ${item.current_network_bytes_per_sec === null ? '-' : `${round(item.current_network_bytes_per_sec)} bytes/s per VM`}`,

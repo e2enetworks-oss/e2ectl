@@ -273,18 +273,20 @@ function explainUpdateFailure(error: unknown): unknown {
   if (
     error instanceof AppError &&
     error.httpStatus === 412 &&
-    /Failed to update init-script configmap/i.test(error.message)
+    /Failed to update init-script/i.test(error.message)
   ) {
-    return new CliError(error.message, {
-      apiErrors: error.apiErrors,
-      cause: error,
-      code: 'TIR_WRITE_UNCERTAIN',
-      details: error.details,
-      exitCode: EXIT_CODES.general,
-      httpStatus: 412,
-      suggestion:
-        'Some containers or VMs may already have the new text; run the update again.'
-    });
+    return new CliError(
+      'Some containers or VMs may already have the new text, but the update did not finish.',
+      {
+        apiErrors: error.apiErrors,
+        cause: error,
+        code: 'TIR_WRITE_UNCERTAIN',
+        details: error.details,
+        exitCode: EXIT_CODES.general,
+        httpStatus: 412,
+        suggestion: 'Run the update again to finish it.'
+      }
+    );
   }
   return error;
 }

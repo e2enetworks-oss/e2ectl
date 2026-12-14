@@ -206,7 +206,7 @@ function buildTirProjectMemberCommand(
       .option('--policy <name>', POLICY_HELP, collectValues)
       .addHelpText(
         'after',
-        `\nExamples:\n  ${formatTirCommand('project member add --email asha@example.com --role project-lead')}\n  ${formatTirCommand('project member add --email ravi@example.com --role member --policy notebook-users')}\n`
+        `\nExamples:\n  ${formatTirCommand('project member add --email asha@example.com --role project-lead')}\n  ${formatTirCommand('project member add --email ravi@example.com --role member --policy <policy-name>')}\n`
       )
   ).action(
     async (options: TirProjectMemberAddOptions, commandInstance: Command) => {

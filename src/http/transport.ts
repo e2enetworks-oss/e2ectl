@@ -215,7 +215,7 @@ export class HttpTransport implements ApiTransport {
     options: ApiRequestOptions<TResponse> & { method: HttpMethod },
     requestUrl: string
   ): Promise<TResponse> {
-    const { parseError, payload, preview } = await parseResponseBody(response);
+    const { bodyDetail, payload } = await parseResponseBody(response);
     const parsedResponse: FallbackApiErrorInput = {
       apiName: this.apiName,
       forbiddenSuggestion: this.forbiddenSuggestion,
@@ -225,8 +225,7 @@ export class HttpTransport implements ApiTransport {
       request_url: sanitizeUrl(requestUrl),
       response,
       secrets: [this.credentials.api_key, this.credentials.auth_token],
-      ...(parseError === undefined ? {} : { parseError }),
-      ...(preview === undefined ? {} : { preview })
+      ...(bodyDetail === undefined ? {} : { bodyDetail })
     };
     const fallbackApiError = buildFallbackApiError(parsedResponse);
     if (fallbackApiError !== undefined) {
@@ -417,10 +416,15 @@ class RetryableRequestError extends Error {
 }
 
 interface ParsedResponseBody {
-  parseError?: Error;
+  // A short, redacted preview of a JSON reply, or a neutral line when the
+  // body is not JSON at all. Never the raw HTML of an error page.
+  bodyDetail?: string;
   payload?: unknown;
-  preview?: string;
 }
+
+// A body that is not JSON is often an HTML error page from a gateway. Its text
+// can expose server software and upstream details, so it is never echoed.
+const NON_JSON_RESPONSE_LINE = 'The API returned a non-JSON error page.';
 
 interface FallbackApiErrorInput extends ParsedResponseBody {
   apiName: string;
@@ -448,22 +452,19 @@ async function parseResponseBody(
 ): Promise<ParsedResponseBody> {
   if (typeof response.text === 'function') {
     const rawBody = await response.text();
-    const preview = summarizeResponseBody(rawBody);
     if (rawBody.trim() === '') {
-      return {
-        ...(preview === undefined ? {} : { preview })
-      };
+      return {};
     }
 
+    const bodyDetail = describeResponseBody(rawBody);
     try {
       return {
-        payload: JSON.parse(rawBody) as unknown,
-        ...(preview === undefined ? {} : { preview })
+        ...(bodyDetail === undefined ? {} : { bodyDetail }),
+        payload: JSON.parse(rawBody) as unknown
       };
-    } catch (error: unknown) {
+    } catch {
       return {
-        ...(error instanceof Error ? { parseError: error } : {}),
-        ...(preview === undefined ? {} : { preview })
+        ...(bodyDetail === undefined ? {} : { bodyDetail })
       };
     }
   }
@@ -472,10 +473,8 @@ async function parseResponseBody(
     return {
       payload: await response.json()
     };
-  } catch (error: unknown) {
-    return {
-      ...(error instanceof Error ? { parseError: error } : {})
-    };
+  } catch {
+    return {};
   }
 }
 
@@ -506,7 +505,7 @@ function parseCustomSuccessResponse<TResponse>(
 function buildFallbackApiError(
   input: FallbackApiErrorInput
 ): AppError | undefined {
-  const { path, payload, preview, response } = input;
+  const { bodyDetail, path, payload, response } = input;
   const shouldTreatAsApiFailure =
     !response.ok ||
     (isRecord(payload) &&
@@ -529,9 +528,7 @@ function buildFallbackApiError(
     `Path: ${path}`,
     `Request URL: ${input.request_url}`,
     ...extractFallbackApiDetails(payload),
-    ...(preview === undefined || isRecord(payload)
-      ? []
-      : [`Response preview: ${preview}`])
+    ...(bodyDetail === undefined || isRecord(payload) ? [] : [bodyDetail])
   ].map(hide);
 
   const apiErrors = hideSecretsIn(extractApiErrors(payload), input.secrets);
@@ -762,12 +759,8 @@ function buildInvalidResponseDetails(input: FallbackApiErrorInput): string[] {
     `Request URL: ${input.request_url}`
   ];
 
-  if (input.parseError instanceof Error) {
-    details.push(`Reason: ${input.parseError.message}`);
-  }
-
-  if (input.preview !== undefined) {
-    details.push(`Response preview: ${input.preview}`);
+  if (input.bodyDetail !== undefined) {
+    details.push(input.bodyDetail);
   }
 
   return details.map((line) => hideSecrets(line, input.secrets));
@@ -867,16 +860,17 @@ function redactSecretJsonKeys(json: string): string {
   return json.replace(SECRET_JSON_KEY_PATTERN, '$1[REDACTED]"');
 }
 
-function summarizeResponseBody(value: string): string | undefined {
-  // Some replies carry keys, tokens or passwords (EOS key and access lists,
-  // API token lists, registry credentials); never show them, even when the
-  // body is cut off inside the value.
+// A malformed JSON reply can be previewed, redacted; anything else (an HTML
+// error page, a gateway banner, plain text) is replaced by one neutral line.
+function describeResponseBody(value: string): string | undefined {
   const normalized = redactSecretJsonKeys(value).replace(/\s+/g, ' ').trim();
   if (normalized.length === 0) {
     return undefined;
   }
-
+  if (!/^[{[]/.test(normalized)) {
+    return NON_JSON_RESPONSE_LINE;
+  }
   return normalized.length <= 160
-    ? normalized
-    : `${normalized.slice(0, 157)}...`;
+    ? `Response preview: ${normalized}`
+    : `Response preview: ${normalized.slice(0, 157)}...`;
 }

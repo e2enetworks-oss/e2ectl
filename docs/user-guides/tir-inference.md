@@ -46,7 +46,7 @@ them. It is the only command that prints those keys.
 
 ```bash
 e2ectl tir model credential get 77
-e2ectl tir model object download 77 --object-name weights/config.json --output ./config.json
+e2ectl tir model object download 77 --object-name weights/config.json --destination ./config.json
 e2ectl tir model object delete 77 --object-name weights/config.json
 ```
 
@@ -185,7 +185,7 @@ because it would start and bill it.
 e2ectl tir endpoint get 5512
 e2ectl tir endpoint replica list 5512
 e2ectl tir endpoint replica get 5512 is-5512-abcde
-e2ectl tir endpoint log list 5512 --pod is-5512-abcde --lines 300
+e2ectl tir endpoint log list 5512 --worker is-5512-abcde --lines 300
 e2ectl tir endpoint access-log list 5512
 e2ectl tir endpoint metric list 5512 --section overview --interval 1h
 e2ectl tir endpoint metric get 5512 --section overview --metric requests_per_sec --interval 1h
@@ -193,7 +193,7 @@ e2ectl tir endpoint metric get 5512 --section overview --metric requests_per_sec
 
 `replica get` shows a worker's status, the reason it gives (such as a restart
 back-off) and its recent events. `log list` prints each container's lines under its name; `--json` returns them as
-`containers[]`, each with `container_name` and `lines`. Take the pod name from
+`containers[]`, each with `container_name` and `lines`. Take the worker name from
 `replica list`. The monitoring window is capped at one week by the platform.
 
 ## Workers and cost

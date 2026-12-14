@@ -301,7 +301,7 @@ describe('tir inference against a fake TIR API', () => {
       'log',
       'list',
       '5512',
-      '--pod',
+      '--worker',
       'is-5512-0'
     ]);
     expect(json.exitCode).toBe(0);
@@ -323,7 +323,7 @@ describe('tir inference against a fake TIR API', () => {
       'log',
       'list',
       '5512',
-      '--pod',
+      '--worker',
       'is-5512-0'
     ]);
     expect(human.stdout).toBe(

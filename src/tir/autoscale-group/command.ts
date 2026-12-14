@@ -151,7 +151,7 @@ function addPolicyOptions(command: Command, create: boolean): Command {
 export function buildTirAutoscaleGroupCommand(runtime: CliRuntime): Command {
   const service = new TirAutoscaleGroupService(runtime);
   const command = new Command(PRODUCT).description(
-    'Manage TIR Auto Scaling Groups: pools of identical CPU VMs that add and remove VMs on usage or on a UTC schedule. Every running VM is billed by the hour.'
+    'Manage TIR Auto Scaling Groups: groups of identical CPU VMs that add and remove VMs on usage or on a UTC schedule. Every running VM is billed by the hour.'
   );
   const write: Write = (result, commandInstance) => {
     const json = commandInstance.optsWithGlobals<GlobalOptions>().json ?? false;
@@ -481,12 +481,12 @@ function buildMetricCommand(
   service: TirAutoscaleGroupService,
   write: Write
 ): Command {
-  const metric = group('metric', 'Pool-wide metrics.');
+  const metric = group('metric', 'Group-wide metrics.');
   addTirContextOptions(
     metric
       .command('list <groupId>')
       .description(
-        "The pool's average CPU, memory and network and its VM count over a window. The series is in --json."
+        "The group's average CPU, memory and network and its VM count over a window. The series is in --json."
       )
       .addOption(intervalOption())
   ).action(

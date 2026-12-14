@@ -575,7 +575,7 @@ describe('HttpTransport', () => {
     expect(appError.details.join('\n')).not.toContain('apikey=api-key');
   });
 
-  it('uses a short response preview for non-json failed responses', async () => {
+  it('describes a non-json failed response without echoing its body', async () => {
     const transport = new HttpTransport(credentials, {
       apiName: 'MyAccount',
       baseUrl: MYACCOUNT_BASE_URL,
@@ -593,19 +593,23 @@ describe('HttpTransport', () => {
         )
     });
 
-    await expect(
-      transport.get<ApiEnvelope<Record<string, never>>>('/iam/multi-crn/', {
-        includeProjectContext: false
-      })
-    ).rejects.toMatchObject({
-      details: expect.arrayContaining([
+    let details: string[] = [];
+    try {
+      await transport.get<ApiEnvelope<Record<string, never>>>(
+        '/iam/multi-crn/',
+        { includeProjectContext: false }
+      );
+    } catch (error: unknown) {
+      details = (error as AppError).details;
+    }
+
+    expect(details).toEqual(
+      expect.arrayContaining([
         expect.stringContaining('HTTP status: 502 Bad Gateway'),
-        expect.stringContaining(
-          'Response preview: <html><body>502 Bad Gateway</body></html>'
-        )
-      ]),
-      message: expect.stringContaining('Unexpected API error')
-    });
+        'The API returned a non-JSON error page.'
+      ])
+    );
+    expect(details.join('\n')).not.toContain('<html>');
   });
 
   // A DELETE that hits a rate limit or server error may still have gone
@@ -1302,8 +1306,8 @@ describe('HttpTransport', () => {
     });
   });
 
-  it('truncates long non-json response previews in fallback API errors', async () => {
-    const preview = `${'X'.repeat(170)} end`;
+  it('never echoes a long non-json response body in fallback API errors', async () => {
+    const body = `${'X'.repeat(170)} end`;
     const transport = new HttpTransport(credentials, {
       apiName: 'MyAccount',
       baseUrl: MYACCOUNT_BASE_URL,
@@ -1315,20 +1319,23 @@ describe('HttpTransport', () => {
             status: 502,
             statusText: 'Bad Gateway',
             json: () => Promise.reject(new SyntaxError('Unexpected token <')),
-            text: () => Promise.resolve(preview)
+            text: () => Promise.resolve(body)
           })
         )
     });
 
-    await expect(
-      transport.get<ApiEnvelope<Record<string, never>>>('/iam/multi-crn/', {
-        includeProjectContext: false
-      })
-    ).rejects.toMatchObject({
-      details: expect.arrayContaining([
-        expect.stringMatching(/^Response preview: X{157}\.\.\.$/)
-      ])
-    });
+    let details: string[] = [];
+    try {
+      await transport.get<ApiEnvelope<Record<string, never>>>(
+        '/iam/multi-crn/',
+        { includeProjectContext: false }
+      );
+    } catch (error: unknown) {
+      details = (error as AppError).details;
+    }
+
+    expect(details).toContain('The API returned a non-JSON error page.');
+    expect(details.join('\n')).not.toContain('XXXX');
   });
 
   it('uses parser errors to explain invalid custom success parsing', async () => {
@@ -1398,7 +1405,7 @@ describe('HttpTransport', () => {
     });
   });
 
-  it('surfaces json parser failures when text() is unavailable', async () => {
+  it('reports an unreadable reply without echoing the parser when text() is unavailable', async () => {
     const transport = new HttpTransport(credentials, {
       apiName: 'MyAccount',
       baseUrl: MYACCOUNT_BASE_URL,
@@ -1416,7 +1423,7 @@ describe('HttpTransport', () => {
       transport.get<ApiEnvelope<Record<string, never>>>('/nodes/')
     ).rejects.toMatchObject({
       code: 'INVALID_API_RESPONSE',
-      details: expect.arrayContaining(['Reason: Unexpected end of JSON'])
+      details: expect.arrayContaining(['HTTP status: 200 OK'])
     });
   });
 

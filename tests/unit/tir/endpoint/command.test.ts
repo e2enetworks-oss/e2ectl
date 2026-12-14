@@ -7,6 +7,7 @@ import type {
 } from '../../../../src/tir/endpoint/index.js';
 import type { TirModelClient } from '../../../../src/tir/model/index.js';
 import type { TirPlanClient } from '../../../../src/tir/plan/index.js';
+import type { TirReservedIpClient } from '../../../../src/tir/reserved-ip/index.js';
 import {
   createTestConfigPath,
   createTestRuntime,
@@ -285,7 +286,7 @@ describe('tir endpoint commands', () => {
           })
       })
     );
-    expect(internalOutput).toContain('(none: private or internal endpoint)');
+    expect(internalOutput).toContain('(none: private endpoint)');
     expect(internalOutput).not.toContain('infer.e2enetworks.net');
   });
 
@@ -424,7 +425,7 @@ describe('endpoint command wiring', () => {
       ['tir', 'endpoint', 'security-group', 'list', '5512'],
       ['tir', 'endpoint', 'access-log', 'list', '5512'],
       ['tir', 'endpoint', 'access-log', 'get', '5512', '--file', 'f'],
-      ['tir', 'endpoint', 'log', 'list', '5512', '--pod', 'w'],
+      ['tir', 'endpoint', 'log', 'list', '5512', '--worker', 'w'],
       ['tir', 'endpoint', 'metric', 'list', '5512'],
       ['tir', 'endpoint', 'async', 'get', '5512'],
       ['tir', 'endpoint', 'async', 'request', 'list', '5512']

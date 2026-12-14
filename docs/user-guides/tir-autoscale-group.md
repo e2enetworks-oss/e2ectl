@@ -2,7 +2,7 @@
 
 ## What This Command Group Does
 
-`e2ectl tir autoscale-group` manages Auto Scaling Groups: a pool of identical CPU VMs, cloned from one
+`e2ectl tir autoscale-group` manages Auto Scaling Groups: a group of identical CPU VMs, cloned from one
 snapshot or running VM, that adds and removes VMs on its own. A group scales on CPU, memory, CPU and
 memory together, or network use, or on UTC schedules. It keeps a minimum number of VMs and never runs
 more than its maximum. The group owns every VM and its disk; you manage the group, not single VMs.

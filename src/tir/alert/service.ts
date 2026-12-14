@@ -43,9 +43,10 @@ import type {
   TirAlertUpdateRequest
 } from './types.js';
 
-// CLI --resource-type -> the API's resource_type. Other API types (weka, the
-// retired distributed_job, ...) print as the API names them. gateway_service_l4
-// is an accepted input alias that the API stores as gateway_service.
+// CLI --resource-type -> the API's resource_type. An API type the CLI does not
+// manage (weka, the retired distributed_job, ...) gets a neutral label, never
+// the raw API name. gateway_service_l4 is an accepted input alias that the API
+// stores as gateway_service.
 export const API_RESOURCE_TYPES: Record<string, string> = {
   container: 'notebook',
   vm: 'vm',
@@ -892,7 +893,7 @@ export function toCliResourceType(apiType: string): string {
   return (
     Object.keys(API_RESOURCE_TYPES).find(
       (cliType) => API_RESOURCE_TYPES[cliType] === apiType
-    ) ?? apiType
+    ) ?? 'another resource type'
   );
 }
 

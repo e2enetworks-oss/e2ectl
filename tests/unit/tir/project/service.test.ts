@@ -371,7 +371,7 @@ describe('TirProjectService project delete', () => {
 describe('TirProjectService member add', () => {
   const policies = vi.fn(() =>
     Promise.resolve([
-      { id: 5, name: 'notebook-users' },
+      { id: 5, name: 'data-scientists' },
       { id: 6, name: 'readers' }
     ])
   );
@@ -391,7 +391,7 @@ describe('TirProjectService member add', () => {
 
     const result = await service.addMember({
       email: 'ravi@example.com',
-      policy: ['readers', 'notebook-users'],
+      policy: ['readers', 'data-scientists'],
       role: 'member'
     });
 
@@ -516,7 +516,7 @@ describe('TirProjectService member add', () => {
 
     expect(error.code).toBe('TIR_PROJECT_POLICY_NOT_FOUND');
     expect(error.suggestion).toBe(
-      'Policies in this project: notebook-users, readers.'
+      'Policies in this project: data-scientists, readers.'
     );
   });
 
@@ -569,14 +569,14 @@ describe('TirProjectService member update', () => {
       getMember,
       listPolicies: vi.fn(() =>
         Promise.resolve([
-          { id: 5, name: 'notebook-users' },
+          { id: 5, name: 'data-scientists' },
           { id: 6, name: 'readers' }
         ])
       )
     });
 
     const result = await service.updateMember('8', {
-      policy: ['notebook-users', 'readers']
+      policy: ['data-scientists', 'readers']
     });
 
     expect(getMember).toHaveBeenCalledWith('33', 8);

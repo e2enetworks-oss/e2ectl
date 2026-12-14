@@ -264,17 +264,22 @@ describe('tir startup-script update', () => {
         )
       });
 
-    await expect(
-      (await service(reject('Failed to update init-script configmap'))).update(
-        '9',
-        { script: 'echo new' }
-      )
-    ).rejects.toMatchObject({
+    let failure: { message?: string } | undefined;
+    try {
+      await (
+        await service(reject('Failed to update init-script'))
+      ).update('9', { script: 'echo new' });
+    } catch (caught: unknown) {
+      failure = caught as { message?: string };
+    }
+    expect(failure).toMatchObject({
       code: 'TIR_WRITE_UNCERTAIN',
       exitCode: 1,
-      suggestion:
-        'Some containers or VMs may already have the new text; run the update again.'
+      suggestion: 'Run the update again to finish it.'
     });
+    expect(failure?.message).toBe(
+      'Some containers or VMs may already have the new text, but the update did not finish.'
+    );
     await expect(
       (await service(reject('Something else went wrong'))).update('9', {
         script: 'echo new'

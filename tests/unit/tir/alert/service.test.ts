@@ -579,9 +579,9 @@ describe('alert resource-type table', () => {
     }
   });
 
-  it('passes an unknown API type through unchanged', () => {
+  it('maps an unknown API type to a neutral label, never the raw name', () => {
     for (const apiType of ['weka', 'distributed_job', 'gateway_service_l4']) {
-      expect(toCliResourceType(apiType)).toBe(apiType);
+      expect(toCliResourceType(apiType)).toBe('another resource type');
     }
   });
 

@@ -103,10 +103,10 @@ describe('MyAccount transport through the built CLI', () => {
           expect.stringMatching(
             /^Request URL: http:\/\/127\.0\.0\.1:\d+\/myaccount\/api\/v1\/storage\/buckets\/\?apikey=%5BREDACTED%5D&project_id=98765&location=Delhi$/
           ),
-          expect.stringMatching(/^Reason: /),
-          'Response preview: <html>Login again, ****-key expired</html>'
+          'The API returned a non-JSON error page.'
         ]);
         expect(result.stderr).not.toContain('prod-api-key');
+        expect(result.stderr).not.toContain('Login again');
         // A reply that cannot be read is not retried.
         expect(server.requests).toHaveLength(1);
       }
@@ -204,7 +204,7 @@ describe('MyAccount transport through the built CLI', () => {
     );
   });
 
-  it('shows a preview of a failed reply that is not JSON', async () => {
+  it('does not echo a failed reply that is not JSON', async () => {
     await withApi(
       {
         [`POST ${BUCKETS}e2ectl-test/`]: () => ({
@@ -222,9 +222,10 @@ describe('MyAccount transport through the built CLI', () => {
         expect(error.message).toBe(
           'MyAccount API request failed: Unexpected API error'
         );
-        expect(error.details).toContainEqual(
-          `Response preview: Bad Gateway ${'x'.repeat(145)}...`
+        expect(error.details).toContain(
+          'The API returned a non-JSON error page.'
         );
+        expect(result.stderr).not.toContain('x'.repeat(20));
         expect(error.next_step).toBe(
           'The change may have gone through. Check with the matching list or get command before running it again.'
         );

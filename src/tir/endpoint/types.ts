@@ -607,8 +607,8 @@ export interface TirEndpointAutoscaleDisableOptions extends TirContextOptions {
 
 export interface TirEndpointLogListOptions extends TirContextOptions {
   lines?: string;
-  pod: string;
   seconds?: string;
+  worker: string;
 }
 
 export interface TirEndpointAccessLogGetOptions extends TirContextOptions {

@@ -226,7 +226,7 @@ describe('tir project member add, update and remove', () => {
         '--policy',
         'readers',
         '--policy',
-        'notebook users'
+        'data scientists'
       ],
       {
         addMember,
@@ -238,7 +238,7 @@ describe('tir project member add, update and remove', () => {
         listMembers: vi.fn(() => Promise.resolve([])),
         listPolicies: vi.fn(() =>
           Promise.resolve([
-            { id: 5, name: 'notebook users' },
+            { id: 5, name: 'data scientists' },
             { id: 6, name: 'readers' }
           ])
         )

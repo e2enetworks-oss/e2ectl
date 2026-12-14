@@ -348,9 +348,9 @@ describe('endpoint service flows', () => {
 
   it('reads logs, replicas and access logs', async () => {
     const service = await makeService(client());
-    expect((await service.logList('5512', { pod: 'w' })).containers).toEqual([
-      { container_name: 'main-container', lines: ['line'] }
-    ]);
+    expect((await service.logList('5512', { worker: 'w' })).containers).toEqual(
+      [{ container_name: 'main-container', lines: ['line'] }]
+    );
     expect((await service.accessLogList('5512', {})).items).toHaveLength(1);
     expect(
       (await service.accessLogGet('5512', { file: 'f' })).item.lines
@@ -711,7 +711,9 @@ describe('endpoint service extras', () => {
       stuck.create({ ...createOptions, waitTimeout: '1s' })
     ).rejects.toMatchObject({
       code: 'TIR_WAIT_TIMEOUT',
-      suggestion: expect.stringContaining('endpoint log list 5512 --pod <pod>')
+      suggestion: expect.stringContaining(
+        'endpoint log list 5512 --worker <worker>'
+      )
     });
   });
 
@@ -757,7 +759,7 @@ describe('endpoint service extras', () => {
       suggestion: expect.stringContaining('<endpointId>')
     });
     await expect(service.replicaGet('5512', '', {})).rejects.toMatchObject({
-      suggestion: expect.stringContaining('<podName>')
+      suggestion: expect.stringContaining('<workerName>')
     });
   });
 
@@ -1115,8 +1117,8 @@ describe('endpoint service extras', () => {
     await expect(
       (await makeService(client())).logList('5512', {
         lines: '10',
-        pod: 'w',
-        seconds: '30'
+        seconds: '30',
+        worker: 'w'
       })
     ).rejects.toMatchObject({ code: 'USAGE' });
   });
@@ -1290,7 +1292,7 @@ describe('endpoint service edges', () => {
       ).truncated
     ).toBe(false);
     expect(
-      (await service.logList('5512', { pod: 'w', seconds: '30' })).containers
+      (await service.logList('5512', { worker: 'w', seconds: '30' })).containers
     ).toEqual([{ container_name: 'main-container', lines: ['line'] }]);
     expect((await service.accessLogList('5512', {})).items).toEqual([
       { name: '2026-12-01-05' },

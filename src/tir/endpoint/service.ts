@@ -140,6 +140,9 @@ export interface TirEndpointServiceDependencies {
     credentials: ResolvedTirCredentials
   ): TirModelClient | undefined;
   createTirPlanClient(credentials: ResolvedTirCredentials): TirPlanClient;
+  createTirReservedIpClient(
+    credentials: ResolvedTirCredentials
+  ): TirReservedIpClient;
   isInteractive: boolean;
   now?: () => Date;
   pollIntervalMs?: number;
@@ -858,7 +861,11 @@ export class TirEndpointService {
   ): Promise<TirEndpointLogLineResult> {
     const id = assertEndpointId(endpointId);
     const read = await this.preRead(id, options);
-    const pod = normalizeRequiredString(options.pod, 'Pod name', '--pod');
+    const pod = normalizeRequiredString(
+      options.worker,
+      'Worker name',
+      '--worker'
+    );
     if (options.lines !== undefined && options.seconds !== undefined) {
       throw usage('Pass --lines or --seconds, not both.', 'Drop one.');
     }
@@ -933,11 +940,15 @@ export class TirEndpointService {
 
   async replicaGet(
     endpointId: string,
-    podName: string,
+    workerName: string,
     options: TirEndpointContextOptions
   ): Promise<TirEndpointReplicaGetCommandResult> {
     const id = assertEndpointId(endpointId);
-    const pod = normalizeRequiredString(podName, 'Pod name', '<podName>');
+    const pod = normalizeRequiredString(
+      workerName,
+      'Worker name',
+      '<workerName>'
+    );
     const read = await this.preRead(id, options);
     // The detail read returns only the worker's events; its status and
     // message come from the worker list, as the console shows them.
@@ -970,11 +981,15 @@ export class TirEndpointService {
 
   async replicaRestart(
     endpointId: string,
-    podName: string,
+    workerName: string,
     options: TirEndpointReplicaRestartOptions
   ): Promise<TirEndpointReplicaRestartCommandResult> {
     const id = assertEndpointId(endpointId);
-    const pod = normalizeRequiredString(podName, 'Pod name', '<podName>');
+    const pod = normalizeRequiredString(
+      workerName,
+      'Worker name',
+      '<workerName>'
+    );
     // The project-scoped pre-read is mandatory, especially before this DELETE.
     const read = await this.preRead(id, options);
     const confirmed = await confirmUnlessForced(
@@ -1738,7 +1753,7 @@ export class TirEndpointService {
       throw tirWaitTimeoutError({
         id,
         noun: 'Model endpoint',
-        note: `A large model can take many minutes to download and load; \`endpoint get\` shows its status. A worker that keeps stopping turns the endpoint to error and back to deploying: \`${formatTirCommand(`endpoint log list ${id} --pod <pod>`)}\` shows why.`,
+        note: `A large model can take many minutes to download and load; \`endpoint get\` shows its status. A worker that keeps stopping turns the endpoint to error and back to deploying: \`${formatTirCommand(`endpoint log list ${id} --worker <worker>`)}\` shows why.`,
         product: 'endpoint'
       });
     }
@@ -1748,7 +1763,7 @@ export class TirEndpointService {
         {
           code: 'TIR_ENDPOINT_FAILED',
           exitCode: EXIT_CODES.general,
-          suggestion: `Run \`${formatTirCommand(`endpoint log list ${id} --pod <pod>`)}\` to see why.`
+          suggestion: `Run \`${formatTirCommand(`endpoint log list ${id} --worker <worker>`)}\` to see why.`
         }
       );
     }
