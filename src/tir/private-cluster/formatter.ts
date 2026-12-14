@@ -25,7 +25,7 @@ function renderHuman(result: TirPrivateClusterCommandResult): string {
     case 'plan-list':
       return result.items.length === 0
         ? 'No private cluster plans are offered in this location right now.\n'
-        : renderTirPlanTable(result.items);
+        : renderTirPlanTable(result.items, { freeNodes: true });
     case 'create': {
       const item = result.items[0];
       if (result.cancelled || item === undefined) {

@@ -71,10 +71,11 @@ describe('tir private-cluster human output', () => {
     expect(stdout).toContain('Nodes: - total');
   });
 
-  it('shows plans as the shared plan table, or says there are none', async () => {
-    expect(
-      (await run(['tir', 'private-cluster', 'plan', 'list'])).stdout
-    ).toContain('GDC3.8xH100-30.1800');
+  it('shows plans with their free-node count, or says there are none', async () => {
+    const { stdout } = await run(['tir', 'private-cluster', 'plan', 'list']);
+    expect(stdout).toContain('GDC3.8xH100-30.1800');
+    expect(stdout).toMatch(/Free Nodes/);
+    expect(stdout).toMatch(/\b6\b/);
 
     const plans = planMocks();
     plans.listPlans.mockResolvedValueOnce({ GPU: [] });

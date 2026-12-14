@@ -1,12 +1,17 @@
 import { buildTable } from '../../core/table.js';
 import type { TirPlanItem } from './types.js';
 
-// The human table of a product's plan list.
-export function renderTirPlanTable(items: TirPlanItem[]): string {
+// The human table of a product's plan list. freeNodes adds the count the
+// private-cluster screen shows opposite availability.
+export function renderTirPlanTable(
+  items: TirPlanItem[],
+  options: { freeNodes?: boolean } = {}
+): string {
   if (items.length === 0) {
     return 'No TIR plans found.\n';
   }
 
+  const freeNodes = options.freeNodes === true;
   const table = buildTable({
     head: [
       'Name',
@@ -17,7 +22,8 @@ export function renderTirPlanTable(items: TirPlanItem[]): string {
       'Hourly Plan ID',
       'Price/Hour',
       'Committed Options',
-      'Available'
+      'Available',
+      ...(freeNodes ? ['Free Nodes'] : [])
     ]
   });
   for (const item of items) {
@@ -30,7 +36,10 @@ export function renderTirPlanTable(items: TirPlanItem[]): string {
       item.hourly === null ? '' : String(item.hourly.plan_id),
       formatPrice(item),
       String(item.committed.length),
-      item.available ? 'yes' : 'no'
+      item.available ? 'yes' : 'no',
+      ...(freeNodes
+        ? [item.available_nodes === null ? '' : String(item.available_nodes)]
+        : [])
     ]);
   }
 
