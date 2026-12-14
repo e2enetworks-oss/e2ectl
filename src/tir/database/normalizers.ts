@@ -287,12 +287,20 @@ export function toExtensionItem(
   };
 }
 
+// The platform's own roles, never offered to connect as or reset; the
+// console hides the same set. e2eadmin is the customer's admin login.
+const PLATFORM_ROLES = new Set(['postgres', 'replicator', 'e2emanaged']);
+
 export function toUserItem(
   api: TirDatabaseApiUser
 ): TirDatabaseUserItem | null {
   const username = api.username ?? api.rolname ?? api.name ?? '';
   const trimmed = username.trim();
-  if (trimmed === '' || trimmed.startsWith('pg_')) {
+  if (
+    trimmed === '' ||
+    trimmed.startsWith('pg_') ||
+    PLATFORM_ROLES.has(trimmed)
+  ) {
     return null;
   }
   return { username: trimmed };

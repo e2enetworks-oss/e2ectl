@@ -428,12 +428,12 @@ export class TirDatabaseApiClient implements TirDatabaseClient {
 
   async listUsers(id: number): Promise<TirDatabaseApiUser[]> {
     const data = await this.run('GET', async () => {
-      const response = await this.transport.get<
-        ApiEnvelope<TirDatabaseApiUser[] | { users?: TirDatabaseApiUser[] }>
-      >(`${DATABASE_PATH}${id}/users/`);
+      const response = await this.transport.get<ApiEnvelope<unknown>>(
+        `${DATABASE_PATH}${id}/users/`
+      );
       return response.data;
     });
-    return Array.isArray(data) ? data : (data.users ?? []);
+    return usersFrom(data);
   }
 
   async resetPassword(
@@ -564,4 +564,29 @@ export class TirDatabaseApiClient implements TirDatabaseClient {
       throw asUpstreamFailure(error, method, TIR_DATABASE_UPSTREAM_PATTERNS);
     }
   }
+}
+
+type UsersPayload = TirDatabaseApiUser[] | { users?: TirDatabaseApiUser[] };
+
+// The users reply is passed through from the database service still wrapped
+// in its own envelope ({ code, data: { users } }), as the console's
+// unwrapProxied handles. Accept that, a bare { users } or a bare list.
+function usersFrom(data: unknown): TirDatabaseApiUser[] {
+  let payload = data as UsersPayload | { data?: unknown } | null | undefined;
+  if (
+    payload !== null &&
+    typeof payload === 'object' &&
+    !Array.isArray(payload) &&
+    'data' in payload &&
+    !('users' in payload)
+  ) {
+    payload = payload.data as UsersPayload | null | undefined;
+  }
+  if (Array.isArray(payload)) {
+    return payload;
+  }
+  if (payload !== null && typeof payload === 'object' && 'users' in payload) {
+    return Array.isArray(payload.users) ? payload.users : [];
+  }
+  return [];
 }

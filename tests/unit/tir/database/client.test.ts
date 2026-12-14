@@ -94,6 +94,12 @@ describe('TirDatabaseApiClient', () => {
     );
     expect(await users.listUsers(9101)).toEqual([{ username: 'admin' }]);
 
+    // The backend passes the database service's envelope through.
+    const wrapped = new TirDatabaseApiClient(
+      transport({ code: 200, data: { users: [{ username: 'app' }] } })
+    );
+    expect(await wrapped.listUsers(9101)).toEqual([{ username: 'app' }]);
+
     const nodes = new TirDatabaseApiClient(
       transport({ instances: [{ name: 'pg-9101' }] })
     );

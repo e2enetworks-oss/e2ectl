@@ -579,11 +579,37 @@ describe('tir database against a fake TIR API', () => {
 
   it('lists users and resets a password without printing it', async () => {
     const fixture = await start({
+      // The real reply: the database service's own envelope passed through.
       'GET /gpu/dbaas/9101/users/': () =>
-        ok([{ username: 'admin' }, { username: 'reporter' }]),
+        ok({
+          code: 200,
+          data: {
+            users: [
+              { username: 'admin' },
+              { username: 'postgres' },
+              { username: 'reporter' }
+            ]
+          },
+          errors: {},
+          message: 'Success'
+        }),
       'POST /gpu/dbaas/9101/users/admin/reset-password/': () => ok({})
     });
     try {
+      const listed = await fixture.run([
+        '--json',
+        'tir',
+        'database',
+        'user',
+        'list',
+        '9101'
+      ]);
+      expect(listed.exitCode).toBe(0);
+      expect(JSON.parse(listed.stdout).items).toEqual([
+        { username: 'admin' },
+        { username: 'reporter' }
+      ]);
+
       const passwordFile = await fixture.home.writeImportFile(
         'password.txt',
         PASSWORD
