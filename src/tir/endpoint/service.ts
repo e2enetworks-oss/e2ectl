@@ -2435,7 +2435,7 @@ function assertMetricsAvailable(id: number, raw: TirEndpointApiItem): void {
 }
 
 // The console's route rule: no leading slash and no spaces.
-const ROUTE_PATTERN = /^(?:[\w\-:]+\/?)+$/u;
+const ROUTE_PATTERN = /^[\w\-:]+(?:\/[\w\-:]+)*\/?$/u;
 
 function parseRoute(value: string): string {
   const route = value.trim();

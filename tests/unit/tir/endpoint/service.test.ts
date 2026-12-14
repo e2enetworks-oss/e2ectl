@@ -1514,7 +1514,13 @@ describe('endpoint service remaining edges', () => {
       service.asyncUpdate('5512', { enabled: 'false', queue: [' '] })
     ).rejects.toMatchObject({ code: 'USAGE' });
     // The console refuses a leading slash, dots and spaces in a route.
-    for (const route of ['/infer', 'v1.0/x', 'api v1']) {
+    // A long refused route fails at once rather than backtracking.
+    for (const route of [
+      '/infer',
+      'v1.0/x',
+      'api v1',
+      `api/v1/${'a'.repeat(40)}.json`
+    ]) {
       await expect(
         service.asyncUpdate('5512', { enabled: 'false', queue: [route] })
       ).rejects.toMatchObject({ code: 'USAGE' });
