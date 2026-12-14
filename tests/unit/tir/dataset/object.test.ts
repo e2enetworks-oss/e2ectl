@@ -517,7 +517,7 @@ describe('tir dataset object delete', () => {
     expect(questions).toEqual([
       'Delete logs/run.log from bucket imagenet-sub of dataset 31? It cannot be recovered.'
     ]);
-    expect(listObjects).toHaveBeenNthCalledWith(1, 31, 'logs/');
+    expect(listObjects).toHaveBeenNthCalledWith(1, 31, 'logs/run.log');
     expect(mocks.deleteObject).toHaveBeenCalledWith(31, 'logs/run.log');
   });
 
@@ -570,7 +570,7 @@ describe('tir dataset object delete', () => {
       interactive: true
     });
     expect(cancelled.stdout).toBe('Deletion cancelled.\n');
-    expect(mocks.listObjects).toHaveBeenCalledWith(31, '');
+    expect(mocks.listObjects).toHaveBeenCalledWith(31, 'logs/');
     await expect(run(folder, mocks)).rejects.toMatchObject({
       code: 'CONFIRMATION_REQUIRED'
     });
@@ -725,6 +725,22 @@ describe('TirDatasetApiClient objects', () => {
     });
     expect(get).toHaveBeenNthCalledWith(2, '/datasets/31/objects/', {
       query: { page_no: '2', per_page: '100', prefix: 'logs/' }
+    });
+  });
+
+  it('fails instead of silently truncating a bucket past the page cap', async () => {
+    const page = Array.from({ length: 100 }, (_, index) => ({
+      name: `f${index}`
+    }));
+    // No total_count, and every page full: the count never proves the end.
+    const get = vi.fn().mockResolvedValue({ data: page });
+    const api = new TirDatasetApiClient({
+      ...createStubTransport().transport,
+      get
+    });
+
+    await expect(api.listObjects(31, undefined)).rejects.toMatchObject({
+      code: 'TIR_DATASET_LIST_TOO_LARGE'
     });
   });
 });

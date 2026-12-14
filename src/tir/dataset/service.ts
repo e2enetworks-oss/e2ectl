@@ -25,7 +25,6 @@ import {
 import {
   downloadFromUrl,
   expectObjectGone,
-  objectFolder,
   objectNotFound,
   readUploadFile,
   resolveDownloadPath,
@@ -581,7 +580,9 @@ async function hasObject(
   id: number,
   objectName: string
 ): Promise<boolean> {
-  const rows = await listObjects(client, id, objectFolder(objectName));
+  // The exact key as the prefix keeps the read to that name even in a folder
+  // with more keys than one listing returns.
+  const rows = await listObjects(client, id, objectName);
   return rows.some((row) => row.name === objectName);
 }
 
