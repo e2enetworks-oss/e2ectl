@@ -252,3 +252,20 @@ describe('tir external-integration update and delete', () => {
     expect(fake.deleteIntegration).not.toHaveBeenCalled();
   });
 });
+
+describe('tir external-integration group', () => {
+  it('prints its help when run without a command', async () => {
+    const program = createProgram(createTestRuntime());
+    const group = program.commands
+      .find((child) => child.name() === 'tir')!
+      .commands.find((child) => child.name() === 'external-integration')!;
+    let text = '';
+    group.configureOutput({
+      writeOut: (chunk) => {
+        text += chunk;
+      }
+    });
+    await program.parseAsync(['node', 'e2ectl', 'tir', 'external-integration']);
+    expect(text).toContain('Usage: e2ectl tir external-integration');
+  });
+});

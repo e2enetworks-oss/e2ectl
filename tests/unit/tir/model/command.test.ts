@@ -4,6 +4,7 @@ import { join } from 'node:path';
 
 import { AppError } from '../../../../src/core/errors.js';
 import { createProgram } from '../../../../src/app/program.js';
+import type { CliRuntime } from '../../../../src/app/runtime.js';
 import { ConfigStore } from '../../../../src/config/store.js';
 import type { TirModelClient } from '../../../../src/tir/model/index.js';
 import {
@@ -50,7 +51,8 @@ async function run(
   client: TirModelClient = memoryClient({}),
   confirm = false,
   // What is typed at a type-the-name question.
-  typed = ''
+  typed = '',
+  runtimeOverrides: Partial<CliRuntime> = {}
 ): Promise<{ output: string; client: TirModelClient }> {
   const store = new ConfigStore({
     configPath: createTestConfigPath('tir-model-test')
@@ -68,7 +70,8 @@ async function run(
       isInteractive: true,
       prompt: () => Promise.resolve(typed),
       stdout,
-      store
+      store,
+      ...runtimeOverrides
     })
   );
   await program.parseAsync(['node', 'e2ectl', ...args]);
@@ -514,5 +517,193 @@ describe('model create and delete errors', () => {
       client
     );
     expect(seen).toBe('weights/');
+  });
+});
+
+describe('model prompts, warnings and error pass-through', () => {
+  const createExternal = [
+    'tir',
+    'model',
+    'create',
+    '--name',
+    'support-bot',
+    '--storage-type',
+    'external',
+    '--bucket',
+    'b',
+    '--access-key',
+    'A'
+  ];
+
+  it('asks for the external secret on a terminal and trims it', async () => {
+    let body: Record<string, unknown> | undefined;
+    const promptSecret = vi.fn(() => Promise.resolve(`  ${SECRET}  `));
+    const stderr = new MemoryWriter();
+    const client = memoryClient({
+      createModel: (sent) => {
+        body = sent;
+        return Promise.resolve({ ...MODEL, storage_type: 'external' });
+      }
+    });
+    const { output } = await run(createExternal, client, false, '', {
+      promptSecret,
+      stderr
+    });
+    expect(promptSecret).toHaveBeenCalledWith('Bucket secret key: ');
+    expect(body).toMatchObject({ secret_key: SECRET });
+    expect(output).not.toContain(SECRET);
+    // Outside --json the billing warning goes to stderr, not stdout.
+    expect(stderr.buffer).toBe(
+      'Storage for this model is billed at the Object Storage rate.\n'
+    );
+    expect(output).not.toContain('billed');
+  });
+
+  it('refuses an empty typed secret', async () => {
+    const createModel = vi.fn(() => Promise.resolve(MODEL));
+    await expect(
+      run(createExternal, memoryClient({ createModel }), false, '', {
+        promptSecret: () => Promise.resolve('   ')
+      })
+    ).rejects.toMatchObject({
+      code: 'USAGE',
+      exitCode: 2,
+      message: 'The secret key cannot be empty.'
+    });
+    expect(createModel).not.toHaveBeenCalled();
+  });
+
+  it('refuses keys for an existing bucket', async () => {
+    await expect(
+      run([
+        'tir',
+        'model',
+        'create',
+        '--name',
+        'support-bot',
+        '--storage-type',
+        'existing',
+        '--bucket',
+        'shared',
+        '--access-key',
+        'A'
+      ])
+    ).rejects.toMatchObject({
+      code: 'USAGE',
+      message: 'An existing EOS bucket does not need keys.',
+      suggestion: 'Drop --access-key and --secret-key-file.'
+    });
+  });
+
+  it('reports a credential with no bucket as unreadable', async () => {
+    const client = memoryClient({
+      getModel: () => Promise.resolve({ ...MODEL, bucket: null })
+    });
+    await expect(
+      run(['tir', 'model', 'credential', 'get', '77'], client)
+    ).rejects.toMatchObject({
+      code: 'TIR_MODEL_KEY_UNREADABLE',
+      message: 'E2E did not return the bucket credentials for model 77.'
+    });
+  });
+
+  it('words the delete for an unknown storage type and a missing bucket', async () => {
+    const asked: string[] = [];
+    const prompt = (message: string) => {
+      asked.push(message);
+      return Promise.resolve('');
+    };
+    for (const row of [
+      { ...MODEL, storage_type: 'something-new' },
+      { ...MODEL, bucket: null, storage_type: 'e2e_s3' }
+    ]) {
+      await run(
+        ['tir', 'model', 'delete', '77'],
+        memoryClient({ getModel: () => Promise.resolve(row) }),
+        false,
+        '',
+        { prompt }
+      );
+    }
+    expect(asked[0]).toMatch(/^Delete model repository support-bot\?\n/);
+    expect(asked[1]).toMatch(
+      /^Remove this model's access to bucket \? The bucket/
+    );
+  });
+
+  it('maps a 404 delete to TIR_NOT_FOUND', async () => {
+    const client = memoryClient({
+      deleteModel: () =>
+        Promise.reject(
+          new AppError('gone', { code: 'NOT_FOUND', httpStatus: 404 })
+        )
+    });
+    await expect(
+      run(['tir', 'model', 'delete', '77', '--force'], client)
+    ).rejects.toMatchObject({
+      code: 'TIR_NOT_FOUND',
+      message: 'Model repository 77 was not found.'
+    });
+  });
+
+  it('maps a 404 on the repository list to TIR_NOT_FOUND', async () => {
+    const client = memoryClient({
+      listModels: () =>
+        Promise.reject(
+          new AppError('gone', { code: 'NOT_FOUND', httpStatus: 404 })
+        )
+    });
+    await expect(run(['tir', 'model', 'list'], client)).rejects.toMatchObject({
+      code: 'TIR_NOT_FOUND',
+      suggestion: expect.stringContaining('e2ectl tir model list')
+    });
+  });
+
+  it('passes other API and non-API failures through unchanged', async () => {
+    const apiError = new AppError('boom', {
+      code: 'API_REQUEST_FAILED',
+      httpStatus: 500
+    });
+    const socket = new Error('socket closed');
+    for (const failure of [apiError, socket]) {
+      const fail = () => Promise.reject(failure);
+      await expect(
+        run(['tir', 'model', 'get', '77'], memoryClient({ getModel: fail }))
+      ).rejects.toBe(failure);
+      await expect(
+        run(
+          ['tir', 'model', 'create', '--name', 'support-bot'],
+          memoryClient({ createModel: fail })
+        )
+      ).rejects.toBe(failure);
+      await expect(
+        run(
+          ['tir', 'model', 'delete', '77', '--force'],
+          memoryClient({ deleteModel: fail })
+        )
+      ).rejects.toBe(failure);
+    }
+  });
+
+  it('prints help for the model, credential and object groups', async () => {
+    for (const path of [
+      ['tir', 'model'],
+      ['tir', 'model', 'credential'],
+      ['tir', 'model', 'object']
+    ]) {
+      const program = createProgram(createTestRuntime());
+      let group = program;
+      for (const name of path) {
+        group = group.commands.find((child) => child.name() === name)!;
+      }
+      let text = '';
+      group.configureOutput({
+        writeOut: (chunk) => {
+          text += chunk;
+        }
+      });
+      await program.parseAsync(['node', 'e2ectl', ...path]);
+      expect(text).toContain(`Usage: e2ectl ${path.join(' ')}`);
+    }
   });
 });

@@ -555,3 +555,53 @@ describe('TirExternalIntegrationService.list', () => {
     ]);
   });
 });
+
+describe('TirExternalIntegrationService failure pass-through', () => {
+  it('keeps a read failure that is not a 404', async () => {
+    const socket = new Error('socket closed');
+    const outage = apiError(500, 'server error', 'Internal Server Error');
+    for (const failure of [socket, outage]) {
+      const client = fakeClient({
+        getIntegration: () => Promise.reject(failure)
+      });
+      await expect(
+        (await service(client)).delete('812', { force: true })
+      ).rejects.toBe(failure);
+      expect(client.deleteIntegration).not.toHaveBeenCalled();
+    }
+  });
+
+  it('returns an API error untouched when nothing in it repeats the token', async () => {
+    const failure = new AppError('Bad Request', {
+      apiErrors: { name: ['This field is required.'] },
+      code: 'API_REQUEST_FAILED',
+      details: ['name: This field is required.'],
+      httpStatus: 400
+    });
+    await expect(
+      (
+        await service(
+          fakeClient({ createIntegration: () => Promise.reject(failure) })
+        )
+      ).create({ name: 'n', tokenFile: './f', type: 'github' })
+    ).rejects.toBe(failure);
+  });
+
+  it('masks the token when only a detail line repeats it', async () => {
+    const failure = new AppError('Bad Request', {
+      code: 'API_REQUEST_FAILED',
+      details: [`token ${TOKEN} rejected`],
+      httpStatus: 400
+    });
+    const error = (await (
+      await service(
+        fakeClient({ createIntegration: () => Promise.reject(failure) })
+      )
+    )
+      .create({ name: 'n', tokenFile: './f', type: 'github' })
+      .catch((caught: unknown) => caught)) as AppError;
+    expect(error).not.toBe(failure);
+    expect(error.details.join('\n')).not.toContain(TOKEN);
+    expect(error.details).toEqual(['token ****6789 rejected']);
+  });
+});

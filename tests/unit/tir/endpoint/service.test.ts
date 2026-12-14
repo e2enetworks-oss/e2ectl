@@ -12,7 +12,8 @@ import type {
 import type { TirPrivateClusterClient } from '../../../../src/tir/private-cluster/index.js';
 import {
   getEndpointRef,
-  TirEndpointService
+  TirEndpointService,
+  type TirEndpointServiceDependencies
 } from '../../../../src/tir/endpoint/service.js';
 import type {
   TirReservedIpClient,
@@ -147,6 +148,8 @@ async function makeService(
     // What is typed at a type-the-name question.
     typed?: string;
     vpcIps?: TirVpcIpApiItem[];
+    // Replaces any dependency above, or drops an optional one.
+    deps?: Partial<TirEndpointServiceDependencies>;
   } = {}
 ): Promise<TirEndpointService> {
   const store = new ConfigStore({
@@ -204,7 +207,8 @@ async function makeService(
       new MemoryWriter().write(line);
     },
     prompt: () => Promise.resolve(options.typed ?? 'llama-chat'),
-    store
+    store,
+    ...options.deps
   });
 }
 
@@ -1906,5 +1910,682 @@ describe('endpoint VPC IP', () => {
         name: null
       }
     ]);
+  });
+});
+
+describe('endpoint service reads and mapping', () => {
+  it('sorts ascending when --order is not desc', async () => {
+    const listEndpoints = vi.fn(() => Promise.resolve([RAW]));
+    await (await makeService(client({ listEndpoints }))).list({ sort: 'name' });
+    expect(listEndpoints).toHaveBeenCalledWith({ orderBy: 'name' });
+  });
+
+  it('shows a committed term that ends in deletion, and a record with no resources', async () => {
+    const service = await makeService(
+      client({
+        getEndpoint: () =>
+          Promise.resolve({
+            ...RAW,
+            committed_info: {
+              end_date: '2027-01-01',
+              updation_policy: 'auto_terminate'
+            },
+            custom_endpoint_details: { container: {} },
+            disk_size: 50,
+            sku_details: {
+              ...RAW.sku_details,
+              plan: { ...RAW.sku_details!.plan, sku_type: 'committed' }
+            }
+          } as never)
+      })
+    );
+    const item = (await service.get('5512', {})).item;
+    expect(item.committed).toEqual({
+      end_up_to: '2027-01-01',
+      renewal: 'delete'
+    });
+    // Without resource_details the disk comes from the top-level field.
+    expect(item.storage).toEqual({ disk_size_gb: 50, type: 'disk' });
+    expect(item.env).toEqual([]);
+  });
+
+  it('reads a worker status string and leaves a missing one null', async () => {
+    const service = await makeService(
+      client({
+        listReplicas: () =>
+          Promise.resolve([
+            { name: 'is-5512-a', status: 'Running' },
+            { name: 'is-5512-b' }
+          ])
+      })
+    );
+    expect((await service.replicaList('5512', {})).items).toEqual([
+      { name: 'is-5512-a', node: null, status: 'running' },
+      { name: 'is-5512-b', node: null, status: null }
+    ]);
+  });
+
+  it('reads metric cards and series in every shape E2E sends', async () => {
+    const getMonitoring = vi.fn(() =>
+      Promise.resolve({
+        cards: { errors: 'n/a', rps: '5' },
+        charts: {
+          bad: 5,
+          empty: {},
+          latency: {
+            time_series: [1796101200, 1796101260000, 'not a date', true],
+            value_series: ['7', 'bad', 1, 2]
+          }
+        }
+      })
+    );
+    const service = await makeService(client({ getMonitoring }));
+    const list = await service.metricList('5512', {
+      interval: '5m',
+      replica: 'is-5512-a',
+      section: 'overview'
+    });
+    expect(getMonitoring).toHaveBeenCalledWith(5512, 'overview', {
+      interval: '5m',
+      replica: 'is-5512-a'
+    });
+    // Charts without points are dropped; a card that is not a number is null.
+    expect(list.items).toEqual([
+      { label: null, metric: 'latency', unit: null, value: 2 },
+      { label: null, metric: 'errors', unit: null, value: null },
+      { label: null, metric: 'rps', unit: null, value: 5 }
+    ]);
+    const get = await service.metricGet('5512', {
+      interval: '5m',
+      metric: 'latency',
+      section: 'overview'
+    });
+    expect(get.items[0]?.points).toEqual([
+      { label: '05:00', time: '2026-12-01T05:00:00.000Z', value: 7 },
+      { label: '05:01', time: '2026-12-01T05:01:00.000Z', value: null },
+      { label: 'not a date', time: null, value: 1 },
+      { label: 'true', time: null, value: 2 }
+    ]);
+    await expect(
+      service.metricGet('5512', {
+        interval: '5m',
+        metric: 'bad',
+        section: 'overview'
+      })
+    ).rejects.toMatchObject({
+      code: 'USAGE',
+      message: 'Unknown metric "bad".'
+    });
+  });
+
+  it('refuses an interval the dashboard does not offer', async () => {
+    const getMonitoring = vi.fn(() => Promise.resolve({}));
+    await expect(
+      (await makeService(client({ getMonitoring }))).metricList('5512', {
+        interval: '2h',
+        section: 'overview'
+      })
+    ).rejects.toMatchObject({
+      code: 'USAGE',
+      message: '--interval 2h is not supported.'
+    });
+    expect(getMonitoring).not.toHaveBeenCalled();
+  });
+
+  it('maps a missing endpoint in getEndpointRef', async () => {
+    await expect(
+      getEndpointRef(
+        client({
+          getEndpoint: () =>
+            Promise.reject(
+              new AppError('missing', { code: 'NOT_FOUND', httpStatus: 404 })
+            )
+        }),
+        5512
+      )
+    ).rejects.toMatchObject({
+      code: 'TIR_NOT_FOUND',
+      message: 'Model endpoint 5512 was not found.'
+    });
+  });
+});
+
+describe('endpoint service writes', () => {
+  it('restarts a worker after the question, or not at all', async () => {
+    const deleteReplica = vi.fn(() => Promise.resolve());
+    const forced = await (
+      await makeService(client({ deleteReplica }))
+    ).replicaRestart('5512', 'is-5512-a', { force: true });
+    expect(deleteReplica).toHaveBeenCalledWith(5512, 'is-5512-a');
+    expect(forced).toEqual({
+      action: 'replica-restart',
+      cancelled: false,
+      changed: true,
+      endpoint_id: 5512,
+      item: { pod_name: 'is-5512-a' }
+    });
+
+    const declined = await (
+      await makeService(client({ deleteReplica }), { confirm: false })
+    ).replicaRestart('5512', 'is-5512-a', {});
+    expect(declined).toMatchObject({ cancelled: true, changed: false });
+    expect(deleteReplica).toHaveBeenCalledTimes(1);
+  });
+
+  it('waits after an update of a stopped endpoint until it is stopped again', async () => {
+    const service = await makeService(
+      client({
+        getEndpoint: () => Promise.resolve({ ...RAW, status: 'Stopped' })
+      })
+    );
+    const result = await service.update('5512', {
+      name: 'renamed',
+      wait: true,
+      waitTimeout: '1m'
+    });
+    expect(result).toMatchObject({ changed: true, waited: true });
+    expect(result.item?.status).toBe('stopped');
+  });
+
+  it('refuses an upgrade to a plan the endpoint cannot use', async () => {
+    const endpointAction = vi.fn(() => Promise.resolve({}));
+    await expect(
+      (await makeService(client({ endpointAction }))).upgrade('5512', {
+        billingType: 'hourly',
+        planId: '1234',
+        waitTimeout: '1m'
+      })
+    ).rejects.toMatchObject({
+      code: 'USAGE',
+      message: 'Plan 1234 is not a CPU or GPU hourly plan for this endpoint.'
+    });
+    expect(endpointAction).not.toHaveBeenCalled();
+  });
+
+  it('sends the committed policy each post-commit behavior needs on upgrade', async () => {
+    const sent: Record<string, unknown>[] = [];
+    const service = await makeService(
+      client({
+        endpointAction: (_id, body) => {
+          sent.push(body);
+          return Promise.resolve({});
+        }
+      })
+    );
+    for (const postCommitBehavior of ['hourly', 'delete'] as const) {
+      await service.upgrade('5512', {
+        billingType: 'committed',
+        committedPlanId: '9100',
+        planId: '9001',
+        postCommitBehavior,
+        waitTimeout: '1m'
+      });
+    }
+    expect(sent[0]).toMatchObject({
+      committed_instance_policy: 'convert_to_hourly_billing',
+      next_sku_item_price_id: 9001
+    });
+    expect(sent[1]).toMatchObject({
+      committed_instance_policy: 'auto_terminate',
+      next_sku_item_price_id: null
+    });
+  });
+
+  it('refuses a committed upgrade with no workers and words an unknown price', async () => {
+    const zero = await makeService(
+      client({
+        getEndpoint: () =>
+          Promise.resolve({
+            ...RAW,
+            auto_scale_policy: { max_replicas: 2, min_replicas: 0, rules: [] }
+          })
+      })
+    );
+    await expect(
+      zero.upgrade('5512', {
+        billingType: 'committed',
+        committedPlanId: '9100',
+        planId: '9001',
+        waitTimeout: '1m'
+      })
+    ).rejects.toMatchObject({
+      message: 'A committed upgrade needs at least one worker.'
+    });
+
+    const asked: string[] = [];
+    const unpriced = await makeService(client(), {
+      confirm: false,
+      deps: {
+        confirm: (message) => {
+          asked.push(message);
+          return Promise.resolve(false);
+        },
+        createTirPlanClient: () => ({
+          listPlans: () =>
+            Promise.resolve({
+              GPU: [
+                {
+                  gpu: '1',
+                  gpu_card_type: 'H100',
+                  name: '1xH100',
+                  plans: [
+                    {
+                      currency: 'USD',
+                      sku_item_price_id: 9001,
+                      sku_type: 'hourly',
+                      unit_price: 2.4
+                    },
+                    {
+                      committed_days: 30,
+                      currency: 'USD',
+                      sku_item_price_id: 9100,
+                      sku_type: 'committed'
+                    }
+                  ],
+                  sku_id: 120
+                }
+              ]
+            })
+        })
+      }
+    });
+    const declined = await unpriced.upgrade('5512', {
+      billingType: 'committed',
+      committedPlanId: '9100',
+      planId: '9001',
+      waitTimeout: '1m'
+    });
+    expect(declined.cancelled).toBe(true);
+    expect(asked[0]).toBe(
+      'This charges ? USD for 1 worker for 30 days now and is not refunded. Continue?'
+    );
+  });
+
+  it('refuses an hourly fallback when the plan has no SKU id', async () => {
+    const endpointAction = vi.fn(() => Promise.resolve({}));
+    const service = await makeService(
+      client({
+        endpointAction,
+        getEndpoint: () =>
+          Promise.resolve({
+            ...RAW,
+            sku_details: {
+              plan: { ...RAW.sku_details!.plan, sku_type: 'committed' },
+              specs: { ...RAW.sku_details!.specs, sku_id: null }
+            }
+          } as never)
+      })
+    );
+    await expect(
+      service.update('5512', {
+        postCommitBehavior: 'hourly',
+        waitTimeout: '1m'
+      })
+    ).rejects.toMatchObject({
+      message: "This endpoint's plan has no hourly plan to continue on."
+    });
+    expect(endpointAction).not.toHaveBeenCalled();
+  });
+
+  it('refuses container flags on a framework endpoint and any update of dynamo', async () => {
+    const service = await makeService(client());
+    await expect(
+      service.update('5512', { image: 'img:2', waitTimeout: '1m' })
+    ).rejects.toMatchObject({
+      message:
+        '--image, --command and --args are only for the custom framework.'
+    });
+    const dynamo = await makeService(
+      client({
+        getEndpoint: () => Promise.resolve({ ...RAW, framework: 'dynamo' })
+      })
+    );
+    await expect(
+      dynamo.update('5512', { name: 'renamed', waitTimeout: '1m' })
+    ).rejects.toMatchObject({ message: 'This endpoint cannot be updated.' });
+  });
+
+  it('scales on request rate', async () => {
+    let body: Record<string, unknown> | undefined;
+    const service = await makeService(
+      client({
+        endpointAction: (_id, sent) => {
+          body = sent;
+          return Promise.resolve({});
+        }
+      })
+    );
+    await service.autoscaleUpdate('5512', {
+      maxWorkers: '3',
+      metric: 'request-rate',
+      minWorkers: '1',
+      threshold: '10'
+    });
+    expect(body).toMatchObject({
+      auto_scale_policy: { rules: [{ metric: 'requestRate', value: 10 }] }
+    });
+  });
+
+  it('sends the async worker count once the dataset is found', async () => {
+    let body: Record<string, unknown> | undefined;
+    const service = await makeService(
+      client({
+        endpointAction: (_id, sent) => {
+          body = sent;
+          return Promise.resolve({});
+        }
+      }),
+      {
+        deps: {
+          createTirDatasetClient: () =>
+            ({
+              listDatasets: () => Promise.resolve([{ id: 9 }])
+            }) as unknown as TirDatasetClient
+        }
+      }
+    );
+    await service.asyncUpdate('5512', {
+      concurrentWorkers: '4',
+      datasetId: '9',
+      enabled: 'true'
+    });
+    expect(body).toMatchObject({
+      async_concurrent_workers: 4,
+      async_dataset_id: 9,
+      async_enabled: true
+    });
+    await expect(
+      service.asyncUpdate('5512', { enabled: 'maybe' })
+    ).rejects.toMatchObject({ message: '--enabled is true or false.' });
+  });
+
+  it('skips the dataset and model checks when no client is wired', async () => {
+    const endpointAction = vi.fn(() => Promise.resolve({}));
+    const createEndpoint = vi.fn(() => Promise.resolve(RAW));
+    const service = await makeService(
+      client({
+        createEndpoint,
+        endpointAction,
+        listFrameworks: () =>
+          Promise.resolve([
+            {
+              is_internal: false,
+              name: 'vllm',
+              versions: [
+                { gpu_image_url: { model_selected: 'gpu-sel' }, id: 88 }
+              ]
+            }
+          ] as never)
+      }),
+      { deps: { createTirDatasetClient: () => undefined } }
+    );
+    await service.asyncUpdate('5512', { datasetId: '9', enabled: 'true' });
+    expect(endpointAction).toHaveBeenCalledTimes(1);
+
+    await service.create({
+      billingType: 'hourly',
+      framework: 'vllm',
+      frameworkVersionId: '88',
+      maxWorkers: '1',
+      minWorkers: '1',
+      modelId: '77',
+      modelServeType: 'full',
+      name: 'llama-chat',
+      planId: '9001',
+      waitTimeout: '1m'
+    });
+    expect(createEndpoint).toHaveBeenCalledWith(
+      expect.objectContaining({ model_id: 77 })
+    );
+  });
+
+  it('names the failed alert when an attach fails', async () => {
+    const service = await makeService(
+      client({
+        attachAlert: () =>
+          Promise.reject(
+            new AppError('bad', { code: 'API_REQUEST_FAILED', httpStatus: 400 })
+          )
+      })
+    );
+    await expect(
+      service.alertAttach('5512', { alertId: ['1'] })
+    ).rejects.toMatchObject({
+      doneIds: [],
+      message: 'Alert 1 could not be attached to model endpoint 5512.'
+    });
+  });
+});
+
+describe('endpoint service waits', () => {
+  it('shows an endpoint without a status as unknown while waiting', async () => {
+    const lines: string[] = [];
+    let reads = 0;
+    const service = await makeService(
+      client({
+        getEndpoint: () => {
+          reads += 1;
+          return Promise.resolve(
+            reads === 1
+              ? { ...RAW, status: 'Stopped' }
+              : reads === 2
+                ? ({ ...RAW, status: undefined } as never)
+                : RAW
+          );
+        }
+      }),
+      { deps: { progress: (line) => lines.push(line) } }
+    );
+    const started = await service.start('5512', {
+      wait: true,
+      waitTimeout: '1m'
+    });
+    expect(started.item?.status).toBe('ready');
+    expect(lines).toEqual([
+      'Model endpoint 5512: unknown\n',
+      'Model endpoint 5512: ready\n'
+    ]);
+  });
+
+  it('fails the wait when the endpoint fails', async () => {
+    let reads = 0;
+    const service = await makeService(
+      client({
+        getEndpoint: () => {
+          reads += 1;
+          return Promise.resolve({
+            ...RAW,
+            status: reads === 1 ? 'Stopped' : 'Failed'
+          });
+        }
+      })
+    );
+    await expect(
+      service.start('5512', { wait: true, waitTimeout: '1m' })
+    ).rejects.toMatchObject({
+      code: 'TIR_ENDPOINT_FAILED',
+      message: 'Model endpoint 5512 failed (status failed).'
+    });
+  });
+
+  it('takes a poll interval override of a second or more only', async () => {
+    let reads = 0;
+    const stoppedThenReady = client({
+      getEndpoint: () => {
+        reads += 1;
+        return Promise.resolve(
+          reads % 2 === 1 ? { ...RAW, status: 'Stopped' } : RAW
+        );
+      }
+    });
+    const service = await makeService(stoppedThenReady);
+    for (const value of ['1000', '5']) {
+      vi.stubEnv('E2ECTL_TEST_TIR_POLL_INTERVAL_MS', value);
+      try {
+        // Ready on the first read, so no poll interval is slept.
+        expect(
+          (await service.start('5512', { wait: true, waitTimeout: '1m' }))
+            .waited
+        ).toBe(true);
+      } finally {
+        vi.unstubAllEnvs();
+      }
+    }
+  });
+});
+
+describe('endpoint service failure pass-through', () => {
+  const socket = new Error('socket closed');
+  const outage = new AppError('boom', {
+    code: 'API_REQUEST_FAILED',
+    httpStatus: 500
+  });
+
+  it('keeps a read failure that is not a missing endpoint', async () => {
+    for (const failure of [socket, outage]) {
+      await expect(
+        (
+          await makeService(
+            client({ getEndpoint: () => Promise.reject(failure) })
+          )
+        ).get('5512', {})
+      ).rejects.toBe(failure);
+    }
+  });
+
+  it('keeps a create failure that is not an API error', async () => {
+    await expect(
+      (
+        await makeService(
+          client({ createEndpoint: () => Promise.reject(socket) })
+        )
+      ).create({
+        billingType: 'hourly',
+        framework: 'vllm',
+        frameworkVersionId: '88',
+        hfIntegrationId: '5',
+        huggingFaceId: 'meta-llama/Llama-3.1-8B-Instruct',
+        maxWorkers: '1',
+        minWorkers: '1',
+        name: 'llama-chat',
+        planId: '9001',
+        waitTimeout: '1m'
+      })
+    ).rejects.toBe(socket);
+  });
+
+  it('maps a 404 delete and keeps other delete failures', async () => {
+    const missing = new AppError('missing', {
+      code: 'NOT_FOUND',
+      httpStatus: 404
+    });
+    await expect(
+      (
+        await makeService(
+          client({ deleteEndpoint: () => Promise.reject(missing) })
+        )
+      ).delete('5512', { force: true })
+    ).rejects.toMatchObject({
+      code: 'TIR_NOT_FOUND',
+      message: 'Model endpoint 5512 was not found.'
+    });
+    for (const failure of [socket, outage]) {
+      await expect(
+        (
+          await makeService(
+            client({ deleteEndpoint: () => Promise.reject(failure) })
+          )
+        ).delete('5512', { force: true })
+      ).rejects.toBe(failure);
+    }
+  });
+
+  it('keeps a VPC attach or detach failure that is not an API error', async () => {
+    const vpcIp: TirVpcIpApiItem = {
+      connection_status: 'Connected',
+      created_at: '2026-12-01T10:00:00Z',
+      id: 4,
+      ip_address: '10.20.0.15',
+      location: 'Delhi',
+      service_id: null,
+      service_name: '',
+      service_type: '',
+      status: 'Available'
+    };
+    await expect(
+      (
+        await makeService(
+          client({ attachVpcIp: () => Promise.reject(socket) }),
+          {
+            vpcIps: [vpcIp]
+          }
+        )
+      ).vpcAttach('5512', { vpcId: '4' })
+    ).rejects.toBe(socket);
+    await expect(
+      (
+        await makeService(
+          client({
+            detachVpcIp: () => Promise.reject(socket),
+            getEndpoint: () => Promise.resolve({ ...RAW, vpc_ips: [{ id: 4 }] })
+          })
+        )
+      ).vpcDetach('5512', { force: true, vpcId: '4' })
+    ).rejects.toBe(socket);
+  });
+});
+
+describe('endpoint VPC attach edges', () => {
+  it('lists a VPC IP without an address as -', async () => {
+    const service = await makeService(client(), {
+      vpcIps: [
+        {
+          connection_status: null,
+          created_at: '2026-12-01T10:00:00Z',
+          id: 5,
+          ip_address: null,
+          location: 'Delhi',
+          service_id: null,
+          service_name: '',
+          service_type: '',
+          status: 'Available'
+        } as unknown as TirVpcIpApiItem
+      ]
+    });
+    await expect(
+      service.vpcAttach('5512', { vpcId: '4' })
+    ).rejects.toMatchObject({
+      code: 'TIR_NOT_FOUND',
+      suggestion: 'VPC IPs here: 5 (-, Available).'
+    });
+  });
+
+  it('reports no connection status when the IP is gone after the attach', async () => {
+    let listed = 0;
+    const service = await makeService(client(), {
+      deps: {
+        createTirReservedIpClient: () =>
+          ({
+            listVpcIps: () => {
+              listed += 1;
+              return Promise.resolve(
+                listed === 1
+                  ? [
+                      {
+                        connection_status: 'Connecting',
+                        id: 4,
+                        ip_address: '10.20.0.15',
+                        status: 'Available'
+                      }
+                    ]
+                  : []
+              );
+            }
+          }) as unknown as TirReservedIpClient
+      }
+    });
+    expect(
+      (await service.vpcAttach('5512', { vpcId: '4' })).connection_status
+    ).toBeNull();
   });
 });

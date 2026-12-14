@@ -246,3 +246,69 @@ describe('endpoint API client', () => {
     expect(await client.listEndpoints({})).toEqual([]);
   });
 });
+
+describe('endpoint API client reads', () => {
+  const wrapped412 = () =>
+    Promise.reject(
+      new AppError('UPDATION_FAILED', {
+        apiErrors: 'UPDATION_FAILED',
+        code: 'API_REQUEST_FAILED',
+        httpStatus: 412
+      })
+    );
+
+  it('maps a wrapped 412 on every read to exit 5', async () => {
+    const client = new TirEndpointApiClient(
+      transport({ get: vi.fn(wrapped412), request: vi.fn(wrapped412) })
+    );
+    for (const read of [
+      () => client.getLogs(1, 'is-1-0', { lines: 5 }),
+      () => client.getMonitoring(1, 'gpu', { interval: '1h' }),
+      () => client.listAsyncStatus(1, {}),
+      () => client.listEndpoints({}),
+      () => client.listFrameworks(),
+      () => client.getAccessLog(1, 'f'),
+      () => client.getAsyncConfig(1),
+      () => client.listReplicas(1)
+    ]) {
+      await expect(read()).rejects.toMatchObject({
+        code: 'API_REQUEST_FAILED',
+        exitCode: 5
+      });
+    }
+  });
+
+  it('stops paging async statuses and endpoints once total_count is reached', async () => {
+    const page = Array.from({ length: 100 }, (_, index) => ({ id: index + 1 }));
+    const get = vi.fn(() => Promise.resolve(ok(page, { total_count: 100 })));
+    const client = new TirEndpointApiClient(transport({ get }));
+    expect((await client.listAsyncStatus(1, {})).rows).toHaveLength(100);
+    expect(await client.listEndpoints({})).toHaveLength(100);
+    expect(get).toHaveBeenCalledTimes(2);
+  });
+
+  it('reads a non-array or empty reply as nothing', async () => {
+    const get = vi.fn(() => Promise.resolve(ok({ unexpected: true })));
+    const client = new TirEndpointApiClient(transport({ get }));
+    expect(await client.listAsyncStatus(1, {})).toEqual({
+      rows: [],
+      total: undefined
+    });
+    expect(await client.listReplicas(1)).toEqual([]);
+    // An object is neither a log string nor a list of lines.
+    expect(await client.getAccessLog(1, 'f')).toEqual([]);
+
+    const empty = new TirEndpointApiClient(
+      transport({ get: vi.fn(() => Promise.resolve(ok(null))) })
+    );
+    expect(await empty.getAsyncConfig(1)).toEqual({});
+  });
+
+  it('returns the framework list as sent', async () => {
+    const frameworks = [{ name: 'vllm', versions: [] }];
+    const get = vi.fn(() => Promise.resolve(ok(frameworks)));
+    const client = new TirEndpointApiClient(transport({ get }));
+    expect(await client.listFrameworks()).toEqual(frameworks);
+    expect(get).toHaveBeenCalledWith('/serving/inference/framework-details/');
+  });
+});

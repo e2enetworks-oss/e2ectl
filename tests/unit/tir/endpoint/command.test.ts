@@ -1,10 +1,12 @@
 import { AppError } from '../../../../src/core/errors.js';
 import { createProgram } from '../../../../src/app/program.js';
+import type { CliRuntime } from '../../../../src/app/runtime.js';
 import { ConfigStore } from '../../../../src/config/store.js';
 import type {
   TirEndpointApiItem,
   TirEndpointClient
 } from '../../../../src/tir/endpoint/index.js';
+import type { TirDatasetClient } from '../../../../src/tir/dataset/index.js';
 import type { TirModelClient } from '../../../../src/tir/model/index.js';
 import type { TirPlanClient } from '../../../../src/tir/plan/index.js';
 import type { TirReservedIpClient } from '../../../../src/tir/reserved-ip/index.js';
@@ -101,7 +103,8 @@ async function run(
   args: string[],
   client: TirEndpointClient = baseClient(),
   planClient?: TirPlanClient,
-  modelClient?: TirModelClient
+  modelClient?: TirModelClient,
+  runtimeOverrides: Partial<CliRuntime> = {}
 ): Promise<string> {
   const store = new ConfigStore({
     configPath: createTestConfigPath('tir-endpoint-test')
@@ -139,7 +142,8 @@ async function run(
         ? {}
         : { createTirModelClient: () => modelClient }),
       stdout,
-      store
+      store,
+      ...runtimeOverrides
     })
   );
   await program.parseAsync(['node', 'e2ectl', ...args]);
@@ -781,5 +785,220 @@ describe('endpoint command wiring', () => {
         )
       ).length
     ).toBeGreaterThan(0);
+  });
+});
+
+describe('endpoint command groups and prompts', () => {
+  it('prints help for every group run without a command', async () => {
+    for (const path of [
+      ['tir', 'endpoint'],
+      ['tir', 'endpoint', 'framework'],
+      ['tir', 'endpoint', 'plan'],
+      ['tir', 'endpoint', 'autoscale'],
+      ['tir', 'endpoint', 'log'],
+      ['tir', 'endpoint', 'access-log'],
+      ['tir', 'endpoint', 'replica'],
+      ['tir', 'endpoint', 'metric'],
+      ['tir', 'endpoint', 'alert'],
+      ['tir', 'endpoint', 'security-group'],
+      ['tir', 'endpoint', 'vpc'],
+      ['tir', 'endpoint', 'async'],
+      ['tir', 'endpoint', 'async', 'request']
+    ]) {
+      const program = createProgram(createTestRuntime());
+      let group = program;
+      for (const name of path) {
+        group = group.commands.find((child) => child.name() === name)!;
+      }
+      let text = '';
+      group.configureOutput({
+        writeOut: (chunk) => {
+          text += chunk;
+        }
+      });
+      await program.parseAsync(['node', 'e2ectl', ...path]);
+      expect(text).toContain(`Usage: e2ectl ${path.join(' ')}`);
+    }
+  });
+
+  it('prints one metric series', async () => {
+    const client = baseClient({
+      getMonitoring: () =>
+        Promise.resolve({
+          charts: {
+            cpu: {
+              time_series: ['2026-12-01T05:00:00+00:00'],
+              value_series: [12]
+            }
+          }
+        })
+    });
+    const output = await run(
+      ['tir', 'endpoint', 'metric', 'get', '5512', '--metric', 'cpu'],
+      client
+    );
+    expect(output).toBe('all:\n  05:00 12\n');
+  });
+
+  it('asks before a worker restart on a terminal', async () => {
+    const confirm = vi.fn(() => Promise.resolve(false));
+    let deleted = 0;
+    const client = baseClient({
+      deleteReplica: () => {
+        deleted += 1;
+        return Promise.resolve();
+      }
+    });
+    const output = await run(
+      ['tir', 'endpoint', 'replica', 'restart', '5512', 'is-5512-a'],
+      client,
+      undefined,
+      undefined,
+      { confirm, isInteractive: true }
+    );
+    expect(confirm).toHaveBeenCalledWith(
+      'Restart worker is-5512-a? A new worker takes its place.'
+    );
+    expect(deleted).toBe(0);
+    expect(output).toContain('Cancelled');
+  });
+
+  it('asks for the endpoint name before a delete on a terminal', async () => {
+    const prompt = vi.fn(() => Promise.resolve('llama-chat'));
+    let deleted = 0;
+    const client = baseClient({
+      deleteEndpoint: () => {
+        deleted += 1;
+        return Promise.resolve();
+      }
+    });
+    await run(
+      ['tir', 'endpoint', 'delete', '5512'],
+      client,
+      undefined,
+      undefined,
+      { isInteractive: true, prompt }
+    );
+    expect(prompt).toHaveBeenCalledWith(
+      expect.stringContaining('(llama-chat): ')
+    );
+    expect(deleted).toBe(1);
+  });
+
+  it('checks the async dataset with the dataset client', async () => {
+    let body: Record<string, unknown> | undefined;
+    const client = baseClient({
+      endpointAction: (_id, sent) => {
+        body = sent;
+        return Promise.resolve({});
+      }
+    });
+    const stderr = new MemoryWriter();
+    await run(
+      [
+        'tir',
+        'endpoint',
+        'async',
+        'update',
+        '5512',
+        '--enabled',
+        'true',
+        '--dataset-id',
+        '11'
+      ],
+      client,
+      undefined,
+      undefined,
+      {
+        createTirDatasetClient: () =>
+          ({
+            listDatasets: () => Promise.resolve([{ id: 11 }])
+          }) as unknown as TirDatasetClient,
+        stderr
+      }
+    );
+    expect(body).toMatchObject({ async_dataset_id: 11, async_enabled: true });
+    expect(stderr.buffer).toContain('Request status history is cleared.');
+  });
+});
+
+describe('endpoint create on a private cluster', () => {
+  it('reads the slice with the private cluster client', async () => {
+    let body: Record<string, unknown> | undefined;
+    const client = baseClient({
+      createEndpoint: (request) => {
+        body = request;
+        return Promise.resolve(RAW);
+      },
+      listFrameworks: () =>
+        Promise.resolve([
+          {
+            is_internal: false,
+            name: 'vllm',
+            versions: [
+              {
+                cpu_image_url: { model_not_selected: 'cpu-img' },
+                id: 88
+              }
+            ]
+          }
+        ] as never)
+    });
+    const listProjectAllocations = vi.fn(() =>
+      Promise.resolve([
+        {
+          id: 77,
+          nodes_count: 2,
+          parent_private_cluster_id: 31,
+          private_cluster_name: 'gpu-pool'
+        }
+      ])
+    );
+    const plans = {
+      listPlans: () =>
+        Promise.resolve({
+          private_cloud_details: {
+            max_available_cpu: 52,
+            max_available_gpu: 2,
+            max_available_memory: 500
+          }
+        })
+    } as unknown as TirPlanClient;
+    await run(
+      [
+        '--json',
+        'tir',
+        'endpoint',
+        'create',
+        '--name',
+        'llama-chat',
+        '--framework',
+        'vllm',
+        '--framework-version-id',
+        '88',
+        '--hugging-face-id',
+        'meta/llama',
+        '--hf-integration-id',
+        '5',
+        '--private-cluster-id',
+        '31',
+        '--cpu',
+        '8',
+        '--memory',
+        '32'
+      ],
+      client,
+      plans,
+      undefined,
+      {
+        createTirPrivateClusterClient: () =>
+          ({ listProjectAllocations }) as never
+      }
+    );
+    expect(listProjectAllocations).toHaveBeenCalledTimes(1);
+    expect(body).toMatchObject({
+      cluster_type: 'private-cluster',
+      private_cloud_id: 77
+    });
   });
 });

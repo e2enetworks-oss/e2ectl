@@ -767,3 +767,223 @@ describe('endpoint create on a private cluster', () => {
     });
   });
 });
+
+describe('endpoint create input checks', () => {
+  const triton = {
+    framework: 'triton',
+    frameworkVersionId: '91',
+    hfIntegrationId: undefined,
+    huggingFaceId: ''
+  };
+  const custom = {
+    framework: 'custom',
+    frameworkVersionId: '90',
+    hfIntegrationId: undefined,
+    huggingFaceId: ''
+  };
+
+  it.each([
+    [{ modelPath: 'weights/' }, '--model-path needs --model-id.'],
+    [
+      { ...custom, hfIntegrationId: '5', image: 'i' },
+      'custom does not take --hf-integration-id.'
+    ],
+    [
+      { ...triton, image: 'i', modelId: '77' },
+      '--image is only for the custom framework.'
+    ],
+    [triton, 'triton needs a model repository.'],
+    [{ modelServeType: 'half' }, '--model-serve-type is full or peft.'],
+    [
+      { committedPlanId: '9100' },
+      '--committed-plan-id is for --billing-type committed.'
+    ],
+    [
+      { postCommitBehavior: 'delete' },
+      '--post-commit-behavior is for --billing-type committed.'
+    ],
+    [
+      { billingType: 'committed', committedPlanId: '9999' },
+      "Committed plan 9999 is not one of plan 1xH100's committed options."
+    ],
+    [
+      { metric: 'concurrency' },
+      '--metric, --custom-metric and --threshold are for autoscaling.'
+    ],
+    [
+      {
+        customMetric: 'queue_depth',
+        maxWorkers: '3',
+        metric: 'concurrency',
+        threshold: '2'
+      },
+      '--custom-metric is only for --metric custom.'
+    ],
+    [
+      {
+        customMetric: 'queue_depth',
+        maxWorkers: '3',
+        metric: 'custom',
+        minWorkers: '0',
+        threshold: '2'
+      },
+      'A custom metric cannot scale to zero workers.'
+    ],
+    [
+      { maxWorkers: '3', metric: 'concurrency', threshold: '100001' },
+      '--threshold can be at most 100000.'
+    ],
+    [{ disk: '2001' }, '--disk can be at most 2000 GB.'],
+    [custom, 'custom needs --image.'],
+    [
+      { image: 'ghcr.io/acme/x:1' },
+      '--image is only for the custom framework.'
+    ],
+    [
+      { ...triton, engineArg: ['a=1'], modelId: '77' },
+      '--engine-arg is only for vllm and sglang.'
+    ],
+    [{ engineArg: ['=1'] }, '--engine-arg =1 is not KEY=VALUE.'],
+    [
+      { engineArg: ['max_model_len'] },
+      '--engine-arg max_model_len is not KEY=VALUE.'
+    ]
+  ])('refuses %j', async (overrides, message) => {
+    await expect(
+      build(overrides as Partial<TirEndpointCreateOptions>)
+    ).rejects.toMatchObject({ code: 'USAGE', exitCode: 2, message });
+  });
+
+  it('sends a vLLM PEFT adapter with its base model', async () => {
+    const prepared = await build({ modelId: '77', modelServeType: 'peft' });
+    expect(prepared.body.detailed_info).toMatchObject({
+      hugging_face_id: 'meta-llama/Llama-3.1-8B-Instruct',
+      model_serve_type: 'peft-model'
+    });
+    expect(prepared.body.model_load_integration_id).toBe(5);
+    // A repository picks the model-selected image.
+    expect(
+      (
+        prepared.body.custom_endpoint_details as {
+          container: { container_name: string };
+        }
+      ).container.container_name
+    ).toBe('gpu-sel');
+  });
+
+  it('takes a disk size and autoscale timings inside their limits', async () => {
+    const prepared = await build({
+      disk: '200',
+      initialCooldown: '600',
+      maxWorkers: '3',
+      metric: 'concurrency',
+      stabilityPeriod: '120',
+      threshold: '2'
+    });
+    expect(prepared.body.auto_scale_policy).toMatchObject({
+      initial_cooldown_period: 600,
+      stability_period: 120
+    });
+    expect(
+      (
+        prepared.body.custom_endpoint_details as {
+          resource_details: { disk_size: number };
+        }
+      ).resource_details.disk_size
+    ).toBe(200);
+  });
+
+  it('refuses a version that has no image for the model source', async () => {
+    const frameworks = [
+      {
+        ...FRAMEWORKS[0],
+        versions: [
+          {
+            ...FRAMEWORKS[0]!.versions[0],
+            gpu_image_url: { model_selected: 'x' }
+          }
+        ]
+      }
+    ];
+    await expect(build({}, runtime(frameworks))).rejects.toMatchObject({
+      code: 'USAGE',
+      message: 'TIR did not give an image for this framework version.'
+    });
+  });
+
+  it('skips engine arg sections and fields it cannot read', async () => {
+    const frameworks = [
+      {
+        ...FRAMEWORKS[0],
+        versions: [
+          {
+            ...FRAMEWORKS[0]!.versions[0],
+            engine_args: {
+              Broken: 'not a list',
+              'LLM Settings': [
+                null,
+                { default: 4096, fieldName: 'max_model_len', type: 'number' }
+              ]
+            }
+          }
+        ]
+      }
+    ];
+    const prepared = await build(
+      { engineArg: ['max_model_len=8192'] },
+      runtime(frameworks)
+    );
+    expect(prepared.body.detailed_info).toMatchObject({
+      engine_args: { max_model_len: 8192 }
+    });
+    await expect(
+      build({ engineArg: ['dtype=auto'] }, runtime(frameworks))
+    ).rejects.toMatchObject({ suggestion: 'Allowed: max_model_len.' });
+  });
+
+  it('words the rate for several workers and leaves out an unknown price', async () => {
+    const plans = (hourly: Record<string, unknown>, extra = {}) => ({
+      GPU: [
+        {
+          gpu: '1',
+          gpu_card_type: 'H100',
+          name: '1xH100',
+          plans: [
+            { sku_item_price_id: 9001, sku_type: 'hourly', ...hourly },
+            {
+              committed_days: 30,
+              sku_item_price_id: 9100,
+              sku_type: 'committed'
+            }
+          ],
+          sku_id: 120,
+          ...extra
+        }
+      ]
+    });
+    const two = await build(
+      { maxWorkers: '2', minWorkers: '2' },
+      runtime(
+        FRAMEWORKS,
+        plans({ unit_price: 2.4 }, { is_inventory_available: true })
+      )
+    );
+    // No currency on the plan: the sentence ends without a gap, and an
+    // available plan adds no inventory warning.
+    expect(two.warnings).toEqual([
+      'This starts 2 workers at 2.4 /hour per worker; billing begins at deploy and includes model load.'
+    ]);
+
+    const unpriced = await build({}, runtime(FRAMEWORKS, plans({})));
+    expect(unpriced.warnings.join(' ')).not.toContain('/hour');
+
+    const committed = await build(
+      { billingType: 'committed', committedPlanId: '9100' },
+      runtime(FRAMEWORKS, plans({}))
+    );
+    expect(committed.question).toContain(
+      'This charges the committed plan for 1 worker for 30 days'
+    );
+    expect(committed.billing).toMatchObject({ upfront_amount: null });
+  });
+});

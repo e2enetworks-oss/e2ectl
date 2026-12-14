@@ -276,3 +276,69 @@ describe('endpoint update edges', () => {
     ).toEqual([{ key: 'HF_HOME', value: 'new' }]);
   });
 });
+
+describe('endpoint update with a sparse record', () => {
+  const sparse: TirEndpointApiItem = {
+    ...RAW,
+    auto_scale_policy: null,
+    custom_endpoint_details: null,
+    dataset: null,
+    detailed_info: null,
+    model: null,
+    replica: null
+  };
+
+  it('fills the blocks E2E left out with empty ones', () => {
+    const body = buildFullReplaceBody(sparse, 'patch', {}, false);
+    expect(body).toMatchObject({
+      auto_scale_policy: { rules: [] },
+      custom_endpoint_details: { grpc_enabled: false, resource_details: {} },
+      detailed_info: { args: '', commands: '' },
+      // No replica on the record: one worker, as the console assumes.
+      replica: 1
+    });
+  });
+
+  it('merges a new env into a record with no env list', () => {
+    const body = buildFullReplaceBody(
+      {
+        ...sparse,
+        custom_endpoint_details: { resource_details: { env_variables: 'x' } }
+      },
+      'patch',
+      { env: [{ key: 'NEW', value: 'y' }] },
+      false
+    );
+    expect(
+      (
+        body.custom_endpoint_details as {
+          resource_details: { env_variables: unknown };
+        }
+      ).resource_details.env_variables
+    ).toEqual([{ key: 'NEW', value: 'y' }]);
+  });
+
+  it('re-encodes empty args for a container change without detailed info', () => {
+    expect(
+      buildContainerConfigBody({ ...RAW, detailed_info: null }, {})
+    ).toMatchObject({ args: '', commands: '' });
+  });
+
+  it('refuses a model it cannot place in a bucket', () => {
+    for (const raw of [
+      { ...RAW, model: { id: 77 } },
+      { ...RAW, storage_url: null }
+    ]) {
+      expect(() =>
+        buildFullReplaceBody(
+          raw as unknown as TirEndpointApiItem,
+          'patch',
+          {},
+          false
+        )
+      ).toThrow(
+        'E2E did not return the model path for this endpoint, so it cannot be updated safely.'
+      );
+    }
+  });
+});

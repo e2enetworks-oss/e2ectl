@@ -1,6 +1,7 @@
 import {
   buildEndpointUrl,
   filterInferencePlans,
+  findFrameworkVersion,
   isCpuOrGpuSeries,
   isRunningStatus,
   toRawStatus,
@@ -76,5 +77,14 @@ describe('endpoint checks', () => {
         ])
       }))
     ).toEqual([{ creatable: true, name: 'vllm', versions: [[1, 'v0.11.0']] }]);
+  });
+
+  it('refuses a framework TIR does not offer', () => {
+    expect(() => findFrameworkVersion([], 'riva', 1)).toThrow(
+      expect.objectContaining({
+        code: 'USAGE',
+        message: 'TIR does not offer the riva framework.'
+      })
+    );
   });
 });

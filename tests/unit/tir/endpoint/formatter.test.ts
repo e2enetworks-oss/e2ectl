@@ -508,3 +508,86 @@ describe('endpoint VPC output', () => {
     );
   });
 });
+
+describe('endpoint formatter blanks', () => {
+  it('prints a CPU plan and leaves unknown values blank', () => {
+    const cpu = {
+      ...ITEM,
+      env: undefined,
+      plan: {
+        ...ITEM.plan,
+        gpu: null,
+        gpu_count: null,
+        sku_item_price_id: null
+      }
+    };
+    const list = render({ action: 'list', items: [cpu] });
+    expect(list).toContain('12 vCPU ? (Hourly)');
+    // No GPUs: the Total GPUs cell is empty, not 0.
+    expect(list).toMatch(/5512.*│ +│/u);
+    const detail = render({ action: 'get', item: cpu });
+    expect(detail).not.toContain('Environment');
+  });
+
+  it('leaves a missing worker status, node and group name blank', () => {
+    const workers = render({
+      action: 'replica-list',
+      endpoint_id: 1,
+      items: [
+        { name: 'is-1-0', node: 'n', status: null },
+        { name: 'is-1-1', node: null, status: 'ready' }
+      ]
+    });
+    expect(workers).toContain('Node');
+    expect(workers).toMatch(/is-1-0 +│ +│ n/u);
+    expect(workers).toMatch(/is-1-1 +│ ready +│ +│/u);
+
+    const groups = render({
+      action: 'security-group-list',
+      endpoint_id: 1,
+      items: [{ id: 3, name: null }]
+    });
+    expect(groups).toMatch(/│ 3 +│ +│/u);
+  });
+
+  it('names the endpoint-wide series all and a missing value n/a', () => {
+    expect(
+      render({
+        action: 'metric-get',
+        endpoint_id: 1,
+        interval: '5m',
+        items: [
+          { node: null, points: [{ label: '05:00', time: null, value: null }] }
+        ],
+        metric: 'cpu',
+        unit: null
+      })
+    ).toBe('all:\n  05:00 n/a\n');
+  });
+
+  it('prints a framework version without a version name by id', () => {
+    expect(
+      render({
+        action: 'framework-list',
+        items: [
+          {
+            creatable: false,
+            description: null,
+            display_name: null,
+            name: 'triton',
+            versions: [
+              {
+                auto_scale_metrics: [],
+                default_commands: null,
+                engine_args: {},
+                id: 91,
+                is_managed_args: false,
+                version: null
+              }
+            ]
+          }
+        ]
+      })
+    ).toMatch(/triton +│ +│ no +│ 91 /u);
+  });
+});

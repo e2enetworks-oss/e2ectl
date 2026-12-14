@@ -109,4 +109,13 @@ describe('model formatter', () => {
       })
     ).toContain('Deleted x');
   });
+
+  it('prints a score as JSON and leaves an empty one blank', () => {
+    expect(render({ action: 'list', items: [ITEM] })).toContain(
+      '{"quality":1}'
+    );
+    const blank = render({ action: 'list', items: [{ ...ITEM, score: {} }] });
+    expect(blank).toContain('support-bot');
+    expect(blank).not.toContain('{}');
+  });
 });

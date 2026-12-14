@@ -266,3 +266,95 @@ describe('model-library edges', () => {
     expect((JSON.parse(output) as { items: unknown[] }).items).toHaveLength(1);
   });
 });
+
+describe('model-library catalogue reads', () => {
+  it('matches --search on a model with no provider', async () => {
+    const output = await run(
+      ['--json', 'tir', 'model-library', 'list', '--search', 'qwen'],
+      memoryClient({
+        listModels: () =>
+          Promise.resolve([
+            ROW,
+            { ...ROW, name: 'Qwen 3', provider: null, slug: 'qwen-3' }
+          ])
+      })
+    );
+    expect(
+      (JSON.parse(output) as { items: Array<{ slug: string }> }).items.map(
+        (item) => item.slug
+      )
+    ).toEqual(['qwen-3']);
+  });
+
+  it('shows a context of a million tokens or more in M', async () => {
+    const output = await run(
+      ['tir', 'model-library', 'list'],
+      memoryClient({
+        listModels: () =>
+          Promise.resolve([
+            { ...ROW, facts: [], metadata: { context_length: 1048576 } }
+          ])
+      })
+    );
+    expect(output).toContain('1M');
+    expect(output).not.toContain('1024K');
+  });
+
+  it('leaves a column blank when the model has no such fact', async () => {
+    // ROW has parameters and context but no VRAM fact.
+    const output = await run(['tir', 'model-library', 'list']);
+    const row = output.split('\n').find((line) => line.includes('8B'))!;
+    expect(row).toContain('128k');
+    expect(row).not.toContain('GB');
+  });
+
+  it('maps any API failure to a retryable catalogue error', async () => {
+    const { AppError } = await import('../../../../src/core/errors.js');
+    const failed = memoryClient({
+      listModels: () =>
+        Promise.reject(
+          new AppError('upstream', {
+            code: 'API_REQUEST_FAILED',
+            exitCode: 5,
+            httpStatus: 500
+          })
+        )
+    });
+    await expect(
+      run(['tir', 'model-library', 'list'], failed)
+    ).rejects.toMatchObject({
+      code: 'API_REQUEST_FAILED',
+      exitCode: 5,
+      message: 'The model catalogue is not available right now.'
+    });
+  });
+
+  it('passes other failures through unchanged', async () => {
+    const { AppError } = await import('../../../../src/core/errors.js');
+    const network = new AppError('timed out', { code: 'NETWORK_ERROR' });
+    const socket = new Error('socket closed');
+    for (const failure of [network, socket]) {
+      await expect(
+        run(
+          ['tir', 'model-library', 'get', 'llama-3-1-8b-instruct'],
+          memoryClient({ getModel: () => Promise.reject(failure) })
+        )
+      ).rejects.toBe(failure);
+    }
+  });
+
+  it('prints help for the model-library group', async () => {
+    const program = createProgram(createTestRuntime());
+    const group = program.commands
+      .find((child) => child.name() === 'tir')!
+      .commands.find((child) => child.name() === 'model-library')!;
+    let text = '';
+    group.configureOutput({
+      writeOut: (chunk) => {
+        text += chunk;
+      }
+    });
+    await program.parseAsync(['node', 'e2ectl', 'tir', 'model-library']);
+    expect(text).toContain('Usage: e2ectl tir model-library');
+  });
+});
