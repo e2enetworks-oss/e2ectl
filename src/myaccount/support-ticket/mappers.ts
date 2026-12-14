@@ -96,10 +96,12 @@ export function normalizeSupportTicketDetail(
  * still created, so we surface the identifiers we do have rather than nulls only.
  */
 export function buildDetailFromCreateResult(
-  result: SupportTicketCreateResult
+  result: SupportTicketCreateResult,
+  rowId: number | undefined
 ): SupportTicketDetailItem {
   return {
-    ...normalizeSupportTicketItem({ id: result.id }),
+    // Without a row id the item has none, as before the list lookup existed.
+    ...normalizeSupportTicketItem({ id: rowId } as SupportTicketSummary),
     crn: null,
     customer_type: null,
     ticket_id: trimmedStringOrNull(result.ticket_id),

@@ -132,11 +132,10 @@ describe('normalizeSupportTicketDetail', () => {
 
 describe('buildDetailFromCreateResult', () => {
   it('surfaces the identifiers from the create response and nulls the rest', () => {
-    const detail = buildDetailFromCreateResult({
-      id: 42,
-      ticket_id: 'ZD-123',
-      ticket_number: 'T-100042'
-    });
+    const detail = buildDetailFromCreateResult(
+      { ticket_id: 'ZD-123', ticket_number: 'T-100042' },
+      42
+    );
 
     expect(detail).toMatchObject({
       id: 42,

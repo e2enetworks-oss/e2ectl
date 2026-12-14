@@ -430,6 +430,74 @@ describe('SupportTicketService', () => {
     expect(result.warnings[0]).toContain('support-ticket get 42');
   });
 
+  it('finds the row id in the ticket list, since create returns none', async () => {
+    const { createTicket, getTicket, listTickets, service } =
+      createServiceFixture();
+
+    // The real create reply: the ticket reference and number only.
+    createTicket.mockResolvedValue({
+      ticket_id: 'ZD-123',
+      ticket_number: 'T-100042'
+    });
+    listTickets.mockResolvedValue({
+      account_manager: null,
+      items: [
+        { id: 41, ticket_id: 'ZD-122' },
+        { id: 42, ticket_id: 'ZD-123' }
+      ],
+      open_count: null,
+      page_no: 1,
+      per_page: 50,
+      resolved_count: null,
+      total_pages: 1,
+      total_records: 2
+    });
+    getTicket.mockResolvedValue({
+      account_manager: null,
+      ticket: sampleTicketDetail()
+    });
+
+    const result = await service.createTicket({
+      profile: 'prod',
+      component: 'Auto Scaling',
+      departmentId: '101',
+      description: 'VM is unreachable.',
+      priority: 'High',
+      subject: 'Cannot reach my VM',
+      category: 'Cloud'
+    });
+
+    expect(getTicket).toHaveBeenCalledWith(42, {});
+    expect(result.detail_loaded).toBe(true);
+  });
+
+  it('points at the ticket list, never "get undefined", when the row id is not found', async () => {
+    const { createTicket, getTicket, listTickets, service } =
+      createServiceFixture();
+
+    createTicket.mockResolvedValue({
+      ticket_id: 'ZD-123',
+      ticket_number: 'T-100042'
+    });
+    listTickets.mockRejectedValue(new Error('temporary outage'));
+
+    const result = await service.createTicket({
+      profile: 'prod',
+      component: 'Auto Scaling',
+      departmentId: '101',
+      description: 'VM is unreachable.',
+      priority: 'High',
+      subject: 'Cannot reach my VM',
+      category: 'Cloud'
+    });
+
+    expect(getTicket).not.toHaveBeenCalled();
+    expect(result.detail_loaded).toBe(false);
+    expect(result.warnings[0]).toContain('T-100042');
+    expect(result.warnings[0]).toContain('support-ticket list');
+    expect(result.warnings[0]).not.toContain('undefined');
+  });
+
   it('lists ticket departments', async () => {
     const { listDepartments, service } = createServiceFixture();
 

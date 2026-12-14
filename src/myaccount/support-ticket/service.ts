@@ -506,9 +506,14 @@ async function loadCreatedTicket(
   contact: SupportTicketContactContext
 ): Promise<SupportTicketCreateCommandResult> {
   const { contactEmail, contactType } = contact;
+  const rowId =
+    created.id ?? (await findCreatedRowId(client, created, contact));
   try {
+    if (rowId === undefined) {
+      throw new Error('the new ticket is not in the ticket list yet');
+    }
     const { account_manager, ticket } = await client.getTicket(
-      created.id,
+      rowId,
       buildGetQuery(contactEmail, contactType)
     );
 
@@ -520,15 +525,48 @@ async function loadCreatedTicket(
       warnings: []
     };
   } catch (cause) {
+    const next =
+      rowId === undefined
+        ? formatMyAccountCommand('support-ticket list')
+        : formatMyAccountCommand(`support-ticket get ${rowId}`);
     return {
       account_manager: null,
       action: 'create',
       detail_loaded: false,
-      ticket: buildDetailFromCreateResult(created),
+      ticket: buildDetailFromCreateResult(created, rowId),
       warnings: [
-        `Ticket ${created.ticket_number ?? created.id} was created, but its full detail could not be loaded${formatCause(cause)}. Run ${formatMyAccountCommand(`support-ticket get ${created.id}`)} to view it.`
+        `Ticket ${created.ticket_number ?? created.ticket_id ?? ''} was created, but its full detail could not be loaded${formatCause(cause)}. Run ${next} to view it.`
       ]
     };
+  }
+}
+
+// The create reply has no row id, so find the new ticket in the newest page of
+// the list by its reference. Best effort: undefined when it is not there.
+async function findCreatedRowId(
+  client: SupportTicketClient,
+  created: SupportTicketCreateResult,
+  contact: SupportTicketContactContext
+): Promise<number | undefined> {
+  try {
+    const page = await client.listTickets({
+      ...(contact.contactEmail === undefined
+        ? {}
+        : { contactEmail: contact.contactEmail }),
+      ...(contact.contactType === undefined
+        ? {}
+        : { contactType: contact.contactType }),
+      pageNo: 1,
+      perPage: 50
+    });
+    return page.items.find(
+      (item) =>
+        (created.ticket_id != null && item.ticket_id === created.ticket_id) ||
+        (created.ticket_number != null &&
+          item.ticket_number === created.ticket_number)
+    )?.id;
+  } catch {
+    return undefined;
   }
 }
 

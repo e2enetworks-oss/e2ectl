@@ -56,12 +56,12 @@ export interface SupportTicketDetail extends SupportTicketSummary {
 }
 
 /**
- * Shape returned by the create endpoint. The API returns only the ticket's
- * identifiers — it does NOT return the full ticket detail.
- * The CLI fetches the populated detail in a follow-up request keyed off `id`.
+ * Shape returned by the create endpoint: only the ticket reference and number,
+ * not the full detail and not the row id that `get` takes. The CLI finds the
+ * row id in the ticket list, then fetches the detail with it.
  */
 export interface SupportTicketCreateResult {
-  id: number;
+  id?: number;
   ticket_id?: string | null;
   ticket_number?: string | null;
 }
