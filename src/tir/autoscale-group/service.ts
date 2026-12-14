@@ -555,13 +555,32 @@ export class TirAutoscaleGroupService {
     const id = normalizeGroupId(groupId);
     const terminated = options.terminated === true;
     const { client } = await this.context(options);
-    const rows = await read(() => client.listNodes(id, terminated), { id });
+    if (terminated) {
+      const rows = await read(() => client.listNodes(id, true), { id });
+      return {
+        action: 'node-list',
+        autoscale_group_id: id,
+        items: (rows as TirAutoscaleGroupApiTerminatedNode[]).map(
+          toTerminatedNode
+        ),
+        terminated
+      };
+    }
+    // The live roster carries no VPC IP; the group's own replica rows do, so
+    // take each VM's VPC IP from there, as the console's instances table does.
+    const [rows, group] = await Promise.all([
+      read(() => client.listNodes(id, false), { id }),
+      read(() => client.getGroup(id), { id })
+    ]);
+    const vpcIps = new Map(
+      (group.replicas ?? []).map((replica) => [replica.name, replica.vpc_ip])
+    );
     return {
       action: 'node-list',
       autoscale_group_id: id,
-      items: terminated
-        ? (rows as TirAutoscaleGroupApiTerminatedNode[]).map(toTerminatedNode)
-        : (rows as TirAutoscaleGroupApiReplica[]).map(toNode),
+      items: (rows as TirAutoscaleGroupApiReplica[]).map((row) =>
+        toNode({ ...row, vpc_ip: row.vpc_ip || vpcIps.get(row.name) || null })
+      ),
       terminated
     };
   }

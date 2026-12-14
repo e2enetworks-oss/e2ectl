@@ -54,7 +54,7 @@ const RENDERERS: Renderers = {
   'node-list': (result) =>
     result.terminated
       ? renderTerminatedNodes(result.items as TirAutoscaleGroupTerminatedNode[])
-      : renderNodes(result.items as TirAutoscaleGroupNode[], false),
+      : renderNodes(result.items as TirAutoscaleGroupNode[]),
   'node-metric-list': (result) => renderNodeMetrics(result.item),
   'plan-list': (result) => renderPlans(result.items),
   relaunch: renderState,
@@ -225,7 +225,7 @@ function renderGroup(item: TirAutoscaleGroupItem): string {
   const vms =
     item.nodes === undefined || item.nodes.length === 0
       ? ''
-      : `\nVMs\n${renderNodes(item.nodes, item.vpc_id != null)}`;
+      : `\nVMs\n${renderNodes(item.nodes)}`;
   return `${[...sourceLines(item), ...settingLines(item)].join('\n')}\n${vms}`;
 }
 
@@ -322,7 +322,7 @@ function yesNo(value: boolean): string {
   return value ? 'yes' : 'no';
 }
 
-function renderNodes(items: TirAutoscaleGroupNode[], onVpc: boolean): string {
+function renderNodes(items: TirAutoscaleGroupNode[]): string {
   return renderTable(
     [
       'Name',
@@ -338,7 +338,7 @@ function renderNodes(items: TirAutoscaleGroupNode[], onVpc: boolean): string {
       node.name,
       node.status ?? '',
       node.ordinal === null ? '' : String(node.ordinal),
-      privateIpOf(node, onVpc),
+      privateIpOf(node),
       node.public_ip ?? '',
       node.metrics?.cpu_percent === null || node.metrics === null
         ? ''
@@ -352,12 +352,12 @@ function renderNodes(items: TirAutoscaleGroupNode[], onVpc: boolean): string {
   );
 }
 
-// The private address to show, as the console does: on a VPC it is the VPC IP;
-// on the default network it is the VPC IP when the row has one, else the pod's
-// private IP. An unassigned "" counts as absent. The public IP is its own column.
-function privateIpOf(node: TirAutoscaleGroupNode, onVpc: boolean): string {
-  const value = onVpc ? node.vpc_ip : node.vpc_ip || node.private_ip;
-  return value || '';
+// The private address to show, as the console does: every VM in a TIR region
+// is on a VPC (the project default included), so it is the VPC IP, and blank
+// until one is stored. The pod IP is never shown. An unassigned "" counts as
+// absent. The public IP is its own column.
+function privateIpOf(node: TirAutoscaleGroupNode): string {
+  return node.vpc_ip || '';
 }
 
 function renderTerminatedNodes(

@@ -96,6 +96,16 @@ describe('tir autoscale-group human output', () => {
     const vpcText = human({ action: 'get', item: onVpc });
     expect(vpcText).toContain('172.20.0.8');
     expect(vpcText).not.toContain('172.16.0.9');
+
+    // A VM whose VPC IP is not stored yet shows blank, never its pod IP, even
+    // on the project default VPC (vpc_id null), as the console does.
+    const pending = toAutoscaleGroupItem(
+      group({
+        replicas: [{ ...REPLICA, private_ip: '172.16.0.9', vpc_ip: null }],
+        vpc_id: null
+      })
+    );
+    expect(human({ action: 'get', item: pending })).not.toContain('172.16.0.9');
   });
 
   it('prints the creating, failed, held and scheduled states', () => {

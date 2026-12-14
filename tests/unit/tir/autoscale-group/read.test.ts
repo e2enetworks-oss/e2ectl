@@ -208,6 +208,23 @@ describe('tir autoscale-group reads', () => {
     expect(error.suggestion).toContain('autoscale-group list');
   });
 
+  it('fills each live VM VPC IP from the group, as the console does', async () => {
+    const harness = await createHarness({
+      client: {
+        getGroup: vi.fn(() => Promise.resolve(group({ replicas: [REPLICA] }))),
+        listNodes: vi.fn(() =>
+          Promise.resolve([
+            { ...REPLICA, private_ip: '172.16.0.9', vpc_ip: undefined }
+          ])
+        )
+      }
+    });
+
+    expect(await harness.run(['node', 'list', '501'])).toMatchObject({
+      items: [{ name: 'web-pool-7f3a9c-0', vpc_ip: '192.168.1.10' }]
+    });
+  });
+
   it('lists active and terminated VMs', async () => {
     const harness = await createHarness({
       client: {
