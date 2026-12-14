@@ -2434,12 +2434,15 @@ function assertMetricsAvailable(id: number, raw: TirEndpointApiItem): void {
   }
 }
 
+// The console's route rule: no leading slash and no spaces.
+const ROUTE_PATTERN = /^(?:[\w\-:]+\/?)+$/u;
+
 function parseRoute(value: string): string {
   const route = value.trim();
-  if (route === '') {
+  if (!ROUTE_PATTERN.test(route)) {
     throw usage(
-      '--queue needs a route.',
-      'Pass a route, such as api/v1/completion.'
+      `--queue ${value} is not a valid route.`,
+      'Pass a route without a leading slash or spaces, such as api/v1/completion.'
     );
   }
   return route;

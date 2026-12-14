@@ -1513,6 +1513,12 @@ describe('endpoint service remaining edges', () => {
     await expect(
       service.asyncUpdate('5512', { enabled: 'false', queue: [' '] })
     ).rejects.toMatchObject({ code: 'USAGE' });
+    // The console refuses a leading slash, dots and spaces in a route.
+    for (const route of ['/infer', 'v1.0/x', 'api v1']) {
+      await expect(
+        service.asyncUpdate('5512', { enabled: 'false', queue: [route] })
+      ).rejects.toMatchObject({ code: 'USAGE' });
+    }
     // Only the console's worker counts are offered.
     await expect(
       service.asyncUpdate('5512', { concurrentWorkers: '3', enabled: 'false' })
