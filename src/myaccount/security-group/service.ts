@@ -440,10 +440,57 @@ function normalizeRulesJson(content: string): SecurityGroupRuleInput[] {
       );
     }
 
-    normalizedRules.push(rule as SecurityGroupRuleInput);
+    normalizedRules.push(pickRuleFields(rule as Record<string, unknown>, index));
   });
 
   return normalizedRules;
+}
+
+// The rule keys the console's rule form sends and the API stores. A VPC
+// network is given as network_cidr "vpc_<id>"; the API works out the rest.
+const STRING_RULE_FIELDS = [
+  'description',
+  'network',
+  'network_cidr',
+  'port_range',
+  'protocol_name',
+  'rule_type'
+] as const;
+// Keys a rule from `get --json` carries that the API sets itself; a rules
+// file copied from that output may keep them, and they are not sent.
+const READ_ONLY_RULE_FIELDS = ['id', 'vpc_id'];
+
+function pickRuleFields(
+  rule: Record<string, unknown>,
+  index: number
+): SecurityGroupRuleInput {
+  const fail = (message: string): CliError =>
+    new CliError(`Rule ${index + 1}: ${message}`, {
+      code: 'INVALID_RULES_FILE',
+      exitCode: EXIT_CODES.usage,
+      suggestion: `A rule can set ${[...STRING_RULE_FIELDS, 'network_size'].sort().join(', ')}.`
+    });
+
+  const picked: SecurityGroupRuleInput = {};
+  for (const [key, value] of Object.entries(rule)) {
+    if (READ_ONLY_RULE_FIELDS.includes(key)) {
+      continue;
+    }
+    if (key === 'network_size') {
+      if (typeof value !== 'number' || !Number.isInteger(value) || value < 1) {
+        throw fail('network_size must be a whole number of at least 1.');
+      }
+      picked.network_size = value;
+    } else if ((STRING_RULE_FIELDS as readonly string[]).includes(key)) {
+      if (typeof value !== 'string') {
+        throw fail(`${key} must be a string.`);
+      }
+      picked[key as (typeof STRING_RULE_FIELDS)[number]] = value;
+    } else {
+      throw fail(`unknown field "${key}".`);
+    }
+  }
+  return picked;
 }
 
 function normalizeSecurityGroupId(securityGroupId: string): number {

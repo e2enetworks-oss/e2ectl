@@ -431,6 +431,74 @@ describe('SecurityGroupService', () => {
     expect(createSecurityGroupClient).not.toHaveBeenCalled();
   });
 
+  it('refuses a rule field the console does not send, before any API call', async () => {
+    const { createSecurityGroupClient, readRulesFile, service } =
+      createServiceFixture();
+
+    readRulesFile.mockResolvedValue(
+      JSON.stringify([{ ...sampleRules()[0], network_id: 99 }])
+    );
+
+    await expect(
+      service.createSecurityGroup({
+        profile: 'prod',
+        name: 'web-sg',
+        rulesFile: '/tmp/rules.json'
+      })
+    ).rejects.toMatchObject({
+      code: 'INVALID_RULES_FILE',
+      message: 'Rule 1: unknown field "network_id".'
+    });
+
+    expect(createSecurityGroupClient).not.toHaveBeenCalled();
+  });
+
+  it('refuses a rule field with the wrong type', async () => {
+    const { createSecurityGroupClient, readRulesFile, service } =
+      createServiceFixture();
+
+    readRulesFile.mockResolvedValue(
+      JSON.stringify([{ ...sampleRules()[0], network_size: '24' }])
+    );
+
+    await expect(
+      service.createSecurityGroup({
+        profile: 'prod',
+        name: 'web-sg',
+        rulesFile: '/tmp/rules.json'
+      })
+    ).rejects.toMatchObject({
+      message: 'Rule 1: network_size must be a whole number of at least 1.'
+    });
+
+    expect(createSecurityGroupClient).not.toHaveBeenCalled();
+  });
+
+  it('drops id and vpc_id copied from get --json instead of sending them', async () => {
+    const { createSecurityGroup, readRulesFile, service } =
+      createServiceFixture();
+
+    readRulesFile.mockResolvedValue(
+      JSON.stringify(
+        sampleRules().map((rule, index) => ({
+          ...rule,
+          id: index + 1,
+          vpc_id: null
+        }))
+      )
+    );
+
+    await service.createSecurityGroup({
+      profile: 'prod',
+      name: 'web-sg',
+      rulesFile: '/tmp/rules.json'
+    });
+
+    expect(createSecurityGroup).toHaveBeenCalledWith(
+      expect.objectContaining({ rules: sampleRules() })
+    );
+  });
+
   it('rejects invalid local update input before client or network work', async () => {
     const {
       createSecurityGroupClient,
