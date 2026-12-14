@@ -173,6 +173,45 @@ describe('tir load-balancer metric and log commands', () => {
     );
   });
 
+  it('refuses an HTTP metric on an L4 load balancer with usage', async () => {
+    const harness = await createHarness({
+      client: {
+        getLoadBalancer: vi.fn(() =>
+          Promise.resolve(lb({ lb_type: 'L4', sku_item_price_id: 4102 }))
+        )
+      }
+    });
+    const error = await failureOf(
+      harness.run(['metric', 'get', '9001', '--metric', 'request_count'])
+    );
+    expect(error.code).toBe('USAGE');
+    expect(error.exitCode).toBe(2);
+    expect(harness.client.getMetric).not.toHaveBeenCalled();
+  });
+
+  it('reads connection_rate on an L4 load balancer', async () => {
+    const harness = await createHarness({
+      client: {
+        getLoadBalancer: vi.fn(() =>
+          Promise.resolve(lb({ lb_type: 'L4', sku_item_price_id: 4102 }))
+        )
+      }
+    });
+    const result = (await harness.run([
+      'metric',
+      'get',
+      '9001',
+      '--metric',
+      'connection_rate'
+    ])) as Record<string, unknown>;
+    expect(harness.client.getMetric).toHaveBeenCalledWith(
+      9001,
+      'connection_rate',
+      '1h'
+    );
+    expect(result).toMatchObject({ metric: 'connection_rate' });
+  });
+
   it('makes a monitoring 412 a retryable read failure', async () => {
     const harness = await createHarness({
       client: {

@@ -16,6 +16,7 @@ export const METRIC_UNITS: Record<string, string> = {
   request_count: 'req/s',
   rate_limited: 'req/s',
   active_connections: 'conns',
+  connection_rate: 'conns/s',
   throughput_in: 'B/s',
   throughput_out: 'B/s',
   latency_p90: 'ms',
@@ -28,6 +29,16 @@ export const METRIC_UNITS: Record<string, string> = {
 };
 
 export const METRIC_KEYS = Object.keys(METRIC_UNITS);
+
+// The metrics an L4/network load balancer reports; the rest are HTTP-only.
+export const L4_METRIC_KEYS = [
+  'active_connections',
+  'connection_rate',
+  'throughput_in',
+  'throughput_out',
+  'cpu_utilization',
+  'healthy_backends'
+] as const;
 
 const IST_OFFSET_MS = (5 * 60 + 30) * 60 * 1000;
 const DAY_MS = 24 * 60 * 60 * 1000;
