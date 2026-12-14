@@ -2,7 +2,10 @@ import {
   resolveStoredTirCredentials,
   type ResolvedTirCredentials
 } from '../../config/index.js';
-import { confirmUnlessForced } from '../../core/confirm.js';
+import {
+  confirmByTypingUnlessForced,
+  confirmUnlessForced
+} from '../../core/confirm.js';
 import { AppError, CliError, EXIT_CODES } from '../../core/errors.js';
 import {
   normalizeMinimumInteger,
@@ -702,7 +705,15 @@ export class TirContainerService {
       container_id: ref.id,
       waited: false as const
     };
-    if (!(await this.confirm(options.force, question))) {
+    if (
+      !(await confirmByTypingUnlessForced(
+        this.runtime,
+        options.force,
+        question,
+        'container name',
+        raw.name
+      ))
+    ) {
       return { ...result, cancelled: true, reserved_public_ip: null };
     }
 

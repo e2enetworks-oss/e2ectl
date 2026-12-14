@@ -351,14 +351,25 @@ describe('tir container delete', () => {
     expect(harness.notebooks.deleteNotebook).toHaveBeenCalledWith(4821, true);
   });
 
-  it('reports a declined prompt as cancelled', async () => {
+  it('reports a wrong typed name as cancelled', async () => {
     const harness = await createHarness({ interactive: true });
-    harness.confirm.mockResolvedValue(false);
+    harness.prompt.mockResolvedValue('train');
 
     expect(await harness.run(['delete', '4821'], { json: false })).toBe(
       'Deletion cancelled.\n'
     );
     expect(harness.notebooks.deleteNotebook).not.toHaveBeenCalled();
+  });
+
+  it('deletes once the container name is typed', async () => {
+    const harness = await createHarness({ interactive: true });
+    harness.prompt.mockResolvedValue('train-1');
+
+    await harness.run(['delete', '4821'], { json: false });
+    expect(harness.prompt).toHaveBeenCalledWith(
+      expect.stringContaining('Type the container name to confirm (train-1)')
+    );
+    expect(harness.notebooks.deleteNotebook).toHaveBeenCalledWith(4821, false);
   });
 
   it('refuses --reserve-public-ip without a public IP, and while saving an image', async () => {

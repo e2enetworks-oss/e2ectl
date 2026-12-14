@@ -1,4 +1,4 @@
-import { confirmUnlessForced } from '../../core/confirm.js';
+import { confirmByTypingUnlessForced } from '../../core/confirm.js';
 import { AppError, CliError, EXIT_CODES } from '../../core/errors.js';
 import {
   normalizePositiveId,
@@ -36,6 +36,7 @@ const SCRIPT_CHANGED_WARNING =
 
 export interface TirStartupScriptServiceDependencies {
   confirm(message: string): Promise<boolean>;
+  prompt(message: string): Promise<string>;
   createTirStartupScriptClient(
     credentials: ResolvedTirCredentials
   ): TirStartupScriptClient;
@@ -177,10 +178,12 @@ export class TirStartupScriptService {
     const context = await this.createClient(options);
     const script = await findScript(context, id);
 
-    const confirmed = await confirmUnlessForced(
+    const confirmed = await confirmByTypingUnlessForced(
       this.dependencies,
       options.force,
-      `Delete startup script ${id} (${script.name})?`
+      `Delete startup script ${id} (${script.name})?`,
+      'startup script name',
+      script.name
     );
     if (!confirmed) {
       return deleteResult(id, true);

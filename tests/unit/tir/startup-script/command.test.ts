@@ -79,6 +79,7 @@ async function service(client: TirStartupScriptClient, fileText = '') {
     confirm: vi.fn(),
     createTirStartupScriptClient: () => client,
     isInteractive: false,
+    prompt: vi.fn(),
     readText: () => Promise.resolve(fileText),
     store: await createStore()
   });
@@ -345,6 +346,33 @@ describe('tir startup-script delete', () => {
       startup_script_id: 9,
       waited: false
     });
+  });
+
+  it('deletes once the script name is typed', async () => {
+    const client = fakeClient();
+    const prompt = vi.fn(() => Promise.resolve('setup-env'));
+    await run(client, ['tir', 'startup-script', 'delete', '9'], {
+      isInteractive: true,
+      prompt
+    });
+
+    expect(prompt).toHaveBeenCalledWith(
+      expect.stringContaining(
+        'Type the startup script name to confirm (setup-env)'
+      )
+    );
+    expect(client.deleteStartupScript).toHaveBeenCalledWith(9);
+  });
+
+  it('cancels when a wrong name is typed', async () => {
+    const client = fakeClient();
+    const output = await run(client, ['tir', 'startup-script', 'delete', '9'], {
+      isInteractive: true,
+      prompt: () => Promise.resolve('setup')
+    });
+
+    expect(output).toBe('Deletion cancelled.\n');
+    expect(client.deleteStartupScript).not.toHaveBeenCalled();
   });
 });
 

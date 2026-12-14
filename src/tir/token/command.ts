@@ -18,6 +18,7 @@ interface GlobalOptions {
 export function buildTirTokenCommand(runtime: CliRuntime): Command {
   const service = new TirTokenService({
     confirm: (message) => runtime.confirm(message),
+    prompt: (message) => runtime.prompt(message),
     createTirTokenClient: (credentials) =>
       runtime.createTirTokenClient(credentials),
     // Read when a command runs: --json and --no-input turn prompts off.

@@ -32,6 +32,7 @@ export function buildTirExternalIntegrationCommand(
 ): Command {
   const service = new TirExternalIntegrationService({
     confirm: (message) => runtime.confirm(message),
+    prompt: (message) => runtime.prompt(message),
     createTirExternalIntegrationClient: (credentials) =>
       runtime.createTirExternalIntegrationClient(credentials),
     get isInteractive() {

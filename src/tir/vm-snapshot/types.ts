@@ -240,6 +240,7 @@ export type TirVmSnapshotRuntime = Pick<
   | 'createTirNotebookClient'
   | 'createTirVmSnapshotClient'
   | 'isInteractive'
+  | 'prompt'
   | 'stderr'
   | 'store'
 > & {

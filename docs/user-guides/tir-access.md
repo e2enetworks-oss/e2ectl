@@ -19,9 +19,11 @@ You attach these to a resource from the resource's own commands, for example
 - The other three work inside the TIR project and location you chose with `tir configure` (see the
   [TIR guide](./tir.md)). Each takes `--account-id`, `--project-id` and `--location` for one
   command.
-- Every delete asks first, and so does `reserved-ip create` (it charges a month at once). In a
-  script, or with `--json`, add `--force`; without it the command exits 2 with
-  `CONFIRMATION_REQUIRED` and changes nothing.
+- Every delete asks first, and so does `reserved-ip create` (it charges a month at once). Deleting
+  a security group or startup script asks you to type its name, and releasing a reserved IP asks
+  you to type the address, as the console does; any other answer cancels. In a script, or with
+  `--json`, add `--force`; without it the command exits 2 with `CONFIRMATION_REQUIRED` and
+  changes nothing.
 
 ## Add Your SSH Key
 

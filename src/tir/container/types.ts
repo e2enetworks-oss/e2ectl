@@ -31,6 +31,7 @@ export type TirContainerRuntime = Pick<
   | 'createTirSecurityGroupClient'
   | 'createTirSshKeyClient'
   | 'isInteractive'
+  | 'prompt'
   | 'stderr'
   | 'store'
 > & {

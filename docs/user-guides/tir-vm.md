@@ -162,7 +162,8 @@ e2ectl tir vm vpc detach <id> --vpc-id 12 --wait
 - `vpc create` accepts a private IPv4 range with a `/16` to `/28` prefix. The range is checked
   before anything is created, and free ranges are shown when it is refused. A VPC is billed
   while it exists.
-- `vpc delete` refuses a VPC that still has attached resources. It asks first.
+- `vpc delete` refuses a VPC that still has attached resources. It asks you to type the VPC name,
+  as the console does; any other answer cancels.
 - A VM can join a VPC at boot with `--vpc-id` on any plan. Attaching a VPC to a running VM
   restarts it and asks first. Detaching returns the VM to the project's private network and
   always asks.

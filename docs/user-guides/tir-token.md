@@ -39,7 +39,8 @@ e2ectl tir token list
 e2ectl tir token delete <token-id>
 ```
 
-`delete` asks first; `--force` skips the question. If the token is the one `e2ectl` is using now,
+`delete` asks you to type the token name, as the console does; any other answer cancels. `--force`
+skips the question. If the token is the one `e2ectl` is using now,
 the question says so, and with `--force` the same warning goes to stderr (and to `warnings` in
 `--json`). Later commands then fail until you configure another key and token.
 

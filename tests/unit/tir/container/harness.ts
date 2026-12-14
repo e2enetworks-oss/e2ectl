@@ -278,6 +278,8 @@ export interface Harness {
   pfs: { listPfs: ReturnType<typeof vi.fn> };
   plans: { listPlans: ReturnType<typeof vi.fn> };
   privateClusters: { listProjectAllocations: ReturnType<typeof vi.fn> };
+  // What is typed at a type-the-name question.
+  prompt: ReturnType<typeof vi.fn>;
   registry: Partial<Record<keyof TirRegistryClient, ReturnType<typeof vi.fn>>>;
   reservedIps: {
     listReservedIps: ReturnType<typeof vi.fn>;
@@ -339,6 +341,7 @@ export async function createHarness(
       listPfs: vi.fn(() => Promise.resolve([{ id: 5, name: 'scratch' }]))
     },
     plans: { listPlans: vi.fn(() => Promise.resolve(PLANS)) },
+    prompt: vi.fn(() => Promise.resolve('')),
     privateClusters: {
       listProjectAllocations: vi.fn(() =>
         Promise.resolve(PRIVATE_CLUSTER_SLICES)
@@ -450,6 +453,7 @@ export async function createHarness(
       createTirSshKeyClient: () =>
         harness.sshKeys as unknown as TirSshKeyClient,
       isInteractive: options.interactive ?? false,
+      prompt: harness.prompt,
       stderr: harness.stderr,
       stdout: harness.stdout,
       store

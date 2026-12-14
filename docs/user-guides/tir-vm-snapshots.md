@@ -80,7 +80,8 @@ e2ectl tir vm snapshot delete <snapshot-id>
 
 - `update` changes the name only: letters, digits, `-` and `_`, up to 255. Names are labels; two
   snapshots can end up with the same name. A snapshot of a deleted VM cannot be renamed.
-- `delete` always asks first (`--force` skips it) and cannot be undone. Snapshots share data with
+- `delete` always asks you to type the snapshot name, as the console does; any other answer
+  cancels (`--force` skips it). It cannot be undone. Snapshots share data with
   the VM's disk, so deleting one may free less space than its size suggests. Deleting stops its
   storage billing, and works after the VM is deleted.
 - If an Auto Scaling Group was created from the snapshot, `delete` says so: the group cannot be

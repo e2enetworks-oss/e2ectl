@@ -72,7 +72,8 @@ async function run(
   args: string[],
   mocks = registryMocks(),
   confirm?: (question: string) => Promise<boolean>,
-  stderr = new MemoryWriter()
+  stderr = new MemoryWriter(),
+  typed = ''
 ): Promise<string> {
   const store = new ConfigStore({
     configPath: createTestConfigPath('tir-registry-command-test')
@@ -88,6 +89,7 @@ async function run(
       confirm: confirm ?? (() => Promise.resolve(false)),
       createTirRegistryClient: () => mocks,
       isInteractive: confirm !== undefined,
+      prompt: () => Promise.resolve(typed),
       stderr,
       stdout,
       store
@@ -576,6 +578,31 @@ describe('tir registry', () => {
       registry_id: 12,
       waited: false
     });
+  });
+
+  it('deletes a registry once its name is typed, and cancels on any other answer', async () => {
+    const mocks = registryMocks();
+    const asked = () => Promise.resolve(true);
+
+    expect(
+      await run(
+        ['tir', 'registry', 'delete', '12'],
+        mocks,
+        asked,
+        undefined,
+        'teamimages'
+      )
+    ).toBe('Deletion cancelled.\n');
+    expect(mocks.deleteRegistry).not.toHaveBeenCalled();
+
+    await run(
+      ['tir', 'registry', 'delete', '12'],
+      mocks,
+      asked,
+      undefined,
+      'teamimages1'
+    );
+    expect(mocks.deleteRegistry).toHaveBeenCalledWith(12);
   });
 });
 

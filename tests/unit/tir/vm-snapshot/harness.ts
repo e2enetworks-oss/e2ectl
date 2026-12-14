@@ -138,12 +138,15 @@ export interface HarnessOptions {
   confirm?: boolean;
   groups?: () => Promise<TirAutoscaleGroupApiItem[]>;
   interactive?: boolean;
+  // What is typed at a type-the-name question.
+  typed?: string;
   vm?: () => Promise<TirNotebookApiItem>;
 }
 
 export interface Harness {
   client: FakeSnapshotClient;
   confirm: ReturnType<typeof vi.fn>;
+  prompt: ReturnType<typeof vi.fn>;
   getNotebook: ReturnType<typeof vi.fn>;
   listGroups: ReturnType<typeof vi.fn>;
   run(args: string[], runOptions?: { json?: boolean }): Promise<unknown>;
@@ -185,6 +188,7 @@ export async function createHarness(
     options.groups ?? (() => Promise.resolve([] as TirAutoscaleGroupApiItem[]))
   );
   const confirm = vi.fn(() => Promise.resolve(options.confirm ?? true));
+  const prompt = vi.fn(() => Promise.resolve(options.typed ?? ''));
   const stderr = new MemoryWriter();
   const stdout = new MemoryWriter();
   const runtime: CliRuntime & { pollIntervalMs: number } = {
@@ -196,6 +200,7 @@ export async function createHarness(
         ({ getNotebook }) as unknown as TirNotebookClient,
       createTirVmSnapshotClient: () => client,
       isInteractive: options.interactive ?? false,
+      prompt,
       stderr,
       stdout,
       store
@@ -208,6 +213,7 @@ export async function createHarness(
     confirm,
     getNotebook,
     listGroups,
+    prompt,
     stderr,
     stdout,
     run: async (args, runOptions = {}) => {

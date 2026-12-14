@@ -22,6 +22,7 @@ export function buildTirVpcCommand(runtime: CliRuntime): Command {
     .pollIntervalMs;
   const service = new TirVpcService({
     confirm: (message) => runtime.confirm(message),
+    prompt: (message) => runtime.prompt(message),
     createTirVpcClient: (credentials) =>
       runtime.createTirVpcClient(credentials),
     get isInteractive() {

@@ -207,6 +207,7 @@ describe('tir reserved-ip create', () => {
         createTirNotebookClient: () => ({}) as never,
         createTirReservedIpClient: () => client,
         isInteractive: true,
+        prompt: () => Promise.resolve(''),
         store
       }).create({})
     ).toEqual({ action: 'create', cancelled: true, items: [], waited: false });
@@ -270,7 +271,7 @@ describe('tir reserved-ip delete', () => {
     ).rejects.toMatchObject({ code: 'TIR_NOT_FOUND' });
   });
 
-  it('needs --force without a terminal, and reports a declined prompt', async () => {
+  it('needs --force without a terminal, and cancels on a wrong typed address', async () => {
     const client = fakeClient();
     await expect(
       run(client, ['--json', 'tir', 'reserved-ip', 'delete', '77'])
@@ -278,11 +279,27 @@ describe('tir reserved-ip delete', () => {
 
     expect(
       await run(client, ['tir', 'reserved-ip', 'delete', '77'], {
-        confirm: vi.fn(() => Promise.resolve(false)),
-        isInteractive: true
+        isInteractive: true,
+        prompt: vi.fn(() => Promise.resolve('203.0.113.1'))
       })
     ).toBe('Deletion cancelled.\n');
     expect(client.deleteReservedIp).not.toHaveBeenCalled();
+  });
+
+  it('releases once the address is typed', async () => {
+    const client = fakeClient();
+    const prompt = vi.fn(() => Promise.resolve('203.0.113.10'));
+    await run(client, ['tir', 'reserved-ip', 'delete', '77'], {
+      isInteractive: true,
+      prompt
+    });
+
+    expect(prompt).toHaveBeenCalledWith(
+      expect.stringContaining(
+        'Type the reserved IP address to confirm (203.0.113.10)'
+      )
+    );
+    expect(client.deleteReservedIp).toHaveBeenCalledWith(77);
   });
 
   it('releases a free IP with --force', async () => {

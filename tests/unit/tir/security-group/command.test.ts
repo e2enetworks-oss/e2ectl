@@ -151,6 +151,7 @@ async function service(client: TirSecurityGroupClient, rulesText = '') {
     confirm: vi.fn(),
     createTirSecurityGroupClient: () => client,
     isInteractive: false,
+    prompt: vi.fn(),
     readText: () => Promise.resolve(rulesText),
     store: await createStore()
   });
@@ -697,20 +698,29 @@ describe('tir security-group update', () => {
 });
 
 describe('tir security-group delete', () => {
-  it('names every attachment in the question', async () => {
-    const confirm = vi.fn(() => Promise.resolve(false));
+  it('names every attachment in the question and cancels on a wrong typed name', async () => {
+    const prompt = vi.fn(() => Promise.resolve('we'));
     const client = fakeClient();
     const { stdout } = await run(
       client,
       ['tir', 'security-group', 'delete', '41'],
-      { confirm, isInteractive: true }
+      { isInteractive: true, prompt }
     );
 
-    expect(confirm).toHaveBeenCalledWith(
-      'Delete security group 41 (web)? It is attached to container 5512 (trainer), vm 6100 (builder), training-cluster 77 (slurm-a).'
+    expect(prompt).toHaveBeenCalledWith(
+      'Delete security group 41 (web)? It is attached to container 5512 (trainer), vm 6100 (builder), training-cluster 77 (slurm-a).\nType the security group name to confirm (web): '
     );
     expect(stdout).toBe('Deletion cancelled.\n');
     expect(client.deleteSecurityGroup).not.toHaveBeenCalled();
+  });
+
+  it('deletes once the security group name is typed', async () => {
+    const client = fakeClient();
+    await run(client, ['tir', 'security-group', 'delete', '41'], {
+      isInteractive: true,
+      prompt: () => Promise.resolve('web')
+    });
+    expect(client.deleteSecurityGroup).toHaveBeenCalledWith(41);
   });
 
   it('needs --force without a terminal', async () => {

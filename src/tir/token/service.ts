@@ -3,7 +3,7 @@ import {
   type CredentialResolutionStore,
   type ResolvedTirCredentials
 } from '../../config/index.js';
-import { confirmUnlessForced } from '../../core/confirm.js';
+import { confirmByTypingUnlessForced } from '../../core/confirm.js';
 import { AppError, EXIT_CODES, isAppError } from '../../core/errors.js';
 import { maskSecret } from '../../core/mask.js';
 import {
@@ -28,6 +28,7 @@ export const TIR_TOKEN_IN_USE_WARNING =
 
 export interface TirTokenServiceDependencies {
   confirm(message: string): Promise<boolean>;
+  prompt(message: string): Promise<string>;
   createTirTokenClient(credentials: ResolvedTirCredentials): TirTokenClient;
   isInteractive: boolean;
   store: CredentialResolutionStore;
@@ -85,13 +86,15 @@ export class TirTokenService {
     // Not a refusal: the caller may mean to revoke the token in use.
     const warnings =
       token.api_key === credentials.api_key ? [TIR_TOKEN_IN_USE_WARNING] : [];
-    const confirmed = await confirmUnlessForced(
+    const confirmed = await confirmByTypingUnlessForced(
       this.dependencies,
       options.force,
       [
         `Revoke token ${tokenId} (${token.token_name})? Anything using it stops working.`,
         ...warnings
-      ].join(' ')
+      ].join(' '),
+      'token name',
+      token.token_name
     );
     if (!confirmed) {
       return {

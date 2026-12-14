@@ -19,6 +19,7 @@ interface GlobalOptions {
 export function buildTirReservedIpCommand(runtime: CliRuntime): Command {
   const service = new TirReservedIpService({
     confirm: (message) => runtime.confirm(message),
+    prompt: (message) => runtime.prompt(message),
     createTirNotebookClient: (credentials) =>
       runtime.createTirNotebookClient(credentials),
     createTirReservedIpClient: (credentials) =>

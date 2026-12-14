@@ -135,7 +135,7 @@ e2ectl tir sfs delete <sfs-id>
 e2ectl tir pfs delete <pfs-id>
 ```
 
-Each delete asks first; `dataset delete` asks you to type the dataset name, and any other answer
+Each delete asks you to type the dataset, SFS or PFS name, as the console does; any other answer
 cancels. Pass `--force` in scripts and with `--json`. Deleting an object storage dataset deletes its
 bucket and every object in it. Deleting a disk, SFS or PFS deletes its data. Storage that is still
 mounted cannot be deleted: the error names what mounts it. Right after a container that mounted it

@@ -97,7 +97,8 @@ e2ectl tir external-integration delete 812
 `update` renames an external integration or replaces its token; the token is always
 needed again because E2E checks it on every update. Only Hugging Face and
 Weights & Biases external integrations can be updated: for GitHub, create a new one and
-delete the old one. `delete` asks first (`--force` skips the question and is
+delete the old one. `delete` asks you to type the integration name, as the console does; any
+other answer cancels (`--force` skips the question and is
 required with `--json` or `--no-input`). E2E does not check whether an endpoint
 or job still uses the external integration, so check before you delete it.
 

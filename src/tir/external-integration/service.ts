@@ -3,7 +3,7 @@ import {
   type CredentialResolutionStore,
   type ResolvedTirCredentials
 } from '../../config/index.js';
-import { confirmUnlessForced } from '../../core/confirm.js';
+import { confirmByTypingUnlessForced } from '../../core/confirm.js';
 import { AppError, CliError, EXIT_CODES } from '../../core/errors.js';
 import { hideSecretsIn } from '../../http/index.js';
 import { maskSecret } from '../../core/mask.js';
@@ -50,6 +50,7 @@ const UPDATABLE_TYPES = new Set(['hugging-face', 'weights-biases']);
 
 export interface TirExternalIntegrationServiceDependencies {
   confirm(message: string): Promise<boolean>;
+  prompt(message: string): Promise<string>;
   createTirExternalIntegrationClient(
     credentials: ResolvedTirCredentials
   ): TirExternalIntegrationClient;
@@ -152,10 +153,12 @@ export class TirExternalIntegrationService {
     const integration = toTirExternalIntegrationItem(
       await readIntegration(client, id)
     );
-    const confirmed = await confirmUnlessForced(
+    const confirmed = await confirmByTypingUnlessForced(
       this.dependencies,
       options.force,
-      `Delete ${integrationTypeLabel(integration.type)} external integration ${integration.name}? E2E does not check whether an endpoint or job still uses it, and the name cannot be used again in this project.`
+      `Delete ${integrationTypeLabel(integration.type)} external integration ${integration.name}? E2E does not check whether an endpoint or job still uses it, and the name cannot be used again in this project.`,
+      'integration name',
+      integration.name
     );
     if (!confirmed) {
       return {

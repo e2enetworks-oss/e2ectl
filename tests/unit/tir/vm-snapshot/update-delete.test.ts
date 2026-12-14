@@ -106,21 +106,27 @@ describe('tir vm snapshot update', () => {
 });
 
 describe('tir vm snapshot delete', () => {
-  it('asks, deletes through the project route and keeps the API message', async () => {
-    const harness = await createHarness({ interactive: true });
+  it('asks for the snapshot name, deletes through the project route and keeps the API message', async () => {
+    const harness = await createHarness({
+      interactive: true,
+      typed: 'pre-upgrade'
+    });
 
     const output = await harness.run(['delete', '9001'], { json: false });
 
-    expect(harness.confirm).toHaveBeenCalledWith(
-      "Delete snapshot pre-upgrade (9001)? This cannot be undone. Snapshots share data with the VM's disk, so deleting one may free less space than its size suggests. Continue?"
+    expect(harness.prompt).toHaveBeenCalledWith(
+      "Delete snapshot pre-upgrade (9001)? This cannot be undone. Snapshots share data with the VM's disk, so deleting one may free less space than its size suggests. Continue?\nType the snapshot name to confirm (pre-upgrade): "
     );
     expect(harness.client.deleteSnapshot).toHaveBeenCalledWith(9001);
     expect(output).toBe('Deleted snapshot 9001.\n');
     expect(harness.getNotebook).not.toHaveBeenCalled();
   });
 
-  it('changes nothing when the answer is no', async () => {
-    const harness = await createHarness({ confirm: false, interactive: true });
+  it('changes nothing when a wrong name is typed', async () => {
+    const harness = await createHarness({
+      interactive: true,
+      typed: 'pre-upgrad'
+    });
 
     expect(await harness.run(['delete', '9001'], { json: false })).toBe(
       'Deletion cancelled.\n'
@@ -172,11 +178,12 @@ describe('tir vm snapshot delete', () => {
           group({ backup_snapshot_id: 9002, id: 502, name: 'other' }),
           group({ id: 503, name: 'leaving', status: 'Deleting' })
         ]),
-      interactive: true
+      interactive: true,
+      typed: 'pre-upgrade'
     });
 
     await harness.run(['delete', '9001'], { json: false });
-    expect(harness.confirm).toHaveBeenCalledWith(
+    expect(harness.prompt).toHaveBeenCalledWith(
       expect.stringContaining(`${sentence} Continue?`)
     );
     expect(harness.stderr.buffer).toContain(sentence);

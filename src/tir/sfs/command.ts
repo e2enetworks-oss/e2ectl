@@ -20,6 +20,7 @@ interface GlobalOptions {
 export function buildTirSfsCommand(runtime: CliRuntime): Command {
   const service = new TirSfsService({
     confirm: (message) => runtime.confirm(message),
+    prompt: (message) => runtime.prompt(message),
     createTirSfsClient: (credentials) =>
       runtime.createTirSfsClient(credentials),
     // Read when a command runs: --json and --no-input turn prompts off.

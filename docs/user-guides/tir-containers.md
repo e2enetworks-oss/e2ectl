@@ -239,8 +239,8 @@ Logs and metrics need a running container. Metric intervals: `5m`, `1h`, `1d`, `
 e2ectl tir container delete 4821 --reserve-public-ip --force
 ```
 
-Delete is permanent and always asks first; the workspace cannot be recovered and committed time
-is not refunded. `--reserve-public-ip` keeps the public IP as a reserved IP (the container needs
+Delete is permanent and always asks first: type the container name, as the console does; any other
+answer cancels. The workspace cannot be recovered and committed time is not refunded. `--reserve-public-ip` keeps the public IP as a reserved IP (the container needs
 one, and it counts against your reserved-IP limit). Saved images, datasets and file systems are
 kept.
 

@@ -67,6 +67,7 @@ async function service(
     confirm: vi.fn(() => Promise.resolve(true)),
     createTirExternalIntegrationClient: () => client,
     isInteractive: false,
+    prompt: vi.fn(() => Promise.resolve('')),
     promptSecret: vi.fn(() => Promise.resolve('')),
     readText: vi.fn(() => Promise.resolve(`${TOKEN}\n`)),
     store,
@@ -479,16 +480,19 @@ describe('TirExternalIntegrationService.update', () => {
 });
 
 describe('TirExternalIntegrationService.delete', () => {
-  it('asks with the name and type, then deletes', async () => {
+  it('asks with the name and type, then deletes once the name is typed', async () => {
     const client = fakeClient();
-    const confirm = vi.fn(() => Promise.resolve(true));
+    const prompt = vi.fn(() => Promise.resolve('hf-gated'));
     const result = await (
-      await service(client, { confirm, isInteractive: true })
+      await service(client, { isInteractive: true, prompt })
     ).delete('812', {});
-    expect(confirm).toHaveBeenCalledWith(
+    expect(prompt).toHaveBeenCalledWith(
       expect.stringContaining(
         'Delete Hugging Face external integration hf-gated?'
       )
+    );
+    expect(prompt).toHaveBeenCalledWith(
+      expect.stringContaining('Type the integration name to confirm (hf-gated)')
     );
     expect(client.deleteIntegration).toHaveBeenCalledWith(812);
     expect(result).toEqual({
@@ -499,12 +503,12 @@ describe('TirExternalIntegrationService.delete', () => {
     });
   });
 
-  it('stops when the answer is no', async () => {
+  it('stops when a wrong name is typed', async () => {
     const client = fakeClient();
     const result = await (
       await service(client, {
-        confirm: () => Promise.resolve(false),
-        isInteractive: true
+        isInteractive: true,
+        prompt: () => Promise.resolve('hf')
       })
     ).delete('812', {});
     expect(result.cancelled).toBe(true);

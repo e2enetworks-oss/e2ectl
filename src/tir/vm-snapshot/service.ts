@@ -2,7 +2,10 @@ import {
   resolveStoredTirCredentials,
   type ResolvedTirCredentials
 } from '../../config/index.js';
-import { confirmUnlessForced } from '../../core/confirm.js';
+import {
+  confirmByTypingUnlessForced,
+  confirmUnlessForced
+} from '../../core/confirm.js';
 import { AppError, EXIT_CODES } from '../../core/errors.js';
 import {
   normalizeListFilter,
@@ -221,7 +224,15 @@ export class TirVmSnapshotService {
       waited: false,
       ...(warnings.length === 0 ? {} : { warnings })
     };
-    if (!(await confirmUnlessForced(this.runtime, options.force, question))) {
+    if (
+      !(await confirmByTypingUnlessForced(
+        this.runtime,
+        options.force,
+        question,
+        'snapshot name',
+        snapshot.name
+      ))
+    ) {
       return { ...result, cancelled: true, message: null };
     }
 

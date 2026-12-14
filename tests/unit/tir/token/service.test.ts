@@ -24,7 +24,7 @@ function client(overrides: Partial<TirTokenClient> = {}): TirTokenClient {
 
 async function createService(
   fake: TirTokenClient,
-  options: { confirm?: boolean } = {}
+  options: { typed?: string } = {}
 ): Promise<TirTokenService> {
   const store = new ConfigStore({
     configPath: createTestConfigPath('tir-token-service-test')
@@ -35,9 +35,10 @@ async function createService(
     tir: { account_id: '1', location: 'Delhi', project_id: '2' }
   });
   return new TirTokenService({
-    confirm: () => Promise.resolve(options.confirm ?? true),
+    confirm: () => Promise.resolve(true),
     createTirTokenClient: () => fake,
     isInteractive: true,
+    prompt: () => Promise.resolve(options.typed ?? ''),
     store
   });
 }
@@ -59,13 +60,22 @@ describe('TirTokenService', () => {
     });
   });
 
-  it('returns a token to delete as cancelled when declined', async () => {
+  it('returns a token to delete as cancelled when a wrong name is typed', async () => {
     const deleteToken = vi.fn(() => Promise.resolve());
     const service = await createService(client({ deleteToken }), {
-      confirm: false
+      typed: 'mai'
     });
     expect(await service.delete('1', {})).toMatchObject({ cancelled: true });
     expect(deleteToken).not.toHaveBeenCalled();
+  });
+
+  it('revokes once the token name is typed', async () => {
+    const deleteToken = vi.fn(() => Promise.resolve());
+    const service = await createService(client({ deleteToken }), {
+      typed: 'main'
+    });
+    expect(await service.delete('1', {})).toMatchObject({ cancelled: false });
+    expect(deleteToken).toHaveBeenCalledWith(1);
   });
 
   it('warns when revoking the token in use', async () => {

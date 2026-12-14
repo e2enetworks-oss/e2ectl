@@ -63,7 +63,8 @@ async function createStore(location = 'Delhi'): Promise<ConfigStore> {
 async function run(
   args: string[],
   mocks = pfsMocks(),
-  confirmAnswer?: boolean
+  confirmAnswer?: boolean,
+  typed = ''
 ): Promise<string> {
   const stdout = new MemoryWriter();
   await createProgram(
@@ -71,6 +72,7 @@ async function run(
       confirm: () => Promise.resolve(confirmAnswer ?? false),
       createTirPfsClient: () => mocks,
       isInteractive: confirmAnswer !== undefined,
+      prompt: () => Promise.resolve(typed),
       stdout,
       store: await createStore()
     })
@@ -86,6 +88,7 @@ async function createService(mocks: ReturnType<typeof pfsMocks>) {
     isInteractive: false,
     pollIntervalMs: 1,
     progress: (line) => progress.push(line),
+    prompt: () => Promise.resolve(''),
     store: await createStore()
   });
   return { progress, service };
@@ -401,13 +404,20 @@ describe('tir pfs', () => {
     ).rejects.toMatchObject({ code: 'TIR_PFS_NAME_TAKEN' });
   });
 
-  it('asks before deleting', async () => {
+  it('cancels a delete when a wrong name is typed', async () => {
     const mocks = pfsMocks();
 
-    expect(await run(['tir', 'pfs', 'delete', '14'], mocks, false)).toBe(
-      'Deletion cancelled.\n'
-    );
+    expect(
+      await run(['tir', 'pfs', 'delete', '14'], mocks, false, 'scratc')
+    ).toBe('Deletion cancelled.\n');
     expect(mocks.deletePfs).not.toHaveBeenCalled();
+  });
+
+  it('deletes once the PFS name is typed', async () => {
+    const mocks = pfsMocks();
+
+    await run(['tir', 'pfs', 'delete', '14'], mocks, false, 'scratch');
+    expect(mocks.deletePfs).toHaveBeenCalledWith(14);
   });
 });
 

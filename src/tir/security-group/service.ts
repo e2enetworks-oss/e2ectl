@@ -1,6 +1,6 @@
 import { isIPv4 } from 'node:net';
 
-import { confirmUnlessForced } from '../../core/confirm.js';
+import { confirmByTypingUnlessForced } from '../../core/confirm.js';
 import { AppError, CliError, EXIT_CODES } from '../../core/errors.js';
 import {
   normalizePositiveId,
@@ -54,6 +54,7 @@ const RULES_SAVED_WARNING =
 
 export interface TirSecurityGroupServiceDependencies {
   confirm(message: string): Promise<boolean>;
+  prompt(message: string): Promise<string>;
   createTirSecurityGroupClient(
     credentials: ResolvedTirCredentials
   ): TirSecurityGroupClient;
@@ -192,10 +193,12 @@ export class TirSecurityGroupService {
       group.attached.length === 0
         ? ''
         : ` It is attached to ${group.attached.map(describeAttachment).join(', ')}.`;
-    const confirmed = await confirmUnlessForced(
+    const confirmed = await confirmByTypingUnlessForced(
       this.dependencies,
       options.force,
-      `Delete security group ${id} (${group.name})?${attached}`
+      `Delete security group ${id} (${group.name})?${attached}`,
+      'security group name',
+      group.name
     );
     if (!confirmed) {
       return deleteResult(id, true);

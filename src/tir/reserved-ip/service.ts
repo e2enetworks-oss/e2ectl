@@ -1,4 +1,7 @@
-import { confirmUnlessForced } from '../../core/confirm.js';
+import {
+  confirmByTypingUnlessForced,
+  confirmUnlessForced
+} from '../../core/confirm.js';
 import { AppError, CliError, EXIT_CODES } from '../../core/errors.js';
 import { normalizePositiveId } from '../../core/normalize.js';
 import {
@@ -41,6 +44,7 @@ const CHARGE_QUESTION =
 
 export interface TirReservedIpServiceDependencies {
   confirm(message: string): Promise<boolean>;
+  prompt(message: string): Promise<string>;
   createTirNotebookClient(
     credentials: ResolvedTirCredentials
   ): TirNotebookClient;
@@ -110,10 +114,12 @@ export class TirReservedIpService {
       throw inUseError(ip);
     }
 
-    const confirmed = await confirmUnlessForced(
+    const confirmed = await confirmByTypingUnlessForced(
       this.dependencies,
       options.force,
-      `Release reserved IP ${id} (${ip.ip_address})? The address goes back to the pool and may not come back.`
+      `Release reserved IP ${id} (${ip.ip_address})? The address goes back to the pool and may not come back.`,
+      'reserved IP address',
+      ip.ip_address
     );
     if (!confirmed) {
       return deleteResult(id, true);

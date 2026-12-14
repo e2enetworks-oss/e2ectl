@@ -3,7 +3,10 @@ import {
   type CredentialResolutionStore,
   type ResolvedTirCredentials
 } from '../../config/index.js';
-import { confirmUnlessForced } from '../../core/confirm.js';
+import {
+  confirmByTypingUnlessForced,
+  confirmUnlessForced
+} from '../../core/confirm.js';
 import { AppError, CliError, EXIT_CODES } from '../../core/errors.js';
 import {
   normalizePositiveId,
@@ -45,6 +48,7 @@ const REPOSITORY_MAX_PAGES = 100;
 
 export interface TirRegistryServiceDependencies {
   confirm(message: string): Promise<boolean>;
+  prompt(message: string): Promise<string>;
   createTirRegistryClient(
     credentials: ResolvedTirCredentials
   ): TirRegistryClient;
@@ -111,10 +115,18 @@ export class TirRegistryService {
   ): Promise<TirRegistryDeleteCommandResult> {
     const id = assertRegistryId(registryId);
     const context = await this.createContext(options);
-    const confirmed = await confirmUnlessForced(
+    // The name is read only when it will be asked for, so --force and a
+    // script without a terminal behave as before.
+    const name =
+      options.force === true || !this.dependencies.isInteractive
+        ? ''
+        : (await readRegistry(context, id)).namespace;
+    const confirmed = await confirmByTypingUnlessForced(
       this.dependencies,
       options.force,
-      `Delete registry ${id} and every image in it? This cannot be undone.`
+      `Delete registry ${id} and every image in it? This cannot be undone.`,
+      'registry name',
+      name
     );
     if (!confirmed) {
       return {

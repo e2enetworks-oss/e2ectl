@@ -20,6 +20,7 @@ interface GlobalOptions {
 export function buildTirStartupScriptCommand(runtime: CliRuntime): Command {
   const service = new TirStartupScriptService({
     confirm: (message) => runtime.confirm(message),
+    prompt: (message) => runtime.prompt(message),
     createTirStartupScriptClient: (credentials) =>
       runtime.createTirStartupScriptClient(credentials),
     // Read when a command runs: --json and --no-input turn prompts off.

@@ -23,6 +23,7 @@ const RULES_FILE_HELP =
 export function buildTirSecurityGroupCommand(runtime: CliRuntime): Command {
   const service = new TirSecurityGroupService({
     confirm: (message) => runtime.confirm(message),
+    prompt: (message) => runtime.prompt(message),
     createTirSecurityGroupClient: (credentials) =>
       runtime.createTirSecurityGroupClient(credentials),
     // Read when a command runs: --json and --no-input turn prompts off.

@@ -80,6 +80,7 @@ async function service(
       }) as never,
     createTirReservedIpClient: () => client,
     isInteractive: true,
+    prompt: () => Promise.resolve(''),
     store
   });
 }
