@@ -36,7 +36,10 @@ describe('tir vm startup-script', () => {
   });
 
   it('detaches after asking', async () => {
-    const harness = await createHarness({ interactive: true });
+    const harness = await createHarness({
+      attachedScripts: [61],
+      interactive: true
+    });
     const output = await harness.run(
       ['startup-script', 'detach', '4102', '--startup-script-id', '61'],
       { json: false }
@@ -53,7 +56,7 @@ describe('tir vm startup-script', () => {
   });
 
   it('detaches with --force under --json', async () => {
-    const harness = await createHarness();
+    const harness = await createHarness({ attachedScripts: [61] });
     const result = await harness.run([
       'startup-script',
       'detach',
@@ -72,7 +75,7 @@ describe('tir vm startup-script', () => {
   });
 
   it('needs --force to detach without a prompt', async () => {
-    const harness = await createHarness();
+    const harness = await createHarness({ attachedScripts: [61] });
     await expect(
       harness.run([
         'startup-script',
@@ -86,7 +89,10 @@ describe('tir vm startup-script', () => {
   });
 
   it('cancels a detach', async () => {
-    const harness = await createHarness({ interactive: true });
+    const harness = await createHarness({
+      attachedScripts: [61],
+      interactive: true
+    });
     harness.confirm.mockResolvedValue(false);
     const output = await harness.run(
       ['startup-script', 'detach', '4102', '--startup-script-id', '61'],
@@ -175,7 +181,28 @@ describe('tir vm startup-script', () => {
       ])
     );
     expect(error).toMatchObject({ code: 'USAGE' });
-    expect((error as { message: string }).message).toContain('not attached');
+    expect((error as { message: string }).message).toContain('still attached');
+  });
+
+  it('refuses to detach a script that is not attached, before any write', async () => {
+    const harness = await createHarness({ attachedScripts: [61] });
+    const error = await failureOf(
+      harness.run([
+        'startup-script',
+        'detach',
+        '4102',
+        '--startup-script-id',
+        '61',
+        '--startup-script-id',
+        '999',
+        '--force'
+      ])
+    );
+    expect(error).toMatchObject({ code: 'USAGE' });
+    expect((error as { message: string }).message).toContain(
+      'Startup scripts 999 are not attached'
+    );
+    expect(harness.notebooks.detachStartupScripts).not.toHaveBeenCalled();
   });
 
   it('reports a refused change with no ids done', async () => {
@@ -184,6 +211,7 @@ describe('tir vm startup-script', () => {
       httpStatus: 412
     });
     const harness = await createHarness({
+      attachedScripts: [61],
       notebooks: {
         attachStartupScripts: vi.fn(() => Promise.reject(refusal)),
         detachStartupScripts: vi.fn(() => Promise.reject(refusal))

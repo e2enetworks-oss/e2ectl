@@ -785,6 +785,15 @@ export async function startupScriptDetach(
     '--startup-script-id'
   );
   const { id } = context.ref;
+  // Only attached scripts can be detached, as in the console's list.
+  const attached = await readStartupScriptIds(context.client, id);
+  const missing = ids.filter((scriptId) => !attached.includes(scriptId));
+  if (missing.length > 0) {
+    throw usageError(
+      `Startup scripts ${missing.join(', ')} are not attached to container ${id}.`,
+      `Check the attached scripts with \`${formatTirCommand(`container get ${id}`)}\`.`
+    );
+  }
   if (
     !(await context.confirm(
       options.force,
@@ -809,7 +818,7 @@ export async function startupScriptDetach(
   const done = ids.filter((scriptId) => !landed.includes(scriptId));
   if (done.length === 0) {
     throw usageError(
-      `Startup scripts ${ids.join(', ')} are not attached to container ${id}.`,
+      `Startup scripts ${ids.join(', ')} are still attached to container ${id}.`,
       `Check the attached scripts with \`${formatTirCommand(`container get ${id}`)}\`.`
     );
   }

@@ -548,6 +548,14 @@ describe('startup scripts', () => {
     ).resolves.toMatchObject({ cancelled: true });
     expect(confirm).toHaveBeenCalled();
   });
+
+  it('refuses a script that is not attached, before any write', async () => {
+    const { context } = build({});
+    await expect(
+      startupScriptDetach(context, { startupScriptId: ['9', '999'] })
+    ).rejects.toThrow('Startup scripts 999 are not attached');
+    expect(context.client.detachStartupScripts).not.toHaveBeenCalled();
+  });
 });
 
 describe('alerts', () => {

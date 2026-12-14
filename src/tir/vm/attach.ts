@@ -711,6 +711,15 @@ export async function startupScriptDetach(
     startup_script_ids: ids,
     vm_id: id
   };
+  // Only attached scripts can be detached, as in the console's list.
+  const attached = await readStartupScriptIds(task.client, id);
+  const missing = ids.filter((scriptId) => !attached.includes(scriptId));
+  if (missing.length > 0) {
+    throw usageError(
+      `Startup scripts ${missing.join(', ')} are not attached to VM ${id}.`,
+      `Check the attached scripts with \`${formatTirCommand(`vm get ${id}`)}\`.`
+    );
+  }
   const confirmed = await task.confirm(
     options.force,
     `Detach startup scripts ${ids.join(', ')} from VM ${id}? They no longer run when it starts.`
@@ -728,7 +737,7 @@ export async function startupScriptDetach(
   const done = ids.filter((scriptId) => !landed.includes(scriptId));
   if (done.length === 0) {
     throw usageError(
-      `Startup scripts ${ids.join(', ')} are not attached to VM ${id}.`,
+      `Startup scripts ${ids.join(', ')} are still attached to VM ${id}.`,
       `Check the attached scripts with \`${formatTirCommand(`vm get ${id}`)}\`.`
     );
   }

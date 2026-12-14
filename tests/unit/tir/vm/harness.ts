@@ -208,11 +208,12 @@ export type FakeNotebookClient = {
 };
 
 export function fakeNotebookClient(
-  overrides: Partial<Record<keyof TirNotebookClient, unknown>> = {}
+  overrides: Partial<Record<keyof TirNotebookClient, unknown>> = {},
+  attachedScripts: number[] = []
 ): FakeNotebookClient {
   // The real API answers 200 for an unknown startup-script id and skips it, so
   // the fake tracks what actually attached and shows it on the next read.
-  const startupScriptIds: number[] = [];
+  const startupScriptIds: number[] = [...attachedScripts];
   const defaults: Record<keyof TirNotebookClient, unknown> = {
     createNotebook: vi.fn(() => Promise.resolve({ ...VM, status: 'waiting' })),
     createSavedImage: vi.fn(() => Promise.resolve({})),
@@ -317,6 +318,8 @@ export interface Harness {
 }
 
 export interface HarnessOptions {
+  // Startup scripts already attached to the VM.
+  attachedScripts?: number[];
   interactive?: boolean;
   location?: string;
   notebooks?: Partial<Record<keyof TirNotebookClient, unknown>>;
@@ -354,7 +357,7 @@ export async function createHarness(
         )
       )
     },
-    notebooks: fakeNotebookClient(options.notebooks),
+    notebooks: fakeNotebookClient(options.notebooks, options.attachedScripts),
     plans: { listPlans: vi.fn(() => Promise.resolve(PLANS)) },
     // The project's slice 77 of private cluster 31.
     privateClusters: {
