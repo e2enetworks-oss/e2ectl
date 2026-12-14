@@ -1014,12 +1014,13 @@ export class TirTrainingClusterService {
       options.defaultTime,
       options.default,
       options.enable,
-      options.disable
+      options.disable,
+      options.extraConfig
     ];
     if (flags.every((flag) => flag === undefined)) {
       throw usageError(
         'Pass at least one change.',
-        'Use --node, --state, --max-time, --default-time, --default, --no-default, --enable or --disable.'
+        'Use --node, --state, --max-time, --default-time, --extra-config, --default, --no-default, --enable or --disable.'
       );
     }
     const context = await this.context(options, id);
@@ -2223,6 +2224,9 @@ function applyPartitionFlags(
     ...(options.defaultTime === undefined
       ? {}
       : { default_time: options.defaultTime.trim() }),
+    ...(options.extraConfig === undefined
+      ? {}
+      : { extra_config: options.extraConfig }),
     ...(options.enable === true ? { enabled: true } : {}),
     ...(options.disable === true ? { enabled: false } : {})
   };

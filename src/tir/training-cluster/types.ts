@@ -379,6 +379,7 @@ export interface TirTrainingClusterPartitionOptions extends TirTrainingClusterFo
   defaultTime?: string;
   disable?: boolean;
   enable?: boolean;
+  extraConfig?: string;
   maxTime?: string;
   name: string;
   node?: string[];

@@ -540,6 +540,52 @@ describe('tir training-cluster partition', () => {
     });
   });
 
+  it('add and update can set the per-partition extra_config', async () => {
+    const adding = mocksFor();
+    await runCli(
+      [
+        ...TC,
+        'partition',
+        'add',
+        '501',
+        '--name',
+        'gpu',
+        '--node',
+        'ALL',
+        '--extra-config',
+        'DefCpuPerGPU=1\nAllowGroups=admin'
+      ],
+      adding
+    );
+    const added = (sentConfig(adding).partitions as { name: string }[]).find(
+      (partition) => partition.name === 'gpu'
+    );
+    expect(added).toMatchObject({
+      extra_config: 'DefCpuPerGPU=1\nAllowGroups=admin'
+    });
+
+    const updating = mocksFor();
+    await runCli(
+      [
+        ...TC,
+        'partition',
+        'update',
+        '501',
+        '--name',
+        'debug',
+        '--extra-config',
+        'AllowGroups=ops'
+      ],
+      updating
+    );
+    expect(sentConfig(updating)).toMatchObject({
+      partitions: [
+        { extra_config: 'AllowGroups=ops', name: 'debug' },
+        ...SLURM_CONFIG.partitions.slice(1)
+      ]
+    });
+  });
+
   it.each([
     [['--name', 'all', '--node', 'ALL'], 'reserved by the platform'],
     [['--name', 'Debug', '--node', 'ALL'], 'already exists'],

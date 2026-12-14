@@ -597,6 +597,10 @@ function addSlurmCommands(
         `Longest job, like 24:00:00 or UNLIMITED${verb === 'add' ? ' (the default)' : ''}.`
       )
       .option('--default-time <time>', 'Time limit of a job that sets none.')
+      .option(
+        '--extra-config <text>',
+        'Extra Slurm partition options, one Key=Value per line (DefCpuPerGPU, AllowGroups, ...).'
+      )
       .option('--default', 'Make it the default partition.')
       .option('--disable', 'Keep it saved but out of slurm.conf.');
     if (verb === 'update') {
