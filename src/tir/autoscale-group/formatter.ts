@@ -54,7 +54,7 @@ const RENDERERS: Renderers = {
   'node-list': (result) =>
     result.terminated
       ? renderTerminatedNodes(result.items as TirAutoscaleGroupTerminatedNode[])
-      : renderNodes(result.items as TirAutoscaleGroupNode[]),
+      : renderNodes(result.items as TirAutoscaleGroupNode[], false),
   'node-metric-list': (result) => renderNodeMetrics(result.item),
   'plan-list': (result) => renderPlans(result.items),
   relaunch: renderState,
@@ -225,7 +225,7 @@ function renderGroup(item: TirAutoscaleGroupItem): string {
   const vms =
     item.nodes === undefined || item.nodes.length === 0
       ? ''
-      : `\nVMs\n${renderNodes(item.nodes)}`;
+      : `\nVMs\n${renderNodes(item.nodes, item.vpc_id != null)}`;
   return `${[...sourceLines(item), ...settingLines(item)].join('\n')}\n${vms}`;
 }
 
@@ -322,7 +322,7 @@ function yesNo(value: boolean): string {
   return value ? 'yes' : 'no';
 }
 
-function renderNodes(items: TirAutoscaleGroupNode[]): string {
+function renderNodes(items: TirAutoscaleGroupNode[], onVpc: boolean): string {
   return renderTable(
     [
       'Name',
@@ -338,7 +338,7 @@ function renderNodes(items: TirAutoscaleGroupNode[]): string {
       node.name,
       node.status ?? '',
       node.ordinal === null ? '' : String(node.ordinal),
-      privateIpOf(node),
+      privateIpOf(node, onVpc),
       node.public_ip ?? '',
       node.metrics?.cpu_percent === null || node.metrics === null
         ? ''
@@ -352,11 +352,11 @@ function renderNodes(items: TirAutoscaleGroupNode[]): string {
   );
 }
 
-// The pod's own private address, the same field `--json` and `node list` show.
-// A row whose pod IP has not been stored yet falls back to its VPC IP. An
-// unassigned "" counts as absent. The public IP is its own column.
-function privateIpOf(node: TirAutoscaleGroupNode): string {
-  const value = node.private_ip || node.vpc_ip;
+// The private address to show, as the console does: on a VPC it is the VPC IP;
+// on the default network it is the VPC IP when the row has one, else the pod's
+// private IP. An unassigned "" counts as absent. The public IP is its own column.
+function privateIpOf(node: TirAutoscaleGroupNode, onVpc: boolean): string {
+  const value = onVpc ? node.vpc_ip : node.vpc_ip || node.private_ip;
   return value || '';
 }
 

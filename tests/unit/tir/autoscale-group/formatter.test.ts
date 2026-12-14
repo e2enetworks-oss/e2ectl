@@ -84,8 +84,7 @@ describe('tir autoscale-group human output', () => {
     expect(text).toContain('10.0.213.132');
     expect(text).toContain('205.147.102.76');
 
-    // On a VPC the private column is the node's private IP, the same field
-    // `--json` and `node list` report, not the VPC IP.
+    // On a VPC the private column is the VPC IP.
     const onVpc = toAutoscaleGroupItem(
       group({
         replicas: [
@@ -95,8 +94,8 @@ describe('tir autoscale-group human output', () => {
       })
     );
     const vpcText = human({ action: 'get', item: onVpc });
-    expect(vpcText).toContain('172.16.0.9');
-    expect(vpcText).not.toContain('172.20.0.8');
+    expect(vpcText).toContain('172.20.0.8');
+    expect(vpcText).not.toContain('172.16.0.9');
   });
 
   it('prints the creating, failed, held and scheduled states', () => {
