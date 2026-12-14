@@ -100,7 +100,7 @@ describe('resolveDownloadPath', () => {
     await expect(resolveDownloadPath('a.txt', dir, true)).rejects.toMatchObject(
       {
         code: 'TIR_FILE_EXISTS',
-        suggestion: 'Pass --output with a file path.'
+        suggestion: 'Pass --destination with a file path.'
       }
     );
   });

@@ -198,7 +198,7 @@ describe('tir dataset against a fake TIR API', () => {
       '31',
       '--object-name',
       'data/train.csv',
-      '--output',
+      '--destination',
       output
     ]);
     expect(download.exitCode).toBe(0);
@@ -213,7 +213,7 @@ describe('tir dataset against a fake TIR API', () => {
       '31',
       '--object-name',
       'data/train.csv',
-      '--output',
+      '--destination',
       output
     ]);
     expect(again.exitCode).toBe(2);

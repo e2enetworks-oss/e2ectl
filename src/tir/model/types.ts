@@ -101,7 +101,7 @@ export interface TirModelObjectUploadOptions extends TirContextOptions {
 export interface TirModelObjectDownloadOptions extends TirContextOptions {
   force?: boolean;
   objectName: string;
-  output?: string;
+  destination?: string;
 }
 
 export interface TirModelObjectDeleteOptions extends TirContextOptions {

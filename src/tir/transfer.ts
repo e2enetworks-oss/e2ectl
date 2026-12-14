@@ -113,11 +113,11 @@ function objectNotDeleted(objectName: string, listHint: string): CliError {
   );
 }
 
-// Where a download lands: --output (a file, or a folder to put it in), or
+// Where a download lands: --destination (a file, or a folder to put it in), or
 // the object's own name here. An existing file is kept unless force.
 export async function resolveDownloadPath(
   objectName: string,
-  output: string | undefined,
+  destination: string | undefined,
   force: boolean
 ): Promise<string> {
   const name = posix.basename(objectName);
@@ -129,7 +129,7 @@ export async function resolveDownloadPath(
     });
   }
 
-  let target = resolve(output ?? name);
+  let target = resolve(destination ?? name);
   if ((await kindOf(target)) === 'directory') {
     target = join(target, name);
   }
@@ -141,8 +141,8 @@ export async function resolveDownloadPath(
       exitCode: EXIT_CODES.usage,
       suggestion:
         kind === 'directory'
-          ? 'Pass --output with a file path.'
-          : 'Pass --force to replace it, or --output with another path.'
+          ? 'Pass --destination with a file path.'
+          : 'Pass --force to replace it, or --destination with another path.'
     });
   }
 

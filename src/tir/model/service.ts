@@ -296,7 +296,7 @@ export class TirModelService {
     );
     const target = await resolveDownloadPath(
       objectName,
-      options.output,
+      options.destination,
       options.force ?? false
     );
     const client = await this.createClient(options);

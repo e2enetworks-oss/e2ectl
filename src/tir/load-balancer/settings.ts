@@ -405,8 +405,8 @@ export function buildMatch(
     options.header,
     options.headerRegex,
     options.headerPresent,
-    options.query,
-    options.queryRegex
+    options.queryParam,
+    options.queryParamRegex
   ].some((value) => value !== undefined);
   if (options.clearConditions === true) {
     if (conditionFlags) {
@@ -450,10 +450,17 @@ export function buildMatch(
       }))
     ];
   }
-  if (options.query !== undefined || options.queryRegex !== undefined) {
+  if (
+    options.queryParam !== undefined ||
+    options.queryParamRegex !== undefined
+  ) {
     match.query_params = [
-      ...conditions(options.query, '--query', 'Exact'),
-      ...conditions(options.queryRegex, '--query-regex', 'RegularExpression')
+      ...conditions(options.queryParam, '--query-param', 'Exact'),
+      ...conditions(
+        options.queryParamRegex,
+        '--query-param-regex',
+        'RegularExpression'
+      )
     ];
   }
   return match;

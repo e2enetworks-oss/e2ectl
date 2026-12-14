@@ -172,7 +172,7 @@ describe('tir model object upload and download', () => {
           '77',
           '--object-name',
           'weights/config.json',
-          '--output',
+          '--destination',
           output
         ],
         mocks,

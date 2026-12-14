@@ -355,7 +355,7 @@ describe('tir dataset object upload', () => {
 });
 
 describe('tir dataset object download', () => {
-  it('saves the file under its own name in an --output folder', async () => {
+  it('saves the file under its own name in a --destination folder', async () => {
     const server = await storage({
       'GET /imagenet-sub/logs/run.log': () => ({ body: 'hello', status: 200 })
     });
@@ -376,7 +376,7 @@ describe('tir dataset object download', () => {
           '31',
           '--object-name',
           'logs/run.log',
-          '--output',
+          '--destination',
           dir
         ],
         mocks
@@ -420,7 +420,7 @@ describe('tir dataset object download', () => {
       '31',
       '--object-name',
       'train.csv',
-      '--output',
+      '--destination',
       target
     ];
     try {
@@ -456,7 +456,7 @@ describe('tir dataset object download', () => {
             '31',
             '--object-name',
             'gone.csv',
-            '--output',
+            '--destination',
             join(dir, 'gone.csv')
           ],
           client({

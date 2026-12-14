@@ -110,7 +110,7 @@ export interface TirDatasetObjectUploadOptions extends TirContextOptions {
 export interface TirDatasetObjectDownloadOptions extends TirContextOptions {
   force?: boolean;
   objectName: string;
-  output?: string;
+  destination?: string;
 }
 
 export interface TirDatasetObjectDeleteOptions extends TirContextOptions {

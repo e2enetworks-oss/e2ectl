@@ -66,7 +66,7 @@ mc cp -r ./data dataset-<dataset-id>/<bucket>
 ```bash
 e2ectl tir dataset object list <dataset-id>
 e2ectl tir dataset object list <dataset-id> --prefix data/
-e2ectl tir dataset object download <dataset-id> --object-name data/train.csv --output ./train.csv
+e2ectl tir dataset object download <dataset-id> --object-name data/train.csv --destination ./train.csv
 e2ectl tir dataset object delete <dataset-id> --object-name data/train.csv
 e2ectl tir dataset empty <dataset-id>
 ```
@@ -76,7 +76,7 @@ e2ectl tir dataset empty <dataset-id>
 `--object-name`.
 
 `object download` saves the file's latest version under its own name in the current folder, or at
-`--output` (a file, or a folder to save it in). It never replaces a local file unless you pass
+`--destination` (a file, or a folder to save it in). It never replaces a local file unless you pass
 `--force`, and it writes to a temporary file first, so a failed download leaves nothing behind.
 
 `object delete` deletes one file; a folder name does not take the files in it. It checks that the
@@ -215,7 +215,7 @@ return `{"action": "delete", "<noun>_id": ..., "cancelled": ..., "waited": false
 | `TIR_DATASET_NOT_EOS`                                    | A disk dataset has no objects. Copy files from a container that mounts it.                                                                                                     |
 | `TIR_DATASET_NOT_READY`                                  | Empty the dataset when its status is `ok`.                                                                                                                                     |
 | `TIR_FILE_TOO_LARGE`                                     | Upload files over 5 GB with `mc` or another S3 tool, using `dataset credential get`.                                                                                           |
-| `TIR_FILE_EXISTS`                                        | The local file exists. Pass `--force` to replace it, or another `--output`.                                                                                                    |
+| `TIR_FILE_EXISTS`                                        | The local file exists. Pass `--force` to replace it, or another `--destination`.                                                                                               |
 | `TIR_TRANSFER_FAILED`                                    | Object Storage refused the transfer. Run the command again; it gets a fresh link.                                                                                              |
 | `TIR_OBJECT_NOT_DELETED`                                 | The object is still listed after the delete. Check with `object list`; if it stays, contact support.                                                                           |
 | `TIR_WAIT_TIMEOUT`                                       | The storage still exists and is billed. Check it with `get`.                                                                                                                   |

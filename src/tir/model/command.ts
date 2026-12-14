@@ -221,7 +221,7 @@ export function buildTirModelCommand(runtime: CliRuntime): Command {
         'Full name of the file in the bucket, like weights/config.json.'
       )
       .option(
-        '--output <path>',
+        '--destination <path>',
         'Where to save it: a file, or a folder to save it in. Default: its own name, here.'
       )
       .option('--force', 'Replace the local file if it exists.')

@@ -513,8 +513,8 @@ export interface TirLoadBalancerRuleOptions extends TirContextOptions {
   path?: string;
   pathType?: string;
   priority?: string;
-  query?: string[];
-  queryRegex?: string[];
+  queryParam?: string[];
+  queryParamRegex?: string[];
 }
 
 export interface TirLoadBalancerDomainGetOptions extends TirContextOptions {

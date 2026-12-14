@@ -194,12 +194,12 @@ function addRuleOptions(command: Command, create: boolean): Command {
       collect
     )
     .option(
-      '--query <name=value>',
+      '--query-param <name=value>',
       'Match a query parameter with this exact value. Repeat for more.',
       collect
     )
     .option(
-      '--query-regex <name=value>',
+      '--query-param-regex <name=value>',
       'Match a query parameter against this regular expression. Repeat for more.',
       collect
     );

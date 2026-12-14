@@ -298,13 +298,13 @@ function buildObjectCommand(
         'Full name of the file in the bucket, like logs/run.log.'
       )
       .option(
-        '--output <path>',
+        '--destination <path>',
         'Where to save it: a file, or a folder to save it in. Default: its own name, here.'
       )
       .option('--force', 'Replace the local file if it exists.')
       .addHelpText(
         'after',
-        `\nExample:\n  ${formatTirCommand('dataset object download 31 --object-name logs/run.log --output ./run.log')}\n`
+        `\nExample:\n  ${formatTirCommand('dataset object download 31 --object-name logs/run.log --destination ./run.log')}\n`
       )
   ).action(
     async (

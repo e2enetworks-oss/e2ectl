@@ -115,8 +115,8 @@ e2ectl tir load-balancer rule create 9001 --name api-v2 --path /api/v2 --path-ty
 
 - A rule with no conditions matches every request.
 - `--path` with `--path-type prefix|exact|regex`, `--method` (any of the listed methods),
-  `--header name=value`, `--header-regex name=value`, `--header-present name`, `--query name=value`
-  and `--query-regex name=value` are conditions. Conditions of different kinds must all match.
+  `--header name=value`, `--header-regex name=value`, `--header-present name`, `--query-param name=value`
+  and `--query-param-regex name=value` are conditions. Conditions of different kinds must all match.
 - `--forward <group-id>[:weight]` repeats. Weights are relative (90 and 10 send about 90% and 10%);
   give every `--forward` a weight or none for an even split.
 - All groups in one rule use the same protocol.
