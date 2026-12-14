@@ -62,6 +62,42 @@ function sentConfig(mocks: ClientMocks): Record<string, unknown> {
   return body!.slurm_config as Record<string, unknown>;
 }
 
+describe('tir training-cluster create with a Slurm file', () => {
+  it('refuses a default_partition before the charge or the call', async () => {
+    const mocks = mocksFor();
+    const file = await configFile({ default_partition: 'gpu' });
+    await expect(
+      runCli(
+        [
+          '--json',
+          ...TC,
+          'create',
+          '--name',
+          'llm-train-b',
+          '--plan-id',
+          '9001',
+          '--nodes',
+          '2',
+          '--image-version-id',
+          '12',
+          '--ssh-key-id',
+          '301',
+          '--sfs-id',
+          '77:/shared',
+          '--slurm-config-file',
+          file,
+          '--force'
+        ],
+        mocks
+      )
+    ).rejects.toMatchObject({
+      code: 'USAGE',
+      message: expect.stringContaining('default_partition')
+    });
+    expect(mocks.createCluster).not.toHaveBeenCalled();
+  });
+});
+
 describe('tir training-cluster slurm-config', () => {
   it('get prints the saved configuration with every field', async () => {
     const mocks = mocksFor({
@@ -291,7 +327,7 @@ describe('tir training-cluster slurm-config', () => {
       runCli([...create, withPartitions], fresh)
     ).rejects.toMatchObject({
       code: 'USAGE',
-      message: expect.stringContaining('only once the cluster is running')
+      message: expect.stringContaining('cannot have partitions')
     });
     expect(fresh.listPlans).not.toHaveBeenCalled();
   });

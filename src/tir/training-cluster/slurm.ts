@@ -185,13 +185,17 @@ function parsePartition(
   return partition;
 }
 
-// Partitions select nodes, so a new cluster cannot have any yet.
+// Partitions select nodes, so a new cluster cannot have any yet; without
+// partitions the create serializer rejects any default_partition too.
 export function assertCreatable(
   config: Partial<TirTrainingClusterSlurmConfig>
 ): void {
-  if ((config.partitions ?? []).length > 0) {
+  const defaultPartition = config.default_partition;
+  const hasDefault =
+    typeof defaultPartition === 'string' && defaultPartition.trim() !== '';
+  if ((config.partitions ?? []).length > 0 || hasDefault) {
     throw usageError(
-      '--slurm-config-file: partitions can be added only once the cluster is running.',
+      '--slurm-config-file: a new cluster cannot have partitions or a default_partition yet.',
       'Drop "partitions" and "default_partition" from the file, then add them with `e2ectl tir training-cluster partition add` after create.'
     );
   }
