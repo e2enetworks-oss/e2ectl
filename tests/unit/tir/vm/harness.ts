@@ -210,6 +210,9 @@ export type FakeNotebookClient = {
 export function fakeNotebookClient(
   overrides: Partial<Record<keyof TirNotebookClient, unknown>> = {}
 ): FakeNotebookClient {
+  // The real API answers 200 for an unknown startup-script id and skips it, so
+  // the fake tracks what actually attached and shows it on the next read.
+  const startupScriptIds: number[] = [];
   const defaults: Record<keyof TirNotebookClient, unknown> = {
     createNotebook: vi.fn(() => Promise.resolve({ ...VM, status: 'waiting' })),
     createSavedImage: vi.fn(() => Promise.resolve({})),
@@ -219,7 +222,12 @@ export function fakeNotebookClient(
     getEvents: vi.fn(() => Promise.resolve([])),
     getLogs: vi.fn(() => Promise.resolve([])),
     getMetrics: vi.fn(() => Promise.resolve({})),
-    getNotebook: vi.fn(() => Promise.resolve(VM)),
+    getNotebook: vi.fn(() =>
+      Promise.resolve({
+        ...VM,
+        init_scripts: startupScriptIds.map((id) => ({ id, name: String(id) }))
+      })
+    ),
     listNotebooks: vi.fn(() => Promise.resolve([VM])),
     listSavedImages: vi.fn(() => Promise.resolve([])),
     resizeDisk: vi.fn(() => Promise.resolve()),
@@ -230,12 +238,27 @@ export function fakeNotebookClient(
     attachAlert: vi.fn(() => Promise.resolve()),
     attachDatasets: vi.fn(() => Promise.resolve()),
     attachSecurityGroups: vi.fn(() => Promise.resolve()),
-    attachStartupScripts: vi.fn(() => Promise.resolve()),
+    attachStartupScripts: vi.fn((_id: number, ids: number[]) => {
+      for (const id of ids) {
+        if (!startupScriptIds.includes(id)) {
+          startupScriptIds.push(id);
+        }
+      }
+      return Promise.resolve();
+    }),
     attachVpcIp: vi.fn(() => Promise.resolve()),
     detachAlert: vi.fn(() => Promise.resolve()),
     detachDatasets: vi.fn(() => Promise.resolve()),
     detachSecurityGroup: vi.fn(() => Promise.resolve()),
-    detachStartupScripts: vi.fn(() => Promise.resolve()),
+    detachStartupScripts: vi.fn((_id: number, ids: number[]) => {
+      for (const id of ids) {
+        const index = startupScriptIds.indexOf(id);
+        if (index !== -1) {
+          startupScriptIds.splice(index, 1);
+        }
+      }
+      return Promise.resolve();
+    }),
     detachVpcIp: vi.fn(() => Promise.resolve()),
     listAttachedAlerts: vi.fn(() =>
       Promise.resolve([{ alert: { id: 14 }, id: 501 }])

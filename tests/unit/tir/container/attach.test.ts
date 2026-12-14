@@ -1041,6 +1041,29 @@ describe('tir container startup scripts and alerts', () => {
     );
   });
 
+  it('fails when an attach id is not a script of this project', async () => {
+    // The API answers 200 and silently drops the id.
+    const harness = await createHarness({
+      notebooks: {
+        attachStartupScripts: vi.fn(() => Promise.resolve()),
+        getNotebook: vi.fn(() =>
+          Promise.resolve({ ...NOTEBOOK, init_scripts: [] })
+        )
+      }
+    });
+    const error = await failureOf(
+      harness.run([
+        'startup-script',
+        'attach',
+        '4821',
+        '--startup-script-id',
+        '999999'
+      ])
+    );
+    expect(error).toMatchObject({ code: 'USAGE' });
+    expect(error.message).toContain('not in this project');
+  });
+
   it('needs a running container for an alert', async () => {
     const harness = await createHarness({
       notebooks: {

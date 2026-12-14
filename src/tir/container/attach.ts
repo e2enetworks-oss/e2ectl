@@ -759,11 +759,19 @@ export async function startupScriptAttach(
   } catch (error: unknown) {
     throw withDoneIds(error, []);
   }
+  const landed = await readStartupScriptIds(context.client, context.ref.id);
+  const done = ids.filter((scriptId) => landed.includes(scriptId));
+  if (done.length === 0) {
+    throw usageError(
+      `Startup scripts ${ids.join(', ')} are not in this project, so none were attached to container ${context.ref.id}.`,
+      `Check the ids with \`${formatTirCommand('startup-script list')}\`.`
+    );
+  }
   return {
     action: 'startup-script-attach',
-    done_ids: ids,
+    done_ids: done,
     container_id: context.ref.id,
-    startup_script_ids: ids
+    startup_script_ids: done
   };
 }
 
@@ -797,13 +805,29 @@ export async function startupScriptDetach(
   } catch (error: unknown) {
     throw withDoneIds(error, []);
   }
+  const landed = await readStartupScriptIds(context.client, id);
+  const done = ids.filter((scriptId) => !landed.includes(scriptId));
+  if (done.length === 0) {
+    throw usageError(
+      `Startup scripts ${ids.join(', ')} are not attached to container ${id}.`,
+      `Check the attached scripts with \`${formatTirCommand(`container get ${id}`)}\`.`
+    );
+  }
   return {
     action: 'startup-script-detach',
     cancelled: false,
-    done_ids: ids,
+    done_ids: done,
     container_id: id,
-    startup_script_ids: ids
+    startup_script_ids: done
   };
+}
+
+async function readStartupScriptIds(
+  client: TirNotebookClient,
+  id: number
+): Promise<number[]> {
+  const item = await client.getNotebook(id);
+  return (item.init_scripts ?? []).map((script) => script.id);
 }
 
 export async function alertList(

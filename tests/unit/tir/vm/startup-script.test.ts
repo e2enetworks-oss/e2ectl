@@ -1,5 +1,5 @@
 import { AppError } from '../../../../src/core/errors.js';
-import { createHarness, failureOf } from './harness.js';
+import { createHarness, failureOf, VM } from './harness.js';
 
 describe('tir vm startup-script', () => {
   it('attaches every id in one call', async () => {
@@ -108,6 +108,72 @@ describe('tir vm startup-script', () => {
       ])
     ).rejects.toMatchObject({ code: 'INVALID_NUMERIC_ID' });
     expect(harness.notebooks.attachStartupScripts).not.toHaveBeenCalled();
+  });
+
+  it('fails when an attach id is not a script of this project', async () => {
+    // The API answers 200 and silently drops the id.
+    const harness = await createHarness({
+      notebooks: {
+        attachStartupScripts: vi.fn(() => Promise.resolve()),
+        getNotebook: vi.fn(() => Promise.resolve({ ...VM, init_scripts: [] }))
+      }
+    });
+    const error = await failureOf(
+      harness.run([
+        'startup-script',
+        'attach',
+        '4102',
+        '--startup-script-id',
+        '999999'
+      ])
+    );
+    expect(error).toMatchObject({ code: 'USAGE' });
+    expect(error.message).toContain('not in this project');
+  });
+
+  it('reports only the ids that landed', async () => {
+    const harness = await createHarness({
+      notebooks: {
+        // Only 61 is the project's; 999999 is dropped, as the API does.
+        attachStartupScripts: vi.fn(() => Promise.resolve()),
+        getNotebook: vi.fn(() =>
+          Promise.resolve({ ...VM, init_scripts: [{ id: 61, name: 'setup' }] })
+        )
+      }
+    });
+    const result = await harness.run([
+      'startup-script',
+      'attach',
+      '4102',
+      '--startup-script-id',
+      '61',
+      '--startup-script-id',
+      '999999'
+    ]);
+    expect(result).toMatchObject({ done_ids: [61], startup_script_ids: [61] });
+  });
+
+  it('fails a detach when the script is still attached', async () => {
+    const harness = await createHarness({
+      notebooks: {
+        detachStartupScripts: vi.fn(() => Promise.resolve()),
+        getNotebook: vi.fn(() =>
+          Promise.resolve({ ...VM, init_scripts: [{ id: 61, name: 'setup' }] })
+        )
+      }
+    });
+    const error = await failureOf(
+      harness.run([
+        'startup-script',
+        'detach',
+        '4102',
+        '--startup-script-id',
+        '61',
+        '--force'
+      ])
+    );
+    expect(error).toMatchObject({ code: 'USAGE' });
+    expect(error.message).toContain('not attached');
   });
 
   it('reports a refused change with no ids done', async () => {

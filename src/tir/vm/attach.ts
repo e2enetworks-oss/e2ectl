@@ -661,7 +661,8 @@ export async function alertDetach(
   return { ...result, done_ids: done };
 }
 
-// One call for every id; the API skips an id that is not in the project.
+// The API skips an id that is not in the project and still answers 200, so a
+// re-read decides which ids actually landed.
 export async function startupScriptAttach(
   task: TirVmTask,
   options: TirVmStartupScriptOptions
@@ -677,10 +678,18 @@ export async function startupScriptAttach(
   } catch (error: unknown) {
     throw withDoneIds(explainWriteError(error, id), []);
   }
+  const landed = await readStartupScriptIds(task.client, id);
+  const done = ids.filter((scriptId) => landed.includes(scriptId));
+  if (done.length === 0) {
+    throw usageError(
+      `Startup scripts ${ids.join(', ')} are not in this project, so none were attached to VM ${id}.`,
+      `Check the ids with \`${formatTirCommand('startup-script list')}\`.`
+    );
+  }
   return {
     action: 'startup-script-attach',
-    done_ids: ids,
-    startup_script_ids: ids,
+    done_ids: done,
+    startup_script_ids: done,
     vm_id: id
   };
 }
@@ -715,7 +724,23 @@ export async function startupScriptDetach(
   } catch (error: unknown) {
     throw withDoneIds(explainWriteError(error, id), []);
   }
-  return { ...result, done_ids: ids };
+  const landed = await readStartupScriptIds(task.client, id);
+  const done = ids.filter((scriptId) => !landed.includes(scriptId));
+  if (done.length === 0) {
+    throw usageError(
+      `Startup scripts ${ids.join(', ')} are not attached to VM ${id}.`,
+      `Check the attached scripts with \`${formatTirCommand(`vm get ${id}`)}\`.`
+    );
+  }
+  return { ...result, done_ids: done, startup_script_ids: done };
+}
+
+async function readStartupScriptIds(
+  client: TirVmTask['client'],
+  id: number
+): Promise<number[]> {
+  const item = await client.getNotebook(id);
+  return (item.init_scripts ?? []).map((script) => script.id);
 }
 
 function sideResult(
