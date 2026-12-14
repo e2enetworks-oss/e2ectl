@@ -179,9 +179,9 @@ list when the deleted project is the one in your TIR context.
 
 ```bash
 e2ectl tir project member add --email asha@example.com --role project-lead
-e2ectl tir project member add --email ravi@example.com --role member --policy notebook-users
+e2ectl tir project member add --email ravi@example.com --role member --policy <policy-name>
 e2ectl tir project member update <member-id> --role project-manager
-e2ectl tir project member update <member-id> --policy readers --policy notebook-users
+e2ectl tir project member update <member-id> --policy <policy-name>
 e2ectl tir project member remove <member-id>
 ```
 
