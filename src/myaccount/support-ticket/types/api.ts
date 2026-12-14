@@ -108,7 +108,9 @@ export interface SupportTicketReopenRequest {
 }
 
 export interface SupportTicketTimelineQuery {
+  abuse_ticket?: boolean;
   month?: number;
+  soc_ticket?: boolean;
   year?: number;
 }
 

@@ -83,7 +83,8 @@ export interface SupportTicketClient {
   ): Promise<SupportTicketCreateResult>;
   getThread(
     ticketId: number,
-    threadId: string
+    threadId: string,
+    query?: SupportTicketGetQuery
   ): Promise<SupportTicketThreadDetail>;
   getTicket(
     ticketId: number,
@@ -155,11 +156,18 @@ export class SupportTicketApiClient implements SupportTicketClient {
 
   async getThread(
     ticketId: number,
-    threadId: string
+    threadId: string,
+    query: SupportTicketGetQuery = {}
   ): Promise<SupportTicketThreadDetail> {
+    // SOC and Abuse threads are read with the same marker as the ticket.
     const response = await this.transport.get<
       ApiEnvelope<SupportTicketThreadDetail>
-    >(`${TICKET_THREAD_PATH}${ticketId}/${threadId}/`);
+    >(`${TICKET_THREAD_PATH}${ticketId}/${threadId}/`, {
+      query: {
+        abuse_ticket: query.abuse_ticket === true ? 'true' : undefined,
+        soc_ticket: query.soc_ticket === true ? 'true' : undefined
+      }
+    });
 
     return response.data;
   }
@@ -277,7 +285,9 @@ function buildTimelineQuery(
   query: SupportTicketTimelineQuery
 ): Record<string, string | undefined> {
   return {
+    abuse_ticket: query.abuse_ticket === true ? 'true' : undefined,
     month: query.month === undefined ? undefined : String(query.month),
+    soc_ticket: query.soc_ticket === true ? 'true' : undefined,
     year: query.year === undefined ? undefined : String(query.year)
   };
 }

@@ -76,7 +76,7 @@ export function buildSupportTicketCommand(runtime: CliRuntime): Command {
       .option('--per-page <perPage>', 'Page size.')
       .option(
         '--category <category>',
-        'Filter by category. Repeat for multiple values (e.g. --category Cloud --category Billing). One or more of: Cloud, Network, Billing, Sales, SOC, Abuse. SOC and Abuse are sent as boolean filters. Comma-separated values are also accepted for backward compatibility.',
+        'Filter by category. Repeat for multiple values (e.g. --category Cloud --category Billing). One or more of: Cloud, Network, Billing, Sales, SOC, Abuse. Comma-separated values are also accepted for backward compatibility.',
         collectValues,
         []
       )
@@ -145,14 +145,16 @@ export function buildSupportTicketCommand(runtime: CliRuntime): Command {
   );
 
   addContextOptions(
-    command
-      .command('timeline <ticketId>')
-      .description('Show the activity timeline for a support ticket.')
-      .option(
-        '--month <month>',
-        'Restrict the timeline to a calendar month (1-12).'
-      )
-      .option('--year <year>', 'Restrict the timeline to a calendar year.')
+    addTicketTypeOptions(
+      command
+        .command('timeline <ticketId>')
+        .description('Show the activity timeline for a support ticket.')
+        .option(
+          '--month <month>',
+          'Restrict the timeline to a calendar month (1-12).'
+        )
+        .option('--year <year>', 'Restrict the timeline to a calendar year.')
+    )
   ).action(
     async (
       ticketId: string,

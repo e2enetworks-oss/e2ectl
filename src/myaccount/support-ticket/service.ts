@@ -255,9 +255,12 @@ export class SupportTicketService {
         ? undefined
         : assertPositiveInteger(options.year, '--year');
 
+    const { abuseTicket, socTicket } = parseTicketTypeFlags(options);
     const client = await this.createClient(options);
     const events = await client.getTimeline(normalizedTicketId, {
+      ...(abuseTicket ? { abuse_ticket: true } : {}),
       ...(month === undefined ? {} : { month }),
+      ...(socTicket ? { soc_ticket: true } : {}),
       ...(year === undefined ? {} : { year })
     });
 
@@ -297,7 +300,11 @@ export class SupportTicketService {
         // thread body. If that fails (or yields no text) we keep the truncated
         // summary but flag it as incomplete so the gap is never silent.
         try {
-          const detail = await client.getThread(normalizedTicketId, thread.id);
+          const detail = await client.getThread(
+            normalizedTicketId,
+            thread.id,
+            buildGetQuery(undefined, undefined, typeFlags)
+          );
           const fullText = extractThreadText(detail);
           return fullText === undefined
             ? normalizeSupportTicketThread(thread, false)

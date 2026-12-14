@@ -1091,6 +1091,19 @@ describe('SupportTicketService', () => {
     ]);
   });
 
+  it('reads a SOC ticket timeline with the SOC marker', async () => {
+    const { getTimeline, service } = createServiceFixture();
+    await service.getTimeline('466', { profile: 'prod', socTicket: true });
+    expect(getTimeline).toHaveBeenCalledWith(466, { soc_ticket: true });
+    await expect(
+      service.getTimeline('466', {
+        abuseTicket: true,
+        profile: 'prod',
+        socTicket: true
+      })
+    ).rejects.toMatchObject({ code: 'INVALID_INPUT_COMBINATION' });
+  });
+
   it('forwards validated month/year filters to the timeline client', async () => {
     const { getTimeline, service } = createServiceFixture();
 
@@ -1230,7 +1243,7 @@ describe('SupportTicketService', () => {
     const result = await service.getReplies('466', { profile: 'prod' });
 
     expect(getThread).toHaveBeenCalledTimes(1);
-    expect(getThread).toHaveBeenCalledWith(466, 'thread-trunc');
+    expect(getThread).toHaveBeenCalledWith(466, 'thread-trunc', {});
     expect(result.threads[0]?.summary).toBe(
       'curl https://example.com/api/v1/long-url\nline2&more'
     );

@@ -57,6 +57,8 @@ export interface SupportTicketReopenOptions extends SupportTicketContextOptions 
 }
 
 export interface SupportTicketTimelineOptions extends SupportTicketContextOptions {
+  abuseTicket?: boolean;
   month?: string;
+  socTicket?: boolean;
   year?: string;
 }
