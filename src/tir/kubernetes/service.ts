@@ -2,7 +2,10 @@ import {
   resolveStoredTirCredentials,
   type ResolvedTirCredentials
 } from '../../config/index.js';
-import { confirmUnlessForced } from '../../core/confirm.js';
+import {
+  confirmByTypingUnlessForced,
+  confirmUnlessForced
+} from '../../core/confirm.js';
 import { AppError, EXIT_CODES } from '../../core/errors.js';
 import {
   acquireKubeconfigLock,
@@ -321,9 +324,23 @@ export class TirKubernetesService {
   ): Promise<TirKubernetesDeleteCommandResult> {
     const id = normalizePositiveId(clusterId, 'Cluster ID', '<clusterId>');
     const timeoutMs = readWaitTimeout(options, KUBERNETES_DELETE_WAIT_TIMEOUT);
-    const confirmed = await this.confirm(
+    const client = await this.client(options);
+    // Read first, so a wrong id fails here instead of deleting, and the
+    // question names the cluster to type, as the console does.
+    const cluster = await this.readCluster(client, id);
+    const committed = (cluster.node_pools ?? []).some(
+      (pool) => toTirKubernetesNodePool(pool).commitment !== null
+    );
+    const confirmed = await this.confirmTyped(
       options.force,
-      `Delete Kubernetes cluster ${id}? Its pools, nodes and volumes are removed.`
+      [
+        `Delete Kubernetes cluster ${cluster.name} (${id})? Its pools, nodes and volumes are removed.`,
+        ...(committed
+          ? ['Committed time left on its pools is not refunded.']
+          : [])
+      ].join(' '),
+      'cluster name',
+      cluster.name
     );
     if (!confirmed) {
       return {
@@ -334,7 +351,6 @@ export class TirKubernetesService {
       };
     }
 
-    const client = await this.client(options);
     try {
       await client.deleteCluster(id);
     } catch (error: unknown) {
@@ -717,9 +733,16 @@ export class TirKubernetesService {
         `Only worker pools can be deleted. To remove the whole cluster, run \`${formatTirCommand(`kubernetes delete ${id}`)}\`.`
       );
     }
-    const confirmed = await this.confirm(
+    const confirmed = await this.confirmTyped(
       options.force,
-      `Delete worker pool ${poolId} from cluster ${id}?`
+      [
+        `Delete worker pool ${pool.name} (${poolId}) from cluster ${cluster.name} (${id})? Its nodes are removed.`,
+        ...(toTirKubernetesNodePool(pool).commitment === null
+          ? []
+          : ['Committed time left on it is not refunded.'])
+      ].join(' '),
+      'node pool name',
+      pool.name
     );
     if (!confirmed) {
       return {
@@ -1713,6 +1736,25 @@ export class TirKubernetesService {
       },
       force,
       question
+    );
+  }
+
+  // The console's rule for deletes: type the name to confirm.
+  private async confirmTyped(
+    force: boolean | undefined,
+    question: string,
+    label: string,
+    expected: string
+  ): Promise<boolean> {
+    return await confirmByTypingUnlessForced(
+      {
+        isInteractive: this.runtime.isInteractive,
+        prompt: (message) => this.runtime.prompt(message)
+      },
+      force,
+      question,
+      label,
+      expected
     );
   }
 

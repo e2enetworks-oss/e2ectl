@@ -675,6 +675,7 @@ export type TirKubernetesRuntime = Pick<
   | 'createTirReservedIpClient'
   | 'createTirVpcClient'
   | 'isInteractive'
+  | 'prompt'
   | 'stderr'
   | 'store'
 > & {

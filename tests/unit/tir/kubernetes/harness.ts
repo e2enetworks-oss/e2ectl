@@ -391,6 +391,7 @@ export interface HarnessOptions {
 
 export interface Harness {
   confirm: ReturnType<typeof vi.fn>;
+  prompt: ReturnType<typeof vi.fn>;
   kubernetes: FakeKubernetesClient;
   plans: { listPlans: ReturnType<typeof vi.fn> };
   reservedIps: { listReservedIps: ReturnType<typeof vi.fn> };
@@ -419,6 +420,7 @@ export async function createHarness(
 
   const harness = {
     confirm: vi.fn(() => Promise.resolve(true)),
+    prompt: vi.fn((_message: string) => Promise.resolve('')),
     kubernetes: fakeKubernetesClient(options.kubernetes),
     plans: {
       listPlans: vi.fn((query: { kind?: string }) =>
@@ -475,6 +477,7 @@ export async function createHarness(
         harness.reservedIps as unknown as TirReservedIpClient,
       createTirVpcClient: () => harness.vpc as unknown as TirVpcClient,
       isInteractive: options.interactive ?? false,
+      prompt: harness.prompt,
       stderr: harness.stderr,
       stdout: harness.stdout,
       store

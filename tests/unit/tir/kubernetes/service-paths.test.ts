@@ -748,9 +748,9 @@ describe('tir kubernetes node pool update paths', () => {
 });
 
 describe('tir kubernetes node pool delete waits', () => {
-  it('cancels a delete the user declines', async () => {
+  it('cancels unless the pool name is typed, and deletes once it is', async () => {
     const harness = await createHarness({ interactive: true });
-    harness.confirm.mockResolvedValue(false);
+    harness.prompt.mockResolvedValue('412');
 
     const output = (await harness.run(['node-pool', 'delete', '103', '412'], {
       json: false
@@ -758,6 +758,15 @@ describe('tir kubernetes node pool delete waits', () => {
 
     expect(output).toContain('Deletion cancelled');
     expect(harness.kubernetes.deleteNodePool).not.toHaveBeenCalled();
+    expect(harness.prompt).toHaveBeenCalledWith(
+      expect.stringContaining(
+        'Delete worker pool workers (412) from cluster prod (103)? Its nodes are removed.\nType the node pool name to confirm (workers): '
+      )
+    );
+
+    harness.prompt.mockResolvedValue('workers');
+    await harness.run(['node-pool', 'delete', '103', '412'], { json: false });
+    expect(harness.kubernetes.deleteNodePool).toHaveBeenCalledWith(103, 412);
   });
 
   it('waits until the pool is gone', async () => {

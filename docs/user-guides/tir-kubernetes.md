@@ -103,7 +103,8 @@ e2ectl tir kubernetes node-pool delete 103 413 --force --wait
 - `update --label` and `--taint` replace both lists; give the full set, or use
   `--clear-labels`/`--clear-taints`. Keys may include the `node.e2enetworks.com/` prefix; the CLI
   adds it when printing. Up to 20 labels and 10 taints per pool.
-- The last worker pool cannot be deleted; delete the cluster instead.
+- The last worker pool cannot be deleted; delete the cluster instead. `node-pool delete` asks you
+  to type the pool's name; any other answer cancels.
 - Control-plane and CPU worker nodes get a 100 GB disk; GPU worker nodes get 500 GB.
 
 ## Billing
@@ -171,6 +172,10 @@ e2ectl tir kubernetes delete 103 --force --wait
 
 Deleting removes all pools, nodes and the volumes on the cluster's storage. Reserved IPs return to
 the project. `--wait` waits until the cluster is gone.
+
+`delete` first reads the cluster, so a wrong id fails before anything is deleted, then asks you to
+type the cluster's name; any other answer cancels. Committed time left on a pool is not refunded.
+`--force` skips the question but not the read.
 
 ## Statuses
 

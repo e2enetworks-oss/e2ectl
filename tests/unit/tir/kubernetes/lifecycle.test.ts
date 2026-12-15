@@ -112,6 +112,7 @@ describe('tir kubernetes delete', () => {
   it('waits until the cluster is gone', async () => {
     const getCluster = vi
       .fn()
+      .mockResolvedValueOnce(PROD)
       .mockResolvedValueOnce({ ...PROD, status: 'deleting' })
       .mockRejectedValue(apiError(404, 'Tenant cluster not found.'));
     const harness = await createHarness({ kubernetes: { getCluster } });
@@ -130,12 +131,67 @@ describe('tir kubernetes delete', () => {
     expect(harness.stderr.buffer).toContain('Cluster 103: deleted');
   });
 
-  it('returns cancelled when the user declines', async () => {
+  it('cancels unless the cluster name is typed, as the console asks', async () => {
     const harness = await createHarness({ interactive: true });
-    harness.confirm.mockResolvedValue(false);
+    harness.prompt.mockResolvedValue('103');
 
     const output = await harness.run(['delete', '103'], { json: false });
     expect(output).toContain('Deletion cancelled');
+    expect(harness.kubernetes.deleteCluster).not.toHaveBeenCalled();
+    expect(harness.prompt).toHaveBeenCalledWith(
+      'Delete Kubernetes cluster prod (103)? Its pools, nodes and volumes are removed.\nType the cluster name to confirm (prod): '
+    );
+  });
+
+  it('deletes once the cluster name is typed', async () => {
+    const harness = await createHarness({ interactive: true });
+    harness.prompt.mockResolvedValue('prod');
+
+    await harness.run(['delete', '103'], { json: false });
+    expect(harness.kubernetes.deleteCluster).toHaveBeenCalledWith(103);
+  });
+
+  it('says committed time is not refunded when a pool is committed', async () => {
+    const committed = {
+      ...PROD,
+      node_pools: (PROD.node_pools ?? []).map((pool, index) =>
+        index === 0
+          ? {
+              ...pool,
+              sku_details: {
+                ...pool.sku_details,
+                plan: { ...pool.sku_details?.plan, sku_type: 'committed' }
+              }
+            }
+          : pool
+      )
+    };
+    const harness = await createHarness({
+      interactive: true,
+      kubernetes: { getCluster: vi.fn(() => Promise.resolve(committed)) }
+    });
+    harness.prompt.mockResolvedValue('prod');
+
+    await harness.run(['delete', '103'], { json: false });
+    expect(harness.prompt).toHaveBeenCalledWith(
+      expect.stringContaining(
+        'Committed time left on its pools is not refunded.'
+      )
+    );
+  });
+
+  it('fails on a missing cluster before deleting, even with --force', async () => {
+    const harness = await createHarness({
+      kubernetes: {
+        getCluster: vi.fn(() =>
+          Promise.reject(apiError(404, 'Tenant cluster not found.'))
+        )
+      }
+    });
+
+    await expect(
+      harness.run(['delete', '130', '--force'])
+    ).rejects.toMatchObject({ code: 'TIR_NOT_FOUND' });
     expect(harness.kubernetes.deleteCluster).not.toHaveBeenCalled();
   });
 });

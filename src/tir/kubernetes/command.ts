@@ -70,6 +70,7 @@ export function buildTirKubernetesCommand(runtime: CliRuntime): Command {
     get isInteractive() {
       return runtime.isInteractive;
     },
+    prompt: (message) => runtime.prompt(message),
     ...(pollIntervalMs === undefined ? {} : { pollIntervalMs }),
     stderr: runtime.stderr,
     store: runtime.store
