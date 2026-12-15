@@ -7,33 +7,30 @@ All notable changes to this project will be documented in this file.
 
 ### Features
 
-* Model endpoints: create, update, upgrade, start, stop and delete; replicas, autoscaling, async invocation, logs, access logs and metrics; attach security groups, alerts and a VPC IP.
-* Model repositories, the model library, and Hugging Face and Weights & Biases integrations.
-* Databases: create, start, stop, restart, resize, relaunch and delete, with users, replicas, snapshots and snapshot schedules, extensions, an IP allowlist, VPC and alerts. Parameter groups manage database settings.
-* Vector databases, with collections, snapshots, metrics and credentials.
-* Token Factory: models, API keys and usage analytics.
-* Autoscale groups: create, resize, start, stop and delete; scaling schedules, nodes, activity and metrics; attach SSH keys, security groups, a VPC, alerts and a load balancer.
-* Load balancers: backend groups, rules, domains and certificates, logs and metrics; attach security groups and alerts.
-* VM snapshots: `tir vm snapshot` creates, restores and deletes snapshots and sets a snapshot schedule.
-* Firewalls and private clusters.
-* Projects: create, update and delete projects and manage their members.
+* TIR Containers: `tir instance` is now `tir container`. The old command prints the new name and exits 2. In JSON, `instance_id` is now `container_id` and the resource type `instance` is now `container`; error codes `TIR_INSTANCE_*` are now `TIR_CONTAINER_*`; `tir reserved-ip reserve --instance-id` is now `--container-id`.
+* TIR model endpoints: create, update, upgrade, start, stop and delete, with `--wait`; scale replicas and set autoscaling; configure async invocation; read logs, access logs and metrics; attach security groups, alerts and a VPC IP.
+* TIR model repositories and the model library, plus Hugging Face and Weights & Biases integrations.
+* TIR databases: create, start, stop, restart, resize, relaunch and delete; manage users, replicas, extensions, the IP allowlist and VPC; take snapshots by hand or on a schedule. Parameter groups hold database settings.
+* TIR vector databases: create, resize, start, stop and delete; manage collections and snapshots; read metrics and credentials.
+* Token Factory: list models, manage API keys (create, block, unblock and delete) and read usage analytics.
+* TIR autoscale groups: create, resize, start, stop and delete; set scaling schedules; read nodes, activity and metrics; attach SSH keys, security groups, a VPC, alerts and a load balancer.
+* TIR load balancers: backend groups, routing rules, domains and certificates; read logs and metrics; attach security groups and alerts.
+* TIR VM snapshots: `tir vm snapshot` creates, updates, restores and deletes snapshots and sets a snapshot schedule.
+* TIR firewalls and private clusters.
+* TIR projects: create, update and delete projects and manage their members.
 * Training clusters: Slurm configuration, partitions, logs, security groups and reserved IPs, and reconfigure.
-* Datasets: upload, download and list objects with `tir dataset object`.
-* Containers and model endpoints can attach and detach a VPC IP.
-
-### Changes
-
-* `tir instance` is now `tir container`. The old command prints the new name and exits 2. In JSON, `instance_id` is now `container_id`, and the resource type `instance` is now `container`; error codes `TIR_INSTANCE_*` are now `TIR_CONTAINER_*`; `tir reserved-ip reserve --instance-id` is now `--container-id`.
+* Datasets: list, upload and download objects with `tir dataset object`.
+* Containers and model endpoints attach and detach a VPC IP.
 * Deleting a resource asks you to type its name. `--force` skips the question.
-* `tir vm stop` asks before stopping a VM with local NVMe storage, because that data is erased.
-* `tir container startup-script detach` exits 2 when a script is not attached to the container.
-* `tir token create` reports `TIR_TOKEN_SETUP_FAILED` when API access cannot be set up; nothing is created.
-* `myaccount support-ticket`: SOC and Abuse tickets work with `get`, `timeline`, `reply list` and `reply create`. `create` sends the ticket to the right team from `--category`; `department list`, `--department-id`, `--priority-ticket` and `--channel` are removed. `create --json` can return `ticket.id: null`.
-* `myaccount security-group create|update --rules-file` accepts only the rule fields `rule_type`, `protocol_name`, `port_range`, `network`, `network_cidr`, `network_size` and `description`.
+* `tir vm stop` asks before stopping a VM with local NVMe storage, because the data on it is erased.
 
 ### Fixes
 
+* `tir container startup-script detach` refuses a script that is not attached (exit 2) instead of reporting it detached.
+* `tir token create` reports `TIR_TOKEN_SETUP_FAILED` when API access cannot be set up, and nothing is created.
 * `tir alert list` and `tir alert get` show resource types as `endpoint`, `load-balancer`, `autoscale-group`, `database` and `container`.
+* `myaccount support-ticket` works with SOC and Abuse tickets (`get`, `timeline`, `reply list` and `reply create`), and `create` sends a ticket to the team its `--category` belongs to. `department list`, `--department-id`, `--priority-ticket` and `--channel` are removed. `create --json` reports `ticket.id: null` when the reply has no ticket id.
+* `myaccount security-group create|update --rules-file` refuses fields other than `rule_type`, `protocol_name`, `port_range`, `network`, `network_cidr`, `network_size` and `description` with `INVALID_RULES_FILE`.
 
 ## [0.8.0](https://github.com/e2enetworks-oss/e2ectl/compare/v0.7.0...v0.8.0) (2026-12-08)
 
