@@ -1,4 +1,4 @@
-// SSH-key safeguards and the add/remove steps shared by the instance and VM
+// SSH-key safeguards and the add/remove steps shared by the container and VM
 // attach/detach commands.
 import type { ResolvedTirCredentials } from '../../config/index.js';
 import { AppError, CliError, EXIT_CODES } from '../../core/errors.js';

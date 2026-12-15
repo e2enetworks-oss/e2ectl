@@ -172,39 +172,43 @@ describe('support-ticket formatter', () => {
     expect(output).toContain('support-ticket get 42');
   });
 
-  it('renders a departments table and deterministic JSON', () => {
-    const result = {
-      action: 'department-list' as const,
-      departments: [
-        {
-          description: 'Infra issues',
-          id: 101,
-          is_default: true,
-          is_enabled: true,
-          name: 'Cloud Support'
-        }
-      ]
-    };
+  it('points a create with no ticket number or row id at the list', () => {
+    const output = renderSupportTicketResult(
+      sampleCreate({
+        ticket: sampleDetail({ id: null, ticket_number: null })
+      }),
+      false
+    );
 
-    const human = renderSupportTicketResult(result, false);
-    expect(human).toContain('Cloud Support');
-    expect(human).toContain('101');
-
-    const json = JSON.parse(renderSupportTicketResult(result, true)) as {
-      action: string;
-      items: Array<{ id: number; name: string }>;
-    };
-    expect(json.action).toBe('department-list');
-    expect(json.items[0]?.id).toBe(101);
+    expect(output).toContain('Created support ticket .');
+    expect(output).toContain('support-ticket list');
+    expect(output).not.toContain('support-ticket get');
   });
 
-  it('renders an empty departments message', () => {
-    expect(
-      renderSupportTicketResult(
-        { action: 'department-list', departments: [] },
-        false
-      )
-    ).toBe('No support ticket departments found.\n');
+  it('sorts list items without an id last', () => {
+    const output = renderSupportTicketResult(
+      {
+        account_manager: null,
+        action: 'list',
+        items: [
+          sampleItem({ id: null, ticket_number: 'T-NOID' }),
+          sampleItem({ id: 41, ticket_number: 'T-100041' }),
+          sampleItem({ id: null, ticket_number: 'T-NOID2' })
+        ],
+        page: {
+          open_count: null,
+          page_no: null,
+          per_page: null,
+          resolved_count: null,
+          total_pages: null,
+          total_records: null,
+          urgent_count: null
+        }
+      },
+      false
+    );
+
+    expect(output.indexOf('T-100041')).toBeLessThan(output.indexOf('T-NOID'));
   });
 
   it('marks truncated reply summaries in the human table', () => {
@@ -500,6 +504,24 @@ describe('support-ticket formatter', () => {
     expect(parsed.items[0]?.is_summary_complete).toBe(true);
   });
 
+  it('keeps the SOC flag in the suggested next commands', () => {
+    const output = renderSupportTicketResult(
+      { account_manager: null, action: 'get', ticket: sampleDetail() },
+      false,
+      ' --soc-ticket'
+    );
+    const id = String(sampleDetail().id);
+    expect(output).toContain(`reply list ${id} --soc-ticket`);
+    expect(output).toContain(`reply create ${id} --soc-ticket`);
+
+    const reply = renderSupportTicketResult(
+      { action: 'reply-create', message: 'Sent', ticket_id: 466 },
+      false,
+      ' --abuse-ticket'
+    );
+    expect(reply).toContain('reply list 466 --abuse-ticket');
+  });
+
   it('renders a get result without an account manager row when none is provided', () => {
     const output = renderSupportTicketResult(
       {
@@ -563,6 +585,20 @@ describe('support-ticket formatter', () => {
     // The fallback must NOT invent Subject/Status/Priority/Category lines.
     expect(output).not.toContain('Subject:');
     expect(output).not.toContain('Status:');
+  });
+
+  it('points at the ticket list, never "undefined", when the row id is unknown', () => {
+    const ticket = { ...sampleDetail({ ticket_number: 'T-100042' }) };
+    ticket.id = null;
+    const output = renderSupportTicketResult(
+      sampleCreate({ detail_loaded: false, ticket }),
+      false
+    );
+
+    expect(output).toContain('Created support ticket T-100042.');
+    expect(output).toContain('support-ticket list');
+    expect(output).not.toContain('undefined');
+    expect(output).not.toContain('ID:');
   });
 
   it('joins CC emails with a comma in the get table', () => {

@@ -184,6 +184,7 @@ function renderSideChange(result: TirVmSideChangeCommandResult): string {
     result.sfs_ids ??
     result.pfs_ids ??
     result.alert_ids ??
+    result.startup_script_ids ??
     result.done_ids;
   const noun = result.action.startsWith('dataset')
     ? 'datasets'
@@ -191,7 +192,9 @@ function renderSideChange(result: TirVmSideChangeCommandResult): string {
       ? 'SFS'
       : result.action.startsWith('pfs')
         ? 'PFS'
-        : 'alerts';
+        : result.action.startsWith('startup-script')
+          ? 'startup scripts'
+          : 'alerts';
   if (result.cancelled === true) {
     return 'Cancelled; nothing changed.\n';
   }
@@ -292,7 +295,13 @@ function planLines(item: TirNotebookItem): [string, string][] {
 function diskLines(item: TirNotebookItem): [string, string][] {
   return [
     ['Size', item.disk_size_gb === null ? '' : `${item.disk_size_gb} GB`],
-    ['Included', item.disk_free_gb === null ? '' : `${item.disk_free_gb} GB`]
+    ['Included', item.disk_free_gb === null ? '' : `${item.disk_free_gb} GB`],
+    [
+      'Local NVMe',
+      item.local_storage_gb > 0
+        ? `${item.local_storage_gb} GB at /mnt/local (erased on stop)`
+        : 'none'
+    ]
   ];
 }
 
@@ -314,6 +323,7 @@ function connectLines(item: TirNotebookItem): [string, string][] {
 function networkLines(item: TirNotebookItem): [string, string][] {
   return [
     ['Public IP', item.public_ip ?? 'none'],
+    ['Egress IP', item.egress_ip ?? 'none'],
     [
       'Reserved IP',
       item.reserved_ips.length === 0

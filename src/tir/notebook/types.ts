@@ -1,4 +1,4 @@
-// Instances and VMs are one API resource, a notebook, told apart by kind.
+// Containers and VMs are one API resource, a notebook, told apart by kind.
 export type TirNotebookKind = 'container' | 'vm';
 
 export interface TirNotebookApiPrice {
@@ -75,6 +75,8 @@ export interface TirNotebookApiItem {
   // A string here, a number everywhere else.
   e2e_registry_id?: number | string | null;
   e2e_registry_image_url?: string | null;
+  // "" when there is none.
+  egress_gateway_ip?: string | null;
   free_disk_size_in_gb?: number | null;
   id: number;
   image_details?: {
@@ -90,7 +92,7 @@ export interface TirNotebookApiItem {
   is_spot_instance?: boolean | null;
   is_ssh_enabled?: boolean | null;
   kind?: string | null;
-  // legacy or temporal; only a temporal VM can be relaunched.
+  // The launch path the API reports; only the newer one can be relaunched.
   launch_flow?: string | null;
   location?: string | null;
   name: string;
@@ -122,8 +124,10 @@ export interface TirNotebookBatchCreateApiItem {
 export interface TirNotebookCreateRequest {
   add_ons?: string[];
   app_id?: number;
-  cluster_type: 'tir-cluster';
+  cluster_type: 'tir-cluster' | 'private-cluster';
   committed_instance_policy?: string;
+  // On a private cluster, the resources instead of a plan.
+  custom_sku?: { cpu: number; gpu: number; memory: number; type: string };
   dataset_id_list?: number[];
   disk_size_in_gb: number;
   e2e_registry_image_url?: string;
@@ -138,6 +142,8 @@ export interface TirNotebookCreateRequest {
   pfs_id?: number;
   pfs_path?: string;
   pfs_read_only?: boolean;
+  // The project's slice of a private cluster.
+  private_cloud_id?: number;
   public_key?: string[];
   quantity?: number;
   registry_namespace_id?: number;
@@ -145,7 +151,8 @@ export interface TirNotebookCreateRequest {
   security_group_id?: number;
   sfs_id?: number;
   sfs_path?: string;
-  sku_item_price_id: number;
+  // Left out on a private cluster.
+  sku_item_price_id?: number;
   subnet_id?: number;
   vpc_id?: number;
 }
@@ -188,7 +195,7 @@ export interface TirNotebookApiEvent {
   type?: string | null;
 }
 
-// Each value is a Prometheus number as a string, or "" when there is none.
+// Each value is a number as a string, or "" when there is none.
 export type TirNotebookApiMetricGroup = Record<string, string | number | null>;
 
 export type TirNotebookApiMetrics = Record<
@@ -217,7 +224,7 @@ export interface TirSavedImageCreateRequest {
   registry_namespace_id: number;
 }
 
-// The instance and VM object every command prints.
+// The container and VM object every command prints.
 export interface TirNotebookItem {
   actions_locked: boolean;
   add_ons: { name: string; url: string }[];
@@ -226,6 +233,8 @@ export interface TirNotebookItem {
   created_at: string | null;
   disk_free_gb: number | null;
   disk_size_gb: number | null;
+  // The address to allow-list for outbound traffic; null when there is none.
+  egress_ip: string | null;
   id: number;
   image: {
     app: string | null;
@@ -296,7 +305,7 @@ export interface TirNotebookPlan {
   vcpu: number | null;
 }
 
-// Attach/detach sides of an instance or VM. Each is a child route of
+// Attach/detach sides of a container or VM. Each is a child route of
 // /notebooks/<id>/.
 export interface TirNotebookApiSecurityGroup {
   id: number;

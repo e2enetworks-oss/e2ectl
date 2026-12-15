@@ -549,8 +549,8 @@ describe('tir training-cluster create', () => {
     expect(error).toMatchObject({
       code: 'TIR_FREE_LIMIT',
       message:
-        'Your account is on free credits and has reached its limit of 2 running instances and endpoints.',
-      suggestion: expect.stringMatching(/instances or endpoints/)
+        'Your account is on free credits and has reached its limit of 2 running containers and endpoints.',
+      suggestion: expect.stringMatching(/containers or endpoints/)
     });
   });
 });
@@ -685,7 +685,7 @@ describe('tir training-cluster prompts', () => {
     expect(mocks.rebootNode).not.toHaveBeenCalled();
   });
 
-  it('deletes with --force and reports cancelled when declined', async () => {
+  it('deletes with --force and reports cancelled on a wrong typed name', async () => {
     const mocks = clientMocks();
     expect(
       json(await runCli(['--json', ...TC, 'delete', '501', '--force'], mocks))
@@ -698,10 +698,50 @@ describe('tir training-cluster prompts', () => {
     });
 
     const declined = await runCli([...TC, 'delete', '501'], mocks, {
-      confirm: false
+      confirm: true,
+      runtime: { prompt: () => Promise.resolve('llm-train') }
     });
     expect(declined.stdout).toBe('Deletion cancelled.\n');
     expect(mocks.deleteCluster).toHaveBeenCalledTimes(1);
+  });
+
+  it('deletes once the cluster name is typed', async () => {
+    const mocks = clientMocks();
+    const prompt = vi.fn(() => Promise.resolve('llm-train-a'));
+    await runCli([...TC, 'delete', '501'], mocks, {
+      confirm: false,
+      runtime: { prompt }
+    });
+    expect(prompt).toHaveBeenCalledWith(
+      expect.stringContaining(
+        'Type the training cluster name to confirm (llm-train-a)'
+      )
+    );
+    expect(mocks.deleteCluster).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('tir training-cluster typed terminate', () => {
+  it('terminates once the cluster name is typed, and a wrong name cancels', async () => {
+    const mocks = clientMocks();
+    const wrong = await runCli([...TC, 'terminate', '501'], mocks, {
+      confirm: true,
+      runtime: { prompt: () => Promise.resolve('llm-train') }
+    });
+    expect(wrong.stdout).toContain('ancel');
+    expect(mocks.runAction).not.toHaveBeenCalled();
+
+    const prompt = vi.fn(() => Promise.resolve('llm-train-a'));
+    await runCli([...TC, 'terminate', '501'], mocks, {
+      confirm: false,
+      runtime: { prompt }
+    });
+    expect(prompt).toHaveBeenCalledWith(
+      expect.stringContaining(
+        'Type the training cluster name to confirm (llm-train-a)'
+      )
+    );
+    expect(mocks.runAction).toHaveBeenCalledTimes(1);
   });
 });
 

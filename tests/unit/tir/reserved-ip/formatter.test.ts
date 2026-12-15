@@ -95,12 +95,12 @@ describe('renderTirReservedIpResult', () => {
     ).toBe('Released reserved IP 77.\n');
   });
 
-  it('names the target of a reserve for an instance, VM and cluster', () => {
+  it('names the target of a reserve for a container, VM and cluster', () => {
     expect(
       render({
         action: 'reserve',
         cancelled: true,
-        instance_id: 5513,
+        container_id: 5513,
         item: null
       })
     ).toBe('Reservation cancelled.\n');
@@ -108,10 +108,10 @@ describe('renderTirReservedIpResult', () => {
       render({
         action: 'reserve',
         cancelled: false,
-        instance_id: 5513,
+        container_id: 5513,
         item: FREE
       })
-    ).toContain('stays with instance 5513.');
+    ).toContain('stays with container 5513.');
     expect(
       render({ action: 'reserve', cancelled: false, item: FREE, vm_id: 5513 })
     ).toContain('stays with VM 5513.');

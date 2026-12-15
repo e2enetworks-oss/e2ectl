@@ -7,19 +7,11 @@
 ## Before You Start
 
 - Save a default profile and default project/location context, or pass `--profile`, `--project-id`, and `--location` explicitly.
-- Run `support-ticket department list` once to find your department ids — they are account-specific and required by `create`.
+- `--category` decides which team a new ticket goes to, as in the console.
 - Subject: up to 60 characters, description 6000 and reply comments: up to 250 characters.
 - Attachments: `.jpg`, `.jpeg`, `.png`, or `.pdf`, up to 5 MB each, max 5 files per request.
 
 ## Common Tasks
-
-### Discover Department Ids
-
-```bash
-e2ectl myaccount support-ticket department list
-```
-
-Pass an id from the `ID` column as `create --department-id <department-id>`.
 
 ### List And Inspect Tickets
 
@@ -53,7 +45,6 @@ Shows the original description plus every follow-up, with author, channel, and a
 
 ```bash
 e2ectl myaccount support-ticket create \
-  --department-id <department-id> \
   --subject "<subject>" \
   --description "<description>" \
   --category Cloud \
@@ -107,7 +98,7 @@ Lists the ticket's activity (creation, status changes, comments) in chronologica
 
 ### Work With SOC And Abuse Tickets
 
-SOC and Abuse tickets are tracked separately. Add the matching flag to `get`, `reply list`, or `reply create` so the request is routed correctly:
+A ticket listed with category `SOC` or `Abuse` (find them with `--category SOC` or `--category Abuse`) needs the matching flag on `get`, `timeline`, `reply list`, and `reply create`:
 
 ```bash
 e2ectl myaccount support-ticket get <ticket-id> --soc-ticket
@@ -123,7 +114,6 @@ Open a Cloud ticket with linked resources — `--resource` takes `id:name` or `i
 
 ```bash
 e2ectl myaccount support-ticket create \
-  --department-id 1 \
   --subject "Node 4567 reachability" \
   --description "Node has been unreachable since 14:00 IST." \
   --category Cloud \
@@ -137,7 +127,6 @@ Open a Billing ticket with CCs and an attached invoice:
 
 ```bash
 e2ectl myaccount support-ticket create \
-  --department-id 2 \
   --subject "Invoice clarification for April 2026" \
   --description "Please review the highlighted line items in the attached invoice." \
   --category Billing \
@@ -164,7 +153,6 @@ e2ectl --json myaccount support-ticket list --status open
 
 ## Automation Notes
 
-- Resolve `--department-id` once per account (via `support-ticket department list --json`) and treat it as a constant in scripts.
 - Use `--json` on `list`, `get`, and `reply list` when piping into other tools — the list output includes the page summary (`open_count`, `resolved_count`, `urgent_count`, `total_records`).
 - `--contact-email` and `--contact-type` are optional on `create`, `get`, `reply`, `close`, and `reopen`; when omitted, MyAccount uses the account owner as the contact person.
 

@@ -6,8 +6,14 @@
 // - There is no get by id: <id>/ answers DELETE only.
 // - A training cluster keeps its address through the cluster's own action
 //   route; the reply is the new reserved IP, already attached.
+// - VPC IPs have their own list, private-ip/, which /reserved_ips/ leaves
+//   out.
 import type { ApiEnvelope, ApiTransport } from '../../http/index.js';
-import type { TirReservedIpApiItem, TirReservedIpApiList } from './types.js';
+import type {
+  TirReservedIpApiItem,
+  TirReservedIpApiList,
+  TirVpcIpApiItem
+} from './types.js';
 
 const RESERVED_IPS_PATH = '/reserved_ips/';
 
@@ -15,6 +21,7 @@ export interface TirReservedIpClient {
   createReservedIp(): Promise<TirReservedIpApiItem>;
   deleteReservedIp(id: number): Promise<void>;
   listReservedIps(): Promise<TirReservedIpApiList>;
+  listVpcIps(): Promise<TirVpcIpApiItem[]>;
   reserveNotebookIp(notebookId: number): Promise<TirReservedIpApiItem>;
   reserveTrainingClusterIp(clusterId: number): Promise<TirReservedIpApiItem>;
 }
@@ -39,6 +46,14 @@ export class TirReservedIpApiClient implements TirReservedIpClient {
       await this.transport.get<ApiEnvelope<TirReservedIpApiList>>(
         RESERVED_IPS_PATH
       );
+
+    return response.data;
+  }
+
+  async listVpcIps(): Promise<TirVpcIpApiItem[]> {
+    const response = await this.transport.get<ApiEnvelope<TirVpcIpApiItem[]>>(
+      `${RESERVED_IPS_PATH}private-ip/`
+    );
 
     return response.data;
   }

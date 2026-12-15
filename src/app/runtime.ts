@@ -98,6 +98,55 @@ import {
   TirKubernetesApiClient,
   type TirKubernetesClient
 } from '../tir/kubernetes/index.js';
+import {
+  TirTokenFactoryApiClient,
+  type TirTokenFactoryClient
+} from '../tir/token-factory/index.js';
+import {
+  TirVectorDbApiClient,
+  type TirVectorDbClient
+} from '../tir/vector-db/index.js';
+import {
+  TirParameterGroupApiClient,
+  type TirParameterGroupClient
+} from '../tir/parameter-group/index.js';
+import {
+  TirDatabaseApiClient,
+  type TirDatabaseClient
+} from '../tir/database/index.js';
+import {
+  TirModelLibraryApiClient,
+  type TirModelLibraryClient
+} from '../tir/model-library/index.js';
+import { TirModelApiClient, type TirModelClient } from '../tir/model/index.js';
+import {
+  TirExternalIntegrationApiClient,
+  type TirExternalIntegrationClient
+} from '../tir/external-integration/index.js';
+import {
+  TirEndpointApiClient,
+  type TirEndpointClient
+} from '../tir/endpoint/index.js';
+import {
+  TirAutoscaleGroupApiClient,
+  type TirAutoscaleGroupClient
+} from '../tir/autoscale-group/index.js';
+import {
+  TirVmSnapshotApiClient,
+  type TirVmSnapshotClient
+} from '../tir/vm-snapshot/index.js';
+import {
+  TirLoadBalancerApiClient,
+  type TirLoadBalancerClient
+} from '../tir/load-balancer/index.js';
+import {
+  TirFirewallApiClient,
+  type TirFirewallClient
+} from '../tir/firewall/index.js';
+import {
+  TirPrivateClusterApiClient,
+  type TirPrivateClusterClient
+} from '../tir/private-cluster/index.js';
 
 export interface OutputWriter {
   write(chunk: string): void;
@@ -156,6 +205,43 @@ export interface CliRuntime {
   createTirKubernetesClient(
     credentials: ResolvedTirCredentials
   ): TirKubernetesClient;
+  createTirTokenFactoryClient(
+    credentials: ResolvedTirCredentials
+  ): TirTokenFactoryClient;
+  createTirVectorDbClient(
+    credentials: ResolvedTirCredentials
+  ): TirVectorDbClient;
+  createTirParameterGroupClient(
+    credentials: ResolvedTirCredentials
+  ): TirParameterGroupClient;
+  createTirDatabaseClient(
+    credentials: ResolvedTirCredentials
+  ): TirDatabaseClient;
+  createTirModelLibraryClient(
+    credentials: ResolvedTirCredentials
+  ): TirModelLibraryClient;
+  createTirModelClient(credentials: ResolvedTirCredentials): TirModelClient;
+  createTirExternalIntegrationClient(
+    credentials: ResolvedTirCredentials
+  ): TirExternalIntegrationClient;
+  createTirEndpointClient(
+    credentials: ResolvedTirCredentials
+  ): TirEndpointClient;
+  createTirAutoscaleGroupClient(
+    credentials: ResolvedTirCredentials
+  ): TirAutoscaleGroupClient;
+  createTirVmSnapshotClient(
+    credentials: ResolvedTirCredentials
+  ): TirVmSnapshotClient;
+  createTirLoadBalancerClient(
+    credentials: ResolvedTirCredentials
+  ): TirLoadBalancerClient;
+  createTirFirewallClient(
+    credentials: ResolvedTirCredentials
+  ): TirFirewallClient;
+  createTirPrivateClusterClient(
+    credentials: ResolvedTirCredentials
+  ): TirPrivateClusterClient;
   credentialValidator: CredentialValidator;
   isInteractive: boolean;
   prompt(message: string): Promise<string>;
@@ -286,6 +372,58 @@ export function createRuntime(): CliRuntime {
       ),
     createTirKubernetesClient: (credentials) =>
       new TirKubernetesApiClient(
+        createTirTransport(credentials, tirApiClientOptions)
+      ),
+    createTirTokenFactoryClient: (credentials) =>
+      new TirTokenFactoryApiClient(
+        createTirTransport(credentials, tirApiClientOptions)
+      ),
+    createTirVectorDbClient: (credentials) =>
+      new TirVectorDbApiClient(
+        createTirTransport(credentials, tirApiClientOptions)
+      ),
+    createTirParameterGroupClient: (credentials) =>
+      new TirParameterGroupApiClient(
+        createTirTransport(credentials, tirApiClientOptions)
+      ),
+    createTirDatabaseClient: (credentials) =>
+      new TirDatabaseApiClient(
+        createTirTransport(credentials, tirApiClientOptions)
+      ),
+    createTirModelLibraryClient: (credentials) =>
+      new TirModelLibraryApiClient(
+        createTirTransport(credentials, tirApiClientOptions)
+      ),
+    createTirModelClient: (credentials) =>
+      new TirModelApiClient(
+        createTirTransport(credentials, tirApiClientOptions)
+      ),
+    createTirExternalIntegrationClient: (credentials) =>
+      new TirExternalIntegrationApiClient(
+        createTirTransport(credentials, tirApiClientOptions)
+      ),
+    createTirEndpointClient: (credentials) =>
+      new TirEndpointApiClient(
+        createTirTransport(credentials, tirApiClientOptions)
+      ),
+    createTirAutoscaleGroupClient: (credentials) =>
+      new TirAutoscaleGroupApiClient(
+        createTirTransport(credentials, tirApiClientOptions)
+      ),
+    createTirVmSnapshotClient: (credentials) =>
+      new TirVmSnapshotApiClient(
+        createTirTransport(credentials, tirApiClientOptions)
+      ),
+    createTirLoadBalancerClient: (credentials) =>
+      new TirLoadBalancerApiClient(
+        createTirTransport(credentials, tirApiClientOptions)
+      ),
+    createTirFirewallClient: (credentials) =>
+      new TirFirewallApiClient(
+        createTirTransport(credentials, tirApiClientOptions)
+      ),
+    createTirPrivateClusterClient: (credentials) =>
+      new TirPrivateClusterApiClient(
         createTirTransport(credentials, tirApiClientOptions)
       ),
     credentialValidator: new ApiCredentialValidator((credentials) =>

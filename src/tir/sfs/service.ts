@@ -3,7 +3,7 @@ import {
   type CredentialResolutionStore,
   type ResolvedTirCredentials
 } from '../../config/index.js';
-import { confirmUnlessForced } from '../../core/confirm.js';
+import { confirmByTypingUnlessForced } from '../../core/confirm.js';
 import { AppError, CliError, EXIT_CODES } from '../../core/errors.js';
 import {
   normalizeMinimumInteger,
@@ -34,6 +34,7 @@ const SFS_MIN_SIZE_GB = 250;
 
 export interface TirSfsServiceDependencies {
   confirm(message: string): Promise<boolean>;
+  prompt(message: string): Promise<string>;
   createTirSfsClient(credentials: ResolvedTirCredentials): TirSfsClient;
   isInteractive: boolean;
   store: CredentialResolutionStore;
@@ -123,10 +124,18 @@ export class TirSfsService {
   ): Promise<TirSfsDeleteCommandResult> {
     const id = assertSfsId(sfsId);
     const client = await this.createClient(options);
-    const confirmed = await confirmUnlessForced(
+    // The name is read only when it will be asked for, so --force and a
+    // script without a terminal behave as before.
+    const name =
+      options.force === true || !this.dependencies.isInteractive
+        ? ''
+        : (await readSfs(client, id)).name;
+    const confirmed = await confirmByTypingUnlessForced(
       this.dependencies,
       options.force,
-      `Delete SFS ${id} and every file on it? This cannot be undone.`
+      `Delete SFS ${id} and every file on it? This cannot be undone.`,
+      'SFS name',
+      name
     );
     if (!confirmed) {
       return { action: 'delete', cancelled: true, sfs_id: id, waited: false };

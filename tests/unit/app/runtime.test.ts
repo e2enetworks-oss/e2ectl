@@ -55,6 +55,24 @@ import { SecurityGroupApiClient } from '../../../src/myaccount/security-group/in
 import { SshKeyApiClient } from '../../../src/myaccount/ssh-key/index.js';
 import { VolumeApiClient } from '../../../src/myaccount/volume/index.js';
 import { VpcApiClient } from '../../../src/myaccount/vpc/index.js';
+import { DbaasApiClient } from '../../../src/myaccount/dbaas/index.js';
+import { EosApiClient } from '../../../src/myaccount/eos/index.js';
+import { LoadBalancerApiClient } from '../../../src/myaccount/load-balancer/index.js';
+import { SslApiClient } from '../../../src/myaccount/ssl/index.js';
+import { SupportTicketApiClient } from '../../../src/myaccount/support-ticket/index.js';
+import { TirAutoscaleGroupApiClient } from '../../../src/tir/autoscale-group/index.js';
+import { TirDatabaseApiClient } from '../../../src/tir/database/index.js';
+import { TirEndpointApiClient } from '../../../src/tir/endpoint/index.js';
+import { TirExternalIntegrationApiClient } from '../../../src/tir/external-integration/index.js';
+import { TirFirewallApiClient } from '../../../src/tir/firewall/index.js';
+import { TirLoadBalancerApiClient } from '../../../src/tir/load-balancer/index.js';
+import { TirModelApiClient } from '../../../src/tir/model/index.js';
+import { TirModelLibraryApiClient } from '../../../src/tir/model-library/index.js';
+import { TirParameterGroupApiClient } from '../../../src/tir/parameter-group/index.js';
+import { TirPrivateClusterApiClient } from '../../../src/tir/private-cluster/index.js';
+import { TirTokenFactoryApiClient } from '../../../src/tir/token-factory/index.js';
+import { TirVectorDbApiClient } from '../../../src/tir/vector-db/index.js';
+import { TirVmSnapshotApiClient } from '../../../src/tir/vm-snapshot/index.js';
 
 describe('createRuntime', () => {
   const stdinTtyDescriptor = Object.getOwnPropertyDescriptor(
@@ -203,6 +221,74 @@ describe('createRuntime', () => {
     );
     expect(runtime.createTirKubernetesClient(credentials)).toBeInstanceOf(
       TirKubernetesApiClient
+    );
+  });
+
+  it('creates the later MyAccount and TIR clients', () => {
+    const runtime = createRuntime();
+    const credentials: ResolvedCredentials = {
+      api_key: 'api-key',
+      auth_token: 'auth-token',
+      location: 'Delhi',
+      project_id: '12345'
+    };
+    const tirCredentials: ResolvedTirCredentials = {
+      account_id: '91011',
+      api_key: 'api-key',
+      auth_token: 'auth-token',
+      location: 'Delhi',
+      project_id: '12345'
+    };
+
+    expect(runtime.createDbaasClient(credentials)).toBeInstanceOf(
+      DbaasApiClient
+    );
+    expect(runtime.createEosClient(credentials)).toBeInstanceOf(EosApiClient);
+    expect(runtime.createLoadBalancerClient(credentials)).toBeInstanceOf(
+      LoadBalancerApiClient
+    );
+    expect(runtime.createSslClient(credentials)).toBeInstanceOf(SslApiClient);
+    expect(runtime.createSupportTicketClient(credentials)).toBeInstanceOf(
+      SupportTicketApiClient
+    );
+    expect(
+      runtime.createTirAutoscaleGroupClient(tirCredentials)
+    ).toBeInstanceOf(TirAutoscaleGroupApiClient);
+    expect(runtime.createTirDatabaseClient(tirCredentials)).toBeInstanceOf(
+      TirDatabaseApiClient
+    );
+    expect(runtime.createTirEndpointClient(tirCredentials)).toBeInstanceOf(
+      TirEndpointApiClient
+    );
+    expect(
+      runtime.createTirExternalIntegrationClient(tirCredentials)
+    ).toBeInstanceOf(TirExternalIntegrationApiClient);
+    expect(runtime.createTirFirewallClient(tirCredentials)).toBeInstanceOf(
+      TirFirewallApiClient
+    );
+    expect(runtime.createTirLoadBalancerClient(tirCredentials)).toBeInstanceOf(
+      TirLoadBalancerApiClient
+    );
+    expect(runtime.createTirModelClient(tirCredentials)).toBeInstanceOf(
+      TirModelApiClient
+    );
+    expect(runtime.createTirModelLibraryClient(tirCredentials)).toBeInstanceOf(
+      TirModelLibraryApiClient
+    );
+    expect(
+      runtime.createTirParameterGroupClient(tirCredentials)
+    ).toBeInstanceOf(TirParameterGroupApiClient);
+    expect(
+      runtime.createTirPrivateClusterClient(tirCredentials)
+    ).toBeInstanceOf(TirPrivateClusterApiClient);
+    expect(runtime.createTirTokenFactoryClient(tirCredentials)).toBeInstanceOf(
+      TirTokenFactoryApiClient
+    );
+    expect(runtime.createTirVectorDbClient(tirCredentials)).toBeInstanceOf(
+      TirVectorDbApiClient
+    );
+    expect(runtime.createTirVmSnapshotClient(tirCredentials)).toBeInstanceOf(
+      TirVmSnapshotApiClient
     );
   });
 

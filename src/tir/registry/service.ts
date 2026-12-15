@@ -3,7 +3,7 @@ import {
   type CredentialResolutionStore,
   type ResolvedTirCredentials
 } from '../../config/index.js';
-import { confirmUnlessForced } from '../../core/confirm.js';
+import { confirmByTypingUnlessForced } from '../../core/confirm.js';
 import { AppError, CliError, EXIT_CODES } from '../../core/errors.js';
 import {
   normalizePositiveId,
@@ -45,6 +45,7 @@ const REPOSITORY_MAX_PAGES = 100;
 
 export interface TirRegistryServiceDependencies {
   confirm(message: string): Promise<boolean>;
+  prompt(message: string): Promise<string>;
   createTirRegistryClient(
     credentials: ResolvedTirCredentials
   ): TirRegistryClient;
@@ -111,10 +112,18 @@ export class TirRegistryService {
   ): Promise<TirRegistryDeleteCommandResult> {
     const id = assertRegistryId(registryId);
     const context = await this.createContext(options);
-    const confirmed = await confirmUnlessForced(
+    // The name is read only when it will be asked for, so --force and a
+    // script without a terminal behave as before.
+    const name =
+      options.force === true || !this.dependencies.isInteractive
+        ? ''
+        : (await readRegistry(context, id)).namespace;
+    const confirmed = await confirmByTypingUnlessForced(
       this.dependencies,
       options.force,
-      `Delete registry ${id} and every image in it? This cannot be undone.`
+      `Delete registry ${id} and every image in it? This cannot be undone.`,
+      'registry name',
+      name
     );
     if (!confirmed) {
       return {
@@ -226,10 +235,12 @@ export class TirRegistryService {
       );
     }
 
-    const confirmed = await confirmUnlessForced(
+    const confirmed = await confirmByTypingUnlessForced(
       this.dependencies,
       options.force,
-      `Delete repository ${repository} and every image and tag in it? This cannot be undone.`
+      `Delete repository ${repository} and every image and tag in it? This cannot be undone.`,
+      'repository name',
+      `${registry.namespace}/${repository}`
     );
     const result = {
       action: 'repository-delete' as const,
@@ -285,7 +296,7 @@ export class TirRegistryService {
         (row) => row.digest === digest && row.tag !== null && row.tag !== tag
       )
       .map((row) => row.tag);
-    const confirmed = await confirmUnlessForced(
+    const confirmed = await confirmByTypingUnlessForced(
       this.dependencies,
       options.force,
       [
@@ -293,8 +304,10 @@ export class TirRegistryService {
         ...(siblings.length === 0
           ? []
           : [`Its other tags go too: ${siblings.join(', ')}.`]),
-        `Instances started from ${repository}:${tag} by tag cannot restart after this. This cannot be undone.`
-      ].join(' ')
+        `Containers started from ${repository}:${tag} by tag cannot restart after this. This cannot be undone.`
+      ].join(' '),
+      'tag',
+      tag
     );
     const result = {
       action: 'tag-delete' as const,
@@ -379,7 +392,7 @@ export function parseDigestReference(value: string): DigestReference | null {
   };
 }
 
-// What an instance create sends for a private image "<repo>:<tag>" or
+// What a container create sends for a private image "<repo>:<tag>" or
 // "<repo>@sha256:<digest>": the image ref, and the image app: JupyterLab, or
 // plain base OS. A tag is pinned to its digest (so the registry knows it is
 // in use and a re-pushed tag cannot change it); a digest reference is looked

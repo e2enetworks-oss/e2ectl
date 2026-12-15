@@ -96,8 +96,8 @@ export function assertPositiveInteger(value: string, flagName: string): number {
 
 export interface AssertNonEmptyTrimmedOptions {
   // When true, the trimmed value must contain only printable ASCII characters
-  // (`^[\x20-\x7E]+$`). Used for the subject, which the frontend/API reject when
-  // they contain Unicode-only or non-printable characters.
+  // (`^[\x20-\x7E]+$`). Used for the subject, which is refused when
+  // it contains Unicode-only or non-printable characters.
   asciiPrintableOnly?: boolean;
 }
 

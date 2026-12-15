@@ -18,6 +18,7 @@ interface GlobalOptions {
 export function buildTirTokenCommand(runtime: CliRuntime): Command {
   const service = new TirTokenService({
     confirm: (message) => runtime.confirm(message),
+    prompt: (message) => runtime.prompt(message),
     createTirTokenClient: (credentials) =>
       runtime.createTirTokenClient(credentials),
     // Read when a command runs: --json and --no-input turn prompts off.
@@ -36,7 +37,7 @@ export function buildTirTokenCommand(runtime: CliRuntime): Command {
     runtime.stdout.write(renderTirTokenResult(result, json));
   };
   const command = new Command('token').description(
-    'Manage the E2E API keys and tokens made in a TIR project. Create makes an E2E API key and token; delete revokes it.'
+    'Manage the E2E API keys and tokens made in a TIR project. Create makes an E2E API key and token; delete revokes it. Personal Access Tokens are not Token Factory model API keys; manage those with `e2ectl tir token-factory`.'
   );
 
   command.helpCommand('help [command]', 'Show help for a tir token command');

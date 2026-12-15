@@ -117,10 +117,10 @@ e2ectl tir kubernetes create ... \
   --node-pool-post-commit-behavior hourly
 # Add a committed pool
 e2ectl tir kubernetes node-pool create 103 --name system --plan-id <plan-id> \
-  --billing-type committed --committed-plan-id 2699
+  --billing-type committed --committed-plan-id <committed-plan-id>
 # Move an existing pool, including the control plane, to committed
 e2ectl tir kubernetes node-pool update 103 412 --billing-type committed \
-  --committed-plan-id 2699 --post-commit-behavior hourly
+  --committed-plan-id <committed-plan-id> --post-commit-behavior hourly
 # Change a committed pool's renewal
 e2ectl tir kubernetes node-pool update 103 412 --post-commit-behavior auto-renew
 ```

@@ -5,6 +5,7 @@ import type { CliRuntime } from '../../app/runtime.js';
 import { formatTirCommand } from '../api.js';
 import { renderTirAlertResult } from './formatter.js';
 import {
+  TIR_ALERT_METRIC_HELP,
   TIR_ALERT_OPERATORS,
   TIR_ALERT_RESOURCE_TYPES,
   TIR_ALERT_SEVERITIES,
@@ -16,17 +17,21 @@ import type {
   TirAlertCreateOptions,
   TirAlertDeleteOptions,
   TirAlertGroupCreateOptions,
+  TirAlertGroupTestOptions,
   TirAlertGroupUpdateOptions,
   TirAlertListOptions,
   TirAlertUpdateOptions
 } from './types.js';
 
+const SLACK_TOKEN_FILE_HELP =
+  'Slack group, token mode: a file holding the bot token (xoxb-...), or - to read it from stdin.';
+const CHANNEL_ID_HELP =
+  'Slack group, token mode: the ID of the channel the bot posts to, such as C0123456789.';
+const SLACK_GROUP_EXAMPLES = `\nA Slack group sends through an incoming webhook (--url) or a bot token (--slack-token-file with --channel-id).\n\nExamples:\n  ${formatTirCommand('alert group create --name ops-email --type email --member-email ops@example.com')}\n  ${formatTirCommand('alert group create --name ops-slack --type slack --slack-token-file ./slack-token --channel-id C0123456789')}\n`;
+
 interface GlobalOptions {
   json?: boolean;
 }
-
-const METRIC_HELP =
-  'Metric. instance: cpu, memory, disk_usage, ephemeral_storage, gpu_temperature, gpu_power. vm: cpu, memory, gpu_temperature, gpu_power, network_bandwidth, network_packet_rate, storage_iops, storage_throughput. training-cluster: cpu, memory, gpu_temperature, gpu_memory, xid_error, slurm_nodes_down, slurm_jobs_pending, slurm_jobs_failed, slurm_jobs_node_failed.';
 
 export function buildTirAlertCommand(runtime: CliRuntime): Command {
   const service = new TirAlertService({
@@ -91,7 +96,7 @@ export function buildTirAlertCommand(runtime: CliRuntime): Command {
     command
       .command('create')
       .description(
-        `Create an alert rule. It watches nothing until it is attached with \`${formatTirCommand('instance alert attach <instanceId> --alert-id <id>')}\`.`
+        `Create an alert rule. It watches nothing until it is attached with \`${formatTirCommand('container alert attach <containerId> --alert-id <id>')}\`.`
       )
       .requiredOption('--name <name>', 'Rule name, unique in the project.')
       .addOption(
@@ -99,7 +104,7 @@ export function buildTirAlertCommand(runtime: CliRuntime): Command {
           .choices(TIR_ALERT_RESOURCE_TYPES)
           .makeOptionMandatory()
       )
-      .requiredOption('--metric <metric>', METRIC_HELP)
+      .requiredOption('--metric <metric>', TIR_ALERT_METRIC_HELP)
       .addOption(
         new Option(
           '--operator <operator>',
@@ -245,7 +250,10 @@ function buildGroupCommand(
         '--url <url>',
         'Slack group: the Slack incoming-webhook URL (https://hooks.slack.com/services/...).'
       )
+      .option('--slack-token-file <path>', SLACK_TOKEN_FILE_HELP)
+      .option('--channel-id <id>', CHANNEL_ID_HELP)
       .option('--description <text>', 'Description.')
+      .addHelpText('after', SLACK_GROUP_EXAMPLES)
   ).action(
     async (options: TirAlertGroupCreateOptions, commandInstance: Command) => {
       write(await service.createGroup(options), commandInstance);
@@ -266,6 +274,14 @@ function buildGroupCommand(
         collectValues
       )
       .option('--url <url>', 'Slack group: a new Slack incoming-webhook URL.')
+      .option(
+        '--slack-token-file <path>',
+        `${SLACK_TOKEN_FILE_HELP} Needs --channel-id.`
+      )
+      .option(
+        '--channel-id <id>',
+        `${CHANNEL_ID_HELP} Needs --slack-token-file.`
+      )
   ).action(
     async (
       groupId: string,
@@ -273,6 +289,25 @@ function buildGroupCommand(
       commandInstance: Command
     ) => {
       write(await service.updateGroup(groupId, options), commandInstance);
+    }
+  );
+
+  addTirContextOptions(
+    command
+      .command('test')
+      .description(
+        'Send a sample alert to Slack to check a webhook URL or a bot token and channel before you save them in a group.'
+      )
+      .option('--url <url>', 'The Slack incoming-webhook URL to test.')
+      .option('--slack-token-file <path>', SLACK_TOKEN_FILE_HELP)
+      .option('--channel-id <id>', CHANNEL_ID_HELP)
+      .addHelpText(
+        'after',
+        `\nExamples:\n  ${formatTirCommand('alert group test --url https://hooks.slack.com/services/T000/B000/XXXX')}\n  ${formatTirCommand('alert group test --slack-token-file ./slack-token --channel-id C0123456789')}\n`
+      )
+  ).action(
+    async (options: TirAlertGroupTestOptions, commandInstance: Command) => {
+      write(await service.testGroup(options), commandInstance);
     }
   );
 

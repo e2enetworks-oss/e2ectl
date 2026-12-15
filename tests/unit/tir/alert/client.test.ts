@@ -15,6 +15,11 @@ describe('TirAlertApiClient', () => {
     await client.getGroup(3);
     await client.updateGroup(3, { name: 'oncall' });
     await client.listProjectMembers('91011');
+    await client.testSlack({
+      channel_id: 'C0123456789',
+      mode: 'token',
+      token: 'xoxb-1'
+    });
 
     expect(calls).toEqual([
       { method: 'GET', options: {}, path: '/alerts/' },
@@ -43,7 +48,20 @@ describe('TirAlertApiClient', () => {
           path: '/alerts/monitoring-groups/3/'
         }
       },
-      { method: 'GET', options: undefined, path: '/projects/91011/members/' }
+      { method: 'GET', options: undefined, path: '/projects/91011/members/' },
+      {
+        method: 'POST',
+        options: {
+          body: {
+            config: {
+              channel_id: 'C0123456789',
+              mode: 'token',
+              token: 'xoxb-1'
+            }
+          }
+        },
+        path: '/alerts/monitoring-groups/test-slack/'
+      }
     ]);
   });
 });

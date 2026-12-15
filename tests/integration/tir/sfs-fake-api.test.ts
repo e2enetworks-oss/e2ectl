@@ -38,7 +38,7 @@ async function runAgainst(
 }
 
 describe('tir sfs against a fake TIR API', () => {
-  it('reports an SFS in use as in use, naming the instance and cluster', async () => {
+  it('reports an SFS in use as in use, naming the container and cluster', async () => {
     const result = await runAgainst(
       {
         'DELETE /gpu/distributed_jobs/sfs/9/': () => ({

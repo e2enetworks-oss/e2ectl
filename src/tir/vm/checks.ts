@@ -237,10 +237,12 @@ export function chargeQuestion(
 }
 
 export function freeDiskFor(plan: TirPlanItem): number {
-  const gpus = plan.gpu?.count ?? 0;
-  return gpus > 0 && plan.series !== 'MIG'
-    ? GPU_FREE_DISK_GB
-    : CPU_FREE_DISK_GB;
+  return freeDiskForGpus(plan.series === 'MIG' ? 0 : (plan.gpu?.count ?? 0));
+}
+
+// The same for whole GPUs given directly, as on a private cluster.
+export function freeDiskForGpus(gpus: number): number {
+  return gpus > 0 ? GPU_FREE_DISK_GB : CPU_FREE_DISK_GB;
 }
 
 // The image version must be in the VM catalogue (app_name=vm).

@@ -1,5 +1,6 @@
 import { formatCliCommand } from '../app/metadata.js';
 import { AppError, EXIT_CODES, type ExitCode } from '../core/errors.js';
+import { waitForStatus } from '../core/waiter.js';
 import {
   HttpTransport,
   type ApiClientCredentials,
@@ -136,6 +137,53 @@ export function mapTirError(
   return error;
 }
 
+// A backend 4xx that wraps a failed upstream call (an outage, a busy quota, a
+// key store that could not be read). On a read it must exit 5 so waitForStatus
+// retries it; on a write it is an uncertain write (the after-write rule). Any
+// other error passes through.
+export function asUpstreamFailure(
+  error: unknown,
+  method: HttpMethod,
+  patterns: readonly RegExp[]
+): unknown {
+  if (!(error instanceof AppError)) {
+    return error;
+  }
+  const status = error.httpStatus;
+  if (status === undefined || status < 400 || status > 499) {
+    return error;
+  }
+  // Never remap auth/permission/not-found: TIR 403 -> 1, and a retry loop on a
+  // permission error is wrong. The product patterns are text, so this
+  // guard is what keeps a broad pattern from swallowing those codes.
+  if (status === 401 || status === 403 || status === 404) {
+    return error;
+  }
+  // A 429 was refused before anything ran, so a write did not go through.
+  if (method !== 'GET' && status === 429) {
+    return error;
+  }
+  const text = `${error.message}\n${tirApiText(error)}`;
+  // Patterns are reused across polls; reset lastIndex so a /g pattern matches
+  // from the start on every read instead of carrying state between calls.
+  const matches = patterns.some((pattern) => {
+    pattern.lastIndex = 0;
+    return pattern.test(text);
+  });
+  if (!matches) {
+    return error;
+  }
+
+  return rebuildError(error, {
+    code: method === 'GET' ? 'API_REQUEST_FAILED' : 'TIR_WRITE_UNCERTAIN',
+    exitCode: method === 'GET' ? EXIT_CODES.network : EXIT_CODES.general,
+    suggestion:
+      method === 'GET'
+        ? 'Try again. If it keeps failing, check the console.'
+        : WRITE_UNCERTAIN_SUGGESTION
+  });
+}
+
 // The API names some products by internal names; say what users know.
 function toPublicNames(text: string): string {
   return text.replace(/slinky[\s_-]?cluster(s?)/gi, 'training cluster$1');
@@ -203,10 +251,12 @@ function isUncertainWrite(error: AppError): boolean {
 }
 
 // A TIR failure with a new code, and optionally a new message, details,
-// next step, exit code and done ids. Keeps the HTTP status and the API's raw errors.
+// next step, exit code and done ids. Keeps the HTTP status, and the API's raw
+// errors unless new ones are given.
 export function rebuildError(
   error: AppError,
   changes: {
+    apiErrors?: unknown;
     code: string;
     details?: string[];
     doneIds?: number[];
@@ -217,7 +267,7 @@ export function rebuildError(
 ): AppError {
   const doneIds = changes.doneIds ?? error.doneIds;
   return new AppError(changes.message ?? error.message, {
-    apiErrors: error.apiErrors,
+    apiErrors: changes.apiErrors ?? error.apiErrors,
     cause: error,
     code: changes.code,
     details: changes.details ?? error.details,
@@ -267,9 +317,9 @@ export interface TirWaitTimeoutInput {
   id: number;
   // A sentence added to the next step, such as why a VM can take hours.
   note?: string;
-  // "Instance", "VM", "Kubernetes cluster".
+  // "Container", "VM", "Kubernetes cluster".
   noun: string;
-  // The command group: "instance", "vm", "kubernetes".
+  // The command group: "container", "vm", "kubernetes".
   product: string;
 }
 
@@ -286,6 +336,85 @@ export function tirWaitTimeoutError(input: TirWaitTimeoutInput): AppError {
       ...(input.note === undefined ? [] : [input.note])
     ].join(' ')
   });
+}
+
+interface TirWaitForDeletedOptions<TValue> {
+  // Names the resource in progress lines, for example "Load balancer 9001".
+  label: string;
+  poll: { intervalMs: number; timeoutMs: number };
+  progress?: (line: string) => void;
+  // One read of the resource; a 404 means it is gone, unless it is the
+  // API's answer for a key or token it does not know.
+  read(): Promise<TValue>;
+  // The status line while the resource is still there. Defaults to "deleting".
+  describe?: (value: TValue) => string;
+  // What to say when the deadline passes. The delete was accepted; whether
+  // billing has stopped is the product's to say.
+  timeout: { message: string; suggestion: string };
+}
+
+type TirWaitForDeletedFailure<TValue> =
+  | { failure?: undefined; isFailed?: undefined }
+  | {
+      // A status that means the delete failed before the resource disappears.
+      isFailed(value: TValue): boolean;
+      // The error to throw when isFailed matches.
+      failure: { code: string; message: string; suggestion: string };
+    };
+
+export type TirWaitForDeletedInput<TValue = unknown> =
+  TirWaitForDeletedOptions<TValue> & TirWaitForDeletedFailure<TValue>;
+
+type DeletedRead<TValue> = { gone: true } | { gone: false; value: TValue };
+
+// A delete --wait: poll get until it is a 404. A read that fails for a reason
+// worth retrying (exit 5) is retried with waitForStatus's budget and then
+// becomes WAIT_CHECK_FAILED; any other error is rethrown. A deadline that
+// passes is TIR_WAIT_TIMEOUT with the caller's text: the delete request was
+// accepted, and some products bill until it finishes. A status the caller
+// marks as failed stops at once and throws the caller's failure error.
+export async function waitForDeleted<TValue = unknown>(
+  input: TirWaitForDeletedInput<TValue>
+): Promise<void> {
+  const result = await waitForStatus<DeletedRead<TValue>>({
+    describe: (value) =>
+      value.gone ? 'deleted' : (input.describe?.(value.value) ?? 'deleting'),
+    isDone: (value) => value.gone,
+    isFailed: (value) => !value.gone && input.isFailed?.(value.value) === true,
+    label: input.label,
+    poll: input.poll,
+    ...(input.progress === undefined ? {} : { progress: input.progress }),
+    read: async () => {
+      try {
+        return { gone: false, value: await input.read() };
+      } catch (error: unknown) {
+        if (
+          error instanceof AppError &&
+          error.httpStatus === 404 &&
+          error.exitCode !== EXIT_CODES.auth
+        ) {
+          return { gone: true };
+        }
+        throw error;
+      }
+    }
+  });
+
+  if (result === undefined) {
+    throw new AppError(input.timeout.message, {
+      code: 'TIR_WAIT_TIMEOUT',
+      exitCode: EXIT_CODES.general,
+      suggestion: input.timeout.suggestion
+    });
+  }
+
+  if (result.failed && input.failure !== undefined) {
+    throw new AppError(input.failure.message, {
+      code: input.failure.code,
+      exitCode: EXIT_CODES.general,
+      suggestion: input.failure.suggestion
+    });
+  }
 }
 
 // Runs what follows a create's POST or an update's PUT that went through.

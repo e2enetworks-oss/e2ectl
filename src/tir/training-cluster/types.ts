@@ -41,12 +41,19 @@ export interface TirTrainingClusterApiItem {
   } | null;
   name: string;
   no_of_nodes?: number | null;
+  // Only on get. The controller restarts on a Slurm configuration change
+  // on chart 1.0.2.
+  chart_version?: string | null;
   private_cloud_id?: number | null;
-  reserve_ip?: { ip_address?: string | null }[] | null;
+  reserve_ip?: { id?: number; ip_address?: string | null }[] | null;
   sku_details?: {
     plan?: TirTrainingClusterApiPrice | null;
     specs?: TirTrainingClusterApiSpecs | null;
   } | null;
+  // Only on get: the saved Slurm configuration and the Slurm node names a
+  // partition may select.
+  slurm_config?: Partial<TirTrainingClusterSlurmConfig> | null;
+  slurm_config_nodes?: string[] | null;
   // Only on get. Empty or missing while the login service has no address.
   ssh_public_ip?: string | null;
   ssh_keys?: { label?: string | null; pk: number }[] | null;
@@ -128,6 +135,46 @@ export interface TirTrainingClusterApiStorage {
 
 export type TirTrainingClusterStorageType = 'dataset' | 'pfs' | 'sfs';
 
+// A partition as Slurm reports it.
+export interface TirTrainingClusterApiPartition {
+  default_time?: string | null;
+  max_time?: string | null;
+  no_nodes?: number | null;
+  // Slurm's compact list, like slinky-[0-3].
+  nodes?: string | null;
+  partition_name: string;
+  state?: string | null;
+}
+
+export interface TirTrainingClusterApiPod {
+  // The console's short name, like worker-0 or slurm-login.
+  alias: string;
+  name: string;
+}
+
+// The Slurm configuration as the API stores it, and as the CLI reads and
+// prints it.
+export interface TirTrainingClusterSlurmPartition {
+  default_time: string;
+  enabled: boolean;
+  extra_config: string;
+  max_time: string;
+  name: string;
+  // Slurm node names; ["ALL"] is every node.
+  nodes: string[];
+  state: string;
+}
+
+export interface TirTrainingClusterSlurmConfig {
+  controller_epilog_script: string;
+  controller_prolog_script: string;
+  default_partition: string;
+  extra_slurm_conf: string;
+  partitions: TirTrainingClusterSlurmPartition[];
+  worker_epilog_script: string;
+  worker_prolog_script: string;
+}
+
 export interface TirTrainingClusterMountBody {
   id: number;
   mount_path: string;
@@ -148,6 +195,8 @@ export interface TirTrainingClusterCreateBody {
   sfs_mount_list: TirTrainingClusterMountBody[];
   sku_id: number;
   sku_item_price_id: number;
+  // Only when --slurm-config-file is given.
+  slurm_config?: Partial<TirTrainingClusterSlurmConfig>;
   ssh_key_ids: number[];
 }
 
@@ -229,6 +278,27 @@ export interface TirTrainingClusterJobItem {
   user: string | null;
 }
 
+export interface TirTrainingClusterPartitionItem {
+  default: boolean;
+  default_time: string | null;
+  enabled: boolean;
+  // Known to Slurm now; false for a saved partition Slurm does not show
+  // (disabled, or none of its nodes left).
+  live: boolean;
+  max_time: string | null;
+  name: string;
+  node_count: number | null;
+  nodes: string[];
+  // Managed by the platform: it cannot be changed or deleted.
+  platform: boolean;
+  state: string | null;
+}
+
+export interface TirTrainingClusterSecurityGroupItem {
+  id: number;
+  name: string;
+}
+
 export interface TirTrainingClusterStorageItem {
   holds_login_homes: boolean;
   id: number;
@@ -267,6 +337,7 @@ export interface TirTrainingClusterCreateOptions
   planId?: string;
   securityGroupId?: string;
   sfsId: string[];
+  slurmConfigFile?: string;
   sshKeyId: string[];
 }
 
@@ -297,6 +368,34 @@ export interface TirTrainingClusterStorageOptions extends TirTrainingClusterForc
   datasetId?: string[];
   pfsId?: string[];
   sfsId?: string[];
+}
+
+export interface TirTrainingClusterSlurmConfigOptions extends TirTrainingClusterForceOptions {
+  slurmConfigFile: string;
+}
+
+export interface TirTrainingClusterPartitionOptions extends TirTrainingClusterForceOptions {
+  default?: boolean;
+  defaultTime?: string;
+  disable?: boolean;
+  enable?: boolean;
+  extraConfig?: string;
+  maxTime?: string;
+  name: string;
+  node?: string[];
+  state?: string;
+}
+
+export interface TirTrainingClusterLogOptions extends TirContextOptions {
+  pod?: string;
+}
+
+export interface TirTrainingClusterSecurityGroupOptions extends TirTrainingClusterForceOptions {
+  securityGroupId: string[];
+}
+
+export interface TirTrainingClusterReservedIpOptions extends TirTrainingClusterForceOptions {
+  reservedIpId: string;
 }
 
 // ---- Results ----
@@ -429,6 +528,81 @@ export interface TirTrainingClusterStorageChangeResult {
   type: TirTrainingClusterStorageType;
 }
 
+export interface TirTrainingClusterReconfigureResult extends StateResult {
+  action: 'reconfigure';
+}
+
+export interface TirTrainingClusterSlurmConfigGetResult {
+  action: 'slurm-config-get';
+  item: TirTrainingClusterSlurmConfig;
+  training_cluster_id: number;
+}
+
+export interface TirTrainingClusterSlurmConfigUpdateResult {
+  action: 'slurm-config-update';
+  cancelled: boolean;
+  changed: boolean;
+  item: TirTrainingClusterSlurmConfig;
+  training_cluster_id: number;
+}
+
+export interface TirTrainingClusterPartitionListResult {
+  action: 'partition-list';
+  items: TirTrainingClusterPartitionItem[];
+  training_cluster_id: number;
+}
+
+export interface TirTrainingClusterPartitionChangeResult {
+  action: 'partition-add' | 'partition-update';
+  changed: boolean;
+  // The partition as saved, and whether it is the default.
+  item: TirTrainingClusterSlurmPartition & { default: boolean };
+  training_cluster_id: number;
+  warnings?: string[];
+}
+
+export interface TirTrainingClusterPartitionDeleteResult {
+  action: 'partition-delete';
+  cancelled: boolean;
+  name: string;
+  training_cluster_id: number;
+  waited: false;
+}
+
+export interface TirTrainingClusterLogListResult {
+  action: 'log-list';
+  lines: string[];
+  // The pod shown, null when the cluster reports none.
+  pod: string | null;
+  pods: string[];
+  training_cluster_id: number;
+}
+
+export interface TirTrainingClusterSecurityGroupListResult {
+  action: 'security-group-list';
+  items: TirTrainingClusterSecurityGroupItem[];
+  training_cluster_id: number;
+}
+
+export interface TirTrainingClusterSecurityGroupChangeResult {
+  action: 'security-group-attach' | 'security-group-detach';
+  // Detach only: it can prompt.
+  cancelled?: boolean;
+  done_ids: number[];
+  security_group_ids: number[];
+  training_cluster_id: number;
+  warnings?: string[];
+}
+
+export interface TirTrainingClusterReservedIpChangeResult {
+  action: 'reserved-ip-attach' | 'reserved-ip-detach';
+  // Detach only: it can prompt.
+  cancelled?: boolean;
+  done_ids: number[];
+  reserved_ip_ids: number[];
+  training_cluster_id: number;
+}
+
 export type TirTrainingClusterCommandResult =
   | TirTrainingClusterCreateResult
   | TirTrainingClusterDeleteResult
@@ -437,10 +611,20 @@ export type TirTrainingClusterCommandResult =
   | TirTrainingClusterJobListResult
   | TirTrainingClusterListResult
   | TirTrainingClusterNodeListResult
+  | TirTrainingClusterLogListResult
   | TirTrainingClusterNodeRebootResult
+  | TirTrainingClusterPartitionChangeResult
+  | TirTrainingClusterPartitionDeleteResult
+  | TirTrainingClusterPartitionListResult
   | TirTrainingClusterPlanListResult
+  | TirTrainingClusterReconfigureResult
+  | TirTrainingClusterReservedIpChangeResult
   | TirTrainingClusterResizeResult
   | TirTrainingClusterRestartResult
+  | TirTrainingClusterSecurityGroupChangeResult
+  | TirTrainingClusterSecurityGroupListResult
+  | TirTrainingClusterSlurmConfigGetResult
+  | TirTrainingClusterSlurmConfigUpdateResult
   | TirTrainingClusterSshKeyResult
   | TirTrainingClusterStorageChangeResult
   | TirTrainingClusterStorageListResult

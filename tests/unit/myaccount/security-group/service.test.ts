@@ -423,10 +423,129 @@ describe('SecurityGroupService', () => {
         rulesFile: '/tmp/bad-rules.json'
       })
     ).rejects.toMatchObject({
-      message: 'Rules content is not valid JSON.'
+      message: 'Rules content is not valid JSON.',
+      suggestion:
+        'Fix the JSON syntax so the file contains a valid array of security-group rule objects.'
     });
 
     expect(createSecurityGroupClient).not.toHaveBeenCalled();
+  });
+
+  it('refuses a rule field the console does not send, before any API call', async () => {
+    const { createSecurityGroupClient, readRulesFile, service } =
+      createServiceFixture();
+
+    readRulesFile.mockResolvedValue(
+      JSON.stringify([{ ...sampleRules()[0], network_id: 99 }])
+    );
+
+    await expect(
+      service.createSecurityGroup({
+        profile: 'prod',
+        name: 'web-sg',
+        rulesFile: '/tmp/rules.json'
+      })
+    ).rejects.toMatchObject({
+      code: 'INVALID_RULES_FILE',
+      message: 'Rule 1: unknown field "network_id".'
+    });
+
+    expect(createSecurityGroupClient).not.toHaveBeenCalled();
+  });
+
+  it('refuses a rule field with the wrong type', async () => {
+    const { createSecurityGroupClient, readRulesFile, service } =
+      createServiceFixture();
+
+    readRulesFile.mockResolvedValue(
+      JSON.stringify([{ ...sampleRules()[0], network_size: '24' }])
+    );
+
+    await expect(
+      service.createSecurityGroup({
+        profile: 'prod',
+        name: 'web-sg',
+        rulesFile: '/tmp/rules.json'
+      })
+    ).rejects.toMatchObject({
+      message: 'Rule 1: network_size must be a whole number of at least 1.'
+    });
+
+    expect(createSecurityGroupClient).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    [
+      { network_size: 2.5 },
+      'Rule 1: network_size must be a whole number of at least 1.'
+    ],
+    [
+      { network_size: 0 },
+      'Rule 1: network_size must be a whole number of at least 1.'
+    ],
+    [{ protocol_name: 6 }, 'Rule 1: protocol_name must be a string.']
+  ])('refuses %j in a rule', async (field, message) => {
+    const { createSecurityGroupClient, readRulesFile, service } =
+      createServiceFixture();
+
+    readRulesFile.mockResolvedValue(
+      JSON.stringify([{ ...sampleRules()[0], ...field }])
+    );
+
+    await expect(
+      service.createSecurityGroup({
+        profile: 'prod',
+        name: 'web-sg',
+        rulesFile: '/tmp/rules.json'
+      })
+    ).rejects.toMatchObject({ code: 'INVALID_RULES_FILE', message });
+    expect(createSecurityGroupClient).not.toHaveBeenCalled();
+  });
+
+  it('sends a whole-number network_size from the rules file', async () => {
+    const { createSecurityGroup, readRulesFile, service } =
+      createServiceFixture();
+
+    readRulesFile.mockResolvedValue(
+      JSON.stringify([{ ...sampleRules()[0], network_size: 24 }])
+    );
+
+    await service.createSecurityGroup({
+      profile: 'prod',
+      name: 'web-sg',
+      rulesFile: '/tmp/rules.json'
+    });
+
+    expect(createSecurityGroup).toHaveBeenCalledWith(
+      expect.objectContaining({
+        rules: [{ ...sampleRules()[0], network_size: 24 }]
+      })
+    );
+  });
+
+  it('drops id and vpc_id copied from get --json instead of sending them', async () => {
+    const { createSecurityGroup, readRulesFile, service } =
+      createServiceFixture();
+
+    readRulesFile.mockResolvedValue(
+      JSON.stringify(
+        sampleRules().map((rule, index) => ({
+          ...rule,
+          id: index + 1,
+          vpc_id: null
+        }))
+      )
+    );
+
+    await service.createSecurityGroup({
+      profile: 'prod',
+      name: 'web-sg',
+      rulesFile: '/tmp/rules.json'
+    });
+
+    expect(createSecurityGroup).toHaveBeenCalledWith(
+      expect.objectContaining({ rules: sampleRules() })
+    );
   });
 
   it('rejects invalid local update input before client or network work', async () => {
@@ -512,13 +631,14 @@ describe('SecurityGroupService', () => {
         rulesFile: '/tmp/object-rules.json'
       })
     ).rejects.toMatchObject({
-      message: 'Rules content must be a JSON array.'
+      message: 'Rules content must be a JSON array.',
+      suggestion: 'Provide a JSON array of security-group rule objects.'
     });
 
     expect(createSecurityGroupClient).not.toHaveBeenCalled();
   });
 
-  it('rejects rule entries that are not backend-compatible objects', async () => {
+  it('rejects rule entries that are not security-group rule objects', async () => {
     const { createSecurityGroupClient, readRulesFile, service } =
       createServiceFixture();
 
@@ -532,7 +652,9 @@ describe('SecurityGroupService', () => {
       })
     ).rejects.toMatchObject({
       message:
-        'Rule 1 must be a JSON object compatible with the backend rule schema.'
+        'Rule 1 must be a JSON object describing one security-group rule.',
+      suggestion:
+        'Each rule entry should be an object, for example {"network":"any","rule_type":"Inbound","protocol_name":"Custom_TCP","port_range":"22"}.'
     });
 
     expect(createSecurityGroupClient).not.toHaveBeenCalled();

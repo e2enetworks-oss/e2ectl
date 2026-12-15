@@ -42,11 +42,14 @@ function runtimeWith(
     createTirImageClient: unused,
     createTirNotebookClient: () => client,
     createTirPlanClient: unused,
+    createTirPrivateClusterClient: unused,
     createTirReservedIpClient: unused,
     createTirSecurityGroupClient: unused,
     createTirSshKeyClient: unused,
+    createTirVmSnapshotClient: unused,
     createTirVpcClient: unused,
     isInteractive: false,
+    prompt: () => Promise.resolve(''),
     stderr: new MemoryWriter(),
     store: config
   };

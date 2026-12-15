@@ -38,13 +38,13 @@ describe('droppedSshKeys', () => {
 
 describe('sshKeysDroppedError', () => {
   it('speaks about one key in the singular', () => {
-    const error = sshKeysDroppedError(4821, 'instance', [702]);
+    const error = sshKeysDroppedError(4821, 'container', [702]);
 
     expect(error).toMatchObject({
       code: 'TIR_SSH_KEY_DROPPED',
       exitCode: EXIT_CODES.general,
       message:
-        'SSH key 702 was on instance 4821 before the change and is gone now.',
+        'SSH key 702 was on container 4821 before the change and is gone now.',
       suggestion: 'Ask the owner of SSH key 702 to attach it again.'
     });
   });
@@ -63,12 +63,12 @@ describe('sshKeysDroppedError', () => {
 
 describe('sshKeysNotAppliedError', () => {
   it('speaks about one key in the singular', () => {
-    const error = sshKeysNotAppliedError(4821, 'instance', [78]);
+    const error = sshKeysNotAppliedError(4821, 'container', [78]);
 
     expect(error).toMatchObject({
       code: 'TIR_SSH_KEY_NOT_APPLIED',
       exitCode: EXIT_CODES.general,
-      message: 'SSH key 78 did not land on instance 4821.',
+      message: 'SSH key 78 did not land on container 4821.',
       suggestion: 'Check `e2ectl tir ssh-key list`, then run the command again.'
     });
   });

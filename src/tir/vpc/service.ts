@@ -3,7 +3,7 @@ import {
   type CredentialResolutionStore,
   type ResolvedTirCredentials
 } from '../../config/index.js';
-import { confirmUnlessForced } from '../../core/confirm.js';
+import { confirmByTypingUnlessForced } from '../../core/confirm.js';
 import { AppError, CliError, EXIT_CODES } from '../../core/errors.js';
 import {
   normalizePositiveId,
@@ -46,6 +46,7 @@ const MAX_PREFIX = 28;
 
 export interface TirVpcServiceDependencies {
   confirm(message: string): Promise<boolean>;
+  prompt(message: string): Promise<string>;
   createTirVpcClient(credentials: ResolvedTirCredentials): TirVpcClient;
   isInteractive: boolean;
   // Test-only: how often --wait polls, in milliseconds.
@@ -151,10 +152,12 @@ export class TirVpcService {
       throw inUseError(id);
     }
 
-    const confirmed = await confirmUnlessForced(
+    const confirmed = await confirmByTypingUnlessForced(
       this.dependencies,
       options.force,
-      `Delete VPC ${id} (${current.name}, ${current.cidr})? Billing stops once it is deleted.`
+      `Delete VPC ${id} (${current.name}, ${current.cidr})? Billing stops once it is deleted.`,
+      'VPC name',
+      current.name
     );
     if (!confirmed) {
       return { action: 'delete', cancelled: true, vpc_id: id, waited: false };

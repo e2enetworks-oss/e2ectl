@@ -80,9 +80,7 @@ export function buildSecurityGroupCommand(runtime: CliRuntime): Command {
   addContextOptions(
     command
       .command('create')
-      .description(
-        'Create a security group from a backend-compatible JSON rules file or stdin.'
-      )
+      .description('Create a security group from a JSON rules file or stdin.')
       .requiredOption('--name <name>', 'Security group name.')
       .requiredOption(
         '--rules-file <path>',
@@ -106,7 +104,7 @@ export function buildSecurityGroupCommand(runtime: CliRuntime): Command {
     command
       .command('update <securityGroupId>')
       .description(
-        'Replace the full desired security-group rule set from a backend-compatible JSON rules file or stdin.'
+        'Replace the full desired security-group rule set from a JSON rules file or stdin.'
       )
       .requiredOption('--name <name>', 'Security group name.')
       .requiredOption(

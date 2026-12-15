@@ -39,7 +39,8 @@ const KEY_TYPE_LABELS: Record<string, string> = {
 };
 
 const USAGE_TYPES: Record<string, string> = {
-  instance: 'instance',
+  instance: 'container',
+  notebook: 'container',
   training_cluster: 'training-cluster',
   vm: 'vm'
 };

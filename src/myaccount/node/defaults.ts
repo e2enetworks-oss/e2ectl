@@ -18,7 +18,7 @@ type PartialNodeCreateRequest = DefaultNodeCreateRequest &
   BuildNodeCreateRequestInput;
 
 // Keep the create payload aligned with the public-node serializer:
-// send only the explicit CLI choices here and let the backend apply
+// send only the explicit CLI choices here and let the API apply
 // defaults for SG, VPC, reserve IP, encryption, and volume fields.
 export const DEFAULT_NODE_CREATE_REQUEST = {
   backups: false,

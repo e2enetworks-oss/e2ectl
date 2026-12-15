@@ -6,6 +6,7 @@ import {
   CATEGORIES_REQUIRING_COMPONENT,
   CATEGORIES_REQUIRING_PRIORITY,
   COMMENT_MAX_LENGTH,
+  CATEGORY_DEPARTMENTS,
   DEFAULT_CHANNEL,
   DESCRIPTION_MAX_LENGTH,
   SUBJECT_MAX_LENGTH,
@@ -18,7 +19,6 @@ import {
   buildListResult,
   extractThreadText,
   isSummaryTruncated,
-  normalizeSupportTicketDepartment,
   normalizeSupportTicketDetail,
   normalizeSupportTicketThread,
   normalizeSupportTicketTimelineEvent
@@ -49,7 +49,6 @@ import type {
   SupportTicketCreateOptions,
   SupportTicketCreateRequest,
   SupportTicketCreateResult,
-  SupportTicketDepartmentsCommandResult,
   SupportTicketGetCommandResult,
   SupportTicketGetOptions,
   SupportTicketGetQuery,
@@ -84,24 +83,10 @@ export class SupportTicketService {
 
     const client = await this.createClient(options);
     const created = await client.createTicket(
-      buildCreateTicketRequest(input, attachments, options.isPriorityTicket)
+      buildCreateTicketRequest(input, attachments)
     );
 
     return loadCreatedTicket(client, created, input);
-  }
-
-  async listDepartments(
-    options: SupportTicketContextOptions
-  ): Promise<SupportTicketDepartmentsCommandResult> {
-    const client = await this.createClient(options);
-    const departments = await client.listDepartments();
-
-    return {
-      action: 'department-list',
-      departments: departments.map((department) =>
-        normalizeSupportTicketDepartment(department)
-      )
-    };
   }
 
   async getTicket(
@@ -173,7 +158,6 @@ export class SupportTicketService {
       '--comment',
       COMMENT_MAX_LENGTH
     );
-    const channel = normalizeOptionalString(options.channel);
     const { contactEmail, contactType } = parseContactContext(options);
     const { abuseTicket, socTicket } = parseTicketTypeFlags(options);
     const attachments = await readAndEncodeAttachments(
@@ -185,7 +169,6 @@ export class SupportTicketService {
     const result = await client.replyTicket(normalizedTicketId, {
       abuse_ticket: abuseTicket,
       soc_ticket: socTicket,
-      ...(channel === undefined ? {} : { channel }),
       comment,
       contact_person_email: contactEmail ?? '',
       contact_person_type: contactType ?? '',
@@ -272,9 +255,12 @@ export class SupportTicketService {
         ? undefined
         : assertPositiveInteger(options.year, '--year');
 
+    const { abuseTicket, socTicket } = parseTicketTypeFlags(options);
     const client = await this.createClient(options);
     const events = await client.getTimeline(normalizedTicketId, {
+      ...(abuseTicket ? { abuse_ticket: true } : {}),
       ...(month === undefined ? {} : { month }),
+      ...(socTicket ? { soc_ticket: true } : {}),
       ...(year === undefined ? {} : { year })
     });
 
@@ -314,7 +300,11 @@ export class SupportTicketService {
         // thread body. If that fails (or yields no text) we keep the truncated
         // summary but flag it as incomplete so the gap is never silent.
         try {
-          const detail = await client.getThread(normalizedTicketId, thread.id);
+          const detail = await client.getThread(
+            normalizedTicketId,
+            thread.id,
+            buildGetQuery(undefined, undefined, typeFlags)
+          );
           const fullText = extractThreadText(detail);
           return fullText === undefined
             ? normalizeSupportTicketThread(thread, false)
@@ -356,7 +346,6 @@ export class SupportTicketService {
 
 interface CreateTicketInput extends SupportTicketContactContext {
   ccEmails: string[] | undefined;
-  channel: string;
   component: string | undefined;
   department: number;
   description: string;
@@ -380,15 +369,13 @@ function parseCreateTicketInput(
     '--description',
     DESCRIPTION_MAX_LENGTH
   );
-  const department = assertPositiveInteger(
-    options.departmentId,
-    '--department-id'
-  );
   const ticketCategory = assertEnum(
     options.category,
     VALID_TICKET_CATEGORIES,
     '--category'
   );
+  // The console sets the department from the category; it has no picker.
+  const department = CATEGORY_DEPARTMENTS[ticketCategory];
   const priority =
     options.priority === undefined
       ? undefined
@@ -396,7 +383,6 @@ function parseCreateTicketInput(
   const { contactEmail, contactType } = parseContactContext(options);
   const ccEmails = normalizeCcEmails(options.cc);
   const component = normalizeOptionalString(options.component);
-  const channel = normalizeOptionalString(options.channel) ?? DEFAULT_CHANNEL;
   const resources = parseResources(options.resource);
 
   assertCreateTicketCategoryRules(
@@ -408,7 +394,6 @@ function parseCreateTicketInput(
 
   return {
     ccEmails,
-    channel,
     component,
     contactEmail,
     contactType,
@@ -487,13 +472,12 @@ function resolveCategoryFields(input: CreateTicketInput): {
 
 function buildCreateTicketRequest(
   input: CreateTicketInput,
-  attachments: AttachmentPayload | undefined,
-  isPriorityTicket: boolean | undefined
+  attachments: AttachmentPayload | undefined
 ): SupportTicketCreateRequest {
   const categoryFields = resolveCategoryFields(input);
   return {
     cc_email_list: input.ccEmails ?? [],
-    channel: input.channel,
+    channel: DEFAULT_CHANNEL,
     ...(categoryFields.component === undefined
       ? {}
       : { component: categoryFields.component }),
@@ -503,9 +487,6 @@ function buildCreateTicketRequest(
     description: input.description,
     file_name: attachments?.fileNames ?? [],
     imagedata: attachments?.imagedata ?? [],
-    ...(isPriorityTicket === undefined
-      ? {}
-      : { is_priority_ticket: isPriorityTicket }),
     ...(categoryFields.priority === undefined
       ? {}
       : { priority: categoryFields.priority }),
@@ -525,9 +506,14 @@ async function loadCreatedTicket(
   contact: SupportTicketContactContext
 ): Promise<SupportTicketCreateCommandResult> {
   const { contactEmail, contactType } = contact;
+  const rowId =
+    created.id ?? (await findCreatedRowId(client, created, contact));
   try {
+    if (rowId === undefined) {
+      throw new Error('the new ticket is not in the ticket list yet');
+    }
     const { account_manager, ticket } = await client.getTicket(
-      created.id,
+      rowId,
       buildGetQuery(contactEmail, contactType, {
         abuseTicket: false,
         socTicket: false
@@ -542,15 +528,48 @@ async function loadCreatedTicket(
       warnings: []
     };
   } catch (cause) {
+    const next =
+      rowId === undefined
+        ? formatMyAccountCommand('support-ticket list')
+        : formatMyAccountCommand(`support-ticket get ${rowId}`);
     return {
       account_manager: null,
       action: 'create',
       detail_loaded: false,
-      ticket: buildDetailFromCreateResult(created),
+      ticket: buildDetailFromCreateResult(created, rowId),
       warnings: [
-        `Ticket ${created.ticket_number ?? created.id} was created, but its full detail could not be loaded${formatCause(cause)}. Run ${formatMyAccountCommand(`support-ticket get ${created.id}`)} to view it.`
+        `Ticket ${created.ticket_number ?? created.ticket_id ?? ''} was created, but its full detail could not be loaded${formatCause(cause)}. Run ${next} to view it.`
       ]
     };
+  }
+}
+
+// The create reply has no row id, so find the new ticket in the newest page of
+// the list by its reference. Best effort: undefined when it is not there.
+async function findCreatedRowId(
+  client: SupportTicketClient,
+  created: SupportTicketCreateResult,
+  contact: SupportTicketContactContext
+): Promise<number | undefined> {
+  try {
+    const page = await client.listTickets({
+      ...(contact.contactEmail === undefined
+        ? {}
+        : { contactEmail: contact.contactEmail }),
+      ...(contact.contactType === undefined
+        ? {}
+        : { contactType: contact.contactType }),
+      pageNo: 1,
+      perPage: 50
+    });
+    return page.items.find(
+      (item) =>
+        (created.ticket_id != null && item.ticket_id === created.ticket_id) ||
+        (created.ticket_number != null &&
+          item.ticket_number === created.ticket_number)
+    )?.id;
+  } catch {
+    return undefined;
   }
 }
 

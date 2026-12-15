@@ -26,6 +26,7 @@ async function createService(mocks: ClientMocks) {
     confirm: () => Promise.resolve(true),
     createTirDatasetClient: OTHER_CLIENTS.createTirDatasetClient!,
     createTirPfsClient: OTHER_CLIENTS.createTirPfsClient!,
+    createTirReservedIpClient: OTHER_CLIENTS.createTirReservedIpClient!,
     createTirSecurityGroupClient: OTHER_CLIENTS.createTirSecurityGroupClient!,
     createTirSfsClient: OTHER_CLIENTS.createTirSfsClient!,
     createTirSshKeyClient: OTHER_CLIENTS.createTirSshKeyClient!,
@@ -33,6 +34,7 @@ async function createService(mocks: ClientMocks) {
     isInteractive: false,
     pollIntervalMs: 1,
     progress: (line) => progress.push(line),
+    prompt: () => Promise.resolve(''),
     store: await createStore()
   });
   return { progress, service };
@@ -211,5 +213,19 @@ describe('training cluster waits', () => {
       doneIds: [501],
       exitCode: 1
     });
+  });
+});
+
+describe('TirTrainingClusterService security group ids', () => {
+  it('refuses an empty list the parser would not let through', async () => {
+    const mocks = clientMocks();
+    const { service } = await createService(mocks);
+    await expect(
+      service.securityGroupAttach('501', { securityGroupId: [] })
+    ).rejects.toMatchObject({
+      code: 'USAGE',
+      message: 'Pass at least one --security-group-id.'
+    });
+    expect(mocks.runAction).not.toHaveBeenCalled();
   });
 });

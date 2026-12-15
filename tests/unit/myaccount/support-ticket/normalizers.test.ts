@@ -17,7 +17,10 @@ import {
   parseStatusFilter,
   readAndEncodeAttachments
 } from '../../../../src/myaccount/support-ticket/normalizers.js';
-import { VALID_PRIORITIES } from '../../../../src/myaccount/support-ticket/constants.js';
+import {
+  CATEGORY_DEPARTMENTS,
+  VALID_PRIORITIES
+} from '../../../../src/myaccount/support-ticket/constants.js';
 
 describe('assertPositiveInteger', () => {
   it('parses a positive integer string and returns the numeric value', () => {
@@ -502,5 +505,16 @@ describe('readAndEncodeAttachments', () => {
 
     expect(result?.fileNames).toEqual(['dashboard.png']);
     expect(result?.imagedata[0]).toBe('data:image/png;base64,iVBORw==');
+  });
+});
+
+describe('CATEGORY_DEPARTMENTS', () => {
+  it('routes each category to the department the console picks', () => {
+    expect(CATEGORY_DEPARTMENTS).toEqual({
+      Billing: 2,
+      Cloud: 1,
+      Network: 1,
+      Sales: 6
+    });
   });
 });

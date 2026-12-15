@@ -180,6 +180,55 @@ export const MONITORING = {
   }
 };
 
+// What Slurm reports: the platform's all and slinky, and one of the
+// customer's.
+export const PARTITIONS = [
+  {
+    default_time: 'UNLIMITED',
+    max_time: 'UNLIMITED',
+    no_nodes: 2,
+    nodes: 'slinky-[0-1]',
+    partition_name: 'all',
+    state: 'UP'
+  },
+  {
+    default_time: 'UNLIMITED',
+    max_time: 'UNLIMITED',
+    no_nodes: 2,
+    nodes: 'slinky-[0-1]',
+    partition_name: 'slinky',
+    state: 'UP'
+  },
+  {
+    default_time: '01:00:00',
+    max_time: '1-00:00:00',
+    no_nodes: 1,
+    nodes: 'slinky-1',
+    partition_name: 'debug',
+    state: 'UP'
+  }
+];
+
+export const SLURM_CONFIG = {
+  controller_epilog_script: '',
+  controller_prolog_script: '',
+  default_partition: 'debug',
+  extra_slurm_conf: 'PrologFlags=Alloc',
+  partitions: [
+    {
+      default_time: '01:00:00',
+      enabled: true,
+      extra_config: '',
+      max_time: '24:00:00',
+      name: 'debug',
+      nodes: ['slinky-1'],
+      state: 'UP'
+    }
+  ],
+  worker_epilog_script: '',
+  worker_prolog_script: '#!/bin/bash\necho start'
+};
+
 export const SFS_ROWS = [
   {
     id: 77,
@@ -223,6 +272,9 @@ export function clientMocks(): ClientMocks {
     getCluster: vi.fn(() => Promise.resolve(CLUSTER)),
     getIndiaAiCounterpart: vi.fn(() => Promise.resolve(null)),
     getMonitoring: vi.fn(() => Promise.resolve(MONITORING)),
+    getPodLogs: vi.fn(() =>
+      Promise.resolve(['slurmd started', 'node registered'] as unknown)
+    ),
     getUpgradePlans: vi.fn(() =>
       Promise.resolve({ ...SKU, available_inventory_count: 2 })
     ),
@@ -267,6 +319,19 @@ export function clientMocks(): ClientMocks {
       })
     ),
     listPlans: vi.fn(() => Promise.resolve([SKU, INDIA_AI_SKU, CPU_SKU])),
+    listPods: vi.fn(() =>
+      Promise.resolve([
+        { alias: 'slurm-login', name: 'tc-501-login-0' },
+        { alias: 'worker-0', name: 'tc-501-worker-0' }
+      ])
+    ),
+    listSecurityGroups: vi.fn(() =>
+      Promise.resolve([
+        { id: 41, name: 'Default-SSH-Security-Group' },
+        { id: 42, name: 'jupyter' }
+      ])
+    ),
+    listSlurmPartitions: vi.fn(() => Promise.resolve(PARTITIONS)),
     listStorage: vi.fn((_id: number, type: string, mountedOnly: boolean) =>
       Promise.resolve(
         type === 'sfs'
@@ -283,6 +348,36 @@ export const OTHER_CLIENTS: Partial<CliRuntime> = {
   createTirDatasetClient: () =>
     ({
       getDataset: (id: number) => Promise.resolve({ id, name: 'corpus' })
+    }) as never,
+  createTirReservedIpClient: () =>
+    ({
+      listReservedIps: () =>
+        Promise.resolve({
+          available_reserved_ip: 3,
+          reserved_ip_limit: 5,
+          reserved_ips: [
+            {
+              created_at: '2026-11-01',
+              id: 61,
+              ip_address: '198.51.100.7',
+              location: 'Delhi',
+              service_id: null,
+              service_name: '',
+              service_type: '',
+              status: 'Available'
+            },
+            {
+              created_at: '2026-11-01',
+              id: 62,
+              ip_address: '198.51.100.8',
+              location: 'Delhi',
+              service_id: 501,
+              service_name: 'llm-train-a',
+              service_type: 'distributed_jobs_v2',
+              status: 'Unavailable'
+            }
+          ]
+        })
     }) as never,
   createTirPfsClient: () =>
     ({

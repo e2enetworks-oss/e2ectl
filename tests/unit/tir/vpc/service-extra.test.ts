@@ -263,7 +263,7 @@ describe('tir vpc read and delete extras', () => {
 describe('tir vpc direct service', () => {
   async function serviceWith(
     client: TirVpcClient,
-    confirm: () => Promise<boolean> = () => Promise.resolve(true)
+    typed = ''
   ): Promise<TirVpcService> {
     const store = new ConfigStore({
       configPath: createTestConfigPath('tir-vpc-direct')
@@ -274,20 +274,36 @@ describe('tir vpc direct service', () => {
       tir: { account_id: '1234', location: 'Delhi', project_id: '91011' }
     });
     return new TirVpcService({
-      confirm,
+      confirm: () => Promise.resolve(true),
       createTirVpcClient: () => client,
       isInteractive: true,
       progress: () => undefined,
+      prompt: () => Promise.resolve(typed),
       store
     });
   }
 
-  it('cancels a delete when the prompt is declined', async () => {
+  it('deletes once the VPC name is typed', async () => {
+    const deleteVpc = vi.fn(() => Promise.resolve());
+    const client = {
+      deleteVpc,
+      getVpc: vi.fn(() => Promise.resolve(VPC))
+    } as unknown as TirVpcClient;
+    const service = await serviceWith(client, 'backend');
+
+    expect(await service.delete('12', { force: false })).toMatchObject({
+      cancelled: false,
+      vpc_id: 12
+    });
+    expect(deleteVpc).toHaveBeenCalledWith(12);
+  });
+
+  it('cancels a delete when a wrong name is typed', async () => {
     const client = {
       deleteVpc: vi.fn(() => Promise.resolve()),
       getVpc: vi.fn(() => Promise.resolve(VPC))
     } as unknown as TirVpcClient;
-    const service = await serviceWith(client, () => Promise.resolve(false));
+    const service = await serviceWith(client, 'backen');
     const options = {
       account: undefined,
       force: false,

@@ -3,7 +3,7 @@ import {
   type CredentialResolutionStore,
   type ResolvedTirCredentials
 } from '../../config/index.js';
-import { confirmUnlessForced } from '../../core/confirm.js';
+import { confirmByTypingUnlessForced } from '../../core/confirm.js';
 import { AppError, CliError, EXIT_CODES } from '../../core/errors.js';
 import {
   normalizeMinimumInteger,
@@ -56,6 +56,7 @@ export function assertPfsLocation(location: string | undefined): void {
 
 export interface TirPfsServiceDependencies {
   confirm(message: string): Promise<boolean>;
+  prompt(message: string): Promise<string>;
   createTirPfsClient(credentials: ResolvedTirCredentials): TirPfsClient;
   isInteractive: boolean;
   // Tests shorten the wait between reads.
@@ -161,10 +162,18 @@ export class TirPfsService {
   ): Promise<TirPfsDeleteCommandResult> {
     const id = assertPfsId(pfsId);
     const client = await this.createClient(options);
-    const confirmed = await confirmUnlessForced(
+    // The name is read only when it will be asked for, so --force and a
+    // script without a terminal behave as before.
+    const name =
+      options.force === true || !this.dependencies.isInteractive
+        ? ''
+        : (await readPfs(client, id)).name;
+    const confirmed = await confirmByTypingUnlessForced(
       this.dependencies,
       options.force,
-      `Delete PFS ${id} and every file on it? This cannot be undone.`
+      `Delete PFS ${id} and every file on it? This cannot be undone.`,
+      'PFS name',
+      name
     );
     if (!confirmed) {
       return { action: 'delete', cancelled: true, pfs_id: id, waited: false };

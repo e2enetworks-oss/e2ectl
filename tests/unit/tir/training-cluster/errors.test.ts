@@ -45,14 +45,14 @@ describe('rewriteTrainingError', () => {
       code: 'TIR_FREE_LIMIT'
     });
     expect(rewriteTrainingError(withLimit, CONTEXT)).toMatchObject({
-      message: expect.stringContaining('limit of 4 running instances')
+      message: expect.stringContaining('limit of 4 running containers')
     });
 
     const withoutLimit = new AppError('exceeded free resource limit', {
       code: 'TIR_FREE_LIMIT'
     });
     expect(rewriteTrainingError(withoutLimit, CONTEXT)).toMatchObject({
-      message: expect.stringContaining('limit of running instances')
+      message: expect.stringContaining('limit of running containers')
     });
   });
 

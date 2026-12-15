@@ -6,7 +6,10 @@ import {
   type TirDatasetApiItem
 } from '../../../../src/tir/dataset/index.js';
 import { TirDatasetService } from '../../../../src/tir/dataset/service.js';
-import type { TirBucketAvailability } from '../../../../src/tir/dataset/types.js';
+import type {
+  TirBucketAvailability,
+  TirDatasetObjectApiItem
+} from '../../../../src/tir/dataset/types.js';
 import {
   createTestConfigPath,
   createTestRuntime,
@@ -53,13 +56,19 @@ function datasetMocks() {
       Promise.resolve(EOS)
     ),
     deleteDataset: vi.fn(() => Promise.resolve()),
+    deleteObject: vi.fn(() => Promise.resolve()),
+    emptyDataset: vi.fn(() => Promise.resolve()),
     getDataset: vi.fn((): Promise<TirDatasetApiItem> => Promise.resolve(EOS)),
+    getObjectUrl: vi.fn(() => Promise.resolve('http://127.0.0.1:9/never')),
     listDatasets: vi.fn(() =>
       Promise.resolve([
         EOS,
         DISK,
         { id: 33, name: 'fast', storage_type: 'pfs' }
       ] as TirDatasetApiItem[])
+    ),
+    listObjects: vi.fn((): Promise<TirDatasetObjectApiItem[]> =>
+      Promise.resolve([])
     ),
     resizeDataset: vi.fn(() => Promise.resolve())
   };
@@ -80,7 +89,8 @@ async function createStore(location = 'Delhi'): Promise<ConfigStore> {
 async function run(
   args: string[],
   mocks = datasetMocks(),
-  confirm?: (question: string) => Promise<boolean>
+  confirm?: (question: string) => Promise<boolean>,
+  prompt?: (question: string) => Promise<string>
 ): Promise<{ stderr: string; stdout: string }> {
   const stdout = new MemoryWriter();
   const stderr = new MemoryWriter();
@@ -88,7 +98,8 @@ async function run(
     createTestRuntime({
       confirm: confirm ?? (() => Promise.resolve(false)),
       createTirDatasetClient: () => mocks,
-      isInteractive: confirm !== undefined,
+      isInteractive: confirm !== undefined || prompt !== undefined,
+      ...(prompt === undefined ? {} : { prompt }),
       stderr,
       stdout,
       store: await createStore()
@@ -154,10 +165,10 @@ describe('tir dataset list and get', () => {
     });
   });
 
-  it('heads the mounted column On instance', async () => {
+  it('heads the mounted column On container', async () => {
     const { stdout } = await run(['tir', 'dataset', 'list']);
 
-    expect(stdout).toContain('On instance');
+    expect(stdout).toContain('On container');
     expect(stdout).not.toContain('Mounted');
   });
 
@@ -431,7 +442,9 @@ describe('tir dataset create --wait', () => {
       isInteractive: false,
       pollIntervalMs: 1,
       progress: (line) => progress.push(line),
-      store: await createStore()
+      prompt: () => Promise.resolve(''),
+      store: await createStore(),
+      transferProgress: undefined
     });
     return { progress, service };
   }
@@ -605,15 +618,31 @@ describe('tir dataset update, delete and credential get', () => {
     const { stdout } = await run(
       ['tir', 'dataset', 'delete', '31'],
       mocks,
+      undefined,
       (question) => {
         questions.push(question);
-        return Promise.resolve(false);
+        return Promise.resolve('imagenet');
       }
     );
 
     expect(questions[0]).toContain('its bucket imagenet-sub');
+    // As in the console, the dataset name is typed; anything else cancels.
+    expect(questions[0]).toMatch(
+      /\nType the dataset name to confirm \(.+\): $/u
+    );
     expect(stdout).toBe('Deletion cancelled.\n');
     expect(mocks.deleteDataset).not.toHaveBeenCalled();
+  });
+
+  it('deletes once the dataset name is typed', async () => {
+    const mocks = datasetMocks();
+    const dataset = (await mocks.getDataset()) as { name: string };
+
+    await run(['tir', 'dataset', 'delete', '31'], mocks, undefined, () =>
+      Promise.resolve(` ${dataset.name} `)
+    );
+
+    expect(mocks.deleteDataset).toHaveBeenCalledWith(31);
   });
 
   it('passes the in-use text through with its own code', async () => {
@@ -716,7 +745,7 @@ describe('tir dataset update, delete and credential get', () => {
       code: 'TIR_DATASET_NO_KEY',
       exitCode: 1,
       suggestion:
-        'Copy data in from an instance that mounts it at /datasets/scratch.'
+        'Copy data in from a container that mounts it at /datasets/scratch.'
     });
   });
 });

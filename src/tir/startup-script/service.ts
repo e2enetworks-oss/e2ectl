@@ -1,4 +1,4 @@
-import { confirmUnlessForced } from '../../core/confirm.js';
+import { confirmByTypingUnlessForced } from '../../core/confirm.js';
 import { AppError, CliError, EXIT_CODES } from '../../core/errors.js';
 import {
   normalizePositiveId,
@@ -32,10 +32,11 @@ import type {
 const NAME_PATTERN = /^[A-Za-z]([A-Za-z0-9_-]*[A-Za-z0-9])?$/;
 const MAX_NAME_LENGTH = 50;
 const SCRIPT_CHANGED_WARNING =
-  'Instances and VMs that use this script get the new text; it runs at their next start.';
+  'Containers and VMs that use this script get the new text; it runs at their next start.';
 
 export interface TirStartupScriptServiceDependencies {
   confirm(message: string): Promise<boolean>;
+  prompt(message: string): Promise<string>;
   createTirStartupScriptClient(
     credentials: ResolvedTirCredentials
   ): TirStartupScriptClient;
@@ -177,10 +178,12 @@ export class TirStartupScriptService {
     const context = await this.createClient(options);
     const script = await findScript(context, id);
 
-    const confirmed = await confirmUnlessForced(
+    const confirmed = await confirmByTypingUnlessForced(
       this.dependencies,
       options.force,
-      `Delete startup script ${id} (${script.name})?`
+      `Delete startup script ${id} (${script.name})?`,
+      'startup script name',
+      script.name
     );
     if (!confirmed) {
       return deleteResult(id, true);
@@ -267,24 +270,26 @@ function toItem(script: TirStartupScriptApiItem): TirStartupScriptItem {
   return { id: script.id, name: script.name, script: script.init_script };
 }
 
-// New text goes to each attached instance or VM in turn; a failure part way
+// New text goes to each attached container or VM in turn; a failure part way
 // leaves some with the new text while the saved script keeps the old one.
 function explainUpdateFailure(error: unknown): unknown {
   if (
     error instanceof AppError &&
     error.httpStatus === 412 &&
-    /Failed to update init-script configmap/i.test(error.message)
+    /Failed to update init-script/i.test(error.message)
   ) {
-    return new CliError(error.message, {
-      apiErrors: error.apiErrors,
-      cause: error,
-      code: 'TIR_WRITE_UNCERTAIN',
-      details: error.details,
-      exitCode: EXIT_CODES.general,
-      httpStatus: 412,
-      suggestion:
-        'Some instances or VMs may already have the new text; run the update again.'
-    });
+    return new CliError(
+      'Some containers or VMs may already have the new text, but the update did not finish.',
+      {
+        apiErrors: error.apiErrors,
+        cause: error,
+        code: 'TIR_WRITE_UNCERTAIN',
+        details: error.details,
+        exitCode: EXIT_CODES.general,
+        httpStatus: 412,
+        suggestion: 'Run the update again to finish it.'
+      }
+    );
   }
   return error;
 }
@@ -300,7 +305,7 @@ function explainDeleteRefusal(
   if (error.httpStatus === 404) {
     return notFoundError(id, projectId, error);
   }
-  // In use by an instance or VM: keep the API's text, say how to unlink it.
+  // In use by a container or VM: keep the API's text, say how to unlink it.
   if (error.httpStatus === 412) {
     return new CliError(error.message, {
       apiErrors: error.apiErrors,
@@ -309,7 +314,7 @@ function explainDeleteRefusal(
       details: error.details,
       exitCode: error.exitCode,
       httpStatus: 412,
-      suggestion: `Detach it first: \`${formatTirCommand(`instance startup-script detach <instanceId> --startup-script-id ${id}`)}\` (or \`tir vm\` for a VM).`
+      suggestion: `Detach it first: \`${formatTirCommand(`container startup-script detach <containerId> --startup-script-id ${id}`)}\` (or \`tir vm\` for a VM).`
     });
   }
   return error;

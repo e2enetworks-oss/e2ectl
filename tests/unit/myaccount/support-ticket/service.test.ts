@@ -46,7 +46,6 @@ function createServiceFixture(): {
   getThread: ReturnType<typeof vi.fn>;
   getTicket: ReturnType<typeof vi.fn>;
   getTimeline: ReturnType<typeof vi.fn>;
-  listDepartments: ReturnType<typeof vi.fn>;
   listReplies: ReturnType<typeof vi.fn>;
   listTickets: ReturnType<typeof vi.fn>;
   readAttachmentFile: ReturnType<typeof vi.fn>;
@@ -69,7 +68,6 @@ function createServiceFixture(): {
     })
   );
   const getTimeline = vi.fn(() => Promise.resolve([]));
-  const listDepartments = vi.fn(() => Promise.resolve([]));
   const listReplies = vi.fn();
   const listTickets = vi.fn();
   const reopenTicket = vi.fn();
@@ -85,7 +83,6 @@ function createServiceFixture(): {
     getThread,
     getTicket,
     getTimeline,
-    listDepartments,
     listReplies,
     listTickets,
     reopenTicket,
@@ -113,7 +110,6 @@ function createServiceFixture(): {
     getThread,
     getTicket,
     getTimeline,
-    listDepartments,
     listReplies,
     listTickets,
     readAttachmentFile,
@@ -330,7 +326,6 @@ describe('SupportTicketService', () => {
     const result = await service.createTicket({
       profile: 'prod',
       component: 'Auto Scaling',
-      departmentId: '101',
       description: '   VM is unreachable.   ',
       priority: 'High',
       resource: ['2464:node-a:10.0.0.1'],
@@ -344,7 +339,7 @@ describe('SupportTicketService', () => {
       component: 'Auto Scaling',
       contact_person_email: '',
       contact_person_type: '',
-      department: 101,
+      department: 1,
       description: 'VM is unreachable.',
       file_name: [],
       imagedata: [],
@@ -373,7 +368,6 @@ describe('SupportTicketService', () => {
     const result = await service.createTicket({
       profile: 'prod',
       component: 'Auto Scaling',
-      departmentId: '101',
       description: 'VM is unreachable.',
       priority: 'High',
       subject: 'Cannot reach my VM',
@@ -393,6 +387,33 @@ describe('SupportTicketService', () => {
     });
   });
 
+  it('reports id null when the new ticket is not in the first list page', async () => {
+    const { createTicket, getTicket, listTickets, service } =
+      createServiceFixture();
+    // The real create reply has no row id.
+    createTicket.mockResolvedValue({
+      ticket_id: 'ZD-123',
+      ticket_number: 'T-100042'
+    });
+    listTickets.mockResolvedValue({ items: [], total_count: 0 });
+
+    const result = await service.createTicket({
+      profile: 'prod',
+      component: 'Auto Scaling',
+      description: 'VM is unreachable.',
+      priority: 'High',
+      subject: 'Cannot reach my VM',
+      category: 'Cloud'
+    });
+
+    expect(getTicket).not.toHaveBeenCalled();
+    expect(result.ticket.id).toBeNull();
+    expect(JSON.parse(JSON.stringify(result.ticket))).toHaveProperty(
+      'id',
+      null
+    );
+  });
+
   it('still succeeds (with a warning) when the post-create detail fetch fails', async () => {
     const { createTicket, getTicket, service } = createServiceFixture();
 
@@ -406,7 +427,6 @@ describe('SupportTicketService', () => {
     const result = await service.createTicket({
       profile: 'prod',
       component: 'Auto Scaling',
-      departmentId: '101',
       description: 'VM is unreachable.',
       priority: 'High',
       subject: 'Cannot reach my VM',
@@ -424,31 +444,70 @@ describe('SupportTicketService', () => {
     expect(result.warnings[0]).toContain('support-ticket get 42');
   });
 
-  it('lists ticket departments', async () => {
-    const { listDepartments, service } = createServiceFixture();
+  it('finds the row id in the ticket list, since create returns none', async () => {
+    const { createTicket, getTicket, listTickets, service } =
+      createServiceFixture();
 
-    listDepartments.mockResolvedValue([
-      {
-        description: null,
-        id: 101,
-        is_default: true,
-        is_enabled: true,
-        name: 'Cloud Support'
-      }
-    ]);
+    // The real create reply: the ticket reference and number only.
+    createTicket.mockResolvedValue({
+      ticket_id: 'ZD-123',
+      ticket_number: 'T-100042'
+    });
+    listTickets.mockResolvedValue({
+      account_manager: null,
+      items: [
+        { id: 41, ticket_id: 'ZD-122' },
+        { id: 42, ticket_id: 'ZD-123' }
+      ],
+      open_count: null,
+      page_no: 1,
+      per_page: 50,
+      resolved_count: null,
+      total_pages: 1,
+      total_records: 2
+    });
+    getTicket.mockResolvedValue({
+      account_manager: null,
+      ticket: sampleTicketDetail()
+    });
 
-    const result = await service.listDepartments({ profile: 'prod' });
+    const result = await service.createTicket({
+      profile: 'prod',
+      component: 'Auto Scaling',
+      description: 'VM is unreachable.',
+      priority: 'High',
+      subject: 'Cannot reach my VM',
+      category: 'Cloud'
+    });
 
-    expect(result.action).toBe('department-list');
-    expect(result.departments).toEqual([
-      {
-        description: null,
-        id: 101,
-        is_default: true,
-        is_enabled: true,
-        name: 'Cloud Support'
-      }
-    ]);
+    expect(getTicket).toHaveBeenCalledWith(42, {});
+    expect(result.detail_loaded).toBe(true);
+  });
+
+  it('points at the ticket list, never "get undefined", when the row id is not found', async () => {
+    const { createTicket, getTicket, listTickets, service } =
+      createServiceFixture();
+
+    createTicket.mockResolvedValue({
+      ticket_id: 'ZD-123',
+      ticket_number: 'T-100042'
+    });
+    listTickets.mockRejectedValue(new Error('temporary outage'));
+
+    const result = await service.createTicket({
+      profile: 'prod',
+      component: 'Auto Scaling',
+      description: 'VM is unreachable.',
+      priority: 'High',
+      subject: 'Cannot reach my VM',
+      category: 'Cloud'
+    });
+
+    expect(getTicket).not.toHaveBeenCalled();
+    expect(result.detail_loaded).toBe(false);
+    expect(result.warnings[0]).toContain('T-100042');
+    expect(result.warnings[0]).toContain('support-ticket list');
+    expect(result.warnings[0]).not.toContain('undefined');
   });
 
   it('allows Cloud tickets without --resource (defaults to resource: null)', async () => {
@@ -459,7 +518,6 @@ describe('SupportTicketService', () => {
     await service.createTicket({
       profile: 'prod',
       component: 'Auto Scaling',
-      departmentId: '1',
       description: 'desc',
       priority: 'High',
       subject: 'subj',
@@ -490,7 +548,6 @@ describe('SupportTicketService', () => {
       service.createTicket({
         profile: 'prod',
         component: 'Auto Scaling',
-        departmentId: '1',
         description: 'd',
         subject: 's',
         category: 'Cloud'
@@ -501,7 +558,6 @@ describe('SupportTicketService', () => {
       service.createTicket({
         profile: 'prod',
         component: 'Account Statement',
-        departmentId: '2',
         description: 'd',
         subject: 's',
         category: 'Billing'
@@ -522,7 +578,6 @@ describe('SupportTicketService', () => {
       profile: 'prod',
       attachment: ['/tmp/logs/report.pdf'],
       component: 'Account Statement',
-      departmentId: '2',
       description: 'd',
       priority: 'Medium',
       subject: 's',
@@ -546,7 +601,6 @@ describe('SupportTicketService', () => {
         profile: 'prod',
         attachment: ['/tmp/logs/error.txt'],
         component: 'Account Statement',
-        departmentId: '2',
         description: 'd',
         priority: 'Medium',
         subject: 's',
@@ -568,7 +622,6 @@ describe('SupportTicketService', () => {
         profile: 'prod',
         attachment: ['/tmp/big.pdf'],
         component: 'Account Statement',
-        departmentId: '2',
         description: 'd',
         priority: 'Medium',
         subject: 's',
@@ -594,7 +647,6 @@ describe('SupportTicketService', () => {
           '/tmp/f.pdf'
         ],
         component: 'Account Statement',
-        departmentId: '2',
         description: 'd',
         priority: 'Medium',
         subject: 's',
@@ -613,13 +665,10 @@ describe('SupportTicketService', () => {
     await service.createTicket({
       profile: 'prod',
       cc: ['cc1@example.com', '  cc2@example.com  '],
-      channel: 'Web',
       component: 'Compute',
       contactEmail: 'me@example.com',
       contactType: 'technical lead',
-      departmentId: '101',
       description: 'VM is unreachable.',
-      isPriorityTicket: true,
       priority: 'high',
       resource: ['2464:node-a', '2465:node-b'],
       subject: 'Cannot reach my VM',
@@ -632,11 +681,10 @@ describe('SupportTicketService', () => {
       component: 'Compute',
       contact_person_email: 'me@example.com',
       contact_person_type: 'Technical Lead',
-      department: 101,
+      department: 1,
       description: 'VM is unreachable.',
       file_name: [],
       imagedata: [],
-      is_priority_ticket: true,
       priority: 'High',
       resource: [
         { id: '2464', name: 'node-a' },
@@ -655,7 +703,6 @@ describe('SupportTicketService', () => {
     await service.createTicket({
       profile: 'prod',
       component: 'Account Statement',
-      departmentId: '2',
       description: 'Need invoice for March.',
       priority: 'Medium',
       subject: 'Invoice request',
@@ -681,7 +728,6 @@ describe('SupportTicketService', () => {
     await expect(
       service.createTicket({
         profile: 'prod',
-        departmentId: '2',
         description: 'd',
         subject: 's',
         category: 'Billing'
@@ -697,7 +743,6 @@ describe('SupportTicketService', () => {
     await service.createTicket({
       profile: 'prod',
       cc: ['lead@example.com'],
-      departmentId: '6',
       description: 'Pricing question.',
       priority: 'High',
       subject: 'Volume pricing',
@@ -727,7 +772,6 @@ describe('SupportTicketService', () => {
     await expect(
       service.createTicket({
         profile: 'prod',
-        departmentId: '1',
         description: 'd',
         priority: 'High',
         resource: ['2464:node-a'],
@@ -746,7 +790,6 @@ describe('SupportTicketService', () => {
       service.createTicket({
         profile: 'prod',
         component: 'Auto Scaling',
-        departmentId: '1',
         description: 'd',
         resource: ['just-a-name'],
         subject: 's',
@@ -763,7 +806,6 @@ describe('SupportTicketService', () => {
     await expect(
       service.createTicket({
         profile: 'prod',
-        departmentId: '6',
         description: 'd',
         resource: ['1:foo'],
         subject: 's',
@@ -780,7 +822,6 @@ describe('SupportTicketService', () => {
     await expect(
       service.createTicket({
         profile: 'prod',
-        departmentId: '101',
         description: 'desc',
         subject: 'subj',
         category: 'cloudy'
@@ -790,7 +831,6 @@ describe('SupportTicketService', () => {
     await expect(
       service.createTicket({
         profile: 'prod',
-        departmentId: '101',
         description: 'desc',
         priority: 'critical',
         subject: 'subj',
@@ -802,7 +842,6 @@ describe('SupportTicketService', () => {
       service.createTicket({
         profile: 'prod',
         contactType: 'owner',
-        departmentId: '101',
         description: 'desc',
         subject: 'subj',
         category: 'Cloud'
@@ -818,7 +857,6 @@ describe('SupportTicketService', () => {
     await expect(
       service.createTicket({
         profile: 'prod',
-        departmentId: '101',
         description: 'desc',
         subject: '   ',
         category: 'Cloud'
@@ -829,7 +867,6 @@ describe('SupportTicketService', () => {
       service.createTicket({
         profile: 'prod',
         contactEmail: 'not-an-email',
-        departmentId: '101',
         description: 'desc',
         subject: 'subj',
         category: 'Cloud'
@@ -840,7 +877,6 @@ describe('SupportTicketService', () => {
       service.createTicket({
         profile: 'prod',
         cc: ['ok@example.com', 'nope'],
-        departmentId: '101',
         description: 'desc',
         subject: 'subj',
         category: 'Cloud'
@@ -1055,6 +1091,19 @@ describe('SupportTicketService', () => {
     ]);
   });
 
+  it('reads a SOC ticket timeline with the SOC marker', async () => {
+    const { getTimeline, service } = createServiceFixture();
+    await service.getTimeline('466', { profile: 'prod', socTicket: true });
+    expect(getTimeline).toHaveBeenCalledWith(466, { soc_ticket: true });
+    await expect(
+      service.getTimeline('466', {
+        abuseTicket: true,
+        profile: 'prod',
+        socTicket: true
+      })
+    ).rejects.toMatchObject({ code: 'INVALID_INPUT_COMBINATION' });
+  });
+
   it('forwards validated month/year filters to the timeline client', async () => {
     const { getTimeline, service } = createServiceFixture();
 
@@ -1101,7 +1150,6 @@ describe('SupportTicketService', () => {
       service.createTicket({
         profile: 'prod',
         component: 'Auto Scaling',
-        departmentId: '101',
         description: 'desc',
         priority: 'High',
         subject: 'Café outage 🚨',
@@ -1195,7 +1243,7 @@ describe('SupportTicketService', () => {
     const result = await service.getReplies('466', { profile: 'prod' });
 
     expect(getThread).toHaveBeenCalledTimes(1);
-    expect(getThread).toHaveBeenCalledWith(466, 'thread-trunc');
+    expect(getThread).toHaveBeenCalledWith(466, 'thread-trunc', {});
     expect(result.threads[0]?.summary).toBe(
       'curl https://example.com/api/v1/long-url\nline2&more'
     );

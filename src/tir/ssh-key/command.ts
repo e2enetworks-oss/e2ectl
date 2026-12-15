@@ -54,7 +54,7 @@ export function buildTirSshKeyCommand(runtime: CliRuntime): Command {
     command
       .command('get <sshKeyId>')
       .description(
-        'Show one SSH key and the instances, VMs and training clusters that use it.'
+        'Show one SSH key and the containers, VMs and training clusters that use it.'
       )
   ).action(
     async (

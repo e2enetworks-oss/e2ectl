@@ -1,4 +1,4 @@
-// Security-group reads shared by the instance and VM attach commands.
+// Security-group reads shared by the container and VM attach commands.
 import type { TirNotebookClient } from './client.js';
 
 // The ids, of those asked for, that are attached after the call. The attach

@@ -58,7 +58,7 @@ export interface TirSshKeyUsage {
   name: string;
   project_id: number | null;
   project_name: string | null;
-  // instance, vm or training-cluster.
+  // container, vm or training-cluster.
   type: string;
 }
 

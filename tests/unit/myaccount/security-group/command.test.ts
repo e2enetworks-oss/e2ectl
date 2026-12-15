@@ -176,6 +176,31 @@ describe('security-group commands', () => {
     }
   }
 
+  it('describes rules files without internal wording', () => {
+    const { runtime } = createRuntimeFixture();
+    const program = createProgram(runtime);
+    const securityGroupCommand = program.commands
+      .find((c) => c.name() === 'myaccount')
+      ?.commands.find((command) => command.name() === 'security-group');
+    const createHelp =
+      securityGroupCommand?.commands
+        .find((command) => command.name() === 'create')
+        ?.helpInformation() ?? '';
+    const updateHelp =
+      securityGroupCommand?.commands
+        .find((command) => command.name() === 'update')
+        ?.helpInformation() ?? '';
+
+    expect(createHelp).toContain(
+      'Create a security group from a JSON rules file'
+    );
+    expect(updateHelp).toContain(
+      'Replace the full desired security-group rule set from a JSON rules file'
+    );
+    expect(createHelp).not.toContain('backend');
+    expect(updateHelp).not.toContain('backend');
+  });
+
   it('lists security groups in deterministic json mode using profile defaults', async () => {
     const { receivedCredentials, runtime, stdout } = createRuntimeFixture();
     await seedProfile(runtime);

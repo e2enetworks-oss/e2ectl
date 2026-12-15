@@ -935,7 +935,7 @@ function mergeCommittedOptions(
           code: 'INVALID_API_RESPONSE',
           exitCode: EXIT_CODES.general,
           suggestion:
-            'Retry the command. If the conflict persists, inspect the backend plan data.'
+            'Retry the command. If the conflict persists, contact support with this plan id.'
         }
       );
     }
@@ -1028,8 +1028,7 @@ function normalizePlanSize(value: number): number {
       {
         code: 'INVALID_API_RESPONSE',
         exitCode: EXIT_CODES.general,
-        suggestion:
-          'Retry the command. If the issue persists, inspect the backend block storage plan data.'
+        suggestion: 'Retry the command. If the issue persists, contact support.'
       }
     );
   }

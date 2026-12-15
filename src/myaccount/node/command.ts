@@ -114,7 +114,7 @@ export function buildNodeCommand(runtime: CliRuntime): Command {
       )
       .option(
         '--saved-image-id <imageId>',
-        `Saved image to create the node from: its Template ID (template_id) from \`${formatMyAccountCommand('image list')}\`.`
+        `Saved image to create the node from: its Template ID from \`${formatMyAccountCommand('image list')}\`.`
       )
       .addOption(
         new Option(

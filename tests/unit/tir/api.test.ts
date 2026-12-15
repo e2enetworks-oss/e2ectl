@@ -1,13 +1,19 @@
-import { AppError, formatErrorJson } from '../../../src/core/errors.js';
+import {
+  AppError,
+  EXIT_CODES,
+  formatErrorJson
+} from '../../../src/core/errors.js';
 import type { FetchLike } from '../../../src/http/index.js';
 import {
   afterWrite,
+  asUpstreamFailure,
   createTirTransport,
   formatUpfrontChargeQuestion,
   mapTirError,
   tirApiText,
   tirWaitTimeoutError,
-  toTirStatus
+  toTirStatus,
+  waitForDeleted
 } from '../../../src/tir/api.js';
 
 const credentials = {
@@ -472,16 +478,16 @@ describe('tirWaitTimeoutError', () => {
   it('says the resource exists and is billed, and how to check or delete it', () => {
     const error = tirWaitTimeoutError({
       id: 4821,
-      noun: 'Instance',
-      product: 'instance'
+      noun: 'Container',
+      product: 'container'
     });
 
     expect(error).toMatchObject({
       code: 'TIR_WAIT_TIMEOUT',
       exitCode: 1,
-      message: 'Instance 4821 still exists and is billed.',
+      message: 'Container 4821 still exists and is billed.',
       suggestion:
-        'Check `e2ectl tir instance get 4821`; delete it with `e2ectl tir instance delete 4821` if you do not need it.'
+        'Check `e2ectl tir container get 4821`; delete it with `e2ectl tir container delete 4821` if you do not need it.'
     });
   });
 
@@ -494,6 +500,240 @@ describe('tirWaitTimeoutError', () => {
         product: 'vm'
       }).suggestion
     ).toMatch(/if you do not need it\. A VM waiting for capacity/);
+  });
+});
+
+describe('asUpstreamFailure', () => {
+  const upstream = /upstream is unavailable/i;
+
+  function failure(status: number, text: string): AppError {
+    return new AppError(`TIR API request failed: ${text}`, {
+      apiErrors: text,
+      code: 'API_REQUEST_FAILED',
+      exitCode: 1,
+      httpStatus: status
+    });
+  }
+
+  it('passes a value that is not an AppError through', () => {
+    const plain = new Error('boom');
+    expect(asUpstreamFailure(plain, 'GET', [upstream])).toBe(plain);
+  });
+
+  it('makes a matching 4xx on a read retryable (exit 5)', () => {
+    expect(
+      asUpstreamFailure(failure(412, 'Upstream is unavailable'), 'GET', [
+        upstream
+      ])
+    ).toMatchObject({
+      code: 'API_REQUEST_FAILED',
+      exitCode: 5,
+      httpStatus: 412,
+      suggestion: 'Try again. If it keeps failing, check the console.'
+    });
+  });
+
+  it('makes a matching 4xx on a write an uncertain write (exit 1)', () => {
+    expect(
+      asUpstreamFailure(failure(412, 'Upstream is unavailable'), 'PUT', [
+        upstream
+      ])
+    ).toMatchObject({
+      code: 'TIR_WRITE_UNCERTAIN',
+      exitCode: 1,
+      httpStatus: 412
+    });
+  });
+
+  it.each([401, 403, 404])(
+    'never remaps a %s even when its text matches',
+    (status) => {
+      const error = failure(status, 'Upstream is unavailable');
+      expect(asUpstreamFailure(error, 'GET', [upstream])).toBe(error);
+    }
+  );
+
+  it('passes a 4xx whose text matches no pattern through', () => {
+    const error = failure(412, 'Container is already started');
+    expect(asUpstreamFailure(error, 'GET', [upstream])).toBe(error);
+  });
+
+  it('passes a 5xx through: the transport already maps it', () => {
+    const error = failure(503, 'Upstream is unavailable');
+    expect(asUpstreamFailure(error, 'GET', [upstream])).toBe(error);
+  });
+
+  it('passes an error with no status through', () => {
+    const error = new AppError('Upstream is unavailable', {
+      code: 'API_REQUEST_FAILED'
+    });
+    expect(asUpstreamFailure(error, 'GET', [upstream])).toBe(error);
+  });
+
+  it('passes a matching 429 on a write through: nothing ran', () => {
+    const error = failure(429, 'Upstream is unavailable');
+    expect(asUpstreamFailure(error, 'POST', [upstream])).toBe(error);
+  });
+
+  it('does not carry a /g pattern lastIndex into the next read', () => {
+    const global = /upstream is unavailable/gi;
+    expect(
+      asUpstreamFailure(failure(412, 'Upstream is unavailable'), 'GET', [
+        global
+      ])
+    ).toMatchObject({ exitCode: 5 });
+    expect(
+      asUpstreamFailure(failure(412, 'Upstream is unavailable'), 'GET', [
+        global
+      ])
+    ).toMatchObject({ exitCode: 5 });
+  });
+});
+
+describe('waitForDeleted', () => {
+  const timeout = {
+    message: 'Load balancer 9001 still exists but billing stopped.',
+    suggestion: 'Check `e2ectl tir load-balancer get 9001`.'
+  };
+
+  it('returns when the read is a 404', async () => {
+    const read = vi
+      .fn()
+      .mockRejectedValue(
+        new AppError('gone', { code: 'TIR_NOT_FOUND', httpStatus: 404 })
+      );
+
+    await expect(
+      waitForDeleted({
+        label: 'Load balancer 9001',
+        poll: { intervalMs: 1, timeoutMs: 100 },
+        read,
+        timeout
+      })
+    ).resolves.toBeUndefined();
+    expect(read).toHaveBeenCalledTimes(1);
+  });
+
+  it('retries a failed read (exit 5) and then sees the 404', async () => {
+    const read = vi
+      .fn()
+      .mockRejectedValueOnce(
+        new AppError('down', { code: 'API_REQUEST_FAILED', exitCode: 5 })
+      )
+      .mockRejectedValueOnce(
+        new AppError('down again', { code: 'API_REQUEST_FAILED', exitCode: 5 })
+      )
+      .mockRejectedValue(
+        new AppError('gone', { code: 'TIR_NOT_FOUND', httpStatus: 404 })
+      );
+
+    await expect(
+      waitForDeleted({
+        label: 'Load balancer 9001',
+        poll: { intervalMs: 1, timeoutMs: 1000 },
+        read,
+        timeout
+      })
+    ).resolves.toBeUndefined();
+    expect(read).toHaveBeenCalledTimes(3);
+  });
+
+  it('stops after 3 failed reads with WAIT_CHECK_FAILED', async () => {
+    const read = vi.fn(() =>
+      Promise.reject(
+        new AppError('down', { code: 'API_REQUEST_FAILED', exitCode: 5 })
+      )
+    );
+
+    await expect(
+      waitForDeleted({
+        label: 'Load balancer 9001',
+        poll: { intervalMs: 1, timeoutMs: 1000 },
+        read,
+        timeout
+      })
+    ).rejects.toMatchObject({ code: 'WAIT_CHECK_FAILED', exitCode: 1 });
+    expect(read).toHaveBeenCalledTimes(4);
+  });
+
+  it('rethrows any other read error', async () => {
+    const failure = new AppError('forbidden', {
+      code: 'TIR_FORBIDDEN',
+      exitCode: 1
+    });
+    const read = vi.fn(() => Promise.reject(failure));
+
+    await expect(
+      waitForDeleted({
+        label: 'Load balancer 9001',
+        poll: { intervalMs: 1, timeoutMs: 1000 },
+        read,
+        timeout
+      })
+    ).rejects.toBe(failure);
+  });
+
+  it('throws TIR_WAIT_TIMEOUT with the caller text at the deadline', async () => {
+    const read = vi.fn(() => Promise.resolve({ id: 9001 }));
+
+    await expect(
+      waitForDeleted({
+        label: 'Load balancer 9001',
+        poll: { intervalMs: 1, timeoutMs: 5 },
+        read,
+        timeout
+      })
+    ).rejects.toMatchObject({
+      code: 'TIR_WAIT_TIMEOUT',
+      exitCode: 1,
+      message: timeout.message,
+      suggestion: timeout.suggestion
+    });
+  });
+
+  it('does not read a 404 for a refused key as a deleted resource', async () => {
+    const authFailure = new AppError('no client found', {
+      code: 'API_REQUEST_FAILED',
+      exitCode: EXIT_CODES.auth,
+      httpStatus: 404
+    });
+    const read = vi.fn(() => Promise.reject(authFailure));
+
+    await expect(
+      waitForDeleted({
+        label: 'Load balancer 9001',
+        poll: { intervalMs: 1, timeoutMs: 1000 },
+        read,
+        timeout
+      })
+    ).rejects.toBe(authFailure);
+  });
+
+  it('stops at once on a failed status and throws the caller error', async () => {
+    const failure = {
+      code: 'TIR_DATABASE_DELETE_FAILED',
+      message: 'Database 9001 could not be deleted.',
+      suggestion: 'Check `e2ectl tir database get 9001`, then retry.'
+    };
+    const read = vi.fn(() => Promise.resolve({ status: 'failed' }));
+
+    await expect(
+      waitForDeleted({
+        label: 'Database 9001',
+        poll: { intervalMs: 1, timeoutMs: 1000 },
+        read,
+        timeout,
+        describe: (value) => value.status,
+        isFailed: (value) => value.status === 'failed',
+        failure
+      })
+    ).rejects.toMatchObject({
+      code: failure.code,
+      exitCode: 1,
+      message: failure.message,
+      suggestion: failure.suggestion
+    });
+    expect(read).toHaveBeenCalledTimes(1);
   });
 });
 

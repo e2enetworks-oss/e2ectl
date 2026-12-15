@@ -356,13 +356,23 @@ describe('tir vm lifecycle extras', () => {
       notebooks: { getNotebook: readsOf(COMMITTED) },
       interactive: true
     });
-    harness.confirm.mockResolvedValue(false);
+    harness.prompt.mockResolvedValue('web');
     const output = await harness.run(['delete', '4102'], { json: false });
     expect(output).toContain('Deletion cancelled.');
-    expect(harness.confirm).toHaveBeenCalledWith(
+    expect(harness.prompt).toHaveBeenCalledWith(
       expect.stringContaining('committed time is not refunded')
     );
     expect(harness.notebooks.deleteNotebook).not.toHaveBeenCalled();
+  });
+
+  it('deletes once the VM name is typed', async () => {
+    const harness = await createHarness({ interactive: true });
+    harness.prompt.mockResolvedValue('web-1');
+    await harness.run(['delete', '4102'], { json: false });
+    expect(harness.prompt).toHaveBeenCalledWith(
+      expect.stringContaining('Type the VM name to confirm (web-1)')
+    );
+    expect(harness.notebooks.deleteNotebook).toHaveBeenCalledWith(4102, false);
   });
 
   it('deletes without waiting or keeping an address', async () => {

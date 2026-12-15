@@ -24,6 +24,7 @@ type Write = (result: TirRegistryCommandResult, command: Command) => void;
 export function buildTirRegistryCommand(runtime: CliRuntime): Command {
   const service = new TirRegistryService({
     confirm: (message) => runtime.confirm(message),
+    prompt: (message) => runtime.prompt(message),
     createTirRegistryClient: (credentials) =>
       runtime.createTirRegistryClient(credentials),
     // Read when a command runs: --json and --no-input turn prompts off.

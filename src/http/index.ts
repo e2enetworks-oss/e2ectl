@@ -1,4 +1,5 @@
 export {
+  hideSecretsIn,
   HttpTransport,
   type ApiTransport,
   type HttpMethod,

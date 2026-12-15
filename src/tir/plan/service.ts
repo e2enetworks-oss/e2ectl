@@ -10,7 +10,7 @@ import type {
 
 // The plans of one product, as rows. imageListCommand names the product's
 // image list for an image version TIR does not know, such as
-// "instance image list".
+// "container image list".
 export async function listTirPlans(
   client: TirPlanClient,
   query: TirPlanQuery,
@@ -64,6 +64,7 @@ export function flattenPlanGroups(groups: TirPlanApiGroups): TirPlanItem[] {
 export function toTirPlanItem(plan: TirPlanApiItem, series = ''): TirPlanItem {
   const prices = plan.plans ?? [];
   const hourly = prices.find((price) => price.sku_type === 'hourly');
+  const lbCapacity = summarizeLbCapacity(plan);
 
   return {
     available: plan.is_inventory_available === true,
@@ -84,6 +85,7 @@ export function toTirPlanItem(plan: TirPlanApiItem, series = ''): TirPlanItem {
             plan_id: hourly.sku_item_price_id,
             price: hourly.unit_price ?? null
           },
+    ...(lbCapacity === undefined ? {} : { lb_capacity: lbCapacity }),
     memory: plan.memory ?? null,
     name: plan.name,
     series: plan.series ?? series,
@@ -91,6 +93,30 @@ export function toTirPlanItem(plan: TirPlanApiItem, series = ''): TirPlanItem {
     variant: plan.variant ?? null,
     vcpu: parseCount(plan.cpu)
   };
+}
+
+// Only the three known capacity keys, each a number; an unknown future key or
+// a value of the wrong type never reaches --json. Off-LB plans, and a capacity
+// object with nothing usable left, are omitted.
+function summarizeLbCapacity(plan: TirPlanApiItem): TirPlanItem['lb_capacity'] {
+  const capacity = plan.lb_capacity;
+  if (capacity === undefined || capacity === null) {
+    return undefined;
+  }
+
+  const summary = {
+    ...(typeof capacity.requests === 'number'
+      ? { requests: capacity.requests }
+      : {}),
+    ...(typeof capacity.connections === 'number'
+      ? { connections: capacity.connections }
+      : {}),
+    ...(typeof capacity.bandwidth_mbps === 'number'
+      ? { bandwidth_mbps: capacity.bandwidth_mbps }
+      : {})
+  };
+
+  return Object.keys(summary).length === 0 ? undefined : summary;
 }
 
 function summarizeGpu(plan: TirPlanApiItem): TirPlanItem['gpu'] {

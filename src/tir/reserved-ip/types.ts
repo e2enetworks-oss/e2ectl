@@ -11,6 +11,13 @@ export interface TirReservedIpApiItem {
   status: string;
 }
 
+// A VPC IP: an address reserved from one of your MyAccount VPCs. The
+// connection status says where an attach stands.
+export interface TirVpcIpApiItem extends TirReservedIpApiItem {
+  // Idle, Connecting, Connected or Connection Failed.
+  connection_status?: string | null;
+}
+
 export interface TirReservedIpApiList {
   available_reserved_ip: number;
   reserved_ip_limit: number;
@@ -35,7 +42,7 @@ export interface TirReservedIpDeleteOptions extends TirReservedIpContextOptions 
 export interface TirReservedIpAttachment {
   id: number;
   name: string;
-  // compute (an instance or VM), training-cluster, kubernetes or endpoint.
+  // compute (a container or VM), training-cluster, kubernetes or endpoint.
   type: string;
 }
 
@@ -75,15 +82,17 @@ export interface TirReservedIpDeleteCommandResult {
 
 export interface TirReservedIpReserveOptions extends TirReservedIpContextOptions {
   force?: boolean;
-  instanceId?: string;
+  containerId?: string;
   trainingClusterId?: string;
   vmId?: string;
 }
 
-// The bare key names the flags: exactly one of instance_id, vm_id and
+// The bare key names the flags: exactly one of container_id, vm_id and
 // training_cluster_id is present.
 type TirReservedIpReserveTarget =
-  { instance_id: number } | { training_cluster_id: number } | { vm_id: number };
+  | { container_id: number }
+  | { training_cluster_id: number }
+  | { vm_id: number };
 
 export type TirReservedIpReserveCommandResult = TirReservedIpReserveTarget & {
   action: 'reserve';

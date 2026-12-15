@@ -1,4 +1,4 @@
-// A resource a group is attached to, as the API nests it. Instances and
+// A resource a group is attached to, as the API nests it. Containers and
 // VMs carry kind (container or vm).
 export interface TirSecurityGroupApiAttachment {
   id: number;
@@ -88,7 +88,7 @@ export interface TirSecurityGroupDeleteOptions extends TirSecurityGroupContextOp
 export interface TirSecurityGroupAttachment {
   id: number;
   name: string;
-  // instance, vm, inference, job or training-cluster.
+  // container, vm, inference, job or training-cluster.
   type: string;
 }
 

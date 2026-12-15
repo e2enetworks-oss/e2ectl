@@ -20,6 +20,7 @@ interface GlobalOptions {
 export function buildTirStartupScriptCommand(runtime: CliRuntime): Command {
   const service = new TirStartupScriptService({
     confirm: (message) => runtime.confirm(message),
+    prompt: (message) => runtime.prompt(message),
     createTirStartupScriptClient: (credentials) =>
       runtime.createTirStartupScriptClient(credentials),
     // Read when a command runs: --json and --no-input turn prompts off.
@@ -30,7 +31,7 @@ export function buildTirStartupScriptCommand(runtime: CliRuntime): Command {
     store: runtime.store
   });
   const command = new Command('startup-script').description(
-    'Manage the Bash startup scripts of a TIR project. Instances and VMs run their scripts at every start.'
+    'Manage the Bash startup scripts of a TIR project. Containers and VMs run their scripts at every start.'
   );
   const json = (commandInstance: Command): boolean =>
     commandInstance.optsWithGlobals<GlobalOptions>().json ?? false;
@@ -100,7 +101,7 @@ export function buildTirStartupScriptCommand(runtime: CliRuntime): Command {
     command
       .command('update <startupScriptId>')
       .description(
-        'Rename a startup script or replace its text. New text reaches every instance and VM that uses it and runs at their next start.'
+        'Rename a startup script or replace its text. New text reaches every container and VM that uses it and runs at their next start.'
       )
       .option('--name <name>', 'New name.')
       .option('--file <path>', 'New script file, or - to read it from stdin.')
@@ -126,7 +127,7 @@ export function buildTirStartupScriptCommand(runtime: CliRuntime): Command {
     command
       .command('delete <startupScriptId>')
       .description(
-        'Delete a startup script. Refused while an instance or VM uses it.'
+        'Delete a startup script. Refused while a container or VM uses it.'
       )
       .option('--force', 'Skip the confirmation prompt.')
   ).action(

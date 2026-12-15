@@ -18,11 +18,13 @@ import {
   type OutputWriter
 } from './runtime.js';
 
-// TIR list commands that moved under `tir instance` in 0.8, so typing the
-// old form names the new one. Only the suggestion changes; there is no alias.
+// TIR commands that moved or were renamed under `tir container`, so typing
+// the old form names the new one. Only the suggestion changes; there is no
+// alias.
 const MOVED_TIR_SUBCOMMANDS: Record<string, string[] | undefined> = {
-  image: ['instance', 'image'],
-  plan: ['instance', 'plan']
+  image: ['container', 'image'],
+  plan: ['container', 'plan'],
+  instance: ['container']
 };
 
 async function main(): Promise<void> {
@@ -61,7 +63,7 @@ export async function runCli(
       return EXIT_CODES.success;
     }
 
-    const normalizedError = normalizeCliExecutionError(error);
+    const normalizedError = normalizeCliExecutionError(error, program, args);
     stderr.write(
       json ? formatErrorJson(normalizedError) : formatError(normalizedError)
     );
@@ -299,6 +301,11 @@ function findMovedProduct(
     return { platform: exact, productName: word };
   }
 
+  const renamed = findRenamedTirProduct(program, word);
+  if (renamed !== undefined) {
+    return renamed;
+  }
+
   if (closestTopLevelName !== undefined) {
     return undefined;
   }
@@ -327,6 +334,35 @@ function findPlatformWithProduct(
       (product) => product.name() === productName && product.commands.length > 0
     )
   );
+}
+
+// A top-level word that is an old TIR product name maps to that product's
+// current name under `tir`. Only a one-word mapping is a renamed product;
+// the other entries are moved subcommands.
+function findRenamedTirProduct(
+  program: Command,
+  word: string
+): { platform: Command; productName: string } | undefined {
+  if (!Object.hasOwn(MOVED_TIR_SUBCOMMANDS, word)) {
+    return undefined;
+  }
+
+  const mapping = MOVED_TIR_SUBCOMMANDS[word];
+  if (mapping === undefined || mapping.length !== 1) {
+    return undefined;
+  }
+
+  const productName = mapping[0] as string;
+  const tir = program.commands.find((command) => command.name() === 'tir');
+  const exists =
+    tir !== undefined &&
+    tir.commands.some(
+      (product) => product.name() === productName && product.commands.length > 0
+    );
+
+  return tir === undefined || !exists
+    ? undefined
+    : { platform: tir, productName };
 }
 
 // The nearest command name close enough to be a typo: none for words of one
@@ -397,12 +433,79 @@ function isCommanderSuccessExit(error: unknown): error is CommanderError {
   );
 }
 
-function normalizeCliExecutionError(error: unknown): unknown {
+function normalizeCliExecutionError(
+  error: unknown,
+  program: Command,
+  args: string[]
+): unknown {
   if (error instanceof CommanderError) {
-    return commanderErrorToCliError(error);
+    return (
+      retiredNameError(program, args, error) ?? commanderErrorToCliError(error)
+    );
   }
 
   return error;
+}
+
+// The two flags this rename removed get a visible hint instead of
+// Commander's bare "unknown option" or "invalid choice". Only a Commander
+// error reaches here, so the hint never hides a working spelling.
+function retiredNameError(
+  program: Command,
+  args: string[],
+  error: CommanderError
+): CliError | undefined {
+  const commandPath = commandWordsFrom(program, args).join(' ');
+  const message = error.message;
+
+  if (
+    commandPath === 'tir reserved-ip reserve' &&
+    /'--instance-id(=[^']*)?'/.test(message)
+  ) {
+    return new CliError('--instance-id is now --container-id.', {
+      code: 'USAGE',
+      exitCode: EXIT_CODES.usage,
+      suggestion: 'Run e2ectl tir reserved-ip reserve --help to see the flag.'
+    });
+  }
+
+  if (
+    (commandPath === 'tir alert create' || commandPath === 'tir alert list') &&
+    message.includes('--resource-type') &&
+    message.includes("'instance'")
+  ) {
+    return new CliError(
+      '--resource-type instance is now --resource-type container.',
+      {
+        code: 'USAGE',
+        exitCode: EXIT_CODES.usage,
+        suggestion: `Run e2ectl ${commandPath} --help to see the resource types.`
+      }
+    );
+  }
+
+  return undefined;
+}
+
+function commandWordsFrom(program: Command, args: string[]): string[] {
+  const path: string[] = [];
+  let group = program;
+
+  for (const word of readCommandWords(program, args)) {
+    if (word === 'help') {
+      continue;
+    }
+
+    const next = group.commands.find((command) => command.name() === word);
+    if (next === undefined) {
+      break;
+    }
+
+    path.push(word);
+    group = next;
+  }
+
+  return path;
 }
 
 function commanderErrorToCliError(error: CommanderError): CliError {

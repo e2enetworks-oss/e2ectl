@@ -145,7 +145,7 @@ export function toClusterDetailItem(
   };
 }
 
-// CPU plans are offered to staff only, so they are dropped for everyone.
+// Training clusters are offered on GPU plans only.
 export function toPlanItems(
   plans: TirPlanApiItem[]
 ): TirTrainingClusterPlanItem[] {

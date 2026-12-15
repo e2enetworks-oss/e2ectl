@@ -44,7 +44,8 @@ function apiError(status: number, errors: string): AppError {
 async function run(
   args: string[],
   mocks = sfsMocks(),
-  confirmAnswer?: boolean
+  confirmAnswer?: boolean,
+  typed = ''
 ): Promise<{ stderr: string; stdout: string }> {
   const store = new ConfigStore({
     configPath: createTestConfigPath('tir-sfs-command-test')
@@ -61,6 +62,7 @@ async function run(
       confirm: () => Promise.resolve(confirmAnswer ?? false),
       createTirSfsClient: () => mocks,
       isInteractive: confirmAnswer !== undefined,
+      prompt: () => Promise.resolve(typed),
       stderr,
       stdout,
       store
@@ -228,11 +230,11 @@ describe('tir sfs', () => {
     });
   });
 
-  it('asks before deleting, and needs --force without a terminal', async () => {
+  it('cancels on a wrong typed name, and needs --force without a terminal', async () => {
     const mocks = sfsMocks();
 
     expect(
-      (await run(['tir', 'sfs', 'delete', '9'], mocks, false)).stdout
+      (await run(['tir', 'sfs', 'delete', '9'], mocks, false, 'share')).stdout
     ).toBe('Deletion cancelled.\n');
     await expect(
       run(['tir', 'sfs', 'delete', '9'], mocks)
@@ -251,6 +253,13 @@ describe('tir sfs', () => {
     });
   });
 
+  it('deletes once the SFS name is typed', async () => {
+    const mocks = sfsMocks();
+
+    await run(['tir', 'sfs', 'delete', '9'], mocks, false, 'shared');
+    expect(mocks.deleteSfs).toHaveBeenCalledWith(9);
+  });
+
   it('stops on a missing project before asking to delete', async () => {
     const store = new ConfigStore({
       configPath: createTestConfigPath('tir-sfs-no-project-test')
@@ -260,20 +269,20 @@ describe('tir sfs', () => {
       auth_token: 'token',
       tir: { account_id: '1', location: 'Delhi' }
     });
-    const confirm = vi.fn(() => Promise.resolve(true));
+    const prompt = vi.fn(() => Promise.resolve('shared'));
     const mocks = sfsMocks();
 
     await expect(
       createProgram(
         createTestRuntime({
-          confirm,
           createTirSfsClient: () => mocks,
           isInteractive: true,
+          prompt,
           store
         })
       ).parseAsync(['node', 'e2ectl', 'tir', 'sfs', 'delete', '9'])
     ).rejects.toMatchObject({ exitCode: 4 });
-    expect(confirm).not.toHaveBeenCalled();
+    expect(prompt).not.toHaveBeenCalled();
     expect(mocks.deleteSfs).not.toHaveBeenCalled();
   });
 
