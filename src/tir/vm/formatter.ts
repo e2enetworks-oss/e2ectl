@@ -11,6 +11,7 @@ import type {
   TirVmCommandResult,
   TirVmSecurityGroupListCommandResult,
   TirVmSideChangeCommandResult,
+  TirVmSideListCommandResult,
   TirVmStateCommandResult
 } from './types.js';
 
@@ -20,6 +21,9 @@ export function renderTirVmResult(
 ): string {
   if (json) {
     return `${stableStringify(result as unknown as JsonValue)}\n`;
+  }
+  if (isSideList(result)) {
+    return renderSideList(result);
   }
   switch (result.action) {
     case 'image-list':
@@ -48,6 +52,63 @@ export function renderTirVmResult(
     );
   }
   return renderSideChange(result as TirVmSideChangeCommandResult);
+}
+
+function isSideList(
+  result: TirVmCommandResult
+): result is TirVmSideListCommandResult {
+  return /^(alert|dataset|pfs|sfs)-list$/.test(result.action);
+}
+
+function renderSideList(result: TirVmSideListCommandResult): string {
+  const [noun, head, rows]: [string, string[], string[][]] = (() => {
+    switch (result.action) {
+      case 'alert-list':
+        return [
+          'alerts',
+          ['Alert ID', 'Name'],
+          result.items.map((item) => [String(item.alert_id), item.name])
+        ];
+      case 'dataset-list':
+        return [
+          'datasets',
+          ['ID', 'Name', 'Mount Path', 'Disk Serial'],
+          result.items.map((item) => [
+            String(item.id),
+            item.name,
+            item.mount_path ?? '',
+            item.disk_serial ?? ''
+          ])
+        ];
+      case 'pfs-list':
+        return [
+          'PFS',
+          ['ID', 'Name', 'Mount Path', 'Read Only'],
+          result.items.map((item) => [
+            String(item.id),
+            item.name,
+            item.mount_path ?? '',
+            item.read_only ? 'yes' : 'no'
+          ])
+        ];
+      case 'sfs-list':
+        return [
+          'SFS',
+          ['ID', 'Name', 'Mount Path'],
+          result.items.map((item) => [
+            String(item.id),
+            item.name,
+            item.mount_path ?? ''
+          ])
+        ];
+    }
+  })();
+  if (rows.length === 0) {
+    return `No ${noun} attached.\n`;
+  }
+  const table = buildTable({ head });
+  table.push(...rows);
+  return `${table.toString()}\n`;
 }
 
 type ChangeAction =

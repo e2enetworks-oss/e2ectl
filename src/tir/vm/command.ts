@@ -600,6 +600,13 @@ function buildStorageCommand(
 ): Command {
   const group = new Command(side).description(`${label} attached to a VM.`);
   const flag = `--${side}-id`;
+  addTirContextOptions(
+    group.command('list <vmId>').description(`List the ${label} of a VM.`)
+  ).action(
+    async (vmId: string, options: TirVmContextOptions, context: Command) => {
+      write(await service[`${side}List`](vmId, options), context);
+    }
+  );
   const attach = group
     .command('attach <vmId>')
     .description(`Attach ${label}. A running VM asks before a restart.`)
@@ -685,6 +692,13 @@ async function detachStorage(
 
 function buildAlertCommand(service: TirVmService, write: Write): Command {
   const alert = new Command('alert').description('Alerts attached to a VM.');
+  addTirContextOptions(
+    alert.command('list <vmId>').description('List the alerts of a VM.')
+  ).action(
+    async (vmId: string, options: TirVmContextOptions, context: Command) => {
+      write(await service.alertList(vmId, options), context);
+    }
+  );
   addTirContextOptions(
     alert
       .command('attach <vmId>')

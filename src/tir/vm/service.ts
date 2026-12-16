@@ -40,10 +40,13 @@ import { getVpc } from '../vpc/index.js';
 import {
   alertAttach,
   alertDetach,
+  alertList,
   datasetAttach,
   datasetDetach,
+  datasetList,
   pfsAttach,
   pfsDetach,
+  pfsList,
   publicIpDetach,
   reservedIpAttach,
   reservedIpDetach,
@@ -52,6 +55,7 @@ import {
   securityGroupList,
   sfsAttach,
   sfsDetach,
+  sfsList,
   sshKeyAttach,
   sshKeyDetach,
   startupScriptAttach,
@@ -107,6 +111,7 @@ import type {
   TirVmSecurityGroupListCommandResult,
   TirVmSecurityGroupOptions,
   TirVmSideChangeCommandResult,
+  TirVmSideListCommandResult,
   TirVmSshKeyChangeCommandResult,
   TirVmSshKeyOptions,
   TirVmStartupScriptOptions,
@@ -704,6 +709,34 @@ export class TirVmService {
     // where the backend keeps GETs open.
     const context = await this.read(vmId, options);
     return await securityGroupList(context);
+  }
+
+  async alertList(
+    vmId: string,
+    options: TirVmContextOptions
+  ): Promise<TirVmSideListCommandResult> {
+    return await alertList(await this.read(vmId, options));
+  }
+
+  async datasetList(
+    vmId: string,
+    options: TirVmContextOptions
+  ): Promise<TirVmSideListCommandResult> {
+    return await datasetList(await this.read(vmId, options));
+  }
+
+  async pfsList(
+    vmId: string,
+    options: TirVmContextOptions
+  ): Promise<TirVmSideListCommandResult> {
+    return await pfsList(await this.read(vmId, options));
+  }
+
+  async sfsList(
+    vmId: string,
+    options: TirVmContextOptions
+  ): Promise<TirVmSideListCommandResult> {
+    return await sfsList(await this.read(vmId, options));
   }
 
   async securityGroupAttach(

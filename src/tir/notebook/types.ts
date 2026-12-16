@@ -319,6 +319,8 @@ export interface TirNotebookApiMountedDataset {
   id: number;
   is_mounted?: boolean | null;
   name: string;
+  // Filesystem or Block for a disk dataset, null for object storage.
+  volume_mode?: string | null;
 }
 
 export interface TirNotebookApiMountedSfs {
