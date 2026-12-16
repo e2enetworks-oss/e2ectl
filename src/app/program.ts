@@ -4,6 +4,7 @@ import { CLI_COMMAND_NAME, CLI_VERSION } from './metadata.js';
 import { buildConfigCommand } from '../config/index.js';
 import { buildMyAccountCommand } from '../myaccount/index.js';
 import { buildConfigureCommand } from './configure.js';
+import { parseWaitTimeout } from '../core/waiter.js';
 import { createRuntime, type CliRuntime } from './runtime.js';
 import { buildTirCommand } from '../tir/index.js';
 
@@ -56,6 +57,15 @@ function applyToEveryCommand(command: Command): void {
     },
     showGlobalOptions: true
   });
+
+  // Checked as it is read: a bad duration must never surface after a create
+  // has gone through.
+  command.options
+    .find((option) => option.long === '--wait-timeout')
+    ?.argParser((value) => {
+      parseWaitTimeout(value);
+      return value;
+    });
 
   const fail = command.error.bind(command);
   command.error = (message, options) => {

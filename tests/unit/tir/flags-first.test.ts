@@ -1,3 +1,5 @@
+import type { Command } from 'commander';
+
 import { createProgram } from '../../../src/app/program.js';
 import { ConfigStore } from '../../../src/config/store.js';
 import {
@@ -12,11 +14,22 @@ async function run(args: string[]): Promise<unknown> {
     configPath: createTestConfigPath('tir-flags-first-test')
   });
   return await createProgram(createTestRuntime({ store }))
-    .parseAsync(['node', 'e2ectl', 'tir', ...args])
+    .parseAsync(['node', 'e2ectl', ...args])
     .catch((error: unknown) => error);
 }
 
-describe('tir commands check their flags before the credentials', () => {
+function leaves(
+  command: Command,
+  path: string[] = []
+): { command: Command; path: string[] }[] {
+  return command.commands.length === 0
+    ? [{ command, path }]
+    : command.commands.flatMap((child) =>
+        leaves(child, [...path, child.name()])
+      );
+}
+
+describe('commands check their flags before the credentials', () => {
   it.each([
     ['container create --name c1 --image-version-id x --plan-id 5'],
     ['vm create --name v1 --image-version-id x --plan-id 5'],
@@ -28,12 +41,27 @@ describe('tir commands check their flags before the credentials', () => {
     ['container dataset attach 4821 --dataset-id x'],
     ['vm dataset attach 4102 --dataset-id x']
   ])('%s', async (line) => {
-    expect(await run(line.split(' '))).toMatchObject({ exitCode: 2 });
+    expect(await run(['tir', ...line.split(' ')])).toMatchObject({
+      exitCode: 2
+    });
+  });
+
+  it('refuses a bad --wait-timeout on every command before it runs', async () => {
+    const waits = leaves(createProgram()).filter(({ command }) =>
+      command.options.some((option) => option.long === '--wait-timeout')
+    );
+    expect(waits.length).toBeGreaterThan(40);
+    for (const { path } of waits) {
+      expect(
+        await run([...path, '--wait', '--wait-timeout', '5min']),
+        path.join(' ')
+      ).toMatchObject({ code: 'INVALID_WAIT_TIMEOUT', exitCode: 2 });
+    }
   });
 
   it('asks for credentials once the flags are right', async () => {
     expect(
-      await run('container dataset attach 4821 --dataset-id 5'.split(' '))
+      await run('tir container dataset attach 4821 --dataset-id 5'.split(' '))
     ).toMatchObject({ code: 'MISSING_AUTH_CREDENTIALS', exitCode: 3 });
   });
 });
