@@ -586,7 +586,7 @@ describe('tir inference against a fake TIR API', () => {
     });
   });
 
-  it('names the field when the API cannot parse args and commands', async () => {
+  it('names the flags when the API cannot parse args and commands', async () => {
     const result = await runAgainst(
       {
         ...CREATE_READS,
@@ -619,7 +619,7 @@ describe('tir inference against a fake TIR API', () => {
         error: { message: string; next_step: string };
       }
     ).error;
-    expect(error.message).toContain('detailed_info.args');
+    expect(error.message).toBe('E2E could not read --command or --args.');
     expect(error.next_step).toContain('--command and --args');
   });
 
