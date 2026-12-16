@@ -2418,7 +2418,9 @@ export function explainUserError(error: unknown, id: number): unknown {
 }
 
 export function explainCreateError(error: unknown): unknown {
-  if (!(error instanceof AppError)) {
+  // After a timeout or a server error the database may exist and be billed, so
+  // its text must never turn it into "nothing was kept".
+  if (!(error instanceof AppError) || error.code === 'TIR_WRITE_UNCERTAIN') {
     return error;
   }
   const text = `${error.message}\n${tirApiText(error)}`.toLowerCase();
@@ -2517,9 +2519,6 @@ export function explainCreateError(error: unknown): unknown {
         suggestion: 'Retry the create.'
       }
     );
-  }
-  if (error.httpStatus === 403) {
-    return error;
   }
   return error;
 }

@@ -222,6 +222,21 @@ describe('tir database error explanations', () => {
     expect(explainCreateError('plain')).toBe('plain');
   });
 
+  it('never rewords a create whose outcome is unknown', () => {
+    for (const text of [
+      'Managed Database creation failed',
+      'CONFIG_SAVE_FAILED: boom',
+      'vpc attach timed out',
+      'Inventory temporarily unavailable.'
+    ]) {
+      const uncertain = new AppError(text, {
+        code: 'TIR_WRITE_UNCERTAIN',
+        httpStatus: 500
+      });
+      expect(explainCreateError(uncertain)).toBe(uncertain);
+    }
+  });
+
   it('explains database errors', () => {
     const cases: [string, number, string][] = [
       ['Invalid request! Database Not Found', 404, 'TIR_NOT_FOUND'],
