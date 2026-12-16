@@ -901,6 +901,14 @@ function normalizeAdminSource(value: string): string {
       'Pass --admin-source like 203.0.113.4 or 203.0.113.0/24.'
     );
   }
+  // Any address with /0 is the whole internet, so only the plain spelling of
+  // it is taken; 203.0.113.4/0 is a slip for /32 or /30. The console does this.
+  if (prefix === 0 && address !== '0.0.0.0') {
+    throw usage(
+      `${text} would allow anyone.`,
+      `Use 0.0.0.0/0 to allow anyone, or ${address} for that one address.`
+    );
+  }
   if (prefix > 0 && prefix < MIN_ADMIN_SOURCE_PREFIX) {
     throw usage(
       `${text} is too broad.`,

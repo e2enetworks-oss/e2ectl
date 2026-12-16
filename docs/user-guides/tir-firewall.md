@@ -42,7 +42,7 @@ e2ectl tir firewall create --name edge --vpc-id <vpc-id> --plan-id <plan-id> \
 
 - `--name`: 1-32 lowercase letters, digits and dashes, starting and ending with a letter or digit.
 - `--admin-source` is an IPv4 address or CIDR that may open the FortiGate UI. Repeat it for more,
-  up to 10; nothing wider than a /8, except `0.0.0.0/0` for anyone. Without it the UI is open to
+  up to 10; nothing wider than a /8, except exactly `0.0.0.0/0` for anyone. Without it the UI is open to
   anyone, as in the console, and the command warns. `--no-admin-source` keeps the UI closed until
   you add a source with `update`.
 - `create` does not ask first; it prints the hourly price on stderr (`warnings` in `--json`).
