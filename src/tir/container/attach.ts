@@ -80,10 +80,11 @@ export interface AttachContext {
 }
 
 export async function sshKeyAttach(
-  context: AttachContext,
+  load: () => Promise<AttachContext>,
   options: TirContainerSshKeyOptions
 ): Promise<TirContainerSshKeyAttachResult> {
   const ids = requireIds(options.sshKeyId, 'SSH key ID', '--ssh-key-id');
+  const context = await load();
   assertSshKeyStatus(context.raw);
   const groups = await context.client.listSecurityGroups(context.ref.id);
   if (groups.length === 0) {
@@ -108,10 +109,9 @@ export async function sshKeyAttach(
 }
 
 export async function sshKeyDetach(
-  context: AttachContext,
+  load: () => Promise<AttachContext>,
   options: TirContainerSshKeyOptions
 ): Promise<TirContainerSshKeyAttachResult> {
-  const { id } = context.ref;
   const all = options.all === true;
   const requested = options.sshKeyId ?? [];
   if (all && requested.length > 0) {
@@ -126,11 +126,14 @@ export async function sshKeyDetach(
       'Pick the keys to remove, or pass --all to remove every key.'
     );
   }
+  const requestedIds = all
+    ? []
+    : requireIds(requested, 'SSH key ID', '--ssh-key-id');
+  const context = await load();
+  const { id } = context.ref;
   assertSshKeyStatus(context.raw);
   const current = (context.raw.ssh_keys ?? []).map((key) => key.pk);
-  const ids = all
-    ? current
-    : requireIds(requested, 'SSH key ID', '--ssh-key-id');
+  const ids = all ? current : requestedIds;
   // Resolving the caller's keys and asking come first, so an unknown id is
   // reported as such without asking to detach it.
   const removal = await removeSshKeys(context, ids, {
@@ -174,7 +177,7 @@ export async function securityGroupList(
 }
 
 export async function securityGroupAttach(
-  context: AttachContext,
+  load: () => Promise<AttachContext>,
   options: TirContainerSecurityGroupIdsOptions
 ): Promise<TirContainerSecurityGroupAttachResult> {
   const ids = requireIds(
@@ -189,6 +192,7 @@ export async function securityGroupAttach(
     );
   }
 
+  const context = await load();
   // Groups already on the container need no call; the API fails the whole add
   // when any id is already attached, so leave those out and make the attach an
   // idempotent no-op, as the VM command does.
@@ -218,7 +222,7 @@ export async function securityGroupAttach(
 }
 
 export async function securityGroupDetach(
-  context: AttachContext,
+  load: () => Promise<AttachContext>,
   options: TirContainerSecurityGroupIdsOptions
 ): Promise<TirContainerSecurityGroupAttachResult> {
   const ids = requireIds(
@@ -226,6 +230,7 @@ export async function securityGroupDetach(
     'Security group ID',
     '--security-group-id'
   );
+  const context = await load();
   const { id } = context.ref;
   if (
     !(await context.confirm(
@@ -261,7 +266,7 @@ export async function securityGroupDetach(
 }
 
 export async function reservedIpAttach(
-  context: AttachContext,
+  load: () => Promise<AttachContext>,
   options: TirContainerReservedIpIdsOptions
 ): Promise<TirContainerReservedIpAttachResult> {
   const id = normalizePositiveId(
@@ -269,6 +274,7 @@ export async function reservedIpAttach(
     'Reserved IP ID',
     '--reserved-ip-id'
   );
+  const context = await load();
   await assertUsableReservedIp(
     context.runtime.createTirReservedIpClient(context.credentials),
     id
@@ -285,15 +291,16 @@ export async function reservedIpAttach(
 }
 
 export async function reservedIpDetach(
-  context: AttachContext,
+  load: () => Promise<AttachContext>,
   options: TirContainerReservedIpIdsOptions
 ): Promise<TirContainerReservedIpAttachResult> {
-  const { id: containerId } = context.ref;
   const reservedIpId = normalizePositiveId(
     options.reservedIpId ?? '',
     'Reserved IP ID',
     '--reserved-ip-id'
   );
+  const context = await load();
+  const { id: containerId } = context.ref;
   const attached = (context.raw.reserve_ip ?? []).some(
     (address) => address.id === reservedIpId
   );
@@ -339,11 +346,10 @@ export async function reservedIpDetach(
 // A VPC IP connects the container to one of your MyAccount VPCs. The attach
 // is scheduled; --wait polls the IP until it is connected.
 export async function vpcIpAttach(
-  context: AttachContext,
+  load: () => Promise<AttachContext>,
   options: TirContainerVpcIpAttachOptions,
   intervalMs: number
 ): Promise<TirContainerVpcIpAttachResult> {
-  const { id: containerId } = context.ref;
   const vpcIpId = normalizePositiveId(
     options.vpcIpId ?? '',
     'VPC IP ID',
@@ -351,6 +357,8 @@ export async function vpcIpAttach(
   );
   const timeoutMs =
     options.wait === true ? parseWaitTimeout(options.waitTimeout) : undefined;
+  const context = await load();
+  const { id: containerId } = context.ref;
   const reservedIps = context.runtime.createTirReservedIpClient(
     context.credentials
   );
@@ -444,15 +452,16 @@ async function waitForVpcIp(
 }
 
 export async function vpcIpDetach(
-  context: AttachContext,
+  load: () => Promise<AttachContext>,
   options: TirContainerVpcIpDetachOptions
 ): Promise<TirContainerVpcIpAttachResult> {
-  const { id: containerId } = context.ref;
   const vpcIpId = normalizePositiveId(
     options.vpcIpId ?? '',
     'VPC IP ID',
     '--vpc-ip-id'
   );
+  const context = await load();
+  const { id: containerId } = context.ref;
   const address = (context.raw.vpc_ips ?? []).find(
     (candidate) => candidate.id === vpcIpId
   );
@@ -531,10 +540,11 @@ export async function datasetList(
 }
 
 export async function datasetAttach(
-  context: AttachContext,
+  load: () => Promise<AttachContext>,
   options: TirContainerDatasetIdsOptions
 ): Promise<TirContainerDatasetAttachResult> {
   const ids = requireIds(options.datasetId, 'Dataset ID', '--dataset-id');
+  const context = await load();
   await assertDatasetsMountable(context, ids);
   const running = isRunning(context.raw);
   if (
@@ -569,10 +579,11 @@ export async function datasetAttach(
 }
 
 export async function datasetDetach(
-  context: AttachContext,
+  load: () => Promise<AttachContext>,
   options: TirContainerDatasetIdsOptions
 ): Promise<TirContainerDatasetAttachResult> {
   const ids = requireIds(options.datasetId, 'Dataset ID', '--dataset-id');
+  const context = await load();
   const { id } = context.ref;
   const running = isRunning(context.raw);
   if (
@@ -621,19 +632,21 @@ export async function sfsList(
 }
 
 export async function sfsAttach(
-  context: AttachContext,
+  load: () => Promise<AttachContext>,
   options: TirContainerSfsIdsOptions
 ): Promise<TirContainerSfsAttachResult> {
   const mounts = readMounts(options.sfsId, 'SFS', '/mnt/sfs');
+  const context = await load();
   await assertPathsFree(context, mounts);
   return await mountSfsMounts(context, mounts, options.force);
 }
 
 export async function sfsDetach(
-  context: AttachContext,
+  load: () => Promise<AttachContext>,
   options: TirContainerSfsIdsOptions
 ): Promise<TirContainerSfsAttachResult> {
   const ids = requireIds(options.sfsId, 'SFS ID', '--sfs-id');
+  const context = await load();
   const { id } = context.ref;
   const running = isRunning(context.raw);
   if (
@@ -688,11 +701,12 @@ export async function pfsList(
 }
 
 export async function pfsAttach(
-  context: AttachContext,
+  load: () => Promise<AttachContext>,
   options: TirContainerPfsIdsOptions
 ): Promise<TirContainerPfsAttachResult> {
-  assertPfsLocation(context.credentials.location);
   const mounts = readMounts(options.pfsId, 'PFS', '/mnt/pfs');
+  const context = await load();
+  assertPfsLocation(context.credentials.location);
   await assertPfsExist(context, mounts);
   await assertPathsFree(context, mounts);
   return await mountPfsMounts(
@@ -704,12 +718,13 @@ export async function pfsAttach(
 }
 
 export async function pfsDetach(
-  context: AttachContext,
+  load: () => Promise<AttachContext>,
   options: TirContainerPfsIdsOptions
 ): Promise<TirContainerPfsAttachResult> {
-  assertPfsLocation(context.credentials.location);
   const ids = requireIds(options.pfsId, 'PFS ID', '--pfs-id');
+  const context = await load();
   const { id } = context.ref;
+  assertPfsLocation(context.credentials.location);
   const running = isRunning(context.raw);
   if (
     !(await context.confirm(
@@ -746,7 +761,7 @@ export async function pfsDetach(
 }
 
 export async function startupScriptAttach(
-  context: AttachContext,
+  load: () => Promise<AttachContext>,
   options: TirContainerStartupScriptIdsOptions
 ): Promise<TirContainerStartupScriptAttachResult> {
   const ids = requireIds(
@@ -754,12 +769,15 @@ export async function startupScriptAttach(
     'Startup script ID',
     '--startup-script-id'
   );
+  const context = await load();
   try {
     await context.client.attachStartupScripts(context.ref.id, ids);
   } catch (error: unknown) {
     throw withDoneIds(error, []);
   }
-  const landed = await readStartupScriptIds(context.client, context.ref.id);
+  const landed = await afterWrite(ids, () =>
+    readStartupScriptIds(context.client, context.ref.id)
+  );
   const done = ids.filter((scriptId) => landed.includes(scriptId));
   if (done.length === 0) {
     throw usageError(
@@ -776,7 +794,7 @@ export async function startupScriptAttach(
 }
 
 export async function startupScriptDetach(
-  context: AttachContext,
+  load: () => Promise<AttachContext>,
   options: TirContainerStartupScriptIdsOptions
 ): Promise<TirContainerStartupScriptAttachResult> {
   const ids = requireIds(
@@ -784,6 +802,7 @@ export async function startupScriptDetach(
     'Startup script ID',
     '--startup-script-id'
   );
+  const context = await load();
   const { id } = context.ref;
   // Only attached scripts can be detached, as in the console's list.
   const attached = await readStartupScriptIds(context.client, id);
@@ -814,7 +833,9 @@ export async function startupScriptDetach(
   } catch (error: unknown) {
     throw withDoneIds(error, []);
   }
-  const landed = await readStartupScriptIds(context.client, id);
+  const landed = await afterWrite(ids, () =>
+    readStartupScriptIds(context.client, id)
+  );
   const done = ids.filter((scriptId) => !landed.includes(scriptId));
   if (done.length === 0) {
     throw usageError(
@@ -855,10 +876,11 @@ export async function alertList(
 }
 
 export async function alertAttach(
-  context: AttachContext,
+  load: () => Promise<AttachContext>,
   options: TirContainerAlertIdsOptions
 ): Promise<TirContainerAlertAttachResult> {
   const ids = requireIds(options.alertId, 'Alert ID', '--alert-id');
+  const context = await load();
   const { id } = context.ref;
   // A container takes only its own alerts; the API would accept a VM alert.
   const alerts = context.runtime.createTirAlertClient(context.credentials);
@@ -897,10 +919,11 @@ export async function alertAttach(
 }
 
 export async function alertDetach(
-  context: AttachContext,
+  load: () => Promise<AttachContext>,
   options: TirContainerAlertIdsOptions
 ): Promise<TirContainerAlertAttachResult> {
   const ids = requireIds(options.alertId, 'Alert ID', '--alert-id');
+  const context = await load();
   const { id } = context.ref;
   const attached = await context.client.listAttachedAlerts(id);
   const attachments = new Map(

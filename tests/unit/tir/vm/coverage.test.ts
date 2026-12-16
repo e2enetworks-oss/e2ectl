@@ -393,6 +393,7 @@ describe('tir vm lifecycle extras', () => {
         getNotebook: vi
           .fn()
           .mockResolvedValueOnce(VM)
+          .mockResolvedValueOnce(VM)
           .mockRejectedValue(apiError('gone', 404))
       }
     });
@@ -406,6 +407,35 @@ describe('tir vm lifecycle extras', () => {
     ]);
     expect(harness.stderr.buffer).toContain('VM 4102: deleting');
   });
+
+  it.each([
+    ['start', 'stopped', 'ready', 'VM is already started'],
+    ['stop', 'ready', 'stopped', 'VM is already stopped']
+  ])(
+    'reports unchanged when another caller won the %s',
+    async (action, before, after, text) => {
+      const refuse = (): Promise<never> => Promise.reject(apiError(text, 412));
+      const raced = await createHarness({
+        notebooks: {
+          getNotebook: readsOf({ status: before }, { status: after }),
+          runAction: vi.fn(refuse)
+        }
+      });
+      expect(await raced.run([action, '4102'])).toMatchObject({
+        action,
+        changed: false
+      });
+
+      // The same 412 for another reason stays an error.
+      const refused = await createHarness({
+        notebooks: {
+          getNotebook: readsOf({ status: before }, { status: before }),
+          runAction: vi.fn(refuse)
+        }
+      });
+      await expect(refused.run([action, '4102'])).rejects.toThrow();
+    }
+  );
 
   it('handles an already-deleting VM with and without a wait', async () => {
     const noWait = await createHarness({
@@ -495,7 +525,11 @@ describe('tir vm lifecycle extras', () => {
         '--wait-timeout',
         '2s'
       ])
-    ).rejects.toMatchObject({ code: 'NETWORK' });
+    ).rejects.toMatchObject({
+      code: 'WAIT_CHECK_FAILED',
+      doneIds: [4102],
+      exitCode: 1
+    });
     expect(harness.stderr.buffer).toContain('check failed (network down)');
   });
 

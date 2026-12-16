@@ -106,9 +106,8 @@ interface CreateLookups {
 export async function prepareCreate(
   runtime: TirContainerRuntime,
   credentials: ResolvedTirCredentials,
-  options: TirContainerCreateOptions
+  flags: CreateFlags
 ): Promise<PreparedCreate> {
-  const flags = readCreateFlags(options);
   if (flags.pfs !== undefined) {
     assertPfsLocation(credentials.location);
   }
@@ -189,7 +188,9 @@ function addWarnings(warnings: string[], plan: TirPlanItem): string[] {
   return spot === undefined ? warnings : [...warnings, spot];
 }
 
-function readCreateFlags(options: TirContainerCreateOptions): CreateFlags {
+export function readCreateFlags(
+  options: TirContainerCreateOptions
+): CreateFlags {
   const source = requireImageSource(normalizeImageSource(options));
   const addOns = normalizeAddOns(options.addOn ?? [], false);
   if (

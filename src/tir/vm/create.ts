@@ -105,9 +105,8 @@ interface CreateLookups {
 export async function prepareCreate(
   runtime: TirVmRuntime,
   credentials: ResolvedTirCredentials,
-  options: TirVmCreateOptions
+  flags: CreateFlags
 ): Promise<PreparedVmCreate> {
-  const flags = readCreateFlags(options);
   const lookups = await lookUp(runtime, credentials, flags);
   if (lookups.cluster !== undefined) {
     return prepareClusterCreate(flags, lookups, lookups.cluster);
@@ -181,7 +180,7 @@ function prepareClusterCreate(
   };
 }
 
-function readCreateFlags(options: TirVmCreateOptions): CreateFlags {
+export function readCreateFlags(options: TirVmCreateOptions): CreateFlags {
   const count = normalizeVmCount(options.count);
   const datasetIds = normalizePositiveIds(
     options.datasetId ?? [],

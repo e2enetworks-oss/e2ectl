@@ -70,7 +70,7 @@ import {
   vpcIpDetach,
   type AttachContext
 } from './attach.js';
-import { prepareCreate } from './create.js';
+import { prepareCreate, readCreateFlags } from './create.js';
 import { toMetricItems, toLogLines } from './observe.js';
 import {
   changeAddOns,
@@ -224,7 +224,7 @@ export class TirContainerService {
     options: TirContainerSshKeyOptions
   ): Promise<TirContainerSshKeyAttachResult> {
     return await sshKeyAttach(
-      await this.writeContext(containerId, options),
+      () => this.writeContext(containerId, options),
       options
     );
   }
@@ -234,7 +234,7 @@ export class TirContainerService {
     options: TirContainerSshKeyOptions
   ): Promise<TirContainerSshKeyAttachResult> {
     return await sshKeyDetach(
-      await this.writeContext(containerId, options),
+      () => this.writeContext(containerId, options),
       options
     );
   }
@@ -251,7 +251,7 @@ export class TirContainerService {
     options: TirContainerSecurityGroupIdsOptions
   ): Promise<TirContainerSecurityGroupAttachResult> {
     return await securityGroupAttach(
-      await this.writeContext(containerId, options),
+      () => this.writeContext(containerId, options),
       options
     );
   }
@@ -261,7 +261,7 @@ export class TirContainerService {
     options: TirContainerSecurityGroupIdsOptions
   ): Promise<TirContainerSecurityGroupAttachResult> {
     return await securityGroupDetach(
-      await this.writeContext(containerId, options),
+      () => this.writeContext(containerId, options),
       options
     );
   }
@@ -271,7 +271,7 @@ export class TirContainerService {
     options: TirContainerReservedIpIdsOptions
   ): Promise<TirContainerReservedIpAttachResult> {
     return await reservedIpAttach(
-      await this.writeContext(containerId, options),
+      () => this.writeContext(containerId, options),
       options
     );
   }
@@ -281,7 +281,7 @@ export class TirContainerService {
     options: TirContainerReservedIpIdsOptions
   ): Promise<TirContainerReservedIpAttachResult> {
     return await reservedIpDetach(
-      await this.writeContext(containerId, options),
+      () => this.writeContext(containerId, options),
       options
     );
   }
@@ -308,7 +308,7 @@ export class TirContainerService {
     options: TirContainerDatasetIdsOptions
   ): Promise<TirContainerDatasetAttachResult> {
     return await datasetAttach(
-      await this.writeContext(containerId, options),
+      () => this.writeContext(containerId, options),
       options
     );
   }
@@ -318,7 +318,7 @@ export class TirContainerService {
     options: TirContainerDatasetIdsOptions
   ): Promise<TirContainerDatasetAttachResult> {
     return await datasetDetach(
-      await this.writeContext(containerId, options),
+      () => this.writeContext(containerId, options),
       options
     );
   }
@@ -335,7 +335,7 @@ export class TirContainerService {
     options: TirContainerSfsIdsOptions
   ): Promise<TirContainerSfsAttachResult> {
     return await sfsAttach(
-      await this.writeContext(containerId, options),
+      () => this.writeContext(containerId, options),
       options
     );
   }
@@ -345,7 +345,7 @@ export class TirContainerService {
     options: TirContainerSfsIdsOptions
   ): Promise<TirContainerSfsAttachResult> {
     return await sfsDetach(
-      await this.writeContext(containerId, options),
+      () => this.writeContext(containerId, options),
       options
     );
   }
@@ -362,7 +362,7 @@ export class TirContainerService {
     options: TirContainerPfsIdsOptions
   ): Promise<TirContainerPfsAttachResult> {
     return await pfsAttach(
-      await this.writeContext(containerId, options),
+      () => this.writeContext(containerId, options),
       options
     );
   }
@@ -372,7 +372,7 @@ export class TirContainerService {
     options: TirContainerPfsIdsOptions
   ): Promise<TirContainerPfsAttachResult> {
     return await pfsDetach(
-      await this.writeContext(containerId, options),
+      () => this.writeContext(containerId, options),
       options
     );
   }
@@ -382,7 +382,7 @@ export class TirContainerService {
     options: TirContainerVpcIpAttachOptions
   ): Promise<TirContainerVpcIpAttachResult> {
     return await vpcIpAttach(
-      await this.writeContext(containerId, options),
+      () => this.writeContext(containerId, options),
       options,
       this.pollIntervalMs()
     );
@@ -393,7 +393,7 @@ export class TirContainerService {
     options: TirContainerVpcIpDetachOptions
   ): Promise<TirContainerVpcIpAttachResult> {
     return await vpcIpDetach(
-      await this.writeContext(containerId, options),
+      () => this.writeContext(containerId, options),
       options
     );
   }
@@ -403,7 +403,7 @@ export class TirContainerService {
     options: TirContainerStartupScriptIdsOptions
   ): Promise<TirContainerStartupScriptAttachResult> {
     return await startupScriptAttach(
-      await this.writeContext(containerId, options),
+      () => this.writeContext(containerId, options),
       options
     );
   }
@@ -413,7 +413,7 @@ export class TirContainerService {
     options: TirContainerStartupScriptIdsOptions
   ): Promise<TirContainerStartupScriptAttachResult> {
     return await startupScriptDetach(
-      await this.writeContext(containerId, options),
+      () => this.writeContext(containerId, options),
       options
     );
   }
@@ -430,7 +430,7 @@ export class TirContainerService {
     options: TirContainerAlertIdsOptions
   ): Promise<TirContainerAlertAttachResult> {
     return await alertAttach(
-      await this.writeContext(containerId, options),
+      () => this.writeContext(containerId, options),
       options
     );
   }
@@ -440,7 +440,7 @@ export class TirContainerService {
     options: TirContainerAlertIdsOptions
   ): Promise<TirContainerAlertAttachResult> {
     return await alertDetach(
-      await this.writeContext(containerId, options),
+      () => this.writeContext(containerId, options),
       options
     );
   }
@@ -450,8 +450,9 @@ export class TirContainerService {
     json = false
   ): Promise<TirContainerCreateCommandResult> {
     const timeoutMs = readWaitTimeout(options);
+    const flags = readCreateFlags(options);
     const credentials = await this.credentials(options);
-    const prepared = await prepareCreate(this.runtime, credentials, options);
+    const prepared = await prepareCreate(this.runtime, credentials, flags);
     if (prepared.spotWarning !== undefined) {
       this.runtime.stderr.write(`${prepared.spotWarning}\n`);
     }

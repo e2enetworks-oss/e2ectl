@@ -1,6 +1,7 @@
+import { AppError } from '../../../../src/core/errors.js';
 import { sshKeyAttach, sfsAttach } from '../../../../src/tir/vm/attach.js';
 import type { TirVmTask } from '../../../../src/tir/vm/types.js';
-import { createHarness, failureOf, readsOf } from './harness.js';
+import { VM, createHarness, failureOf, readsOf } from './harness.js';
 
 describe('tir vm attachments cancelled', () => {
   it('cancels an SSH key detach', async () => {
@@ -213,11 +214,13 @@ describe('tir vm alerts and failure reporting', () => {
 });
 
 describe('tir vm mount guards', () => {
-  const task = { ref: { id: 4102 } } as unknown as TirVmTask;
+  // Reached only after the flags are checked.
+  const load = (): Promise<TirVmTask> =>
+    Promise.reject(new Error('the VM was read first'));
 
   it('refuses a missing mount id and an empty id list', async () => {
-    await expect(sfsAttach(task, {})).rejects.toMatchObject({ code: 'USAGE' });
-    await expect(sshKeyAttach(task, { sshKeyId: [] })).rejects.toMatchObject({
+    await expect(sfsAttach(load, {})).rejects.toMatchObject({ code: 'USAGE' });
+    await expect(sshKeyAttach(load, { sshKeyId: [] })).rejects.toMatchObject({
       code: 'USAGE'
     });
   });
@@ -264,5 +267,64 @@ describe('tir vm mount guards', () => {
     );
     expect(output).toContain('Cancelled; nothing changed.');
     expect(harness.notebooks.mountPfs).not.toHaveBeenCalled();
+  });
+});
+
+describe('tir vm startup scripts when the check read fails', () => {
+  it.each(['attach', 'detach'])(
+    '%s reports the change as made',
+    async (verb) => {
+      const down = new AppError('network down', {
+        code: 'NETWORK',
+        exitCode: 5
+      });
+      const raw = { ...VM, init_scripts: [{ id: 9, name: 'boot' }] };
+      const getNotebook = vi.fn();
+      // Reads before the write succeed; every later one fails.
+      let written = false;
+      getNotebook.mockImplementation(() =>
+        written ? Promise.reject(down) : Promise.resolve(raw)
+      );
+      const write = vi.fn(() => {
+        written = true;
+        return Promise.resolve();
+      });
+      const harness = await createHarness({
+        notebooks: {
+          attachStartupScripts: write,
+          detachStartupScripts: write,
+          getNotebook
+        }
+      });
+      await expect(
+        harness.run([
+          'startup-script',
+          verb,
+          '4102',
+          '--startup-script-id',
+          '9',
+          ...(verb === 'detach' ? ['--force'] : [])
+        ])
+      ).rejects.toMatchObject({ doneIds: [9], exitCode: 1 });
+      expect(write).toHaveBeenCalledTimes(1);
+    }
+  );
+});
+
+describe('tir vm attach flags', () => {
+  it.each([
+    ['security-group', 'attach', '--security-group-id'],
+    ['security-group', 'detach', '--security-group-id'],
+    ['alert', 'attach', '--alert-id'],
+    ['startup-script', 'detach', '--startup-script-id'],
+    ['ssh-key', 'detach', '--ssh-key-id'],
+    ['pfs', 'detach', '--pfs-id']
+  ])('%s %s checks %s before any read', async (group, verb, flag) => {
+    const getNotebook = vi.fn();
+    const harness = await createHarness({ notebooks: { getNotebook } });
+    await expect(
+      harness.run([group, verb, '4102', flag, 'abc'])
+    ).rejects.toMatchObject({ exitCode: 2 });
+    expect(getNotebook).not.toHaveBeenCalled();
   });
 });
