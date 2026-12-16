@@ -11,6 +11,7 @@ The guides are split into two paths:
 
 - [Quickstart](./quickstart.md) for the safest first path from install to a working profile
 - [Create your first node](./workflows/first-node.md) for the first complete operator journey
+- [TIR containers](./tir-containers.md) to create your first TIR container
 - [Automation cookbook](./automation.md) if you are scripting from day one
 
 ## Common Tasks

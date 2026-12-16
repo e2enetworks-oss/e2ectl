@@ -30,7 +30,7 @@ export function buildTirSfsCommand(runtime: CliRuntime): Command {
     store: runtime.store
   });
   const command = new Command('sfs').description(
-    'Manage TIR shared file systems (SFS): storage that containers and training clusters mount.'
+    'Manage TIR shared file systems (SFS): storage that containers, VMs and training clusters mount.'
   );
   const write = (result: TirSfsCommandResult, commandInstance: Command) => {
     if (result.action === 'update' && !result.changed) {

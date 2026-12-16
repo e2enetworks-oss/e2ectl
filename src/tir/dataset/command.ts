@@ -47,7 +47,7 @@ export function buildTirDatasetCommand(runtime: CliRuntime): Command {
     }
   });
   const command = new Command('dataset').description(
-    'Manage TIR datasets: object storage (eos) buckets and disks that containers and training clusters mount.'
+    'Manage TIR datasets: object storage (eos) buckets and disks that containers, VMs and training clusters mount.'
   );
   const write = (result: TirDatasetCommandResult, commandInstance: Command) => {
     const json = commandInstance.optsWithGlobals<GlobalOptions>().json ?? false;

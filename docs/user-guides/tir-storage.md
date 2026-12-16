@@ -6,7 +6,7 @@ Three kinds of TIR storage, each in the current TIR project and location:
 
 - `e2ectl tir dataset`: object storage (`--type eos`, a new bucket) or a disk (`--type disk`), and
   the files in object storage (`tir dataset object`).
-- `e2ectl tir sfs`: a shared file system that containers and training clusters mount.
+- `e2ectl tir sfs`: a shared file system that containers, VMs and training clusters mount.
 - `e2ectl tir pfs`: a parallel file system for heavy I/O, offered in Delhi only.
 
 ## Before You Start
@@ -18,13 +18,13 @@ Three kinds of TIR storage, each in the current TIR project and location:
 
 ## Which Storage Do I Need?
 
-| Storage                    | Sizes               | Who can mount it                                  | Where          |
-| -------------------------- | ------------------- | ------------------------------------------------- | -------------- |
-| Dataset, object storage    | grows as you upload | containers, VMs (after create), training clusters | Delhi, Chennai |
-| Dataset, disk (filesystem) | 10 GB and up        | one container at a time                           | Delhi, Chennai |
-| Dataset, disk (block)      | 10 GB and up        | one VM at a time, as a raw disk                   | Delhi, Chennai |
-| SFS                        | 250 GB and up       | containers and training clusters, many at once    | Delhi, Chennai |
-| PFS                        | 1000 GB and up      | containers and training clusters                  | Delhi only     |
+| Storage                    | Sizes               | Who can mount it                                    | Where          |
+| -------------------------- | ------------------- | --------------------------------------------------- | -------------- |
+| Dataset, object storage    | grows as you upload | containers, VMs (after create), training clusters   | Delhi, Chennai |
+| Dataset, disk (filesystem) | 10 GB and up        | one container at a time                             | Delhi, Chennai |
+| Dataset, disk (block)      | 10 GB and up        | one VM at a time, as a raw disk                     | Delhi, Chennai |
+| SFS                        | 250 GB and up       | containers, VMs and training clusters, many at once | Delhi, Chennai |
+| PFS                        | 1000 GB and up      | containers, VMs and training clusters               | Delhi only     |
 
 A training cluster needs at least one of them. SFS is ready at once; PFS and datasets take a
 moment to set up, so their `create` takes `--wait`.
