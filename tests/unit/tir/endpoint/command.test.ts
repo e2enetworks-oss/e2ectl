@@ -402,7 +402,8 @@ describe('tir endpoint commands', () => {
         'update',
         '5512',
         '--post-commit-behavior',
-        'delete'
+        'delete',
+        '--force'
       ],
       client
     );

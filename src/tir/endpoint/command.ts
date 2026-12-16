@@ -468,17 +468,22 @@ export function buildTirEndpointCommand(runtime: CliRuntime): Command {
         .option('--args <text>', 'New args as a JSON list; custom only.')
         .option(
           '--env <KEY=VALUE>',
-          'Replace the env set. Repeat for more.',
+          'Add a variable or change its value; the others stay. Repeat for more.',
           collect
         )
         .option(
           '--env-file <path>',
           'Read KEY=VALUE lines from a file, or - for stdin.'
         )
+        .option(
+          '--remove-env <KEY>',
+          'Remove a variable. Repeat for more.',
+          collect
+        )
         .addOption(
           new Option(
             '--post-commit-behavior <behavior>',
-            'Change only the end-of-term policy of a committed endpoint.'
+            'Change only the end-of-term policy of a committed endpoint. delete asks first.'
           ).choices(POST_COMMIT_CHOICES)
         )
         .option('--force', 'Skip the confirmation prompt.')

@@ -19,7 +19,9 @@ import { readTextInput } from '../../core/text-input.js';
 import { parseWaitTimeout, waitForStatus } from '../../core/waiter.js';
 import {
   afterWrite,
+  formatDeleteAtTermQuestion,
   formatTirCommand,
+  isOutcomeUnknown,
   tirApiText,
   tirWaitTimeoutError,
   toTirStatus
@@ -46,6 +48,8 @@ import {
   buildFullReplaceBody,
   buildPolicyBody,
   buildUpgradeBody,
+  envEntries,
+  type EnvChange,
   type UpdateOverride
 } from './update.js';
 import {
@@ -322,6 +326,7 @@ export class TirEndpointService {
     const id = assertEndpointId(endpointId);
     const read = await this.preRead(id, options);
     const stopped = normalizedStatus(read.raw) === 'stopped';
+    const env = await readEnvChange(read.raw, options);
     const override: UpdateOverride = {
       ...(options.name === undefined
         ? {}
@@ -329,16 +334,8 @@ export class TirEndpointService {
       ...(options.image === undefined ? {} : { image: options.image }),
       ...(options.command === undefined ? {} : { command: options.command }),
       ...(options.args === undefined ? {} : { args: options.args }),
-      ...(options.env === undefined && options.envFile === undefined
-        ? {}
-        : { env: parseEnvFlags(options.env ?? []) })
+      ...(env === undefined ? {} : { env })
     };
-    if (override.env !== undefined && options.envFile !== undefined) {
-      override.env = [
-        ...override.env,
-        ...parseEnvLines(await readTextInput(options.envFile, '--env-file'))
-      ];
-    }
 
     const customContainerChange =
       read.raw.framework === 'custom' &&
@@ -368,6 +365,19 @@ export class TirEndpointService {
           'Use `e2ectl tir endpoint upgrade --billing-type committed` to start a committed term.'
         );
       }
+      if (
+        options.postCommitBehavior === 'delete' &&
+        toCommitted(read.raw)?.renewal !== 'delete' &&
+        !(await this.ask(
+          formatDeleteAtTermQuestion(
+            `Endpoint ${id}`,
+            toCommitted(read.raw)?.end_up_to
+          ),
+          options.force
+        ))
+      ) {
+        return this.declined('update', id, read.raw, read.credentials);
+      }
       const hourlyPlanId =
         options.postCommitBehavior === 'hourly'
           ? await this.hourlyPlanFor(read.raw, read.credentials)
@@ -392,7 +402,7 @@ export class TirEndpointService {
     // dropped silently.
     if (customContainerChange && options.name !== undefined) {
       throw usage(
-        '--name cannot be combined with --image, --command, --args or --env on a custom endpoint.',
+        '--name cannot be combined with --image, --command, --args, --env or --remove-env on a custom endpoint.',
         'Rename it in a separate update.'
       );
     }
@@ -421,7 +431,7 @@ export class TirEndpointService {
 
     if (
       !stopped &&
-      !(await this.ask('This restarts the endpoint.', options.force))
+      !(await this.ask(restartQuestion(override.env), options.force))
     ) {
       return this.declined('update', id, read.raw, read.credentials);
     }
@@ -2258,7 +2268,7 @@ function explainVpcAttachError(
   id: number,
   vpcIpId: number
 ): unknown {
-  if (!(error instanceof AppError)) {
+  if (!(error instanceof AppError) || isOutcomeUnknown(error)) {
     return error;
   }
   const text = `${error.message} ${tirApiText(error)}`;
@@ -2300,7 +2310,7 @@ function explainVpcDetachError(
   id: number,
   vpcIpId: number
 ): unknown {
-  if (!(error instanceof AppError)) {
+  if (!(error instanceof AppError) || isOutcomeUnknown(error)) {
     return error;
   }
   const text = `${error.message} ${tirApiText(error)}`;
@@ -2551,6 +2561,58 @@ function formatDdMmYyyy(date: Date): string {
   return `${day}-${month}-${date.getUTCFullYear()}`;
 }
 
+function restartQuestion(env: EnvChange | undefined): string {
+  const removed = env?.remove ?? [];
+  return removed.length === 0
+    ? 'This restarts the endpoint.'
+    : `This removes ${removed.join(', ')} and restarts the endpoint.`;
+}
+
+// --env and --env-file set or add variables; only --remove-env takes one away.
+async function readEnvChange(
+  raw: TirEndpointApiItem,
+  options: TirEndpointUpdateOptions
+): Promise<EnvChange | undefined> {
+  const { env, envFile, removeEnv } = options;
+  if (env === undefined && envFile === undefined && removeEnv === undefined) {
+    return undefined;
+  }
+  const set = [
+    ...parseEnvFlags(env ?? []),
+    ...(envFile === undefined
+      ? []
+      : parseEnvLines(await readTextInput(envFile, '--env-file')))
+  ];
+  const remove = [...new Set((removeEnv ?? []).map((key) => key.trim()))];
+  const current = new Set(
+    envEntries(
+      asRecord(asRecord(raw.custom_endpoint_details).resource_details)
+        .env_variables
+    ).map((entry) => entry.key)
+  );
+  for (const key of remove) {
+    if (key === 'HF_HOME' || key.startsWith('E2E_TIR_')) {
+      throw usage(
+        `${key} is set by the platform and cannot be removed.`,
+        'Drop it from --remove-env.'
+      );
+    }
+    if (set.some((entry) => entry.key === key)) {
+      throw usage(
+        `${key} is in both --remove-env and the variables to set.`,
+        'Pass it once.'
+      );
+    }
+    if (!current.has(key)) {
+      throw usage(
+        `The endpoint has no variable named ${key}.`,
+        'Pass --remove-env with a name from `e2ectl tir endpoint get <endpointId>`.'
+      );
+    }
+  }
+  return { remove, set };
+}
+
 function sameUpdateBody(
   raw: TirEndpointApiItem,
   override: UpdateOverride,
@@ -2630,16 +2692,13 @@ function explainCreateError(error: unknown): unknown {
     );
   }
   if (/format of args and commands/i.test(text)) {
-    return new CliError(
-      'E2E could not read the container command or args (detailed_info.commands, detailed_info.args).',
-      {
-        cause: error,
-        code: 'API_REQUEST_FAILED',
-        exitCode: EXIT_CODES.general,
-        suggestion:
-          'On a custom endpoint pass --command and --args as JSON lists, for example --args \'["--port","8080"]\'. Other frameworks take neither: if you passed neither, update e2ectl and retry.'
-      }
-    );
+    return new CliError('E2E could not read --command or --args.', {
+      cause: error,
+      code: 'API_REQUEST_FAILED',
+      exitCode: EXIT_CODES.general,
+      suggestion:
+        'On a custom endpoint pass --command and --args as JSON lists, for example --args \'["--port","8080"]\'. Other frameworks take neither: if you passed neither, update e2ectl and retry.'
+    });
   }
   if (/inventory|capacity/i.test(text) && error.httpStatus === 412) {
     return new CliError('There is no capacity for this plan right now.', {

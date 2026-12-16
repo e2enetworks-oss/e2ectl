@@ -164,7 +164,10 @@ setting. KEY is a field name from the version's `engine_args` in
 to the default is left out.
 
 `--env KEY=VALUE` (repeatable) and `--env-file` work on every framework. Use
-`--env-file` for tokens so they stay out of shell history.
+`--env-file` for tokens so they stay out of shell history. On `endpoint update` they add a
+variable or change its value and leave the others as they are; `--remove-env KEY`
+(repeatable) removes one. `HF_HOME` cannot be removed. A running endpoint restarts, so the
+command asks first and names what it removes.
 
 `--disk` sets each worker's disk, where the model is downloaded: 10 to 2000 GB, 100 by
 default.
@@ -225,6 +228,7 @@ e2ectl tir endpoint create --name prod-llm --framework vllm \
 The committed create asks before charging, with the amount, the workers and the term,
 and says the charge is not refunded. `--post-commit-behavior` chooses what happens at
 the end of the term; change it later with `tir endpoint update --post-commit-behavior`.
+Changing it to `delete` asks first; add `--force` in scripts.
 
 ## Alerts, security groups and async queues
 

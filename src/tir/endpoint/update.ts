@@ -12,10 +12,16 @@ interface EnvVar {
   value: string;
 }
 
+// Set or add these keys, and remove those; every other key stays.
+export interface EnvChange {
+  remove: string[];
+  set: EnvVar[];
+}
+
 export interface UpdateOverride {
   args?: string;
   command?: string;
-  env?: EnvVar[];
+  env?: EnvChange;
   image?: string;
   name?: string;
 }
@@ -231,36 +237,39 @@ function bucketPath(
   return text.slice(start + bucket.length + 1);
 }
 
-// The env list after a replace. HF_HOME and the platform-injected E2E_TIR_*
-// keys are always kept from the record, never dropped by a user replace.
+// The env list after an update: a key keeps its place, a new one goes last, and
+// only a key named for removal goes away.
 export function mergedEnv(
   current: unknown,
-  wanted: EnvVar[] | undefined
+  change: EnvChange | undefined
 ): EnvVar[] | undefined {
-  if (wanted === undefined) {
+  if (change === undefined) {
     return undefined;
   }
-  const kept = (Array.isArray(current) ? current : [])
-    .filter(
-      (entry): entry is EnvVar =>
-        typeof entry === 'object' &&
-        entry !== null &&
-        typeof (entry as EnvVar).key === 'string' &&
-        ((entry as EnvVar).key === 'HF_HOME' ||
-          (entry as EnvVar).key.startsWith('E2E_TIR_'))
-    )
-    .filter(
-      (entry) => !wanted.some((candidate) => candidate.key === entry.key)
-    );
-  return [...kept, ...wanted];
+  const merged = new Map(
+    [...envEntries(current), ...change.set].map((entry) => [entry.key, entry])
+  );
+  for (const key of change.remove) {
+    merged.delete(key);
+  }
+  return [...merged.values()];
+}
+
+export function envEntries(current: unknown): EnvVar[] {
+  return (Array.isArray(current) ? current : []).filter(
+    (entry): entry is EnvVar =>
+      typeof entry === 'object' &&
+      entry !== null &&
+      typeof (entry as EnvVar).key === 'string'
+  );
 }
 
 function withEnv(
   ced: Record<string, unknown>,
-  wanted: EnvVar[] | undefined
+  change: EnvChange | undefined
 ): Record<string, unknown> {
   const resourceDetails = obj(ced.resource_details) ?? {};
-  const merged = mergedEnv(resourceDetails.env_variables, wanted);
+  const merged = mergedEnv(resourceDetails.env_variables, change);
   const metricsPort = numberOrUndefined(ced.metric_port);
   return {
     ...ced,

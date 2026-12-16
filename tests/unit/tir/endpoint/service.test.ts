@@ -1012,6 +1012,100 @@ describe('endpoint service extras', () => {
     ).toBe(false);
   });
 
+  it('keeps the other variables and removes only the named one', async () => {
+    const sent: Record<string, unknown>[] = [];
+    const fake = client({
+      endpointAction: (_id, body) => {
+        sent.push(body);
+        return Promise.resolve({});
+      }
+    });
+    const questions: string[] = [];
+    const service = await makeService(fake, {
+      deps: {
+        confirm: (question: string) => {
+          questions.push(question);
+          return Promise.resolve(true);
+        }
+      }
+    });
+    const envOf = (body: Record<string, unknown>): unknown =>
+      (
+        body.custom_endpoint_details as {
+          resource_details: { env_variables: unknown };
+        }
+      ).resource_details.env_variables;
+
+    await service.update('5512', { env: ['NEW=1'], waitTimeout: '1m' });
+    await service.update('5512', { removeEnv: ['A'], waitTimeout: '1m' });
+    expect(sent.map(envOf)).toEqual([
+      [
+        { key: 'A', value: 'b' },
+        { key: 'NEW', value: '1' }
+      ],
+      []
+    ]);
+    expect(questions).toEqual([
+      'This restarts the endpoint.',
+      'This removes A and restarts the endpoint.'
+    ]);
+
+    for (const options of [
+      { removeEnv: ['HF_HOME'] },
+      { removeEnv: ['E2E_TIR_API_KEY'] },
+      { removeEnv: ['MISSING'] },
+      { env: ['A=c'], removeEnv: ['A'] },
+      { postCommitBehavior: 'delete' as const, removeEnv: ['A'] }
+    ]) {
+      await expect(
+        service.update('5512', { ...options, waitTimeout: '1m' })
+      ).rejects.toMatchObject({ code: 'USAGE' });
+    }
+    expect(sent).toHaveLength(2);
+  });
+
+  it('asks before an endpoint is set to delete itself', async () => {
+    let sent = 0;
+    const questions: string[] = [];
+    const service = await makeService(
+      client({
+        endpointAction: () => {
+          sent += 1;
+          return Promise.resolve({});
+        },
+        getEndpoint: () =>
+          Promise.resolve({
+            ...RAW,
+            committed_info: {
+              end_date: '2027-01-01T00:00:00Z',
+              updation_policy: 'auto_renew'
+            },
+            sku_details: {
+              ...RAW.sku_details,
+              plan: { ...RAW.sku_details?.plan, sku_type: 'committed' }
+            }
+          })
+      }),
+      {
+        deps: {
+          confirm: (question: string) => {
+            questions.push(question);
+            return Promise.resolve(false);
+          }
+        }
+      }
+    );
+    const result = await service.update('5512', {
+      postCommitBehavior: 'delete',
+      waitTimeout: '1m'
+    });
+    expect(result).toMatchObject({ cancelled: true, changed: false });
+    expect(questions).toEqual([
+      'Endpoint 5512 will be deleted when its committed term ends at 2027-01-01T00:00:00Z. Continue?'
+    ]);
+    expect(sent).toBe(0);
+  });
+
   it('sends the next plan the new post-commit behavior needs', async () => {
     let body: Record<string, unknown> | undefined;
     let sent = 0;
@@ -1717,7 +1811,7 @@ describe('endpoint service remaining edges', () => {
         )
       ).create(opts)
     ).rejects.toMatchObject({
-      message: expect.stringContaining('detailed_info.commands') as string,
+      message: 'E2E could not read --command or --args.',
       suggestion: expect.stringContaining('--command and --args') as string
     });
     await expect(

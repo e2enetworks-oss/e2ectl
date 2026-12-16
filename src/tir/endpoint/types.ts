@@ -566,6 +566,7 @@ export interface TirEndpointUpdateOptions extends TirContextOptions {
   image?: string;
   name?: string;
   postCommitBehavior?: TirPostCommitBehavior;
+  removeEnv?: string[];
   wait?: boolean;
   waitTimeout: string;
 }
