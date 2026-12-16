@@ -519,6 +519,11 @@ describe('toTirStatus', () => {
   ])('turns %s into %s', (value, expected) => {
     expect(toTirStatus(value)).toBe(expected);
   });
+
+  it('reads a missing status as unknown', () => {
+    expect(toTirStatus(undefined)).toBe('unknown');
+    expect(toTirStatus(null)).toBe('unknown');
+  });
 });
 
 describe('formatUpfrontChargeQuestion', () => {

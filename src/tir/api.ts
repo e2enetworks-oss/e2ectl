@@ -194,14 +194,14 @@ function toPublicNames(text: string): string {
   return text.replace(/slinky[\s_-]?cluster(s?)/gi, 'training cluster$1');
 }
 
-// Names of the platform's own machinery. A sentence carrying one is replaced
-// whole. "cluster" is not here: it is a public word for some products.
+// Backend terms a CLI user cannot act on. A sentence carrying one is replaced
+// whole by a plain one. "cluster" is not here: some products use it.
 // A hyphenated word is a resource name a customer chose, like pod-train.
 const INTERNAL_NAME =
-  /(?<![\w-])(?:offsite|workflows?|namespaces?|pods?|pvcs?|tracking rows?|data plane|returned non-\d{3})(?![\w-])/i;
+  /(?<![\w-])(?:offsite|workflows?|namespaces?|pods?|pvcs?|data plane|returned non-\d{3})(?![\w-])/i;
 
-// More names for products that never show a cluster or a field name: snake_case
-// fields, and CamelCase or acronym-led class names.
+// More terms for products whose commands have no cluster or field names:
+// snake_case fields, and CamelCase or acronym-led identifiers.
 export const TIR_MACHINE_NAMES: readonly RegExp[] = [
   /\b(?:clusters?|notebooks?|storage ?class(?:es)?)\b|\b[a-z0-9]+(?:_[a-z0-9]+)+\b/i,
   /\b(?:[A-Z][a-z0-9]+(?:[A-Z][a-z0-9]+)+|[A-Z]{2,}[a-z]{2,}\w*)\b/
@@ -345,8 +345,9 @@ export function rebuildError(
 // spaces and dashes as "_" ("Initializing Worker Nodes" ->
 // "initializing_worker_nodes", "OK" -> "ok"). Never remapped to other
 // words. For status fields only; Slurm job and node states pass through.
-export function toTirStatus(value: string): string {
-  return value
+// A row without a status is unknown, not a crash.
+export function toTirStatus(value: string | null | undefined): string {
+  return (value ?? 'unknown')
     .trim()
     .toLowerCase()
     .replace(/[\s-]+/g, '_');
