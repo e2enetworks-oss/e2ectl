@@ -292,7 +292,7 @@ CONTAINER_ID=$(e2ectl --json tir container create --name ci-train \
   --ssh-key-id "$SSH_KEY_ID" | jq -r '.items[0].id')
 
 # 2. Delete it when the script ends, also after a failure
-trap 'e2ectl tir container delete "$CONTAINER_ID" --force --wait' EXIT
+trap 'e2ectl tir container delete "$CONTAINER_ID" --force' EXIT
 
 # 3. Wait up to 20 minutes until it is ready
 for _ in $(seq 80); do
