@@ -319,6 +319,36 @@ describe('tir vm create', () => {
     });
   });
 
+  it('keeps the ids of a partial batch when a row fails with field errors', async () => {
+    const harness = await createHarness({
+      notebooks: {
+        createNotebook: vi.fn(() =>
+          Promise.resolve({
+            created: [{ ...VM, id: 4102 }],
+            failed: [
+              {
+                error: {
+                  name: ['A container or VM with the same name already exists.']
+                },
+                name: 'web-2'
+              }
+            ]
+          })
+        )
+      }
+    });
+
+    const error = await failureOf(harness.run([...BASE, '--count', '2']));
+
+    expect(error).toMatchObject({
+      code: 'TIR_VM_PARTIAL_CREATE',
+      details: [
+        'web-2: {"name":["A container or VM with the same name already exists."]}'
+      ],
+      doneIds: [4102]
+    });
+  });
+
   it('maps a 400 all-failed batch to the partial-create error', async () => {
     const harness = await createHarness({
       notebooks: {

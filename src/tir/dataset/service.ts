@@ -822,6 +822,7 @@ function rewriteDatasetError(
       () =>
         rebuildError(error, {
           code: 'TIR_DATASET_IN_USE',
+          message: text,
           suggestion: 'Detach it from those first, then delete it.'
         })
     ],

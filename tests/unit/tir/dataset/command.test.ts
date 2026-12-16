@@ -645,6 +645,22 @@ describe('tir dataset update, delete and credential get', () => {
     expect(mocks.deleteDataset).toHaveBeenCalledWith(31);
   });
 
+  it('names what uses a dataset even when the filter hid the sentence', async () => {
+    const mocks = datasetMocks();
+    const text =
+      "Cannot delete dataset as it is being used by Containers or VMs: 'workflow'";
+    mocks.deleteDataset.mockRejectedValueOnce(
+      new AppError('TIR refused the request.', {
+        apiErrors: text,
+        code: 'API_REQUEST_FAILED',
+        httpStatus: 412
+      })
+    );
+    await expect(
+      run(['tir', 'dataset', 'delete', '31', '--force'], mocks)
+    ).rejects.toMatchObject({ code: 'TIR_DATASET_IN_USE', message: text });
+  });
+
   it('passes the in-use text through with its own code', async () => {
     const mocks = datasetMocks();
     mocks.deleteDataset.mockRejectedValueOnce(

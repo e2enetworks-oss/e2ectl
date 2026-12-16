@@ -1516,7 +1516,7 @@ function isRunning(raw: TirNotebookApiItem): boolean {
 // An all-failed batch answers 400 with errors.failed, not a created list.
 function batchFailures(
   error: unknown
-): { error: string; name: string }[] | undefined {
+): { error: unknown; name: string }[] | undefined {
   if (!(error instanceof AppError) || error.httpStatus !== 400) {
     return undefined;
   }
@@ -1535,12 +1535,12 @@ function batchFailures(
     }
     const failedName = (row as { name?: unknown }).name;
     const failedError = (row as { error?: unknown }).error;
-    return [{ error: apiText(failedError), name: apiText(failedName) }];
+    return [{ error: failedError, name: apiText(failedName) }];
   });
 }
 
-// A failed row's name and error are strings; stringify anything unexpected
-// rather than print "[object Object]".
+// A failed row's error can be an object of field errors; stringify it rather
+// than print "[object Object]".
 function apiText(value: unknown): string {
   if (typeof value === 'string') {
     return value;
@@ -1550,7 +1550,7 @@ function apiText(value: unknown): string {
 
 function partialCreateError(
   created: TirNotebookApiItem[],
-  failed: { error: string; name: string }[]
+  failed: { error: unknown; name: string }[]
 ): CliError {
   return new CliError(
     created.length === 0
@@ -1560,7 +1560,7 @@ function partialCreateError(
       code: 'TIR_VM_PARTIAL_CREATE',
       details: failed.map(
         (row) =>
-          `${row.name}: ${publicText(row.error, 'TIR could not create this VM.') ?? ''}`
+          `${row.name}: ${publicText(apiText(row.error), 'TIR could not create this VM.') ?? ''}`
       ),
       doneIds: created.map((row) => row.id),
       exitCode: EXIT_CODES.general,

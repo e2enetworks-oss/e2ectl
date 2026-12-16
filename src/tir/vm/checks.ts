@@ -230,8 +230,9 @@ export function chargeQuestion(
 ): string {
   return withDeleteAtTerm(
     baseChargeQuestion(plan, choice, count),
-    'VM',
-    choice.postCommitBehavior
+    count === 1 ? 'VM' : 'VMs',
+    choice.postCommitBehavior,
+    count
   );
 }
 

@@ -395,12 +395,13 @@ export function formatUpfrontChargeQuestion(
 export function withDeleteAtTerm(
   question: string,
   noun: string,
-  behavior: string
+  behavior: string,
+  count = 1
 ): string {
   return behavior === 'delete'
     ? question.replace(
         / Continue\?$/,
-        ` At the end of the term the ${noun} is deleted. Continue?`
+        ` At the end of the term the ${noun} ${count === 1 ? 'is' : 'are'} deleted. Continue?`
       )
     : question;
 }

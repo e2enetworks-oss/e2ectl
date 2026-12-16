@@ -476,6 +476,9 @@ describe('withDeleteAtTerm', () => {
     expect(withDeleteAtTerm(question, 'VM', 'delete')).toBe(
       'This charges 9 INR now. At the end of the term the VM is deleted. Continue?'
     );
+    expect(withDeleteAtTerm(question, 'VMs', 'delete', 3)).toContain(
+      'the VMs are deleted.'
+    );
     expect(withDeleteAtTerm(question, 'VM', 'hourly')).toBe(question);
   });
 });

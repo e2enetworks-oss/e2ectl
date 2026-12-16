@@ -118,7 +118,8 @@ export interface TirNotebookApiItem {
 // A batch create answers {created, failed} instead of one notebook.
 export interface TirNotebookBatchCreateApiItem {
   created: TirNotebookApiItem[];
-  failed: { error: string; name: string }[];
+  // error is a sentence, or an object of field errors such as a taken name.
+  failed: { error: unknown; name: string }[];
 }
 
 export interface TirNotebookCreateRequest {
