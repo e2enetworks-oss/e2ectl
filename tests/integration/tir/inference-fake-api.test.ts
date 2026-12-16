@@ -1,3 +1,7 @@
+import { mkdtemp, readFile, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
 import { TIR_BASE_URL_ENV_VAR } from '../../../src/app/runtime.js';
 import {
   startTestHttpServer,
@@ -141,10 +145,19 @@ function createEndpointRoute(
 }
 
 async function runAgainst(
-  handlers: Record<string, HttpRouteHandler>,
+  handlers:
+    | Record<string, HttpRouteHandler>
+    | ((baseUrl: string) => Record<string, HttpRouteHandler>),
   args: string[]
 ) {
-  const server = await startTestHttpServer(handlers);
+  // The routes are read at request time, so a storage link can name the
+  // server's own address.
+  const routes: Record<string, HttpRouteHandler> = {};
+  const server = await startTestHttpServer(routes);
+  Object.assign(
+    routes,
+    typeof handlers === 'function' ? handlers(server.baseUrl) : handlers
+  );
   const tempHome = await createTempHome();
   try {
     await tempHome.writeConfig({
@@ -364,6 +377,99 @@ describe('tir inference against a fake TIR API', () => {
       (JSON.parse(result.stderr) as { error: { code: string } }).error.code
     ).toBe('TIR_ENDPOINT_COMMITTED');
   });
+
+  it('deletes an endpoint only with --force', async () => {
+    const handlers = {
+      'DELETE /gpu/serving/inference/5512/': () => ok(null),
+      'GET /gpu/serving/inference/5512/': () => ok(ENDPOINT)
+    };
+    const args = ['--json', 'tir', 'endpoint', 'delete', '5512'];
+
+    const asked = await runAgainst(handlers, args);
+    expect(asked.exitCode).toBe(2);
+    expect(asked.stderr).toContain('--force');
+    expect(asked.requests.map((request) => request.method)).toEqual(['GET']);
+
+    const deleted = await runAgainst(handlers, [...args, '--force']);
+    expect(deleted.exitCode).toBe(0);
+    expect(JSON.parse(deleted.stdout)).toEqual({
+      action: 'delete',
+      cancelled: false,
+      committed: false,
+      endpoint_id: 5512,
+      waited: false
+    });
+    expect(deleted.requests.map((request) => request.method)).toEqual([
+      'GET',
+      'DELETE'
+    ]);
+  });
+
+  it('uploads and downloads a model file through links it never prints', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'e2ectl-model-transfer-'));
+    const file = join(dir, 'config.json');
+    await writeFile(file, '{"layers":2}');
+    let stored = '';
+    const handlers = (baseUrl: string): Record<string, HttpRouteHandler> => ({
+      'GET /gpu/serving/model/77/': () => ok(MODEL),
+      'GET /gpu/serving/model/77/objects/': () =>
+        ok(`${baseUrl}/store/weights/config.json?X-Amz-Signature=LINK-SECRET`),
+      'GET /store/weights/config.json': () => ({ body: stored, status: 200 }),
+      'PUT /store/weights/config.json': (request) => {
+        stored = request.body;
+        return { body: '', status: 200 };
+      }
+    });
+    const object = ['tir', 'model', 'object'];
+
+    const upload = await runAgainst(handlers, [
+      '--json',
+      ...object,
+      'upload',
+      '77',
+      '--file',
+      file,
+      '--folder',
+      'weights'
+    ]);
+    expect(upload.exitCode).toBe(0);
+    expect(JSON.parse(upload.stdout)).toMatchObject({
+      action: 'object-upload',
+      model_id: 77,
+      object_name: 'weights/config.json',
+      size_bytes: 12
+    });
+    expect(stored).toBe('{"layers":2}');
+    expect(
+      upload.requests.find((request) => request.pathname.endsWith('/objects/'))
+        ?.query
+    ).toMatchObject({ action: 'upload', file_name: 'weights/config.json' });
+    // The storage host gets the link only, never the TIR credentials.
+    const put = upload.requests.find((request) => request.method === 'PUT');
+    expect(put?.headers.authorization).toBeUndefined();
+    expect(put?.query.apikey).toBeUndefined();
+
+    const copy = join(dir, 'copy.json');
+    const args = [
+      ...object,
+      'download',
+      '77',
+      '--object-name',
+      'weights/config.json',
+      '--destination',
+      copy
+    ];
+    const download = await runAgainst(handlers, args);
+    expect(download.exitCode).toBe(0);
+    expect(await readFile(copy, 'utf8')).toBe('{"layers":2}');
+
+    const again = await runAgainst(handlers, args);
+    expect(again.exitCode).toBe(2);
+    expect(again.stderr).toContain('--force');
+    for (const result of [upload, download, again]) {
+      expect(`${result.stdout}${result.stderr}`).not.toContain('LINK-SECRET');
+    }
+  }, 30_000);
 
   it('sends is_advanced_search and the raw status filter', async () => {
     const result = await runAgainst(
