@@ -1351,7 +1351,7 @@ export class TirEndpointService {
           exitCode: EXIT_CODES.general,
           suggestion:
             vpcIps.length === 0
-              ? 'Reserve a VPC IP from one of your MyAccount VPCs in the TIR console (Reserved IPs, Reserve IP, Reserve from VPC), then run this again with its id.'
+              ? `Reserve one with \`${formatTirCommand('vpc-ip create')}\`, then run this again with its id.`
               : `VPC IPs here: ${vpcIps.map((row) => `${row.id} (${row.ip_address ?? '-'}, ${row.status})`).join(', ')}.`
         }
       );
@@ -1363,7 +1363,8 @@ export class TirEndpointService {
     }
     const status = await afterWrite(vpcIpId, async () => {
       const rows = await this.reservedIps(read.credentials);
-      return rows.find((row) => row.id === vpcIpId)?.connection_status ?? null;
+      const row = rows.find((candidate) => candidate.id === vpcIpId);
+      return toTirStatus(row?.connection_status ?? '') || null;
     });
     return {
       action: 'vpc-ip-attach',
@@ -2325,7 +2326,8 @@ function readVpcIps(raw: TirEndpointApiItem): TirEndpointVpcIp[] {
     const row = asRecord(value);
     const details = asRecord(row.vpc_details);
     return {
-      connection_status: stringField(row.connection_status) || null,
+      connection_status:
+        toTirStatus(stringField(row.connection_status)) || null,
       egress_ip: stringField(row.egress_ip) || null,
       id: numberOr(row.id) ?? 0,
       ip_address: stringField(row.ip_address) || null,

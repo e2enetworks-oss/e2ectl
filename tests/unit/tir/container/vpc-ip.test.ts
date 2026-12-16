@@ -100,7 +100,7 @@ describe('tir container vpc-ip attach', () => {
       harness.run(['vpc-ip', 'attach', ID, '--vpc-ip-id', '812'])
     );
     expect((error as { suggestion: string }).suggestion).toContain(
-      'Reserve from VPC'
+      'e2ectl tir vpc-ip create'
     );
   });
 

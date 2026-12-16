@@ -372,7 +372,7 @@ export async function vpcIpAttach(
       'TIR_NOT_FOUND',
       `VPC IP ${vpcIpId} was not found in this project and location.`,
       vpcIps.length === 0
-        ? 'Reserve a VPC IP from one of your MyAccount VPCs in the TIR console (Reserved IPs, Reserve IP, Reserve from VPC), then run this again with its id.'
+        ? `Reserve one with \`${formatTirCommand('vpc-ip create')}\`, then run this again with its id.`
         : `VPC IPs here: ${vpcIps.map((ip) => `${ip.id} (${ip.ip_address}, ${ip.status})`).join(', ')}.`
     );
   }

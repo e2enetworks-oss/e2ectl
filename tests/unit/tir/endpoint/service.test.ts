@@ -2020,7 +2020,7 @@ describe('endpoint VPC IP', () => {
 
     await expect(service.vpcAttach('5512', { vpcIpId: '4' })).resolves.toEqual({
       action: 'vpc-ip-attach',
-      connection_status: 'Connecting',
+      connection_status: 'connecting',
       done_ids: [4],
       endpoint_id: 5512,
       vpc_ip_ids: [4]
@@ -2043,7 +2043,7 @@ describe('endpoint VPC IP', () => {
     );
 
     const result = await service.vpcAttach('5512', { vpcIpId: '4' });
-    expect(result.connection_status).toBe('Connected');
+    expect(result.connection_status).toBe('connected');
     expect(attachVpcIp).not.toHaveBeenCalled();
   });
 
@@ -2078,7 +2078,7 @@ describe('endpoint VPC IP', () => {
       empty.vpcAttach('5512', { vpcIpId: '99' })
     ).rejects.toMatchObject({
       code: 'TIR_NOT_FOUND',
-      suggestion: expect.stringContaining('Reserve a VPC IP') as string
+      suggestion: expect.stringContaining('e2ectl tir vpc-ip create') as string
     });
   });
 
@@ -2284,7 +2284,7 @@ describe('endpoint VPC IP', () => {
     const result = await service.get('5512', {});
     expect(result.item.vpc_ips).toEqual([
       {
-        connection_status: 'Connected',
+        connection_status: 'connected',
         egress_ip: '10.20.0.99',
         id: 4,
         ip_address: '10.20.0.15',
