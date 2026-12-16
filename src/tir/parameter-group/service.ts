@@ -456,37 +456,61 @@ function validateParameters(
   }
 }
 
+// The console's rules: numbers check the range, a list checks its options, and
+// free text is not checked.
 function checkAllowedValue(
   name: string,
   value: string,
   parameter: TirParameterGroupTemplateParameter
 ): void {
   const allowed = (parameter.allowedValues ?? '').trim();
-  if (allowed === '') {
+  const range = ALLOWED_RANGE.exec(allowed);
+  const type = parameter.dataType;
+  if (type === 'integer' || type === 'real' || (!type && range !== null)) {
+    checkNumber(name, value, type !== 'real', range);
+    return;
+  }
+  if (allowed === '' || type === 'string') {
     return;
   }
 
-  const range = /^(\d+)\s*-\s*(\d+)$/u.exec(allowed);
-  if (range !== null) {
-    const numeric = Number(value);
-    if (
-      !/^\d+$/u.test(value) ||
-      numeric < Number(range[1]) ||
-      numeric > Number(range[2])
-    ) {
-      throw usageError(
-        `Parameter "${name}" must be between ${range[1]} and ${range[2]}.`,
-        `Pass --parameter ${name}=<value> in that range.`
-      );
-    }
-    return;
-  }
-
-  const options = allowed.split(',').map((option) => option.trim());
+  // Options with spaces arrive quoted, while their current value does not.
+  const options = allowed
+    .split(',')
+    .map((option) => option.trim().replace(/^"(.*)"$/u, '$1'));
   if (!options.includes(value)) {
     throw usageError(
       `Parameter "${name}" must be one of: ${options.join(', ')}.`,
       `Pass --parameter ${name}=<one of the listed values>.`
+    );
+  }
+}
+
+const ALLOWED_RANGE = /^(-?\d+(?:\.\d+)?)\s*-\s*(-?\d+(?:\.\d+)?)$/u;
+
+function checkNumber(
+  name: string,
+  value: string,
+  whole: boolean,
+  range: RegExpExecArray | null
+): void {
+  const pattern = whole
+    ? /^-?\d+$/u
+    : /^-?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?$/iu;
+  const kind = whole ? 'a whole number' : 'a number';
+  if (!pattern.test(value)) {
+    throw usageError(
+      `Parameter "${name}" must be ${kind}${range === null ? '' : ` between ${range[1]} and ${range[2]}`}.`,
+      `Pass --parameter ${name}=<value>.`
+    );
+  }
+  if (
+    range !== null &&
+    (Number(value) < Number(range[1]) || Number(value) > Number(range[2]))
+  ) {
+    throw usageError(
+      `Parameter "${name}" must be between ${range[1]} and ${range[2]}.`,
+      `Pass --parameter ${name}=<value> in that range.`
     );
   }
 }
