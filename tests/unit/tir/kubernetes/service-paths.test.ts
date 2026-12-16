@@ -769,6 +769,32 @@ describe('tir kubernetes node pool delete waits', () => {
     expect(harness.kubernetes.deleteNodePool).toHaveBeenCalledWith(103, 412);
   });
 
+  it('says committed time is not refunded for a committed pool', async () => {
+    const harness = await createHarness({
+      interactive: true,
+      kubernetes: {
+        getCluster: vi.fn(() =>
+          Promise.resolve({
+            ...PROD,
+            node_pools: (PROD.node_pools ?? []).map((pool) => ({
+              ...pool,
+              sku_details: {
+                ...pool.sku_details,
+                plan: { ...pool.sku_details?.plan, sku_type: 'committed' }
+              }
+            }))
+          })
+        )
+      }
+    });
+    harness.prompt.mockResolvedValue('workers');
+
+    await harness.run(['node-pool', 'delete', '103', '412'], { json: false });
+    expect(harness.prompt).toHaveBeenCalledWith(
+      expect.stringContaining('Committed time left on it is not refunded.')
+    );
+  });
+
   it('waits until the pool is gone', async () => {
     const getCluster = vi
       .fn()
