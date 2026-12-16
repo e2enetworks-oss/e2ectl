@@ -159,12 +159,12 @@ export function buildTirDatabaseCommand(runtime: CliRuntime): Command {
       )
       .requiredOption(
         '--plan-id <id>',
-        `Hourly plan id (from \`${formatTirCommand('database plan list')}\`).`
+        `Hourly plan id from \`${formatTirCommand('database plan list')}\`.`
       )
       .option('--disk <GB>', 'Disk size in GB, 30-2000. Grows only.', '100')
       .option(
         '--cidr <cidr[:label]>',
-        'IPv4 address or CIDR allowed to connect. Repeat for more. Required.',
+        'IPv4 address or CIDR allowed to connect. Repeat for more; at least one is needed.',
         collectValues
       )
       .option(

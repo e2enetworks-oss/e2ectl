@@ -230,7 +230,7 @@ function buildCreateCommand(command: Command): Command {
       )
       .requiredOption(
         '--control-plane-plan-id <id>',
-        'Hourly CPU plan id for the control plane.'
+        `Hourly CPU plan id for the control plane, from \`${formatTirCommand('kubernetes plan list')}\`.`
       )
       .addOption(
         new Option(
@@ -262,7 +262,7 @@ function buildCreateCommand(command: Command): Command {
       )
       .requiredOption(
         '--node-pool-plan-id <id>',
-        'Hourly CPU or GPU plan id for the worker pool.'
+        `Hourly CPU or GPU plan id for the worker pool, from \`${formatTirCommand('kubernetes plan list')}\`.`
       )
       .addOption(
         new Option(
@@ -407,11 +407,15 @@ function buildNodePoolCommands(
           'Add a worker pool. Asks first on a committed plan, and before a GPU pool on a cluster without the GPU operator.'
         )
         .requiredOption('--name <name>', 'Worker pool name.')
-        .requiredOption('--plan-id <id>', 'Hourly CPU or GPU plan id.')
+        .requiredOption(
+          '--plan-id <id>',
+          `Hourly CPU or GPU plan id from \`${formatTirCommand('kubernetes plan list')}\`.`
+        )
         .addOption(
-          new Option('--billing-type <type>', 'Billing type.').choices(
-            BILLING_CHOICES
-          )
+          new Option(
+            '--billing-type <type>',
+            'How the plan is billed.'
+          ).choices(BILLING_CHOICES)
         )
         .option(
           '--committed-plan-id <id>',
@@ -420,7 +424,7 @@ function buildNodePoolCommands(
         .addOption(
           new Option(
             '--post-commit-behavior <behavior>',
-            'What happens at the end of the commitment (default: auto-renew).'
+            'What happens at the end of the committed term (default: auto-renew).'
           ).choices(POST_COMMIT_CHOICES)
         )
         .option('--nodes <n>', 'Worker nodes, 1 to 25 (default: 1).')
@@ -505,7 +509,7 @@ function buildNodePoolCommands(
       .option('--clear-labels', 'Remove all labels.')
       .option('--clear-taints', 'Remove all taints.')
       .addOption(
-        new Option('--billing-type <type>', 'Billing type.').choices(
+        new Option('--billing-type <type>', 'How the plan is billed.').choices(
           BILLING_CHOICES
         )
       )
@@ -516,7 +520,7 @@ function buildNodePoolCommands(
       .addOption(
         new Option(
           '--post-commit-behavior <behavior>',
-          'Renewal preference, or the policy after a convert (default: auto-renew).'
+          'What happens at the end of the committed term. A pool moved to committed starts as auto-renew.'
         ).choices(POST_COMMIT_CHOICES)
       )
       .option('--force', 'Skip the committed-charge confirmation.')
@@ -640,7 +644,7 @@ function buildMetricCommands(
       .command('list <clusterId>')
       .description('Show cluster health and one row per node.')
       .addOption(
-        new Option('--interval <interval>', 'Metric window (default: 5m).')
+        new Option('--interval <interval>', 'Metric window.')
           .choices(INTERVAL_CHOICES)
           .default('5m')
       )

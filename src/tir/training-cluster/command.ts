@@ -157,22 +157,22 @@ function addCreateCommand(
       )
       .option(
         '--plan-id <id>',
-        'Hourly Plan ID from training-cluster plan list (hourly billing).'
+        `Hourly plan id from \`${formatTirCommand('training-cluster plan list')}\`, for hourly billing.`
       )
       .addOption(
         new Option(
           '--billing-type <type>',
-          'Billing (default hourly).'
+          'How the plan is billed (default: hourly).'
         ).choices(['hourly', 'committed'])
       )
       .option(
         '--committed-plan-id <id>',
-        'Committed plan id from training-cluster plan list (committed billing).'
+        `Committed plan id from \`${formatTirCommand('training-cluster plan list')}\`.`
       )
       .addOption(
         new Option(
           '--post-commit-behavior <behavior>',
-          'At the end of a committed term (default auto-renew). delete: the cluster is deleted at the end of the term.'
+          'What happens at the end of the committed term (default: auto-renew). delete: the cluster is deleted at the end of the term.'
         ).choices(POST_COMMIT_BEHAVIORS)
       )
       .option(
@@ -361,12 +361,12 @@ function addLifecycleCommands(
       )
       .option(
         '--committed-plan-id <id>',
-        'Committed plan id from training-cluster plan list.'
+        `Committed plan id from \`${formatTirCommand('training-cluster plan list')}\`.`
       )
       .addOption(
         new Option(
           '--post-commit-behavior <behavior>',
-          'At the end of the term (default auto-renew); only with --billing-type committed.'
+          'What happens at the end of the committed term (default: auto-renew).'
         ).choices(POST_COMMIT_BEHAVIORS)
       )
       .option('--force', FORCE_HELP)
@@ -744,7 +744,10 @@ function addNetworkCommands(
       .description(
         'Detach a reserved IP; it stays reserved and billed. The cluster must keep one public IP.'
       )
-      .requiredOption('--reserved-ip-id <id>', 'Attached reserved IP id.')
+      .requiredOption(
+        '--reserved-ip-id <id>',
+        `Attached reserved IP id from \`${formatTirCommand('reserved-ip list')}\`.`
+      )
       .option('--force', FORCE_HELP)
   ).action(
     run(

@@ -62,7 +62,7 @@ function addWaitOptions(
     .option('--wait', WAIT_HELP[key] ?? 'Wait until the change settles.')
     .option(
       '--wait-timeout <duration>',
-      `How long --wait waits (default ${defaultTimeout}), like 30s, 10m or 1h30m.`,
+      'How long --wait waits, like 30s, 10m or 1h30m.',
       defaultTimeout
     );
 }
@@ -72,7 +72,7 @@ const POST_COMMIT_CHOICES = ['auto-renew', 'hourly', 'delete'];
 function addBillingOptions(command: Command): Command {
   return command
     .addOption(
-      new Option('--billing-type <billingType>', 'Billing type.')
+      new Option('--billing-type <billingType>', 'How the plan is billed.')
         .choices(['hourly', 'committed'])
         .default('hourly')
     )
@@ -278,7 +278,7 @@ export function buildTirEndpointCommand(runtime: CliRuntime): Command {
             .option('--hugging-face-id <org/name>', 'Hugging Face model id.')
             .option(
               '--hf-integration-id <id>',
-              'Hugging Face external integration id; required with --hugging-face-id.'
+              `Integration id from \`${formatTirCommand('external-integration list --type hugging-face')}\`; required with --hugging-face-id.`
             )
             .option('--image <ref>', 'Public image reference; custom only.')
             .option(
@@ -309,10 +309,10 @@ export function buildTirEndpointCommand(runtime: CliRuntime): Command {
             )
             .option(
               '--min-workers <n>',
-              'Minimum workers (default 1; 0 means scale to zero).',
+              'Minimum workers (0 means scale to zero).',
               '1'
             )
-            .option('--max-workers <n>', 'Maximum workers (default 1).', '1')
+            .option('--max-workers <n>', 'Maximum workers.', '1')
             .addOption(
               new Option(
                 '--metric <metric>',
@@ -483,7 +483,7 @@ export function buildTirEndpointCommand(runtime: CliRuntime): Command {
         .addOption(
           new Option(
             '--post-commit-behavior <behavior>',
-            'Change only the end-of-term policy of a committed endpoint. delete asks first.'
+            'What happens at the end of the committed term. delete asks first.'
           ).choices(POST_COMMIT_CHOICES)
         )
         .option('--force', 'Skip the confirmation prompt.')
@@ -934,7 +934,7 @@ export function buildTirEndpointCommand(runtime: CliRuntime): Command {
       .requiredOption('--enabled <true|false>', 'Whether async is enabled.')
       .option(
         '--dataset-id <id>',
-        'Dataset destination, from dataset list. Required when no dataset is set yet.'
+        'Dataset destination. Required when no dataset is set yet.'
       )
       .option(
         '--queue <route>',
@@ -969,7 +969,7 @@ export function buildTirEndpointCommand(runtime: CliRuntime): Command {
           .choices(['1h', '1d', '7d', '30d'])
           .default('1h')
       )
-      .option('--limit <n>', 'Rows to return (default 50; 0 means all).', '50')
+      .option('--limit <n>', 'Rows to return (0 means all).', '50')
   ).action(
     async (
       endpointId: string,

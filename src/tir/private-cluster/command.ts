@@ -102,22 +102,22 @@ export function buildTirPrivateClusterCommand(runtime: CliRuntime): Command {
       )
       .option(
         '--plan-id <id>',
-        'Hourly Plan ID from private-cluster plan list (hourly billing).'
+        `Hourly plan id from \`${formatTirCommand('private-cluster plan list')}\`, for hourly billing.`
       )
       .addOption(
         new Option(
           '--billing-type <type>',
-          'Billing (default hourly).'
+          'How the plan is billed (default: hourly).'
         ).choices(['hourly', 'committed'])
       )
       .option(
         '--committed-plan-id <id>',
-        'Committed plan id from private-cluster plan list --json (committed billing, charged up front).'
+        `Committed plan id from \`${formatTirCommand('private-cluster plan list --json')}\`; charged up front.`
       )
       .addOption(
         new Option(
           '--post-commit-behavior <behavior>',
-          'At the end of a committed term. delete: the private cluster is deleted at the end of the term. Default: auto-renew; on an IndiaAI plan, hourly when a standard hourly plan exists, else delete.'
+          'What happens at the end of the committed term. delete: the private cluster is deleted at the end of the term. Default: auto-renew; on an IndiaAI plan, hourly when a standard hourly plan exists, else delete.'
         ).choices(POST_COMMIT_BEHAVIORS)
       )
       .option(

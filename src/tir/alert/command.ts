@@ -96,7 +96,7 @@ export function buildTirAlertCommand(runtime: CliRuntime): Command {
     command
       .command('create')
       .description(
-        `Create an alert rule. It watches nothing until it is attached with \`${formatTirCommand('container alert attach <containerId> --alert-id <id>')}\`.`
+        `Create an alert rule for one resource type: ${TIR_ALERT_RESOURCE_TYPES.join(', ')}. It watches nothing until you attach it, for example with \`${formatTirCommand('container alert attach <containerId> --alert-id <id>')}\`.`
       )
       .requiredOption('--name <name>', 'Rule name, unique in the project.')
       .addOption(

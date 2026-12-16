@@ -381,7 +381,7 @@ export function buildTirVectorDbCommand(runtime: CliRuntime): Command {
           .makeOptionMandatory()
       )
       .addOption(
-        new Option('--interval <interval>', 'Window (default: 5m).')
+        new Option('--interval <interval>', 'Window.')
           .choices([...TIR_VECTOR_DB_INTERVALS])
           .default('5m')
       )

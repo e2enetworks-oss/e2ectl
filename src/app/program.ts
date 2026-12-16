@@ -1,4 +1,4 @@
-import { Command } from 'commander';
+import { Command, Help } from 'commander';
 
 import { CLI_COMMAND_NAME, CLI_VERSION } from './metadata.js';
 import { buildConfigCommand } from '../config/index.js';
@@ -41,13 +41,37 @@ export function createProgram(runtime: CliRuntime = createRuntime()): Command {
     program.outputHelp();
   });
 
-  showGlobalOptionsInHelp(program);
+  applyToEveryCommand(program);
   return program;
 }
 
-// --json and --no-input on every help page. addCommand() does not pass help
-// settings down, so each command gets them.
-function showGlobalOptionsInHelp(command: Command): void {
-  command.configureHelp({ showGlobalOptions: true });
-  command.commands.forEach(showGlobalOptionsInHelp);
+// Commander does not pass help or error settings down, so each command gets
+// them: the global flags and "(required)" on every help page, and one error
+// that names every missing flag.
+function applyToEveryCommand(command: Command): void {
+  command.configureHelp({
+    optionDescription(option) {
+      const text = Help.prototype.optionDescription.call(this, option);
+      return option.mandatory ? `(required) ${text}` : text;
+    },
+    showGlobalOptions: true
+  });
+
+  const fail = command.error.bind(command);
+  command.error = (message, options) => {
+    const missing = command.options.filter(
+      (option) =>
+        option.mandatory &&
+        command.getOptionValue(option.attributeName()) === undefined
+    );
+    return fail(
+      options?.code === 'commander.missingMandatoryOptionValue' &&
+        missing.length > 1
+        ? `error: required options ${missing.map((option) => `'${option.flags}'`).join(', ')} not specified`
+        : message,
+      options
+    );
+  };
+
+  command.commands.forEach(applyToEveryCommand);
 }

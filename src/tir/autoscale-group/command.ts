@@ -239,7 +239,7 @@ export function buildTirAutoscaleGroupCommand(runtime: CliRuntime): Command {
           )
           .requiredOption(
             '--plan-id <id>',
-            `An hourly CPU VM plan id from ${formatTirCommand(`${PRODUCT} plan list`)}.`
+            `Hourly plan id from \`${formatTirCommand(`${PRODUCT} plan list`)}\`.`
           )
           .option(
             '--disk <GB>',
@@ -247,7 +247,7 @@ export function buildTirAutoscaleGroupCommand(runtime: CliRuntime): Command {
           )
           .option(
             '--ssh-key-id <id>',
-            'Required. A saved SSH key put on every VM. Comma-separated or repeated.',
+            'A saved SSH key put on every VM; at least one is needed. Comma-separated or repeated.',
             collect
           )
           .option(

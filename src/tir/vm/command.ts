@@ -66,7 +66,7 @@ function addWaitOptions(
 function addBillingOptions(command: Command, billingDefault?: string): Command {
   const billingType = new Option(
     '--billing-type <billingType>',
-    'Billing type.'
+    'How the plan is billed.'
   ).choices(['hourly', 'committed']);
   return command
     .addOption(
