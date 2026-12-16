@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { ConfigStore } from '../../../../src/config/store.js';
 import { AppError } from '../../../../src/core/errors.js';
 import type { TirDatasetClient } from '../../../../src/tir/dataset/index.js';
+import type { TirEndpointAsyncUpdateOptions } from '../../../../src/tir/endpoint/types.js';
 import type {
   TirEndpointApiItem,
   TirEndpointClient
@@ -516,6 +517,130 @@ describe('endpoint service flows', () => {
     expect(body?.async_target_routes).toEqual(routes);
     expect(update.item.queues).toEqual(['QUEUE_1:v1/completions']);
     expect(update.warnings).toEqual(['Request status history is cleared.']);
+  });
+
+  describe('async update keeps what is not passed', () => {
+    const CURRENT = {
+      async_concurrent_workers: 8,
+      async_dataset_id: 9,
+      async_enabled: true,
+      async_target_routes: [
+        { route_name: 'QUEUE_1', route_value: 'infer' },
+        { route_name: 'QUEUE_2', route_value: 'embed' }
+      ]
+    };
+
+    async function sentBody(
+      current: Record<string, unknown>,
+      options: Partial<TirEndpointAsyncUpdateOptions>
+    ): Promise<Record<string, unknown> | undefined> {
+      let body: Record<string, unknown> | undefined;
+      const service = await makeService(
+        client({
+          endpointAction: (_id, request) => {
+            body = request;
+            return Promise.resolve({});
+          },
+          getAsyncConfig: () => Promise.resolve(current)
+        }),
+        {
+          deps: {
+            createTirDatasetClient: () =>
+              ({
+                listDatasets: () => Promise.resolve([{ id: 9 }, { id: 10 }])
+              }) as unknown as TirDatasetClient
+          }
+        }
+      );
+      await service.asyncUpdate('5512', { enabled: 'true', ...options });
+      return body;
+    }
+
+    it('changes only the workers', async () => {
+      expect(await sentBody(CURRENT, { concurrentWorkers: '16' })).toEqual({
+        action: 'update_async_configuration',
+        async_concurrent_workers: 16,
+        async_dataset_id: 9,
+        async_destination_type: 'dataset',
+        async_enabled: true,
+        async_target_routes: CURRENT.async_target_routes,
+        framework: RAW.framework
+      });
+    });
+
+    it('changes only the queues or the dataset', async () => {
+      expect(await sentBody(CURRENT, { queue: ['v1/x'] })).toMatchObject({
+        async_concurrent_workers: 8,
+        async_dataset_id: 9,
+        async_target_routes: [{ route_name: 'QUEUE_1', route_value: 'v1/x' }]
+      });
+      expect(await sentBody(CURRENT, { datasetId: '10' })).toMatchObject({
+        async_concurrent_workers: 8,
+        async_dataset_id: 10,
+        async_target_routes: CURRENT.async_target_routes
+      });
+    });
+
+    it('starts with 4 workers when async was off', async () => {
+      expect(
+        await sentBody(
+          {
+            async_concurrent_workers: 0,
+            async_dataset_id: null,
+            async_enabled: false,
+            async_target_routes: []
+          },
+          { datasetId: '9' }
+        )
+      ).toMatchObject({
+        async_concurrent_workers: 4,
+        async_dataset_id: 9,
+        async_target_routes: []
+      });
+    });
+
+    it('sends no kept settings on a disable', async () => {
+      const body = await sentBody(CURRENT, { enabled: 'false' });
+      expect(body).toMatchObject({
+        async_dataset_id: null,
+        async_enabled: false,
+        async_target_routes: []
+      });
+      expect(body?.async_concurrent_workers).toBeUndefined();
+    });
+
+    it('asks for --queue when the framework has no default route', async () => {
+      const refuse = (apiErrors: unknown): TirEndpointClient =>
+        client({
+          endpointAction: () =>
+            Promise.reject(
+              new AppError('Bad request', {
+                apiErrors,
+                code: 'API_REQUEST_FAILED',
+                httpStatus: 400
+              })
+            ),
+          getAsyncConfig: () => Promise.resolve({ async_dataset_id: 9 })
+        });
+      await expect(
+        (
+          await makeService(
+            refuse({
+              async_target_routes:
+                'async_target_routes is either invalid or not provided'
+            })
+          )
+        ).asyncUpdate('5512', { enabled: 'true' })
+      ).rejects.toMatchObject({
+        message: 'This endpoint has no default queue route.',
+        suggestion: 'Pass --queue with a route, such as api/v1/completion.'
+      });
+      await expect(
+        (await makeService(refuse('something else'))).asyncUpdate('5512', {
+          enabled: 'true'
+        })
+      ).rejects.toMatchObject({ message: 'Bad request' });
+    });
   });
 
   it('names an attached VPC IP in the delete question', async () => {
@@ -1598,6 +1723,19 @@ describe('endpoint service remaining edges', () => {
     await expect(
       (await makeService(make('boom', 500))).create(opts)
     ).rejects.toMatchObject({ code: 'API_REQUEST_FAILED' });
+    // A create that may have gone through keeps saying so, whatever its text.
+    const uncertain = new AppError('failed', {
+      apiErrors: 'Inference With Same Name Already exists',
+      code: 'TIR_WRITE_UNCERTAIN',
+      httpStatus: 502
+    });
+    await expect(
+      (
+        await makeService(
+          client({ createEndpoint: () => Promise.reject(uncertain) })
+        )
+      ).create(opts)
+    ).rejects.toMatchObject({ code: 'TIR_WRITE_UNCERTAIN' });
   });
 
   it('refuses unsafe upgrade inputs', async () => {

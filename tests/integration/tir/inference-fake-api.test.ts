@@ -534,6 +534,58 @@ describe('tir inference against a fake TIR API', () => {
     });
   });
 
+  it('changes the async workers and keeps the dataset and queues', async () => {
+    const routes = [
+      { route_name: 'QUEUE_1', route_value: 'api/v1/completion' }
+    ];
+    let posted: Record<string, unknown> | undefined;
+    const result = await runAgainst(
+      {
+        'GET /gpu/serving/inference/5512/': () => ok(ENDPOINT),
+        'GET /gpu/serving/inference/5512/async_config/': () =>
+          ok({
+            async_concurrent_workers: posted?.async_concurrent_workers ?? 4,
+            async_dataset_id: 9,
+            async_enabled: true,
+            async_target_routes: routes
+          }),
+        'PUT /gpu/serving/inference/5512/': (request) => {
+          posted = JSON.parse(request.body) as Record<string, unknown>;
+          return ok({});
+        }
+      },
+      [
+        '--json',
+        'tir',
+        'endpoint',
+        'async',
+        'update',
+        '5512',
+        '--enabled',
+        'true',
+        '--concurrent-workers',
+        '8'
+      ]
+    );
+    expect(result.exitCode).toBe(0);
+    expect(posted).toEqual({
+      action: 'update_async_configuration',
+      async_concurrent_workers: 8,
+      async_dataset_id: 9,
+      async_destination_type: 'dataset',
+      async_enabled: true,
+      async_target_routes: routes,
+      framework: 'vllm'
+    });
+    expect(JSON.parse(result.stdout)).toMatchObject({
+      item: {
+        concurrent_workers: 8,
+        dataset_id: 9,
+        queues: ['QUEUE_1:api/v1/completion']
+      }
+    });
+  });
+
   it('names the field when the API cannot parse args and commands', async () => {
     const result = await runAgainst(
       {

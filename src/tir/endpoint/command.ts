@@ -924,22 +924,22 @@ export function buildTirEndpointCommand(runtime: CliRuntime): Command {
     asyncCommand
       .command('update <endpointId>')
       .description(
-        'Enable or disable async queues and their dataset destination.'
+        'Enable or disable async queues and their dataset destination. While async stays enabled, settings you do not pass are kept; disabling clears them.'
       )
       .requiredOption('--enabled <true|false>', 'Whether async is enabled.')
       .option(
         '--dataset-id <id>',
-        'Dataset destination, required when enabled.'
+        'Dataset destination, from dataset list. Required when no dataset is set yet.'
       )
       .option(
         '--queue <route>',
-        'Queue target route, such as api/v1/completion. Repeat for more; they are named QUEUE_1, QUEUE_2 and so on in order.',
+        'Queue target route, such as api/v1/completion. Repeat for more; they are named QUEUE_1, QUEUE_2 and so on in order, and replace the current ones.',
         collect
       )
       .addOption(
         new Option(
           '--concurrent-workers <n>',
-          'Concurrent async workers.'
+          'Concurrent async workers (4 when async is first enabled).'
         ).choices([...ASYNC_WORKER_CHOICES])
       )
   ).action(

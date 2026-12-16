@@ -1397,35 +1397,30 @@ export class TirEndpointService {
     options: TirEndpointAsyncUpdateOptions
   ): Promise<TirEndpointAsyncUpdateCommandResult> {
     const id = assertEndpointId(endpointId);
+    const flags = readAsyncFlags(options);
     const read = await this.preRead(id, options);
-    const enabled = readBoolean(options.enabled);
-    const datasetId =
-      options.datasetId === undefined
-        ? undefined
-        : normalizePositiveId(options.datasetId, 'Dataset ID', '--dataset-id');
-    if (enabled && datasetId === undefined) {
-      throw usage('Enabling async needs --dataset-id.', 'Pass a dataset id.');
+    // The API replaces every async setting on each update, so what was not
+    // passed is sent back as it is now, as the console's form does. A disable
+    // clears them all, so it needs no read.
+    const settings = flags.enabled
+      ? keepAsyncSettings(flags, await read.client.getAsyncConfig(id))
+      : flags;
+    if (flags.datasetId !== undefined) {
+      await this.assertDataset(read.credentials, flags.datasetId);
     }
-    if (datasetId !== undefined) {
-      await this.assertDataset(read.credentials, datasetId);
+    try {
+      await read.client.endpointAction(id, {
+        action: 'update_async_configuration',
+        async_concurrent_workers: settings.workers,
+        async_dataset_id: settings.datasetId ?? null,
+        async_destination_type: 'dataset',
+        async_enabled: settings.enabled,
+        async_target_routes: settings.queues ?? [],
+        framework: read.raw.framework
+      });
+    } catch (error: unknown) {
+      throw explainMissingQueue(error, settings);
     }
-    const queues = (options.queue ?? []).map((route, index) => ({
-      route_name: `QUEUE_${index + 1}`,
-      route_value: parseRoute(route)
-    }));
-    const body = {
-      action: 'update_async_configuration',
-      async_concurrent_workers:
-        options.concurrentWorkers === undefined
-          ? undefined
-          : normalizeWorkers(options.concurrentWorkers),
-      async_dataset_id: datasetId ?? null,
-      async_destination_type: 'dataset',
-      async_enabled: enabled,
-      async_target_routes: queues,
-      framework: read.raw.framework
-    };
-    await read.client.endpointAction(id, body);
     const item = await afterWrite(id, async () =>
       toAsyncConfig(await read.client.getAsyncConfig(id))
     );
@@ -2043,6 +2038,88 @@ function replicaPhase(row: Record<string, unknown>): string | null {
   return phase === '' ? null : toTirStatus(phase);
 }
 
+// The console's starting worker count when async is first enabled.
+const DEFAULT_ASYNC_WORKERS = 4;
+
+interface AsyncSettings {
+  datasetId?: number | undefined;
+  enabled: boolean;
+  queues?: { route_name: string; route_value: string }[] | undefined;
+  workers?: number | undefined;
+}
+
+function readAsyncFlags(options: TirEndpointAsyncUpdateOptions): AsyncSettings {
+  return {
+    datasetId:
+      options.datasetId === undefined
+        ? undefined
+        : normalizePositiveId(options.datasetId, 'Dataset ID', '--dataset-id'),
+    enabled: readBoolean(options.enabled),
+    queues: options.queue?.map((route, index) => ({
+      route_name: `QUEUE_${index + 1}`,
+      route_value: parseRoute(route)
+    })),
+    workers:
+      options.concurrentWorkers === undefined
+        ? undefined
+        : normalizeWorkers(options.concurrentWorkers)
+  };
+}
+
+function keepAsyncSettings(
+  flags: AsyncSettings,
+  current: Record<string, unknown>
+): AsyncSettings {
+  const datasetId = flags.datasetId ?? numberOr(current.async_dataset_id);
+  if (datasetId === undefined) {
+    throw usage(
+      'Enabling async needs --dataset-id.',
+      `Pass a dataset id from \`${formatTirCommand('dataset list')}\`.`
+    );
+  }
+  // A disabled endpoint reads back 0 workers, which an enable refuses.
+  const workers = numberOr(current.async_concurrent_workers) ?? 0;
+  return {
+    datasetId,
+    enabled: true,
+    queues: flags.queues ?? currentQueues(current),
+    workers: flags.workers ?? (workers > 0 ? workers : DEFAULT_ASYNC_WORKERS)
+  };
+}
+
+function currentQueues(
+  config: Record<string, unknown>
+): { route_name: string; route_value: string }[] {
+  return Array.isArray(config.async_target_routes)
+    ? (config.async_target_routes as Record<string, unknown>[]).map(
+        (route) => ({
+          route_name: stringField(route.route_name),
+          route_value: stringField(route.route_value)
+        })
+      )
+    : [];
+}
+
+// Some frameworks have default routes and the rest must be told theirs; the
+// API knows which, so its refusal only gains the flag to pass.
+function explainMissingQueue(error: unknown, settings: AsyncSettings): unknown {
+  if (
+    !(error instanceof AppError) ||
+    !settings.enabled ||
+    (settings.queues ?? []).length > 0 ||
+    error.httpStatus !== 400 ||
+    !tirApiText(error).includes('async_target_routes')
+  ) {
+    return error;
+  }
+  return new CliError('This endpoint has no default queue route.', {
+    cause: error,
+    code: error.code,
+    exitCode: error.exitCode,
+    suggestion: 'Pass --queue with a route, such as api/v1/completion.'
+  });
+}
+
 function toAsyncConfig(row: Record<string, unknown>): TirEndpointAsyncConfig {
   const routes = Array.isArray(row.async_target_routes)
     ? (row.async_target_routes as Record<string, unknown>[]).map(
@@ -2535,7 +2612,8 @@ function explainReadError(error: unknown, id: number): unknown {
 }
 
 function explainCreateError(error: unknown): unknown {
-  if (!(error instanceof AppError)) {
+  // After a timeout or a server error the endpoint may exist and be billed.
+  if (!(error instanceof AppError) || error.code === 'TIR_WRITE_UNCERTAIN') {
     return error;
   }
   const text = tirApiText(error);

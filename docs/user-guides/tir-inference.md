@@ -233,11 +233,18 @@ e2ectl tir endpoint alert list 5512
 e2ectl tir endpoint alert attach 5512 --alert-id 42
 e2ectl tir endpoint security-group list 5512
 e2ectl tir endpoint async get 5512
+e2ectl tir endpoint async update 5512 --enabled true --dataset-id 9 --queue api/v1/completion
+e2ectl tir endpoint async update 5512 --enabled true --concurrent-workers 8
 e2ectl tir endpoint async request list 5512 --interval 1d
 ```
 
 An alert can be attached only while the endpoint is `ready`. Async invocations use one
 small CPU worker that bills only while a queue is non-empty.
+
+While async stays enabled, `async update` keeps the dataset, queues and workers you do not
+pass. The first enable needs `--dataset-id`, starts with 4 workers, and needs `--queue` when
+the framework has no default route. `--queue` replaces all current queues, and
+`--enabled false` clears every async setting.
 
 Attach a reserved VPC IP to reach the endpoint from your VPC. The endpoint needs a
 security group first; attach one with `endpoint security-group attach`, then connect the
