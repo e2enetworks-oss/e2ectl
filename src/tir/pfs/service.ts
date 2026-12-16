@@ -14,6 +14,7 @@ import { parseWaitTimeout, waitForStatus } from '../../core/waiter.js';
 import {
   afterWrite,
   formatTirCommand,
+  isOutcomeUnknown,
   rebuildError,
   tirApiText,
   tirWaitTimeoutError,
@@ -347,7 +348,7 @@ function rewritePfsError(
   method: 'DELETE' | 'POST' | 'PUT',
   context: { id?: number; name?: string }
 ): unknown {
-  if (!(error instanceof AppError)) {
+  if (!(error instanceof AppError) || isOutcomeUnknown(error)) {
     return error;
   }
 

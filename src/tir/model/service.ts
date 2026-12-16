@@ -13,7 +13,12 @@ import {
   normalizePositiveId,
   normalizeRequiredString
 } from '../../core/normalize.js';
-import { formatTirCommand, tirApiText, toTirStatus } from '../api.js';
+import {
+  formatTirCommand,
+  isOutcomeUnknown,
+  tirApiText,
+  toTirStatus
+} from '../api.js';
 import {
   downloadFromUrl,
   expectObjectGone,
@@ -555,7 +560,7 @@ function explainReadError(error: unknown, context: { id?: number }): unknown {
 }
 
 function explainCreateError(error: unknown, name: string): unknown {
-  if (!(error instanceof AppError)) {
+  if (!(error instanceof AppError) || isOutcomeUnknown(error)) {
     return error;
   }
   const text = tirApiText(error);
@@ -575,7 +580,7 @@ function explainCreateError(error: unknown, name: string): unknown {
 }
 
 function explainDeleteError(error: unknown, id: number): unknown {
-  if (!(error instanceof AppError)) {
+  if (!(error instanceof AppError) || isOutcomeUnknown(error)) {
     return error;
   }
   const text = tirApiText(error);

@@ -15,6 +15,7 @@ import { parseWaitTimeout, waitForStatus } from '../../core/waiter.js';
 import {
   afterWrite,
   formatTirCommand,
+  isOutcomeUnknown,
   rebuildError,
   tirApiText,
   toTirStatus,
@@ -673,7 +674,7 @@ function passwordShownError(id: number, cause?: AppError): AppError {
 // The firewall texts worth a clearer next step; every other error passes
 // through with the API's own customer-facing text.
 function explainError(error: unknown, id?: number): unknown {
-  if (!(error instanceof AppError)) {
+  if (!(error instanceof AppError) || isOutcomeUnknown(error)) {
     return error;
   }
   const text = `${error.message}\n${tirApiText(error)}`;

@@ -1,3 +1,4 @@
+import { rebuildError } from '../../../../src/tir/api.js';
 import { apiError, createHarness, DETAIL, fakeClient } from './harness.js';
 
 function clientWith(
@@ -399,6 +400,29 @@ describe('tir vector-db create', () => {
       exitCode: 1
     });
     expect(error.details.join('\n')).not.toMatch(/VectorDB/);
+  });
+
+  it('keeps a create with an unknown result uncertain, whatever its text', async () => {
+    const harness = await createHarness({
+      client: clientWith({
+        createVectorDb: () =>
+          Promise.reject(
+            rebuildError(
+              apiError(
+                500,
+                'VectorDB with the same name already exists in the Project.'
+              ),
+              {
+                code: 'TIR_WRITE_UNCERTAIN',
+                suggestion: undefined
+              }
+            )
+          )
+      })
+    });
+    expect(await failureOf(harness.run(valid))).toMatchObject({
+      code: 'TIR_WRITE_UNCERTAIN'
+    });
   });
 
   it('maps no capacity and insufficient credit', async () => {

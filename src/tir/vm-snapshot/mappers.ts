@@ -1,7 +1,6 @@
 // API snapshot, restore and schedule objects as the CLI prints them. Owner
 // fields and internal references are never read.
-import { toTirStatus } from '../api.js';
-import { publicText } from './checks.js';
+import { publicText, TIR_MACHINE_NAMES, toTirStatus } from '../api.js';
 import type {
   TirVmSnapshotApiItem,
   TirVmSnapshotApiProgress,
@@ -88,7 +87,7 @@ function toProgress(
     eta_seconds: nul(raw.eta_seconds),
     failure_kind: nul(raw.failure_kind),
     is_delayed: raw.is_delayed === true,
-    message: publicText(raw.message, 'Working.'),
+    message: publicText(raw.message, 'Working.', TIR_MACHINE_NAMES),
     percent: nul(raw.percent),
     percent_is_measured: raw.percent_is_measured === true,
     progress_steps: (raw.progress_steps ?? []).map((step) => ({
@@ -96,7 +95,7 @@ function toProgress(
       label: step.label,
       status: step.status
     })),
-    reason: publicText(raw.reason, SNAPSHOT_FAILED_TEXT),
+    reason: publicText(raw.reason, SNAPSHOT_FAILED_TEXT, TIR_MACHINE_NAMES),
     stage: nul(raw.stage),
     status: nul(raw.status)
   };
@@ -106,7 +105,7 @@ export function toRestoreItem(
   raw: TirVmSnapshotApiRestore
 ): TirVmSnapshotRestoreItem {
   return {
-    error: publicText(raw.error, RESTORE_FAILED_TEXT),
+    error: publicText(raw.error, RESTORE_FAILED_TEXT, TIR_MACHINE_NAMES),
     finished_at: nul(raw.finished_at),
     mode: nul(raw.mode),
     progress: toRestoreProgress(raw.progress),
@@ -126,10 +125,10 @@ function toRestoreProgress(
   }
   return {
     elapsed_seconds: nul(raw.elapsed_seconds),
-    message: publicText(raw.message, 'Restoring the disk.'),
+    message: publicText(raw.message, 'Restoring the disk.', TIR_MACHINE_NAMES),
     percent: nul(raw.percent),
     percent_is_measured: raw.percent_is_measured === true,
-    reason: publicText(raw.reason, RESTORE_FAILED_TEXT),
+    reason: publicText(raw.reason, RESTORE_FAILED_TEXT, TIR_MACHINE_NAMES),
     stage: nul(raw.stage),
     status: nul(raw.status)
   };

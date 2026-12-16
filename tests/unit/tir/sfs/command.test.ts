@@ -152,6 +152,20 @@ describe('tir sfs', () => {
     });
   });
 
+  it('keeps a create with an unknown result uncertain, whatever its text', async () => {
+    const mocks = sfsMocks();
+    mocks.createSfs.mockRejectedValueOnce(
+      new AppError('failed', {
+        apiErrors: { name: ['SfsDetail with the same name already exists.'] },
+        code: 'TIR_WRITE_UNCERTAIN',
+        httpStatus: 500
+      })
+    );
+    await expect(
+      run(['tir', 'sfs', 'create', '--name', 'shared', '--size', '500'], mocks)
+    ).rejects.toMatchObject({ code: 'TIR_WRITE_UNCERTAIN' });
+  });
+
   it('does not call E2E when the size is unchanged', async () => {
     const mocks = sfsMocks();
     const { stderr, stdout } = await run(

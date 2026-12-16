@@ -238,6 +238,45 @@ describe('tir registry', () => {
     ).rejects.toMatchObject({ code: 'TIR_REGISTRY_NAME_TAKEN', exitCode: 1 });
   });
 
+  it('keeps a create with an unknown result uncertain, whatever its text', async () => {
+    const mocks = registryMocks();
+    mocks.createRegistry.mockRejectedValueOnce(
+      new AppError('failed', {
+        apiErrors: 'Namespace name already exist. Use different namespace.',
+        code: 'TIR_WRITE_UNCERTAIN',
+        httpStatus: 500
+      })
+    );
+    await expect(
+      run(
+        [
+          'tir',
+          'registry',
+          'create',
+          '--name',
+          'teamimages1',
+          '--username',
+          'ci'
+        ],
+        mocks
+      )
+    ).rejects.toMatchObject({ code: 'TIR_WRITE_UNCERTAIN' });
+  });
+
+  it('hides an internal name in a registry host error', async () => {
+    const mocks = registryMocks();
+    mocks.getRegistry.mockRejectedValueOnce(
+      new AppError('TIR refused the request.', {
+        apiErrors: { code: 'X', message: 'namespace quota reached' },
+        code: 'API_REQUEST_FAILED',
+        httpStatus: 400
+      })
+    );
+    await expect(
+      run(['tir', 'registry', 'get', '12'], mocks)
+    ).rejects.toMatchObject({ message: 'TIR refused the request.' });
+  });
+
   it('says a registry is not in this location', async () => {
     const mocks = registryMocks();
     mocks.getRegistry.mockRejectedValueOnce(

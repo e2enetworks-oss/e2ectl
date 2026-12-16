@@ -1,7 +1,11 @@
 // API rows to the printed shapes. Never copies created_by, the actor's
 // email, internal placement identifiers, the source VM's internal name or
 // the raw audit detail.
-import { toTirStatus } from '../api.js';
+import {
+  publicText as tirPublicText,
+  TIR_MACHINE_NAMES,
+  toTirStatus
+} from '../api.js';
 import type {
   TirAutoscaleGroupActivityRow,
   TirAutoscaleGroupAlertItem,
@@ -36,27 +40,12 @@ import type {
 
 const BYTES_PER_MB = 1_000_000;
 
-// Generic words for the platform's own machinery, and code identifiers
-// (snake_case fields, or CamelCase and acronym-led class names). A sentence
-// carrying one is replaced whole, never edited in place.
-const INTERNAL_NAME =
-  /\b(?:workflows?|clusters?|namespaces?|pods?|tracking rows?)\b|\b[a-z0-9]+(?:_[a-z0-9]+)+\b/i;
-const CAMEL_CASE =
-  /\b(?:[A-Z][a-z0-9]+(?:[A-Z][a-z0-9]+)+|[A-Z]{2,}[a-z]{2,}\w*)\b/;
-
-export function hasInternalName(text: string): boolean {
-  return INTERNAL_NAME.test(text) || CAMEL_CASE.test(text);
-}
-
 // The API's sentence when it is safe to show, else the fallback.
 export function publicText(
   text: string | null | undefined,
   fallback: string | null
 ): string | null {
-  if (text === null || text === undefined || text.trim() === '') {
-    return null;
-  }
-  return hasInternalName(text) ? fallback : text;
+  return tirPublicText(text, fallback, TIR_MACHINE_NAMES);
 }
 
 const FAILURE_TEXT: Record<string, string> = {

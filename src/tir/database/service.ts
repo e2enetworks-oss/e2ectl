@@ -16,6 +16,7 @@ import { parseWaitTimeout, waitForStatus } from '../../core/waiter.js';
 import {
   afterWrite,
   formatTirCommand,
+  isOutcomeUnknown,
   tirApiText,
   tirWaitTimeoutError,
   toTirStatus,
@@ -2238,7 +2239,7 @@ export function explainParameterGroupError(
 }
 
 export function explainAlertError(error: unknown, id: number): unknown {
-  if (!(error instanceof AppError)) {
+  if (!(error instanceof AppError) || isOutcomeUnknown(error)) {
     return error;
   }
   const text = `${error.message}\n${tirApiText(error)}`.toLowerCase();
@@ -2293,7 +2294,7 @@ export function explainAlertError(error: unknown, id: number): unknown {
 }
 
 export function explainExtensionError(error: unknown, id: number): unknown {
-  if (!(error instanceof AppError)) {
+  if (!(error instanceof AppError) || isOutcomeUnknown(error)) {
     return error;
   }
   const text = `${error.message}\n${tirApiText(error)}`.toLowerCase();
@@ -2321,7 +2322,7 @@ export function explainExtensionError(error: unknown, id: number): unknown {
 }
 
 export function explainSnapshotError(error: unknown, id: number): unknown {
-  if (!(error instanceof AppError)) {
+  if (!(error instanceof AppError) || isOutcomeUnknown(error)) {
     return error;
   }
   const text = `${error.message}\n${tirApiText(error)}`.toLowerCase();
@@ -2331,6 +2332,14 @@ export function explainSnapshotError(error: unknown, id: number): unknown {
       code: 'TIR_DATABASE_SNAPSHOT_NOT_FOUND',
       exitCode: EXIT_CODES.general,
       suggestion: `Run \`${formatTirCommand(`database snapshot list ${id}`)}\`.`
+    });
+  }
+  if (text.includes('database with the same name')) {
+    return new CliError('A database with that name already exists.', {
+      cause: error,
+      code: 'TIR_DATABASE_NAME_TAKEN',
+      exitCode: EXIT_CODES.general,
+      suggestion: 'Pick another --name.'
     });
   }
   if (text.includes('already exists')) {
@@ -2364,7 +2373,7 @@ export function explainSnapshotError(error: unknown, id: number): unknown {
 }
 
 export function explainScheduleError(error: unknown, id: number): unknown {
-  if (!(error instanceof AppError)) {
+  if (!(error instanceof AppError) || isOutcomeUnknown(error)) {
     return error;
   }
   if (error.httpStatus === 400) {
@@ -2392,7 +2401,7 @@ export function explainScheduleError(error: unknown, id: number): unknown {
 }
 
 export function explainUserError(error: unknown, id: number): unknown {
-  if (!(error instanceof AppError)) {
+  if (!(error instanceof AppError) || isOutcomeUnknown(error)) {
     return error;
   }
   const text = `${error.message}\n${tirApiText(error)}`.toLowerCase();
@@ -2544,7 +2553,7 @@ export function explainDatabaseError(
     | 'stop'
     | 'vpc'
 ): unknown {
-  if (!(error instanceof AppError)) {
+  if (!(error instanceof AppError) || isOutcomeUnknown(error)) {
     return error;
   }
   const text = `${error.message}\n${tirApiText(error)}`.toLowerCase();

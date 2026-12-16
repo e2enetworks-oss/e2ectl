@@ -3,7 +3,14 @@
 // message. A sentence that names an internal part of the platform is
 // replaced whole.
 import { AppError, CliError, EXIT_CODES } from '../../core/errors.js';
-import { formatTirCommand, rebuildError, tirApiText } from '../api.js';
+import {
+  formatTirCommand,
+  hasInternalName,
+  publicText as tirPublicText,
+  rebuildError,
+  tirApiText,
+  TRANSPORT_LINE
+} from '../api.js';
 
 export interface ErrorContext {
   // The load balancer the command acts on.
@@ -28,30 +35,19 @@ interface Rule {
 
 const PRODUCT = 'load-balancer';
 
-// Backend words a customer never sees: the load balancer's API object names,
-// generic words for the platform's own machinery, and a raw upstream status
-// ("returned non-200").
-const INTERNAL_NAME =
-  /gateway|target[ _-]?group|data plane|workflows?|clusters?|namespace|\bpods?\b|returned non-\d{3}/i;
-// The upper-case object name the API puts in a few sentences.
-const INTERNAL_CODE = /\bCERTIFICATE\b/;
-
-// The transport's own detail lines name the public API path; keep them.
-const TRANSPORT_LINE = /^(?:HTTP status|Path|Request URL):/;
-
-export function hasInternalName(text: string): boolean {
-  return INTERNAL_NAME.test(text) || INTERNAL_CODE.test(text);
-}
+// Besides the shared names, the load balancer API's own object names, one of
+// them in upper case in a few sentences.
+const LOAD_BALANCER_NAMES = [
+  /gateway|target[ _-]?group|clusters?/i,
+  /\bCERTIFICATE\b/
+];
 
 // The API's sentence when it is safe to show, else the fallback.
 export function publicText(
   text: string | null | undefined,
   fallback: string
 ): string {
-  if (text === null || text === undefined || text.trim() === '') {
-    return '';
-  }
-  return hasInternalName(text) ? fallback : text.trim();
+  return (tirPublicText(text, fallback, LOAD_BALANCER_NAMES) ?? '').trim();
 }
 
 export function cmd(text: string): string {
@@ -300,9 +296,10 @@ export function explainError(
       (candidate.status === undefined || candidate.status === status)
   );
   const details = error.details.filter(
-    (line) => TRANSPORT_LINE.test(line) || !hasInternalName(line)
+    (line) =>
+      TRANSPORT_LINE.test(line) || !hasInternalName(line, LOAD_BALANCER_NAMES)
   );
-  const safeMessage = hasInternalName(error.message)
+  const safeMessage = hasInternalName(error.message, LOAD_BALANCER_NAMES)
     ? 'The load balancer API refused the request.'
     : error.message;
 

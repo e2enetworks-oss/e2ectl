@@ -404,6 +404,23 @@ describe('tir pfs', () => {
     ).rejects.toMatchObject({ code: 'TIR_PFS_NAME_TAKEN' });
   });
 
+  it('keeps a create with an unknown result uncertain, whatever its text', async () => {
+    const mocks = pfsMocks();
+    mocks.createPfs.mockRejectedValueOnce(
+      new AppError('failed', {
+        apiErrors: { name: ['pfs name already exists in the project'] },
+        code: 'TIR_WRITE_UNCERTAIN',
+        httpStatus: 500
+      })
+    );
+    await expect(
+      run(
+        ['tir', 'pfs', 'create', '--name', 'scratch', '--size', '2000'],
+        mocks
+      )
+    ).rejects.toMatchObject({ code: 'TIR_WRITE_UNCERTAIN' });
+  });
+
   it('cancels a delete when a wrong name is typed', async () => {
     const mocks = pfsMocks();
 

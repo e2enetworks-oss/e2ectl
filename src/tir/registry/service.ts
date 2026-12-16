@@ -9,7 +9,13 @@ import {
   normalizePositiveId,
   normalizeRequiredString
 } from '../../core/normalize.js';
-import { formatTirCommand, rebuildError, tirApiText } from '../api.js';
+import {
+  formatTirCommand,
+  hasInternalName,
+  isOutcomeUnknown,
+  rebuildError,
+  tirApiText
+} from '../api.js';
 import type { TirRegistryClient } from './client.js';
 import type {
   BuiltRegistryImageRef,
@@ -688,10 +694,12 @@ function rewriteRegistryError(
     ]
   ];
 
-  return (
+  const rewritten =
     rules.find(([pattern]) => pattern.test(text))?.[1]() ??
-    rewriteRegistryHostError(error)
-  );
+    rewriteRegistryHostError(error);
+  return isOutcomeUnknown(error) && rewritten.code !== 'TIR_WRITE_UNCERTAIN'
+    ? error
+    : rewritten;
 }
 
 // Registry host errors arrive as {code, message} in errors.
@@ -701,7 +709,8 @@ function rewriteRegistryHostError(error: AppError): AppError {
     typeof value === 'object' &&
     value !== null &&
     'message' in value &&
-    typeof value.message === 'string'
+    typeof value.message === 'string' &&
+    !hasInternalName(value.message)
   ) {
     return rebuildError(error, {
       code: error.code,

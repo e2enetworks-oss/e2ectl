@@ -9,6 +9,7 @@ import {
   asUpstreamFailure,
   createTirTransport,
   formatUpfrontChargeQuestion,
+  isOutcomeUnknown,
   mapTirError,
   tirApiText,
   tirWaitTimeoutError,
@@ -421,6 +422,51 @@ describe('TIR error mapping', () => {
         done_ids: [7]
       }
     });
+  });
+});
+
+describe('names of internal machinery', () => {
+  const reply = (errors: string, status: number): FetchLike =>
+    replyWith(status, 'Failed', { code: status, errors, message: 'Failed' });
+
+  it('never reach the user, whatever the product', async () => {
+    for (const [status, message] of [
+      [412, 'TIR refused the request.'],
+      [500, 'TIR could not finish the request.']
+    ] as const) {
+      const error = await tirFailure(
+        reply('The pod could not start', status),
+        'POST'
+      );
+      expect(error.message).toBe(message);
+      expect(error.details.join(' ')).not.toContain('pod');
+      expect(error.details.join(' ')).toContain('Path:');
+    }
+  });
+
+  it('leave public sentences alone', async () => {
+    const error = await tirFailure(
+      reply('Kubernetes cluster name is taken', 400),
+      'POST'
+    );
+    expect(error.message).toContain('Kubernetes cluster name is taken');
+  });
+});
+
+describe('isOutcomeUnknown', () => {
+  it('is a write with no answer, a timeout or a server error', () => {
+    const failure = (code: string, httpStatus?: number): AppError =>
+      new AppError('x', {
+        code,
+        ...(httpStatus === undefined ? {} : { httpStatus })
+      });
+    for (const status of [undefined, 200, 408, 500, 504]) {
+      expect(isOutcomeUnknown(failure('TIR_WRITE_UNCERTAIN', status))).toBe(
+        true
+      );
+    }
+    expect(isOutcomeUnknown(failure('TIR_WRITE_UNCERTAIN', 412))).toBe(false);
+    expect(isOutcomeUnknown(failure('API_REQUEST_FAILED', 500))).toBe(false);
   });
 });
 

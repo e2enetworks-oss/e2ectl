@@ -1,5 +1,10 @@
 import { formatCliCommand } from '../app/metadata.js';
-import { AppError, EXIT_CODES, type ExitCode } from '../core/errors.js';
+import {
+  AppError,
+  CliError,
+  EXIT_CODES,
+  type ExitCode
+} from '../core/errors.js';
 import { waitForStatus } from '../core/waiter.js';
 import {
   HttpTransport,
@@ -189,10 +194,54 @@ function toPublicNames(text: string): string {
   return text.replace(/slinky[\s_-]?cluster(s?)/gi, 'training cluster$1');
 }
 
+// Names of the platform's own machinery. A sentence carrying one is replaced
+// whole. "cluster" is not here: it is a public word for some products.
+const INTERNAL_NAME =
+  /\b(?:offsite|workflows?|namespaces?|pods?|pvcs?|tracking rows?|data plane|returned non-\d{3})\b/i;
+
+// More names for products that never show a cluster or a field name: snake_case
+// fields, and CamelCase or acronym-led class names.
+export const TIR_MACHINE_NAMES: readonly RegExp[] = [
+  /\b(?:clusters?|notebooks?|storage ?class(?:es)?)\b|\b[a-z0-9]+(?:_[a-z0-9]+)+\b/i,
+  /\b(?:[A-Z][a-z0-9]+(?:[A-Z][a-z0-9]+)+|[A-Z]{2,}[a-z]{2,}\w*)\b/
+];
+
+export function hasInternalName(
+  text: string,
+  alsoHidden: readonly RegExp[] = []
+): boolean {
+  return (
+    INTERNAL_NAME.test(text) || alsoHidden.some((pattern) => pattern.test(text))
+  );
+}
+
+// The API's sentence when it is safe to show, else the fallback.
+export function publicText(
+  text: string | null | undefined,
+  fallback: string | null,
+  alsoHidden: readonly RegExp[] = []
+): string | null {
+  if (text === null || text === undefined || text.trim() === '') {
+    return null;
+  }
+  return hasInternalName(text, alsoHidden) ? fallback : text;
+}
+
+// The transport's own detail lines name the public API path; keep them.
+export const TRANSPORT_LINE = /^(?:HTTP status|Path|Request URL):/;
+
 function withPublicNames(error: AppError): AppError {
-  const message = toPublicNames(error.message);
-  const details = error.details.map(toPublicNames);
+  const renamed = toPublicNames(error.message);
+  const message = hasInternalName(renamed)
+    ? (error.httpStatus ?? 500) >= 500
+      ? 'TIR could not finish the request.'
+      : 'TIR refused the request.'
+    : renamed;
+  const details = error.details
+    .map(toPublicNames)
+    .filter((line) => TRANSPORT_LINE.test(line) || !hasInternalName(line));
   return message === error.message &&
+    details.length === error.details.length &&
     details.every((line, index) => line === error.details[index])
     ? error
     : rebuildError(error, {
@@ -234,6 +283,17 @@ function mapTirForbidden(
       (apiText === '' ? error.message : `TIR API request failed: ${apiText}`),
     suggestion: rule.suggestion
   });
+}
+
+// A write that timed out, hit a server error or got no readable reply. Its text
+// proves nothing about what was saved, so no product may turn it into a definite
+// refusal such as "name taken".
+export function isOutcomeUnknown(error: AppError): boolean {
+  const status = error.httpStatus;
+  return (
+    error.code === 'TIR_WRITE_UNCERTAIN' &&
+    (status === undefined || status < 400 || status === 408 || status >= 500)
+  );
 }
 
 function isUncertainWrite(error: AppError): boolean {
@@ -291,6 +351,23 @@ export function toTirStatus(value: string): string {
     .replace(/[\s-]+/g, '_');
 }
 
+// A plan the API returned without a price cannot be picked in the console, so
+// refuse it rather than ask about a charge of 0. A price of 0 is a real one.
+export function requirePlanPrice(
+  price: { unit_price?: number | null },
+  planId: number,
+  planListCommand: string
+): number {
+  if (price.unit_price === undefined || price.unit_price === null) {
+    throw new CliError(`The price of plan ${planId} is unavailable.`, {
+      code: 'TIR_PLAN_PRICE_UNAVAILABLE',
+      exitCode: EXIT_CODES.general,
+      suggestion: `Pick a plan with a price in \`${formatTirCommand(planListCommand)}\`, or try again later.`
+    });
+  }
+  return price.unit_price;
+}
+
 // The question every TIR command asks before an upfront, non-refundable
 // committed charge.
 export function formatUpfrontChargeQuestion(
@@ -311,6 +388,18 @@ export function formatUpfrontChargeQuestion(
       : ` for ${charge.nodes} node${charge.nodes === 1 ? '' : 's'}`;
   const body = `This charges ${amount} for ${charge.days} days now${nodes} and is not refunded.`;
   return options.question === false ? body : `${body} Continue?`;
+}
+
+// What to ask before a committed resource is set to delete itself.
+export function formatDeleteAtTermQuestion(
+  subject: string,
+  endsAt: string | null | undefined
+): string {
+  const when =
+    endsAt === null || endsAt === undefined || endsAt === ''
+      ? 'when its committed term ends'
+      : `when its committed term ends at ${endsAt}`;
+  return `${subject} will be deleted ${when}. Continue?`;
 }
 
 export interface TirWaitTimeoutInput {

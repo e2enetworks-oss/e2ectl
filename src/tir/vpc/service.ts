@@ -13,6 +13,7 @@ import { parseWaitTimeout, waitForStatus } from '../../core/waiter.js';
 import {
   afterWrite,
   formatTirCommand,
+  isOutcomeUnknown,
   rebuildError,
   tirApiText,
   tirWaitTimeoutError,
@@ -353,7 +354,7 @@ function inUseError(id: number): CliError {
 }
 
 function explainVpcError(error: unknown): unknown {
-  if (!(error instanceof AppError)) {
+  if (!(error instanceof AppError) || isOutcomeUnknown(error)) {
     return error;
   }
   const text = `${tirApiText(error)} ${error.message}`;

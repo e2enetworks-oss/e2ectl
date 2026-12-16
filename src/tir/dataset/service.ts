@@ -17,6 +17,7 @@ import { parseWaitTimeout, waitForStatus } from '../../core/waiter.js';
 import {
   afterWrite,
   formatTirCommand,
+  isOutcomeUnknown,
   rebuildError,
   tirApiText,
   tirWaitTimeoutError,
@@ -619,7 +620,7 @@ function rewriteEmptyError(error: unknown, id: number): unknown {
     return error;
   }
   const inUse = /being used by (.+)$/is.exec(tirApiText(error));
-  if (inUse !== null) {
+  if (inUse !== null && !isOutcomeUnknown(error)) {
     return rebuildError(error, {
       code: 'TIR_DATASET_IN_USE',
       message: `Dataset ${id} cannot be emptied while it is used by ${inUse[1]?.trim() ?? ''}.`,
@@ -870,7 +871,11 @@ function rewriteDatasetError(
     ]
   ];
 
-  return rules.find(([pattern]) => pattern.test(text))?.[1]() ?? error;
+  const rewritten =
+    rules.find(([pattern]) => pattern.test(text))?.[1]() ?? error;
+  return isOutcomeUnknown(error) && rewritten.code !== 'TIR_WRITE_UNCERTAIN'
+    ? error
+    : rewritten;
 }
 
 // Never reads access_key or created_by: list and get output carry no

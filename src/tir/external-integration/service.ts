@@ -11,7 +11,7 @@ import {
   normalizePositiveId,
   normalizeRequiredString
 } from '../../core/normalize.js';
-import { rebuildError, tirApiText } from '../api.js';
+import { isOutcomeUnknown, rebuildError, tirApiText } from '../api.js';
 import {
   toApiIntegrationType,
   type TirExternalIntegrationClient
@@ -396,6 +396,9 @@ function explainWriteError(
     return error;
   }
   const safe = withoutToken(error, input.token);
+  if (isOutcomeUnknown(safe)) {
+    return safe;
+  }
   if (input.id !== undefined && safe.httpStatus === 404) {
     return explainNotFound(safe, input.id);
   }

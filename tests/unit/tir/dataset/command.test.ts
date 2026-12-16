@@ -924,6 +924,18 @@ describe('tir dataset failure paths', () => {
       run([...CREATE, '--name', 'imagenet-sub', '--type', 'eos'], failed)
     ).rejects.toMatchObject({ code: 'TIR_WRITE_UNCERTAIN' });
 
+    const unknown = datasetMocks();
+    unknown.createDataset.mockRejectedValue(
+      new AppError('failed', {
+        apiErrors: 'Storage with this name already exists',
+        code: 'TIR_WRITE_UNCERTAIN',
+        httpStatus: 500
+      })
+    );
+    await expect(
+      run([...CREATE, '--name', 'imagenet-sub', '--type', 'eos'], unknown)
+    ).rejects.toMatchObject({ code: 'TIR_WRITE_UNCERTAIN' });
+
     const credit = datasetMocks();
     credit.createDataset.mockRejectedValue(
       new AppError('Insufficient Credits', {

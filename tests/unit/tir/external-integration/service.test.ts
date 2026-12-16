@@ -247,6 +247,27 @@ describe('TirExternalIntegrationService.create', () => {
     );
   });
 
+  it('keeps a create with an unknown result uncertain, whatever its text', async () => {
+    const client = fakeClient({
+      createIntegration: () =>
+        Promise.reject(
+          new AppError('failed', {
+            apiErrors:
+              'Integration with the same name already exists in the Project.',
+            code: 'TIR_WRITE_UNCERTAIN',
+            httpStatus: 500
+          })
+        )
+    });
+    await expect(
+      (await service(client)).create({
+        name: 'hf-gated',
+        tokenFile: './f',
+        type: 'hugging-face'
+      })
+    ).rejects.toMatchObject({ code: 'TIR_WRITE_UNCERTAIN' });
+  });
+
   it('explains a duplicate name', async () => {
     const client = fakeClient({
       createIntegration: () =>

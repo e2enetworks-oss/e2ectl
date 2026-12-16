@@ -1,7 +1,13 @@
 // Input checks for the snapshot commands, and the API's known snapshot
 // failures as public codes and next steps.
 import { AppError, CliError, EXIT_CODES } from '../../core/errors.js';
-import { formatTirCommand, rebuildError, tirApiText } from '../api.js';
+import {
+  formatTirCommand,
+  hasInternalName,
+  rebuildError,
+  TIR_MACHINE_NAMES,
+  tirApiText
+} from '../api.js';
 
 // The console's name rules: create takes up to 128, rename up to 255.
 const CREATE_NAME_PATTERN = /^[0-9A-Za-z_-]{1,128}$/;
@@ -121,29 +127,6 @@ export function normalizeRetention(value: string): number {
     );
   }
   return count;
-}
-
-// Generic words for the platform's own machinery, and code identifiers
-// (snake_case fields, CamelCase or acronym-led class names). A failure reason
-// carrying one is replaced whole.
-const INTERNAL_NAME =
-  /\b(?:clusters?|pods?|pvcs?|workflows?|namespaces?|offsite|notebooks?|storage ?class(?:es)?)\b|\b[a-z0-9]+(?:_[a-z0-9]+)+\b/i;
-const CAMEL_CASE =
-  /\b(?:[A-Z][a-z0-9]+(?:[A-Z][a-z0-9]+)+|[A-Z]{2,}[a-z]{2,}\w*)\b/;
-
-export function hasInternalName(text: string): boolean {
-  return INTERNAL_NAME.test(text) || CAMEL_CASE.test(text);
-}
-
-// The API's sentence when it is safe to show, else the fallback.
-export function publicText(
-  text: string | null | undefined,
-  fallback: string
-): string | null {
-  if (text === null || text === undefined || text.trim() === '') {
-    return null;
-  }
-  return hasInternalName(text) ? fallback : text;
 }
 
 export interface ErrorContext {
@@ -302,7 +285,7 @@ export function explainError(
       code: 'TIR_NOT_FOUND',
       details: [],
       exitCode: EXIT_CODES.general,
-      message: hasInternalName(error.message)
+      message: hasInternalName(error.message, TIR_MACHINE_NAMES)
         ? 'TIR could not find that resource.'
         : error.message,
       suggestion: `Run ${cmd('project list')}, then ${cmd('configure')}.`
@@ -312,7 +295,7 @@ export function explainError(
     return rebuildError(error, {
       code: 'USAGE',
       exitCode: EXIT_CODES.usage,
-      message: hasInternalName(error.message)
+      message: hasInternalName(error.message, TIR_MACHINE_NAMES)
         ? 'The API refused a value.'
         : error.message,
       suggestion: 'Check the values against the command help.'
@@ -326,7 +309,7 @@ export function explainError(
       suggestion: `Check ${cmd('vm snapshot list')} before running it again.`
     });
   }
-  return hasInternalName(error.message)
+  return hasInternalName(error.message, TIR_MACHINE_NAMES)
     ? rebuildError(error, {
         code: error.code,
         details: [],

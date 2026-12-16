@@ -1,8 +1,13 @@
 // The API's known Auto Scaling Group failures as public codes and next steps.
 // A sentence that names an internal part of the platform is replaced whole.
 import { AppError, CliError, EXIT_CODES } from '../../core/errors.js';
-import { formatTirCommand, rebuildError, tirApiText } from '../api.js';
-import { hasInternalName } from './mappers.js';
+import {
+  formatTirCommand,
+  hasInternalName,
+  rebuildError,
+  TIR_MACHINE_NAMES,
+  tirApiText
+} from '../api.js';
 
 export interface ErrorContext {
   // The group the command acts on.
@@ -290,8 +295,10 @@ export function explainError(
       candidate.pattern.test(text) &&
       (status < 500 || candidate.serverError === true)
   );
-  const details = error.details.filter((line) => !hasInternalName(line));
-  const safeMessage = hasInternalName(error.message)
+  const details = error.details.filter(
+    (line) => !hasInternalName(line, TIR_MACHINE_NAMES)
+  );
+  const safeMessage = hasInternalName(error.message, TIR_MACHINE_NAMES)
     ? publicSentence(error)
     : error.message;
 

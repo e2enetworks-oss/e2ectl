@@ -21,6 +21,7 @@ import { parseWaitTimeout, waitForStatus } from '../../core/waiter.js';
 import {
   afterWrite,
   formatTirCommand,
+  isOutcomeUnknown,
   rebuildError,
   tirApiText,
   tirWaitTimeoutError,
@@ -1808,7 +1809,10 @@ function rewriteVectorDbMessage(
 
   const text = tirApiText(error);
   for (const rule of DETERMINISTIC_ERRORS) {
-    if (rule.pattern.test(text) || rule.pattern.test(error.message)) {
+    if (
+      !isOutcomeUnknown(error) &&
+      (rule.pattern.test(text) || rule.pattern.test(error.message))
+    ) {
       return rule.make(error, context);
     }
   }
