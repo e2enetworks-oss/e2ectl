@@ -23,7 +23,7 @@ describe('tir load-balancer cancelled and refused writes', () => {
     for (const args of [
       ['backend-group', 'delete', '9001', '7001'],
       ['rule', 'delete', '9001', '8001'],
-      ['domain', 'delete', '9001'],
+      ['domain', 'remove', '9001'],
       ['certificate', 'delete', '41']
     ]) {
       expect(await harness.run(args, { json: false }), args.join(' ')).toMatch(
@@ -86,7 +86,7 @@ describe('tir load-balancer cancelled and refused writes', () => {
       ).code
     ).toBe('TIR_NOT_FOUND');
     expect(
-      (await failureOf(harness.run(['domain', 'delete', '9001', '--force'])))
+      (await failureOf(harness.run(['domain', 'remove', '9001', '--force'])))
         .code
     ).toBe('TIR_NOT_FOUND');
   });
@@ -305,7 +305,7 @@ describe('tir load-balancer cancelled and refused writes', () => {
     const harness = await createHarness();
     await harness.run([
       'domain',
-      'attach',
+      'add',
       '9001',
       '--domain',
       'example.com',

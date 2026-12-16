@@ -425,20 +425,20 @@ describe('endpoint service flows', () => {
 
   it('reads logs, replicas and access logs', async () => {
     const service = await makeService(client());
-    expect((await service.logList('5512', { worker: 'w' })).containers).toEqual(
-      [{ container_name: 'main-container', lines: ['line'] }]
-    );
+    expect(
+      (await service.logList('5512', { workerName: 'w' })).containers
+    ).toEqual([{ container_name: 'main-container', lines: ['line'] }]);
     expect((await service.accessLogList('5512', {})).items).toHaveLength(1);
     expect(
       (await service.accessLogGet('5512', { file: 'f' })).item.lines
     ).toEqual(['line']);
-    expect((await service.replicaList('5512', {})).items).toEqual([
+    expect((await service.workerList('5512', {})).items).toEqual([
       { name: 'w', node: null, status: 'ready' },
       { name: 'x', node: 'node-a', status: 'crashloopbackoff' }
     ]);
     // The status and message come from the list row, the events from the
     // detail read.
-    expect((await service.replicaGet('5512', 'x', {})).item).toEqual({
+    expect((await service.workerGet('5512', 'x', {})).item).toEqual({
       events: [
         {
           age: '2m',
@@ -452,8 +452,8 @@ describe('endpoint service flows', () => {
       node: 'node-a',
       status: 'crashloopbackoff'
     });
-    expect((await service.replicaGet('5512', 'w', {})).item.message).toBeNull();
-    await expect(service.replicaGet('5512', 'gone', {})).rejects.toMatchObject({
+    expect((await service.workerGet('5512', 'w', {})).item.message).toBeNull();
+    await expect(service.workerGet('5512', 'gone', {})).rejects.toMatchObject({
       code: 'TIR_NOT_FOUND',
       message: 'Model endpoint 5512 has no worker gone.'
     });
@@ -947,7 +947,7 @@ describe('endpoint service extras', () => {
     ).rejects.toMatchObject({
       code: 'TIR_WAIT_TIMEOUT',
       suggestion: expect.stringContaining(
-        'endpoint log list 5512 --worker <worker>'
+        'endpoint log list 5512 --worker-name <worker>'
       )
     });
   });
@@ -993,7 +993,7 @@ describe('endpoint service extras', () => {
     await expect(service.get('abc', {})).rejects.toMatchObject({
       suggestion: expect.stringContaining('<endpointId>')
     });
-    await expect(service.replicaGet('5512', '', {})).rejects.toMatchObject({
+    await expect(service.workerGet('5512', '', {})).rejects.toMatchObject({
       suggestion: expect.stringContaining('<workerName>')
     });
   });
@@ -1447,7 +1447,7 @@ describe('endpoint service extras', () => {
       (await makeService(client())).logList('5512', {
         lines: '10',
         seconds: '30',
-        worker: 'w'
+        workerName: 'w'
       })
     ).rejects.toMatchObject({ code: 'USAGE' });
   });
@@ -1588,7 +1588,7 @@ describe('endpoint service edges', () => {
     await expect(
       (await makeService(client())).metricList('5512', {
         interval: '5m',
-        replica: 'not-mine',
+        workerName: 'not-mine',
         section: 'overview'
       })
     ).rejects.toMatchObject({ code: 'USAGE' });
@@ -1621,7 +1621,8 @@ describe('endpoint service edges', () => {
       ).truncated
     ).toBe(false);
     expect(
-      (await service.logList('5512', { worker: 'w', seconds: '30' })).containers
+      (await service.logList('5512', { workerName: 'w', seconds: '30' }))
+        .containers
     ).toEqual([{ container_name: 'main-container', lines: ['line'] }]);
     expect((await service.accessLogList('5512', {})).items).toEqual([
       { name: '2026-12-01-05' },
@@ -1973,7 +1974,7 @@ describe('endpoint VPC IP', () => {
     });
 
     await expect(service.vpcAttach('5512', { vpcIpId: '4' })).resolves.toEqual({
-      action: 'vpc-attach',
+      action: 'vpc-ip-attach',
       connection_status: 'Connecting',
       done_ids: [4],
       endpoint_id: 5512,
@@ -2136,7 +2137,7 @@ describe('endpoint VPC IP', () => {
     await expect(
       service.vpcDetach('5512', { vpcIpId: '4' })
     ).resolves.toMatchObject({
-      action: 'vpc-detach',
+      action: 'vpc-ip-detach',
       cancelled: false,
       changed: true,
       done_ids: [4]
@@ -2156,7 +2157,7 @@ describe('endpoint VPC IP', () => {
     await expect(
       service.vpcDetach('5512', { vpcIpId: '4' })
     ).resolves.toMatchObject({
-      action: 'vpc-detach',
+      action: 'vpc-ip-detach',
       cancelled: true,
       changed: false,
       done_ids: []
@@ -2301,7 +2302,7 @@ describe('endpoint service reads and mapping', () => {
           ])
       })
     );
-    expect((await service.replicaList('5512', {})).items).toEqual([
+    expect((await service.workerList('5512', {})).items).toEqual([
       { name: 'is-5512-a', node: null, status: 'running' },
       { name: 'is-5512-b', node: null, status: null }
     ]);
@@ -2324,7 +2325,7 @@ describe('endpoint service reads and mapping', () => {
     const service = await makeService(client({ getMonitoring }));
     const list = await service.metricList('5512', {
       interval: '5m',
-      replica: 'is-5512-a',
+      workerName: 'is-5512-a',
       section: 'overview'
     });
     expect(getMonitoring).toHaveBeenCalledWith(5512, 'overview', {
@@ -2397,10 +2398,10 @@ describe('endpoint service writes', () => {
     const deleteReplica = vi.fn(() => Promise.resolve());
     const forced = await (
       await makeService(client({ deleteReplica }))
-    ).replicaRestart('5512', 'is-5512-a', { force: true });
+    ).workerRestart('5512', 'is-5512-a', { force: true });
     expect(deleteReplica).toHaveBeenCalledWith(5512, 'is-5512-a');
     expect(forced).toEqual({
-      action: 'replica-restart',
+      action: 'worker-restart',
       cancelled: false,
       changed: true,
       endpoint_id: 5512,
@@ -2409,7 +2410,7 @@ describe('endpoint service writes', () => {
 
     const declined = await (
       await makeService(client({ deleteReplica }), { confirm: false })
-    ).replicaRestart('5512', 'is-5512-a', {});
+    ).workerRestart('5512', 'is-5512-a', {});
     expect(declined).toMatchObject({ cancelled: true, changed: false });
     expect(deleteReplica).toHaveBeenCalledTimes(1);
   });
@@ -2573,10 +2574,10 @@ describe('endpoint service writes', () => {
   it('refuses container flags on a framework endpoint and any update of dynamo', async () => {
     const service = await makeService(client());
     await expect(
-      service.update('5512', { image: 'img:2', waitTimeout: '1m' })
+      service.update('5512', { publicImage: 'img:2', waitTimeout: '1m' })
     ).rejects.toMatchObject({
       message:
-        '--image, --command and --args are only for the custom framework.'
+        '--public-image, --command and --args are only for the custom framework.'
     });
     const dynamo = await makeService(
       client({

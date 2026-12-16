@@ -294,12 +294,12 @@ describe('tir kubernetes node pools', () => {
     expect(harness.kubernetes.createNodePool).not.toHaveBeenCalled();
   });
 
-  it('returns changed:false for a fixed resize that matches', async () => {
+  it('returns changed:false for a fixed size change that matches', async () => {
     const harness = await createHarness();
 
     const result = await harness.run([
       'node-pool',
-      'resize',
+      'scale',
       '103',
       '412',
       '--nodes',
@@ -307,7 +307,7 @@ describe('tir kubernetes node pools', () => {
     ]);
 
     expect(result).toMatchObject({
-      action: 'node-pool-resize',
+      action: 'node-pool-scale',
       changed: false,
       mode: 'fixed',
       waited: false
@@ -318,13 +318,13 @@ describe('tir kubernetes node pools', () => {
   it('asks before shrinking and sends a fixed size when forced', async () => {
     const harness = await createHarness();
     const error = (await failureOf(
-      harness.run(['node-pool', 'resize', '103', '412', '--nodes', '2'])
+      harness.run(['node-pool', 'scale', '103', '412', '--nodes', '2'])
     )) as AppError;
     expect(error.code).toBe('CONFIRMATION_REQUIRED');
 
     await harness.run([
       'node-pool',
-      'resize',
+      'scale',
       '103',
       '412',
       '--nodes',
@@ -343,7 +343,7 @@ describe('tir kubernetes node pools', () => {
 
     await harness.run([
       'node-pool',
-      'resize',
+      'scale',
       '103',
       '412',
       '--min-nodes',
@@ -368,10 +368,10 @@ describe('tir kubernetes node pools', () => {
     );
   });
 
-  it('refuses resizing the control plane and a committed pool', async () => {
+  it('refuses scaling the control plane and a committed pool', async () => {
     const control = await createHarness();
     await expect(
-      control.run(['node-pool', 'resize', '103', '411', '--nodes', '5'])
+      control.run(['node-pool', 'scale', '103', '411', '--nodes', '5'])
     ).rejects.toMatchObject({ exitCode: 2 });
 
     const committed = await createHarness({
@@ -380,7 +380,7 @@ describe('tir kubernetes node pools', () => {
       }
     });
     await expect(
-      committed.run(['node-pool', 'resize', '103', '412', '--nodes', '5'])
+      committed.run(['node-pool', 'scale', '103', '412', '--nodes', '5'])
     ).rejects.toMatchObject({ exitCode: 2 });
   });
 

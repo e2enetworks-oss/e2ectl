@@ -601,7 +601,7 @@ describe('tir training-cluster create', () => {
 
 describe('tir training-cluster status gates', () => {
   it.each([
-    [['resize', '501', '--nodes', '3'], 'Failed'],
+    [['scale', '501', '--nodes', '3'], 'Failed'],
     [
       [
         'update',
@@ -634,7 +634,7 @@ describe('tir training-cluster status gates', () => {
     expect(mocks.runAction).not.toHaveBeenCalled();
   });
 
-  it('refuses to resize a committed cluster or one without workers', async () => {
+  it('refuses to scale a committed cluster or one without workers', async () => {
     const mocks = clientMocks();
     mocks.getCluster.mockResolvedValueOnce({
       ...CLUSTER,
@@ -644,14 +644,14 @@ describe('tir training-cluster status gates', () => {
       }
     });
     await expect(
-      runCli([...TC, 'resize', '501', '--nodes', '3'], mocks)
+      runCli([...TC, 'scale', '501', '--nodes', '3'], mocks)
     ).rejects.toMatchObject({ code: 'TIR_TRAINING_CLUSTER_COMMITTED' });
 
     mocks.getCluster.mockResolvedValueOnce(
       withStatus('Running', { workers: { ready: 0, total: 0 } })
     );
     await expect(
-      runCli([...TC, 'resize', '501', '--nodes', '3'], mocks)
+      runCli([...TC, 'scale', '501', '--nodes', '3'], mocks)
     ).rejects.toMatchObject({ code: 'TIR_TRAINING_CLUSTER_NO_WORKERS' });
     expect(mocks.getUpgradePlans).not.toHaveBeenCalled();
   });
@@ -675,11 +675,11 @@ describe('tir training-cluster no-ops', () => {
     }
   );
 
-  it('resize to the current size and image update to the current version write nothing', async () => {
+  it('scale to the current size and image update to the current version write nothing', async () => {
     const mocks = clientMocks();
     expect(
       json(
-        await runCli(['--json', ...TC, 'resize', '501', '--nodes', '2'], mocks)
+        await runCli(['--json', ...TC, 'scale', '501', '--nodes', '2'], mocks)
       )
     ).toMatchObject({ changed: false, nodes: { after: 2, before: 2 } });
     expect(
@@ -698,7 +698,7 @@ describe('tir training-cluster prompts', () => {
   it.each([
     [['delete', '501']],
     [['terminate', '501']],
-    [['resize', '501', '--nodes', '1', '--remove-node-name', 'e2e_node_1002']],
+    [['scale', '501', '--nodes', '1', '--remove-node-name', 'e2e_node_1002']],
     [['restart', '501']],
     [['update', '501', '--image-version-id', '16']],
     [['ssh-key', 'detach', '501', '--ssh-key-id', '301']],
@@ -789,7 +789,7 @@ describe('tir training-cluster typed terminate', () => {
   });
 });
 
-describe('tir training-cluster terminate, resize, restart, update', () => {
+describe('tir training-cluster terminate, scale, restart, update', () => {
   it('terminates and re-reads the cluster', async () => {
     const mocks = clientMocks();
     mocks.runAction.mockResolvedValueOnce('Cluster terminated successfully');
@@ -811,7 +811,7 @@ describe('tir training-cluster terminate, resize, restart, update', () => {
     const mocks = clientMocks();
     const output = json(
       await runCli(
-        ['--json', ...TC, 'resize', '501', '--nodes', '4', '--force'],
+        ['--json', ...TC, 'scale', '501', '--nodes', '4', '--force'],
         mocks
       )
     );
@@ -819,7 +819,7 @@ describe('tir training-cluster terminate, resize, restart, update', () => {
       { action: 'scale_cluster', additional_nodes: 2 }
     ]);
     expect(output).toMatchObject({
-      action: 'resize',
+      action: 'scale',
       cancelled: false,
       changed: true,
       nodes: { after: 4, before: 2 },
@@ -828,7 +828,7 @@ describe('tir training-cluster terminate, resize, restart, update', () => {
     });
 
     await expect(
-      runCli([...TC, 'resize', '501', '--nodes', '5'], mocks)
+      runCli([...TC, 'scale', '501', '--nodes', '5'], mocks)
     ).rejects.toMatchObject({
       code: 'TIR_NO_CAPACITY',
       message: 'Only 2 more nodes are free next to this cluster.'
@@ -838,7 +838,7 @@ describe('tir training-cluster terminate, resize, restart, update', () => {
   it('asks with the price before adding nodes', async () => {
     const mocks = clientMocks();
     await expect(
-      runCli([...TC, 'resize', '501', '--nodes', '4'], mocks)
+      runCli([...TC, 'scale', '501', '--nodes', '4'], mocks)
     ).rejects.toMatchObject({
       code: 'CONFIRMATION_REQUIRED',
       details: [
@@ -855,7 +855,7 @@ describe('tir training-cluster terminate, resize, restart, update', () => {
     await runCli(
       [
         ...TC,
-        'resize',
+        'scale',
         '501',
         '--nodes',
         '1',
@@ -874,13 +874,13 @@ describe('tir training-cluster terminate, resize, restart, update', () => {
     ]);
 
     await expect(
-      runCli([...TC, 'resize', '501', '--nodes', '1', '--force'], mocks)
+      runCli([...TC, 'scale', '501', '--nodes', '1', '--force'], mocks)
     ).rejects.toMatchObject({ exitCode: 2 });
     await expect(
       runCli(
         [
           ...TC,
-          'resize',
+          'scale',
           '501',
           '--nodes',
           '1',
@@ -1057,7 +1057,7 @@ describe('tir training-cluster terminate, resize, restart, update', () => {
       )
     );
     await expect(
-      runCli([...TC, 'resize', '501', '--nodes', '3', '--force'], mocks)
+      runCli([...TC, 'scale', '501', '--nodes', '3', '--force'], mocks)
     ).rejects.toMatchObject({
       code: 'TIR_WRITE_UNCERTAIN',
       exitCode: 1,
@@ -1586,7 +1586,7 @@ describe('tir training-cluster cancelled and validation paths', () => {
     const resize = await runCli(
       [
         ...TC,
-        'resize',
+        'scale',
         '501',
         '--nodes',
         '1',
@@ -1633,30 +1633,16 @@ describe('tir training-cluster cancelled and validation paths', () => {
   it('refuses local validation errors before any write', async () => {
     const cases: [[string, ...string[]], string][] = [
       [
-        [
-          'resize',
-          '501',
-          '--nodes',
-          '2',
-          '--remove-node-name',
-          'e2e_node_1002'
-        ],
+        ['scale', '501', '--nodes', '2', '--remove-node-name', 'e2e_node_1002'],
         'nothing to remove'
       ],
       [
-        [
-          'resize',
-          '501',
-          '--nodes',
-          '3',
-          '--remove-node-name',
-          'e2e_node_1002'
-        ],
+        ['scale', '501', '--nodes', '3', '--remove-node-name', 'e2e_node_1002'],
         'only for scaling down'
       ],
       [
         [
-          'resize',
+          'scale',
           '501',
           '--nodes',
           '1',

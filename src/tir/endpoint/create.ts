@@ -316,7 +316,7 @@ function readSource(
       if (huggingFaceId !== undefined) {
         throw usage(
           'custom does not take --hugging-face-id.',
-          'Pass --image, or use vllm or sglang for a Hugging Face model.'
+          'Pass --public-image, or use vllm or sglang for a Hugging Face model.'
         );
       }
       if (integrationId !== undefined) {
@@ -324,7 +324,7 @@ function readSource(
       }
       return {
         huggingFaceId: undefined,
-        image: optionalText(options.image),
+        image: optionalText(options.publicImage),
         integrationId,
         modelId,
         modelPath,
@@ -337,10 +337,10 @@ function readSource(
           'Pass --model-id from `e2ectl tir model list`.'
         );
       }
-      if (options.image !== undefined) {
+      if (options.publicImage !== undefined) {
         throw usage(
-          `--image is only for the custom framework.`,
-          'Drop --image.'
+          `--public-image is only for the custom framework.`,
+          'Drop --public-image.'
         );
       }
       if (modelId === undefined) {
@@ -716,18 +716,18 @@ function resolveImage(
   options: TirEndpointCreateOptions
 ): string {
   if (framework === 'custom') {
-    const image = optionalText(options.image);
+    const image = optionalText(options.publicImage);
     if (image === undefined) {
       throw usage(
-        'custom needs --image.',
+        'custom needs --public-image.',
         'Pass a public image reference such as ghcr.io/acme/reranker:1.2.'
       );
     }
     return image;
   }
-  if (options.image !== undefined) {
+  if (options.publicImage !== undefined) {
     throw usage(
-      '--image is only for the custom framework.',
+      '--public-image is only for the custom framework.',
       'The framework image is set from --framework-version-id.'
     );
   }

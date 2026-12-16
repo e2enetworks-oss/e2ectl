@@ -86,7 +86,7 @@ export interface TirDatasetCreateOptions extends TirContextOptions {
   waitTimeout: string;
 }
 
-export interface TirDatasetUpdateOptions extends TirContextOptions {
+export interface TirDatasetResizeOptions extends TirContextOptions {
   size: string;
 }
 
@@ -134,8 +134,8 @@ export interface TirDatasetCreateCommandResult {
   waited: boolean;
 }
 
-export interface TirDatasetUpdateCommandResult {
-  action: 'update';
+export interface TirDatasetResizeCommandResult {
+  action: 'resize';
   changed: boolean;
   dataset_id: number;
   item: TirDatasetItem;
@@ -207,4 +207,4 @@ export type TirDatasetCommandResult =
   | TirDatasetGetCommandResult
   | TirDatasetListCommandResult
   | TirDatasetObjectCommandResult
-  | TirDatasetUpdateCommandResult;
+  | TirDatasetResizeCommandResult;

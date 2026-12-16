@@ -130,15 +130,15 @@ e2ectl tir load-balancer rule create 9001 --name api-v2 --path /api/v2 --path-ty
 The E2E address keeps working. Add your own domain after the load balancer has been running:
 
 ```bash
-e2ectl tir load-balancer domain attach 9001 --domain api.example.com
+e2ectl tir load-balancer domain add 9001 --domain api.example.com
 e2ectl tir load-balancer domain get 9001 --wait
 ```
 
 Point your domain at the load balancer with a CNAME record to the `cname_target` that
-`domain attach` and `domain get` show.
+`domain add` and `domain get` show.
 
 - In Chennai a free certificate is the default. It needs HTTP on port 80, so a load balancer that
-  serves only HTTPS turns HTTP on (redirected to HTTPS); `domain attach` asks first.
+  serves only HTTPS turns HTTP on (redirected to HTTPS); `domain add` asks first.
 - The free certificate is requested only when `domain get` sees your CNAME. A domain that waits on
   DNS does not move on by itself: run `domain get`, or `domain get --wait`, after the CNAME is live.
 - Elsewhere, upload a certificate and attach it:
@@ -146,13 +146,13 @@ Point your domain at the load balancer with a CNAME record to the `cname_target`
 ```bash
 e2ectl tir load-balancer certificate create --name star-example --cert-file ./chain.pem \
   --private-key-file ./key.pem
-e2ectl tir load-balancer domain attach 9001 --domain api.example.com --cert-mode upload \
+e2ectl tir load-balancer domain add 9001 --domain api.example.com --cert-mode upload \
   --certificate-id 41
 ```
 
 The status is `pending_dns` (waiting for your CNAME), `issuing` (the certificate is on its way),
-`active` or `failed` (with the reason). A second `domain attach` replaces the first and asks first.
-`domain delete` removes the domain and asks first.
+`active` or `failed` (with the reason). A second `domain add` replaces the first and asks first.
+`domain remove` removes the domain and asks first.
 
 Certificates are shared by the whole project. The private key is read from `--private-key-file`
 (or `-` for stdin), or asked for without echo in a terminal, and is never shown again.

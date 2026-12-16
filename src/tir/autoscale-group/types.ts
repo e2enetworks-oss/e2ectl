@@ -58,7 +58,7 @@ export interface TirAutoscaleGroupApiNodeMetrics {
   observed_at?: string | null;
 }
 
-// A live VM in the pool: from get (stored readings) or node list (live).
+// A live VM in the pool: from get (stored readings) or vm list (live).
 export interface TirAutoscaleGroupApiReplica {
   created_at?: string | null;
   creation_reason?: string | null;
@@ -76,7 +76,7 @@ export interface TirAutoscaleGroupApiReplica {
   vpc_ip?: string | null;
 }
 
-// A removed VM, from node list with terminated=1.
+// A removed VM, from vm list with terminated=1.
 export interface TirAutoscaleGroupApiTerminatedNode {
   end_date?: string | null;
   name: string;
@@ -287,7 +287,7 @@ export interface TirAutoscaleGroupSchedule {
   window_ends_at: string | null;
 }
 
-export interface TirAutoscaleGroupNodeMetrics {
+export interface TirAutoscaleGroupVmMetrics {
   cpu_percent: number | null;
   memory_percent: number | null;
   network_bytes_per_sec: number | null;
@@ -298,7 +298,7 @@ export interface TirAutoscaleGroupNode {
   created_at: string | null;
   creation_reason: string | null;
   creation_trigger: string | null;
-  metrics: TirAutoscaleGroupNodeMetrics | null;
+  metrics: TirAutoscaleGroupVmMetrics | null;
   name: string;
   observed_at: string | null;
   ordinal: number | null;
@@ -419,7 +419,7 @@ export interface TirAutoscaleGroupPoint {
   value: number | null;
 }
 
-export interface TirAutoscaleGroupNodeMetricsItem {
+export interface TirAutoscaleGroupVmMetricsItem {
   cpu_load: TirAutoscaleGroupPoint[];
   cpu_utilization: TirAutoscaleGroupPoint[];
   disk_read_iops: TirAutoscaleGroupPoint[];
@@ -591,10 +591,10 @@ export interface TirAutoscaleGroupPolicyFlags {
   healthCheckProtocol?: string;
   healthCheckTimeout?: string;
   healthyThreshold?: string;
-  maxReplicas?: string;
+  maxVms?: string;
   memoryThreshold?: string;
   metric?: string;
-  minReplicas?: string;
+  minVms?: string;
   name?: string;
   scaleInStabilization?: string;
   scaleOutStabilization?: string;
@@ -622,18 +622,18 @@ export interface TirAutoscaleGroupUpdateOptions
 export type TirAutoscaleGroupDeleteOptions = TirAutoscaleGroupForceOptions &
   TirAutoscaleGroupWaitOptions;
 
-export interface TirAutoscaleGroupResizeOptions extends TirContextOptions {
+export interface TirAutoscaleGroupScaleOptions extends TirContextOptions {
   force?: boolean;
-  nodes: string;
+  vms: string;
 }
 
-export interface TirAutoscaleGroupNodeListOptions extends TirContextOptions {
+export interface TirAutoscaleGroupVmListOptions extends TirContextOptions {
   terminated?: boolean;
 }
 
-export interface TirAutoscaleGroupNodeMetricOptions extends TirContextOptions {
+export interface TirAutoscaleGroupVmMetricOptions extends TirContextOptions {
   interval: string;
-  nodeName?: string;
+  vmName?: string;
 }
 
 export interface TirAutoscaleGroupMetricOptions extends TirContextOptions {
@@ -645,7 +645,7 @@ export interface TirAutoscaleGroupActivityOptions extends TirContextOptions {
 }
 
 export interface TirAutoscaleGroupScheduleOptions extends TirAutoscaleGroupForceOptions {
-  count?: string;
+  vms?: string;
   cron?: string;
   hold?: string;
   name?: string;
@@ -705,8 +705,8 @@ export interface TirAutoscaleGroupUpdateCommandResult extends Warned {
   waited: false;
 }
 
-export interface TirAutoscaleGroupResizeCommandResult extends Warned {
-  action: 'resize';
+export interface TirAutoscaleGroupScaleCommandResult extends Warned {
+  action: 'scale';
   autoscale_group_id: number;
   changed: boolean;
   item: TirAutoscaleGroupItem;
@@ -734,18 +734,18 @@ export interface TirAutoscaleGroupDeleteCommandResult extends Warned {
   waited: boolean;
 }
 
-export interface TirAutoscaleGroupNodeListCommandResult {
-  action: 'node-list';
+export interface TirAutoscaleGroupVmListCommandResult {
+  action: 'vm-list';
   autoscale_group_id: number;
   items: (TirAutoscaleGroupNode | TirAutoscaleGroupTerminatedNode)[];
   terminated: boolean;
 }
 
-export interface TirAutoscaleGroupNodeMetricListCommandResult {
-  action: 'node-metric-list';
+export interface TirAutoscaleGroupVmMetricListCommandResult {
+  action: 'vm-metric-list';
   autoscale_group_id: number;
   interval: string;
-  item: TirAutoscaleGroupNodeMetricsItem;
+  item: TirAutoscaleGroupVmMetricsItem;
 }
 
 export interface TirAutoscaleGroupMetricListCommandResult {
@@ -868,10 +868,10 @@ export type TirAutoscaleGroupCommandResult =
   | TirAutoscaleGroupListCommandResult
   | TirAutoscaleGroupLoadBalancerListCommandResult
   | TirAutoscaleGroupMetricListCommandResult
-  | TirAutoscaleGroupNodeListCommandResult
-  | TirAutoscaleGroupNodeMetricListCommandResult
+  | TirAutoscaleGroupVmListCommandResult
+  | TirAutoscaleGroupVmMetricListCommandResult
   | TirAutoscaleGroupPlanListCommandResult
-  | TirAutoscaleGroupResizeCommandResult
+  | TirAutoscaleGroupScaleCommandResult
   | TirAutoscaleGroupScheduleCreateCommandResult
   | TirAutoscaleGroupScheduleDeleteCommandResult
   | TirAutoscaleGroupScheduleListCommandResult

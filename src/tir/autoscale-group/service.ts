@@ -95,14 +95,14 @@ import type {
   TirAutoscaleGroupLoadBalancerListCommandResult,
   TirAutoscaleGroupMetricListCommandResult,
   TirAutoscaleGroupMetricOptions,
-  TirAutoscaleGroupNodeListCommandResult,
-  TirAutoscaleGroupNodeListOptions,
-  TirAutoscaleGroupNodeMetricListCommandResult,
-  TirAutoscaleGroupNodeMetricOptions,
+  TirAutoscaleGroupVmListCommandResult,
+  TirAutoscaleGroupVmListOptions,
+  TirAutoscaleGroupVmMetricListCommandResult,
+  TirAutoscaleGroupVmMetricOptions,
   TirAutoscaleGroupPlanListCommandResult,
   TirAutoscaleGroupPoolRef,
-  TirAutoscaleGroupResizeCommandResult,
-  TirAutoscaleGroupResizeOptions,
+  TirAutoscaleGroupScaleCommandResult,
+  TirAutoscaleGroupScaleOptions,
   TirAutoscaleGroupRuntime,
   TirAutoscaleGroupScheduleCreateCommandResult,
   TirAutoscaleGroupScheduleDeleteCommandResult,
@@ -499,25 +499,25 @@ export class TirAutoscaleGroupService {
     );
   }
 
-  async resize(
+  async scale(
     groupId: string,
-    options: TirAutoscaleGroupResizeOptions
-  ): Promise<TirAutoscaleGroupResizeCommandResult> {
+    options: TirAutoscaleGroupScaleOptions
+  ): Promise<TirAutoscaleGroupScaleCommandResult> {
     const id = normalizeGroupId(groupId);
-    const nodes = parseInteger(options.nodes, 'VM count', '--nodes', 1);
+    const nodes = parseInteger(options.vms, 'VM count', '--vms', 1);
     const group = await this.group(String(id), options);
-    assertStatus(group, ['running'], 'resized');
+    assertStatus(group, ['running'], 'scaled');
     const { min, max } = group.item.capacity;
     if (nodes < min || nodes > max) {
       throw usageError(
-        `--nodes must be from ${min} to ${max}, the group's current band.`,
-        `To go outside it, change the band with \`${formatTirCommand(`${PRODUCT} update ${id} --min-replicas <n> --max-replicas <n>`)}\`.`
+        `--vms must be from ${min} to ${max}, the group's current band.`,
+        `To go outside it, change the band with \`${formatTirCommand(`${PRODUCT} update ${id} --min-vms <n> --max-vms <n>`)}\`.`
       );
     }
     const current = group.item.capacity.desired ?? group.item.capacity.current;
     if (current === nodes) {
       return {
-        action: 'resize',
+        action: 'scale',
         autoscale_group_id: id,
         changed: false,
         item: group.item,
@@ -532,12 +532,12 @@ export class TirAutoscaleGroupService {
       !(await this.confirm(options.force, question))
     ) {
       return {
-        action: 'resize',
+        action: 'scale',
         autoscale_group_id: id,
         changed: false,
         item: group.item,
         waited: false,
-        warnings: ['Resize cancelled; nothing changed.']
+        warnings: ['Scaling cancelled; nothing changed.']
       };
     }
 
@@ -548,13 +548,13 @@ export class TirAutoscaleGroupService {
       throw uncertainWrite(explainError(error, { id }), id);
     }
     const warnings = [
-      `This holds ${nodes} VMs for a few minutes, then the group scales on its own again. To keep ${nodes}, run \`${formatTirCommand(`${PRODUCT} update ${id} --min-replicas ${nodes}`)}\`.`
+      `This holds ${nodes} VMs for a few minutes, then the group scales on its own again. To keep ${nodes}, run \`${formatTirCommand(`${PRODUCT} update ${id} --min-vms ${nodes}`)}\`.`
     ];
     if (current === null || nodes > current) {
       warnings.push(billingWarning(resized));
     }
     return {
-      action: 'resize',
+      action: 'scale',
       autoscale_group_id: id,
       changed: true,
       item: toAutoscaleGroupItem(resized),
@@ -575,17 +575,17 @@ export class TirAutoscaleGroupService {
     };
   }
 
-  async nodeList(
+  async vmList(
     groupId: string,
-    options: TirAutoscaleGroupNodeListOptions
-  ): Promise<TirAutoscaleGroupNodeListCommandResult> {
+    options: TirAutoscaleGroupVmListOptions
+  ): Promise<TirAutoscaleGroupVmListCommandResult> {
     const id = normalizeGroupId(groupId);
     const terminated = options.terminated === true;
     const { client } = await this.context(options);
     if (terminated) {
       const rows = await read(() => client.listNodes(id, true), { id });
       return {
-        action: 'node-list',
+        action: 'vm-list',
         autoscale_group_id: id,
         items: (rows as TirAutoscaleGroupApiTerminatedNode[]).map(
           toTerminatedNode
@@ -603,7 +603,7 @@ export class TirAutoscaleGroupService {
       (group.replicas ?? []).map((replica) => [replica.name, replica.vpc_ip])
     );
     return {
-      action: 'node-list',
+      action: 'vm-list',
       autoscale_group_id: id,
       items: (rows as TirAutoscaleGroupApiReplica[]).map((row) =>
         toNode({ ...row, vpc_ip: row.vpc_ip || vpcIps.get(row.name) || null })
@@ -612,22 +612,22 @@ export class TirAutoscaleGroupService {
     };
   }
 
-  async nodeMetricList(
+  async vmMetricList(
     groupId: string,
-    options: TirAutoscaleGroupNodeMetricOptions
-  ): Promise<TirAutoscaleGroupNodeMetricListCommandResult> {
+    options: TirAutoscaleGroupVmMetricOptions
+  ): Promise<TirAutoscaleGroupVmMetricListCommandResult> {
     const id = normalizeGroupId(groupId);
     const node =
-      options.nodeName === undefined
+      options.vmName === undefined
         ? undefined
-        : options.nodeName.trim() || undefined;
+        : options.vmName.trim() || undefined;
     const { client } = await this.context(options);
     const raw = await read(
       () => client.getMonitoring(id, toApiRange(options.interval), node),
       { id }
     );
     return {
-      action: 'node-metric-list',
+      action: 'vm-metric-list',
       autoscale_group_id: id,
       interval: options.interval,
       item: toNodeMetrics(raw, options.interval)
@@ -713,7 +713,7 @@ export class TirAutoscaleGroupService {
       );
     }
     const max = group.item.capacity.base_max;
-    const count = parseCount(options.count ?? '', '--count', max);
+    const count = parseCount(options.vms ?? '', '--vms', max);
     const name =
       options.name === undefined
         ? nextScheduleName(schedules)
@@ -1465,7 +1465,7 @@ export class TirAutoscaleGroupService {
       throw groupError(
         'TIR_AUTOSCALE_GROUP_VPC',
         `VPC ${vpcId} has ${vpc.item.available_ips} free IPs, and the group can grow to ${peak} VMs.`,
-        'Lower --max-replicas, or choose a VPC with more free IPs.'
+        'Lower --max-vms, or choose a VPC with more free IPs.'
       );
     }
     return {
@@ -1748,13 +1748,13 @@ function parseScheduleEdit(
 ): ScheduleEdit {
   if (
     options.cron === undefined &&
-    options.count === undefined &&
+    options.vms === undefined &&
     options.hold === undefined &&
     options.name === undefined
   ) {
     throw usageError(
       'Nothing to change.',
-      'Pass at least one of --cron, --count, --hold and --name.'
+      'Pass at least one of --cron, --vms, --hold and --name.'
     );
   }
   return {
@@ -1779,9 +1779,9 @@ function applyScheduleEdit(
         ? (target.name ?? '')
         : normalizeScheduleName(options.name, schedules, target.id),
     target_min_replicas:
-      options.count === undefined
+      options.vms === undefined
         ? target.target_min_replicas
-        : parseCount(options.count, '--count', target.target_max_replicas)
+        : parseCount(options.vms, '--vms', target.target_max_replicas)
   };
 }
 
@@ -1965,7 +1965,7 @@ function nextStepFor(id: number, kind: string | null): string {
     case 'credit':
       return `Add credit in the console, then run ${relaunch}.`;
     case 'inventory':
-      return `Try a smaller --min-replicas or another plan, or wait and run ${relaunch}.`;
+      return `Try a smaller --min-vms or another plan, or wait and run ${relaunch}.`;
     case 'config':
       return `Check the settings with \`${formatTirCommand(`${PRODUCT} get ${id}`)}\`, fix them with update, then run ${relaunch}.`;
     case 'quota':

@@ -66,6 +66,8 @@ import type {
   TirVectorDbPlanListCommandResult,
   TirVectorDbResizeCommandResult,
   TirVectorDbResizeOptions,
+  TirVectorDbScaleCommandResult,
+  TirVectorDbScaleOptions,
   TirVectorDbSnapshotCreateCommandResult,
   TirVectorDbSnapshotDeleteCommandResult,
   TirVectorDbSnapshotDeleteOptions,
@@ -187,6 +189,7 @@ type VectorDbOperation =
   | 'metric-list'
   | 'plan-list'
   | 'resize'
+  | 'scale'
   | 'snapshot-create'
   | 'snapshot-delete'
   | 'snapshot-list'
@@ -199,7 +202,6 @@ interface ErrorContext {
   id?: number;
   name?: string;
   operation: VectorDbOperation;
-  resizeMode?: 'disk' | 'nodes';
   snapshotId?: number;
 }
 
@@ -334,31 +336,35 @@ export class TirVectorDbService {
     vectorDbId: string,
     options: TirVectorDbResizeOptions
   ): Promise<TirVectorDbResizeCommandResult> {
-    const nodes = options.nodes;
-    const disk = options.disk;
-    if ((nodes === undefined) === (disk === undefined)) {
-      throw new CliError('Pass exactly one of --nodes or --disk.', {
-        code: 'USAGE',
-        exitCode: EXIT_CODES.usage,
-        suggestion: 'Use --nodes to add nodes, or --disk to grow the disk.'
-      });
-    }
-
     const id = assertVectorDbId(vectorDbId);
     const { client, credentials } = await this.clients(options);
     const current = await this.readVectorDb(client, id, credentials);
     assertNotRestoreFailed(current, id);
+    return await this.resizeDisk(
+      client,
+      credentials,
+      id,
+      current,
+      options.disk
+    );
+  }
 
-    return nodes === undefined
-      ? await this.resizeDisk(client, credentials, id, current, disk ?? '')
-      : await this.resizeNodes(
-          client,
-          credentials,
-          id,
-          current,
-          nodes,
-          options.force
-        );
+  async scale(
+    vectorDbId: string,
+    options: TirVectorDbScaleOptions
+  ): Promise<TirVectorDbScaleCommandResult> {
+    const id = assertVectorDbId(vectorDbId);
+    const { client, credentials } = await this.clients(options);
+    const current = await this.readVectorDb(client, id, credentials);
+    assertNotRestoreFailed(current, id);
+    return await this.scaleNodes(
+      client,
+      credentials,
+      id,
+      current,
+      options.nodes,
+      options.force
+    );
   }
 
   async start(
@@ -845,14 +851,14 @@ export class TirVectorDbService {
     }
   }
 
-  private async resizeNodes(
+  private async scaleNodes(
     client: TirVectorDbClient,
     credentials: ResolvedTirCredentials,
     id: number,
     current: TirVectorDbDetailItem,
     nodesText: string,
     force: boolean | undefined
-  ): Promise<TirVectorDbResizeCommandResult> {
+  ): Promise<TirVectorDbScaleCommandResult> {
     const nodes = parseNodeCount(nodesText);
     const currentNodes = current.node_count;
     if (currentNodes !== null && nodes < currentNodes) {
@@ -864,7 +870,7 @@ export class TirVectorDbService {
     }
     if (nodes === currentNodes) {
       return {
-        action: 'resize',
+        action: 'scale',
         cancelled: false,
         changed: false,
         item: current,
@@ -884,7 +890,7 @@ export class TirVectorDbService {
     );
     if (!confirmed) {
       return {
-        action: 'resize',
+        action: 'scale',
         cancelled: true,
         changed: false,
         item: current,
@@ -899,7 +905,7 @@ export class TirVectorDbService {
         await client.updateReplicas(id, nodes)
       );
       return {
-        action: 'resize',
+        action: 'scale',
         cancelled: false,
         changed: true,
         item: updated,
@@ -911,8 +917,7 @@ export class TirVectorDbService {
       throw rewriteVectorDbError(error, {
         credentials,
         id,
-        operation: 'resize',
-        resizeMode: 'nodes'
+        operation: 'scale'
       });
     }
   }
@@ -976,8 +981,7 @@ export class TirVectorDbService {
       throw rewriteVectorDbError(error, {
         credentials,
         id,
-        operation: 'resize',
-        resizeMode: 'disk'
+        operation: 'resize'
       });
     }
   }
@@ -1884,18 +1888,18 @@ const UNCERTAIN_WRITE: Readonly<
     suggestion: `Check \`${formatTirCommand('vector-db list')}\`; if the database is still listed, retry, and contact support if it repeats.`
   }),
   resize: (context) => ({
-    message:
-      context.resizeMode === 'nodes'
-        ? 'The node change may have gone through.'
-        : context.resizeMode === 'disk'
-          ? 'The disk change may have gone through.'
-          : 'The change may have gone through.',
+    message: 'The disk change may have gone through.',
     suggestion:
       context.id === undefined
         ? 'Check the database before running it again.'
-        : context.resizeMode === 'disk'
-          ? `Check \`${formatTirCommand(`vector-db get ${context.id}`)}\`; if you just added nodes, wait a few minutes and try again.`
-          : `Check \`${formatTirCommand(`vector-db get ${context.id}`)}\` before retrying.`
+        : `Check \`${formatTirCommand(`vector-db get ${context.id}`)}\`; if you just added nodes, wait a few minutes and try again.`
+  }),
+  scale: (context) => ({
+    message: 'The node change may have gone through.',
+    suggestion:
+      context.id === undefined
+        ? 'Check the database before running it again.'
+        : `Check \`${formatTirCommand(`vector-db get ${context.id}`)}\` before retrying.`
   }),
   'snapshot-create': (context) => ({
     message: 'The snapshot may have been started.',

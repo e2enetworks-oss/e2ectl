@@ -282,7 +282,7 @@ function addLifecycleCommands(
 
   addTirContextOptions(
     command
-      .command('resize <clusterId>')
+      .command('scale <clusterId>')
       .description(
         'Change the node count of a running hourly cluster. Always asks first; going up shows the price. Going down needs the nodes to remove (from node list).'
       )
@@ -304,8 +304,8 @@ function addLifecycleCommands(
     run(
       (
         clusterId: string,
-        options: Parameters<TirTrainingClusterService['resize']>[1]
-      ) => service.resize(clusterId, options)
+        options: Parameters<TirTrainingClusterService['scale']>[1]
+      ) => service.scale(clusterId, options)
     )
   );
 
@@ -578,15 +578,19 @@ function addSlurmCommands(
       .description(
         verb === 'add'
           ? 'Add a partition (up to 20).'
-          : 'Change a partition. A partition is renamed by deleting it and adding it again.'
+          : 'Change a partition. A partition is renamed by removing it and adding it again.'
       )
       .requiredOption('--name <name>', 'Partition name.');
     const nodeHelp =
       'Slurm node, like slinky-0 or slinky-[0-3]; ALL for every node. Repeat for more.';
     if (verb === 'add') {
-      sub.requiredOption('--node <name>', nodeHelp, collect);
+      sub.requiredOption('--node-name <name>', nodeHelp, collect);
     } else {
-      sub.option('--node <name>', `${nodeHelp} Replaces the list.`, collect);
+      sub.option(
+        '--node-name <name>',
+        `${nodeHelp} Replaces the list.`,
+        collect
+      );
     }
     sub
       .option(
@@ -626,9 +630,9 @@ function addSlurmCommands(
   }
   addTirContextOptions(
     partition
-      .command('delete <clusterId>')
+      .command('remove <clusterId>')
       .description(
-        'Delete a partition. Queued jobs that name it will not be scheduled.'
+        'Remove a partition. Queued jobs that name it will not be scheduled.'
       )
       .requiredOption('--name <name>', 'Partition name.')
       .option('--force', FORCE_HELP)
@@ -636,20 +640,25 @@ function addSlurmCommands(
     run(
       (
         clusterId: string,
-        options: Parameters<TirTrainingClusterService['partitionDelete']>[1]
-      ) => service.partitionDelete(clusterId, options)
+        options: Parameters<TirTrainingClusterService['partitionRemove']>[1]
+      ) => service.partitionRemove(clusterId, options)
     )
   );
   command.addCommand(partition);
 
   const log = new Command('log').description(
-    "Training cluster logs: the login and worker pods' output."
+    'Training cluster logs: the output of its login and worker replicas.'
   );
   addTirContextOptions(
     log
       .command('list <clusterId>')
-      .description("Print one pod's log, the first pod unless --pod names one.")
-      .option('--pod <name>', 'Pod, like slurm-login or worker-0.')
+      .description(
+        "Print one replica's log, the first unless --replica-name names one."
+      )
+      .option(
+        '--replica-name <name>',
+        'Login or worker replica, like slurm-login or worker-0.'
+      )
   ).action(
     run(
       (

@@ -79,7 +79,7 @@ For CI, print it with `kubeconfig get > file`; that command writes nothing to di
 The Kubernetes commands need the project role's Kubernetes permissions. Reads (`version list`,
 `plan list`, `list`, `get`, `kubeconfig`, `node-pool list/get`, `reserved-ip list`, `metric list`)
 need the **read** permission. `create` and `delete` need their own permissions, but note that
-`node-pool create`, `resize`, `update` and `delete` and `reserved-ip attach`/`detach` all use the
+`node-pool create`, `scale`, `update` and `delete` and `reserved-ip attach`/`detach` all use the
 Kubernetes **update** permission, not the delete permission. A missing permission fails with
 `TIR_FORBIDDEN`.
 
@@ -88,17 +88,17 @@ Kubernetes **update** permission, not the delete permission. A missing permissio
 ```bash
 e2ectl tir kubernetes node-pool list 103
 e2ectl tir kubernetes node-pool get 103 412
-e2ectl tir kubernetes node-pool resize 103 412 --nodes 5 --wait
-e2ectl tir kubernetes node-pool resize 103 412 --min-nodes 2 --max-nodes 8 --cpu-target 70
+e2ectl tir kubernetes node-pool scale 103 412 --nodes 5 --wait
+e2ectl tir kubernetes node-pool scale 103 412 --min-nodes 2 --max-nodes 8 --cpu-target 70
 e2ectl tir kubernetes node-pool update 103 413 --label role=system --taint dedicated=system:NoSchedule
 e2ectl tir kubernetes node-pool delete 103 413 --force --wait
 ```
 
 - Pools can change once the cluster is `worker_joined` or `ready`.
-- `resize` asks before it adds nodes or raises the minimum, and shows the cost per hour.
-- `resize --nodes` sets a fixed size. It also asks before shrinking, because pods on the removed nodes
+- `scale` asks before it adds nodes or raises the minimum, and shows the cost per hour.
+- `scale --nodes` sets a fixed size. It also asks before shrinking, because pods on the removed nodes
   are evicted. `--wait` waits for the new size.
-- `resize --min-nodes/--max-nodes` with `--cpu-target` or `--memory-target` (20 to 90) sets
+- `scale --min-nodes/--max-nodes` with `--cpu-target` or `--memory-target` (20 to 90) sets
   autoscaling. Optional `--polling-interval`, `--scale-up-window` and `--scale-down-window` tune its
   speed; unset values use the platform defaults. Autoscaling does not take `--wait`.
 - `update --label` and `--taint` replace both lists; give the full set, or use
@@ -131,7 +131,7 @@ e2ectl tir kubernetes node-pool update 103 412 --post-commit-behavior auto-renew
   option.
 - The CLI asks before any committed charge, which is taken now and is not refunded; `--force`
   skips the question in scripts.
-- Committed pools cannot be resized or autoscaled until the commitment ends.
+- Committed pools cannot be scaled or autoscaled until the commitment ends.
 - A failed cluster still bills its control plane until you delete it.
 - **Storage**: persistent volumes you create in the cluster are billed per GB-month on their
   provisioned size, at the price `plan list` shows, until the cluster is deleted or fails.

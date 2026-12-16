@@ -161,10 +161,10 @@ describe('tir vector-db formatter', () => {
     ).toContain('Vector database 7001');
   });
 
-  it('prints resize states', () => {
+  it('prints resize and scale states', () => {
     expect(
       render({
-        action: 'resize',
+        action: 'scale',
         cancelled: true,
         changed: false,
         item: DETAIL,
@@ -176,7 +176,7 @@ describe('tir vector-db formatter', () => {
 
     expect(
       render({
-        action: 'resize',
+        action: 'scale',
         cancelled: false,
         changed: true,
         item: DETAIL,
@@ -188,7 +188,7 @@ describe('tir vector-db formatter', () => {
 
     expect(
       render({
-        action: 'resize',
+        action: 'scale',
         cancelled: false,
         changed: false,
         item: DETAIL,

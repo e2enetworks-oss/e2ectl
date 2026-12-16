@@ -85,8 +85,8 @@ e2ectl tir training-cluster node list 501
 These work only while the cluster is Running:
 
 ```bash
-e2ectl tir training-cluster resize 501 --nodes 4 --wait
-e2ectl tir training-cluster resize 501 --nodes 3 --remove-node-name e2e_node_1004
+e2ectl tir training-cluster scale 501 --nodes 4 --wait
+e2ectl tir training-cluster scale 501 --nodes 3 --remove-node-name e2e_node_1004
 e2ectl tir training-cluster sfs attach 501 --sfs-id 78:/more
 e2ectl tir training-cluster dataset detach 501 --dataset-id 66
 e2ectl tir training-cluster ssh-key attach 501 --ssh-key-id 302
@@ -94,8 +94,8 @@ e2ectl tir training-cluster update 501 --image-version-id <image-version-id>
 e2ectl tir training-cluster update 501 --billing-type committed --committed-plan-id <committed-plan-id>
 ```
 
-- `resize` takes the new total and asks first. Going up shows what the added nodes cost per hour. Going down needs one `--remove-node-name` per node removed (names
-  from `node list`) and restarts the remaining workers. Committed clusters cannot be resized.
+- `scale` takes the new total and asks first. Going up shows what the added nodes cost per hour. Going down needs one `--remove-node-name` per node removed (names
+  from `node list`) and restarts the remaining workers. Committed clusters cannot be scaled.
 - At least one SSH key and one storage mount must stay.
 - `update --image-version-id` restarts every node in turn.
 - Converting to committed charges the term now and asks first. The end-of-term choice is set only
@@ -151,24 +151,24 @@ jobs keep running.
 
 ```bash
 e2ectl tir training-cluster partition list 501
-e2ectl tir training-cluster partition add 501 --name debug --node slinky-0 --max-time 01:00:00
-e2ectl tir training-cluster partition add 501 --name long --node ALL --default
-e2ectl tir training-cluster partition update 501 --name debug --node 'slinky-[0-1]' --state DRAIN
-e2ectl tir training-cluster partition delete 501 --name debug --force
+e2ectl tir training-cluster partition add 501 --name debug --node-name slinky-0 --max-time 01:00:00
+e2ectl tir training-cluster partition add 501 --name long --node-name ALL --default
+e2ectl tir training-cluster partition update 501 --name debug --node-name 'slinky-[0-1]' --state DRAIN
+e2ectl tir training-cluster partition remove 501 --name debug --force
 ```
 
 - `list` shows Slurm's partitions, including the platform's own (`all` and the node set's), and
   saved partitions Slurm does not show (disabled, or their nodes are gone).
-- `--node` takes Slurm node names, like `slinky-0`, or ranges as Slurm prints them,
-  `slinky-[0-3]` (quote it in the shell). Repeat it for more; `--node ALL` is every node. On `update` it replaces the list.
+- `--node-name` takes Slurm node names, like `slinky-0`, or ranges as Slurm prints them,
+  `slinky-[0-3]` (quote it in the shell). Repeat it for more; `--node-name ALL` is every node. On `update` it replaces the list.
 - `--state` is `UP` (the default), `DOWN`, `DRAIN` or `INACTIVE`. `--max-time` defaults to
   `UNLIMITED`; `--default-time` is the limit of a job that sets none.
 - `--default` makes the partition the default; `update --no-default` gives it back to the
   platform's `all`. A disabled partition (`--disable`) stays saved but writes no line, and a default
   that is disabled falls back to `all`. `update --enable` turns it back on.
 - Up to 20 partitions. The platform's names (`all`, `default`, `slinky`, `cpu-workers`, `llm`,
-  `asr`, `vision`, `tts`) are reserved. Rename a partition by deleting it and adding it again.
-- `delete` asks you to type the partition name, as the console does: queued jobs that name the
+  `asr`, `vision`, `tts`) are reserved. Rename a partition by removing it and adding it again.
+- `remove` asks you to type the partition name, as the console does: queued jobs that name the
   partition will not be scheduled.
 - Every partition change rewrites `slurm.conf` like `slurm-config update`. On some clusters it also
   restarts the controller; `add` and `update` then print a warning, and `delete` says so when it
@@ -178,11 +178,11 @@ e2ectl tir training-cluster partition delete 501 --name debug --force
 
 ```bash
 e2ectl tir training-cluster log list 501
-e2ectl tir training-cluster log list 501 --pod worker-0
+e2ectl tir training-cluster log list 501 --replica-name worker-0
 ```
 
-`log list` prints the log of the login pod or a worker pod, the first one unless `--pod` names
-one, and lists the pods to pick from. Logs are available once health checks run on the workers.
+`log list` prints the log of the login or a worker replica, the first one unless `--replica-name` names
+one, and lists the replicas to pick from. Logs are available once health checks run on the workers.
 
 ## Security Groups And Reserved IPs
 
@@ -290,7 +290,7 @@ Every command takes `--json`. `get` returns `item`; `list`, `plan list`, `image 
   `terminating`, `terminated`.
 - `create` returns `items`, `waited`, `cancelled`, `billing` and the `security_group_id` it sent,
   with `warnings` when the group was the default.
-- `terminate`, `resize`, `restart`, `reconfigure` and `update` return `changed`, `waited`,
+- `terminate`, `scale`, `restart`, `reconfigure` and `update` return `changed`, `waited`,
   `cancelled` and the cluster as `item` (`null` for `restart` and `reconfigure`). `changed: false`
   means nothing needed doing.
 - `slurm-config get` returns the configuration as `item`; `slurm-config update` returns `item`
@@ -298,7 +298,7 @@ Every command takes `--json`. `get` returns `item`; `list`, `plan list`, `image 
 - `partition list` returns `items` with `name`, `state`, `nodes`, `node_count`, `default_time`,
   `max_time`, `enabled`, `default`, `live` (Slurm shows it) and `platform` (managed for you).
   `partition add` and `update` return the partition as `item`, with `default`; `update` adds
-  `changed`. Both carry `warnings` when the change restarts the controller. `partition delete`
+  `changed`. Both carry `warnings` when the change restarts the controller. `partition remove`
   returns `name`, `cancelled` and `waited`.
 - `log list` returns `pod` (the pod shown, `null` when there is none), `pods` and `lines`.
 - `security-group list` returns `items` (`id`, `name`).
@@ -313,7 +313,7 @@ Every command takes `--json`. `get` returns `item`; `list`, `plan list`, `image 
 | Code                                         | Meaning and next step                                                                                                   |
 | -------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
 | `TIR_NOT_RUNNING`                            | The cluster is not Running. Check `get`.                                                                                |
-| `TIR_TRAINING_CLUSTER_COMMITTED`             | The cluster is on committed billing, so it cannot be resized or converted.                                              |
+| `TIR_TRAINING_CLUSTER_COMMITTED`             | The cluster is on committed billing, so it cannot be scaled or converted.                                               |
 | `TIR_TRAINING_CLUSTER_NOT_CONVERTIBLE`       | A CPU or private cluster cannot move to committed billing.                                                              |
 | `TIR_TRAINING_CLUSTER_NO_WORKERS`            | The cluster has no workers to resize.                                                                                   |
 | `TIR_NOT_FOUND`                              | No such cluster, node, mount, partition, security group or reserved IP here. Run the matching `list`.                   |

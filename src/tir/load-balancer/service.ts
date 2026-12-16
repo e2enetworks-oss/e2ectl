@@ -97,9 +97,9 @@ import type {
   TirLoadBalancerCreateOptions,
   TirLoadBalancerDeleteCommandResult,
   TirLoadBalancerDeleteOptions,
-  TirLoadBalancerDomainAttachCommandResult,
-  TirLoadBalancerDomainAttachOptions,
-  TirLoadBalancerDomainDeleteCommandResult,
+  TirLoadBalancerDomainAddCommandResult,
+  TirLoadBalancerDomainAddOptions,
+  TirLoadBalancerDomainRemoveCommandResult,
   TirLoadBalancerDomainGetCommandResult,
   TirLoadBalancerDomainGetOptions,
   TirLoadBalancerDomainItem,
@@ -1227,10 +1227,10 @@ export class TirLoadBalancerService {
   }
 
   // eslint-disable-next-line eslint/complexity
-  async domainAttach(
+  async domainAdd(
     loadBalancerId: string,
-    options: TirLoadBalancerDomainAttachOptions
-  ): Promise<TirLoadBalancerDomainAttachCommandResult> {
+    options: TirLoadBalancerDomainAddOptions
+  ): Promise<TirLoadBalancerDomainAddCommandResult> {
     const domain = normalizeDomain(options.domain);
     const certificateId =
       options.certificateId === undefined
@@ -1313,7 +1313,7 @@ export class TirLoadBalancerService {
       );
     }
     const result = {
-      action: 'domain-attach' as const,
+      action: 'domain-add' as const,
       load_balancer_id: balancer.id,
       waited: false as const
     };
@@ -1355,10 +1355,10 @@ export class TirLoadBalancerService {
     };
   }
 
-  async domainDelete(
+  async domainRemove(
     loadBalancerId: string,
     options: TirLoadBalancerForceOptions
-  ): Promise<TirLoadBalancerDomainDeleteCommandResult> {
+  ): Promise<TirLoadBalancerDomainRemoveCommandResult> {
     const balancer = await this.balancer(loadBalancerId, options);
     assertWritable(balancer);
     assertBeenReady(balancer, 'changed');
@@ -1374,7 +1374,7 @@ export class TirLoadBalancerService {
       );
     }
     const result = {
-      action: 'domain-delete' as const,
+      action: 'domain-remove' as const,
       load_balancer_id: balancer.id,
       waited: false as const
     };
@@ -1468,7 +1468,7 @@ export class TirLoadBalancerService {
       throw lbError(
         'TIR_LOAD_BALANCER_CERT_IN_USE',
         `Certificate ${id} is used by load balancer ${users.join(', ')}.`,
-        `Remove the custom domain that uses it first: ${cmd(`domain delete ${users[0] ?? ''}`)}.`
+        `Remove the custom domain that uses it first: ${cmd(`domain remove ${users[0] ?? ''}`)}.`
       );
     }
     const result = {
@@ -2388,7 +2388,7 @@ function isDomainDone(item: TirLoadBalancerDomainItem, id: number): boolean {
     throw lbError(
       'TIR_LOAD_BALANCER_DOMAIN_FAILED',
       `The certificate for ${item.domain} could not be issued${item.reason === '' ? '' : `: ${item.reason}`}`,
-      `Check the CNAME, then attach the domain again with ${cmd(`domain attach ${id} --domain ${item.domain}`)}.`
+      `Check the CNAME, then add the domain again with ${cmd(`domain add ${id} --domain ${item.domain}`)}.`
     );
   }
   return item.status === 'active';

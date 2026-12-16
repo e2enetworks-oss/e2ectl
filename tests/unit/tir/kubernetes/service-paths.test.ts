@@ -329,15 +329,15 @@ describe('tir kubernetes node pool create waits', () => {
   });
 });
 
-describe('tir kubernetes node pool resize paths', () => {
-  it('refuses a fixed resize while the pool is not ready', async () => {
+describe('tir kubernetes node pool scale paths', () => {
+  it('refuses a fixed size change while the pool is not ready', async () => {
     const getCluster = vi.fn(() =>
       Promise.resolve(clusterWith({ status: 'updating' }))
     );
     const harness = await createHarness({ kubernetes: { getCluster } });
 
     await expect(
-      harness.run(['node-pool', 'resize', '103', '412', '--nodes', '5'])
+      harness.run(['node-pool', 'scale', '103', '412', '--nodes', '5'])
     ).rejects.toMatchObject({ code: 'TIR_KUBERNETES_POOL_BUSY' });
   });
 
@@ -349,10 +349,10 @@ describe('tir kubernetes node pool resize paths', () => {
       });
       harness.confirm.mockResolvedValue(false);
       const stdout = await harness.run(
-        ['node-pool', 'resize', '103', '412', ...flags],
+        ['node-pool', 'scale', '103', '412', ...flags],
         { json: false }
       );
-      expect(String(stdout)).toContain('Resize cancelled');
+      expect(String(stdout)).toContain('Scaling cancelled');
       expect(harness.kubernetes.updateAutoscaling).not.toHaveBeenCalled();
       return String(harness.confirm.mock.calls[0]?.[0]);
     };
@@ -368,7 +368,7 @@ describe('tir kubernetes node pool resize paths', () => {
     );
   });
 
-  it('resizes a fixed pool and reports the parsed cluster', async () => {
+  it('scales a fixed pool and reports the parsed cluster', async () => {
     const getCluster = vi
       .fn()
       .mockResolvedValueOnce(clusterWith())
@@ -380,7 +380,7 @@ describe('tir kubernetes node pool resize paths', () => {
 
     const result = (await harness.run([
       'node-pool',
-      'resize',
+      'scale',
       '103',
       '412',
       '--nodes',
@@ -392,7 +392,7 @@ describe('tir kubernetes node pool resize paths', () => {
     expect(result.item.nodes).toBe(5);
   });
 
-  it('waits for a fixed resize to settle', async () => {
+  it('waits for a fixed size change to settle', async () => {
     const getCluster = vi
       .fn()
       .mockResolvedValueOnce(clusterWith())
@@ -404,7 +404,7 @@ describe('tir kubernetes node pool resize paths', () => {
 
     const result = (await harness.run([
       'node-pool',
-      'resize',
+      'scale',
       '103',
       '412',
       '--nodes',
@@ -418,7 +418,7 @@ describe('tir kubernetes node pool resize paths', () => {
     expect(result.waited).toBe(true);
   });
 
-  it('reports a fixed resize that fails while waiting', async () => {
+  it('reports a fixed size change that fails while waiting', async () => {
     const getCluster = vi
       .fn()
       .mockResolvedValueOnce(clusterWith())
@@ -428,7 +428,7 @@ describe('tir kubernetes node pool resize paths', () => {
     const error = (await failureOf(
       harness.run([
         'node-pool',
-        'resize',
+        'scale',
         '103',
         '412',
         '--nodes',
@@ -453,7 +453,7 @@ describe('tir kubernetes node pool resize paths', () => {
     await expect(
       harness.run([
         'node-pool',
-        'resize',
+        'scale',
         '103',
         '412',
         '--min-nodes',
@@ -466,7 +466,7 @@ describe('tir kubernetes node pool resize paths', () => {
     ).rejects.toMatchObject({ code: 'TIR_KUBERNETES_POOL_BUSY' });
   });
 
-  it('maps a fixed resize refusal', async () => {
+  it('maps a fixed size change refusal', async () => {
     const updateAutoscaling = vi.fn(() =>
       Promise.reject(apiError(412, 'node pool is being resized'))
     );
@@ -475,7 +475,7 @@ describe('tir kubernetes node pool resize paths', () => {
     await expect(
       harness.run([
         'node-pool',
-        'resize',
+        'scale',
         '103',
         '412',
         '--nodes',
@@ -1241,7 +1241,7 @@ describe('tir kubernetes remaining branches', () => {
     await expect(
       harness.run([
         'node-pool',
-        'resize',
+        'scale',
         '103',
         '412',
         '--min-nodes',
@@ -1307,11 +1307,11 @@ describe('tir kubernetes remaining branches', () => {
     harness.confirm.mockResolvedValue(false);
 
     const output = (await harness.run(
-      ['node-pool', 'resize', '103', '412', '--nodes', '1'],
+      ['node-pool', 'scale', '103', '412', '--nodes', '1'],
       { json: false }
     )) as string;
 
-    expect(output).toContain('Resize cancelled');
+    expect(output).toContain('Scaling cancelled');
     expect(harness.kubernetes.updateAutoscaling).not.toHaveBeenCalled();
   });
 
@@ -1320,7 +1320,7 @@ describe('tir kubernetes remaining branches', () => {
 
     await harness.run([
       'node-pool',
-      'resize',
+      'scale',
       '103',
       '412',
       '--min-nodes',
@@ -1392,7 +1392,7 @@ describe('tir kubernetes remaining branches', () => {
     expect(error.doneIds).toContain(103);
   });
 
-  it('times out a fixed resize wait', async () => {
+  it('times out a fixed size change wait', async () => {
     const getCluster = vi
       .fn()
       .mockResolvedValueOnce(clusterWith())
@@ -1402,7 +1402,7 @@ describe('tir kubernetes remaining branches', () => {
     const error = (await failureOf(
       harness.run([
         'node-pool',
-        'resize',
+        'scale',
         '103',
         '412',
         '--nodes',

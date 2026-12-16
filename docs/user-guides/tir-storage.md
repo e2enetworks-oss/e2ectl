@@ -117,14 +117,14 @@ follow the same rule, up to 50 characters. Every `tir pfs` command outside Delhi
 ### Grow Storage
 
 ```bash
-e2ectl tir dataset update <dataset-id> --size 200
-e2ectl tir sfs update <sfs-id> --size 1000
-e2ectl tir pfs update <pfs-id> --size 3000 --wait
+e2ectl tir dataset resize <dataset-id> --size 200
+e2ectl tir sfs resize <sfs-id> --size 1000
+e2ectl tir pfs resize <pfs-id> --size 3000 --wait
 ```
 
 Storage only grows, and stays online. Asking for the current size changes nothing and says so.
 Only disk datasets can grow. A block disk on a VM shows its new size only after you detach it and
-attach it again; unmount it inside the VM first. `pfs update --wait` also checks that the new size
+attach it again; unmount it inside the VM first. `pfs resize --wait` also checks that the new size
 applied, because the PFS service reports ok even when a resize failed.
 
 ### Delete Safely
@@ -144,7 +144,7 @@ reused in the same project.
 
 ## Waiting
 
-`dataset create`, `pfs create` and `pfs update` take `--wait` and `--wait-timeout` (`30s`, `10m`,
+`dataset create`, `pfs create` and `pfs resize` take `--wait` and `--wait-timeout` (`30s`, `10m`,
 `1h30m`). Defaults: 10 minutes for datasets, 30 minutes for PFS. Progress goes to stderr, so
 stdout stays one JSON document under `--json`. If time runs out the command exits 1 with
 `TIR_WAIT_TIMEOUT`; the storage still exists and is billed.
@@ -153,7 +153,7 @@ Once a create or resize has gone through, a failure after it (the wait running o
 ending in `error`, or reads of it failing) never exits 5 and prints nothing on stdout. The command
 exits 1, and the error carries the id: `done_ids: [<id>]` under `--json`, `Done: <id>` under
 Details otherwise. Check that id with `get` before running `create` again. The same holds for the
-read that follows `dataset update` and `pfs update`.
+read that follows `dataset resize` and `pfs resize`.
 
 ## JSON
 

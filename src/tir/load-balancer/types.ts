@@ -529,7 +529,7 @@ export interface TirLoadBalancerDomainGetOptions extends TirContextOptions {
   waitTimeout: string;
 }
 
-export interface TirLoadBalancerDomainAttachOptions extends TirContextOptions {
+export interface TirLoadBalancerDomainAddOptions extends TirContextOptions {
   certMode?: string;
   certificateId?: string;
   domain: string;
@@ -710,8 +710,8 @@ export interface TirLoadBalancerDomainGetCommandResult {
   waited: boolean;
 }
 
-export interface TirLoadBalancerDomainAttachCommandResult {
-  action: 'domain-attach';
+export interface TirLoadBalancerDomainAddCommandResult {
+  action: 'domain-add';
   cancelled: boolean;
   changed: boolean;
   item: TirLoadBalancerDomainItem | null;
@@ -720,8 +720,8 @@ export interface TirLoadBalancerDomainAttachCommandResult {
   warnings?: string[];
 }
 
-export interface TirLoadBalancerDomainDeleteCommandResult {
-  action: 'domain-delete';
+export interface TirLoadBalancerDomainRemoveCommandResult {
+  action: 'domain-remove';
   cancelled: boolean;
   load_balancer_id: number;
   waited: false;
@@ -804,8 +804,8 @@ export type TirLoadBalancerCommandResult =
   | TirLoadBalancerCertificateListCommandResult
   | TirLoadBalancerCreateCommandResult
   | TirLoadBalancerDeleteCommandResult
-  | TirLoadBalancerDomainAttachCommandResult
-  | TirLoadBalancerDomainDeleteCommandResult
+  | TirLoadBalancerDomainAddCommandResult
+  | TirLoadBalancerDomainRemoveCommandResult
   | TirLoadBalancerDomainGetCommandResult
   | TirLoadBalancerGetCommandResult
   | TirLoadBalancerGroupCreateCommandResult

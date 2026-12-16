@@ -28,7 +28,7 @@ import type {
   TirAutoscaleGroupMetricsItem,
   TirAutoscaleGroupMode,
   TirAutoscaleGroupNode,
-  TirAutoscaleGroupNodeMetricsItem,
+  TirAutoscaleGroupVmMetricsItem,
   TirAutoscaleGroupPoint,
   TirAutoscaleGroupPricing,
   TirAutoscaleGroupSchedule,
@@ -352,7 +352,7 @@ export function toPoints(
 export function toNodeMetrics(
   raw: TirAutoscaleGroupApiMonitoring,
   interval: string
-): TirAutoscaleGroupNodeMetricsItem {
+): TirAutoscaleGroupVmMetricsItem {
   return {
     cpu_load: toPoints(raw.cpu_load),
     cpu_utilization: toPoints(raw.cpu_utilization),

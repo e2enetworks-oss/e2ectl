@@ -244,7 +244,7 @@ export function normalizeRetention(value: string): number {
 }
 
 export function normalizeReplicaName(value: string): string {
-  const name = normalizeRequiredString(value, 'Replica name', '--replica');
+  const name = normalizeRequiredString(value, 'Node name', '--node-name');
   if (!/-r\d+$/u.test(name)) {
     throw usageError(
       `"${name}" is not a read replica name.`,

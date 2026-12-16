@@ -204,9 +204,9 @@ describe('tir autoscale-group create', () => {
     const body = await created([
       '--scaling',
       'scheduled',
-      '--min-replicas',
+      '--min-vms',
       '1',
-      '--max-replicas',
+      '--max-vms',
       '6',
       '--schedule',
       '0 9 * * 1-5|3',
@@ -245,7 +245,7 @@ describe('tir autoscale-group create', () => {
   it('sends the VPC and its subnet after checking it has room', async () => {
     const harness = await createHarness();
 
-    await harness.run([...BASE, '--vpc-id', '12', '--max-replicas', '10']);
+    await harness.run([...BASE, '--vpc-id', '12', '--max-vms', '10']);
 
     expect(harness.vpc.getVpc).toHaveBeenCalledWith(12);
     expect(bodyOf(harness.client.createGroup)).toMatchObject({
@@ -309,8 +309,8 @@ describe('tir autoscale-group create', () => {
     [[...BASE.slice(0, 4), 'bad name!', ...BASE.slice(5)], 'letters'],
     [[...BASE, '--disk', '501'], '--disk'],
     [[...BASE, '--disk', '0'], 'Disk'],
-    [[...BASE, '--min-replicas', '3', '--max-replicas', '3'], 'greater than'],
-    [[...BASE, '--max-replicas', '61'], '1 to 60'],
+    [[...BASE, '--min-vms', '3', '--max-vms', '3'], 'greater than'],
+    [[...BASE, '--max-vms', '61'], '1 to 60'],
     [[...BASE, '--threshold', '9'], 'Threshold'],
     [[...BASE, '--threshold', '100'], 'Threshold'],
     [[...BASE, '--metric', 'network', '--threshold', '0'], 'MB/s'],

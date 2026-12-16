@@ -771,7 +771,7 @@ describe('tir database connect and replicas', () => {
       'replica',
       'remove',
       '9101',
-      '--replica',
+      '--node-name',
       'pg-9101-r1'
     ]);
     expect(stdout).toContain('Removed read replica pg-9101-r1');
@@ -786,7 +786,7 @@ describe('tir database connect and replicas', () => {
       client,
       confirm: false,
       interactive: true
-    }).run(['replica', 'remove', '9101', '--replica', 'pg-9101-r1']);
+    }).run(['replica', 'remove', '9101', '--node-name', 'pg-9101-r1']);
     expect(human.stdout).toBe('Removal cancelled.\n');
     expect(client.removeReplica).not.toHaveBeenCalled();
 
@@ -804,7 +804,7 @@ describe('tir database connect and replicas', () => {
         'replica',
         'remove',
         '9101',
-        '--replica',
+        '--node-name',
         'nonsense',
         '--force'
       ])
@@ -1514,7 +1514,7 @@ describe('tir database write and read failures', () => {
             throw failure();
           })
         },
-        ['replica', 'remove', '9101', '--replica', 'pg-9101-r1', '--force']
+        ['replica', 'remove', '9101', '--node-name', 'pg-9101-r1', '--force']
       ],
       [
         'allowlist update',
@@ -2151,7 +2151,7 @@ describe('tir database state guards', () => {
       ['resize', '9101', '--disk', '250'],
       ['connect', '9101'],
       ['replica', 'add', '9101', '--force'],
-      ['replica', 'remove', '9101', '--replica', 'pg-9101-r1', '--force'],
+      ['replica', 'remove', '9101', '--node-name', 'pg-9101-r1', '--force'],
       ['allowlist', 'update', '9101', '--cidr', '198.51.100.7', '--force'],
       ['parameter-group', 'attach', '9101', '--parameter-group-id', '88'],
       ['parameter-group', 'detach', '9101'],
@@ -2284,7 +2284,7 @@ describe('tir database --wait', () => {
         'addReplica'
       ],
       [
-        ['replica', 'remove', '9101', '--replica', 'pg-9101-r1', '--force'],
+        ['replica', 'remove', '9101', '--node-name', 'pg-9101-r1', '--force'],
         [database({ replicas: 2 }), database({ replicas: 1 })],
         'removeReplica'
       ]
@@ -2724,7 +2724,7 @@ describe('tir database edge inputs', () => {
         'replica',
         'remove',
         '9101',
-        '--replica',
+        '--node-name',
         'pg-9101-r1',
         '--force'
       ])

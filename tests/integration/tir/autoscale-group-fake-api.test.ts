@@ -243,9 +243,9 @@ describe('tir autoscale-group against a fake TIR API', () => {
         '1565',
         '--disk',
         '50',
-        '--min-replicas',
+        '--min-vms',
         '2',
-        '--max-replicas',
+        '--max-vms',
         '5',
         '--metric',
         'cpu',
@@ -297,12 +297,12 @@ describe('tir autoscale-group against a fake TIR API', () => {
         '--json',
         'tir',
         'autoscale-group',
-        'node',
+        'vm',
         'list',
         '501'
       ]);
       expect(json(nodes.stdout)).toMatchObject({
-        action: 'node-list',
+        action: 'vm-list',
         items: [{ name: 'web-pool-7f3a9c-0' }]
       });
       const metrics = await fixture.run([
@@ -423,9 +423,9 @@ describe('tir autoscale-group against a fake TIR API', () => {
         'batch-pool',
         '--plan-id',
         '1565',
-        '--min-replicas',
+        '--min-vms',
         '1',
-        '--max-replicas',
+        '--max-vms',
         '6',
         '--scaling',
         'scheduled',
@@ -467,7 +467,7 @@ describe('tir autoscale-group against a fake TIR API', () => {
         '501',
         '--cron',
         '0 12 * * *',
-        '--count',
+        '--vms',
         '2'
       ]);
       expect(added.exitCode).toBe(0);
@@ -483,7 +483,7 @@ describe('tir autoscale-group against a fake TIR API', () => {
         'update',
         '501',
         '91',
-        '--count',
+        '--vms',
         '4'
       ]);
       expect(json(updated.stdout)).toMatchObject({
@@ -528,7 +528,7 @@ describe('tir autoscale-group against a fake TIR API', () => {
     }
   });
 
-  it('lists with filters, resizes and raises the minimum', async () => {
+  it('lists with filters, scales and raises the minimum', async () => {
     const fixture = await start({
       [`GET ${GROUPS}`]: () =>
         ok([group(), group({ id: 502, status: 'Failed' })]),
@@ -568,14 +568,14 @@ describe('tir autoscale-group against a fake TIR API', () => {
         '--json',
         'tir',
         'autoscale-group',
-        'resize',
+        'scale',
         '501',
-        '--nodes',
+        '--vms',
         '4',
         '--force'
       ]);
       expect(json(resized.stdout)).toMatchObject({
-        action: 'resize',
+        action: 'scale',
         changed: true,
         resize: { durable: false }
       });
@@ -586,7 +586,7 @@ describe('tir autoscale-group against a fake TIR API', () => {
         'autoscale-group',
         'update',
         '501',
-        '--min-replicas',
+        '--min-vms',
         '4',
         '--force'
       ]);
@@ -832,7 +832,7 @@ describe('tir autoscale-group against a fake TIR API', () => {
         '--json',
         'tir',
         'autoscale-group',
-        'node',
+        'vm',
         'list',
         '501'
       ]);

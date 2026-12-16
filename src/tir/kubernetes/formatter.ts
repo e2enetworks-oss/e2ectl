@@ -83,8 +83,8 @@ function renderWorkloadResult(result: WorkloadResult): string {
       return renderPool(result.item, result.nodes, result.size);
     case 'node-pool-create':
       return renderPoolCreate(result);
-    case 'node-pool-resize':
-      return renderPoolResize(result);
+    case 'node-pool-scale':
+      return renderPoolScale(result);
     case 'node-pool-update':
       return renderPoolUpdate(result);
     case 'node-pool-delete':
@@ -445,11 +445,11 @@ function renderPoolCreate(
   return `Added node pool ${pool.id} (${pool.name}) to cluster ${result.cluster_id}.\nNext: ${formatTirCommand(`kubernetes node-pool get ${result.cluster_id} ${pool.id}`)}\n`;
 }
 
-function renderPoolResize(
-  result: Extract<TirKubernetesCommandResult, { action: 'node-pool-resize' }>
+function renderPoolScale(
+  result: Extract<TirKubernetesCommandResult, { action: 'node-pool-scale' }>
 ): string {
   if (result.cancelled) {
-    return 'Resize cancelled; the pool was not changed.\n';
+    return 'Scaling cancelled; the pool was not changed.\n';
   }
   if (!result.changed) {
     return `Node pool ${result.node_pool_id} already has that size; nothing changed.\n`;

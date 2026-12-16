@@ -42,7 +42,7 @@ export function noChangeNote(
   switch (result.action) {
     case 'terminate':
       return `Training cluster ${id} is already ${statusLabel(result.item?.status ?? null)}; nothing changed.`;
-    case 'resize':
+    case 'scale':
       return `Training cluster ${id} already has ${result.nodes.before} nodes; nothing changed.`;
     case 'update':
       return `Training cluster ${id} already runs image version ${result.item?.image?.version_id ?? ''}; nothing changed.`;
@@ -113,7 +113,7 @@ function renderChange(result: TirTrainingClusterCommandResult): string {
 
   switch (result.action) {
     case 'terminate':
-    case 'resize':
+    case 'scale':
     case 'update':
     case 'restart':
       return renderStateChange(result);
@@ -149,8 +149,8 @@ function renderSlurmResult(result: TirTrainingClusterCommandResult): string {
       return result.changed
         ? `${result.action === 'partition-add' ? 'Added' : 'Updated'} partition ${result.item.name} on training cluster ${id}; Slurm is reloading slurm.conf.\n`
         : `Partition ${result.item.name} of training cluster ${id} already has those settings; nothing changed.\n`;
-    case 'partition-delete':
-      return `Deleted partition ${result.name} from training cluster ${id}; Slurm is reloading slurm.conf.\n`;
+    case 'partition-remove':
+      return `Removed partition ${result.name} from training cluster ${id}; Slurm is reloading slurm.conf.\n`;
     case 'log-list':
       return renderLogs(result);
     default:
@@ -202,7 +202,7 @@ function renderStorageResult(result: TirTrainingClusterCommandResult): string {
 function renderStateChange(
   result: Extract<
     TirTrainingClusterCommandResult,
-    { action: 'resize' | 'restart' | 'terminate' | 'update' }
+    { action: 'scale' | 'restart' | 'terminate' | 'update' }
   >
 ): string {
   const id = result.training_cluster_id;
@@ -215,10 +215,10 @@ function renderStateChange(
       return result.waited
         ? `Training cluster ${id} is terminated. Delete the record with ${tcCommand(`delete ${id}`)}.\n`
         : `Terminating training cluster ${id}. Billing has stopped.\n`;
-    case 'resize':
+    case 'scale':
       return result.waited
         ? `Training cluster ${id} now has ${result.nodes.after} nodes.\n`
-        : `Resizing training cluster ${id} from ${result.nodes.before} to ${result.nodes.after} nodes. Watch it with ${tcCommand(`get ${id}`)}.\n`;
+        : `Scaling training cluster ${id} from ${result.nodes.before} to ${result.nodes.after} nodes. Watch it with ${tcCommand(`get ${id}`)}.\n`;
     case 'restart':
       return `Restarting the ${result.scope === 'login' ? 'login service' : result.scope} of training cluster ${id}.\n`;
     case 'update':
@@ -396,16 +396,16 @@ function renderPartitions(items: TirTrainingClusterPartitionItem[]): string {
 }
 
 function renderLogs(result: TirTrainingClusterLogListResult): string {
-  if (result.pod === null) {
-    return `Training cluster ${result.training_cluster_id} reports no pods yet.\n`;
+  if (result.replica === null) {
+    return `Training cluster ${result.training_cluster_id} reports no replicas yet.\n`;
   }
   const others =
-    result.pods.length > 1
-      ? `Pods: ${result.pods.join(', ')}. Pick one with --pod.\n`
+    result.replicas.length > 1
+      ? `Replicas: ${result.replicas.join(', ')}. Pick one with --replica-name.\n`
       : '';
   const lines =
     result.lines.length === 0 ? '(no log lines)' : result.lines.join('\n');
-  return `${others}==> ${result.pod} <==\n${lines}\n`;
+  return `${others}==> ${result.replica} <==\n${lines}\n`;
 }
 
 function renderSecurityGroups(items: { id: number; name: string }[]): string {

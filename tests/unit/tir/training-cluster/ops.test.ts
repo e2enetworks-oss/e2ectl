@@ -533,7 +533,7 @@ describe('tir training-cluster partition', () => {
           '501',
           '--name',
           'long',
-          '--node',
+          '--node-name',
           'slinky-[0-1]',
           '--state',
           'drain',
@@ -585,7 +585,7 @@ describe('tir training-cluster partition', () => {
         '501',
         '--name',
         'gpu',
-        '--node',
+        '--node-name',
         'ALL',
         '--extra-config',
         'DefCpuPerGPU=1\nAllowGroups=admin'
@@ -622,12 +622,15 @@ describe('tir training-cluster partition', () => {
   });
 
   it.each([
-    [['--name', 'all', '--node', 'ALL'], 'reserved by the platform'],
-    [['--name', 'Debug', '--node', 'ALL'], 'already exists'],
-    [['--name', '-x', '--node', 'ALL'], 'is not allowed'],
-    [['--name', 'x', '--node', 'slinky-9'], 'not a Slurm node'],
-    [['--name', 'x', '--node', ','], 'at least one node'],
-    [['--name', 'x', '--node', 'ALL', '--state', 'OFF'], 'is not one of UP']
+    [['--name', 'all', '--node-name', 'ALL'], 'reserved by the platform'],
+    [['--name', 'Debug', '--node-name', 'ALL'], 'already exists'],
+    [['--name', '-x', '--node-name', 'ALL'], 'is not allowed'],
+    [['--name', 'x', '--node-name', 'slinky-9'], 'not a Slurm node'],
+    [['--name', 'x', '--node-name', ','], 'at least one node'],
+    [
+      ['--name', 'x', '--node-name', 'ALL', '--state', 'OFF'],
+      'is not one of UP'
+    ]
   ])('add refuses %j', async (flags, message) => {
     const mocks = mocksFor();
     await expect(
@@ -642,7 +645,7 @@ describe('tir training-cluster partition', () => {
   it('deletes a partition once its name is typed, and a wrong name cancels', async () => {
     const wrong = mocksFor();
     const cancelled = await runCli(
-      [...TC, 'partition', 'delete', '501', '--name', 'debug'],
+      [...TC, 'partition', 'remove', '501', '--name', 'debug'],
       wrong,
       { confirm: true, runtime: { prompt: () => Promise.resolve('gpu') } }
     );
@@ -651,7 +654,7 @@ describe('tir training-cluster partition', () => {
 
     const typed = mocksFor();
     await runCli(
-      [...TC, 'partition', 'delete', '501', '--name', 'debug'],
+      [...TC, 'partition', 'remove', '501', '--name', 'debug'],
       typed,
       { confirm: false, runtime: { prompt: () => Promise.resolve('debug') } }
     );
@@ -675,7 +678,7 @@ describe('tir training-cluster partition', () => {
           '501',
           '--name',
           'x',
-          '--node',
+          '--node-name',
           'ALL'
         ],
         mocks
@@ -695,7 +698,7 @@ describe('tir training-cluster partition', () => {
     });
     await expect(
       runCli(
-        [...TC, 'partition', 'add', '501', '--name', 'x', '--node', 'ALL'],
+        [...TC, 'partition', 'add', '501', '--name', 'x', '--node-name', 'ALL'],
         mocks
       )
     ).rejects.toMatchObject({ message: expect.stringContaining('at most 20') });
@@ -713,7 +716,7 @@ describe('tir training-cluster partition', () => {
           '501',
           '--name',
           'DEBUG',
-          '--node',
+          '--node-name',
           'ALL',
           '--default-time',
           '00:30:00',
@@ -808,7 +811,7 @@ describe('tir training-cluster partition', () => {
   it('delete asks, then drops the partition and its default', async () => {
     const mocks = mocksFor();
     const cancelled = await runCli(
-      [...TC, 'partition', 'delete', '501', '--name', 'debug'],
+      [...TC, 'partition', 'remove', '501', '--name', 'debug'],
       mocks,
       { confirm: false }
     );
@@ -816,7 +819,7 @@ describe('tir training-cluster partition', () => {
     expect(mocks.runAction).not.toHaveBeenCalled();
 
     const output = await runCli(
-      [...TC, 'partition', 'delete', '501', '--name', 'debug', '--force'],
+      [...TC, 'partition', 'remove', '501', '--name', 'debug', '--force'],
       mocks
     );
     expect(sentConfig(mocks)).toMatchObject({
@@ -824,7 +827,7 @@ describe('tir training-cluster partition', () => {
       partitions: []
     });
     expect(output.stdout).toBe(
-      'Deleted partition debug from training cluster 501; Slurm is reloading slurm.conf.\n'
+      'Removed partition debug from training cluster 501; Slurm is reloading slurm.conf.\n'
     );
   });
 
@@ -842,7 +845,7 @@ describe('tir training-cluster partition', () => {
           '501',
           '--name',
           'long',
-          '--node',
+          '--node-name',
           'ALL'
         ],
         mocks
@@ -857,7 +860,7 @@ describe('tir training-cluster partition', () => {
     expect(updated.stderr).toContain(warning);
 
     await expect(
-      runCli([...TC, 'partition', 'delete', '501', '--name', 'debug'], mocks)
+      runCli([...TC, 'partition', 'remove', '501', '--name', 'debug'], mocks)
     ).rejects.toMatchObject({
       details: [expect.stringContaining('The controller restarts.')]
     });
@@ -865,7 +868,7 @@ describe('tir training-cluster partition', () => {
 });
 
 describe('tir training-cluster log list', () => {
-  it('shows the first pod unless --pod names one, never the pod name', async () => {
+  it('shows the first replica unless --replica-name names one, never the pod name', async () => {
     const mocks = mocksFor();
     const output = json(
       await runCli(['--json', ...TC, 'log', 'list', '501'], mocks)
@@ -873,39 +876,39 @@ describe('tir training-cluster log list', () => {
     expect(output).toEqual({
       action: 'log-list',
       lines: ['slurmd started', 'node registered'],
-      pod: 'slurm-login',
-      pods: ['slurm-login', 'worker-0'],
+      replica: 'slurm-login',
+      replicas: ['slurm-login', 'worker-0'],
       training_cluster_id: 501
     });
     expect(mocks.getPodLogs).toHaveBeenCalledWith(501, 'tc-501-login-0');
 
     const human = await runCli(
-      [...TC, 'log', 'list', '501', '--pod', 'worker-0'],
+      [...TC, 'log', 'list', '501', '--replica-name', 'worker-0'],
       mocks
     );
     expect(mocks.getPodLogs).toHaveBeenLastCalledWith(501, 'tc-501-worker-0');
     expect(human.stdout).toBe(
-      'Pods: slurm-login, worker-0. Pick one with --pod.\n==> worker-0 <==\nslurmd started\nnode registered\n'
+      'Replicas: slurm-login, worker-0. Pick one with --replica-name.\n==> worker-0 <==\nslurmd started\nnode registered\n'
     );
   });
 
-  it('names the pods when --pod is wrong, and says when there are none', async () => {
+  it('names the replicas when --replica-name is wrong, and says when there are none', async () => {
     const mocks = mocksFor();
     await expect(
-      runCli([...TC, 'log', 'list', '501', '--pod', 'worker-9'], mocks)
+      runCli([...TC, 'log', 'list', '501', '--replica-name', 'worker-9'], mocks)
     ).rejects.toMatchObject({
       code: 'USAGE',
-      suggestion: 'Pass --pod slurm-login, worker-0.'
+      suggestion: 'Pass --replica-name slurm-login, worker-0.'
     });
 
     mocks.listPods.mockResolvedValue([]);
     expect((await runCli([...TC, 'log', 'list', '501'], mocks)).stdout).toBe(
-      'Training cluster 501 reports no pods yet.\n'
+      'Training cluster 501 reports no replicas yet.\n'
     );
     await expect(
-      runCli([...TC, 'log', 'list', '501', '--pod', 'worker-0'], mocks)
+      runCli([...TC, 'log', 'list', '501', '--replica-name', 'worker-0'], mocks)
     ).rejects.toMatchObject({
-      suggestion: 'It reports no pods yet; try again shortly.'
+      suggestion: 'It reports no replicas yet; try again shortly.'
     });
   });
 

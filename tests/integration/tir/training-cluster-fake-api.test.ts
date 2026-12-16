@@ -427,7 +427,7 @@ describe('tir training-cluster against a fake TIR API', () => {
             '--json',
             'tir',
             'training-cluster',
-            'resize',
+            'scale',
             '501',
             '--nodes',
             '4',
@@ -464,7 +464,7 @@ describe('tir training-cluster against a fake TIR API', () => {
           [
             'tir',
             'training-cluster',
-            'resize',
+            'scale',
             '501',
             '--nodes',
             '1',
@@ -504,7 +504,7 @@ describe('tir training-cluster against a fake TIR API', () => {
             '--json',
             'tir',
             'training-cluster',
-            'resize',
+            'scale',
             '501',
             '--nodes',
             '3',
@@ -975,7 +975,7 @@ describe('tir training-cluster against a fake TIR API', () => {
           '501',
           '--name',
           'debug',
-          '--node',
+          '--node-name',
           'slinky-1'
         ];
         const added = await runBuiltCli(args, { env: fixture.env });
@@ -1011,7 +1011,7 @@ describe('tir training-cluster against a fake TIR API', () => {
         ]);
 
         const refusedRun = await runBuiltCli(
-          [...args.slice(0, -4), '--name', 'long', '--node', 'ALL'],
+          [...args.slice(0, -4), '--name', 'long', '--node-name', 'ALL'],
           { env: fixture.env }
         );
         expect(refusedRun.exitCode).toBe(1);

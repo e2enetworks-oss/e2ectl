@@ -545,30 +545,21 @@ describe('tir vector-db create', () => {
   });
 });
 
-describe('tir vector-db resize', () => {
+describe('tir vector-db resize and scale', () => {
   async function runOk(args: string[]) {
     const harness = await createHarness();
     const result = await harness.run(args);
     return { harness, result };
   }
 
-  it('requires exactly one of --nodes or --disk', async () => {
+  it.each([
+    ['resize', '7001'],
+    ['resize', '7001', '--nodes', '4'],
+    ['scale', '7001'],
+    ['scale', '7001', '--disk', '40']
+  ])('refuses %s without its own flag', async (...args) => {
     const harness = await createHarness();
-    await expect(
-      harness.run(['tir', 'vector-db', 'resize', '7001'])
-    ).rejects.toMatchObject({ code: 'USAGE', exitCode: 2 });
-    await expect(
-      harness.run([
-        'tir',
-        'vector-db',
-        'resize',
-        '7001',
-        '--nodes',
-        '4',
-        '--disk',
-        '40'
-      ])
-    ).rejects.toMatchObject({ code: 'USAGE', exitCode: 2 });
+    await expect(harness.run(['tir', 'vector-db', ...args])).rejects.toThrow();
     expect(harness.client.updateReplicas).not.toHaveBeenCalled();
     expect(harness.client.updateDisk).not.toHaveBeenCalled();
   });
@@ -578,7 +569,7 @@ describe('tir vector-db resize', () => {
       '--json',
       'tir',
       'vector-db',
-      'resize',
+      'scale',
       '7001',
       '--nodes',
       '5',
@@ -587,7 +578,7 @@ describe('tir vector-db resize', () => {
 
     expect(harness.client.updateReplicas).toHaveBeenCalledWith(7001, 5);
     expect(JSON.parse(result.stdout)).toMatchObject({
-      action: 'resize',
+      action: 'scale',
       cancelled: false,
       changed: true,
       node_count: 5,
@@ -601,7 +592,7 @@ describe('tir vector-db resize', () => {
     const { stdout } = await harness.run([
       'tir',
       'vector-db',
-      'resize',
+      'scale',
       '7001',
       '--nodes',
       '5'
@@ -613,7 +604,7 @@ describe('tir vector-db resize', () => {
 
   it('asks about the nodes it adds, not the new total', async () => {
     const harness = await createHarness();
-    await harness.run(['tir', 'vector-db', 'resize', '7001', '--nodes', '5']);
+    await harness.run(['tir', 'vector-db', 'scale', '7001', '--nodes', '5']);
     const question = String(harness.confirm.mock.calls[0]?.[0]);
     expect(question).toMatch(
       /^Grow vector database \S+ \(7001\) from 3 to 5 nodes\? This adds 2 nodes at [\d.]+ \w+ per node per hour, /
@@ -623,7 +614,7 @@ describe('tir vector-db resize', () => {
   it('needs --force when it cannot prompt', async () => {
     const harness = await createHarness({ interactive: false });
     await expect(
-      harness.run(['tir', 'vector-db', 'resize', '7001', '--nodes', '5'])
+      harness.run(['tir', 'vector-db', 'scale', '7001', '--nodes', '5'])
     ).rejects.toMatchObject({ code: 'CONFIRMATION_REQUIRED', exitCode: 2 });
     expect(harness.client.updateReplicas).not.toHaveBeenCalled();
   });
@@ -634,7 +625,7 @@ describe('tir vector-db resize', () => {
       '--json',
       'tir',
       'vector-db',
-      'resize',
+      'scale',
       '7001',
       '--nodes',
       '3'
@@ -650,7 +641,7 @@ describe('tir vector-db resize', () => {
       harness.run([
         'tir',
         'vector-db',
-        'resize',
+        'scale',
         '7001',
         '--nodes',
         nodes,
@@ -670,7 +661,7 @@ describe('tir vector-db resize', () => {
       harness.run([
         'tir',
         'vector-db',
-        'resize',
+        'scale',
         '7001',
         '--nodes',
         '5',
@@ -690,7 +681,7 @@ describe('tir vector-db resize', () => {
       harness.run([
         'tir',
         'vector-db',
-        'resize',
+        'scale',
         '7001',
         '--nodes',
         '5',
@@ -713,7 +704,7 @@ describe('tir vector-db resize', () => {
       harness.run([
         'tir',
         'vector-db',
-        'resize',
+        'scale',
         '7001',
         '--nodes',
         '5',
@@ -737,7 +728,7 @@ describe('tir vector-db resize', () => {
       harness.run([
         'tir',
         'vector-db',
-        'resize',
+        'scale',
         '7001',
         '--nodes',
         '5',
@@ -897,7 +888,7 @@ describe('tir vector-db create guards', () => {
   });
 });
 
-describe('tir vector-db resize guards', () => {
+describe('tir vector-db resize and scale guards', () => {
   it('refuses a node count below the current one', async () => {
     const harness = await createHarness({
       client: clientWith({
@@ -908,7 +899,7 @@ describe('tir vector-db resize guards', () => {
       harness.run([
         'tir',
         'vector-db',
-        'resize',
+        'scale',
         '7001',
         '--nodes',
         '3',

@@ -9,7 +9,7 @@ import {
   KUBERNETES_DELETE_WAIT_TIMEOUT,
   KUBERNETES_NODE_POOL_DELETE_WAIT_TIMEOUT,
   KUBERNETES_NODE_POOL_WAIT_TIMEOUT,
-  KUBERNETES_RESIZE_WAIT_TIMEOUT,
+  KUBERNETES_SCALE_WAIT_TIMEOUT,
   TirKubernetesService
 } from './service.js';
 import type {
@@ -23,7 +23,7 @@ import type {
   TirKubernetesNodePoolCreateOptions,
   TirKubernetesNodePoolDeleteOptions,
   TirKubernetesReservedIpOptions,
-  TirKubernetesResizeOptions,
+  TirKubernetesScaleOptions,
   TirKubernetesUpdateOptions
 } from './types.js';
 
@@ -457,7 +457,7 @@ function buildNodePoolCommands(
   addTirContextOptions(
     addWaitOptions(
       pool
-        .command('resize <clusterId> <nodePoolId>')
+        .command('scale <clusterId> <nodePoolId>')
         .description(
           'Set a fixed size with --nodes, or autoscale with --min-nodes/--max-nodes and a target. Worker pools only. Adding or removing nodes asks first.'
         )
@@ -479,18 +479,18 @@ function buildNodePoolCommands(
           'Scale-down window, 0 to 3600.'
         )
         .option('--force', 'Skip the confirmation prompt.'),
-      KUBERNETES_RESIZE_WAIT_TIMEOUT,
-      'Wait until a fixed resize settles.'
+      KUBERNETES_SCALE_WAIT_TIMEOUT,
+      'Wait until a fixed size settles.'
     )
   ).action(
     async (
       clusterId: string,
       nodePoolId: string,
-      options: TirKubernetesResizeOptions,
+      options: TirKubernetesScaleOptions,
       commandInstance: Command
     ) => {
       write(
-        await service.nodePoolResize(clusterId, nodePoolId, options),
+        await service.nodePoolScale(clusterId, nodePoolId, options),
         commandInstance
       );
     }

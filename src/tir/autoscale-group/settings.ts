@@ -185,7 +185,7 @@ export function parseCount(value: string, flag: string, max: number): number {
   if (max < 2) {
     throw usageError(
       `A schedule count must be below the group maximum of ${max}.`,
-      'Raise --max-replicas first.'
+      'Raise --max-vms first.'
     );
   }
   return parseInteger(value, 'Schedule count', flag, 1, max - 1);
@@ -501,29 +501,17 @@ function parseBand(
   defaults: { max: number; min: number }
 ): { max: number; min: number } {
   const min =
-    flags.minReplicas === undefined
+    flags.minVms === undefined
       ? defaults.min
-      : parseInteger(
-          flags.minReplicas,
-          'Minimum',
-          '--min-replicas',
-          1,
-          MAX_REPLICAS
-        );
+      : parseInteger(flags.minVms, 'Minimum', '--min-vms', 1, MAX_REPLICAS);
   const max =
-    flags.maxReplicas === undefined
+    flags.maxVms === undefined
       ? defaults.max
-      : parseInteger(
-          flags.maxReplicas,
-          'Maximum',
-          '--max-replicas',
-          1,
-          MAX_REPLICAS
-        );
+      : parseInteger(flags.maxVms, 'Maximum', '--max-vms', 1, MAX_REPLICAS);
   if (max <= min) {
     throw usageError(
       `The maximum (${max}) must be greater than the minimum (${min}).`,
-      'Raise --max-replicas or lower --min-replicas.'
+      'Raise --max-vms or lower --min-vms.'
     );
   }
   return { max, min };
@@ -795,7 +783,7 @@ function scheduleChanges(
   if (tooBig !== undefined) {
     throw usageError(
       `Schedule ${tooBig.id} sets ${tooBig.target_min_replicas} VMs, so the maximum must be above ${tooBig.target_min_replicas}.`,
-      `Lower the schedule first with ${formatTirCommand(`autoscale-group schedule update ${raw.id} ${tooBig.id} --count <n>`)}.`
+      `Lower the schedule first with ${formatTirCommand(`autoscale-group schedule update ${raw.id} ${tooBig.id} --vms <n>`)}.`
     );
   }
   // Every rule's ceiling is the group maximum, so a new maximum is written
@@ -851,10 +839,10 @@ export function hasUpdateFlags(flags: TirAutoscaleGroupPolicyFlags): boolean {
     'healthCheckProtocol',
     'healthCheckTimeout',
     'healthyThreshold',
-    'maxReplicas',
+    'maxVms',
     'memoryThreshold',
     'metric',
-    'minReplicas',
+    'minVms',
     'name',
     'scaleInStabilization',
     'scaleOutStabilization',

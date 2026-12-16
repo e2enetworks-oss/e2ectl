@@ -37,7 +37,7 @@ describe('renderTirSfsResult', () => {
     );
     expect(
       render({
-        action: 'update',
+        action: 'resize',
         changed: true,
         item: SFS,
         sfs_id: 51,
@@ -46,7 +46,7 @@ describe('renderTirSfsResult', () => {
     ).toContain('Resized SFS 51');
     expect(
       render({
-        action: 'update',
+        action: 'resize',
         changed: false,
         item: SFS,
         sfs_id: 51,

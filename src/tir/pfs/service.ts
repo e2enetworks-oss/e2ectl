@@ -32,8 +32,8 @@ import type {
   TirPfsGetCommandResult,
   TirPfsItem,
   TirPfsListCommandResult,
-  TirPfsUpdateCommandResult,
-  TirPfsUpdateOptions,
+  TirPfsResizeCommandResult,
+  TirPfsResizeOptions,
   TirPfsWaitOptions
 } from './types.js';
 
@@ -108,10 +108,10 @@ export class TirPfsService {
     return { action: 'create', items: [ready], waited: true };
   }
 
-  async update(
+  async resize(
     pfsId: string,
-    options: TirPfsUpdateOptions
-  ): Promise<TirPfsUpdateCommandResult> {
+    options: TirPfsResizeOptions
+  ): Promise<TirPfsResizeCommandResult> {
     const id = assertPfsId(pfsId);
     const size = assertPfsSize(options.size);
     const timeoutMs = readWaitTimeout(options);
@@ -120,7 +120,7 @@ export class TirPfsService {
 
     if (current.size_gb === size) {
       return {
-        action: 'update',
+        action: 'resize',
         changed: false,
         item: current,
         pfs_id: id,
@@ -195,10 +195,10 @@ export class TirPfsService {
     id: number,
     size: number,
     timeoutMs: number | undefined
-  ): Promise<TirPfsUpdateCommandResult> {
+  ): Promise<TirPfsResizeCommandResult> {
     if (timeoutMs === undefined) {
       return {
-        action: 'update',
+        action: 'resize',
         changed: true,
         item: toPfsItem(await readPfs(client, id)),
         pfs_id: id,
@@ -221,7 +221,7 @@ export class TirPfsService {
       );
     }
 
-    return { action: 'update', changed: true, item, pfs_id: id, waited: true };
+    return { action: 'resize', changed: true, item, pfs_id: id, waited: true };
   }
 
   private async waitUntilSettled(

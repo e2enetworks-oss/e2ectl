@@ -107,9 +107,9 @@ describe('tir help', () => {
       '--ssh-key-id',
       'e2ectl tir container get <containerId>'
     ],
-    ['endpoint vpc attach', '--vpc-ip-id', 'e2ectl tir vpc-ip list'],
+    ['endpoint vpc-ip attach', '--vpc-ip-id', 'e2ectl tir vpc-ip list'],
     [
-      'endpoint vpc detach',
+      'endpoint vpc-ip detach',
       '--vpc-ip-id',
       'e2ectl tir endpoint get <endpointId>'
     ],

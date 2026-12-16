@@ -549,7 +549,7 @@ describe('tir dataset create --wait', () => {
   });
 });
 
-describe('tir dataset update, delete and credential get', () => {
+describe('tir dataset resize, delete and credential get', () => {
   it('grows a disk and notes the VM step for block disks', async () => {
     const mocks = datasetMocks();
     const block = {
@@ -563,7 +563,7 @@ describe('tir dataset update, delete and credential get', () => {
     });
 
     const { stderr, stdout } = await run(
-      ['--json', 'tir', 'dataset', 'update', '32', '--size', '200'],
+      ['--json', 'tir', 'dataset', 'resize', '32', '--size', '200'],
       mocks
     );
 
@@ -587,7 +587,7 @@ describe('tir dataset update, delete and credential get', () => {
       );
 
     await expect(
-      run(['tir', 'dataset', 'update', '32', '--size', '200'], mocks)
+      run(['tir', 'dataset', 'resize', '32', '--size', '200'], mocks)
     ).rejects.toMatchObject({
       code: 'API_NETWORK_ERROR',
       doneIds: [32],
@@ -599,12 +599,12 @@ describe('tir dataset update, delete and credential get', () => {
   it('refuses to resize object storage or shrink a disk', async () => {
     const mocks = datasetMocks();
     await expect(
-      run(['tir', 'dataset', 'update', '31', '--size', '200'], mocks)
+      run(['tir', 'dataset', 'resize', '31', '--size', '200'], mocks)
     ).rejects.toMatchObject({ code: 'TIR_DATASET_NOT_DISK' });
 
     mocks.getDataset.mockResolvedValueOnce(DISK);
     await expect(
-      run(['tir', 'dataset', 'update', '32', '--size', '50'], mocks)
+      run(['tir', 'dataset', 'resize', '32', '--size', '50'], mocks)
     ).rejects.toMatchObject({
       code: 'USAGE',
       message: '--size must be larger than 100 GB.'
@@ -771,7 +771,7 @@ describe('tir dataset on a PFS row', () => {
   it.each([
     [['get', '33']],
     [['delete', '33', '--force']],
-    [['update', '33', '--size', '200']],
+    [['resize', '33', '--size', '200']],
     [['credential', 'get', '33']]
   ])('refuses %j and sends no write', async (args) => {
     const mocks = datasetMocks();
@@ -839,7 +839,7 @@ describe('tir dataset command output extras', () => {
     mocks.getDataset.mockResolvedValue({ ...DISK, status: 'OK' });
 
     const { stderr } = await run(
-      ['tir', 'dataset', 'update', '32', '--size', '100'],
+      ['tir', 'dataset', 'resize', '32', '--size', '100'],
       mocks
     );
 
@@ -862,7 +862,7 @@ describe('tir dataset command output extras', () => {
       });
 
     const { stderr } = await run(
-      ['tir', 'dataset', 'update', '32', '--size', '200'],
+      ['tir', 'dataset', 'resize', '32', '--size', '200'],
       mocks
     );
 
@@ -894,7 +894,7 @@ describe('tir dataset failure paths', () => {
     mocks.resizeDataset.mockRejectedValue(boom);
 
     await expect(
-      run(['tir', 'dataset', 'update', '32', '--size', '200'], mocks)
+      run(['tir', 'dataset', 'resize', '32', '--size', '200'], mocks)
     ).rejects.toBe(boom);
   });
 

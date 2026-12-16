@@ -135,7 +135,7 @@ describe('training cluster waits', () => {
     expect((error as Error).message).not.toContain('billed');
   }, 10_000);
 
-  it('resize --wait waits until every worker of the new size is ready', async () => {
+  it('scale --wait waits until every worker of the new size is ready', async () => {
     const mocks = clientMocks();
     const four = (ready: number) => ({
       ...CLUSTER,
@@ -149,7 +149,7 @@ describe('training cluster waits', () => {
       .mockResolvedValueOnce(four(4));
     const { progress, service } = await createService(mocks);
 
-    const result = await service.resize('501', {
+    const result = await service.scale('501', {
       force: true,
       nodes: '4',
       removeNodeName: [],

@@ -85,6 +85,16 @@ normalize input -> call client -> map response -> return command result
 
 Keep a product's interfaces and type aliases in its `types.ts`, so coverage tools can exclude them consistently.
 
+### TIR names
+
+`tests/unit/app/tir-grammar.test.ts` checks most of these.
+
+- `resize` changes a storage size in GB (`--disk` on compute, `--size` on storage). `scale` changes how many members run. `upgrade` changes the plan. `update` changes settings.
+- Each product has one word for its members: `worker` on endpoints, `vm` on Auto Scaling Groups, `node` elsewhere. `replica` is only a database read replica, the training cluster log picker and the vector database replication factor.
+- A count is the plural noun (`--nodes`, `--vms`, `--workers`, also with `--min-` and `--max-`). One member is `--<noun>-name`, and an id is `--<noun>-id`. `--count` is only for making several copies of a resource.
+- Undo a verb with its pair: `create`/`delete` for a resource, `attach`/`detach` for a link to something that exists on its own, `add`/`remove` for an entry inside the parent.
+- The same thing has the same flag on every product, for example `--public-image`.
+
 ### Shared TIR helpers
 
 Every `tir` product uses these instead of its own copy:

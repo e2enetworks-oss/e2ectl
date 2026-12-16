@@ -181,11 +181,11 @@ describe('tir autoscale-group human output', () => {
       human({ ...base, action: 'update', changed: false, waited: false })
     ).toBe('Auto Scaling Group 501 (web-pool) was not changed.\n');
     expect(
-      human({ ...base, action: 'resize', changed: true, waited: false })
-    ).toBe('Resizing Auto Scaling Group 501 (web-pool).\n');
+      human({ ...base, action: 'scale', changed: true, waited: false })
+    ).toBe('Scaling Auto Scaling Group 501 (web-pool).\n');
     expect(
-      human({ ...base, action: 'resize', changed: false, waited: false })
-    ).toContain('was not resized');
+      human({ ...base, action: 'scale', changed: false, waited: false })
+    ).toContain('was not scaled');
     expect(
       human({ ...base, action: 'start', changed: true, waited: true })
     ).toContain('Started');
@@ -243,7 +243,7 @@ describe('tir autoscale-group human output', () => {
 
   it('prints nodes, terminated nodes and metrics with the series note', () => {
     const nodes = human({
-      action: 'node-list',
+      action: 'vm-list',
       autoscale_group_id: 501,
       items: ITEM.nodes ?? [],
       terminated: false
@@ -252,7 +252,7 @@ describe('tir autoscale-group human output', () => {
     expect(nodes).toContain('41.23');
     expect(
       human({
-        action: 'node-list',
+        action: 'vm-list',
         autoscale_group_id: 501,
         items: [],
         terminated: false
@@ -260,7 +260,7 @@ describe('tir autoscale-group human output', () => {
     ).toBe('No VMs are running in this group.\n');
     expect(
       human({
-        action: 'node-list',
+        action: 'vm-list',
         autoscale_group_id: 501,
         items: [
           {
@@ -283,7 +283,7 @@ describe('tir autoscale-group human output', () => {
       '1h'
     );
     const text = human({
-      action: 'node-metric-list',
+      action: 'vm-metric-list',
       autoscale_group_id: 501,
       interval: '1h',
       item: metrics
@@ -294,7 +294,7 @@ describe('tir autoscale-group human output', () => {
     expect(text).toContain('Use --json for the series.');
     expect(
       human({
-        action: 'node-metric-list',
+        action: 'vm-metric-list',
         autoscale_group_id: 501,
         interval: '1h',
         item: { ...metrics, metrics_pending: true }
@@ -302,7 +302,7 @@ describe('tir autoscale-group human output', () => {
     ).toContain('Charts are not ready yet');
     expect(
       human({
-        action: 'node-metric-list',
+        action: 'vm-metric-list',
         autoscale_group_id: 501,
         interval: '1h',
         item: { ...metrics, nodes: [], selected_node: null }

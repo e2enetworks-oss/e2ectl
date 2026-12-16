@@ -24,7 +24,7 @@ import type {
   TirLoadBalancerContextOptions,
   TirLoadBalancerCreateOptions,
   TirLoadBalancerDeleteOptions,
-  TirLoadBalancerDomainAttachOptions,
+  TirLoadBalancerDomainAddOptions,
   TirLoadBalancerDomainGetOptions,
   TirLoadBalancerForceOptions,
   TirLoadBalancerGroupOptions,
@@ -721,9 +721,9 @@ function buildDomainCommand(
   addTirContextOptions(
     addForce(
       domain
-        .command('attach')
+        .command('add')
         .description(
-          'Attach or replace the custom domain. A free certificate (Chennai only) turns HTTP on and asks first; elsewhere upload one with certificate create.'
+          'Add or replace the custom domain. A free certificate (Chennai only) turns HTTP on and asks first; elsewhere upload one with certificate create.'
         )
         .argument(ID)
         .requiredOption(
@@ -743,23 +743,23 @@ function buildDomainCommand(
         .addHelpText(
           'after',
           example(
-            'domain attach 9001 --domain api.example.com --cert-mode upload --certificate-id 41'
+            'domain add 9001 --domain api.example.com --cert-mode upload --certificate-id 41'
           )
         )
     )
   ).action(
     async (
       id: string,
-      options: TirLoadBalancerDomainAttachOptions,
+      options: TirLoadBalancerDomainAddOptions,
       commandInstance: Command
     ) => {
-      write(await service.domainAttach(id, options), commandInstance);
+      write(await service.domainAdd(id, options), commandInstance);
     }
   );
   addTirContextOptions(
     addForce(
       domain
-        .command('delete')
+        .command('remove')
         .description(
           'Remove the custom domain; the E2E address keeps working. Always asks.'
         )
@@ -771,7 +771,7 @@ function buildDomainCommand(
       options: TirLoadBalancerForceOptions,
       commandInstance: Command
     ) => {
-      write(await service.domainDelete(id, options), commandInstance);
+      write(await service.domainRemove(id, options), commandInstance);
     }
   );
   return domain;

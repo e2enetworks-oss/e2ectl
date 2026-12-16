@@ -341,7 +341,7 @@ export interface TirTrainingClusterCreateOptions
   sshKeyId: string[];
 }
 
-export interface TirTrainingClusterResizeOptions extends TirTrainingClusterWaitOptions {
+export interface TirTrainingClusterScaleOptions extends TirTrainingClusterWaitOptions {
   nodes: string;
   removeNodeName: string[];
 }
@@ -382,12 +382,12 @@ export interface TirTrainingClusterPartitionOptions extends TirTrainingClusterFo
   extraConfig?: string;
   maxTime?: string;
   name: string;
-  node?: string[];
+  nodeName?: string[];
   state?: string;
 }
 
 export interface TirTrainingClusterLogOptions extends TirContextOptions {
-  pod?: string;
+  replicaName?: string;
 }
 
 export interface TirTrainingClusterSecurityGroupOptions extends TirTrainingClusterForceOptions {
@@ -456,8 +456,8 @@ export interface TirTrainingClusterTerminateResult extends StateResult {
   action: 'terminate';
 }
 
-export interface TirTrainingClusterResizeResult extends StateResult {
-  action: 'resize';
+export interface TirTrainingClusterScaleResult extends StateResult {
+  action: 'scale';
   nodes: { after: number; before: number };
   removed_node_names: string[];
 }
@@ -561,8 +561,8 @@ export interface TirTrainingClusterPartitionChangeResult {
   warnings?: string[];
 }
 
-export interface TirTrainingClusterPartitionDeleteResult {
-  action: 'partition-delete';
+export interface TirTrainingClusterPartitionRemoveResult {
+  action: 'partition-remove';
   cancelled: boolean;
   name: string;
   training_cluster_id: number;
@@ -572,9 +572,9 @@ export interface TirTrainingClusterPartitionDeleteResult {
 export interface TirTrainingClusterLogListResult {
   action: 'log-list';
   lines: string[];
-  // The pod shown, null when the cluster reports none.
-  pod: string | null;
-  pods: string[];
+  // The replica shown, null when the cluster reports none.
+  replica: string | null;
+  replicas: string[];
   training_cluster_id: number;
 }
 
@@ -614,12 +614,12 @@ export type TirTrainingClusterCommandResult =
   | TirTrainingClusterLogListResult
   | TirTrainingClusterNodeRebootResult
   | TirTrainingClusterPartitionChangeResult
-  | TirTrainingClusterPartitionDeleteResult
+  | TirTrainingClusterPartitionRemoveResult
   | TirTrainingClusterPartitionListResult
   | TirTrainingClusterPlanListResult
   | TirTrainingClusterReconfigureResult
   | TirTrainingClusterReservedIpChangeResult
-  | TirTrainingClusterResizeResult
+  | TirTrainingClusterScaleResult
   | TirTrainingClusterRestartResult
   | TirTrainingClusterSecurityGroupChangeResult
   | TirTrainingClusterSecurityGroupListResult

@@ -27,8 +27,8 @@ import type {
   TirSfsGetCommandResult,
   TirSfsItem,
   TirSfsListCommandResult,
-  TirSfsUpdateCommandResult,
-  TirSfsUpdateOptions
+  TirSfsResizeCommandResult,
+  TirSfsResizeOptions
 } from './types.js';
 
 // The console's SFS rules: a lowercase letter first, then lowercase
@@ -82,10 +82,10 @@ export class TirSfsService {
     }
   }
 
-  async update(
+  async resize(
     sfsId: string,
-    options: TirSfsUpdateOptions
-  ): Promise<TirSfsUpdateCommandResult> {
+    options: TirSfsResizeOptions
+  ): Promise<TirSfsResizeCommandResult> {
     const id = assertSfsId(sfsId);
     const size = normalizeMinimumInteger(
       options.size,
@@ -112,7 +112,7 @@ export class TirSfsService {
     try {
       const updated = await client.updateSfs(id, size);
       return {
-        action: 'update',
+        action: 'resize',
         changed: true,
         item: toSfsItem(updated),
         sfs_id: id,
@@ -186,9 +186,9 @@ async function readSfs(
   }
 }
 
-function unchanged(id: number, item: TirSfsItem): TirSfsUpdateCommandResult {
+function unchanged(id: number, item: TirSfsItem): TirSfsResizeCommandResult {
   return {
-    action: 'update',
+    action: 'resize',
     changed: false,
     item,
     sfs_id: id,

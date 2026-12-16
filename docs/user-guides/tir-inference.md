@@ -147,7 +147,7 @@ e2ectl tir endpoint create --name support-bot --framework vllm \
   --plan-id <plan-id> --wait
 
 e2ectl tir endpoint create --name reranker --framework custom \
-  --framework-version-id <framework-version-id> --image ghcr.io/acme/reranker:1.2 \
+  --framework-version-id <framework-version-id> --public-image ghcr.io/acme/reranker:1.2 \
   --plan-id <plan-id> --wait
 ```
 
@@ -186,18 +186,18 @@ because it would start and bill it.
 
 ```bash
 e2ectl tir endpoint get 5512
-e2ectl tir endpoint replica list 5512
-e2ectl tir endpoint replica get 5512 is-5512-abcde
-e2ectl tir endpoint log list 5512 --worker is-5512-abcde --lines 300
+e2ectl tir endpoint worker list 5512
+e2ectl tir endpoint worker get 5512 is-5512-abcde
+e2ectl tir endpoint log list 5512 --worker-name is-5512-abcde --lines 300
 e2ectl tir endpoint access-log list 5512
 e2ectl tir endpoint metric list 5512 --section overview --interval 1h
 e2ectl tir endpoint metric get 5512 --section overview --metric requests_per_sec --interval 1h
 ```
 
-`replica get` shows a worker's status, the reason it gives (such as a restart
+`worker get` shows a worker's status, the reason it gives (such as a restart
 back-off) and its recent events. `log list` prints each container's lines under its name; `--json` returns them as
 `containers[]`, each with `container_name` and `lines`. Take the worker name from
-`replica list`. The monitoring window is capped at one week by the platform.
+`worker list`. The monitoring window is capped at one week by the platform.
 
 ## Workers and cost
 
@@ -258,16 +258,16 @@ VPC IP by its id from `e2ectl tir vpc-ip list`. `endpoint get` lists the attache
 IP, its VPC name and its connection status.
 
 ```bash
-e2ectl tir endpoint vpc attach 5512 --vpc-ip-id <vpc-ip-id>
-e2ectl tir endpoint vpc detach 5512 --vpc-ip-id <vpc-ip-id>
+e2ectl tir endpoint vpc-ip attach 5512 --vpc-ip-id <vpc-ip-id>
+e2ectl tir endpoint vpc-ip detach 5512 --vpc-ip-id <vpc-ip-id>
 ```
 
 ## Troubleshooting
 
 - `--wait` keeps reading through `error`: a worker that stops is restarted and the
   endpoint goes back to `deploying`, so only `--wait-timeout` ends the wait. If the
-  status keeps returning to `error`, `tir endpoint replica list` names the worker and
-  `tir endpoint log list <endpoint-id> --worker <worker>` shows why it stops.
+  status keeps returning to `error`, `tir endpoint worker list` names the worker and
+  `tir endpoint log list <endpoint-id> --worker-name <worker>` shows why it stops.
 
 - A model repository cannot be deleted while a model endpoint uses it. Delete the
   endpoint first.

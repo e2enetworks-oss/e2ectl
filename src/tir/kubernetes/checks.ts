@@ -468,9 +468,9 @@ export function noExecuteWarning(taints: ApiTaint[]): string | undefined {
     : undefined;
 }
 
-// --- resize ----------------------------------------------------------------
+// --- scale ----------------------------------------------------------------
 
-export interface ResizePlan {
+export interface ScalePlan {
   cpuTarget: number | undefined;
   maxNodes: number | undefined;
   memoryTarget: number | undefined;
@@ -482,7 +482,7 @@ export interface ResizePlan {
   scaleUpWindow: number | undefined;
 }
 
-export function readResizePlan(options: {
+export function readScalePlan(options: {
   cpuTarget?: string;
   maxNodes?: string;
   memoryTarget?: string;
@@ -491,7 +491,7 @@ export function readResizePlan(options: {
   pollingInterval?: string;
   scaleDownWindow?: string;
   scaleUpWindow?: string;
-}): ResizePlan {
+}): ScalePlan {
   const autoscaleFlags = [
     options.minNodes,
     options.maxNodes,
@@ -862,7 +862,7 @@ function idText(id: number | undefined): string {
 // not the delete permission, so name the one the command needs.
 const UPDATE_COMMANDS = new Set([
   'node-pool-create',
-  'node-pool-resize',
+  'node-pool-scale',
   'node-pool-update',
   'node-pool-delete',
   'reserved-ip-attach',

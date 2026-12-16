@@ -128,7 +128,7 @@ describe('tir pfs', () => {
     ['list'],
     ['get', '14'],
     ['create', '--name', 'scratch', '--size', '2000'],
-    ['update', '14', '--size', '3000'],
+    ['resize', '14', '--size', '3000'],
     ['delete', '14', '--force']
   ])('refuses tir pfs %s outside Delhi', async (...args) => {
     const createTirPfsClient = vi.fn(() => pfsMocks());
@@ -299,7 +299,7 @@ describe('tir pfs', () => {
       const { service } = await createService(mocks);
 
       await expect(
-        service.update('14', { size: '3000', waitTimeout: '1m' })
+        service.resize('14', { size: '3000', waitTimeout: '1m' })
       ).rejects.toMatchObject({
         code: 'API_NETWORK_ERROR',
         doneIds: [14],
@@ -315,7 +315,7 @@ describe('tir pfs', () => {
     const { service } = await createService(mocks);
 
     await expect(
-      service.update('14', { size: '3000', wait: true, waitTimeout: '1m' })
+      service.resize('14', { size: '3000', wait: true, waitTimeout: '1m' })
     ).rejects.toMatchObject({
       code: 'TIR_PFS_RESIZE_NOT_APPLIED',
       exitCode: 1,
@@ -333,7 +333,7 @@ describe('tir pfs', () => {
     const { service } = await createService(mocks);
 
     await expect(
-      service.update('14', { size: '3000', wait: true, waitTimeout: '1m' })
+      service.resize('14', { size: '3000', wait: true, waitTimeout: '1m' })
     ).resolves.toMatchObject({
       changed: true,
       item: { size_gb: 3000 },
@@ -347,16 +347,16 @@ describe('tir pfs', () => {
     expect(
       JSON.parse(
         await run(
-          ['--json', 'tir', 'pfs', 'update', '14', '--size', '2000'],
+          ['--json', 'tir', 'pfs', 'resize', '14', '--size', '2000'],
           mocks
         )
       )
     ).toMatchObject({ changed: false, waited: false });
     await expect(
-      run(['tir', 'pfs', 'update', '14', '--size', '1500'], mocks)
+      run(['tir', 'pfs', 'resize', '14', '--size', '1500'], mocks)
     ).rejects.toMatchObject({ code: 'USAGE' });
     await expect(
-      run(['tir', 'pfs', 'update', '14', '--size', '3000'], mocks)
+      run(['tir', 'pfs', 'resize', '14', '--size', '3000'], mocks)
     ).rejects.toMatchObject({ code: 'TIR_PFS_NOT_READY' });
     expect(mocks.updatePfs).not.toHaveBeenCalled();
   });

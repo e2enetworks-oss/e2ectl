@@ -412,7 +412,7 @@ export function assertPartitionName(
   if (config.partitions.length >= MAX_PARTITIONS) {
     throw usageError(
       `A cluster can have at most ${MAX_PARTITIONS} partitions.`,
-      'Delete one first with `e2ectl tir training-cluster partition delete`.'
+      'Remove one first with `e2ectl tir training-cluster partition remove`.'
     );
   }
 }
@@ -421,7 +421,7 @@ export function assertNodes(nodes: string[], clusterNodes: string[]): void {
   if (nodes.length === 0) {
     throw usageError(
       'A partition needs at least one node.',
-      'Pass --node <name> (repeat for more), or --node ALL for every node.'
+      'Pass --node-name <name> (repeat for more), or --node-name ALL for every node.'
     );
   }
   const unknown = nodes.find(
@@ -433,7 +433,7 @@ export function assertNodes(nodes: string[], clusterNodes: string[]): void {
   if (unknown !== undefined) {
     throw usageError(
       `${unknown} is not a Slurm node of this cluster.`,
-      `Its nodes are ${clusterNodes.join(', ')}; or pass --node ALL.`
+      `Its nodes are ${clusterNodes.join(', ')}; or pass --node-name ALL.`
     );
   }
 }

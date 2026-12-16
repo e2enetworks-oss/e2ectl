@@ -120,7 +120,7 @@ Every `e2ectl tir` command. Add `--help` to a command for its flags and examples
 - `e2ectl tir sfs list`: List the SFS in this project.
 - `e2ectl tir sfs get <sfsId>`: Show one SFS.
 - `e2ectl tir sfs create`: Create an SFS. It is ready at once; mount it on a container or training cluster.
-- `e2ectl tir sfs update <sfsId>`: Grow an SFS. It stays mounted and online; it cannot shrink.
+- `e2ectl tir sfs resize <sfsId>`: Grow an SFS. It stays mounted and online; it cannot shrink.
 - `e2ectl tir sfs delete <sfsId>`: Delete an SFS that nothing mounts, and its files.
 
 ## tir pfs
@@ -128,7 +128,7 @@ Every `e2ectl tir` command. Add `--help` to a command for its flags and examples
 - `e2ectl tir pfs list`: List the PFS in this project.
 - `e2ectl tir pfs get <pfsId>`: Show one PFS.
 - `e2ectl tir pfs create`: Create a PFS. It takes a while to set up; pass --wait to wait until it is ok.
-- `e2ectl tir pfs update <pfsId>`: Grow a PFS that is ok. With --wait, also checks that the new size applied.
+- `e2ectl tir pfs resize <pfsId>`: Grow a PFS that is ok. With --wait, also checks that the new size applied.
 - `e2ectl tir pfs delete <pfsId>`: Delete a PFS that nothing mounts, and its files.
 
 ## tir dataset
@@ -136,7 +136,7 @@ Every `e2ectl tir` command. Add `--help` to a command for its flags and examples
 - `e2ectl tir dataset list`: List the datasets in this project and location.
 - `e2ectl tir dataset get <datasetId>`: Show one dataset. Keys are never shown; see credential get.
 - `e2ectl tir dataset create`: Create a dataset: a new object storage bucket (--type eos) or a disk (--type disk).
-- `e2ectl tir dataset update <datasetId>`: Grow a disk dataset. It stays online; it cannot shrink.
+- `e2ectl tir dataset resize <datasetId>`: Grow a disk dataset. It stays online; it cannot shrink.
 - `e2ectl tir dataset delete <datasetId>`: Delete a dataset that nothing mounts. An eos dataset deletes its bucket and every object in it.
 - `e2ectl tir dataset empty <datasetId>`: Empty an object storage dataset: delete every object and every older version. The bucket stays. Refused while something mounts it.
 - `e2ectl tir dataset object list <datasetId>`: List the files and folders at the top of the bucket, or in one folder.
@@ -208,7 +208,7 @@ Every `e2ectl tir` command. Add `--help` to a command for its flags and examples
 - `e2ectl tir training-cluster create`: Create a training cluster. Needs an SSH key and at least one SFS, PFS or dataset mount. On a free-credit account, the cluster is deleted if your credits go negative.
 - `e2ectl tir training-cluster delete <clusterId>`: Delete a training cluster. Returns when the record is gone; mounted storage is kept.
 - `e2ectl tir training-cluster terminate <clusterId>`: Stop a training cluster for good: nodes are released and billing stops. The record stays until you delete it.
-- `e2ectl tir training-cluster resize <clusterId>`: Change the node count of a running hourly cluster. Always asks first; going up shows the price. Going down needs the nodes to remove (from node list).
+- `e2ectl tir training-cluster scale <clusterId>`: Change the node count of a running hourly cluster. Always asks first; going up shows the price. Going down needs the nodes to remove (from node list).
 - `e2ectl tir training-cluster restart <clusterId>`: Restart a running cluster: all of it, its workers, or its login service.
 - `e2ectl tir training-cluster reconfigure <clusterId>`: Apply the cluster's saved settings to it again (the console's Reconfigure Cluster), from Creating until Running.
 - `e2ectl tir training-cluster update <clusterId>`: Change the image of a running cluster, or convert a running hourly cluster to committed billing. One change per call.
@@ -230,9 +230,9 @@ Every `e2ectl tir` command. Add `--help` to a command for its flags and examples
 - `e2ectl tir training-cluster slurm-config update <clusterId>`: Apply a Slurm configuration to a running cluster. Fields the file leaves out keep their value; partitions replace the saved list.
 - `e2ectl tir training-cluster partition list <clusterId>`: List the partitions: Slurm's live ones, the platform's, and saved ones Slurm does not show.
 - `e2ectl tir training-cluster partition add <clusterId>`: Add a partition (up to 20).
-- `e2ectl tir training-cluster partition update <clusterId>`: Change a partition. A partition is renamed by deleting it and adding it again.
-- `e2ectl tir training-cluster partition delete <clusterId>`: Delete a partition. Queued jobs that name it will not be scheduled.
-- `e2ectl tir training-cluster log list <clusterId>`: Print one pod's log, the first pod unless --pod names one.
+- `e2ectl tir training-cluster partition update <clusterId>`: Change a partition. A partition is renamed by removing it and adding it again.
+- `e2ectl tir training-cluster partition remove <clusterId>`: Remove a partition. Queued jobs that name it will not be scheduled.
+- `e2ectl tir training-cluster log list <clusterId>`: Print one replica's log, the first unless --replica-name names one.
 - `e2ectl tir training-cluster security-group list <clusterId>`: List the security groups attached to a cluster.
 - `e2ectl tir training-cluster security-group attach <clusterId>`: Attach up to five security groups. After a failure, reports which landed.
 - `e2ectl tir training-cluster security-group detach <clusterId>`: Detach security groups. At least one must stay.
@@ -271,7 +271,7 @@ Every `e2ectl tir` command. Add `--help` to a command for its flags and examples
 - `e2ectl tir kubernetes node-pool list <clusterId>`: List the cluster control plane and worker pools.
 - `e2ectl tir kubernetes node-pool get <clusterId> <nodePoolId>`: Show one pool, its nodes and its size or autoscaling settings.
 - `e2ectl tir kubernetes node-pool create <clusterId>`: Add a worker pool. Asks first on a committed plan, and before a GPU pool on a cluster without the GPU operator.
-- `e2ectl tir kubernetes node-pool resize <clusterId> <nodePoolId>`: Set a fixed size with --nodes, or autoscale with --min-nodes/--max-nodes and a target. Worker pools only. Adding or removing nodes asks first.
+- `e2ectl tir kubernetes node-pool scale <clusterId> <nodePoolId>`: Set a fixed size with --nodes, or autoscale with --min-nodes/--max-nodes and a target. Worker pools only. Adding or removing nodes asks first.
 - `e2ectl tir kubernetes node-pool update <clusterId> <nodePoolId>`: Replace labels/taints (worker pools), change a committed pool renewal, or move a pool to committed with --billing-type committed --committed-plan-id.
 - `e2ectl tir kubernetes node-pool delete <clusterId> <nodePoolId>`: Delete a worker pool. Asks first.
 - `e2ectl tir kubernetes reserved-ip list <clusterId>`: List the reserved IPs in the LoadBalancer pool.
@@ -298,7 +298,8 @@ Every `e2ectl tir` command. Add `--help` to a command for its flags and examples
 - `e2ectl tir vector-db list`: List the vector databases in this project and location.
 - `e2ectl tir vector-db get <vectorDbId>`: Show one vector database. It never prints the API keys.
 - `e2ectl tir vector-db create`: Create a vector database with one default collection and a 30 GB disk per node. Compute bills from success, even while it deploys.
-- `e2ectl tir vector-db resize <vectorDbId>`: Grow a vector database: exactly one of --nodes or --disk. Added nodes bill now and cannot be removed; a larger disk bills per GB-month on every node and cannot shrink.
+- `e2ectl tir vector-db resize <vectorDbId>`: Grow the disk of every node. A larger disk bills per GB-month on every node and cannot shrink.
+- `e2ectl tir vector-db scale <vectorDbId>`: Add nodes. They bill now and cannot be removed. Asks first and shows the price.
 - `e2ectl tir vector-db start <vectorDbId>`: Start a stopped vector database. Compute billing resumes.
 - `e2ectl tir vector-db stop <vectorDbId>`: Stop a vector database. Compute billing stops; disks and snapshots stay and stay billed.
 - `e2ectl tir vector-db delete <vectorDbId>`: Delete a vector database, every collection and every snapshot. All charges stop when the delete succeeds.
@@ -402,9 +403,9 @@ Every `e2ectl tir` command. Add `--help` to a command for its flags and examples
 - `e2ectl tir endpoint log list <endpointId>`: One worker's log lines.
 - `e2ectl tir endpoint access-log list <endpointId>`: List the request-log files available for this endpoint.
 - `e2ectl tir endpoint access-log get <endpointId>`: Print one request-log file.
-- `e2ectl tir endpoint replica list <endpointId>`: List the workers with status and node.
-- `e2ectl tir endpoint replica get <endpointId> <workerName>`: Show one worker, including its events.
-- `e2ectl tir endpoint replica restart <endpointId> <workerName>`: Remove one worker so a new one takes its place. Always asks first.
+- `e2ectl tir endpoint worker list <endpointId>`: List the workers with status and node.
+- `e2ectl tir endpoint worker get <endpointId> <workerName>`: Show one worker, including its events.
+- `e2ectl tir endpoint worker restart <endpointId> <workerName>`: Remove one worker so a new one takes its place. Always asks first.
 - `e2ectl tir endpoint metric list <endpointId>`: Current or summary value of every metric. Use --json for the series.
 - `e2ectl tir endpoint metric get <endpointId>`: One metric's series.
 - `e2ectl tir endpoint alert list <endpointId>`: List the alerts attached.
@@ -413,8 +414,8 @@ Every `e2ectl tir` command. Add `--help` to a command for its flags and examples
 - `e2ectl tir endpoint security-group list <endpointId>`: List the security groups attached.
 - `e2ectl tir endpoint security-group attach <endpointId>`: Attach security groups to a model endpoint.
 - `e2ectl tir endpoint security-group detach <endpointId>`: Detach security groups. Always asks first.
-- `e2ectl tir endpoint vpc attach <endpointId>`: Connect a reserved VPC IP so the endpoint is reachable on your VPC.
-- `e2ectl tir endpoint vpc detach <endpointId>`: Disconnect the VPC IP. Always asks first.
+- `e2ectl tir endpoint vpc-ip attach <endpointId>`: Connect a reserved VPC IP so the endpoint is reachable on your VPC.
+- `e2ectl tir endpoint vpc-ip detach <endpointId>`: Disconnect the VPC IP. Always asks first.
 - `e2ectl tir endpoint async get <endpointId>`: Show the async configuration.
 - `e2ectl tir endpoint async update <endpointId>`: Enable or disable async queues and their dataset destination. While async stays enabled, settings you do not pass are kept; disabling clears them.
 - `e2ectl tir endpoint async request list <endpointId>`: List async request statuses.
@@ -430,9 +431,9 @@ Every `e2ectl tir` command. Add `--help` to a command for its flags and examples
 - `e2ectl tir autoscale-group start <groupId>`: Start a stopped group; it returns to its minimum. Its VMs are billed again.
 - `e2ectl tir autoscale-group stop <groupId>`: Stop a running group. Compute billing stops; disks above the free 30 GB keep billing.
 - `e2ectl tir autoscale-group relaunch <groupId>`: Retry a stuck Creating launch or a failed launch of a group that never ran. Its VMs are billed once they start.
-- `e2ectl tir autoscale-group resize <groupId>`: Hold a running group at a VM count for a few minutes, inside its band. To keep it, raise --min-replicas with update. Scaling out adds billed VMs and asks first.
-- `e2ectl tir autoscale-group node list <groupId>`: List the VMs with status, addresses and their latest CPU and memory. Readings can be up to a minute old.
-- `e2ectl tir autoscale-group node metric list <groupId>`: One VM's CPU, load, memory, storage, disk and network over a window, and the VM roster. The series is in --json.
+- `e2ectl tir autoscale-group scale <groupId>`: Hold a running group at a VM count for a few minutes, inside its band. To keep it, raise --min-vms with update. Scaling out adds billed VMs and asks first.
+- `e2ectl tir autoscale-group vm list <groupId>`: List the VMs with status, addresses and their latest CPU and memory. Readings can be up to a minute old.
+- `e2ectl tir autoscale-group vm metric list <groupId>`: One VM's CPU, load, memory, storage, disk and network over a window, and the VM roster. The series is in --json.
 - `e2ectl tir autoscale-group metric list <groupId>`: The group's average CPU, memory and network and its VM count over a window. The series is in --json.
 - `e2ectl tir autoscale-group activity list <groupId>`: Scale events and setting changes, newest first.
 - `e2ectl tir autoscale-group schedule list <groupId>`: The group's schedules.
@@ -473,8 +474,8 @@ Every `e2ectl tir` command. Add `--help` to a command for its flags and examples
 - `e2ectl tir load-balancer rule update <loadBalancerId> <ruleId>`: Change a rule. Each condition kind given replaces that kind; everything left out is kept.
 - `e2ectl tir load-balancer rule delete <loadBalancerId> <ruleId>`: Delete a rule. Always asks.
 - `e2ectl tir load-balancer domain get <loadBalancerId>`: Show the custom domain and its status. Each check is what requests a free certificate once your CNAME points here.
-- `e2ectl tir load-balancer domain attach <loadBalancerId>`: Attach or replace the custom domain. A free certificate (Chennai only) turns HTTP on and asks first; elsewhere upload one with certificate create.
-- `e2ectl tir load-balancer domain delete <loadBalancerId>`: Remove the custom domain; the E2E address keeps working. Always asks.
+- `e2ectl tir load-balancer domain add <loadBalancerId>`: Add or replace the custom domain. A free certificate (Chennai only) turns HTTP on and asks first; elsewhere upload one with certificate create.
+- `e2ectl tir load-balancer domain remove <loadBalancerId>`: Remove the custom domain; the E2E address keeps working. Always asks.
 - `e2ectl tir load-balancer certificate list`: List the project certificates with their domains, expiry and the load balancers using them.
 - `e2ectl tir load-balancer certificate create`: Upload a PEM certificate chain and its unencrypted private key. The key is never shown again.
 - `e2ectl tir load-balancer certificate delete <certificateId>`: Delete a certificate no load balancer uses. Always asks.

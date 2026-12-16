@@ -69,7 +69,7 @@ listed; the VPC route is not affected by the allowlist.
 ```bash
 e2ectl tir database replica add 9101 --wait
 e2ectl tir database node list 9101
-e2ectl tir database replica remove 9101 --replica pg-9101-r1 --wait
+e2ectl tir database replica remove 9101 --node-name pg-9101-r1 --wait
 ```
 
 A replica runs the same plan and storage and adds to the bill; `replica add` asks first with the

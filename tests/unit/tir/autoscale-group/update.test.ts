@@ -32,7 +32,7 @@ describe('tir autoscale-group update', () => {
     const result = (await harness.run([
       'update',
       '501',
-      '--min-replicas',
+      '--min-vms',
       '3',
       '--name',
       'web-pool',
@@ -51,7 +51,7 @@ describe('tir autoscale-group update', () => {
 
   it('asks with the price before a higher minimum, not a higher maximum', async () => {
     const declined = await createHarness({ confirm: false, interactive: true });
-    await declined.run(['update', '501', '--min-replicas', '3'], {
+    await declined.run(['update', '501', '--min-vms', '3'], {
       json: false
     });
     expect(declined.confirm).toHaveBeenCalledWith(
@@ -60,7 +60,7 @@ describe('tir autoscale-group update', () => {
     expect(declined.client.updateGroup).not.toHaveBeenCalled();
 
     const wider = await createHarness();
-    await wider.run(['update', '501', '--max-replicas', '6']);
+    await wider.run(['update', '501', '--max-vms', '6']);
     expect(wider.client.updateGroup).toHaveBeenCalled();
   });
 
@@ -70,7 +70,7 @@ describe('tir autoscale-group update', () => {
     const result = await harness.run([
       'update',
       '501',
-      '--max-replicas',
+      '--max-vms',
       '5',
       '--threshold',
       '60',
@@ -124,7 +124,7 @@ describe('tir autoscale-group update', () => {
       await saved([
         '--scaling',
         'scheduled',
-        '--max-replicas',
+        '--max-vms',
         '8',
         '--schedule',
         '0 9 * * 1-5|6|4h'
@@ -245,10 +245,9 @@ describe('tir autoscale-group update', () => {
       interactive: true
     });
 
-    await harness.run(
-      ['update', '501', '--min-replicas', '1', '--max-replicas', '3'],
-      { json: false }
-    );
+    await harness.run(['update', '501', '--min-vms', '1', '--max-vms', '3'], {
+      json: false
+    });
 
     expect(harness.confirm).toHaveBeenCalledWith(
       '"web-pool" is running 4 VMs. Saving a maximum of 3 terminates 1 of them and deletes their disks. Continue?'
@@ -257,7 +256,7 @@ describe('tir autoscale-group update', () => {
 
   it('writes a new maximum to every kept schedule', async () => {
     expect(
-      await saved(['--max-replicas', '9'], {
+      await saved(['--max-vms', '9'], {
         client: { getGroup: vi.fn(() => Promise.resolve(SCHEDULED)) }
       })
     ).toEqual({
@@ -282,14 +281,7 @@ describe('tir autoscale-group update', () => {
     });
 
     const error = await failureOf(
-      harness.run([
-        'update',
-        '501',
-        '--max-replicas',
-        '3',
-        '--min-replicas',
-        '1'
-      ])
+      harness.run(['update', '501', '--max-vms', '3', '--min-vms', '1'])
     );
 
     expect(error).toMatchObject({ code: 'USAGE', exitCode: 2 });
@@ -353,7 +345,7 @@ describe('tir autoscale-group update', () => {
       });
 
       await expect(
-        harness.run(['update', '501', '--min-replicas', '3'])
+        harness.run(['update', '501', '--min-vms', '3'])
       ).rejects.toMatchObject({
         code: 'TIR_AUTOSCALE_GROUP_STATE',
         exitCode: 1
@@ -428,7 +420,7 @@ describe('tir autoscale-group update', () => {
       }
     });
     await expect(
-      lost.run(['update', '501', '--min-replicas', '3', '--force'])
+      lost.run(['update', '501', '--min-vms', '3', '--force'])
     ).rejects.toMatchObject({ code: 'TIR_WRITE_UNCERTAIN', exitCode: 1 });
   });
 });

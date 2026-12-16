@@ -112,15 +112,15 @@ import type {
   TirTrainingClusterNodeRebootOptions,
   TirTrainingClusterNodeRebootResult,
   TirTrainingClusterPartitionChangeResult,
-  TirTrainingClusterPartitionDeleteResult,
+  TirTrainingClusterPartitionRemoveResult,
   TirTrainingClusterPartitionListResult,
   TirTrainingClusterPartitionOptions,
   TirTrainingClusterPlanListResult,
   TirTrainingClusterReconfigureResult,
   TirTrainingClusterReservedIpChangeResult,
   TirTrainingClusterReservedIpOptions,
-  TirTrainingClusterResizeOptions,
-  TirTrainingClusterResizeResult,
+  TirTrainingClusterScaleOptions,
+  TirTrainingClusterScaleResult,
   TirTrainingClusterRestartOptions,
   TirTrainingClusterRestartResult,
   TirTrainingClusterSecurityGroupChangeResult,
@@ -503,10 +503,10 @@ export class TirTrainingClusterService {
     });
   }
 
-  async resize(
+  async scale(
     clusterId: string,
-    options: TirTrainingClusterResizeOptions
-  ): Promise<TirTrainingClusterResizeResult> {
+    options: TirTrainingClusterScaleOptions
+  ): Promise<TirTrainingClusterScaleResult> {
     const id = assertClusterId(clusterId);
     const nodes = normalizeMinimumInteger(options.nodes, 'Nodes', '--nodes', 1);
     const removeNames = assertUniqueNames(options.removeNodeName);
@@ -514,10 +514,10 @@ export class TirTrainingClusterService {
     const context = await this.context(options, id);
     const cluster = await this.read(context, id);
     const item = toClusterItem(cluster);
-    assertResizable(item);
+    assertScalable(item);
     const before = item.workers.total;
     const result = {
-      action: 'resize' as const,
+      action: 'scale' as const,
       cancelled: false,
       changed: false,
       item,
@@ -1022,7 +1022,7 @@ export class TirTrainingClusterService {
       '--name'
     );
     const flags = [
-      options.node,
+      options.nodeName,
       options.state,
       options.maxTime,
       options.defaultTime,
@@ -1034,7 +1034,7 @@ export class TirTrainingClusterService {
     if (flags.every((flag) => flag === undefined)) {
       throw usageError(
         'Pass at least one change.',
-        'Use --node, --state, --max-time, --default-time, --extra-config, --default, --no-default, --enable or --disable.'
+        'Use --node-name, --state, --max-time, --default-time, --extra-config, --default, --no-default, --enable or --disable.'
       );
     }
     const context = await this.context(options, id);
@@ -1042,7 +1042,7 @@ export class TirTrainingClusterService {
     const index = assertSavedPartition(config, name, id);
     const before = config.partitions[index]!;
     const after = applyPartitionFlags(before, options);
-    if (options.node !== undefined) {
+    if (options.nodeName !== undefined) {
       assertNodes(after.nodes, nodes);
     }
 
@@ -1081,10 +1081,10 @@ export class TirTrainingClusterService {
     };
   }
 
-  async partitionDelete(
+  async partitionRemove(
     clusterId: string,
     options: TirTrainingClusterPartitionOptions
-  ): Promise<TirTrainingClusterPartitionDeleteResult> {
+  ): Promise<TirTrainingClusterPartitionRemoveResult> {
     const id = assertClusterId(clusterId);
     const name = normalizeRequiredString(
       options.name,
@@ -1096,7 +1096,7 @@ export class TirTrainingClusterService {
     const index = assertSavedPartition(config, name, id);
     const saved = config.partitions[index]!;
     const result = {
-      action: 'partition-delete' as const,
+      action: 'partition-remove' as const,
       cancelled: false,
       name: saved.name,
       training_cluster_id: id,
@@ -1106,7 +1106,7 @@ export class TirTrainingClusterService {
     const confirmed = await confirmByTypingUnlessForced(
       this.dependencies,
       options.force,
-      `Delete partition ${saved.name} of training cluster ${cluster.name} (${id})? Running jobs keep running; queued jobs that name it will not be scheduled.${controllerRestarts(cluster)}`,
+      `Remove partition ${saved.name} of training cluster ${cluster.name} (${id})? Running jobs keep running; queued jobs that name it will not be scheduled.${controllerRestarts(cluster)}`,
       'partition name',
       saved.name
     );
@@ -1129,9 +1129,13 @@ export class TirTrainingClusterService {
   ): Promise<TirTrainingClusterLogListResult> {
     const id = assertClusterId(clusterId);
     const wanted =
-      options.pod === undefined
+      options.replicaName === undefined
         ? undefined
-        : normalizeRequiredString(options.pod, 'Pod', '--pod');
+        : normalizeRequiredString(
+            options.replicaName,
+            'Replica name',
+            '--replica-name'
+          );
     const context = await this.context(options, id);
     await this.readGated(context, id, JOB_STATUSES, 'Logs');
     const pods = await this.call(context, (c) => c.listPods(id));
@@ -1139,12 +1143,12 @@ export class TirTrainingClusterService {
     const result = {
       action: 'log-list' as const,
       lines: [] as string[],
-      pod: null,
-      pods: aliases,
+      replica: null,
+      replicas: aliases,
       training_cluster_id: id
     };
 
-    // As in the console, the first pod unless one is named.
+    // As in the console, the first replica unless one is named.
     const pod =
       wanted === undefined
         ? pods[0]
@@ -1154,15 +1158,15 @@ export class TirTrainingClusterService {
         return result;
       }
       throw usageError(
-        `Training cluster ${id} has no pod ${wanted}.`,
+        `Training cluster ${id} has no replica ${wanted}.`,
         aliases.length === 0
-          ? 'It reports no pods yet; try again shortly.'
-          : `Pass --pod ${aliases.join(', ')}.`
+          ? 'It reports no replicas yet; try again shortly.'
+          : `Pass --replica-name ${aliases.join(', ')}.`
       );
     }
 
     const data = await this.call(context, (c) => c.getPodLogs(id, pod.name));
-    return { ...result, lines: toLogLines(data), pod: pod.alias };
+    return { ...result, lines: toLogLines(data), replica: pod.alias };
   }
 
   // ---- security groups and reserved IPs ----
@@ -2249,9 +2253,9 @@ function applyPartitionFlags(
   const base = { ...emptyPartitionFor(partition), ...partition };
   return {
     ...base,
-    ...(options.node === undefined
+    ...(options.nodeName === undefined
       ? {}
-      : { nodes: parseNodeList(options.node) }),
+      : { nodes: parseNodeList(options.nodeName) }),
     ...(options.state === undefined
       ? {}
       : { state: assertState(options.state) }),
@@ -2285,7 +2289,7 @@ function assertSavedPartition(
   if (isPlatformPartition(name)) {
     throw usageError(
       `Partition ${name} is managed by the platform and cannot be changed.`,
-      `Add your own with ${tcCommand(`partition add ${id} --name <name> --node ALL`)}.`
+      `Add your own with ${tcCommand(`partition add ${id} --name <name> --node-name ALL`)}.`
     );
   }
   const index = findPartition(config, name);
@@ -2653,20 +2657,20 @@ function assertNameFree(
   }
 }
 
-function assertResizable(item: TirTrainingClusterItem): void {
+function assertScalable(item: TirTrainingClusterItem): void {
   const cluster = { id: item.id, name: item.name, status: item.status };
   if (item.status !== 'running') {
-    throw notRunningError(cluster, RUNNING, 'Resizing');
+    throw notRunningError(cluster, RUNNING, 'Scaling');
   }
   if (item.billing.billing_type !== 'hourly') {
     throw new CliError(
-      `Training cluster ${item.name} (${item.id}) is on committed billing. Resizing is available only on hourly billing.`,
+      `Training cluster ${item.name} (${item.id}) is on committed billing. Scaling is available only on hourly billing.`,
       { code: 'TIR_TRAINING_CLUSTER_COMMITTED', exitCode: EXIT_CODES.general }
     );
   }
   if (item.workers.total < 1) {
     throw new CliError(
-      `Training cluster ${item.name} (${item.id}) has no workers to resize.`,
+      `Training cluster ${item.name} (${item.id}) has no workers to scale.`,
       { code: 'TIR_TRAINING_CLUSTER_NO_WORKERS', exitCode: EXIT_CODES.general }
     );
   }

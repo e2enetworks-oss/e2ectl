@@ -27,7 +27,7 @@ export interface TirSfsCreateOptions extends TirContextOptions {
   size: string;
 }
 
-export interface TirSfsUpdateOptions extends TirContextOptions {
+export interface TirSfsResizeOptions extends TirContextOptions {
   size: string;
 }
 
@@ -51,8 +51,8 @@ export interface TirSfsCreateCommandResult {
   waited: false;
 }
 
-export interface TirSfsUpdateCommandResult {
-  action: 'update';
+export interface TirSfsResizeCommandResult {
+  action: 'resize';
   changed: boolean;
   item: TirSfsItem;
   sfs_id: number;
@@ -71,4 +71,4 @@ export type TirSfsCommandResult =
   | TirSfsDeleteCommandResult
   | TirSfsGetCommandResult
   | TirSfsListCommandResult
-  | TirSfsUpdateCommandResult;
+  | TirSfsResizeCommandResult;

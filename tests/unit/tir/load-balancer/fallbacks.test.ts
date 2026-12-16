@@ -750,7 +750,7 @@ describe('tir load-balancer domains, certificates and security groups', () => {
     const error = await failureOf(
       harness.run([
         'domain',
-        'attach',
+        'add',
         '9001',
         '--domain',
         'api.example.com',
@@ -779,7 +779,7 @@ describe('tir load-balancer domains, certificates and security groups', () => {
       await harness.run(
         [
           'domain',
-          'attach',
+          'add',
           '9001',
           '--domain',
           'api.example.com',
@@ -789,7 +789,7 @@ describe('tir load-balancer domains, certificates and security groups', () => {
         ],
         { json: false }
       )
-    ).toBe('Attached the domain to load balancer 9001.\nNo custom domain.\n');
+    ).toBe('Added the domain to load balancer 9001.\nNo custom domain.\n');
   });
 
   it('deletes a certificate whose users are not listed', async () => {

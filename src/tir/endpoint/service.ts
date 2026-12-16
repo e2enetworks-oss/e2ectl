@@ -111,10 +111,10 @@ import type {
   TirEndpointPlanListOptions,
   TirEndpointReplica,
   TirEndpointReplicaEvent,
-  TirEndpointReplicaGetCommandResult,
-  TirEndpointReplicaListCommandResult,
-  TirEndpointReplicaRestartCommandResult,
-  TirEndpointReplicaRestartOptions,
+  TirEndpointWorkerGetCommandResult,
+  TirEndpointWorkerListCommandResult,
+  TirEndpointWorkerRestartCommandResult,
+  TirEndpointWorkerRestartOptions,
   TirEndpointSecurityGroup,
   TirEndpointSecurityGroupAttachOptions,
   TirEndpointSecurityGroupDetachOptions,
@@ -338,7 +338,9 @@ export class TirEndpointService {
       ...(options.name === undefined
         ? {}
         : { name: normalizeEndpointName(options.name) }),
-      ...(options.image === undefined ? {} : { image: options.image }),
+      ...(options.publicImage === undefined
+        ? {}
+        : { image: options.publicImage }),
       ...(options.command === undefined ? {} : { command: options.command }),
       ...(options.args === undefined ? {} : { args: options.args }),
       ...(env === undefined ? {} : { env })
@@ -346,7 +348,7 @@ export class TirEndpointService {
 
     const customContainerChange =
       read.raw.framework === 'custom' &&
-      (options.image !== undefined ||
+      (options.publicImage !== undefined ||
         options.command !== undefined ||
         options.args !== undefined ||
         override.env !== undefined);
@@ -354,7 +356,7 @@ export class TirEndpointService {
     if (options.postCommitBehavior !== undefined) {
       if (
         options.name !== undefined ||
-        options.image !== undefined ||
+        options.publicImage !== undefined ||
         options.command !== undefined ||
         options.args !== undefined ||
         override.env !== undefined
@@ -409,7 +411,7 @@ export class TirEndpointService {
     // dropped silently.
     if (customContainerChange && options.name !== undefined) {
       throw usage(
-        '--name cannot be combined with --image, --command, --args, --env or --remove-env on a custom endpoint.',
+        '--name cannot be combined with --public-image, --command, --args, --env or --remove-env on a custom endpoint.',
         'Rename it in a separate update.'
       );
     }
@@ -897,9 +899,9 @@ export class TirEndpointService {
     const id = assertEndpointId(endpointId);
     const read = await this.preRead(id, options);
     const pod = normalizeRequiredString(
-      options.worker,
+      options.workerName,
       'Worker name',
-      '--worker'
+      '--worker-name'
     );
     if (options.lines !== undefined && options.seconds !== undefined) {
       throw usage('Pass --lines or --seconds, not both.', 'Drop one.');
@@ -959,25 +961,25 @@ export class TirEndpointService {
     };
   }
 
-  async replicaList(
+  async workerList(
     endpointId: string,
     options: TirEndpointContextOptions
-  ): Promise<TirEndpointReplicaListCommandResult> {
+  ): Promise<TirEndpointWorkerListCommandResult> {
     const id = assertEndpointId(endpointId);
     const read = await this.preRead(id, options);
     const rows = await read.client.listReplicas(id);
     return {
-      action: 'replica-list',
+      action: 'worker-list',
       endpoint_id: id,
       items: rows.map(toReplica)
     };
   }
 
-  async replicaGet(
+  async workerGet(
     endpointId: string,
     workerName: string,
     options: TirEndpointContextOptions
-  ): Promise<TirEndpointReplicaGetCommandResult> {
+  ): Promise<TirEndpointWorkerGetCommandResult> {
     const id = assertEndpointId(endpointId);
     const pod = normalizeRequiredString(
       workerName,
@@ -996,12 +998,12 @@ export class TirEndpointService {
       throw new CliError(`Model endpoint ${id} has no worker ${pod}.`, {
         code: 'TIR_NOT_FOUND',
         exitCode: EXIT_CODES.general,
-        suggestion: `Run \`${formatTirCommand(`endpoint replica list ${id}`)}\` for its workers.`
+        suggestion: `Run \`${formatTirCommand(`endpoint worker list ${id}`)}\` for its workers.`
       });
     }
     const status = row.status;
     return {
-      action: 'replica-get',
+      action: 'worker-get',
       endpoint_id: id,
       item: {
         ...toReplica(row),
@@ -1014,11 +1016,11 @@ export class TirEndpointService {
     };
   }
 
-  async replicaRestart(
+  async workerRestart(
     endpointId: string,
     workerName: string,
-    options: TirEndpointReplicaRestartOptions
-  ): Promise<TirEndpointReplicaRestartCommandResult> {
+    options: TirEndpointWorkerRestartOptions
+  ): Promise<TirEndpointWorkerRestartCommandResult> {
     const id = assertEndpointId(endpointId);
     const pod = normalizeRequiredString(
       workerName,
@@ -1034,7 +1036,7 @@ export class TirEndpointService {
     );
     if (!confirmed) {
       return {
-        action: 'replica-restart',
+        action: 'worker-restart',
         cancelled: true,
         changed: false,
         endpoint_id: id,
@@ -1043,7 +1045,7 @@ export class TirEndpointService {
     }
     await read.client.deleteReplica(id, pod);
     return {
-      action: 'replica-restart',
+      action: 'worker-restart',
       cancelled: false,
       changed: true,
       endpoint_id: id,
@@ -1059,10 +1061,12 @@ export class TirEndpointService {
     const read = await this.preRead(id, options);
     assertMetricsAvailable(id, read.raw);
     const interval = assertInterval(options.interval);
-    assertReplica(options.replica, id);
+    assertWorkerName(options.workerName, id);
     const data = await read.client.getMonitoring(id, options.section, {
       interval,
-      ...(options.replica === undefined ? {} : { replica: options.replica })
+      ...(options.workerName === undefined
+        ? {}
+        : { replica: options.workerName })
     });
     // Summary cards are { metric: number }; a card that shares a chart's key
     // replaces that chart's last value.
@@ -1098,10 +1102,12 @@ export class TirEndpointService {
     const read = await this.preRead(id, options);
     assertMetricsAvailable(id, read.raw);
     const interval = assertInterval(options.interval);
-    assertReplica(options.replica, id);
+    assertWorkerName(options.workerName, id);
     const data = await read.client.getMonitoring(id, options.section, {
       interval,
-      ...(options.replica === undefined ? {} : { replica: options.replica })
+      ...(options.workerName === undefined
+        ? {}
+        : { replica: options.workerName })
     });
     const charts = parseCharts(data);
     const series = charts.get(metric);
@@ -1304,7 +1310,7 @@ export class TirEndpointService {
     const existing = attached.find((row) => row.id === vpcIpId);
     if (existing !== undefined) {
       return {
-        action: 'vpc-attach',
+        action: 'vpc-ip-attach',
         connection_status: existing.connection_status,
         done_ids: [vpcIpId],
         endpoint_id: id,
@@ -1317,7 +1323,7 @@ export class TirEndpointService {
         {
           code: 'TIR_ENDPOINT_VPC_ALREADY_ATTACHED',
           exitCode: EXIT_CODES.general,
-          suggestion: `Detach VPC IP ${attached[0]!.id} first with \`${formatTirCommand(`endpoint vpc detach ${id} --vpc-ip-id ${attached[0]!.id}`)}\`.`
+          suggestion: `Detach VPC IP ${attached[0]!.id} first with \`${formatTirCommand(`endpoint vpc-ip detach ${id} --vpc-ip-id ${attached[0]!.id}`)}\`.`
         }
       );
     }
@@ -1357,7 +1363,7 @@ export class TirEndpointService {
       return rows.find((row) => row.id === vpcIpId)?.connection_status ?? null;
     });
     return {
-      action: 'vpc-attach',
+      action: 'vpc-ip-attach',
       connection_status: status,
       done_ids: [vpcIpId],
       endpoint_id: id,
@@ -1394,7 +1400,7 @@ export class TirEndpointService {
     );
     if (!confirmed) {
       return {
-        action: 'vpc-detach',
+        action: 'vpc-ip-detach',
         cancelled: true,
         changed: false,
         done_ids: [],
@@ -1408,7 +1414,7 @@ export class TirEndpointService {
       throw explainVpcDetachError(error, id, vpcIpId);
     }
     return {
-      action: 'vpc-detach',
+      action: 'vpc-ip-detach',
       cancelled: false,
       changed: true,
       done_ids: [vpcIpId],
@@ -1825,7 +1831,7 @@ export class TirEndpointService {
       throw tirWaitTimeoutError({
         id,
         noun: 'Model endpoint',
-        note: `A large model can take many minutes to download and load; \`endpoint get\` shows its status. A worker that keeps stopping turns the endpoint to error and back to deploying: \`${formatTirCommand(`endpoint log list ${id} --worker <worker>`)}\` shows why.`,
+        note: `A large model can take many minutes to download and load; \`endpoint get\` shows its status. A worker that keeps stopping turns the endpoint to error and back to deploying: \`${formatTirCommand(`endpoint log list ${id} --worker-name <worker>`)}\` shows why.`,
         product: 'endpoint'
       });
     }
@@ -1835,7 +1841,7 @@ export class TirEndpointService {
         {
           code: 'TIR_ENDPOINT_FAILED',
           exitCode: EXIT_CODES.general,
-          suggestion: `Run \`${formatTirCommand(`endpoint log list ${id} --worker <worker>`)}\` to see why.`
+          suggestion: `Run \`${formatTirCommand(`endpoint log list ${id} --worker-name <worker>`)}\` to see why.`
         }
       );
     }
@@ -2576,14 +2582,14 @@ function assertInterval(value: string): string {
   return value;
 }
 
-function assertReplica(replica: string | undefined, id: number): void {
+function assertWorkerName(replica: string | undefined, id: number): void {
   if (replica === undefined || replica === 'all') {
     return;
   }
   if (!replica.startsWith(`is-${id}-`)) {
     throw usage(
-      `--replica ${replica} does not belong to endpoint ${id}.`,
-      `Pass --replica is-${id}-... or leave it out for all workers.`
+      `--worker-name ${replica} does not belong to endpoint ${id}.`,
+      `Pass --worker-name is-${id}-... or leave it out for all workers.`
     );
   }
 }
@@ -2714,13 +2720,13 @@ function assertNoForbiddenUpdate(
   options: TirEndpointUpdateOptions
 ): void {
   if (
-    (options.image !== undefined ||
+    (options.publicImage !== undefined ||
       options.command !== undefined ||
       options.args !== undefined) &&
     raw.framework !== 'custom'
   ) {
     throw usage(
-      '--image, --command and --args are only for the custom framework.',
+      '--public-image, --command and --args are only for the custom framework.',
       'Drop them.'
     );
   }

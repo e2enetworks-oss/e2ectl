@@ -58,8 +58,8 @@ import type {
   TirDatasetObjectListOptions,
   TirDatasetObjectUploadCommandResult,
   TirDatasetObjectUploadOptions,
-  TirDatasetUpdateCommandResult,
-  TirDatasetUpdateOptions
+  TirDatasetResizeCommandResult,
+  TirDatasetResizeOptions
 } from './types.js';
 
 // Lowercase letters, digits and dashes, starting and ending with a letter
@@ -164,10 +164,10 @@ export class TirDatasetService {
     return { action: 'create', items: [ready], waited: true };
   }
 
-  async update(
+  async resize(
     datasetId: string,
-    options: TirDatasetUpdateOptions
-  ): Promise<TirDatasetUpdateCommandResult> {
+    options: TirDatasetResizeOptions
+  ): Promise<TirDatasetResizeCommandResult> {
     const id = assertDatasetId(datasetId);
     const size = normalizeMinimumInteger(
       options.size,
@@ -181,7 +181,7 @@ export class TirDatasetService {
 
     if (current.size_gb === size) {
       return {
-        action: 'update',
+        action: 'resize',
         changed: false,
         dataset_id: id,
         item: current,
@@ -199,7 +199,7 @@ export class TirDatasetService {
       toDatasetItem(await readDataset(client, id))
     );
     return {
-      action: 'update',
+      action: 'resize',
       changed: true,
       dataset_id: id,
       item,

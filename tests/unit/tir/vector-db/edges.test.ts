@@ -304,7 +304,7 @@ describe('tir vector-db create and resize edges', () => {
     const harness = await createHarness({
       client: fakeClient({ getVectorDb: () => Promise.resolve(bare) })
     });
-    await harness.run(['tir', 'vector-db', 'resize', '7001', '--nodes', '4']);
+    await harness.run(['tir', 'vector-db', 'scale', '7001', '--nodes', '4']);
     expect(harness.confirm).toHaveBeenCalledWith(
       expect.stringMatching(
         /^Grow vector database \S+ \(7001\) to 4 nodes\? This adds up to 4 nodes at the plan's hourly rate\. Nodes cannot be removed later\./

@@ -60,7 +60,7 @@ describe('tir autoscale-group sparse groups', () => {
     expect(result).not.toHaveProperty('warnings');
   });
 
-  it('resizes from an unknown count and warns about billing without a currency', async () => {
+  it('scales from an unknown count and warns about billing without a currency', async () => {
     const pricing = { ...group().pricing!, currency: null };
     const harness = await createHarness({
       client: {
@@ -74,9 +74,9 @@ describe('tir autoscale-group sparse groups', () => {
     });
 
     const result = (await harness.run([
-      'resize',
+      'scale',
       '501',
-      '--nodes',
+      '--vms',
       '3',
       '--force'
     ])) as {
@@ -89,14 +89,14 @@ describe('tir autoscale-group sparse groups', () => {
     );
   });
 
-  it('adds no billing line when a resize lowers the count', async () => {
+  it('adds no billing line when a scale lowers the count', async () => {
     const harness = await createHarness({
       client: {
         getGroup: vi.fn(() => Promise.resolve(group({ desired_replicas: 4 })))
       }
     });
 
-    const result = (await harness.run(['resize', '501', '--nodes', '3'])) as {
+    const result = (await harness.run(['scale', '501', '--vms', '3'])) as {
       warnings: string[];
     };
 
@@ -112,14 +112,14 @@ describe('tir autoscale-group sparse groups', () => {
       }
     });
 
-    const result = (await harness.run(['node', 'list', '501'])) as {
+    const result = (await harness.run(['vm', 'list', '501'])) as {
       items: { vpc_ip: string | null }[];
     };
 
     expect(result.items[0]?.vpc_ip).toBeNull();
   });
 
-  it('reads monitoring for every VM when no --node-name is given', async () => {
+  it('reads monitoring for every VM when no --vm-name is given', async () => {
     const harness = await createHarness({
       client: {
         getMonitoring: vi.fn(() =>
@@ -128,7 +128,7 @@ describe('tir autoscale-group sparse groups', () => {
       }
     });
 
-    const result = (await harness.run(['node', 'metric', 'list', '501'])) as {
+    const result = (await harness.run(['vm', 'metric', 'list', '501'])) as {
       item: { nodes: unknown[] };
     };
 
@@ -195,7 +195,7 @@ describe('tir autoscale-group sparse groups', () => {
       }
     });
 
-    await harness.run(['update', '501', '--max-replicas', '6', '--force']);
+    await harness.run(['update', '501', '--max-vms', '6', '--force']);
 
     expect(bodyOf(harness.client.updateGroup)).toEqual({
       base_max_replicas: 6,
@@ -261,7 +261,7 @@ describe('tir autoscale-group schedule edge cases', () => {
             '501',
             '--cron',
             '0 9 * * *',
-            '--count',
+            '--vms',
             '3'
           ])
         )
@@ -280,7 +280,7 @@ describe('tir autoscale-group schedule edge cases', () => {
       }
     });
     for (const args of [
-      ['schedule', 'update', '501', '91', '--count', '2'],
+      ['schedule', 'update', '501', '91', '--vms', '2'],
       ['schedule', 'delete', '501', '91', '--force']
     ]) {
       const error = await failureOf(harness.run(args));
@@ -297,18 +297,18 @@ describe('tir autoscale-group schedule edge cases', () => {
     });
     const base = ['schedule', 'create', '501', '--cron', '0 9 * * *'];
     expect(
-      (await failureOf(harness.run([...base, '--count', '2', '--name', '  '])))
+      (await failureOf(harness.run([...base, '--vms', '2', '--name', '  '])))
         .message
     ).toBe('A schedule name cannot be empty.');
     expect(
       (
         await failureOf(
-          harness.run([...base, '--count', '2', '--name', 'n'.repeat(129)])
+          harness.run([...base, '--vms', '2', '--name', 'n'.repeat(129)])
         )
       ).message
     ).toBe('A schedule name can have up to 128 characters.');
     expect(
-      (await failureOf(harness.run([...base, '--count', '2', '--hold', '8x'])))
+      (await failureOf(harness.run([...base, '--vms', '2', '--hold', '8x'])))
         .message
     ).toBe('Hold "8x" is not a duration from 1m to 30d, or permanent.');
     expect(harness.client.updateGroup).not.toHaveBeenCalled();
@@ -329,9 +329,9 @@ describe('tir autoscale-group schedule edge cases', () => {
         )
       }
     });
-    expect(
-      (await failureOf(small.run([...base, '--count', '1']))).message
-    ).toBe('A schedule count must be below the group maximum of 1.');
+    expect((await failureOf(small.run([...base, '--vms', '1']))).message).toBe(
+      'A schedule count must be below the group maximum of 1.'
+    );
   });
 
   it('names a new schedule past an unnamed one', async () => {
@@ -364,7 +364,7 @@ describe('tir autoscale-group schedule edge cases', () => {
       '501',
       '--cron',
       '0 9 * * *',
-      '--count',
+      '--vms',
       '2'
     ]);
 
@@ -398,7 +398,7 @@ describe('tir autoscale-group schedule edge cases', () => {
           '501',
           '--cron',
           '0 9 * * *',
-          '--count',
+          '--vms',
           '2'
         ])
       );
@@ -458,7 +458,7 @@ describe('tir autoscale-group schedule edge cases', () => {
         '501',
         '--cron',
         '0 9 * * *',
-        '--count',
+        '--vms',
         '2'
       ])
     );
@@ -582,7 +582,7 @@ describe('tir autoscale-group launch failures', () => {
   ];
 
   it.each([
-    ['inventory', 'Try a smaller --min-replicas or another plan'],
+    ['inventory', 'Try a smaller --min-vms or another plan'],
     ['config', 'Check the settings with'],
     ['quota', 'Ask for less with update']
   ])('gives the next step for a %s failure', async (kind, step) => {

@@ -68,7 +68,7 @@ const RULES: Rule[] = [
     code: 'TIR_NOT_FOUND',
     pattern: /is not a node in this autoscale group/i,
     suggestion: (context) =>
-      `Pass a current VM name from ${cmd(`${GROUP} node list ${idOr(context)}`)}.`
+      `Pass a current VM name from ${cmd(`${GROUP} vm list ${idOr(context)}`)}.`
   },
   {
     code: 'TIR_NOT_FOUND',
@@ -178,7 +178,7 @@ const RULES: Rule[] = [
     code: 'TIR_AUTOSCALE_GROUP_VPC',
     pattern: /no free IP address|has room for|room for \d+ replica/i,
     suggestion: () =>
-      'Lower --max-replicas, or choose a VPC with a free IP for every VM the group can grow to.'
+      'Lower --max-vms, or choose a VPC with a free IP for every VM the group can grow to.'
   },
   {
     code: 'TIR_AUTOSCALE_GROUP_VPC',

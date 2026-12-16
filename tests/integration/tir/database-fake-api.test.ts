@@ -443,7 +443,7 @@ describe('tir database against a fake TIR API', () => {
         'replica',
         'remove',
         '9101',
-        '--replica',
+        '--node-name',
         'pg-9101-r1',
         '--force'
       ]);

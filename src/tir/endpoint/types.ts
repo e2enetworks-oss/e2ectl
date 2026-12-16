@@ -226,7 +226,7 @@ export interface TirEndpointReplicaEvent {
   type: string | null;
 }
 
-// replica get: the worker's row from the list, its status message and the
+// worker get: the worker's row from the list, its status message and the
 // events the detail read returns.
 export interface TirEndpointReplicaDetail extends TirEndpointReplica {
   events: TirEndpointReplicaEvent[];
@@ -350,14 +350,14 @@ export interface TirEndpointSecurityGroupListCommandResult {
   items: TirEndpointSecurityGroup[];
 }
 
-export interface TirEndpointReplicaListCommandResult {
-  action: 'replica-list';
+export interface TirEndpointWorkerListCommandResult {
+  action: 'worker-list';
   endpoint_id: number;
   items: TirEndpointReplica[];
 }
 
-export interface TirEndpointReplicaGetCommandResult {
-  action: 'replica-get';
+export interface TirEndpointWorkerGetCommandResult {
+  action: 'worker-get';
   endpoint_id: number;
   item: TirEndpointReplicaDetail;
 }
@@ -393,7 +393,7 @@ export interface TirEndpointVpcDetachOptions extends TirContextOptions {
 }
 
 export interface TirEndpointVpcAttachCommandResult {
-  action: 'vpc-attach';
+  action: 'vpc-ip-attach';
   // The connection is scheduled; this is its status when the call returns.
   connection_status: string | null;
   done_ids: number[];
@@ -402,7 +402,7 @@ export interface TirEndpointVpcAttachCommandResult {
 }
 
 export interface TirEndpointVpcDetachCommandResult {
-  action: 'vpc-detach';
+  action: 'vpc-ip-detach';
   cancelled: boolean;
   changed: boolean;
   done_ids: number[];
@@ -410,8 +410,8 @@ export interface TirEndpointVpcDetachCommandResult {
   vpc_ip_ids: number[];
 }
 
-export interface TirEndpointReplicaRestartCommandResult {
-  action: 'replica-restart';
+export interface TirEndpointWorkerRestartCommandResult {
+  action: 'worker-restart';
   cancelled: boolean;
   changed: boolean;
   endpoint_id: number;
@@ -495,9 +495,9 @@ export type TirEndpointCommandResult =
   | TirEndpointMetricGetCommandResult
   | TirEndpointMetricListCommandResult
   | TirEndpointPlanListCommandResult
-  | TirEndpointReplicaGetCommandResult
-  | TirEndpointReplicaListCommandResult
-  | TirEndpointReplicaRestartCommandResult
+  | TirEndpointWorkerGetCommandResult
+  | TirEndpointWorkerListCommandResult
+  | TirEndpointWorkerRestartCommandResult
   | TirEndpointSecurityGroupListCommandResult
   | TirEndpointStateCommandResult
   | TirEndpointVpcAttachCommandResult
@@ -539,7 +539,7 @@ export interface TirEndpointCreateOptions
   frameworkVersionId: string;
   huggingFaceId?: string;
   hfIntegrationId?: string;
-  image?: string;
+  publicImage?: string;
   initialCooldown?: string;
   maxWorkers: string;
   minWorkers: string;
@@ -563,7 +563,7 @@ export interface TirEndpointUpdateOptions extends TirContextOptions {
   env?: string[];
   envFile?: string;
   force?: boolean;
-  image?: string;
+  publicImage?: string;
   name?: string;
   postCommitBehavior?: TirPostCommitBehavior;
   removeEnv?: string[];
@@ -610,7 +610,7 @@ export interface TirEndpointAutoscaleDisableOptions extends TirContextOptions {
 export interface TirEndpointLogListOptions extends TirContextOptions {
   lines?: string;
   seconds?: string;
-  worker: string;
+  workerName: string;
 }
 
 export interface TirEndpointAccessLogGetOptions extends TirContextOptions {
@@ -620,7 +620,7 @@ export interface TirEndpointAccessLogGetOptions extends TirContextOptions {
 export interface TirEndpointMetricOptions extends TirContextOptions {
   interval: string;
   metric?: string;
-  replica?: string;
+  workerName?: string;
   section: 'gpu' | 'overview';
 }
 
@@ -642,7 +642,7 @@ export interface TirEndpointSecurityGroupDetachOptions extends TirContextOptions
   securityGroupId: string[];
 }
 
-export interface TirEndpointReplicaRestartOptions extends TirContextOptions {
+export interface TirEndpointWorkerRestartOptions extends TirContextOptions {
   force?: boolean;
 }
 

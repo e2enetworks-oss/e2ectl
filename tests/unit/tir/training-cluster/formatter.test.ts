@@ -111,7 +111,7 @@ describe('tir training cluster no-change notes', () => {
     expect(
       noChangeNote({
         ...base,
-        action: 'resize',
+        action: 'scale',
         nodes: { before: 2, after: 2 },
         removed_node_names: []
       })
@@ -301,7 +301,7 @@ describe('tir training cluster changes', () => {
     expect(
       render({
         ...base,
-        action: 'resize',
+        action: 'scale',
         nodes: { after: 4, before: 2 },
         removed_node_names: []
       })
@@ -309,7 +309,7 @@ describe('tir training cluster changes', () => {
     expect(
       render({
         ...base,
-        action: 'resize',
+        action: 'scale',
         nodes: { after: 4, before: 2 },
         removed_node_names: [],
         waited: true

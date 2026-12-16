@@ -782,7 +782,7 @@ export class TirDatabaseService {
     options: TirDatabaseReplicaRemoveOptions
   ): Promise<TirDatabaseReplicaRemoveCommandResult> {
     const id = normalizeDatabaseId(databaseId);
-    const replica = normalizeReplicaName(options.replica);
+    const replica = normalizeReplicaName(options.nodeName);
     const { client } = await this.createClient(options);
     const current = await this.readItem(client, id);
     if (current.status !== 'running' && current.status !== 'degraded') {
@@ -1698,7 +1698,7 @@ export class TirDatabaseService {
     }
     let metrics;
     try {
-      metrics = await client.getMetrics(id, interval.api, options.node);
+      metrics = await client.getMetrics(id, interval.api, options.nodeName);
     } catch (error: unknown) {
       throw explainDatabaseError(error, id, 'metric');
     }
@@ -1724,7 +1724,7 @@ export class TirDatabaseService {
     }
     let metrics;
     try {
-      metrics = await client.getMetrics(id, interval.api, options.node);
+      metrics = await client.getMetrics(id, interval.api, options.nodeName);
     } catch (error: unknown) {
       throw explainDatabaseError(error, id, 'metric');
     }
@@ -1738,7 +1738,7 @@ export class TirDatabaseService {
     const { items, unit } = toMetricSeriesItems(
       metrics,
       metric,
-      options.node ?? null
+      options.nodeName ?? null
     );
     return {
       action: 'metric-get',

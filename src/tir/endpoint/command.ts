@@ -26,7 +26,7 @@ import type {
   TirEndpointLogListOptions,
   TirEndpointMetricOptions,
   TirEndpointPlanListOptions,
-  TirEndpointReplicaRestartOptions,
+  TirEndpointWorkerRestartOptions,
   TirEndpointSecurityGroupAttachOptions,
   TirEndpointSecurityGroupDetachOptions,
   TirEndpointStateOptions,
@@ -243,7 +243,7 @@ export function buildTirEndpointCommand(runtime: CliRuntime): Command {
             )
             .addHelpText(
               'after',
-              `\nExamples:\n  ${formatTirCommand('endpoint create --name qwen-chat --framework vllm --framework-version-id <framework-version-id> --hugging-face-id Qwen/Qwen3-8B --hf-integration-id <integration-id> --plan-id <plan-id> --min-workers 1 --max-workers 1 --wait')}\n  ${formatTirCommand('endpoint create --name reranker --framework custom --framework-version-id <framework-version-id> --image ghcr.io/acme/reranker:1.2 --plan-id <plan-id> --wait')}\n  ${formatTirCommand('endpoint create --name qwen-private --framework vllm --framework-version-id <framework-version-id> --hugging-face-id Qwen/Qwen3-8B --hf-integration-id <integration-id> --private-cluster-id <private-cluster-id> --cpu 26 --memory 250 --gpu 1')}\nFind <framework-version-id> with ${formatTirCommand('endpoint framework list')}, <plan-id> with ${formatTirCommand('endpoint plan list --framework vllm')}, <private-cluster-id> with ${formatTirCommand('private-cluster list')} and <integration-id> with ${formatTirExternalIntegrationCommand('list --type hugging-face')}; if there is none, create a Hugging Face external integration with ${formatTirExternalIntegrationCommand('create --type hugging-face --name <name> --token-file <path>')}.\n`
+              `\nExamples:\n  ${formatTirCommand('endpoint create --name qwen-chat --framework vllm --framework-version-id <framework-version-id> --hugging-face-id Qwen/Qwen3-8B --hf-integration-id <integration-id> --plan-id <plan-id> --min-workers 1 --max-workers 1 --wait')}\n  ${formatTirCommand('endpoint create --name reranker --framework custom --framework-version-id <framework-version-id> --public-image ghcr.io/acme/reranker:1.2 --plan-id <plan-id> --wait')}\n  ${formatTirCommand('endpoint create --name qwen-private --framework vllm --framework-version-id <framework-version-id> --hugging-face-id Qwen/Qwen3-8B --hf-integration-id <integration-id> --private-cluster-id <private-cluster-id> --cpu 26 --memory 250 --gpu 1')}\nFind <framework-version-id> with ${formatTirCommand('endpoint framework list')}, <plan-id> with ${formatTirCommand('endpoint plan list --framework vllm')}, <private-cluster-id> with ${formatTirCommand('private-cluster list')} and <integration-id> with ${formatTirExternalIntegrationCommand('list --type hugging-face')}; if there is none, create a Hugging Face external integration with ${formatTirExternalIntegrationCommand('create --type hugging-face --name <name> --token-file <path>')}.\n`
             )
             .requiredOption(
               '--name <name>',
@@ -280,7 +280,7 @@ export function buildTirEndpointCommand(runtime: CliRuntime): Command {
               '--hf-integration-id <id>',
               `Integration id from \`${formatTirCommand('external-integration list --type hugging-face')}\`; required with --hugging-face-id.`
             )
-            .option('--image <ref>', 'Public image reference; custom only.')
+            .option('--public-image <name:tag>', 'Public image; custom only.')
             .option(
               '--command <cmd>',
               'Container command as a JSON list; custom only.'
@@ -463,7 +463,7 @@ export function buildTirEndpointCommand(runtime: CliRuntime): Command {
           '--name <name>',
           'New name; on a custom endpoint, not with container or env changes.'
         )
-        .option('--image <ref>', 'New image; custom only.')
+        .option('--public-image <name:tag>', 'New public image; custom only.')
         .option('--command <cmd>', 'New command as a JSON list; custom only.')
         .option('--args <text>', 'New args as a JSON list; custom only.')
         .option(
@@ -574,8 +574,8 @@ export function buildTirEndpointCommand(runtime: CliRuntime): Command {
       .command('list <endpointId>')
       .description("One worker's log lines.")
       .requiredOption(
-        '--worker <name>',
-        'Worker name, from `endpoint replica list`.'
+        '--worker-name <name>',
+        'Worker name, from `endpoint worker list`.'
       )
       .option('--lines <n>', 'Number of lines (1 or more).')
       .option('--seconds <n>', 'Lines from the last seconds (1 or more).')
@@ -631,11 +631,11 @@ export function buildTirEndpointCommand(runtime: CliRuntime): Command {
   });
   command.addCommand(accessLog);
 
-  const replica = new Command('replica').description(
+  const worker = new Command('worker').description(
     'The workers of a model endpoint.'
   );
   addTirContextOptions(
-    replica
+    worker
       .command('list <endpointId>')
       .description('List the workers with status and node.')
   ).action(
@@ -644,11 +644,11 @@ export function buildTirEndpointCommand(runtime: CliRuntime): Command {
       options: TirEndpointContextOptions,
       commandInstance: Command
     ) => {
-      write(await service.replicaList(endpointId, options), commandInstance);
+      write(await service.workerList(endpointId, options), commandInstance);
     }
   );
   addTirContextOptions(
-    replica
+    worker
       .command('get <endpointId> <workerName>')
       .description('Show one worker, including its events.')
   ).action(
@@ -659,13 +659,13 @@ export function buildTirEndpointCommand(runtime: CliRuntime): Command {
       commandInstance: Command
     ) => {
       write(
-        await service.replicaGet(endpointId, workerName, options),
+        await service.workerGet(endpointId, workerName, options),
         commandInstance
       );
     }
   );
   addTirContextOptions(
-    replica
+    worker
       .command('restart <endpointId> <workerName>')
       .description(
         'Remove one worker so a new one takes its place. Always asks first.'
@@ -675,19 +675,19 @@ export function buildTirEndpointCommand(runtime: CliRuntime): Command {
     async (
       endpointId: string,
       workerName: string,
-      options: TirEndpointReplicaRestartOptions,
+      options: TirEndpointWorkerRestartOptions,
       commandInstance: Command
     ) => {
       write(
-        await service.replicaRestart(endpointId, workerName, options),
+        await service.workerRestart(endpointId, workerName, options),
         commandInstance
       );
     }
   );
-  replica.action(() => {
-    replica.outputHelp();
+  worker.action(() => {
+    worker.outputHelp();
   });
-  command.addCommand(replica);
+  command.addCommand(worker);
 
   const metric = new Command('metric').description('Monitoring metrics.');
   addTirContextOptions(
@@ -706,7 +706,7 @@ export function buildTirEndpointCommand(runtime: CliRuntime): Command {
           .choices([...METRIC_INTERVALS])
           .default('5m')
       )
-      .option('--replica <name|all>', 'One worker, or all.')
+      .option('--worker-name <name|all>', 'One worker, or all.')
   ).action(
     async (
       endpointId: string,
@@ -734,7 +734,7 @@ export function buildTirEndpointCommand(runtime: CliRuntime): Command {
           .choices([...METRIC_INTERVALS])
           .default('5m')
       )
-      .option('--replica <name|all>', 'One worker, or all.')
+      .option('--worker-name <name|all>', 'One worker, or all.')
   ).action(
     async (
       endpointId: string,
@@ -869,7 +869,7 @@ export function buildTirEndpointCommand(runtime: CliRuntime): Command {
   });
   command.addCommand(securityGroup);
 
-  const vpc = new Command('vpc').description(
+  const vpc = new Command('vpc-ip').description(
     'The VPC IP attached to a model endpoint.'
   );
   addTirContextOptions(

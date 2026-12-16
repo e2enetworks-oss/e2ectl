@@ -466,7 +466,7 @@ function buildReplicaCommand(
         .command('remove <databaseId>')
         .description('Remove a named read replica. Always asks first.')
         .requiredOption(
-          '--replica <name>',
+          '--node-name <name>',
           'Replica node name from `tir database node list` or the `replica add` output.'
         )
         .option('--force', 'Skip the confirmation prompt.'),
@@ -865,7 +865,7 @@ function buildMetricCommand(
         .description(
           'Show current, average, peak and minimum for every metric.'
         )
-        .option('--node <name>', 'Node to read. Default is the primary.')
+        .option('--node-name <name>', 'Node to read. Default is the primary.')
     )
   ).action(
     async (
@@ -885,7 +885,7 @@ function buildMetricCommand(
           '--metric <key>',
           'Metric key, such as cpu_utilization.'
         )
-        .option('--node <name>', 'Node to read. Default is the primary.')
+        .option('--node-name <name>', 'Node to read. Default is the primary.')
     )
   ).action(
     async (

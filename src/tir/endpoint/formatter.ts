@@ -40,19 +40,19 @@ export function renderTirEndpointResult(
       return result.cancelled
         ? 'Deletion cancelled.\n'
         : `Deleted model endpoint ${result.endpoint_id}.\n`;
-    case 'replica-restart':
+    case 'worker-restart':
       return result.cancelled
         ? 'Cancelled.\n'
         : `Restarting worker ${result.item.pod_name}; a new worker takes its place.\n`;
-    case 'replica-list':
+    case 'worker-list':
       return result.items.length === 0
         ? 'No workers found.\n'
         : `${formatReplicaTable(result.items)}\n`;
-    case 'replica-get':
+    case 'worker-get':
       return formatReplica(result.item);
-    case 'vpc-attach':
+    case 'vpc-ip-attach':
       return `VPC IP ${result.vpc_ip_ids[0]} attach scheduled for endpoint ${result.endpoint_id} (${result.connection_status ?? 'connecting'}).\n`;
-    case 'vpc-detach':
+    case 'vpc-ip-detach':
       return result.cancelled
         ? 'Cancelled.\n'
         : `Detached VPC IP ${result.vpc_ip_ids[0]} from endpoint ${result.endpoint_id}.\n`;

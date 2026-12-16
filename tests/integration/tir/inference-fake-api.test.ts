@@ -314,7 +314,7 @@ describe('tir inference against a fake TIR API', () => {
       'log',
       'list',
       '5512',
-      '--worker',
+      '--worker-name',
       'is-5512-0'
     ]);
     expect(json.exitCode).toBe(0);
@@ -336,7 +336,7 @@ describe('tir inference against a fake TIR API', () => {
       'log',
       'list',
       '5512',
-      '--worker',
+      '--worker-name',
       'is-5512-0'
     ]);
     expect(human.stdout).toBe(
@@ -623,7 +623,7 @@ describe('tir inference against a fake TIR API', () => {
         'custom',
         '--framework-version-id',
         '90',
-        '--image',
+        '--public-image',
         'ghcr.io/acme/api:1',
         '--command',
         '["python3","serve.py"]',
