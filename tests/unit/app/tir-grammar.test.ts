@@ -66,6 +66,8 @@ const REFERENCE_ID_FLAGS = new Set([
   '--hugging-face-id',
   '--image-version-id',
   '--model-id',
+  '--myaccount-project-id',
+  '--myaccount-vpc-id',
   '--node-pool-committed-plan-id',
   '--node-pool-plan-id',
   '--parameter-group-id',

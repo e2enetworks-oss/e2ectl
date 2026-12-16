@@ -163,7 +163,11 @@ This page lists every code.
 | `TIR_SECURITY_GROUP_NAME_TAKEN` | 1    | A security group already has that name.                          |
 | `TIR_VPC_CIDR_UNAVAILABLE`      | 1    | That address range is not available.                             |
 | `TIR_VPC_IN_USE`                | 1    | The VPC still has attached resources.                            |
+| `TIR_VPC_IP_CREATE_FAILED`      | 1    | No VPC IP could be reserved from that MyAccount VPC.             |
+| `TIR_VPC_IP_IN_USE`             | 1    | The VPC IP is attached to a resource.                            |
 | `TIR_VPC_IP_NOT_ATTACHED`       | 1    | The VPC IP is not attached to that container.                    |
+| `TIR_VPC_IP_VPC_NOT_ACTIVE`     | 1    | The MyAccount VPC is not active yet.                             |
+| `TIR_VPC_IP_VPC_UNSUPPORTED`    | 1    | The MyAccount VPC does not use an E2E address range.             |
 | `TIR_VPC_LIMIT`                 | 1    | The VPC limit is reached.                                        |
 | `TIR_VPC_NAME_TAKEN`            | 1    | A VPC already has that name.                                     |
 | `TIR_VPC_PROJECT_NOT_READY`     | 1    | The project is not ready for a VPC yet.                          |

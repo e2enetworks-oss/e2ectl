@@ -181,7 +181,9 @@ Every `e2ectl tir` command. Add `--help` to a command for its flags and examples
 
 ## tir vpc-ip
 
-- `e2ectl tir vpc-ip list`: List the VPC IPs of the project and location, with their ids. Reserve or release one in the console.
+- `e2ectl tir vpc-ip list`: List the VPC IPs of the project and location, with their ids.
+- `e2ectl tir vpc-ip create`: Reserve a VPC IP from an active MyAccount VPC that has an E2E address range and is in the same location.
+- `e2ectl tir vpc-ip delete <vpcIpId>`: Release a VPC IP that is not attached to anything.
 
 ## tir vpc
 

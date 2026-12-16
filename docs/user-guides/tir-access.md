@@ -7,6 +7,7 @@ The TIR resources you set up before you create a container, VM or training clust
 - `tir ssh-key`: your SSH public keys.
 - `tir security-group`: firewall rules for a project and location.
 - `tir reserved-ip`: public IPs that stay yours while you keep them.
+- `tir vpc-ip`: private addresses from your MyAccount VPCs, for containers and endpoints.
 - `tir startup-script`: Bash scripts a container or VM runs at every start.
 
 You attach these to a resource from the resource's own commands, for example
@@ -16,11 +17,11 @@ You attach these to a resource from the resource's own commands, for example
 
 - SSH keys belong to you, not to a project, so `tir ssh-key` needs only your key and token. It
   takes `--profile` and nothing else.
-- The other three work inside the TIR project and location you chose with `tir configure` (see the
+- The others work inside the TIR project and location you chose with `tir configure` (see the
   [TIR guide](./tir.md)). Each takes `--account-id`, `--project-id` and `--location` for one
   command.
 - Every delete asks first, and so does `reserved-ip create` (it charges a month at once). Deleting
-  a security group or startup script asks you to type its name, and releasing a reserved IP asks
+  a security group or startup script asks you to type its name, and releasing a reserved or VPC IP asks
   you to type the address, as the console does; any other answer cancels. In a script, or with
   `--json`, add `--force`; without it the command exits 2 with `CONFIRMATION_REQUIRED` and
   changes nothing.
@@ -128,6 +129,22 @@ e2ectl tir reserved-ip delete <reservedIpId>
   `{"action": "reserve", "cancelled": false, "container_id": <id>, "item": {...}}` (or `vm_id`,
   `training_cluster_id`).
 
+## Reserve A VPC IP
+
+```bash
+e2ectl myaccount vpc list --project-id <myaccount-project-id> --location Delhi
+e2ectl tir vpc-ip create --myaccount-vpc-id <network_id> --myaccount-project-id <myaccount-project-id>
+e2ectl tir vpc-ip list
+e2ectl tir vpc-ip delete <vpcIpId>
+```
+
+- A VPC IP is a private address from one of your **MyAccount** VPCs, not from a `tir vpc`. Attach it
+  to a container or an endpoint so the two can talk over that VPC.
+- The VPC must be active, use an E2E address range (`cidr_source` is `e2e`) and be in the same
+  location as the TIR project.
+- `delete` refuses an attached IP and says which command detaches it. Delete its VPC IPs before you
+  delete the MyAccount VPC.
+
 ## Run A Script At Every Start
 
 ```bash
@@ -160,7 +177,7 @@ Every command follows the same shapes:
 | `delete` | `{"action":"delete","<noun>_id":9,"cancelled":false,"waited":false}`                                       |
 
 `changed` is `false` when nothing differs; then nothing is written. `<noun>_id` is
-`ssh_key_id`, `security_group_id`, `reserved_ip_id` or `startup_script_id`.
+`ssh_key_id`, `security_group_id`, `reserved_ip_id`, `vpc_ip_id` or `startup_script_id`.
 
 A security group's `attached` entries are `{"type","id","name"}`, where `type` is `container`,
 `vm`, `job` (an older training job), `inference` or `training-cluster`.
@@ -180,6 +197,10 @@ A security group's `attached` entries are `{"type","id","name"}`, where `type` i
 | `TIR_RESERVED_IP_IN_USE`         | Detach the IP with the command the message gives.                               |
 | `TIR_NO_CAPACITY`                | No public IP is free in that location right now; try later.                     |
 | `TIR_RESERVED_IP_NO_PUBLIC_IP`   | The training cluster has no public IP yet; run `tir training-cluster get <id>`. |
+| `TIR_VPC_IP_VPC_UNSUPPORTED`     | Use a MyAccount VPC with an E2E address range.                                  |
+| `TIR_VPC_IP_VPC_NOT_ACTIVE`      | Wait until the MyAccount VPC is active.                                         |
+| `TIR_VPC_IP_CREATE_FAILED`       | Check the VPC id, its MyAccount project and its free addresses.                 |
+| `TIR_VPC_IP_IN_USE`              | Detach the IP with the command the message gives.                               |
 | `TIR_INSUFFICIENT_CREDIT`        | Add credits in the console.                                                     |
 | `TIR_STARTUP_SCRIPT_NAME_TAKEN`  | Pick another `--name`.                                                          |
 | `TIR_WRITE_UNCERTAIN`            | Check with `list` before you run the command again.                             |

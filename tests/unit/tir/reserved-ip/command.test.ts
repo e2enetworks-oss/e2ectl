@@ -405,7 +405,170 @@ describe('tir vpc-ip list', () => {
         'vpc-ip',
         'list'
       ])
-    ).toBe('No VPC IPs. Reserve one from a MyAccount VPC in the console.\n');
+    ).toBe('No VPC IPs. Reserve one with `e2ectl tir vpc-ip create`.\n');
+  });
+});
+
+const VPC_IP = {
+  ...FREE,
+  connection_status: 'Idle',
+  vpc_details: { name: 'prod' }
+};
+
+describe('tir vpc-ip create', () => {
+  const CREATE = [
+    'tir',
+    'vpc-ip',
+    'create',
+    '--myaccount-vpc-id',
+    '69640',
+    '--myaccount-project-id',
+    '48103'
+  ];
+
+  it('reserves from the MyAccount VPC in the TIR location', async () => {
+    const createVpcIp = vi.fn(() => Promise.resolve(VPC_IP));
+    expect(await run(fakeClient({ createVpcIp }), CREATE)).toBe(
+      'Reserved VPC IP 77: 203.0.113.10 from prod.\n'
+    );
+    expect(createVpcIp).toHaveBeenCalledWith({
+      my_account_location: 'Delhi',
+      my_account_project_id: 48103,
+      network_id: 69640
+    });
+    expect(
+      JSON.parse(await run(fakeClient({ createVpcIp }), ['--json', ...CREATE]))
+    ).toEqual({
+      action: 'create',
+      items: [
+        {
+          attached_to: null,
+          connection_status: 'idle',
+          created_at: FREE.created_at,
+          id: 77,
+          ip_address: '203.0.113.10',
+          location: 'Delhi',
+          status: 'available',
+          vpc_name: 'prod'
+        }
+      ],
+      waited: false
+    });
+  });
+
+  it.each([
+    [400, 'VPC with custom CIDR not allowed', 'TIR_VPC_IP_VPC_UNSUPPORTED'],
+    [400, 'VPC must be in active state', 'TIR_VPC_IP_VPC_NOT_ACTIVE'],
+    [412, 'Failed to allocate IP.', 'TIR_VPC_IP_CREATE_FAILED'],
+    [412, 'Something else', 'API_REQUEST_FAILED']
+  ])('explains a refusal: %i %s', async (status, text, code) => {
+    const createVpcIp = () => Promise.reject(apiError(status, text));
+    await expect(
+      run(fakeClient({ createVpcIp }), CREATE)
+    ).rejects.toMatchObject({ code });
+  });
+
+  it('passes a failure that is not from the API through', async () => {
+    const failure = new Error('socket closed');
+    await expect(
+      run(fakeClient({ createVpcIp: () => Promise.reject(failure) }), CREATE)
+    ).rejects.toBe(failure);
+  });
+});
+
+describe('tir vpc-ip delete', () => {
+  const DELETE = ['tir', 'vpc-ip', 'delete', '77'];
+  const list = (row: object) => () => Promise.resolve([row as never]);
+
+  it('asks for the address, then releases the IP', async () => {
+    const client = fakeClient({
+      deleteVpcIp: vi.fn(() => Promise.resolve()),
+      listVpcIps: list(VPC_IP)
+    });
+    const answer = (text: string) => ({
+      isInteractive: true,
+      prompt: () => Promise.resolve(text)
+    });
+    expect(await run(client, DELETE, answer('no'))).toBe(
+      'Deletion cancelled.\n'
+    );
+    expect(client.deleteVpcIp).not.toHaveBeenCalled();
+    expect(await run(client, DELETE, answer('203.0.113.10'))).toBe(
+      'Released VPC IP 77.\n'
+    );
+    expect(client.deleteVpcIp).toHaveBeenCalledWith(77);
+    expect(
+      JSON.parse(await run(client, ['--json', ...DELETE, '--force']))
+    ).toEqual({
+      action: 'delete',
+      cancelled: false,
+      vpc_ip_id: 77,
+      waited: false
+    });
+  });
+
+  it.each([
+    ['notebook', 'container vpc-ip detach 5512 --vpc-ip-id 77'],
+    ['inferenceservice', 'endpoint vpc-ip detach 5512 --vpc-ip-id 77'],
+    ['tenant_cluster', 'vpc-ip list']
+  ])('refuses an IP a %s holds and says how to free it', async (type, hint) => {
+    const deleteVpcIp = vi.fn(() => Promise.resolve());
+    await expect(
+      run(
+        fakeClient({
+          deleteVpcIp,
+          listVpcIps: list({ ...HELD, id: 77, service_type: type })
+        }),
+        [...DELETE, '--force']
+      )
+    ).rejects.toMatchObject({
+      code: 'TIR_VPC_IP_IN_USE',
+      suggestion: expect.stringContaining(hint)
+    });
+    expect(deleteVpcIp).not.toHaveBeenCalled();
+  });
+
+  it('says when the id is not in this project', async () => {
+    await expect(
+      run(fakeClient({ listVpcIps: () => Promise.resolve([]) }), [
+        ...DELETE,
+        '--force'
+      ])
+    ).rejects.toMatchObject({ code: 'TIR_NOT_FOUND' });
+  });
+
+  it.each([
+    [404, 'Not found', 'TIR_NOT_FOUND'],
+    [
+      400,
+      'The IP is currently assigned to a service. Please detach it before proceeding.',
+      'TIR_VPC_IP_IN_USE'
+    ],
+    [412, 'Failed to delete IP.', 'TIR_WRITE_UNCERTAIN'],
+    [400, 'Something else', 'API_REQUEST_FAILED']
+  ])('explains a failed release: %i %s', async (status, text, code) => {
+    await expect(
+      run(
+        fakeClient({
+          deleteVpcIp: () => Promise.reject(apiError(status, text)),
+          listVpcIps: list(VPC_IP)
+        }),
+        [...DELETE, '--force']
+      )
+    ).rejects.toMatchObject({ code });
+  });
+
+  it('passes a failure that is not from the API through', async () => {
+    const failure = new Error('socket closed');
+    await expect(
+      run(
+        fakeClient({
+          deleteVpcIp: () => Promise.reject(failure),
+          listVpcIps: list(VPC_IP)
+        }),
+        [...DELETE, '--force']
+      )
+    ).rejects.toBe(failure);
   });
 });
 
@@ -417,6 +580,13 @@ describe('TirReservedIpApiClient', () => {
     await client.listReservedIps();
     await client.deleteReservedIp(77);
     await client.listVpcIps();
+    const body = {
+      my_account_location: 'Delhi',
+      my_account_project_id: 48103,
+      network_id: 69640
+    };
+    await client.createVpcIp(body);
+    await client.deleteVpcIp(77);
 
     expect(calls).toEqual([
       { method: 'POST', options: { body: {} }, path: '/reserved_ips/' },
@@ -426,6 +596,12 @@ describe('TirReservedIpApiClient', () => {
         method: 'GET',
         options: undefined,
         path: '/reserved_ips/private-ip/'
+      },
+      { method: 'POST', options: { body }, path: '/reserved_ips/private-ip/' },
+      {
+        method: 'DELETE',
+        options: undefined,
+        path: '/reserved_ips/private-ip/77/'
       }
     ]);
   });

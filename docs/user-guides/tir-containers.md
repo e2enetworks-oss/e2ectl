@@ -212,8 +212,8 @@ e2ectl tir container alert detach 4821 --alert-id 14
   needs an IP the container already has. To keep the floating IP the container has now, run
   `e2ectl tir reserved-ip reserve --container-id 4821`.
 - A VPC IP connects the container to one of your MyAccount VPCs; a container takes one. Reserve
-  it from a VPC in the TIR console (Reserved IPs, Reserve IP, Reserve from VPC); it must be in
-  this project and location. `e2ectl tir vpc-ip list` shows each one's id, address, VPC and what
+  it with `e2ectl tir vpc-ip create` (see [Reserve a VPC IP](./tir-access.md#reserve-a-vpc-ip)); it
+  must be in this project and location. `e2ectl tir vpc-ip list` shows each one's id, address, VPC and what
   holds it; an attach with an unknown id exits 1 with `TIR_NOT_FOUND`.
   `vpc-ip attach` returns once the connection is scheduled, with
   `connection_status` (`connecting`, then `connected`); `--wait` waits until it is `connected` and

@@ -9,7 +9,7 @@ import {
   type CredentialResolutionStore,
   type ResolvedTirCredentials
 } from '../../config/index.js';
-import { formatTirCommand, toTirStatus } from '../api.js';
+import { formatTirCommand, tirApiText, toTirStatus } from '../api.js';
 import {
   readCompute,
   type TirComputeRef,
@@ -27,6 +27,11 @@ import type {
   TirReservedIpListCommandResult,
   TirReservedIpReserveCommandResult,
   TirReservedIpReserveOptions,
+  TirVpcIpApiItem,
+  TirVpcIpCreateCommandResult,
+  TirVpcIpCreateOptions,
+  TirVpcIpDeleteCommandResult,
+  TirVpcIpItem,
   TirVpcIpListCommandResult
 } from './types.js';
 
@@ -84,13 +89,76 @@ export class TirReservedIpService {
 
     return {
       action: 'list',
-      items: rows.map((row) => ({
-        ...toTirReservedIpItem(row),
-        connection_status: row.connection_status
-          ? toTirStatus(row.connection_status)
-          : null,
-        vpc_name: row.vpc_details?.name ?? null
-      }))
+      items: rows.map(toTirVpcIpItem)
+    };
+  }
+
+  // The VPC must be in the MyAccount region of the same name as the TIR
+  // location, as the console requires.
+  async createVpcIp(
+    options: TirVpcIpCreateOptions
+  ): Promise<TirVpcIpCreateCommandResult> {
+    const vpcId = normalizePositiveId(
+      options.myaccountVpcId,
+      'MyAccount VPC ID',
+      '--myaccount-vpc-id'
+    );
+    const projectId = normalizePositiveId(
+      options.myaccountProjectId,
+      'MyAccount project ID',
+      '--myaccount-project-id'
+    );
+    const { client, location } = await this.createClient(options);
+    let created: TirVpcIpApiItem;
+    try {
+      created = await client.createVpcIp({
+        my_account_location: location,
+        my_account_project_id: projectId,
+        network_id: vpcId
+      });
+    } catch (error: unknown) {
+      throw explainVpcIpCreateRefusal(error, { location, projectId, vpcId });
+    }
+    return {
+      action: 'create',
+      items: [toTirVpcIpItem(created)],
+      waited: false
+    };
+  }
+
+  async deleteVpcIp(
+    vpcIpId: string,
+    options: TirReservedIpDeleteOptions
+  ): Promise<TirVpcIpDeleteCommandResult> {
+    const id = normalizePositiveId(vpcIpId, 'VPC IP ID', '<vpcIpId>');
+    const { client } = await this.createClient(options);
+    const row = (await client.listVpcIps()).find((item) => item.id === id);
+    if (row === undefined) {
+      throw vpcIpNotFoundError(id);
+    }
+    const ip = toTirVpcIpItem(row);
+    if (ip.attached_to !== null) {
+      throw vpcIpInUseError(ip);
+    }
+    const confirmed = await confirmByTypingUnlessForced(
+      this.dependencies,
+      options.force,
+      `Release VPC IP ${id} (${ip.ip_address})? The address goes back to the VPC and may not come back.`,
+      'VPC IP address',
+      ip.ip_address
+    );
+    if (confirmed) {
+      try {
+        await client.deleteVpcIp(id);
+      } catch (error: unknown) {
+        throw explainVpcIpDeleteRefusal(error, ip);
+      }
+    }
+    return {
+      action: 'delete',
+      cancelled: !confirmed,
+      vpc_ip_id: id,
+      waited: false
     };
   }
 
@@ -313,6 +381,104 @@ function toTirReservedIpItem(row: TirReservedIpApiItem): TirReservedIpItem {
     location: row.location,
     status: toTirStatus(row.status)
   };
+}
+
+function toTirVpcIpItem(row: TirVpcIpApiItem): TirVpcIpItem {
+  return {
+    ...toTirReservedIpItem(row),
+    connection_status: row.connection_status
+      ? toTirStatus(row.connection_status)
+      : null,
+    vpc_name: row.vpc_details?.name ?? null
+  };
+}
+
+function explainVpcIpCreateRefusal(
+  error: unknown,
+  target: { location: string; projectId: number; vpcId: number }
+): unknown {
+  if (!(error instanceof AppError)) {
+    return error;
+  }
+  const { location, projectId, vpcId } = target;
+  const listVpcs = `\`e2ectl myaccount vpc list --project-id ${projectId} --location ${location}\``;
+  const text = tirApiText(error);
+  if (/custom CIDR not allowed/i.test(text)) {
+    return rebuild(error, {
+      code: 'TIR_VPC_IP_VPC_UNSUPPORTED',
+      message: `MyAccount VPC ${vpcId} uses its own address range; a VPC IP needs a VPC with an E2E address range.`,
+      suggestion: `Pick one whose cidr_source is e2e in ${listVpcs}, or create one with --cidr-source e2e.`
+    });
+  }
+  if (/must be in active state/i.test(text)) {
+    return rebuild(error, {
+      code: 'TIR_VPC_IP_VPC_NOT_ACTIVE',
+      message: `MyAccount VPC ${vpcId} is not active yet.`,
+      suggestion: `Wait until its state is Active in ${listVpcs}, then try again.`
+    });
+  }
+  // One text for a wrong VPC or project, a full VPC and a failed reserve.
+  if (/failed to allocate ip/i.test(text)) {
+    return rebuild(error, {
+      code: 'TIR_VPC_IP_CREATE_FAILED',
+      message: `No VPC IP could be reserved from MyAccount VPC ${vpcId}.`,
+      suggestion: `Check that the VPC is in MyAccount project ${projectId} and ${location} with ${listVpcs}, and that it has free addresses.`
+    });
+  }
+  return error;
+}
+
+function explainVpcIpDeleteRefusal(error: unknown, ip: TirVpcIpItem): unknown {
+  if (!(error instanceof AppError)) {
+    return error;
+  }
+  if (error.httpStatus === 404) {
+    return vpcIpNotFoundError(ip.id, error);
+  }
+  // Attached since the list was read.
+  if (/currently assigned to a service/i.test(tirApiText(error))) {
+    return vpcIpInUseError(ip, error);
+  }
+  if (error.httpStatus === 412) {
+    return rebuild(error, {
+      code: 'TIR_WRITE_UNCERTAIN',
+      suggestion: `Run \`${formatTirCommand('vpc-ip list')}\` to check whether it is still reserved before trying again.`
+    });
+  }
+  return error;
+}
+
+function vpcIpNotFoundError(id: number, cause?: AppError): CliError {
+  return new CliError(`VPC IP ${id} was not found.`, {
+    cause,
+    code: 'TIR_NOT_FOUND',
+    exitCode: EXIT_CODES.general,
+    suggestion: `Run \`${formatTirCommand('vpc-ip list')}\` to see the VPC IPs in this project and location.`
+  });
+}
+
+function vpcIpInUseError(ip: TirVpcIpItem, cause?: AppError): CliError {
+  const holder = ip.attached_to;
+  const product =
+    holder?.type === 'compute'
+      ? 'container'
+      : holder?.type === 'endpoint'
+        ? 'endpoint'
+        : undefined;
+  return new CliError(
+    holder === null
+      ? `VPC IP ${ip.id} (${ip.ip_address}) is attached to a resource.`
+      : `VPC IP ${ip.id} (${ip.ip_address}) is attached to ${holder.type} ${holder.id} (${holder.name}).`,
+    {
+      cause,
+      code: 'TIR_VPC_IP_IN_USE',
+      exitCode: EXIT_CODES.general,
+      suggestion:
+        holder === null || product === undefined
+          ? `Run \`${formatTirCommand('vpc-ip list')}\` to see what holds it, and detach it there first.`
+          : `Detach it first: \`${formatTirCommand(`${product} vpc-ip detach ${holder.id} --vpc-ip-id ${ip.id}`)}\`.`
+    }
+  );
 }
 
 function explainCreateRefusal(error: unknown, location: string): unknown {

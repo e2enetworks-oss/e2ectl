@@ -252,7 +252,8 @@ pass. The first enable needs `--dataset-id`, starts with 4 workers, and needs `-
 the framework has no default route. `--queue` replaces all current queues, and
 `--enabled false` clears every async setting.
 
-Attach a reserved VPC IP to reach the endpoint from your VPC. The endpoint needs a
+Attach a VPC IP, reserved with `e2ectl tir vpc-ip create`
+([how](./tir-access.md#reserve-a-vpc-ip)), to reach the endpoint from your VPC. The endpoint needs a
 security group first; attach one with `endpoint security-group attach`, then connect the
 VPC IP by its id from `e2ectl tir vpc-ip list`. `endpoint get` lists the attached VPC
 IP, its VPC name and its connection status.

@@ -19,6 +19,12 @@ export interface TirVpcIpApiItem extends TirReservedIpApiItem {
   vpc_details?: { name?: string | null } | null;
 }
 
+export interface TirVpcIpCreateBody {
+  my_account_location: string;
+  my_account_project_id: number;
+  network_id: number;
+}
+
 export interface TirReservedIpApiList {
   available_reserved_ip: number;
   reserved_ip_limit: number;
@@ -108,10 +114,33 @@ export interface TirVpcIpItem extends TirReservedIpItem {
   vpc_name: string | null;
 }
 
+export interface TirVpcIpCreateOptions extends TirReservedIpContextOptions {
+  myaccountProjectId: string;
+  myaccountVpcId: string;
+}
+
 export interface TirVpcIpListCommandResult {
   action: 'list';
   items: TirVpcIpItem[];
 }
+
+export interface TirVpcIpCreateCommandResult {
+  action: 'create';
+  items: TirVpcIpItem[];
+  waited: false;
+}
+
+export interface TirVpcIpDeleteCommandResult {
+  action: 'delete';
+  cancelled: boolean;
+  vpc_ip_id: number;
+  waited: false;
+}
+
+export type TirVpcIpCommandResult =
+  | TirVpcIpCreateCommandResult
+  | TirVpcIpDeleteCommandResult
+  | TirVpcIpListCommandResult;
 
 export type TirReservedIpCommandResult =
   | TirReservedIpCreateCommandResult
