@@ -859,7 +859,7 @@ describe('tir autoscale-group against a fake TIR API', () => {
             scheduled_policy_results: [
               {
                 errors:
-                  "Failed to create schedule: could not parse cron_expression '0 25 * * *'.",
+                  "Failed to create schedule: could not parse cron_expression '0 9 31 2 *'.",
                 input: { name: 'Schedule 1' },
                 success: false
               }
@@ -883,7 +883,7 @@ describe('tir autoscale-group against a fake TIR API', () => {
         '--scaling',
         'scheduled',
         '--schedule',
-        '0 25 * * *|2',
+        '0 9 31 2 *|2',
         '--ssh-key-id',
         '701',
         '--wait'
