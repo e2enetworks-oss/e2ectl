@@ -2,7 +2,7 @@ import { Command } from 'commander';
 
 import { addTirContextOptions } from '../../app/context-options.js';
 import type { CliRuntime } from '../../app/runtime.js';
-import { renderTirReservedIpResult } from './formatter.js';
+import { renderTirReservedIpResult, renderTirVpcIpList } from './formatter.js';
 import { TirReservedIpService } from './service.js';
 import type {
   TirReservedIpCommandResult,
@@ -16,8 +16,8 @@ interface GlobalOptions {
   json?: boolean;
 }
 
-export function buildTirReservedIpCommand(runtime: CliRuntime): Command {
-  const service = new TirReservedIpService({
+function createService(runtime: CliRuntime): TirReservedIpService {
+  return new TirReservedIpService({
     confirm: (message) => runtime.confirm(message),
     prompt: (message) => runtime.prompt(message),
     createTirNotebookClient: (credentials) =>
@@ -30,6 +30,10 @@ export function buildTirReservedIpCommand(runtime: CliRuntime): Command {
     },
     store: runtime.store
   });
+}
+
+export function buildTirReservedIpCommand(runtime: CliRuntime): Command {
+  const service = createService(runtime);
   const command = new Command('reserved-ip').description(
     'Manage public reserved IPs of a TIR project and location. Attach one from the resource, for example tir container reserved-ip attach.'
   );
@@ -113,5 +117,33 @@ export function buildTirReservedIpCommand(runtime: CliRuntime): Command {
     command.outputHelp();
   });
 
+  return command;
+}
+
+export function buildTirVpcIpCommand(runtime: CliRuntime): Command {
+  const service = createService(runtime);
+  const command = new Command('vpc-ip').description(
+    'VPC IPs reserved from your MyAccount VPCs. Attach one from the resource, for example tir container vpc-ip attach.'
+  );
+  command.helpCommand('help [command]', 'Show help for a tir vpc-ip command');
+  addTirContextOptions(
+    command
+      .command('list')
+      .description(
+        'List the VPC IPs of the project and location, with their ids. Reserve or release one in the console.'
+      )
+  ).action(
+    async (options: TirReservedIpContextOptions, commandInstance: Command) => {
+      runtime.stdout.write(
+        renderTirVpcIpList(
+          await service.listVpcIps(options),
+          commandInstance.optsWithGlobals<GlobalOptions>().json ?? false
+        )
+      );
+    }
+  );
+  command.action(() => {
+    command.outputHelp();
+  });
   return command;
 }

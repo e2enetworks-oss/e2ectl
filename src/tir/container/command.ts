@@ -800,7 +800,7 @@ function buildAttachCommands(
         )
         .requiredOption(
           '--vpc-ip-id <id>',
-          'VPC IP reserved from a MyAccount VPC in this project and location.'
+          `VPC IP id from \`${formatTirCommand('vpc-ip list')}\`.`
         ),
       'Wait until the VPC IP is connected.'
     )

@@ -26,7 +26,8 @@ import type {
   TirReservedIpItem,
   TirReservedIpListCommandResult,
   TirReservedIpReserveCommandResult,
-  TirReservedIpReserveOptions
+  TirReservedIpReserveOptions,
+  TirVpcIpListCommandResult
 } from './types.js';
 
 // What holds an IP, by the API's service type. The API does not say whether
@@ -72,6 +73,24 @@ export class TirReservedIpService {
       items: reply.reserved_ips.map(toTirReservedIpItem),
       limit: reply.reserved_ip_limit,
       location
+    };
+  }
+
+  async listVpcIps(
+    options: TirReservedIpContextOptions
+  ): Promise<TirVpcIpListCommandResult> {
+    const { client } = await this.createClient(options);
+    const rows = await client.listVpcIps();
+
+    return {
+      action: 'list',
+      items: rows.map((row) => ({
+        ...toTirReservedIpItem(row),
+        connection_status: row.connection_status
+          ? toTirStatus(row.connection_status)
+          : null,
+        vpc_name: row.vpc_details?.name ?? null
+      }))
     };
   }
 

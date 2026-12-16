@@ -1,4 +1,4 @@
-export { buildTirReservedIpCommand } from './command.js';
+export { buildTirReservedIpCommand, buildTirVpcIpCommand } from './command.js';
 export { TirReservedIpApiClient, type TirReservedIpClient } from './client.js';
 export { assertUsableReservedIp } from './service.js';
 export type {

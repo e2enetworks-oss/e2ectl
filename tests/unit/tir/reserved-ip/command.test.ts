@@ -349,6 +349,66 @@ describe('assertUsableReservedIp', () => {
   });
 });
 
+describe('tir vpc-ip list', () => {
+  const listVpcIps = vi.fn(() =>
+    Promise.resolve([
+      { ...FREE, connection_status: 'Idle', vpc_details: { name: 'prod' } },
+      { ...HELD, connection_status: 'Connection Failed', vpc_details: null }
+    ])
+  );
+
+  it('gives the id, the VPC and what holds each address, and no owner', async () => {
+    const output = await run(fakeClient({ listVpcIps }), [
+      '--json',
+      'tir',
+      'vpc-ip',
+      'list'
+    ]);
+    expect(JSON.parse(output)).toEqual({
+      action: 'list',
+      items: [
+        {
+          attached_to: null,
+          connection_status: 'idle',
+          created_at: FREE.created_at,
+          id: 77,
+          ip_address: '203.0.113.10',
+          location: 'Delhi',
+          status: 'available',
+          vpc_name: 'prod'
+        },
+        {
+          attached_to: { id: 5512, name: 'trainer', type: 'compute' },
+          connection_status: 'connection_failed',
+          created_at: HELD.created_at,
+          id: 78,
+          ip_address: '203.0.113.11',
+          location: 'Delhi',
+          status: 'unavailable',
+          vpc_name: null
+        }
+      ]
+    });
+  });
+
+  it('prints a table, or where to reserve one', async () => {
+    const table = await run(fakeClient({ listVpcIps }), [
+      'tir',
+      'vpc-ip',
+      'list'
+    ]);
+    expect(table).toContain('prod');
+    expect(table).toContain('compute 5512 (trainer)');
+    expect(
+      await run(fakeClient({ listVpcIps: () => Promise.resolve([]) }), [
+        'tir',
+        'vpc-ip',
+        'list'
+      ])
+    ).toBe('No VPC IPs. Reserve one from a MyAccount VPC in the console.\n');
+  });
+});
+
 describe('TirReservedIpApiClient', () => {
   it('creates with an empty body and lists the public route', async () => {
     const { calls, transport } = createStubTransport({});

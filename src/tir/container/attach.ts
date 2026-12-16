@@ -363,7 +363,7 @@ export async function vpcIpAttach(
     context.credentials
   );
   // The API fails with a 500 on an id that is not a VPC IP of the project.
-  // The console shows no ids, so the error lists the ones there are.
+  // The error lists the ones there are, to save a vpc-ip list.
   const vpcIps = await reservedIps.listVpcIps();
   if (!vpcIps.some((ip) => ip.id === vpcIpId)) {
     throw containerError(

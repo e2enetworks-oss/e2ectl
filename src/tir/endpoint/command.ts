@@ -879,7 +879,7 @@ export function buildTirEndpointCommand(runtime: CliRuntime): Command {
       )
       .requiredOption(
         '--vpc-id <id>',
-        'VPC IP id to connect, from the VPC settings of the endpoint or your reserved VPC IPs.'
+        `VPC IP id from \`${formatTirCommand('vpc-ip list')}\`.`
       )
   ).action(
     async (

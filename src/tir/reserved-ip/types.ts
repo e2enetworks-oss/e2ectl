@@ -16,6 +16,7 @@ export interface TirReservedIpApiItem {
 export interface TirVpcIpApiItem extends TirReservedIpApiItem {
   // Idle, Connecting, Connected or Connection Failed.
   connection_status?: string | null;
+  vpc_details?: { name?: string | null } | null;
 }
 
 export interface TirReservedIpApiList {
@@ -100,6 +101,17 @@ export type TirReservedIpReserveCommandResult = TirReservedIpReserveTarget & {
   cancelled: boolean;
   item: TirReservedIpItem | null;
 };
+
+export interface TirVpcIpItem extends TirReservedIpItem {
+  // idle, connecting, connected or connection_failed.
+  connection_status: string | null;
+  vpc_name: string | null;
+}
+
+export interface TirVpcIpListCommandResult {
+  action: 'list';
+  items: TirVpcIpItem[];
+}
 
 export type TirReservedIpCommandResult =
   | TirReservedIpCreateCommandResult

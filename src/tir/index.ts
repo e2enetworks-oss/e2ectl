@@ -14,7 +14,10 @@ import { buildTirDatasetCommand } from './dataset/index.js';
 import { buildTirRegistryCommand } from './registry/index.js';
 import { buildTirSshKeyCommand } from './ssh-key/index.js';
 import { buildTirSecurityGroupCommand } from './security-group/index.js';
-import { buildTirReservedIpCommand } from './reserved-ip/index.js';
+import {
+  buildTirReservedIpCommand,
+  buildTirVpcIpCommand
+} from './reserved-ip/index.js';
 import { buildTirVpcCommand } from './vpc/index.js';
 import { buildTirStartupScriptCommand } from './startup-script/index.js';
 import { buildTirTrainingClusterCommand } from './training-cluster/index.js';
@@ -53,6 +56,7 @@ export function buildTirCommand(runtime: CliRuntime): Command {
   command.addCommand(buildTirSshKeyCommand(runtime));
   command.addCommand(buildTirSecurityGroupCommand(runtime));
   command.addCommand(buildTirReservedIpCommand(runtime));
+  command.addCommand(buildTirVpcIpCommand(runtime));
   command.addCommand(buildTirVpcCommand(runtime));
   command.addCommand(buildTirStartupScriptCommand(runtime));
   command.addCommand(buildTirTrainingClusterCommand(runtime));
