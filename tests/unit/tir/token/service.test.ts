@@ -170,14 +170,7 @@ describe('TirTokenService', () => {
       code: 'TIR_NOT_FOUND'
     });
 
-    const stale = await createService(
-      client({ deleteToken: vi.fn(() => Promise.reject(error(409))) })
-    );
-    await expect(stale.delete('1', { force: true })).rejects.toMatchObject({
-      code: 'TIR_TOKEN_STALE'
-    });
-
-    for (const status of [undefined, 401, 403, 429, 500]) {
+    for (const status of [undefined, 400, 401, 403, 409, 412, 429, 500]) {
       const service = await createService(
         client({ deleteToken: vi.fn(() => Promise.reject(error(status))) })
       );

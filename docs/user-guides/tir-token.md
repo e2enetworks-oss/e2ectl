@@ -75,7 +75,7 @@ e2ectl --json tir token delete <token-id> --force
 | ---------------------------------------------------------------------------- | ------------------------ | -------------------------------------------------------------------------------------------- |
 | `Token With Same Name Already Exist - <name>`                                | `TIR_TOKEN_NAME_TAKEN`   | Pick another name.                                                                           |
 | `Token <id> was not found among your tokens in this project.`                | `TIR_NOT_FOUND`          | Pick an id from `e2ectl tir token list`.                                                     |
-| `This token may already be revoked elsewhere. It stays in this list.`        | `TIR_TOKEN_STALE`        | It was likely revoked in MyAccount; check the tokens there.                                  |
+| The API's own message after `token delete`                                   | `API_REQUEST_FAILED`     | The token may still work. Check the API tokens in MyAccount, then try again.                 |
 | `E2E could not set up API access for this project, so no token was created.` | `TIR_TOKEN_SETUP_FAILED` | Nothing was saved. Try again later with a new name; contact E2E support if it keeps failing. |
 
 ## Related Guides
