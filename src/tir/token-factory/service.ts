@@ -354,8 +354,7 @@ export class TirTokenFactoryService {
     return this.dependencies.createTirTokenFactoryClient(credentials);
   }
 
-  // Active models only, internal ones removed: the console hides them from
-  // every non-internal user, and the CLI has no flag to show them.
+  // Only the active models the console lists.
   private async visibleModels(
     client: TirTokenFactoryClient
   ): Promise<TirTokenFactoryModel[]> {
