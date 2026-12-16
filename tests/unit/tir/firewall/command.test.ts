@@ -466,6 +466,18 @@ describe('tir firewall', () => {
       );
     });
 
+    it('never rewords a create whose outcome is unknown', async () => {
+      const mocks = firewallMocks();
+      const uncertain = new AppError('Firewall plan not found.', {
+        code: 'TIR_WRITE_UNCERTAIN',
+        httpStatus: 500
+      });
+      mocks.createFirewall.mockRejectedValueOnce(uncertain);
+      await expect(run(['tir', 'firewall', ...base], mocks)).rejects.toBe(
+        uncertain
+      );
+    });
+
     it('points a refused plan, VPC or reserved IP at the list to pick from', async () => {
       const mocks = firewallMocks();
       mocks.createFirewall.mockRejectedValueOnce(

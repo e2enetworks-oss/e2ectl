@@ -239,7 +239,7 @@ describe('tir database error explanations', () => {
 
   it('never turns any write with an unknown outcome into a refusal', () => {
     const uncertain = new AppError(
-      'already exists, already attached, deletion failed, password',
+      'already exists, already attached, already installed, deletion failed, password',
       { code: 'TIR_WRITE_UNCERTAIN', httpStatus: 500 }
     );
     for (const explained of [

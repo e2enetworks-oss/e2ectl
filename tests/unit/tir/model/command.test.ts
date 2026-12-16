@@ -178,6 +178,28 @@ describe('tir model commands', () => {
     });
   });
 
+  it('never rewords a create or delete whose outcome is unknown', async () => {
+    const uncertain = new AppError('failed', {
+      apiErrors:
+        'same name already exists; delete inference service before deleting the model',
+      code: 'TIR_WRITE_UNCERTAIN',
+      httpStatus: 500
+    });
+    const fail = () => Promise.reject(uncertain);
+    await expect(
+      run(
+        ['tir', 'model', 'create', '--name', 'support-bot'],
+        memoryClient({ createModel: fail })
+      )
+    ).rejects.toBe(uncertain);
+    await expect(
+      run(
+        ['tir', 'model', 'delete', '77', '--force'],
+        memoryClient({ deleteModel: fail })
+      )
+    ).rejects.toBe(uncertain);
+  });
+
   it('maps an in-use delete to TIR_MODEL_IN_USE', async () => {
     const client = memoryClient({
       deleteModel: () =>

@@ -2373,7 +2373,7 @@ export function explainSnapshotError(error: unknown, id: number): unknown {
 }
 
 export function explainScheduleError(error: unknown, id: number): unknown {
-  if (!(error instanceof AppError) || isOutcomeUnknown(error)) {
+  if (!(error instanceof AppError)) {
     return error;
   }
   if (error.httpStatus === 400) {

@@ -386,6 +386,14 @@ function explainVpcError(error: unknown): unknown {
       'Pick another --name.'
     );
   }
+  if (/so a VPC cannot be created in it/i.test(text)) {
+    return rebuild(
+      error,
+      'TIR_VPC_PROJECT_NOT_READY',
+      'This project is not ready for a VPC yet.',
+      'Try again in a few minutes; if it persists, contact support.'
+    );
+  }
   if (/CIDR .* is not available|overlaps VPC/i.test(text)) {
     return rebuild(
       error,
