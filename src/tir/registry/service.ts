@@ -276,11 +276,31 @@ export class TirRegistryService {
     const registry = await readRegistry(context, id);
     const repository = toRepositoryName(registry, options.repository);
 
+    const items = await readTags(context, registry, repository);
+    // The API lists only the newest images, but counts all of them. The tags
+    // are still worth showing when that count cannot be read.
+    const repositories = await readAllRepositories(context, id).catch(() => []);
+    const total =
+      repositories.find(
+        (row) => toRepositoryName(registry, row.name) === repository
+      )?.artifact_count ?? null;
+    const listed = new Set(items.map((item) => item.digest)).size;
+    const missing = total === null ? null : Math.max(0, total - listed);
+
     return {
       action: 'tag-list',
-      items: await readTags(context, registry, repository),
+      items,
+      missing_images: missing,
       registry_id: id,
-      repository
+      repository,
+      total_images: total,
+      ...(missing === null || missing === 0
+        ? {}
+        : {
+            warnings: [
+              `Showing the newest ${listed} of ${total} images; E2E does not list the ${missing} older ${missing === 1 ? 'one' : 'ones'}.`
+            ]
+          })
     };
   }
 

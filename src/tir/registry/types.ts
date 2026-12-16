@@ -146,8 +146,13 @@ export interface TirRegistryRepositoryListCommandResult {
 export interface TirRegistryTagListCommandResult {
   action: 'tag-list';
   items: TirRegistryTagItem[];
+  // Images in the repository that the API did not list; null when the API
+  // gives no total.
+  missing_images: number | null;
   registry_id: number;
   repository: string;
+  total_images: number | null;
+  warnings?: string[];
 }
 
 export interface TirRegistryDeleteImageCommandResult {

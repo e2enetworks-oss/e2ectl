@@ -421,9 +421,51 @@ describe('tir registry', () => {
           tag: null
         }
       ],
+      missing_images: null,
       registry_id: 12,
-      repository: 'trainer'
+      repository: 'trainer',
+      total_images: null
     });
+  });
+
+  it('says how many images the tag list leaves out', async () => {
+    const list = ['tir', 'registry', 'tag', 'list', '12', '--repository'];
+    const withCount = (count: number) => {
+      const mocks = registryMocks();
+      mocks.listRepositories.mockResolvedValue({
+        repositories: [{ artifact_count: count, name: 'teamimages1/trainer' }],
+        totalCount: 1
+      });
+      return mocks;
+    };
+
+    expect(
+      JSON.parse(await run(['--json', ...list, 'trainer'], withCount(5)))
+    ).toMatchObject({
+      missing_images: 3,
+      total_images: 5,
+      warnings: [
+        'Showing the newest 2 of 5 images; E2E does not list the 3 older ones.'
+      ]
+    });
+
+    const stderr = new MemoryWriter();
+    await run([...list, 'trainer'], withCount(3), undefined, stderr);
+    expect(stderr.buffer).toBe(
+      'Showing the newest 2 of 3 images; E2E does not list the 1 older one.\n'
+    );
+
+    const complete = JSON.parse(
+      await run(['--json', ...list, 'trainer'], withCount(2))
+    ) as object;
+    expect(complete).toMatchObject({ missing_images: 0, total_images: 2 });
+    expect(complete).not.toHaveProperty('warnings');
+
+    const uncounted = registryMocks();
+    uncounted.listRepositories.mockRejectedValue(new Error('no answer'));
+    expect(
+      JSON.parse(await run(['--json', ...list, 'trainer'], uncounted))
+    ).toMatchObject({ missing_images: null, total_images: null });
   });
 
   it('names the sibling tags and tag-pinned containers before deleting a tag', async () => {
