@@ -527,7 +527,6 @@ describe('tir container upgrade', () => {
       ])
     );
     expect(error).toMatchObject({ code: 'CONFIRMATION_REQUIRED' });
-    expect(JSON.stringify(error)).toBeDefined();
     expect((error as { details: string[] }).details[0]).toContain(
       'This charges 3000 INR for 30 days now and is not refunded. Continue?'
     );

@@ -1844,6 +1844,13 @@ describe('tir database write and read failures', () => {
       '12',
       '--force'
     ]);
+
+    for (const client of [same, none]) {
+      expect(client.attachParameterGroup).not.toHaveBeenCalled();
+      expect(client.detachParameterGroup).not.toHaveBeenCalled();
+      expect(client.attachVpc).not.toHaveBeenCalled();
+      expect(client.detachVpc).not.toHaveBeenCalled();
+    }
   });
 
   it('declines each restart confirmation without writing', async () => {
@@ -1922,7 +1929,8 @@ describe('tir database write and read failures', () => {
         })
       )
     });
-    await fixture({ client: attached }).run([
+    const { stdout } = await fixture({ client: attached }).run([
+      '--json',
       'vpc',
       'attach',
       '9101',
@@ -1931,6 +1939,11 @@ describe('tir database write and read failures', () => {
       '--force',
       '--wait'
     ]);
+    expect(attached.attachVpc).toHaveBeenCalledWith(9101, { vpc_id: 12 });
+    expect(JSON.parse(stdout)).toMatchObject({
+      done_ids: [9101],
+      private_ip: '10.0.12.7'
+    });
 
     const pending = fakeClient({
       getDatabase: vi.fn(async () =>
@@ -2062,16 +2075,20 @@ describe('tir database write and read failures', () => {
       ])
     ).rejects.toMatchObject({ code: 'TIR_DATABASE_USER_PROTECTED' });
     const weak = await passwordFile();
-    await expect(
-      fixture().run([
-        'user',
-        'reset-password',
-        '9101',
-        'admin',
-        '--password-file',
-        weak
-      ])
-    ).resolves.toBeDefined();
+    const client = fakeClient();
+    await fixture({ client }).run([
+      'user',
+      'reset-password',
+      '9101',
+      'admin',
+      '--password-file',
+      weak
+    ]);
+    expect(client.resetPassword).toHaveBeenCalledWith(
+      9101,
+      'admin',
+      expect.any(String)
+    );
   });
 });
 

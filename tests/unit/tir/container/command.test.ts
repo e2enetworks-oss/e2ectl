@@ -3,6 +3,7 @@ import type { Command } from 'commander';
 import { buildTirContainerCommand } from '../../../../src/tir/container/index.js';
 import { createTestRuntime } from '../../../helpers/runtime.js';
 import { createHarness, NOTEBOOK } from './harness.js';
+import { captureHelp } from '../../../helpers/capture-help.js';
 
 const ID = String(NOTEBOOK.id);
 
@@ -44,7 +45,9 @@ describe('tir container command groups', () => {
   it('prints help for every group without a subcommand', async () => {
     for (const args of GROUPS) {
       const harness = await createHarness();
-      await expect(harness.run(args, { json: false })).resolves.toBeDefined();
+      expect(
+        await captureHelp(() => harness.run(args, { json: false }))
+      ).toContain(`Usage: e2ectl tir container ${args.join(' ')}`);
     }
   });
 

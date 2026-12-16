@@ -16,6 +16,7 @@ import {
   MemoryWriter
 } from '../../../helpers/runtime.js';
 import { createStubTransport } from '../../../helpers/stub-transport.js';
+import { captureHelp } from '../../../helpers/capture-help.js';
 
 const SECRET = 'S3CR3T-never-in-list';
 
@@ -869,8 +870,11 @@ describe('tir dataset command output extras', () => {
   });
 
   it('prints help for the dataset and credential groups', async () => {
-    await expect(run(['tir', 'dataset'])).resolves.toBeDefined();
-    await expect(run(['tir', 'dataset', 'credential'])).resolves.toBeDefined();
+    for (const path of ['dataset', 'dataset credential']) {
+      expect(
+        await captureHelp(() => run(['tir', ...path.split(' ')]))
+      ).toContain(`Usage: e2ectl tir ${path}`);
+    }
   });
 });
 

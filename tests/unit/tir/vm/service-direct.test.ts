@@ -94,6 +94,6 @@ describe('tir vm direct service fallbacks', () => {
 
     await expect(
       service.start('4102', { wait: true, waitTimeout: '1s' })
-    ).resolves.toBeDefined();
+    ).resolves.toMatchObject({ action: 'start', changed: true, waited: true });
   });
 });
