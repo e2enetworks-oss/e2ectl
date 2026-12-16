@@ -43,7 +43,6 @@ export const TIR_VECTOR_DB_UPSTREAM_FAILURES: readonly RegExp[] = [
   /server connection error/i,
   /couldn't complete your request right now/i,
   /VectorDB creation failed/i,
-  /VectorDB updation failed/i,
   /VectorDB deletion failed/i,
   /Failed to start Vector DB/i,
   /Failed to stop Vector DB/i,

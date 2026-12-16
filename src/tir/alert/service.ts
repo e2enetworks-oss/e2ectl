@@ -1048,7 +1048,10 @@ export async function assertAlertsFor(
   const list = formatTirCommand(`alert list --resource-type ${type}`);
   const noun = type === 'vm' ? 'VM' : type;
   for (const alertId of alertIds) {
-    const { resource_type_key: key } = await client.getAlert(alertId);
+    const { resource_type_key: key } = await mapAlertErrors(
+      client.getAlert(alertId),
+      alertId
+    );
     if (key !== API_RESOURCE_TYPES[type]) {
       throw usageError(
         `Alert ${alertId} watches ${ATTACH_LABELS[key] ?? 'another resource type'}; pick a ${noun} alert from \`${list}\`.`,

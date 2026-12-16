@@ -95,6 +95,7 @@ This page lists every code.
 
 | Code                          | Exit   | Meaning                                                                                                   |
 | ----------------------------- | ------ | --------------------------------------------------------------------------------------------------------- |
+| `TIR_DISK_RESIZE_FAILED`      | 1      | E2E could not change the disk size. The size and price stay the same.                                     |
 | `TIR_NOT_FOUND`               | 1      | The id does not exist in this project and location.                                                       |
 | `TIR_WRITE_UNCERTAIN`         | 1      | The change may or may not have gone through. Check before running it again.                               |
 | `TIR_WAIT_TIMEOUT`            | 1      | `--wait` ran out of time. The resource exists and is billed.                                              |
@@ -292,18 +293,19 @@ This page lists every code.
 
 ## TIR: vector databases
 
-| Code                                 | Exit | Meaning                                                        |
-| ------------------------------------ | ---- | -------------------------------------------------------------- |
-| `TIR_VECTOR_DB_DISK_PRICING`         | 1    | Disk pricing is not available right now.                       |
-| `TIR_VECTOR_DB_FAILED`               | 1    | The vector database failed.                                    |
-| `TIR_VECTOR_DB_NAME_TAKEN`           | 1    | A vector database already has that name.                       |
-| `TIR_VECTOR_DB_NOT_STOPPED`          | 1    | It can be started only when stopped.                           |
-| `TIR_VECTOR_DB_NO_COLLECTIONS`       | 1    | There are no collections to snapshot.                          |
-| `TIR_VECTOR_DB_RESIZE_FAILED`        | 1    | E2E refused the disk change. The size and price stay the same. |
-| `TIR_VECTOR_DB_RESTORE_FAILED`       | 1    | The restore failed. The nodes keep billing.                    |
-| `TIR_VECTOR_DB_SNAPSHOT_FAILED`      | 1    | The snapshot failed.                                           |
-| `TIR_VECTOR_DB_SNAPSHOT_IN_PROGRESS` | 1    | A snapshot is being created.                                   |
-| `TIR_VECTOR_DB_SNAPSHOT_NOT_READY`   | 1    | Only a finished snapshot can be restored.                      |
+| Code                                 | Exit | Meaning                                                              |
+| ------------------------------------ | ---- | -------------------------------------------------------------------- |
+| `TIR_VECTOR_DB_DISK_PRICING`         | 1    | Disk pricing is not available right now.                             |
+| `TIR_VECTOR_DB_FAILED`               | 1    | The vector database failed.                                          |
+| `TIR_VECTOR_DB_NAME_TAKEN`           | 1    | A vector database already has that name.                             |
+| `TIR_VECTOR_DB_NOT_STOPPED`          | 1    | It can be started only when stopped.                                 |
+| `TIR_VECTOR_DB_NO_COLLECTIONS`       | 1    | There are no collections to snapshot.                                |
+| `TIR_VECTOR_DB_RESIZE_FAILED`        | 1    | E2E refused the disk change. The size and price stay the same.       |
+| `TIR_VECTOR_DB_RESTORE_FAILED`       | 1    | The restore failed. The nodes keep billing.                          |
+| `TIR_VECTOR_DB_SCALE_FAILED`         | 1    | E2E could not add the nodes. The node count and price stay the same. |
+| `TIR_VECTOR_DB_SNAPSHOT_FAILED`      | 1    | The snapshot failed.                                                 |
+| `TIR_VECTOR_DB_SNAPSHOT_IN_PROGRESS` | 1    | A snapshot is being created.                                         |
+| `TIR_VECTOR_DB_SNAPSHOT_NOT_READY`   | 1    | Only a finished snapshot can be restored.                            |
 
 ## TIR: inference, models and Token Factory
 

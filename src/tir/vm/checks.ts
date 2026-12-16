@@ -353,6 +353,15 @@ interface WriteFailure {
 
 const WRITE_FAILURES: WriteFailure[] = [
   {
+    // E2E saves and bills the new size only after the disk has grown.
+    code: 'TIR_DISK_RESIZE_FAILED',
+    message:
+      'E2E could not change the disk size. The saved size and price stay the same.',
+    pattern: /disk size updation failed/i,
+    suggestion: () =>
+      'Wait a few minutes and try again. Contact E2E support if it keeps failing.'
+  },
+  {
     code: 'TIR_NO_CAPACITY',
     pattern: /inventory temporarily unavailable/i,
     suggestion: () =>

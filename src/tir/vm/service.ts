@@ -340,7 +340,11 @@ export class TirVmService {
     }
     assertResizeDisk(current, size);
 
-    await context.client.resizeDisk(context.ref.id, size);
+    try {
+      await context.client.resizeDisk(context.ref.id, size);
+    } catch (error: unknown) {
+      throw explainWriteError(error, context.ref.id);
+    }
     return {
       ...base,
       changed: true,

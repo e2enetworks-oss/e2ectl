@@ -377,6 +377,26 @@ describe('tir vm plan and billing changes', () => {
     ).rejects.toMatchObject({ code: 'USAGE', exitCode: 2 });
   });
 
+  it('says a refused disk resize changed nothing', async () => {
+    const harness = await createHarness();
+    harness.notebooks.resizeDisk.mockRejectedValueOnce(
+      new AppError('Precondition Failed', {
+        apiErrors: 'VM Disk Size updation failed',
+        code: 'API_REQUEST_FAILED',
+        exitCode: 1,
+        httpStatus: 412
+      })
+    );
+    await expect(
+      harness.run(['resize', '4102', '--disk', '500'])
+    ).rejects.toMatchObject({
+      code: 'TIR_DISK_RESIZE_FAILED',
+      exitCode: 1,
+      message:
+        'E2E could not change the disk size. The saved size and price stay the same.'
+    });
+  });
+
   it('grows the disk and refuses a smaller one', async () => {
     const harness = await createHarness();
 

@@ -1676,7 +1676,7 @@ function rebuild(
 
 const DETERMINISTIC_ERRORS: readonly RewriteRule[] = [
   {
-    // E2E saves and bills the new size only when the change worked.
+    // On this refusal E2E has not saved or billed the new size.
     make: (error) =>
       rebuild(error, {
         code: 'TIR_VECTOR_DB_RESIZE_FAILED',
@@ -1686,6 +1686,18 @@ const DETERMINISTIC_ERRORS: readonly RewriteRule[] = [
           'If you just added nodes, wait a few minutes and try again. Contact E2E support if it keeps failing.'
       }),
     pattern: /Qdrant Disk Size updation failed/i
+  },
+  {
+    // On this refusal E2E has not saved or billed the new node count.
+    make: (error) =>
+      rebuild(error, {
+        code: 'TIR_VECTOR_DB_SCALE_FAILED',
+        message:
+          'E2E could not add the nodes. The node count and price stay the same.',
+        suggestion:
+          'Wait a few minutes and try again. Contact E2E support if it keeps failing.'
+      }),
+    pattern: /VectorDB updation failed/i
   },
   {
     make: (error, context) =>

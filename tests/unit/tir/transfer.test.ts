@@ -124,6 +124,10 @@ describe('localFileName', () => {
     ['NUL', undefined],
     ['logs/con.txt', undefined],
     ['CONIN$', undefined],
+    ['conout$.txt', undefined],
+    ['COM1', undefined],
+    ['LPT9.log', undefined],
+    ['lpt0', 'lpt0'],
     ['com0', 'com0'],
     ['console.txt', 'console.txt']
   ])('keeps %j inside the folder on Windows', (key, name) => {

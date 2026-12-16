@@ -703,6 +703,23 @@ describe('tir vm alerts', () => {
     expect(harness.notebooks.attachAlert).not.toHaveBeenCalled();
   });
 
+  it('names an alert that does not exist', async () => {
+    const harness = await createHarness();
+    harness.alerts.getAlert.mockRejectedValueOnce(
+      new AppError('Not found', {
+        code: 'API_REQUEST_FAILED',
+        exitCode: 1,
+        httpStatus: 404
+      })
+    );
+    await expect(
+      harness.run(['alert', 'attach', '4102', '--alert-id', '16'])
+    ).rejects.toMatchObject({
+      code: 'TIR_NOT_FOUND',
+      message: 'Alert 16 was not found in this project and location.'
+    });
+  });
+
   it('maps an alert id to its attachment id on detach', async () => {
     const harness = await createHarness();
 

@@ -713,15 +713,11 @@ describe('tir vector-db resize and scale', () => {
     ).rejects.toMatchObject({ code: 'TIR_VECTOR_DB_SNAPSHOT_IN_PROGRESS' });
   });
 
-  it('treats a baked scale failure as an uncertain write', async () => {
+  it('says a refused scale changed nothing', async () => {
     const harness = await createHarness({
       client: clientWith({
         updateReplicas: () =>
-          Promise.reject(
-            apiError(412, 'VectorDB updation failed', {
-              code: 'TIR_WRITE_UNCERTAIN'
-            })
-          )
+          Promise.reject(apiError(412, 'VectorDB updation failed'))
       })
     });
     const error = await failureOf(
@@ -735,8 +731,10 @@ describe('tir vector-db resize and scale', () => {
         '--force'
       ])
     );
-    expect(error.code).toBe('TIR_WRITE_UNCERTAIN');
-    expect(error.message).toContain('node change');
+    expect(error.code).toBe('TIR_VECTOR_DB_SCALE_FAILED');
+    expect(error.message).toBe(
+      'E2E could not add the nodes. The node count and price stay the same.'
+    );
   });
 
   it('grows the disk and warns without prompting, even in JSON', async () => {
