@@ -470,7 +470,7 @@ async function resolveDigestImage(
       {
         code: 'TIR_NOT_FOUND',
         exitCode: EXIT_CODES.general,
-        suggestion: `Run \`${formatTirCommand(`registry tag list ${registryId} --repository ${repository}`)}\`.`
+        suggestion: `Run \`${formatTirCommand(`registry tag list ${registryId} --repository ${repository}`)}\`. It shows only the newest tags, so an older one can exist without being listed.`
       }
     );
   }
@@ -583,7 +583,7 @@ function findTag(
     throw new CliError(`Tag ${tag} was not found in ${repository}.`, {
       code: 'TIR_NOT_FOUND',
       exitCode: EXIT_CODES.general,
-      suggestion: `Run \`${formatTirCommand(`registry tag list ${registryId} --repository ${repository}`)}\`.`
+      suggestion: `Run \`${formatTirCommand(`registry tag list ${registryId} --repository ${repository}`)}\`. It shows only the newest tags, so an older one can exist without being listed.`
     });
   }
 

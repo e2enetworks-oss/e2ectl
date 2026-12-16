@@ -3,6 +3,8 @@ import {
   AppError,
   CliError,
   EXIT_CODES,
+  UNEXPECTED_ERROR_NEXT_STEP,
+  unexpectedMessage,
   type ExitCode
 } from '../core/errors.js';
 import { waitForStatus } from '../core/waiter.js';
@@ -541,12 +543,11 @@ export async function afterWrite<T>(
     const failure =
       error instanceof AppError
         ? error
-        : new AppError(
-            error instanceof Error
-              ? error.message
-              : 'an unknown failure occurred',
-            { cause: error, code: 'UNEXPECTED_ERROR' }
-          );
+        : new AppError(unexpectedMessage(error), {
+            cause: error,
+            code: 'UNEXPECTED_ERROR',
+            suggestion: UNEXPECTED_ERROR_NEXT_STEP
+          });
     const doneIds = [...(failure.doneIds ?? [])];
     for (const id of written) {
       if (!doneIds.includes(id)) {

@@ -2,6 +2,7 @@ import {
   AppError,
   CliError,
   EXIT_CODES,
+  UNEXPECTED_ERROR_NEXT_STEP,
   formatError,
   formatErrorJson
 } from '../../../src/core/errors.js';
@@ -67,13 +68,17 @@ describe('formatError', () => {
   it('formats a plain Error as an unexpected error', () => {
     const message = formatError(new Error('connection refused'));
 
-    expect(message).toBe('Unexpected error: connection refused\n');
+    expect(message).toBe(
+      `Unexpected error: connection refused\n\nNext step: ${UNEXPECTED_ERROR_NEXT_STEP}\n`
+    );
   });
 
   it('formats an unknown non-Error value as a generic unexpected error', () => {
     const message = formatError('not an error object');
 
-    expect(message).toBe('Unexpected error: an unknown failure occurred.\n');
+    expect(message).toBe(
+      `Unexpected error: an unknown failure occurred\n\nNext step: ${UNEXPECTED_ERROR_NEXT_STEP}\n`
+    );
   });
 });
 
@@ -133,7 +138,7 @@ describe('formatErrorJson', () => {
         details: [],
         exit_code: 1,
         message: 'boom',
-        next_step: null
+        next_step: expect.stringContaining('before running it again')
       }
     });
   });

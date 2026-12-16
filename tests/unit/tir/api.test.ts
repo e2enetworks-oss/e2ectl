@@ -889,7 +889,8 @@ describe('afterWrite', () => {
       code: 'UNEXPECTED_ERROR',
       doneIds: [14],
       exitCode: 1,
-      message: 'boom'
+      message: 'boom',
+      suggestion: expect.stringContaining('before running it again')
     });
     expect((error as AppError).cause).toMatchObject({ cause: plain });
   });

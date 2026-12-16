@@ -249,7 +249,7 @@ export class HttpTransport implements ApiTransport {
         {
           code: 'INVALID_API_RESPONSE',
           details: buildInvalidResponseDetails(parsedResponse),
-          exitCode: retryExitCode(options.method),
+          exitCode: shapeExitCode(parsedResponse),
           suggestion: retrySuggestion(
             options.method,
             shapeSuggestion(parsedResponse)
@@ -495,7 +495,7 @@ function parseCustomSuccessResponse<TResponse>(
       {
         code: 'INVALID_API_RESPONSE',
         details,
-        exitCode: retryExitCode(input.method),
+        exitCode: shapeExitCode(input),
         suggestion: retrySuggestion(input.method, shapeSuggestion(input))
       }
     );
@@ -603,6 +603,12 @@ function shapeSuggestion(input: FallbackApiErrorInput): string {
   return input.payload === undefined
     ? 'Retry the command and inspect the API response if the issue persists.'
     : 'Retrying will not help: the API answered in a form this version of e2ectl does not read. Update e2ectl; if it still fails, report the details above.';
+}
+
+function shapeExitCode(input: FallbackApiErrorInput): ExitCode {
+  return input.payload === undefined
+    ? retryExitCode(input.method)
+    : EXIT_CODES.general;
 }
 
 function retrySuggestion(method: HttpMethod, getSuggestion: string): string {
@@ -767,7 +773,7 @@ function chooseFailureSuggestion(
   }
 
   return status === 401 || status === 403
-    ? 'Verify the saved token and API key, then run the command again.'
+    ? 'Check the API key and token this command used, then run it again. E2E_API_KEY and E2E_AUTH_TOKEN, when set, are used instead of a saved profile unless --profile is passed.'
     : 'Check the request inputs and try again.';
 }
 
