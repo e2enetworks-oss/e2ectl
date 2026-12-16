@@ -62,29 +62,43 @@ describe('tir private-cluster create edges', () => {
     expect(client.createCluster).not.toHaveBeenCalled();
   });
 
-  it('asks about one node of a plan with no price shown', async () => {
-    const plans = planMocks();
-    plans.listPlans.mockResolvedValueOnce({
-      ...PLAN_GROUPS,
-      GPU: [
-        { ...H100, plans: [{ sku_item_price_id: 812, sku_type: 'hourly' }] }
-      ]
-    });
-    const { prompts } = await run(
-      [
-        'tir',
-        'private-cluster',
-        'create',
-        '--name',
-        'gpu-pool',
-        '--plan-id',
-        '812',
-        '--nodes',
-        '1'
-      ],
-      { confirmAnswer: false, plans }
-    );
-    expect(prompts).toEqual([
+  it('refuses a plan with no price instead of asking about 0', async () => {
+    const create = (price: {
+      unit_price?: number | null;
+    }): ReturnType<typeof run> => {
+      const plans = planMocks();
+      plans.listPlans.mockResolvedValueOnce({
+        ...PLAN_GROUPS,
+        GPU: [
+          {
+            ...H100,
+            plans: [{ sku_item_price_id: 812, sku_type: 'hourly', ...price }]
+          }
+        ]
+      } as typeof PLAN_GROUPS);
+      return run(
+        [
+          'tir',
+          'private-cluster',
+          'create',
+          '--name',
+          'gpu-pool',
+          '--plan-id',
+          '812',
+          '--nodes',
+          '1'
+        ],
+        { confirmAnswer: false, plans }
+      );
+    };
+    for (const price of [{}, { unit_price: null }]) {
+      await expect(create(price)).rejects.toMatchObject({
+        code: 'TIR_PLAN_PRICE_UNAVAILABLE',
+        message: 'The price of plan 812 is unavailable.'
+      });
+    }
+    // A price of 0 is a real price.
+    expect((await create({ unit_price: 0 })).prompts).toEqual([
       'This bills 0 per hour for 1 GDC3.8xH100-30.1800 node, from now until you delete the private cluster, whether or not anything runs on them. Continue?'
     ]);
   });

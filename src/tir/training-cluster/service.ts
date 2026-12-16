@@ -19,6 +19,7 @@ import { parseWaitTimeout, waitForStatus } from '../../core/waiter.js';
 import {
   afterWrite,
   formatUpfrontChargeQuestion,
+  requirePlanPrice,
   tirWaitTimeoutError,
   toTirStatus
 } from '../api.js';
@@ -1564,9 +1565,13 @@ export class TirTrainingClusterService {
       input.billing.type === 'committed'
         ? await this.committedTerms(context, sku, input.billing)
         : { next: null, policy: '' };
-    const committedPrice =
+    const question =
       input.billing.type === 'committed'
-        ? priceOf(sku, input.billing.committedPlanId)
+        ? chargeQuestion(
+            priceOf(sku, input.billing.committedPlanId),
+            input.billing.committedPlanId,
+            input.nodes
+          )
         : undefined;
 
     return {
@@ -1589,10 +1594,7 @@ export class TirTrainingClusterService {
             : input.billing.planId,
         ssh_key_ids: input.sshKeyIds
       },
-      chargeQuestion:
-        committedPrice === undefined
-          ? undefined
-          : chargeQuestion(committedPrice, input.nodes),
+      chargeQuestion: question,
       warnings: group.warning === undefined ? [] : [group.warning]
     };
   }
@@ -1907,6 +1909,7 @@ export class TirTrainingClusterService {
       force,
       chargeQuestion(
         price,
+        change.committedPlanId,
         result.item.workers.total || (cluster.no_of_nodes ?? 1)
       )
     );
@@ -2808,13 +2811,14 @@ function chargeQuestion(
     currency?: string | null;
     unit_price?: number | null;
   },
+  planId: number,
   nodes: number
 ): string {
   return formatUpfrontChargeQuestion({
     currency: price.currency ?? null,
     days: price.committed_days ?? 0,
     nodes,
-    price: (price.unit_price ?? 0) * nodes
+    price: requirePlanPrice(price, planId, 'training-cluster plan list') * nodes
   });
 }
 

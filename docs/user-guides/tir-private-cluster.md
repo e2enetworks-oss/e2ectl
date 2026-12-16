@@ -47,6 +47,7 @@ e2ectl tir private-cluster create --name gpu-pool --billing-type committed --com
 - `create` always asks first and says what is billed: the hourly price for all nodes, or the
   committed charge, its term and what happens at the end of it. Add `--force` in scripts and with
   `--json`.
+- A plan whose price is unavailable is refused, since the charge cannot be shown.
 - `--post-commit-behavior` is what happens at the end of a committed term: `auto-renew` (the
   default) charges for another term, `hourly` moves to hourly billing, `delete` deletes the private
   cluster. IndiaAI plans cannot renew automatically.
@@ -157,6 +158,7 @@ item:
 | `TIR_FORBIDDEN`                      | Creating, deleting and allocating needs an account Owner or Admin.                       |
 | `TIR_NO_CAPACITY`                    | Not enough free or unallocated nodes. Ask for fewer, another plan, or try later.         |
 | `TIR_PRIVATE_CLUSTER_NAME_TAKEN`     | The name is used in this account. Choose another `--name`.                               |
+| `TIR_PLAN_PRICE_UNAVAILABLE`         | The plan has no price right now. Choose another plan or try later.                       |
 | `TIR_PRIVATE_CLUSTER_IN_USE`         | Services still run on it. Delete the ones the message names, then retry.                 |
 | `TIR_PRIVATE_CLUSTER_NODES_IN_USE`   | Nodes running services cannot be removed from a project. Remove fewer.                   |
 | `TIR_PRIVATE_CLUSTER_NOT_IN_PROJECT` | A create named a private cluster the project holds no nodes of. Allocate nodes first.    |

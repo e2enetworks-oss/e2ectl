@@ -16,7 +16,9 @@ import {
 import {
   formatTirCommand,
   formatUpfrontChargeQuestion,
+  isOutcomeUnknown,
   rebuildError,
+  requirePlanPrice,
   tirApiText,
   toTirStatus
 } from '../api.js';
@@ -186,12 +188,13 @@ export class TirPrivateClusterService {
       body.committed_instance_policy = terms.policy;
       body.next_sku_item_price_id = terms.next;
       question = committedQuestion(
-        priceOf(sku, billing.committedPlanId),
+        sku,
+        billing.committedPlanId,
         nodes,
         billing.behavior
       );
     } else {
-      question = hourlyQuestion(sku, priceOf(sku, billing.planId), nodes);
+      question = hourlyQuestion(sku, billing.planId, nodes);
     }
 
     const result = {
@@ -721,10 +724,11 @@ function priceOf(
 
 function hourlyQuestion(
   sku: TirPlanApiItem,
-  price: { currency?: string; unit_price?: number },
+  planId: number,
   nodes: number
 ): string {
-  const unit = price.unit_price ?? 0;
+  const price = priceOf(sku, planId);
+  const unit = requirePlanPrice(price, planId, 'private-cluster plan list');
   const total = Math.round(unit * nodes * 100) / 100;
   const amount = `${total} ${price.currency ?? ''}`.trim();
   return `This bills ${amount} per hour for ${nodes} ${sku.name} node${nodes === 1 ? '' : 's'}, from now until you delete the private cluster, whether or not anything runs on them. Continue?`;
@@ -737,16 +741,19 @@ const AFTER_TERM: Record<TirPostCommitBehavior, string> = {
 };
 
 function committedQuestion(
-  price: { committed_days?: number; currency?: string; unit_price?: number },
+  sku: TirPlanApiItem,
+  planId: number,
   nodes: number,
   behavior: TirPostCommitBehavior
 ): string {
+  const price = priceOf(sku, planId);
   const charge = formatUpfrontChargeQuestion(
     {
       currency: price.currency ?? null,
       days: price.committed_days ?? 0,
       nodes,
-      price: (price.unit_price ?? 0) * nodes
+      price:
+        requirePlanPrice(price, planId, 'private-cluster plan list') * nodes
     },
     { question: false }
   );
@@ -904,7 +911,10 @@ function rewriteError(error: unknown, context: ErrorContext): unknown {
   const text = `${tirApiText(error)}\n${error.message}`;
   for (const rule of ERROR_RULES) {
     const match = rule.pattern.exec(text);
-    if (match !== null) {
+    if (
+      match !== null &&
+      (rule.code === 'TIR_WRITE_UNCERTAIN' || !isOutcomeUnknown(error))
+    ) {
       return rebuildError(error, {
         code: rule.code,
         ...(rule.message === undefined

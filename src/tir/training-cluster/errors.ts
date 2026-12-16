@@ -2,7 +2,12 @@
 // errors the service raises itself. Internal texts (model names, chart
 // versions, node names, infrastructure replies) are replaced, never shown.
 import { AppError, CliError, EXIT_CODES } from '../../core/errors.js';
-import { formatTirCommand, rebuildError, tirApiText } from '../api.js';
+import {
+  formatTirCommand,
+  isOutcomeUnknown,
+  rebuildError,
+  tirApiText
+} from '../api.js';
 import { statusLabel } from './normalizers.js';
 
 export interface TrainingErrorContext {
@@ -273,6 +278,18 @@ export function rewriteTrainingError(
   }
 
   const rewritten = rule.build(error, context);
+  if (isOutcomeUnknown(error) && rewritten.code !== 'TIR_WRITE_UNCERTAIN') {
+    return withoutApiText(
+      rebuildError(error, {
+        code: error.code,
+        message: 'TIR did not confirm the change. It may have gone through.',
+        suggestion:
+          context.id === undefined
+            ? `Check ${tcCommand('list')} before you retry.`
+            : CHECK_BEFORE_RETRY(context)
+      })
+    );
+  }
   return rule.internal === true ? withoutApiText(rewritten) : rewritten;
 }
 

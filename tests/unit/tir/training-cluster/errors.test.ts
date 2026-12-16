@@ -138,6 +138,26 @@ describe('rewriteTrainingError', () => {
   });
 });
 
+describe('a training cluster write with an unknown outcome', () => {
+  it('is never called a refusal, and shows no API text', () => {
+    const error = new AppError('x with the same name already exists', {
+      apiErrors: 'x with the same name already exists',
+      code: 'TIR_WRITE_UNCERTAIN',
+      httpStatus: 500
+    });
+    const context = { location: 'Delhi', projectId: '2' };
+    expect(rewriteTrainingError(error, context)).toMatchObject({
+      apiErrors: undefined,
+      code: 'TIR_WRITE_UNCERTAIN',
+      message: 'TIR did not confirm the change. It may have gone through.',
+      suggestion: expect.stringContaining('training-cluster list') as string
+    });
+    expect(rewriteTrainingError(error, { ...context, id: 7 })).toMatchObject({
+      suggestion: expect.stringContaining('training-cluster get 7') as string
+    });
+  });
+});
+
 describe('withDoneIds', () => {
   it('returns anything that is not an AppError unchanged', () => {
     const plain = new Error('boom');

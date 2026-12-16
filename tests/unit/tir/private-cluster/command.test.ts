@@ -1,3 +1,4 @@
+import { rebuildError } from '../../../../src/tir/api.js';
 import { resolveTirPrivateClusterReference } from '../../../../src/tir/private-cluster/index.js';
 import {
   apiError,
@@ -392,6 +393,21 @@ describe('tir private-cluster create', () => {
       })
     ).rejects.toMatchObject({ message: expect.stringContaining(text) });
     expect(client.createCluster).not.toHaveBeenCalled();
+  });
+
+  it('keeps a create with an unknown result uncertain, whatever its text', async () => {
+    const client = clientMocks();
+    client.createCluster.mockRejectedValueOnce(
+      rebuildError(apiError(500, 'Private cluster name is already in use.'), {
+        code: 'TIR_WRITE_UNCERTAIN',
+        suggestion: undefined
+      })
+    );
+    await expect(run([...HOURLY, '--force'], { client })).rejects.toMatchObject(
+      {
+        code: 'TIR_WRITE_UNCERTAIN'
+      }
+    );
   });
 
   it('refuses more nodes than the plan has free', async () => {

@@ -317,6 +317,7 @@ Every command takes `--json`. `get` returns `item`; `list`, `plan list`, `image 
 | `TIR_WAIT_TIMEOUT`                           | `--wait` ran out. The cluster still exists; check `get`, or delete it.                                                  |
 | `TIR_NO_CAPACITY`                            | Not enough free nodes. Ask for fewer, another plan, or try later.                                                       |
 | `TIR_INSUFFICIENT_CREDIT`                    | Add credits in the TIR console, then retry.                                                                             |
+| `TIR_PLAN_PRICE_UNAVAILABLE`                 | The committed plan has no price right now. Choose another plan or try later.                                            |
 | `TIR_WRITE_UNCERTAIN`                        | The change may be partly applied. Check `get` and `node list` (`slurm-config get` for a Slurm change) before you retry. |
 | `TIR_TRAINING_CLUSTER_NAME_TAKEN`            | The name is used in this project. Delete that cluster or choose another name.                                           |
 | `TIR_TRAINING_CLUSTER_CREATE_FAILED`         | Nodes could not be reserved. Delete the failed record, or use another name.                                             |
