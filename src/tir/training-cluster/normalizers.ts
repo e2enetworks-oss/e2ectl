@@ -110,13 +110,13 @@ function toPlan(
       specs.gpu_card_type === undefined || specs.gpu_card_type === null
         ? null
         : {
-            count: parseCount(specs.gpu),
-            memory: specs.gpu_memory ?? null,
+            count: parseApiCount(specs.gpu),
+            memory: formatApiMemory(specs.gpu_memory),
             type: specs.gpu_card_type
           },
-    memory: normalizeMemory(specs.memory),
+    memory: formatApiMemory(specs.memory),
     name: specs.name ?? null,
-    vcpu: parseCount(specs.cpu)
+    vcpu: parseApiCount(specs.cpu)
   };
 }
 
@@ -238,16 +238,20 @@ function blankToNull(value: string | null | undefined): string | null {
     : value.trim();
 }
 
-// Plans say "2000GB", cluster details "2000 GB": one form.
-function normalizeMemory(value: string | null | undefined): string | null {
-  return value === undefined || value === null
-    ? null
-    : value.replace(/\s+/g, '');
+// A plan sends "2000GB", a cluster the number 2000 or "2000 GB": one form.
+function formatApiMemory(
+  value: number | string | null | undefined
+): string | null {
+  if (value === undefined || value === null) {
+    return null;
+  }
+  return typeof value === 'number' ? `${value}GB` : value.replace(/\s+/g, '');
 }
 
-// Counts arrive as strings, and null when 0.
-function parseCount(value: string | null | undefined): number | null {
-  return value === undefined || value === null || !/^\d+$/.test(value.trim())
-    ? null
-    : Number(value);
+// Counts arrive as strings or numbers, and null when 0.
+function parseApiCount(
+  value: number | string | null | undefined
+): number | null {
+  const text = String(value ?? '').trim();
+  return /^\d+$/.test(text) ? Number(text) : null;
 }

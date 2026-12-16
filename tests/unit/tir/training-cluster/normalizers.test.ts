@@ -163,6 +163,31 @@ describe('toClusterItem', () => {
     expect(cluster.plan.gpu).toBeNull();
   });
 
+  it('reads the numbers a real cluster reply carries', () => {
+    const cluster = toClusterItem(
+      apiItem({
+        sku_details: {
+          plan: null,
+          specs: {
+            cpu: 224,
+            gpu: 8,
+            gpu_card_type: 'H200',
+            gpu_memory: 1128,
+            memory: 3000,
+            name: 'GDC.8xH200'
+          }
+        }
+      })
+    );
+
+    expect(cluster.plan).toEqual({
+      gpu: { count: 8, memory: '1128GB', type: 'H200' },
+      memory: '3000GB',
+      name: 'GDC.8xH200',
+      vcpu: 224
+    });
+  });
+
   it('handles a specs block with a gpu card but no count and odd memory', () => {
     const cluster = toClusterItem(
       apiItem({

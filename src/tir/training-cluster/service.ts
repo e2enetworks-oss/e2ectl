@@ -1137,7 +1137,7 @@ export class TirTrainingClusterService {
             '--replica-name'
           );
     const context = await this.context(options, id);
-    await this.readGated(context, id, JOB_STATUSES, 'Logs');
+    await this.readGated(context, id, JOB_STATUSES, 'The log');
     const pods = await this.call(context, (c) => c.listPods(id));
     const aliases = pods.map((pod) => pod.alias);
     const result = {
@@ -1469,7 +1469,12 @@ export class TirTrainingClusterService {
   // The saved configuration with the partitions Slurm shows, and the node
   // names a partition may select. Partitions exist only while Running.
   private async partitionState(context: Context, id: number) {
-    const cluster = await this.readGated(context, id, RUNNING, 'Partitions');
+    const cluster = await this.readGated(
+      context,
+      id,
+      RUNNING,
+      'Partition management'
+    );
     const live = await this.call(context, (c) => c.listSlurmPartitions(id));
     const nodes = cluster.slurm_config_nodes ?? [];
     return {
