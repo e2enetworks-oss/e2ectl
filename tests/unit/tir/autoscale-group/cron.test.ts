@@ -4,7 +4,7 @@ describe('autoscale group cron', () => {
   it.each([
     '0 9 * * 1-5',
     '*/15 0-23/2 1,15 JAN-mar sun',
-    '5/10 * ? * 7',
+    '5/10 * * * 7',
     '0 0 31 12 MON-FRI'
   ])('accepts %s', (cron) => {
     expect(normalizeCron(` ${cron} `, '--cron')).toBe(cron);
@@ -12,6 +12,7 @@ describe('autoscale group cron', () => {
 
   it.each([
     '99 9 * * *',
+    '0 9 ? * 1',
     '0 24 * * *',
     '0 9 0 * *',
     '0 9 * 13 *',

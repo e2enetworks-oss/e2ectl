@@ -139,7 +139,7 @@ function isCronTerm(
   term: string,
   { high, low, names = [] }: (typeof CRON_FIELDS)[number]
 ): boolean {
-  const match = /^(?:[*?]|(\w+)(?:-(\w+))?)(?:\/(\d+))?$/.exec(term);
+  const match = /^(?:\*|(\w+)(?:-(\w+))?)(?:\/(\d+))?$/.exec(term);
   if (match === null || Number(match[3] ?? 1) < 1) {
     return false;
   }
