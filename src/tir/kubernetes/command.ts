@@ -294,6 +294,9 @@ function buildCreateCommand(command: Command): Command {
       .option('--force', 'Skip the confirmation prompt.'),
     KUBERNETES_CREATE_WAIT_TIMEOUT,
     'Wait until the cluster and its worker pool are ready.'
+  ).addHelpText(
+    'after',
+    `\nExample:\n  ${formatTirCommand('kubernetes create --name prod --version-id <version-id> --control-plane-plan-id <plan-id> --node-pool-plan-id <plan-id> --node-pool-nodes 2 --wait')}\n`
   );
 }
 
@@ -437,6 +440,9 @@ function buildNodePoolCommands(
         .option('--force', 'Skip the confirmation prompt.'),
       KUBERNETES_NODE_POOL_WAIT_TIMEOUT,
       'Wait until the pool is ready.'
+    ).addHelpText(
+      'after',
+      `\nExample:\n  ${formatTirCommand('kubernetes node-pool create 103 --name workers-2 --plan-id <plan-id> --nodes 2 --wait')}\n`
     )
   ).action(
     async (
