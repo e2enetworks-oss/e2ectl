@@ -150,6 +150,7 @@ describe('training cluster waits', () => {
     const { progress, service } = await createService(mocks);
 
     const result = await service.resize('501', {
+      force: true,
       nodes: '4',
       removeNodeName: [],
       wait: true,

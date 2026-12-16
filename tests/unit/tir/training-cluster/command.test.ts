@@ -810,7 +810,10 @@ describe('tir training-cluster terminate, resize, restart, update', () => {
   it('scales up by the difference after checking free nodes nearby', async () => {
     const mocks = clientMocks();
     const output = json(
-      await runCli(['--json', ...TC, 'resize', '501', '--nodes', '4'], mocks)
+      await runCli(
+        ['--json', ...TC, 'resize', '501', '--nodes', '4', '--force'],
+        mocks
+      )
     );
     expect(actionsSent(mocks)).toEqual([
       { action: 'scale_cluster', additional_nodes: 2 }
@@ -830,6 +833,21 @@ describe('tir training-cluster terminate, resize, restart, update', () => {
       code: 'TIR_NO_CAPACITY',
       message: 'Only 2 more nodes are free next to this cluster.'
     });
+  });
+
+  it('asks with the price before adding nodes', async () => {
+    const mocks = clientMocks();
+    await expect(
+      runCli([...TC, 'resize', '501', '--nodes', '4'], mocks)
+    ).rejects.toMatchObject({
+      code: 'CONFIRMATION_REQUIRED',
+      details: [
+        expect.stringMatching(
+          /to 4 nodes\? This adds 2 nodes at [\d.]+ INR per node per hour, [\d.]+ INR per hour more\. Continue\?$/
+        )
+      ]
+    });
+    expect(actionsSent(mocks)).toEqual([]);
   });
 
   it('scales down by name, checking count and membership', async () => {
@@ -1033,7 +1051,7 @@ describe('tir training-cluster terminate, resize, restart, update', () => {
       )
     );
     await expect(
-      runCli([...TC, 'resize', '501', '--nodes', '3'], mocks)
+      runCli([...TC, 'resize', '501', '--nodes', '3', '--force'], mocks)
     ).rejects.toMatchObject({
       code: 'TIR_WRITE_UNCERTAIN',
       exitCode: 1,

@@ -459,7 +459,7 @@ function buildNodePoolCommands(
       pool
         .command('resize <clusterId> <nodePoolId>')
         .description(
-          'Set a fixed size with --nodes, or autoscale with --min-nodes/--max-nodes and a target. Worker pools only.'
+          'Set a fixed size with --nodes, or autoscale with --min-nodes/--max-nodes and a target. Worker pools only. Adding or removing nodes asks first.'
         )
         .option('--nodes <n>', 'Fixed worker nodes, 1 to 25.')
         .option('--min-nodes <n>', 'Autoscaling minimum, 1 to 25.')
@@ -478,7 +478,7 @@ function buildNodePoolCommands(
           '--scale-down-window <seconds>',
           'Scale-down window, 0 to 3600.'
         )
-        .option('--force', 'Skip the shrink confirmation.'),
+        .option('--force', 'Skip the confirmation prompt.'),
       KUBERNETES_RESIZE_WAIT_TIMEOUT,
       'Wait until a fixed resize settles.'
     )

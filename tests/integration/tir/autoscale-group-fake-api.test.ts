@@ -571,7 +571,8 @@ describe('tir autoscale-group against a fake TIR API', () => {
         'resize',
         '501',
         '--nodes',
-        '4'
+        '4',
+        '--force'
       ]);
       expect(json(resized.stdout)).toMatchObject({
         action: 'resize',
@@ -586,7 +587,8 @@ describe('tir autoscale-group against a fake TIR API', () => {
         'update',
         '501',
         '--min-replicas',
-        '4'
+        '4',
+        '--force'
       ]);
       expect(raised.exitCode).toBe(0);
       expect(raised.stdout).toBe(

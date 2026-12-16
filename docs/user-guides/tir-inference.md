@@ -178,9 +178,8 @@ default.
 e2ectl tir endpoint upgrade 5512 --plan-id <plan-id> --wait
 ```
 
-`upgrade` is refused on a committed endpoint. An hourly change warns the new rate and
-does not ask; a committed change asks; a running endpoint asks because its workers
-restart. A change across CPU and GPU series is refused while the endpoint is stopped,
+`upgrade` is refused on a committed endpoint. It asks first and shows the new
+rate, or the charge of a committed plan; a running endpoint's workers restart. A change across CPU and GPU series is refused while the endpoint is stopped,
 because it would start and bill it.
 
 ## Check status and logs
@@ -214,6 +213,9 @@ Hourly workers bill from deploy, including model load, and stop when the endpoin
 stopped or scaled to zero. Committed endpoints are charged up front for their term and
 workers, cannot be stopped, and are not refunded. Workers above the committed count
 bill hourly.
+
+`autoscale update` asks before it raises the minimum, and `autoscale disable` always asks; both
+show what the added workers cost per hour. Add `--force` in scripts.
 
 ## Committed plans
 

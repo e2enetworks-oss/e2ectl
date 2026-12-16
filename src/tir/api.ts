@@ -372,6 +372,43 @@ export function requirePlanPrice(
   return price.unit_price;
 }
 
+// One running price, worded the same in every question and warning.
+export function formatHourlyRate(
+  price: number | null | undefined,
+  currency: string | null | undefined,
+  unit: string
+): string {
+  return price === null || price === undefined
+    ? "the plan's hourly rate"
+    : `${formatMoney(price, currency)} per ${unit} per hour`;
+}
+
+// What a change adds to the hourly bill. Every TIR command that raises the
+// count something always runs at asks first and says this; --force skips it.
+export function formatAddedCost(charge: {
+  added: number;
+  currency: string | null | undefined;
+  price: number | null | undefined;
+  unit: string;
+  // The count may already be above the old minimum, so fewer may be added.
+  upTo?: boolean;
+}): string {
+  const { added, currency, price, unit } = charge;
+  const count = `${charge.upTo === true ? 'up to ' : ''}${added} ${unit}${added === 1 ? '' : 's'}`;
+  const rate = formatHourlyRate(price, currency, unit);
+  return price === null || price === undefined
+    ? `This adds ${count} at ${rate}.`
+    : `This adds ${count} at ${rate}, ${charge.upTo === true ? 'up to ' : ''}${formatMoney(price * added, currency)} per hour more.`;
+}
+
+// Four decimals keep a small hourly price readable and drop float noise.
+function formatMoney(
+  amount: number,
+  currency: string | null | undefined
+): string {
+  return `${Math.round(amount * 10_000) / 10_000} ${currency ?? ''}`.trim();
+}
+
 // The question every TIR command asks before an upfront, non-refundable
 // committed charge.
 export function formatUpfrontChargeQuestion(

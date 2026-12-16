@@ -77,7 +77,13 @@ describe('tir autoscale-group sparse groups', () => {
       }
     });
 
-    const result = (await harness.run(['resize', '501', '--nodes', '3'])) as {
+    const result = (await harness.run([
+      'resize',
+      '501',
+      '--nodes',
+      '3',
+      '--force'
+    ])) as {
       warnings: string[];
     };
 

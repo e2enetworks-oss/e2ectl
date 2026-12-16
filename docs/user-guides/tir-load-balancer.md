@@ -191,8 +191,8 @@ e2ectl tir load-balancer upgrade 9001 --no-ha
 ```
 
 The load balancer must be `running` and hourly. It is billed at the new rate from now; the time so
-far is billed at the old rate. A plan change prints the new rate; an HA change moves traffic as
-instances change, so it asks first. The plan of a committed load balancer is fixed until its term
+far is billed at the old rate. It asks first and shows the new rate (`--force` skips the question);
+an HA change also moves traffic as instances change. The plan of a committed load balancer is fixed until its term
 ends. `update --name` renames a load balancer.
 
 ## Lock It Down

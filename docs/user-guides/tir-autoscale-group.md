@@ -106,6 +106,9 @@ e2ectl tir autoscale-group resize 501 --nodes 4
 e2ectl tir autoscale-group update 501 --min-replicas 4
 ```
 
+`resize` and a higher `--min-replicas` ask first when they add VMs, and show the cost per hour
+(`--force` skips the question).
+
 `resize` holds a running group at a VM count inside its band for a few minutes; then the group
 scales on its own again. To keep the size, raise `--min-replicas` with `update`. Lowering
 `--max-replicas` below the running VMs asks first, then removes VMs and their disks.

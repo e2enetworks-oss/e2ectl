@@ -470,7 +470,7 @@ describe('tir load-balancer create and upgrade edge cases', () => {
     await harness.run(['upgrade', '9001', '--ha'], { json: false });
 
     expect(harness.confirm).toHaveBeenCalledWith(
-      'Change load balancer 9001 to 2 instance(s) on Web 50K (50000 requests/sec)? It is billed at 2.5 INR per instance per hour from now; the time so far is billed at the old rate, and traffic moves as instances change. Continue?'
+      'Change load balancer 9001 to 2 instances on Web 50K (50000 requests/sec)? It is billed at 2.5 INR per instance per hour from now; the time so far is billed at the old rate. Traffic moves as instances change. Continue?'
     );
   });
 
@@ -491,7 +491,7 @@ describe('tir load-balancer create and upgrade edge cases', () => {
     await unpriced.run(['upgrade', '9001', '--no-ha'], { json: false });
     expect(unpriced.confirm).toHaveBeenCalledWith(
       expect.stringContaining(
-        'on Web 50K (50000 requests/sec)? It is billed at the hourly rate of plan Web 50K per instance'
+        "on Web 50K (50000 requests/sec)? It is billed at the plan's hourly rate from now"
       )
     );
 
@@ -507,7 +507,7 @@ describe('tir load-balancer create and upgrade edge cases', () => {
     await retired.run(['upgrade', '9001', '--no-ha'], { json: false });
     expect(retired.confirm).toHaveBeenCalledWith(
       expect.stringContaining(
-        'to 1 instance(s) on Web 20K? It is billed at the hourly rate of plan Web 20K per instance'
+        "to 1 instance on Web 20K? It is billed at the plan's hourly rate from now"
       )
     );
   });

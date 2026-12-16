@@ -593,6 +593,7 @@ export interface TirEndpointDeleteOptions extends TirContextOptions {
 
 export interface TirEndpointAutoscaleUpdateOptions extends TirContextOptions {
   customMetric?: string;
+  force?: boolean;
   initialCooldown?: string;
   maxWorkers: string;
   metric?: string;

@@ -20,6 +20,7 @@ import {
 } from '../../core/waiter.js';
 import {
   afterWrite,
+  formatHourlyRate,
   formatTirCommand,
   rebuildError,
   toTirStatus,
@@ -554,24 +555,19 @@ export class TirLoadBalancerService {
         warnings: ['Plan and instance count are unchanged.']
       };
     }
-    const rate =
-      target?.hourly?.price === null || target?.hourly?.price === undefined
-        ? `the hourly rate of plan ${target?.name ?? raw.plan ?? planId ?? ''}`.trimEnd()
-        : `${target.hourly.price} ${target.currency ?? ''}`.trimEnd();
-    if (nodesChange) {
-      const capacity =
-        target === undefined
-          ? (raw.plan ?? 'the current plan')
-          : `${target.name}${target.lb_capacity?.requests === undefined ? '' : ` (${target.lb_capacity.requests} requests/sec)`}`;
-      const question = `Change load balancer ${id} to ${nodes} instance(s) on ${capacity}? It is billed at ${rate} per instance per hour from now; the time so far is billed at the old rate, and traffic moves as instances change. Continue?`;
-      if (!(await this.confirm(options.force, question))) {
-        return {
-          ...result,
-          cancelled: true,
-          changed: false,
-          item: toLoadBalancerItem(raw, { detail: false })
-        };
-      }
+    const rate = formatHourlyRate(
+      target?.hourly?.price,
+      target?.currency,
+      'instance'
+    );
+    const question = `Change load balancer ${id} to ${nodes} instance${nodes === 1 ? '' : 's'} on ${capacityText(target, raw)}? It is billed at ${rate} from now; the time so far is billed at the old rate.${nodesChange ? ' Traffic moves as instances change.' : ''} Continue?`;
+    if (!(await this.confirm(options.force, question))) {
+      return {
+        ...result,
+        cancelled: true,
+        changed: false,
+        item: toLoadBalancerItem(raw, { detail: false })
+      };
     }
     const body: Record<string, unknown> = {
       ...(planChanges ? { sku_item_price_id: planId } : {}),
@@ -594,7 +590,7 @@ export class TirLoadBalancerService {
       ...(planChanges && !nodesChange
         ? {
             warnings: [
-              `Load balancer ${id} is now billed at ${rate} per instance per hour from now; the time so far is billed at the old rate.`
+              `Load balancer ${id} is billed at ${rate} from now; the time so far is billed at the old rate.`
             ]
           }
         : {})
@@ -2281,6 +2277,19 @@ function sortKeys(value: unknown): unknown {
     );
   }
   return value;
+}
+
+function capacityText(
+  plan: TirPlanItem | undefined,
+  raw: TirLoadBalancerApiItem
+): string {
+  if (plan === undefined) {
+    return raw.plan ?? 'the current plan';
+  }
+  const requests = plan.lb_capacity?.requests;
+  return requests === undefined
+    ? plan.name
+    : `${plan.name} (${requests} requests/sec)`;
 }
 
 // create names the committed price with its own flags; upgrade has none.

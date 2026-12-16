@@ -341,6 +341,33 @@ describe('tir kubernetes node pool resize paths', () => {
     ).rejects.toMatchObject({ code: 'TIR_KUBERNETES_POOL_BUSY' });
   });
 
+  it('asks with the price before a size or a minimum that adds nodes', async () => {
+    const run = async (...flags: string[]) => {
+      const harness = await createHarness({
+        interactive: true,
+        kubernetes: { getCluster: vi.fn(() => Promise.resolve(clusterWith())) }
+      });
+      harness.confirm.mockResolvedValue(false);
+      const stdout = await harness.run(
+        ['node-pool', 'resize', '103', '412', ...flags],
+        { json: false }
+      );
+      expect(String(stdout)).toContain('Resize cancelled');
+      expect(harness.kubernetes.updateAutoscaling).not.toHaveBeenCalled();
+      return String(harness.confirm.mock.calls[0]?.[0]);
+    };
+    const fixed = await run('--nodes', '5');
+    expect(fixed).toMatch(
+      /^Set node pool \S+ \(412\) to 5 nodes\? This adds \d nodes at .* Continue\?$/
+    );
+    const floor = await run(
+      ...['--min-nodes', '6', '--max-nodes', '9', '--cpu-target', '60']
+    );
+    expect(floor).toMatch(
+      /^Raise the minimum of node pool \S+ \(412\) from \d to 6 nodes\? /
+    );
+  });
+
   it('resizes a fixed pool and reports the parsed cluster', async () => {
     const getCluster = vi
       .fn()
@@ -357,7 +384,8 @@ describe('tir kubernetes node pool resize paths', () => {
       '103',
       '412',
       '--nodes',
-      '5'
+      '5',
+      '--force'
     ])) as { changed: boolean; item: { nodes: number } };
 
     expect(result.changed).toBe(true);
@@ -381,6 +409,7 @@ describe('tir kubernetes node pool resize paths', () => {
       '412',
       '--nodes',
       '5',
+      '--force',
       '--wait',
       '--wait-timeout',
       '1s'
@@ -404,6 +433,7 @@ describe('tir kubernetes node pool resize paths', () => {
         '412',
         '--nodes',
         '5',
+        '--force',
         '--wait',
         '--wait-timeout',
         '1s'
@@ -443,7 +473,15 @@ describe('tir kubernetes node pool resize paths', () => {
     const harness = await createHarness({ kubernetes: { updateAutoscaling } });
 
     await expect(
-      harness.run(['node-pool', 'resize', '103', '412', '--nodes', '5'])
+      harness.run([
+        'node-pool',
+        'resize',
+        '103',
+        '412',
+        '--nodes',
+        '5',
+        '--force'
+      ])
     ).rejects.toMatchObject({ code: 'TIR_KUBERNETES_POOL_BUSY' });
   });
 });
@@ -1369,6 +1407,7 @@ describe('tir kubernetes remaining branches', () => {
         '412',
         '--nodes',
         '5',
+        '--force',
         '--wait',
         '--wait-timeout',
         '1s'

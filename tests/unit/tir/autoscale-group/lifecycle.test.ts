@@ -198,7 +198,13 @@ describe('tir autoscale-group lifecycle', () => {
       }
     });
 
-    const result = (await harness.run(['resize', '501', '--nodes', '4'])) as {
+    const result = (await harness.run([
+      'resize',
+      '501',
+      '--nodes',
+      '4',
+      '--force'
+    ])) as {
       warnings: string[];
     };
 
@@ -217,6 +223,19 @@ describe('tir autoscale-group lifecycle', () => {
     expect(result.warnings[0]).toContain('update 501 --min-replicas 4');
     expect(result.warnings[1]).toContain('Scaling out adds billed VMs');
     expect(harness.confirm).not.toHaveBeenCalled();
+  });
+
+  it('asks with the price before a hold that adds VMs', async () => {
+    const harness = await createHarness({ confirm: false, interactive: true });
+
+    await harness.run(['resize', '501', '--nodes', '4'], { json: false });
+    expect(harness.stderr.buffer).toContain(
+      'Resize cancelled; nothing changed.'
+    );
+    expect(harness.confirm).toHaveBeenCalledWith(
+      'Hold "web-pool" at 4 VMs for a few minutes? This adds 2 VMs at 12.7 INR per VM per hour, 25.4 INR per hour more. Continue?'
+    );
+    expect(harness.client.resizeGroup).not.toHaveBeenCalled();
   });
 
   it('is a no-op to resize to the current count and refuses outside the band', async () => {
@@ -273,7 +292,7 @@ describe('tir autoscale-group lifecycle', () => {
     });
 
     await expect(
-      harness.run(['resize', '501', '--nodes', '3'])
+      harness.run(['resize', '501', '--nodes', '3', '--force'])
     ).rejects.toMatchObject({
       code: 'TIR_WRITE_UNCERTAIN',
       doneIds: [501]

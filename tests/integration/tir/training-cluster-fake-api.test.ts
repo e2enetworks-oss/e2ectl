@@ -430,7 +430,8 @@ describe('tir training-cluster against a fake TIR API', () => {
             'resize',
             '501',
             '--nodes',
-            '4'
+            '4',
+            '--force'
           ],
           { env: fixture.env }
         );
@@ -506,7 +507,8 @@ describe('tir training-cluster against a fake TIR API', () => {
             'resize',
             '501',
             '--nodes',
-            '3'
+            '3',
+            '--force'
           ],
           { env: fixture.env }
         );

@@ -284,7 +284,7 @@ function addLifecycleCommands(
     command
       .command('resize <clusterId>')
       .description(
-        'Change the node count of a running hourly cluster. Going down needs the nodes to remove (from node list).'
+        'Change the node count of a running hourly cluster. Always asks first; going up shows the price. Going down needs the nodes to remove (from node list).'
       )
       .requiredOption('--nodes <n>', 'The new total number of nodes.')
       .option(

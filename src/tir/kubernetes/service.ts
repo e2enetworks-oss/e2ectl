@@ -28,6 +28,7 @@ import {
 import { parseWaitTimeout, waitForStatus } from '../../core/waiter.js';
 import {
   afterWrite,
+  formatAddedCost,
   formatTirCommand,
   formatUpfrontChargeQuestion,
   rebuildError,
@@ -669,7 +670,7 @@ export class TirKubernetesService {
         options.force
       );
     }
-    return await this.resizeAutoscale(client, id, poolId, plan);
+    return await this.resizeAutoscale(client, id, pool, plan, options.force);
   }
 
   async nodePoolUpdate(
@@ -1032,23 +1033,9 @@ export class TirKubernetesService {
       };
     }
 
-    if (nodes < pool.nodes) {
-      const confirmed = await this.confirm(
-        force,
-        `Shrinking to ${nodes} nodes evicts pods running on the removed nodes. Continue?`
-      );
-      if (!confirmed) {
-        return {
-          action: 'node-pool-resize',
-          cancelled: true,
-          changed: false,
-          cluster_id: clusterId,
-          item: pool,
-          mode: 'fixed',
-          node_pool_id: poolId,
-          waited: false
-        };
-      }
+    const question = resizeQuestion(pool, nodes, 'fixed');
+    if (question !== undefined && !(await this.confirm(force, question))) {
+      return resizeCancelled(clusterId, pool, 'fixed');
     }
 
     // A shrink is a write that may have gone through even if the wait fails.
@@ -1092,9 +1079,15 @@ export class TirKubernetesService {
   private async resizeAutoscale(
     client: TirKubernetesClient,
     clusterId: number,
-    poolId: number,
-    plan: ResizePlan
+    pool: TirKubernetesNodePool,
+    plan: ResizePlan,
+    force: boolean | undefined
   ): Promise<TirKubernetesNodePoolResizeCommandResult> {
+    const poolId = pool.id;
+    const question = resizeQuestion(pool, plan.minNodes!, 'autoscale');
+    if (question !== undefined && !(await this.confirm(force, question))) {
+      return resizeCancelled(clusterId, pool, 'autoscale');
+    }
     const triggers: { target_utilization_percent: number; type: string }[] = [];
     if (plan.cpuTarget !== undefined) {
       triggers.push({
@@ -2266,6 +2259,53 @@ function assertResizable(pool: TirKubernetesNodePool): void {
       'Wait for the committed term to end.'
     );
   }
+}
+
+// A size that removes running nodes, or that raises the count the pool always
+// runs at, is asked about first.
+function resizeQuestion(
+  pool: TirKubernetesNodePool,
+  nodes: number,
+  mode: 'autoscale' | 'fixed'
+): string | undefined {
+  const floor = pool.autoscaling?.min_nodes ?? pool.nodes;
+  const target = `node pool ${pool.name} (${pool.id})`;
+  const parts: string[] = [];
+  if (nodes > floor) {
+    const cost = formatAddedCost({
+      added: nodes - floor,
+      currency: pool.plan?.currency,
+      price: pool.plan?.price,
+      unit: 'node',
+      upTo: pool.autoscaling !== null
+    });
+    parts.push(
+      `${mode === 'fixed' ? `Set ${target} to ${nodes} nodes?` : `Raise the minimum of ${target} from ${floor} to ${nodes} nodes?`} ${cost}`
+    );
+  }
+  if (mode === 'fixed' && nodes < pool.nodes) {
+    parts.push(
+      `Shrinking to ${nodes} nodes evicts pods running on the removed nodes.`
+    );
+  }
+  return parts.length === 0 ? undefined : `${parts.join(' ')} Continue?`;
+}
+
+function resizeCancelled(
+  clusterId: number,
+  pool: TirKubernetesNodePool,
+  mode: 'autoscale' | 'fixed'
+): TirKubernetesNodePoolResizeCommandResult {
+  return {
+    action: 'node-pool-resize',
+    cancelled: true,
+    changed: false,
+    cluster_id: clusterId,
+    item: pool,
+    mode,
+    node_pool_id: pool.id,
+    waited: false
+  };
 }
 
 function findPlanForPool(

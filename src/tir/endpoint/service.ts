@@ -19,7 +19,9 @@ import { readTextInput } from '../../core/text-input.js';
 import { parseWaitTimeout, waitForStatus } from '../../core/waiter.js';
 import {
   afterWrite,
+  formatAddedCost,
   formatDeleteAtTermQuestion,
+  formatHourlyRate,
   formatTirCommand,
   isOutcomeUnknown,
   tirApiText,
@@ -527,11 +529,16 @@ export class TirEndpointService {
     if (
       (committed !== undefined &&
         !(await this.ask(committed.question, options.force))) ||
-      (!stopped &&
-        !(await this.ask(
-          `This restarts model endpoint ${read.raw.name} on the new plan at ${target.hourly?.price ?? '?'} ${target.currency ?? ''}/hour per worker.`,
-          options.force
-        )))
+      !(await this.ask(
+        upgradeQuestion(
+          read.raw.name,
+          committed === undefined
+            ? formatHourlyRate(target.hourly?.price, target.currency, 'worker')
+            : undefined,
+          stopped
+        ),
+        options.force
+      ))
     ) {
       return this.declined('upgrade', id, read.raw, read.credentials);
     }
@@ -577,7 +584,7 @@ export class TirEndpointService {
       ...(committed === undefined && target.hourly?.price != null
         ? {
             warnings: [
-              `The new rate is ${target.hourly?.price} ${target.currency ?? ''}/hour per worker.`.trim()
+              `The new rate is ${formatHourlyRate(target.hourly.price, target.currency, 'worker')}.`
             ]
           }
         : {})
@@ -808,6 +815,16 @@ export class TirEndpointService {
         )
       }
     };
+    const before = currentMin(read.raw);
+    if (
+      min > before &&
+      !(await this.ask(
+        `Raise the minimum workers of model endpoint ${read.raw.name} from ${before} to ${min}? ${await this.addedWorkers(read, min - before)} Continue?`,
+        options.force
+      ))
+    ) {
+      return this.declined('autoscale-update', id, read.raw, read.credentials);
+    }
     await read.client.endpointAction(id, body);
     const item = await afterWrite(id, async () => {
       return this.toItem(
@@ -824,7 +841,7 @@ export class TirEndpointService {
       item,
       waited: false,
       warnings:
-        min > currentMin(read.raw)
+        min > before
           ? ['Raising the minimum reserves capacity and may add billing.']
           : []
     };
@@ -842,20 +859,15 @@ export class TirEndpointService {
       '--workers',
       1
     );
-    const confirmed = await confirmUnlessForced(
-      this.dependencies,
-      options.force,
-      `Set the active worker count to ${workers} and turn autoscaling off? Workers bill hourly.`
-    );
-    if (!confirmed) {
-      return {
-        action: 'autoscale-disable',
-        auto_scale: { enabled: false, max: workers, min: workers },
-        changed: false,
-        endpoint_id: id,
-        item: null,
-        waited: false
-      };
+    const added = workers - currentMin(read.raw);
+    const cost = added > 0 ? ` ${await this.addedWorkers(read, added)}` : '';
+    if (
+      !(await this.ask(
+        `Set model endpoint ${read.raw.name} to ${workers} worker${workers === 1 ? '' : 's'} and turn autoscaling off?${cost} Continue?`,
+        options.force
+      ))
+    ) {
+      return this.declined('autoscale-disable', id, read.raw, read.credentials);
     }
     await read.client.endpointAction(id, {
       action: 'disable_auto_scale',
@@ -1700,22 +1712,47 @@ export class TirEndpointService {
     }
   }
 
-  // The hourly plan of the endpoint's own SKU, which the backend requires
-  // for a term that ends on hourly billing.
-  private async hourlyPlanFor(
+  // What added workers cost. Workers above the committed count are billed by
+  // the hour, so a committed endpoint takes the rate of its hourly plan.
+  private async addedWorkers(
+    read: { credentials: ResolvedTirCredentials; raw: TirEndpointApiItem },
+    added: number
+  ): Promise<string> {
+    const plan = isCommitted(read.raw)
+      ? await this.ownPlan(read.raw, read.credentials)
+      : undefined;
+    const own = toPlan(read.raw);
+    return formatAddedCost({
+      added,
+      currency: plan?.currency ?? own.currency,
+      price: isCommitted(read.raw) ? plan?.hourly?.price : own.price_per_hour,
+      unit: 'worker',
+      upTo: true
+    });
+  }
+
+  private async ownPlan(
     raw: TirEndpointApiItem,
     credentials: ResolvedTirCredentials
-  ): Promise<number> {
+  ): Promise<TirPlanItem | undefined> {
     const skuId = raw.sku_details?.specs?.sku_id;
     const plans = await listTirPlans(
       this.dependencies.createTirPlanClient(credentials),
       { framework: raw.framework ?? undefined, service: 'inference_service' },
       'endpoint framework list'
     );
-    const hourly =
-      typeof skuId === 'number'
-        ? plans.find((plan) => plan.sku_id === skuId)?.hourly
-        : undefined;
+    return typeof skuId === 'number'
+      ? plans.find((plan) => plan.sku_id === skuId)
+      : undefined;
+  }
+
+  // The hourly plan of the endpoint's own SKU, which the backend requires
+  // for a term that ends on hourly billing.
+  private async hourlyPlanFor(
+    raw: TirEndpointApiItem,
+    credentials: ResolvedTirCredentials
+  ): Promise<number> {
+    const hourly = (await this.ownPlan(raw, credentials))?.hourly;
     if (hourly === undefined || hourly === null) {
       throw usage(
         "This endpoint's plan has no hourly plan to continue on.",
@@ -1731,7 +1768,12 @@ export class TirEndpointService {
 
   // A declined question sends nothing and reports the endpoint as it is.
   private declined(
-    action: 'restart' | 'update' | 'upgrade',
+    action:
+      | 'autoscale-disable'
+      | 'autoscale-update'
+      | 'restart'
+      | 'update'
+      | 'upgrade',
     id: number,
     raw: TirEndpointApiItem,
     credentials: ResolvedTirCredentials
@@ -2357,6 +2399,22 @@ function explainVpcDetachError(
     );
   }
   return error;
+}
+
+// A committed move has asked about its charge already, so it names no rate.
+function upgradeQuestion(
+  name: string,
+  rate: string | undefined,
+  stopped: boolean
+): string {
+  return [
+    `Move model endpoint ${name} to the new plan?`,
+    ...(rate === undefined
+      ? []
+      : [`It is billed at ${rate}${stopped ? ' once it starts' : ''}.`]),
+    ...(stopped ? [] : ['Its workers restart.']),
+    'Continue?'
+  ].join(' ');
 }
 
 function currentMin(raw: TirEndpointApiItem): number {

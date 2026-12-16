@@ -508,7 +508,7 @@ export function buildTirEndpointCommand(runtime: CliRuntime): Command {
     autoscale
       .command('update <endpointId>')
       .description(
-        'Set the autoscaling worker policy. Raising the minimum may add billing.'
+        'Set the autoscaling worker policy. Raising the minimum asks first and shows the price.'
       )
       .requiredOption('--min-workers <n>', 'Minimum workers.')
       .requiredOption('--max-workers <n>', 'Maximum workers.')
@@ -529,6 +529,7 @@ export function buildTirEndpointCommand(runtime: CliRuntime): Command {
       )
       .option('--stability-period <seconds>', 'Stability period (default 60).')
       .option('--initial-cooldown <seconds>', 'Initial cooldown (default 300).')
+      .option('--force', 'Skip the confirmation prompt.')
   ).action(
     async (
       endpointId: string,

@@ -306,7 +306,9 @@ describe('tir vector-db create and resize edges', () => {
     });
     await harness.run(['tir', 'vector-db', 'resize', '7001', '--nodes', '4']);
     expect(harness.confirm).toHaveBeenCalledWith(
-      'Growing vector database 7001 to 4 node(s) starts billing for them now, and nodes cannot be removed later. New nodes start empty; existing data is not moved to them. Continue?'
+      expect.stringMatching(
+        /^Grow vector database \S+ \(7001\) to 4 nodes\? This adds up to 4 nodes at the plan's hourly rate\. Nodes cannot be removed later\./
+      )
     );
     expect(harness.client.updateReplicas).toHaveBeenCalledWith(7001, 4);
   });

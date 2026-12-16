@@ -94,7 +94,7 @@ e2ectl tir training-cluster update 501 --image-version-id <image-version-id>
 e2ectl tir training-cluster update 501 --billing-type committed --committed-plan-id <committed-plan-id>
 ```
 
-- `resize` takes the new total. Going down needs one `--remove-node-name` per node removed (names
+- `resize` takes the new total and asks first. Going up shows what the added nodes cost per hour. Going down needs one `--remove-node-name` per node removed (names
   from `node list`) and restarts the remaining workers. Committed clusters cannot be resized.
 - At least one SSH key and one storage mount must stay.
 - `update --image-version-id` restarts every node in turn.

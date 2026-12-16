@@ -623,6 +623,7 @@ export type TirAutoscaleGroupDeleteOptions = TirAutoscaleGroupForceOptions &
   TirAutoscaleGroupWaitOptions;
 
 export interface TirAutoscaleGroupResizeOptions extends TirContextOptions {
+  force?: boolean;
   nodes: string;
 }
 

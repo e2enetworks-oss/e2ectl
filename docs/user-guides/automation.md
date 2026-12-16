@@ -56,6 +56,9 @@ the `E2E_PROFILE` profile's key and token (see [Which value wins](./config.md#wh
   error text instead; field errors read `field: message; field2: message`.
 - `--json` and `--no-input` never ask a question, even inside a terminal. A command that would ask
   fails instead and names the flag to add, for example `--force` for a delete.
+- Every TIR command that raises the hourly cost of something you already have (more workers, nodes
+  or VMs that always run, or another plan) asks first and shows the price. A create, start or disk
+  resize does not ask about its hourly or storage price. Add `--force` in scripts.
 - A command whose stdout is piped still asks on stderr when stdin and stderr are a terminal; use
   `--no-input` or `--json` in scripts.
 - Exit codes:

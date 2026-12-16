@@ -20,6 +20,7 @@ import {
 import { parseWaitTimeout, waitForStatus } from '../../core/waiter.js';
 import {
   afterWrite,
+  formatAddedCost,
   formatTirCommand,
   isOutcomeUnknown,
   rebuildError,
@@ -1521,15 +1522,18 @@ function nodeQuestion(
   currentNodes: number | null,
   current: TirVectorDbDetailItem
 ): string {
-  const price =
-    current.plan?.unit_price === null || current.plan?.unit_price === undefined
-      ? ''
-      : ` The new hourly total is ${nodes} x ${current.plan.unit_price}/hr.`;
   const change =
     currentNodes === null
-      ? `Growing vector database ${id} to ${nodes} node(s)`
-      : `Adding ${nodes - currentNodes} node(s) to vector database ${id} (${currentNodes} -> ${nodes})`;
-  return `${change} starts billing for them now, and nodes cannot be removed later. New nodes start empty; existing data is not moved to them.${price} Continue?`;
+      ? `Grow vector database ${current.name} (${id}) to ${nodes} nodes?`
+      : `Grow vector database ${current.name} (${id}) from ${currentNodes} to ${nodes} nodes?`;
+  const cost = formatAddedCost({
+    added: nodes - (currentNodes ?? 0),
+    currency: current.plan?.currency,
+    price: current.plan?.unit_price,
+    unit: 'node',
+    upTo: currentNodes === null
+  });
+  return `${change} ${cost} Nodes cannot be removed later. New nodes start empty; existing data is not moved to them. Continue?`;
 }
 
 function diskWarning(currentDisk: number | null, newDisk: number): string {

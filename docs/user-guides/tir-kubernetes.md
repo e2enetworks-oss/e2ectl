@@ -95,7 +95,8 @@ e2ectl tir kubernetes node-pool delete 103 413 --force --wait
 ```
 
 - Pools can change once the cluster is `worker_joined` or `ready`.
-- `resize --nodes` sets a fixed size. It asks before shrinking, because pods on the removed nodes
+- `resize` asks before it adds nodes or raises the minimum, and shows the cost per hour.
+- `resize --nodes` sets a fixed size. It also asks before shrinking, because pods on the removed nodes
   are evicted. `--wait` waits for the new size.
 - `resize --min-nodes/--max-nodes` with `--cpu-target` or `--memory-target` (20 to 90) sets
   autoscaling. Optional `--polling-interval`, `--scale-up-window` and `--scale-down-window` tune its

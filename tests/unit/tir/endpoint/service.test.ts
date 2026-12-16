@@ -330,6 +330,69 @@ describe('endpoint service flows', () => {
     ).toBe(false);
   });
 
+  it('asks with the price before raising the minimum workers', async () => {
+    const asked: string[] = [];
+    let sent = 0;
+    const serviceFor = async (raw: Partial<TirEndpointApiItem>) =>
+      await makeService(
+        client({
+          endpointAction: () => {
+            sent += 1;
+            return Promise.resolve({});
+          },
+          getEndpoint: () => Promise.resolve({ ...RAW, ...raw })
+        }),
+        {
+          deps: {
+            confirm: (question) => {
+              asked.push(question);
+              return Promise.resolve(false);
+            }
+          }
+        }
+      );
+    const policy = { maxWorkers: '8', metric: 'concurrency', threshold: '2' };
+
+    const hourly = await serviceFor({});
+    expect(
+      await hourly.autoscaleUpdate('5512', { ...policy, minWorkers: '4' })
+    ).toMatchObject({ cancelled: true, changed: false });
+    expect(asked.pop()).toBe(
+      'Raise the minimum workers of model endpoint llama-chat from 1 to 4? This adds up to 3 workers at 2.4 USD per worker per hour, up to 7.2 USD per hour more. Continue?'
+    );
+    await hourly.autoscaleDisable('5512', { workers: '2' });
+    expect(asked.pop()).toBe(
+      'Set model endpoint llama-chat to 2 workers and turn autoscaling off? This adds up to 1 worker at 2.4 USD per worker per hour, up to 2.4 USD per hour more. Continue?'
+    );
+    await hourly.autoscaleDisable('5512', { workers: '1' });
+    expect(asked.pop()).toBe(
+      'Set model endpoint llama-chat to 1 worker and turn autoscaling off? Continue?'
+    );
+
+    // Workers above the committed count bill by the hour, not at the term price.
+    const committed = await serviceFor({
+      committed_replicas: 1,
+      sku_details: {
+        ...RAW.sku_details,
+        plan: { currency: 'USD', sku_type: 'committed', unit_price: 1500 }
+      }
+    });
+    await committed.autoscaleUpdate('5512', { ...policy, minWorkers: '2' });
+    expect(asked.pop()).toContain(
+      'This adds up to 1 worker at 2.4 USD per worker per hour'
+    );
+    expect(sent).toBe(0);
+
+    await hourly.autoscaleUpdate('5512', { ...policy, minWorkers: '1' });
+    await hourly.autoscaleUpdate('5512', {
+      ...policy,
+      force: true,
+      minWorkers: '4'
+    });
+    expect(asked).toEqual([]);
+    expect(sent).toBe(2);
+  });
+
   it('refuses an autoscale timing past its limit instead of clamping it', async () => {
     let sent = 0;
     const service = await makeService(

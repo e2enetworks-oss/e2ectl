@@ -280,7 +280,7 @@ export function buildTirAutoscaleGroupCommand(runtime: CliRuntime): Command {
       command
         .command('update <groupId>')
         .description(
-          'Change the standing band, scaling, speed and health check. The plan, disk and source are fixed. A group must be running, stopped or failed. Raising the band can add billed VMs.'
+          'Change the standing band, scaling, speed and health check. The plan, disk and source are fixed. A group must be running, stopped or failed. Raising the band can add billed VMs; a higher minimum asks first.'
         )
         .option('--name <name>', 'New group name.')
         .option(
@@ -384,9 +384,10 @@ export function buildTirAutoscaleGroupCommand(runtime: CliRuntime): Command {
     command
       .command('resize <groupId>')
       .description(
-        'Hold a running group at a VM count for a few minutes, inside its band. To keep it, raise --min-replicas with update. Scaling out adds billed VMs.'
+        'Hold a running group at a VM count for a few minutes, inside its band. To keep it, raise --min-replicas with update. Scaling out adds billed VMs and asks first.'
       )
       .requiredOption('--nodes <n>', 'How many VMs to hold.')
+      .option('--force', 'Skip the confirmation prompt.')
       .addHelpText('after', example('resize 501 --nodes 4'))
   ).action(
     async (

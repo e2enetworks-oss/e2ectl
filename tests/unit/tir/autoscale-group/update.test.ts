@@ -35,7 +35,8 @@ describe('tir autoscale-group update', () => {
       '--min-replicas',
       '3',
       '--name',
-      'web-pool'
+      'web-pool',
+      '--force'
     ])) as { changed: boolean; warnings: string[] };
 
     expect(bodyOf(harness.client.updateGroup)).toEqual({
@@ -46,6 +47,21 @@ describe('tir autoscale-group update', () => {
     expect(result.warnings).toEqual([
       'VMs added by this band or a schedule are billed at 12.7 INR per VM-hour.'
     ]);
+  });
+
+  it('asks with the price before a higher minimum, not a higher maximum', async () => {
+    const declined = await createHarness({ confirm: false, interactive: true });
+    await declined.run(['update', '501', '--min-replicas', '3'], {
+      json: false
+    });
+    expect(declined.confirm).toHaveBeenCalledWith(
+      'Raise the minimum VMs of "web-pool" from 2 to 3? This adds up to 1 VM at 12.7 INR per VM per hour, up to 12.7 INR per hour more. Continue?'
+    );
+    expect(declined.client.updateGroup).not.toHaveBeenCalled();
+
+    const wider = await createHarness();
+    await wider.run(['update', '501', '--max-replicas', '6']);
+    expect(wider.client.updateGroup).toHaveBeenCalled();
   });
 
   it('writes nothing when every value is already current', async () => {
@@ -412,7 +428,7 @@ describe('tir autoscale-group update', () => {
       }
     });
     await expect(
-      lost.run(['update', '501', '--min-replicas', '3'])
+      lost.run(['update', '501', '--min-replicas', '3', '--force'])
     ).rejects.toMatchObject({ code: 'TIR_WRITE_UNCERTAIN', exitCode: 1 });
   });
 });

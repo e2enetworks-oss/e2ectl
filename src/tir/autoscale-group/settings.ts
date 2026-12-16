@@ -6,7 +6,7 @@ import {
   normalizePositiveId,
   normalizeRequiredString
 } from '../../core/normalize.js';
-import { formatTirCommand } from '../api.js';
+import { formatAddedCost, formatTirCommand } from '../api.js';
 import { usageError } from './errors.js';
 import type {
   TirAutoscaleGroupApiItem,
@@ -719,8 +719,8 @@ function modeOf(
   return flags.scaling === 'scheduled' ? 'scheduled' : 'elastic';
 }
 
-// The standing band an update writes, and the question a maximum below the
-// running VM count asks.
+// The standing band an update writes, and the questions asked by a maximum
+// below the running VM count and by a higher minimum.
 function bandChanges(
   raw: TirAutoscaleGroupApiItem,
   flags: TirAutoscaleGroupPolicyFlags
@@ -742,12 +742,18 @@ function bandChanges(
         : { base_max_replicas: max, base_min_replicas: min },
     max,
     maxChanged: max !== baseMax,
-    questions:
-      max < running
+    questions: [
+      ...(max < running
         ? [
             `"${raw.name}" is running ${running} VMs. Saving a maximum of ${max} terminates ${running - max} of them and deletes their disks. Continue?`
           ]
-        : [],
+        : []),
+      ...(min > baseMin
+        ? [
+            `Raise the minimum VMs of "${raw.name}" from ${baseMin} to ${min}? ${formatAddedCost({ added: min - baseMin, currency: raw.pricing?.currency, price: raw.pricing?.hourly_per_vm, unit: 'VM', upTo: true })} Continue?`
+          ]
+        : [])
+    ],
     raises: min > baseMin || max > baseMax
   };
 }

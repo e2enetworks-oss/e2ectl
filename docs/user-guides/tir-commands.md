@@ -208,7 +208,7 @@ Every `e2ectl tir` command. Add `--help` to a command for its flags and examples
 - `e2ectl tir training-cluster create`: Create a training cluster. Needs an SSH key and at least one SFS, PFS or dataset mount. On a free-credit account, the cluster is deleted if your credits go negative.
 - `e2ectl tir training-cluster delete <clusterId>`: Delete a training cluster. Returns when the record is gone; mounted storage is kept.
 - `e2ectl tir training-cluster terminate <clusterId>`: Stop a training cluster for good: nodes are released and billing stops. The record stays until you delete it.
-- `e2ectl tir training-cluster resize <clusterId>`: Change the node count of a running hourly cluster. Going down needs the nodes to remove (from node list).
+- `e2ectl tir training-cluster resize <clusterId>`: Change the node count of a running hourly cluster. Always asks first; going up shows the price. Going down needs the nodes to remove (from node list).
 - `e2ectl tir training-cluster restart <clusterId>`: Restart a running cluster: all of it, its workers, or its login service.
 - `e2ectl tir training-cluster reconfigure <clusterId>`: Apply the cluster's saved settings to it again (the console's Reconfigure Cluster), from Creating until Running.
 - `e2ectl tir training-cluster update <clusterId>`: Change the image of a running cluster, or convert a running hourly cluster to committed billing. One change per call.
@@ -271,7 +271,7 @@ Every `e2ectl tir` command. Add `--help` to a command for its flags and examples
 - `e2ectl tir kubernetes node-pool list <clusterId>`: List the cluster control plane and worker pools.
 - `e2ectl tir kubernetes node-pool get <clusterId> <nodePoolId>`: Show one pool, its nodes and its size or autoscaling settings.
 - `e2ectl tir kubernetes node-pool create <clusterId>`: Add a worker pool. Asks first on a committed plan, and before a GPU pool on a cluster without the GPU operator.
-- `e2ectl tir kubernetes node-pool resize <clusterId> <nodePoolId>`: Set a fixed size with --nodes, or autoscale with --min-nodes/--max-nodes and a target. Worker pools only.
+- `e2ectl tir kubernetes node-pool resize <clusterId> <nodePoolId>`: Set a fixed size with --nodes, or autoscale with --min-nodes/--max-nodes and a target. Worker pools only. Adding or removing nodes asks first.
 - `e2ectl tir kubernetes node-pool update <clusterId> <nodePoolId>`: Replace labels/taints (worker pools), change a committed pool renewal, or move a pool to committed with --billing-type committed --committed-plan-id.
 - `e2ectl tir kubernetes node-pool delete <clusterId> <nodePoolId>`: Delete a worker pool. Asks first.
 - `e2ectl tir kubernetes reserved-ip list <clusterId>`: List the reserved IPs in the LoadBalancer pool.
@@ -397,7 +397,7 @@ Every `e2ectl tir` command. Add `--help` to a command for its flags and examples
 - `e2ectl tir endpoint restart <endpointId>`: Restart the workers of a ready model endpoint. Always asks first.
 - `e2ectl tir endpoint upgrade <endpointId>`: Change the plan. Refused on a committed endpoint. A running endpoint asks because the workers restart.
 - `e2ectl tir endpoint update <endpointId>`: Rename, change env vars, or change the custom container. A running endpoint asks because it restarts.
-- `e2ectl tir endpoint autoscale update <endpointId>`: Set the autoscaling worker policy. Raising the minimum may add billing.
+- `e2ectl tir endpoint autoscale update <endpointId>`: Set the autoscaling worker policy. Raising the minimum asks first and shows the price.
 - `e2ectl tir endpoint autoscale disable <endpointId>`: Turn autoscaling off and fix the worker count. Always asks first.
 - `e2ectl tir endpoint log list <endpointId>`: One worker's log lines.
 - `e2ectl tir endpoint access-log list <endpointId>`: List the request-log files available for this endpoint.
@@ -425,12 +425,12 @@ Every `e2ectl tir` command. Add `--help` to a command for its flags and examples
 - `e2ectl tir autoscale-group list`: List the Auto Scaling Groups in the project and location.
 - `e2ectl tir autoscale-group get <groupId>`: Show one group: status, capacity, scaling, health, cost, schedules and VMs. Readings can be up to a minute old.
 - `e2ectl tir autoscale-group create`: Create a group from a snapshot or a running VM. Every running VM is billed by the hour at the plan price; the first 30 GB of each disk is free and every GB above it is billed. Scaling out adds billed VMs.
-- `e2ectl tir autoscale-group update <groupId>`: Change the standing band, scaling, speed and health check. The plan, disk and source are fixed. A group must be running, stopped or failed. Raising the band can add billed VMs.
+- `e2ectl tir autoscale-group update <groupId>`: Change the standing band, scaling, speed and health check. The plan, disk and source are fixed. A group must be running, stopped or failed. Raising the band can add billed VMs; a higher minimum asks first.
 - `e2ectl tir autoscale-group delete <groupId>`: Delete a group with every VM and disk in it. Asks first. A source snapshot is kept, and billed until you delete it.
 - `e2ectl tir autoscale-group start <groupId>`: Start a stopped group; it returns to its minimum. Its VMs are billed again.
 - `e2ectl tir autoscale-group stop <groupId>`: Stop a running group. Compute billing stops; disks above the free 30 GB keep billing.
 - `e2ectl tir autoscale-group relaunch <groupId>`: Retry a stuck Creating launch or a failed launch of a group that never ran. Its VMs are billed once they start.
-- `e2ectl tir autoscale-group resize <groupId>`: Hold a running group at a VM count for a few minutes, inside its band. To keep it, raise --min-replicas with update. Scaling out adds billed VMs.
+- `e2ectl tir autoscale-group resize <groupId>`: Hold a running group at a VM count for a few minutes, inside its band. To keep it, raise --min-replicas with update. Scaling out adds billed VMs and asks first.
 - `e2ectl tir autoscale-group node list <groupId>`: List the VMs with status, addresses and their latest CPU and memory. Readings can be up to a minute old.
 - `e2ectl tir autoscale-group node metric list <groupId>`: One VM's CPU, load, memory, storage, disk and network over a window, and the VM roster. The series is in --json.
 - `e2ectl tir autoscale-group metric list <groupId>`: The group's average CPU, memory and network and its VM count over a window. The series is in --json.
@@ -459,7 +459,7 @@ Every `e2ectl tir` command. Add `--help` to a command for its flags and examples
 - `e2ectl tir load-balancer get <loadBalancerId>`: Show a load balancer: status, address, plan, capacity, protocols, timeouts, backend groups and rules.
 - `e2ectl tir load-balancer create`: Create a web (HTTP/HTTPS) load balancer on a plan. It is billed by the hour from when it first runs until it is deleted; HA (2 copies) doubles the rate. A committed plan charges its whole term once, when it first serves, and asks first. Add backend groups and rules after.
 - `e2ectl tir load-balancer update <loadBalancerId>`: Rename a load balancer. Never asks; nothing about billing changes.
-- `e2ectl tir load-balancer upgrade <loadBalancerId>`: Change the plan or HA of a running hourly load balancer. It is billed at the new rate from now; an HA change moves traffic and asks first.
+- `e2ectl tir load-balancer upgrade <loadBalancerId>`: Change the plan or HA of a running hourly load balancer. It is billed at the new rate from now. Always asks first; an HA change also moves traffic.
 - `e2ectl tir load-balancer delete <loadBalancerId>`: Delete a load balancer with its listeners, backend groups and rules. Always asks. It keeps billing until deletion finishes.
 - `e2ectl tir load-balancer plan list`: List the plans with their capacity and hourly and committed prices per instance; the plan id is what --plan-id takes.
 - `e2ectl tir load-balancer backend-group list <loadBalancerId>`: List the backend groups of a load balancer.

@@ -742,7 +742,9 @@ describe('tir database connect and replicas', () => {
     const { stderr, stdout } = await run(['replica', 'add', '9101', '--force']);
     expect(stdout).toContain('Added a read replica');
     expect(stdout).toContain('pg-9101');
-    expect(stderr).toContain('9.5 INR/hr');
+    expect(stderr).toContain(
+      'This adds 1 node at 9.5 INR per node per hour, 9.5 INR per hour more. Storage is billed separately.'
+    );
     expect(client.addReplica).toHaveBeenCalledWith(9101);
   });
 
@@ -2695,7 +2697,7 @@ describe('tir database edge inputs', () => {
     const parsed = JSON.parse(stdout);
     expect(parsed.nodes).toEqual([]);
     expect(parsed.warnings).toEqual([
-      'It adds another node to the bill.',
+      "This adds 1 node at the plan's hourly rate. Storage is billed separately.",
       'The replica was added, but its nodes could not be read. Check `e2ectl tir database node list 9101`.'
     ]);
 

@@ -15,6 +15,7 @@ import {
 import { parseWaitTimeout, waitForStatus } from '../../core/waiter.js';
 import {
   afterWrite,
+  formatAddedCost,
   formatTirCommand,
   isOutcomeUnknown,
   tirApiText,
@@ -719,11 +720,7 @@ export class TirDatabaseService {
       options.wait === true
         ? parseWaitTimeout(options.waitTimeout ?? DATABASE_RESIZE_WAIT_TIMEOUT)
         : undefined;
-    const warning =
-      current.plan?.unit_price === null ||
-      current.plan?.unit_price === undefined
-        ? 'It adds another node to the bill.'
-        : `Adds about ${current.plan.unit_price} ${current.plan.currency ?? ''}/hr; storage is billed separately.`.trim();
+    const warning = `${formatAddedCost({ added: 1, currency: current.plan?.currency, price: current.plan?.unit_price, unit: 'node' })} Storage is billed separately.`;
     // The console asks before adding a billed node.
     const confirmed = await confirmUnlessForced(
       this.dependencies,

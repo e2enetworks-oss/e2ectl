@@ -615,10 +615,9 @@ describe('tir vector-db resize', () => {
     const harness = await createHarness();
     await harness.run(['tir', 'vector-db', 'resize', '7001', '--nodes', '5']);
     const question = String(harness.confirm.mock.calls[0]?.[0]);
-    expect(question).toContain(
-      'Adding 2 node(s) to vector database 7001 (3 -> 5)'
+    expect(question).toMatch(
+      /^Grow vector database \S+ \(7001\) from 3 to 5 nodes\? This adds 2 nodes at [\d.]+ \w+ per node per hour, /
     );
-    expect(question).toContain('The new hourly total is 5 x');
   });
 
   it('needs --force when it cannot prompt', async () => {

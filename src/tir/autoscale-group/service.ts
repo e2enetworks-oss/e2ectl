@@ -16,6 +16,7 @@ import { parseWaitTimeout, waitForStatus } from '../../core/waiter.js';
 import {
   afterWrite,
   asUpstreamFailure,
+  formatAddedCost,
   formatTirCommand,
   rebuildError,
   tirWaitTimeoutError,
@@ -522,6 +523,21 @@ export class TirAutoscaleGroupService {
         item: group.item,
         waited: false,
         warnings: [`${NOUN} ${id} is already at ${nodes} VMs.`]
+      };
+    }
+
+    const question = holdQuestion(group.raw, nodes, current);
+    if (
+      question !== undefined &&
+      !(await this.confirm(options.force, question))
+    ) {
+      return {
+        action: 'resize',
+        autoscale_group_id: id,
+        changed: false,
+        item: group.item,
+        waited: false,
+        warnings: ['Resize cancelled; nothing changed.']
       };
     }
 
@@ -1956,6 +1972,25 @@ function nextStepFor(id: number, kind: string | null): string {
     default:
       return `Run ${relaunch}, or delete it with ${remove}.`;
   }
+}
+
+// A hold above the current count adds billed VMs, so it asks first.
+function holdQuestion(
+  raw: TirAutoscaleGroupApiItem,
+  nodes: number,
+  current: number | null
+): string | undefined {
+  if (current !== null && nodes <= current) {
+    return undefined;
+  }
+  const cost = formatAddedCost({
+    added: nodes - (current ?? 0),
+    currency: raw.pricing?.currency,
+    price: raw.pricing?.hourly_per_vm,
+    unit: 'VM',
+    upTo: current === null
+  });
+  return `Hold "${raw.name}" at ${nodes} VMs for a few minutes? ${cost} Continue?`;
 }
 
 function rateText(raw: TirAutoscaleGroupApiItem): string {

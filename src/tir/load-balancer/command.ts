@@ -383,7 +383,7 @@ export function buildTirLoadBalancerCommand(runtime: CliRuntime): Command {
       command
         .command('upgrade')
         .description(
-          'Change the plan or HA of a running hourly load balancer. It is billed at the new rate from now; an HA change moves traffic and asks first.'
+          'Change the plan or HA of a running hourly load balancer. It is billed at the new rate from now. Always asks first; an HA change also moves traffic.'
         )
         .argument(ID)
         .option(
@@ -395,8 +395,7 @@ export function buildTirLoadBalancerCommand(runtime: CliRuntime): Command {
         .addHelpText(
           'after',
           example('upgrade <load-balancer-id> --plan-id <plan-id>')
-        ),
-      'Skip the HA question.'
+        )
     )
   ).action(
     async (

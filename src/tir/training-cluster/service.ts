@@ -18,6 +18,7 @@ import { readTextInput } from '../../core/text-input.js';
 import { parseWaitTimeout, waitForStatus } from '../../core/waiter.js';
 import {
   afterWrite,
+  formatAddedCost,
   formatUpfrontChargeQuestion,
   requirePlanPrice,
   tirWaitTimeoutError,
@@ -538,7 +539,11 @@ export class TirTrainingClusterService {
 
     const body =
       nodes > before
-        ? await this.scaleUpBody(context, id, nodes - before, removeNames)
+        ? await this.scaleUpBody(context, item, {
+            added: nodes - before,
+            force: options.force,
+            removeNames
+          })
         : await this.scaleDownBody(context, cluster, {
             force: options.force,
             removeNames,
@@ -1744,10 +1749,14 @@ export class TirTrainingClusterService {
 
   private async scaleUpBody(
     context: Context,
-    id: number,
-    added: number,
-    removeNames: string[]
-  ): Promise<Record<string, unknown>> {
+    item: TirTrainingClusterItem,
+    request: {
+      added: number;
+      force: boolean | undefined;
+      removeNames: string[];
+    }
+  ): Promise<Record<string, unknown> | undefined> {
+    const { added, force, removeNames } = request;
     if (removeNames.length > 0) {
       throw usageError(
         '--remove-node-name is only for scaling down.',
@@ -1756,7 +1765,7 @@ export class TirTrainingClusterService {
     }
 
     // Nodes must come from the cluster's own rack, as the console checks.
-    const upgrade = await this.call(context, (c) => c.getUpgradePlans(id));
+    const upgrade = await this.call(context, (c) => c.getUpgradePlans(item.id));
     const free = upgrade.available_inventory_count ?? 0;
     if (added > free) {
       throw new CliError(
@@ -1768,7 +1777,20 @@ export class TirTrainingClusterService {
         }
       );
     }
-    return { action: 'scale_cluster', additional_nodes: added };
+    const cost = formatAddedCost({
+      added,
+      currency: item.billing.currency,
+      price: item.billing.unit_price,
+      unit: 'node'
+    });
+    const confirmed = await confirmUnlessForced(
+      this.dependencies,
+      force,
+      `Grow training cluster ${item.name} (${item.id}) to ${item.workers.total + added} nodes? ${cost} Continue?`
+    );
+    return confirmed
+      ? { action: 'scale_cluster', additional_nodes: added }
+      : undefined;
   }
 
   private async scaleDownBody(
