@@ -785,7 +785,8 @@ describe('tir dataset on a PFS row', () => {
         code: 'TIR_NOT_FOUND',
         exitCode: 1,
         message: 'Dataset 33 is a PFS.',
-        suggestion: 'Use `e2ectl tir pfs get 33`.'
+        suggestion:
+          'Find it with `e2ectl tir pfs list`; its PFS ID is not the dataset ID.'
       }
     );
     expect(mocks.deleteDataset).not.toHaveBeenCalled();

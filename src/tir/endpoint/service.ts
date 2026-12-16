@@ -249,8 +249,12 @@ export class TirEndpointService {
   async create(
     options: TirEndpointCreateOptions
   ): Promise<TirEndpointCreateCommandResult> {
-    const credentials = await this.credentials(options);
-    const prepared = await prepareCreate(this.runtime(), credentials, options);
+    const prepared = await prepareCreate(
+      this.runtime(),
+      () => this.credentials(options),
+      options
+    );
+    const { credentials } = prepared;
     // The backend saves an unknown model id as no model at all.
     if (typeof prepared.body.model_id === 'number') {
       await this.assertModel(credentials, prepared.body.model_id);
@@ -1449,8 +1453,8 @@ export class TirEndpointService {
     options: TirEndpointAsyncRequestListOptions
   ): Promise<TirEndpointAsyncRequestListCommandResult> {
     const id = assertEndpointId(endpointId);
-    const read = await this.preRead(id, options);
     const limit = normalizeMinimumInteger(options.limit, 'Limit', '--limit', 0);
+    const read = await this.preRead(id, options);
     const filter = ASYNC_DATE_FILTERS[options.interval] ?? 'last_hour';
     const query: Record<string, string> = { date_filter: filter };
     if (options.requestId !== undefined && options.requestId.trim() !== '') {
@@ -1462,7 +1466,11 @@ export class TirEndpointService {
       query.start_date = formatDdMmYyyy(start);
       query.end_date = formatDdMmYyyy(today);
     }
-    const { rows } = await read.client.listAsyncStatus(id, query);
+    const { rows } = await read.client.listAsyncStatus(
+      id,
+      query,
+      limit === 0 ? undefined : limit
+    );
     const truncated = limit !== 0 && rows.length > limit;
     return {
       action: 'async-request-list',

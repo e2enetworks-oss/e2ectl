@@ -460,7 +460,9 @@ describe('tir registry', () => {
     );
 
     expect(questions[0]).toContain('Type the tag to confirm (1.4)');
-    expect(questions[0]).toContain('Its other tags go too: latest.');
+    expect(questions[0]).toContain(
+      'Its other tags go too: latest, and any older tag that tag list does not show.'
+    );
     expect(questions[0]).toContain(
       'Containers started from trainer:1.4 by tag cannot restart after this.'
     );
@@ -494,7 +496,9 @@ describe('tir registry', () => {
     );
 
     expect(output).toBe('Deleted trainer:1.4 and its image.\n');
-    expect(stderr.buffer).toBe('Its other tags go too: latest.\n');
+    expect(stderr.buffer).toBe(
+      'Its other tags go too: latest, and any older tag that tag list does not show.\n'
+    );
   });
 
   it('records the digest and the sibling tags in the tag-delete result', async () => {
@@ -519,7 +523,9 @@ describe('tir registry', () => {
       repository: 'trainer',
       tag: '1.4',
       waited: false,
-      warnings: ['Its other tags go too: latest.']
+      warnings: [
+        'Its other tags go too: latest, and any older tag that tag list does not show.'
+      ]
     });
 
     const single = registryMocks();

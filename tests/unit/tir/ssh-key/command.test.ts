@@ -342,7 +342,7 @@ describe('TirSshKeyService.create', () => {
     const client = fakeClient();
 
     await expect(
-      create(client, 'ssh-ed25519 AAAA a\nssh-rsa BBBB b\n')
+      create(client, 'ssh-ed25519 AAAA a\nssh-rsa AAAAB3 b\n')
     ).rejects.toMatchObject({ code: 'USAGE', exitCode: 2 });
     await expect(create(client, '  \n')).rejects.toMatchObject({
       code: 'USAGE',
@@ -352,6 +352,16 @@ describe('TirSshKeyService.create', () => {
       create(client, 'ssh-ed25519 AAAA', 'x'.repeat(51))
     ).rejects.toMatchObject({ code: 'USAGE', exitCode: 2 });
     expect(client.listSshKeys).not.toHaveBeenCalled();
+  });
+
+  it('takes a key whose comment names a key type', async () => {
+    const client = fakeClient();
+    // The fake list never shows the new key; only the POST matters here.
+    await create(
+      client,
+      'ssh-ed25519 AAAAC3 my ssh-rsa constructor key\n'
+    ).catch(() => undefined);
+    expect(client.createSshKey).toHaveBeenCalled();
   });
 
   const REFUSED =

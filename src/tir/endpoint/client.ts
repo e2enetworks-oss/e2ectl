@@ -69,7 +69,8 @@ export interface TirEndpointClient {
   listAlertAttachments(id: number): Promise<Record<string, unknown>[]>;
   listAsyncStatus(
     id: number,
-    query: Record<string, string>
+    query: Record<string, string>,
+    maxRows?: number
   ): Promise<{ rows: Record<string, unknown>[]; total: number | undefined }>;
   listEndpoints(query: TirEndpointListQuery): Promise<TirEndpointApiItem[]>;
   listFrameworks(): Promise<TirEndpointFrameworkApi[]>;
@@ -242,9 +243,11 @@ export class TirEndpointApiClient implements TirEndpointClient {
     return await this.readList(id, 'alerts/');
   }
 
+  // Stops once it has more than maxRows rows; left out, it reads them all.
   async listAsyncStatus(
     id: number,
-    query: Record<string, string>
+    query: Record<string, string>,
+    maxRows = Number.POSITIVE_INFINITY
   ): Promise<{ rows: Record<string, unknown>[]; total: number | undefined }> {
     const rows: Record<string, unknown>[] = [];
     let total: number | undefined;
@@ -262,7 +265,7 @@ export class TirEndpointApiClient implements TirEndpointClient {
         const data = Array.isArray(response.data) ? response.data : [];
         rows.push(...data);
         total = response.total_count;
-        if (data.length < PAGE_SIZE) {
+        if (data.length < PAGE_SIZE || rows.length > maxRows) {
           break;
         }
         if (total !== undefined && rows.length >= total) {

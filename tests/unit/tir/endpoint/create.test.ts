@@ -158,7 +158,11 @@ function options(overrides: Overrides = {}): TirEndpointCreateOptions {
 }
 
 async function build(overrides: Overrides = {}, rt: CliRuntime = runtime()) {
-  return await prepareCreate(rt, credentials, options(overrides));
+  return await prepareCreate(
+    rt,
+    () => Promise.resolve(credentials),
+    options(overrides)
+  );
 }
 
 describe('endpoint create payload', () => {

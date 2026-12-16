@@ -301,15 +301,13 @@ export class TirRegistryService {
       .filter(
         (row) => row.digest === digest && row.tag !== null && row.tag !== tag
       )
-      .map((row) => row.tag);
+      .map((row) => row.tag ?? '');
     const confirmed = await confirmByTypingUnlessForced(
       this.dependencies,
       options.force,
       [
         `Delete image ${repository}@${digest}?`,
-        ...(siblings.length === 0
-          ? []
-          : [`Its other tags go too: ${siblings.join(', ')}.`]),
+        siblingsText(siblings),
         `Containers started from ${repository}:${tag} by tag cannot restart after this. This cannot be undone.`
       ].join(' '),
       'tag',
@@ -336,9 +334,7 @@ export class TirRegistryService {
     return {
       ...result,
       cancelled: false,
-      ...(siblings.length === 0
-        ? {}
-        : { warnings: [`Its other tags go too: ${siblings.join(', ')}.`] })
+      ...(siblings.length === 0 ? {} : { warnings: [siblingsText(siblings)] })
     };
   }
 
@@ -745,4 +741,11 @@ function toRepositoryItem(
     tag_count: row.artifact_count ?? null,
     updated_at: row.update_time ?? null
   };
+}
+
+// The API lists only a repository's newest tags, so never call this complete.
+function siblingsText(siblings: string[]): string {
+  return siblings.length === 0
+    ? 'Any other tag on the same image goes too, including older tags that tag list does not show.'
+    : `Its other tags go too: ${siblings.join(', ')}, and any older tag that tag list does not show.`;
 }

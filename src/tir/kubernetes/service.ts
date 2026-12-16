@@ -591,11 +591,21 @@ export class TirKubernetesService {
       throw this.explain(error, { clusterId: id, command: 'node-pool-create' });
     }
 
-    const createdPoolId = (reply as { id?: number } | null)?.id;
+    // With --wait the newest pool is looked up when the reply has no id. The
+    // cluster id never stands in for the pool's.
+    const created = reply as TirKubernetesApiNodePool | null | undefined;
+    const createdPoolId = created?.id;
+    if (timeoutMs === undefined && createdPoolId === undefined) {
+      throw new AppError('TIR did not confirm the new node pool.', {
+        code: 'TIR_WRITE_UNCERTAIN',
+        exitCode: EXIT_CODES.general,
+        suggestion: `It may exist and be billed. Check \`${formatTirCommand(`kubernetes node-pool list ${id}`)}\` before you retry.`
+      });
+    }
     const pool =
       timeoutMs === undefined
-        ? toTirKubernetesNodePool(reply as TirKubernetesApiNodePool)
-        : await afterWrite(createdPoolId ?? id, async () =>
+        ? toTirKubernetesNodePool(created as TirKubernetesApiNodePool)
+        : await afterWrite(createdPoolId ?? [], async () =>
             toTirKubernetesNodePool(
               await this.waitForPoolReady(
                 client,

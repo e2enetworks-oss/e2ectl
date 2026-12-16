@@ -229,7 +229,7 @@ function buildTagCommand(service: TirRegistryService, write: Write): Command {
     command
       .command('list <registryId>')
       .description(
-        'List the tags of a repository with their digests and full image names.'
+        'List the newest tags of a repository with their digests and full image names. Older tags may be missing.'
       )
       .requiredOption('--repository <name>', 'Repository name.')
   ).action(

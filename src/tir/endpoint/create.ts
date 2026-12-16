@@ -56,6 +56,7 @@ export type TirEndpointCreateRuntime = Pick<
 export interface PreparedCreate {
   billing: TirEndpointBilling | undefined;
   body: Record<string, unknown>;
+  credentials: ResolvedTirCredentials;
   // The committed charge question, when it is a committed create.
   question: string | undefined;
   // An hourly create's rate comes first.
@@ -64,7 +65,7 @@ export interface PreparedCreate {
 
 export async function prepareCreate(
   runtime: TirEndpointCreateRuntime,
-  credentials: ResolvedTirCredentials,
+  loadCredentials: () => Promise<ResolvedTirCredentials>,
   options: TirEndpointCreateOptions
 ): Promise<PreparedCreate> {
   const frameworkName = normalizeRequiredString(
@@ -86,7 +87,10 @@ export async function prepareCreate(
   );
   const source = readSource(frameworkName, options);
   const autoscale = readAutoscale(options, workers);
+  const disk = readDisk(options.disk);
+  const env = await readEnv(options, disk);
 
+  const credentials = await loadCredentials();
   const endpointClient = runtime.createTirEndpointClient(credentials);
   const frameworks = toVisibleFrameworks(await endpointClient.listFrameworks());
   const { version } = findFrameworkVersion(
@@ -119,8 +123,6 @@ export async function prepareCreate(
 
   const billing =
     plan === undefined ? undefined : readBilling(options, plan, workers);
-  const disk = readDisk(options.disk);
-  const env = await readEnv(options, disk);
   const image = resolveImage(
     frameworkName,
     version,
@@ -154,6 +156,7 @@ export async function prepareCreate(
     return {
       billing: undefined,
       body,
+      credentials,
       question: undefined,
       warnings: [describeTirPrivateClusterBilling(launch, 'The endpoint')]
     };
@@ -166,6 +169,7 @@ export async function prepareCreate(
   return {
     billing: billing?.summary,
     body,
+    credentials,
     question: billing === undefined ? undefined : billing.question,
     warnings: [
       ...(rate === undefined ? [] : [rate]),

@@ -279,7 +279,7 @@ export class TirDatabaseService {
     if (version === '') {
       throw usageError(
         'Give --db-version.',
-        'Run `database engine list` and pass a listed version.'
+        `Run \`${formatTirCommand('database engine list')}\` and pass a listed version.`
       );
     }
     const planId = normalizePositiveId(options.planId, 'Plan ID', '--plan-id');
@@ -757,13 +757,16 @@ export class TirDatabaseService {
             noun: 'Database'
           })
     );
+    const warnings = [warning];
     let nodes: string[] = [];
     try {
       nodes = (await client.listNodes(id))
         .map((node) => node.name ?? '')
         .filter((name) => name !== '');
     } catch {
-      nodes = [];
+      warnings.push(
+        `The replica was added, but its nodes could not be read. Check \`${formatTirCommand(`database node list ${id}`)}\`.`
+      );
     }
     return {
       action: 'replica-add',
@@ -773,7 +776,7 @@ export class TirDatabaseService {
       nodes,
       replica_count_after: item.replicas,
       waited: timeoutMs !== undefined,
-      warnings: [warning]
+      warnings
     };
   }
 
@@ -1471,6 +1474,22 @@ export class TirDatabaseService {
     options: TirDatabaseScheduleUpdateOptions
   ): Promise<TirDatabaseScheduleUpdateCommandResult> {
     const id = normalizeDatabaseId(databaseId);
+    if (
+      options.disable !== true &&
+      options.cron === undefined &&
+      options.retention === undefined
+    ) {
+      throw usageError(
+        'Give --cron, --retention or --disable.',
+        'Pass a five-field --cron and/or --retention, or --disable to turn it off.'
+      );
+    }
+    const cron =
+      options.cron === undefined ? undefined : normalizeCron(options.cron);
+    const retention =
+      options.retention === undefined
+        ? undefined
+        : normalizeRetention(options.retention);
     const { client } = await this.createClient(options);
     const current = await this.readItem(client, id);
     if (current.status === 'terminating' || current.status === 'failed') {
@@ -1497,18 +1516,6 @@ export class TirDatabaseService {
         item: null
       };
     }
-    if (options.cron === undefined && options.retention === undefined) {
-      throw usageError(
-        'Give --cron, --retention or --disable.',
-        'Pass a five-field --cron and/or --retention, or --disable to turn it off.'
-      );
-    }
-    const cron =
-      options.cron === undefined ? undefined : normalizeCron(options.cron);
-    const retention =
-      options.retention === undefined
-        ? undefined
-        : normalizeRetention(options.retention);
     let currentSchedule;
     try {
       currentSchedule = toScheduleItem(await client.getSchedule(id));
@@ -2447,23 +2454,23 @@ export function explainCreateError(error: unknown): unknown {
     [
       /not an available version|versions\//u,
       'TIR_DATABASE_VERSION_NOT_AVAILABLE',
-      'Run `database engine list` and pass a listed --db-version.'
+      `Run \`${formatTirCommand('database engine list')}\` and pass a listed --db-version.`
     ],
     [
       /sku_item_price/u,
       'TIR_DATABASE_PLAN_INVALID',
-      'Run `database plan list` and pass an hourly --plan-id.'
+      `Run \`${formatTirCommand('database plan list')}\` and pass an hourly --plan-id.`
     ],
     [/disk size/u, 'TIR_DATABASE_DISK_NOT_ALLOWED', 'Use 30-2000 GB.'],
     [
       /vpc/u,
       'TIR_DATABASE_VPC_INVALID',
-      'Run `tir vpc list` and pass an Active VPC from this project.'
+      `Run \`${formatTirCommand('vpc list')}\` and pass an Active VPC from this project.`
     ],
     [
       /parameter group/u,
       'TIR_DATABASE_PARAMETER_GROUP_INVALID',
-      'Run `parameter-group list` and pick a group for this engine and version.'
+      `Run \`${formatTirCommand('parameter-group list')}\` and pick a group for this engine and version.`
     ],
     [
       /allowlist|ipv4|cidr/u,
@@ -2473,7 +2480,7 @@ export function explainCreateError(error: unknown): unknown {
     [
       /extension/u,
       'TIR_DATABASE_EXTENSION_INVALID',
-      'Run `database extension list`.'
+      `Run \`${formatTirCommand('database extension list')}\`.`
     ],
     [
       /password/u,

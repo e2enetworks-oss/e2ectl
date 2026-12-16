@@ -541,7 +541,7 @@ async function readDataset(
     throw new CliError(`Dataset ${id} is a PFS.`, {
       code: 'TIR_NOT_FOUND',
       exitCode: EXIT_CODES.general,
-      suggestion: `Use \`${formatTirCommand(`pfs get ${id}`)}\`.`
+      suggestion: `Find it with \`${formatTirCommand('pfs list')}\`; its PFS ID is not the dataset ID.`
     });
   }
 

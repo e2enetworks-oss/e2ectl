@@ -2677,7 +2677,10 @@ describe('tir database edge inputs', () => {
     ]);
     const parsed = JSON.parse(stdout);
     expect(parsed.nodes).toEqual([]);
-    expect(parsed.warnings).toEqual(['It adds another node to the bill.']);
+    expect(parsed.warnings).toEqual([
+      'It adds another node to the bill.',
+      'The replica was added, but its nodes could not be read. Check `e2ectl tir database node list 9101`.'
+    ]);
 
     const unnamed = fakeClient({
       listNodes: vi.fn(async () => [{ name: null }, { name: 'pg-9101-r1' }])
