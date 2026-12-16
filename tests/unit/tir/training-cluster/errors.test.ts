@@ -78,6 +78,10 @@ describe('rewriteTrainingError', () => {
     ['sku_item_price_id is wrong', 'TIR_TRAINING_CLUSTER_PLAN_UNAVAILABLE'],
     ['Insufficient Credits', 'TIR_INSUFFICIENT_CREDIT'],
     [
+      'sku_item_price_id: Insufficient Credits! Please buy additional 10 credits',
+      'TIR_INSUFFICIENT_CREDIT'
+    ],
+    [
       'image_version_id: missing or invalid',
       'TIR_TRAINING_CLUSTER_IMAGE_UNAVAILABLE'
     ],

@@ -99,6 +99,15 @@ const RULES: Rule[] = [
       }),
     pattern: /Inventory not available|Cluster SKUs not found/i
   },
+  // Before the plan rule: a credit refusal can arrive under the plan field.
+  {
+    build: (error) =>
+      rebuildError(error, {
+        code: 'TIR_INSUFFICIENT_CREDIT',
+        suggestion: 'Add credits in the TIR console, then retry.'
+      }),
+    pattern: /Insufficient Credits/i
+  },
   {
     build: (error) =>
       rebuildError(error, {
@@ -107,14 +116,6 @@ const RULES: Rule[] = [
         suggestion: `Run ${tcCommand('plan list')}.`
       }),
     pattern: /sku_item_price_id|sku_id is either|Cluster plan not available/i
-  },
-  {
-    build: (error) =>
-      rebuildError(error, {
-        code: 'TIR_INSUFFICIENT_CREDIT',
-        suggestion: 'Add credits in the TIR console, then retry.'
-      }),
-    pattern: /Insufficient Credits/i
   },
   {
     build: (error) =>

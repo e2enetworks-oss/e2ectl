@@ -1,7 +1,7 @@
 // API rows to CLI output. Every output object is built field by field from
 // an allow-list: created_by, auto_repair, optimal_rack, key text and the
 // other internal fields never reach a table or --json.
-import { toTirStatus } from '../api.js';
+import { formatApiMemory, parseApiCount, toTirStatus } from '../api.js';
 import { toTirImageItems } from '../image/index.js';
 import { toTirPlanItem, type TirPlanApiItem } from '../plan/index.js';
 import type {
@@ -236,22 +236,4 @@ function blankToNull(value: string | null | undefined): string | null {
   return value === undefined || value === null || value.trim() === ''
     ? null
     : value.trim();
-}
-
-// A plan sends "2000GB", a cluster the number 2000 or "2000 GB": one form.
-function formatApiMemory(
-  value: number | string | null | undefined
-): string | null {
-  if (value === undefined || value === null) {
-    return null;
-  }
-  return typeof value === 'number' ? `${value}GB` : value.replace(/\s+/g, '');
-}
-
-// Counts arrive as strings or numbers, and null when 0.
-function parseApiCount(
-  value: number | string | null | undefined
-): number | null {
-  const text = String(value ?? '').trim();
-  return /^\d+$/.test(text) ? Number(text) : null;
 }

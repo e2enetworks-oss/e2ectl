@@ -34,8 +34,8 @@ const ITEM = {
   name: 'gpu-pool',
   nodes: { allocated: 3, total: 4, unallocated: 1 },
   plan: {
-    gpu: { count: 8, memory: '640 GB', type: 'H100' },
-    memory: '1800 GB',
+    gpu: { count: 8, memory: '640GB', type: 'H100' },
+    memory: '1800GB',
     name: 'GDC3.8xH100-30.1800',
     vcpu: 30
   },
@@ -429,6 +429,16 @@ describe('tir private-cluster create', () => {
       'Inventory temporarily unavailable. Please try again after some time.',
       'TIR_NO_CAPACITY',
       undefined
+    ],
+    [
+      'sku_item_price_id: Insufficient Credits! Please buy additional 65698.82 credits to launch the resource',
+      'TIR_INSUFFICIENT_CREDIT',
+      'The account needs 65698.82 more credits to create this private cluster.'
+    ],
+    [
+      'Insufficient Credits',
+      'TIR_INSUFFICIENT_CREDIT',
+      'The account does not have enough credit for this private cluster.'
     ],
     ['Failed to create private cluster', 'TIR_WRITE_UNCERTAIN', undefined]
   ])('explains a refused create: %s', async (text, code, message) => {

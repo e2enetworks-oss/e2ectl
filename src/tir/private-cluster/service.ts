@@ -14,9 +14,11 @@ import {
   normalizeRequiredString
 } from '../../core/normalize.js';
 import {
+  formatApiMemory,
   formatTirCommand,
   formatUpfrontChargeQuestion,
   isOutcomeUnknown,
+  parseApiCount,
   rebuildError,
   requirePlanPrice,
   tirApiText,
@@ -447,13 +449,13 @@ function toPlan(
       type === null
         ? null
         : {
-            count: parseCount(specs.gpu),
-            memory: specs.gpu_memory ?? null,
+            count: parseApiCount(specs.gpu),
+            memory: formatApiMemory(specs.gpu_memory),
             type
           },
-    memory: specs.memory ?? null,
+    memory: formatApiMemory(specs.memory),
     name: specs.name ?? null,
-    vcpu: parseCount(specs.cpu)
+    vcpu: parseApiCount(specs.cpu)
   };
 }
 
@@ -882,6 +884,16 @@ const ERROR_RULES: ErrorRule[] = [
     suggestion: () => 'Ask for fewer nodes or another plan, or try later.'
   },
   {
+    code: 'TIR_INSUFFICIENT_CREDIT',
+    message: (_context, match) =>
+      match[1] === undefined
+        ? 'The account does not have enough credit for this private cluster.'
+        : `The account needs ${match[1]} more credits to create this private cluster.`,
+    pattern:
+      /Insufficient Credits(?:! Please buy additional (\d+(?:\.\d+)?))?/i,
+    suggestion: () => 'Add credits in the TIR console, then retry.'
+  },
+  {
     code: 'TIR_PRIVATE_CLUSTER_NAME_TAKEN',
     message: (context) =>
       `A private cluster named "${context.name ?? ''}" already exists in this account.`,
@@ -935,13 +947,6 @@ function usageError(message: string, suggestion: string): CliError {
     exitCode: EXIT_CODES.usage,
     suggestion
   });
-}
-
-function parseCount(value: string | null | undefined): number | null {
-  if (value === undefined || value === null || !/^\d+$/.test(value.trim())) {
-    return null;
-  }
-  return Number(value);
 }
 
 function blankToNull(value: string | null | undefined): string | null {

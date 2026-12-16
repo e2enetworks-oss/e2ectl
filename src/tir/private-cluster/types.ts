@@ -15,11 +15,12 @@ export interface TirPrivateClusterApiPrice {
 }
 
 export interface TirPrivateClusterApiSpecs {
-  cpu?: string | null;
-  gpu?: string | null;
+  // Text on a plan, numbers on a cluster.
+  cpu?: number | string | null;
+  gpu?: number | string | null;
   gpu_card_type?: string | null;
-  gpu_memory?: string | null;
-  memory?: string | null;
+  gpu_memory?: number | string | null;
+  memory?: number | string | null;
   name?: string | null;
 }
 

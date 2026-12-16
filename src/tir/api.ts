@@ -631,3 +631,21 @@ export function tirApiText(error: AppError): string {
     ? ''
     : toPublicNames(JSON.stringify(value));
 }
+
+// A plan sends "2000GB", a cluster the number 2000 or "2000 GB": one form.
+export function formatApiMemory(
+  value: number | string | null | undefined
+): string | null {
+  if (value === undefined || value === null) {
+    return null;
+  }
+  return typeof value === 'number' ? `${value}GB` : value.replace(/\s+/g, '');
+}
+
+// Counts arrive as strings or numbers, and null when 0.
+export function parseApiCount(
+  value: number | string | null | undefined
+): number | null {
+  const text = String(value ?? '').trim();
+  return /^\d+$/.test(text) ? Number(text) : null;
+}

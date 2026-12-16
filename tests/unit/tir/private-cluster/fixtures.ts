@@ -39,12 +39,13 @@ export const CLUSTER = {
       sku_type: 'hourly',
       unit_price: 250
     },
+    // Numbers, as a real cluster reply sends; plans send text.
     specs: {
-      cpu: '30',
-      gpu: '8',
+      cpu: 30,
+      gpu: 8,
       gpu_card_type: 'H100',
-      gpu_memory: '640 GB',
-      memory: '1800 GB',
+      gpu_memory: 640,
+      memory: 1800,
       name: 'GDC3.8xH100-30.1800'
     }
   },

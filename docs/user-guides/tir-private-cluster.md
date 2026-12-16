@@ -135,8 +135,8 @@ item:
   "name": "gpu-pool",
   "nodes": { "allocated": 3, "total": 4, "unallocated": 1 },
   "plan": {
-    "gpu": { "count": 8, "memory": "640 GB", "type": "H100" },
-    "memory": "1800 GB",
+    "gpu": { "count": 8, "memory": "640GB", "type": "H100" },
+    "memory": "1800GB",
     "name": "GDC3.8xH100-30.1800",
     "vcpu": 30
   },
@@ -157,6 +157,7 @@ item:
 | `TIR_NOT_FOUND`                      | No such private cluster in this account and location. Run `list`, or check `--location`. |
 | `TIR_FORBIDDEN`                      | Creating, deleting and allocating needs an account Owner or Admin.                       |
 | `TIR_NO_CAPACITY`                    | Not enough free or unallocated nodes. Ask for fewer, another plan, or try later.         |
+| `TIR_INSUFFICIENT_CREDIT`            | The account needs more credit for this plan. Add credits in the TIR console.             |
 | `TIR_PRIVATE_CLUSTER_NAME_TAKEN`     | The name is used in this account. Choose another `--name`.                               |
 | `TIR_PLAN_PRICE_UNAVAILABLE`         | The plan has no price right now. Choose another plan or try later.                       |
 | `TIR_PRIVATE_CLUSTER_IN_USE`         | Services still run on it. Delete the ones the message names, then retry.                 |
