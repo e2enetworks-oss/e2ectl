@@ -27,7 +27,7 @@ e2ectl tir database create --name orders --db-version <db-version> --plan-id <pl
 - The name is 3-50 characters: lowercase letters, digits and hyphens, starting with a letter.
 - The disk is 30-2000 GB and only grows later.
 - At least one `--cidr` is required; it is the address or range allowed to reach the public
-  endpoint.
+  endpoint. Only exactly `0.0.0.0/0` allows anyone.
 - `--admin-username` defaults to `admin`. The password is read from `--admin-password-file` (or `-`
   for stdin), or asked with hidden input on a terminal; never put it on the command line.
 - `--extension` is the full selection of optional extensions; leave it out for the defaults, or pass
