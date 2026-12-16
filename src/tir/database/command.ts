@@ -150,7 +150,7 @@ export function buildTirDatabaseCommand(runtime: CliRuntime): Command {
       )
       .requiredOption(
         '--name <name>',
-        'Name: 3-50 lowercase letters, digits and hyphens; starts with a letter.'
+        'Name: 3-50 lowercase letters, digits and hyphens; starts with a letter, ends with a letter or digit.'
       )
       .option('--engine <engine>', 'Engine. Only postgresql.', 'postgresql')
       .requiredOption(
@@ -162,9 +162,9 @@ export function buildTirDatabaseCommand(runtime: CliRuntime): Command {
         `Hourly plan id from \`${formatTirCommand('database plan list')}\`.`
       )
       .option('--disk <GB>', 'Disk size in GB, 30-2000. Grows only.', '100')
-      .option(
+      .requiredOption(
         '--cidr <cidr[:label]>',
-        'IPv4 address or CIDR allowed to connect. Repeat for more; at least one is needed.',
+        'IPv4 address or CIDR allowed to connect. Repeat for more.',
         collectValues
       )
       .option(
@@ -414,7 +414,7 @@ function buildExtensionCommand(
       .description(
         'Install extensions on a running database. Additions only; it does not restart.'
       )
-      .option(
+      .requiredOption(
         '--extension <name>',
         'Extension to install. Repeat for more.',
         collectValues
@@ -511,7 +511,7 @@ function buildAllowlistCommand(
       .description(
         'Replace the whole allowlist with the given ranges. Entries left out lose access and the command asks first.'
       )
-      .option(
+      .requiredOption(
         '--cidr <cidr[:label]>',
         'IPv4 address or CIDR to allow. Repeat for more.',
         collectValues

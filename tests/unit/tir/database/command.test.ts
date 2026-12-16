@@ -2624,7 +2624,7 @@ describe('tir database edge inputs', () => {
     );
   });
 
-  it('rejects a blank version or no --cidr before any call', async () => {
+  it('rejects a blank version or --cidr before any call', async () => {
     const password = await passwordFile();
     const args = [
       'create',
@@ -2646,10 +2646,10 @@ describe('tir database edge inputs', () => {
       ])
     ).rejects.toMatchObject({ code: 'USAGE', message: 'Give --db-version.' });
     await expect(
-      fixture({ client }).run([...args, '--db-version', '16'])
+      fixture({ client }).run([...args, '--db-version', '16', '--cidr', ' '])
     ).rejects.toMatchObject({ code: 'USAGE' });
     await expect(
-      fixture({ client }).run(['allowlist', 'update', '9101'])
+      fixture({ client }).run(['allowlist', 'update', '9101', '--cidr', ' '])
     ).rejects.toMatchObject({ code: 'USAGE' });
     expect(client.createDatabase).not.toHaveBeenCalled();
     expect(client.updateAllowlist).not.toHaveBeenCalled();
@@ -2780,9 +2780,15 @@ describe('tir database edge inputs', () => {
           >
       )
     });
-    for (const extra of [[], ['--extension', ' ']]) {
+    for (const blank of ['', ' ']) {
       await expect(
-        fixture({ client }).run(['extension', 'add', '9101', ...extra])
+        fixture({ client }).run([
+          'extension',
+          'add',
+          '9101',
+          '--extension',
+          blank
+        ])
       ).rejects.toMatchObject({
         code: 'USAGE',
         message: 'Give at least one --extension.'

@@ -724,7 +724,6 @@ describe('tir load-balancer rules', () => {
   it('refuses bad forwards and conditions before any call', async () => {
     const harness = await createHarness();
     const cases = [
-      ['--name', 'r'],
       ['--name', 'r', '--forward', '7001:90', '--forward', '7002'],
       ['--name', 'r', '--forward', '7001:0'],
       ['--name', 'r', '--forward', '7001:1001'],

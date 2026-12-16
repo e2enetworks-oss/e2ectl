@@ -191,7 +191,7 @@ export class TirKubernetesService {
       'Version ID',
       '--version-id'
     );
-    const vpcId = requireVpcId(options.vpcId);
+    const vpcId = normalizePositiveId(options.vpcId, 'VPC ID', '--vpc-id');
     const controlNodes = normalizeControlPlaneNodes(options.controlPlaneNodes);
     const controlBilling = normalizePoolBilling(
       {
@@ -1815,16 +1815,6 @@ function readTestPollIntervalMs(): number | undefined {
   return Number.isInteger(value) && value > 0
     ? Math.max(value, MIN_TEST_POLL_INTERVAL_MS)
     : undefined;
-}
-
-function requireVpcId(value: string | undefined): number {
-  if (value === undefined) {
-    throw usage(
-      'A Kubernetes cluster needs a TIR VPC: pass --vpc-id <id>.',
-      VPC_PREREQUISITE
-    );
-  }
-  return normalizePositiveId(value, 'VPC ID', '--vpc-id');
 }
 
 function normalizeControlPlaneNodes(value: string | undefined): number {

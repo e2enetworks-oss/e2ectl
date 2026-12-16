@@ -1895,7 +1895,7 @@ describe('endpoint VPC IP', () => {
       vpcIps: [vpcIp]
     });
 
-    await expect(service.vpcAttach('5512', { vpcId: '4' })).resolves.toEqual({
+    await expect(service.vpcAttach('5512', { vpcIpId: '4' })).resolves.toEqual({
       action: 'vpc-attach',
       connection_status: 'Connecting',
       done_ids: [4],
@@ -1919,7 +1919,7 @@ describe('endpoint VPC IP', () => {
       { vpcIps: [vpcIp] }
     );
 
-    const result = await service.vpcAttach('5512', { vpcId: '4' });
+    const result = await service.vpcAttach('5512', { vpcIpId: '4' });
     expect(result.connection_status).toBe('Connected');
     expect(attachVpcIp).not.toHaveBeenCalled();
   });
@@ -1927,7 +1927,7 @@ describe('endpoint VPC IP', () => {
   it('refuses a second VPC IP on the same endpoint', async () => {
     const service = await makeService(withVpcIps([{ id: 9 }]));
     await expect(
-      service.vpcAttach('5512', { vpcId: '4' })
+      service.vpcAttach('5512', { vpcIpId: '4' })
     ).rejects.toMatchObject({ code: 'TIR_ENDPOINT_VPC_ALREADY_ATTACHED' });
   });
 
@@ -1937,14 +1937,14 @@ describe('endpoint VPC IP', () => {
       { vpcIps: [vpcIp] }
     );
     await expect(
-      service.vpcAttach('5512', { vpcId: '4' })
+      service.vpcAttach('5512', { vpcIpId: '4' })
     ).rejects.toMatchObject({ code: 'TIR_ENDPOINT_VPC_SECURITY_GROUP' });
   });
 
   it('lists the VPC IPs there are when the id is unknown', async () => {
     const service = await makeService(client(), { vpcIps: [vpcIp] });
     await expect(
-      service.vpcAttach('5512', { vpcId: '99' })
+      service.vpcAttach('5512', { vpcIpId: '99' })
     ).rejects.toMatchObject({
       code: 'TIR_NOT_FOUND',
       suggestion: expect.stringContaining('4 (10.20.0.15, Available)') as string
@@ -1952,7 +1952,7 @@ describe('endpoint VPC IP', () => {
 
     const empty = await makeService(client(), { vpcIps: [] });
     await expect(
-      empty.vpcAttach('5512', { vpcId: '99' })
+      empty.vpcAttach('5512', { vpcIpId: '99' })
     ).rejects.toMatchObject({
       code: 'TIR_NOT_FOUND',
       suggestion: expect.stringContaining('Reserve a VPC IP') as string
@@ -1971,7 +1971,7 @@ describe('endpoint VPC IP', () => {
       }),
       { vpcIps: [vpcIp] }
     );
-    await expect(service.vpcAttach('5512', { vpcId: '4' })).rejects.toBe(
+    await expect(service.vpcAttach('5512', { vpcIpId: '4' })).rejects.toBe(
       uncertain
     );
 
@@ -1988,7 +1988,7 @@ describe('endpoint VPC IP', () => {
       })
     );
     await expect(
-      attached.vpcDetach('5512', { vpcId: '4' })
+      attached.vpcDetach('5512', { vpcIpId: '4' })
     ).rejects.toMatchObject({ code: 'TIR_WRITE_UNCERTAIN' });
   });
 
@@ -2007,7 +2007,7 @@ describe('endpoint VPC IP', () => {
     await expect(
       (
         await makeService(fail('VPC IP not found', 404), { vpcIps: [vpcIp] })
-      ).vpcAttach('5512', { vpcId: '4' })
+      ).vpcAttach('5512', { vpcIpId: '4' })
     ).rejects.toMatchObject({ code: 'TIR_NOT_FOUND' });
     await expect(
       (
@@ -2018,7 +2018,7 @@ describe('endpoint VPC IP', () => {
           ),
           { vpcIps: [vpcIp] }
         )
-      ).vpcAttach('5512', { vpcId: '4' })
+      ).vpcAttach('5512', { vpcIpId: '4' })
     ).rejects.toMatchObject({ code: 'TIR_ENDPOINT_VPC_SECURITY_GROUP' });
     await expect(
       (
@@ -2026,14 +2026,14 @@ describe('endpoint VPC IP', () => {
           fail('A VPC is already attached to the instance.', 400),
           { vpcIps: [vpcIp] }
         )
-      ).vpcAttach('5512', { vpcId: '4' })
+      ).vpcAttach('5512', { vpcIpId: '4' })
     ).rejects.toMatchObject({ code: 'TIR_ENDPOINT_VPC_ALREADY_ATTACHED' });
     await expect(
       (
         await makeService(fail('Failed to attach VPC IP.', 412), {
           vpcIps: [vpcIp]
         })
-      ).vpcAttach('5512', { vpcId: '4' })
+      ).vpcAttach('5512', { vpcIpId: '4' })
     ).rejects.toMatchObject({ code: 'API_REQUEST_FAILED' });
   });
 
@@ -2057,7 +2057,7 @@ describe('endpoint VPC IP', () => {
     );
 
     await expect(
-      service.vpcDetach('5512', { vpcId: '4' })
+      service.vpcDetach('5512', { vpcIpId: '4' })
     ).resolves.toMatchObject({
       action: 'vpc-detach',
       cancelled: false,
@@ -2077,7 +2077,7 @@ describe('endpoint VPC IP', () => {
       { confirm: false }
     );
     await expect(
-      service.vpcDetach('5512', { vpcId: '4' })
+      service.vpcDetach('5512', { vpcIpId: '4' })
     ).resolves.toMatchObject({
       action: 'vpc-detach',
       cancelled: true,
@@ -2090,7 +2090,7 @@ describe('endpoint VPC IP', () => {
   it('refuses to detach a VPC IP that is not attached', async () => {
     const service = await makeService(client());
     await expect(
-      service.vpcDetach('5512', { vpcId: '4' })
+      service.vpcDetach('5512', { vpcIpId: '4' })
     ).rejects.toMatchObject({ code: 'TIR_ENDPOINT_VPC_IP_NOT_ATTACHED' });
   });
 
@@ -2109,7 +2109,7 @@ describe('endpoint VPC IP', () => {
             getEndpoint: () => Promise.resolve({ ...RAW, vpc_ips: [{ id: 4 }] })
           })
         )
-      ).vpcDetach('5512', { vpcId: '4' })
+      ).vpcDetach('5512', { vpcIpId: '4' })
     ).rejects.toMatchObject({ code: 'TIR_ENDPOINT_VPC_IP_NOT_ATTACHED' });
     await expect(
       (
@@ -2125,7 +2125,7 @@ describe('endpoint VPC IP', () => {
             getEndpoint: () => Promise.resolve({ ...RAW, vpc_ips: [{ id: 4 }] })
           })
         )
-      ).vpcDetach('5512', { vpcId: '4' })
+      ).vpcDetach('5512', { vpcIpId: '4' })
     ).rejects.toMatchObject({ code: 'TIR_ENDPOINT_VPC_CONNECTING' });
     await expect(
       (
@@ -2141,7 +2141,7 @@ describe('endpoint VPC IP', () => {
             getEndpoint: () => Promise.resolve({ ...RAW, vpc_ips: [{ id: 4 }] })
           })
         )
-      ).vpcDetach('5512', { vpcId: '4' })
+      ).vpcDetach('5512', { vpcIpId: '4' })
     ).rejects.toMatchObject({ code: 'API_REQUEST_FAILED' });
   });
 
@@ -2786,7 +2786,7 @@ describe('endpoint service failure pass-through', () => {
             vpcIps: [vpcIp]
           }
         )
-      ).vpcAttach('5512', { vpcId: '4' })
+      ).vpcAttach('5512', { vpcIpId: '4' })
     ).rejects.toBe(socket);
     await expect(
       (
@@ -2796,7 +2796,7 @@ describe('endpoint service failure pass-through', () => {
             getEndpoint: () => Promise.resolve({ ...RAW, vpc_ips: [{ id: 4 }] })
           })
         )
-      ).vpcDetach('5512', { force: true, vpcId: '4' })
+      ).vpcDetach('5512', { force: true, vpcIpId: '4' })
     ).rejects.toBe(socket);
   });
 });
@@ -2819,7 +2819,7 @@ describe('endpoint VPC attach edges', () => {
       ]
     });
     await expect(
-      service.vpcAttach('5512', { vpcId: '4' })
+      service.vpcAttach('5512', { vpcIpId: '4' })
     ).rejects.toMatchObject({
       code: 'TIR_NOT_FOUND',
       suggestion: 'VPC IPs here: 5 (-, Available).'
@@ -2851,7 +2851,7 @@ describe('endpoint VPC attach edges', () => {
       }
     });
     expect(
-      (await service.vpcAttach('5512', { vpcId: '4' })).connection_status
+      (await service.vpcAttach('5512', { vpcIpId: '4' })).connection_status
     ).toBeNull();
   });
 });

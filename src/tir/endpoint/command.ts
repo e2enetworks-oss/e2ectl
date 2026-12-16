@@ -878,7 +878,7 @@ export function buildTirEndpointCommand(runtime: CliRuntime): Command {
         'Connect a reserved VPC IP so the endpoint is reachable on your VPC.'
       )
       .requiredOption(
-        '--vpc-id <id>',
+        '--vpc-ip-id <id>',
         `VPC IP id from \`${formatTirCommand('vpc-ip list')}\`.`
       )
   ).action(
@@ -894,7 +894,7 @@ export function buildTirEndpointCommand(runtime: CliRuntime): Command {
     vpc
       .command('detach <endpointId>')
       .description('Disconnect the VPC IP. Always asks first.')
-      .requiredOption('--vpc-id <id>', 'VPC IP id to disconnect.')
+      .requiredOption('--vpc-ip-id <id>', 'VPC IP id to disconnect.')
       .option('--force', 'Skip the confirmation prompt.')
   ).action(
     async (

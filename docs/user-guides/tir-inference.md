@@ -256,8 +256,8 @@ VPC IP by its id from `e2ectl tir vpc-ip list`. `endpoint get` lists the attache
 IP, its VPC name and its connection status.
 
 ```bash
-e2ectl tir endpoint vpc attach 5512 --vpc-id <vpc-ip-id>
-e2ectl tir endpoint vpc detach 5512 --vpc-id <vpc-ip-id>
+e2ectl tir endpoint vpc attach 5512 --vpc-ip-id <vpc-ip-id>
+e2ectl tir endpoint vpc detach 5512 --vpc-ip-id <vpc-ip-id>
 ```
 
 ## Troubleshooting

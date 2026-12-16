@@ -73,13 +73,18 @@ function addForce(command: Command, help = 'Skip the confirmation.'): Command {
   return command.option('--force', help);
 }
 
+function addName(command: Command, create: boolean): Command {
+  return create
+    ? command.requiredOption(
+        '--name <name>',
+        'Name, unique on this load balancer.'
+      )
+    : command.option('--name <name>', 'New name.');
+}
+
 function addGroupOptions(command: Command, create: boolean): Command {
   const current = create ? '' : ' Left out: the current value.';
-  return command
-    .option(
-      '--name <name>',
-      create ? 'Name, unique on this load balancer.' : 'New name.'
-    )
+  return addName(command, create)
     .addOption(
       new Option(
         '--protocol <protocol>',
@@ -152,15 +157,14 @@ function addGroupOptions(command: Command, create: boolean): Command {
 }
 
 function addRuleOptions(command: Command, create: boolean): Command {
-  return command
-    .option(
-      '--name <name>',
-      create ? 'Name, unique on this load balancer.' : 'New name.'
-    )
-    .option(
-      '--forward <group-id[:weight]>',
-      `A backend group to send matching requests to. Repeat for a weighted split such as 7002:90 and 7003:10; give every --forward a weight or none (an even split).${create ? '' : ' Replaces the destinations.'}`,
-      collect
+  return addName(command, create)
+    .addOption(
+      new Option(
+        '--forward <group-id[:weight]>',
+        `A backend group to send matching requests to. Repeat for a weighted split such as 7002:90 and 7003:10; give every --forward a weight or none (an even split).${create ? '' : ' Replaces the destinations.'}`
+      )
+        .argParser(collect)
+        .makeOptionMandatory(create)
     )
     .option(
       '--priority <n>',

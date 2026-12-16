@@ -384,12 +384,12 @@ export interface TirEndpointVpcIp {
 }
 
 export interface TirEndpointVpcAttachOptions extends TirContextOptions {
-  vpcId: string;
+  vpcIpId: string;
 }
 
 export interface TirEndpointVpcDetachOptions extends TirContextOptions {
   force?: boolean;
-  vpcId: string;
+  vpcIpId: string;
 }
 
 export interface TirEndpointVpcAttachCommandResult {

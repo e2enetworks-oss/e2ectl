@@ -1279,7 +1279,11 @@ export class TirEndpointService {
     options: TirEndpointVpcAttachOptions
   ): Promise<TirEndpointVpcAttachCommandResult> {
     const id = assertEndpointId(endpointId);
-    const vpcIpId = normalizePositiveId(options.vpcId, 'VPC IP ID', '--vpc-id');
+    const vpcIpId = normalizePositiveId(
+      options.vpcIpId,
+      'VPC IP ID',
+      '--vpc-ip-id'
+    );
     const read = await this.preRead(id, options);
     const attached = readVpcIps(read.raw);
     const existing = attached.find((row) => row.id === vpcIpId);
@@ -1298,7 +1302,7 @@ export class TirEndpointService {
         {
           code: 'TIR_ENDPOINT_VPC_ALREADY_ATTACHED',
           exitCode: EXIT_CODES.general,
-          suggestion: `Detach VPC IP ${attached[0]!.id} first with \`${formatTirCommand(`endpoint vpc detach ${id} --vpc-id ${attached[0]!.id}`)}\`.`
+          suggestion: `Detach VPC IP ${attached[0]!.id} first with \`${formatTirCommand(`endpoint vpc detach ${id} --vpc-ip-id ${attached[0]!.id}`)}\`.`
         }
       );
     }
@@ -1351,7 +1355,11 @@ export class TirEndpointService {
     options: TirEndpointVpcDetachOptions
   ): Promise<TirEndpointVpcDetachCommandResult> {
     const id = assertEndpointId(endpointId);
-    const vpcIpId = normalizePositiveId(options.vpcId, 'VPC IP ID', '--vpc-id');
+    const vpcIpId = normalizePositiveId(
+      options.vpcIpId,
+      'VPC IP ID',
+      '--vpc-ip-id'
+    );
     const read = await this.preRead(id, options);
     const address = readVpcIps(read.raw).find((row) => row.id === vpcIpId);
     if (address === undefined) {

@@ -460,7 +460,7 @@ describe('endpoint command wiring', () => {
     });
     expect(
       await run(
-        ['tir', 'endpoint', 'vpc', 'attach', '5512', '--vpc-id', '4'],
+        ['tir', 'endpoint', 'vpc', 'attach', '5512', '--vpc-ip-id', '4'],
         attachable
       )
     ).toContain('VPC IP 4 attach scheduled');
@@ -475,7 +475,7 @@ describe('endpoint command wiring', () => {
           'vpc',
           'detach',
           '5512',
-          '--vpc-id',
+          '--vpc-ip-id',
           '4',
           '--force'
         ],

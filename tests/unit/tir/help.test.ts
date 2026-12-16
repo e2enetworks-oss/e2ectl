@@ -36,6 +36,52 @@ function escapeTags(text: string): string {
 }
 
 describe('tir help', () => {
+  // The service refuses these when they are missing, so help must say so.
+  it.each([
+    ['kubernetes create', '--vpc-id'],
+    ['database create', '--cidr'],
+    ['database allowlist update', '--cidr'],
+    ['database extension add', '--extension'],
+    ['load-balancer backend-group create', '--name'],
+    ['load-balancer rule create', '--name'],
+    ['load-balancer rule create', '--forward']
+  ])('%s marks %s as required', (path, long) => {
+    expect(flag(path, long).mandatory).toBe(true);
+  });
+
+  it('gives every required flag in every example', () => {
+    const examples = leaves(tir).flatMap((command) => {
+      let help = '';
+      command.configureOutput({ writeOut: (text) => (help += text) });
+      command.outputHelp();
+      const required = command.options.filter((option) => option.mandatory);
+      return help
+        .split('\n')
+        .map((line) => line.trim())
+        .filter(
+          (line) =>
+            line.startsWith('e2ectl tir ') &&
+            line.includes(` ${command.name()} `)
+        )
+        .map((line) => ({
+          line,
+          missing: required
+            .map((option) => option.long!)
+            .filter((long) => !line.includes(`${long} `))
+        }));
+    });
+    expect(examples.length).toBeGreaterThan(40);
+    expect(examples.filter(({ missing }) => missing.length > 0)).toEqual([]);
+  });
+
+  it.each([
+    ['load-balancer backend-group update', '--name'],
+    ['load-balancer rule update', '--name'],
+    ['load-balancer rule update', '--forward']
+  ])('%s leaves %s optional', (path, long) => {
+    expect(flag(path, long).mandatory).toBe(false);
+  });
+
   it.each([
     ['kubernetes node-pool get', 0, 'e2ectl tir kubernetes list'],
     [
@@ -61,8 +107,12 @@ describe('tir help', () => {
       '--ssh-key-id',
       'e2ectl tir container get <containerId>'
     ],
-    ['endpoint vpc attach', '--vpc-id', 'e2ectl tir vpc-ip list'],
-    ['endpoint vpc detach', '--vpc-id', 'e2ectl tir endpoint get <endpointId>'],
+    ['endpoint vpc attach', '--vpc-ip-id', 'e2ectl tir vpc-ip list'],
+    [
+      'endpoint vpc detach',
+      '--vpc-ip-id',
+      'e2ectl tir endpoint get <endpointId>'
+    ],
     [
       'autoscale-group vpc detach',
       '--vpc-id',

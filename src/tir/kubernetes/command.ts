@@ -224,9 +224,9 @@ function buildCreateCommand(command: Command): Command {
         '--version-id <id>',
         'Kubernetes version from `e2ectl tir kubernetes version list`.'
       )
-      .option(
+      .requiredOption(
         '--vpc-id <id>',
-        'Active TIR VPC from `e2ectl tir vpc list`; its first subnet is used.'
+        'Active TIR VPC from `e2ectl tir vpc list`; its first subnet is used. Create one with `e2ectl tir vpc create` (billed).'
       )
       .requiredOption(
         '--control-plane-plan-id <id>',
@@ -296,7 +296,7 @@ function buildCreateCommand(command: Command): Command {
     'Wait until the cluster and its worker pool are ready.'
   ).addHelpText(
     'after',
-    `\nExample:\n  ${formatTirCommand('kubernetes create --name prod --version-id <version-id> --control-plane-plan-id <plan-id> --node-pool-plan-id <plan-id> --node-pool-nodes 2 --wait')}\n`
+    `\nExample:\n  ${formatTirCommand('kubernetes create --name prod --version-id <version-id> --vpc-id <vpc-id> --control-plane-plan-id <plan-id> --node-pool-plan-id <plan-id> --node-pool-nodes 2 --wait')}\n`
   );
 }
 
