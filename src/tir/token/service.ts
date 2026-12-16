@@ -177,6 +177,15 @@ function mapCreateError(error: unknown): unknown {
     });
   }
 
+  if (error.code === 'TIR_WRITE_UNCERTAIN') {
+    return rebuildError(error, {
+      code: 'TIR_WRITE_UNCERTAIN',
+      message:
+        'The token may have been created, but its API key and auth token cannot be shown again.',
+      suggestion: `Run \`${formatTirCommand('token list')}\`, delete any token you did not receive with \`${formatTirCommand('token delete <tokenId>')}\`, then create another under a new name.`
+    });
+  }
+
   return error;
 }
 

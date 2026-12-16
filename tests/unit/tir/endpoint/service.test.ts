@@ -1238,6 +1238,51 @@ describe('endpoint service extras', () => {
     expect(sent).toBe(0);
   });
 
+  it('returns the endpoint as it is after a post-commit change', async () => {
+    let sent = false;
+    const setup = (afterwards: () => Promise<TirEndpointApiItem>) => {
+      sent = false;
+      return client({
+        endpointAction: () => {
+          sent = true;
+          return Promise.resolve({});
+        },
+        getEndpoint: () =>
+          sent
+            ? afterwards()
+            : Promise.resolve({
+                ...RAW,
+                committed_info: { updation_policy: 'auto_renew' },
+                sku_details: { plan: { sku_type: 'committed' } }
+              })
+      });
+    };
+    const options = {
+      force: true,
+      postCommitBehavior: 'delete' as const,
+      waitTimeout: '1m'
+    };
+
+    const result = await (
+      await makeService(
+        setup(() =>
+          Promise.resolve({
+            ...RAW,
+            committed_info: { updation_policy: 'auto_terminate' },
+            sku_details: { plan: { sku_type: 'committed' } }
+          })
+        )
+      )
+    ).update('5512', options);
+    expect(result.item?.committed?.renewal).toBe('delete');
+
+    await expect(
+      (
+        await makeService(setup(() => Promise.reject(new Error('lost'))))
+      ).update('5512', options)
+    ).rejects.toMatchObject({ doneIds: [5512], exitCode: 1 });
+  });
+
   it('refuses a post-commit behavior on an hourly endpoint', async () => {
     let sent = 0;
     const service = await makeService(

@@ -34,23 +34,24 @@ This page lists every code.
 
 ## Any command
 
-| Code                    | Exit   | Meaning                                                                                               |
-| ----------------------- | ------ | ----------------------------------------------------------------------------------------------------- |
-| `USAGE`                 | 2      | A flag or argument is missing or wrong. The message names it.                                         |
-| `INVALID_USAGE`         | 2      | The command line could not be read: an unknown option, a missing argument or a missing required flag. |
-| `UNKNOWN_COMMAND`       | 2      | There is no such command. The message suggests the closest one.                                       |
-| `COMMAND_REQUIRED`      | 2      | Only a group was given, for example `e2ectl tir vm`. The next step lists its commands.                |
-| `CONFIRMATION_REQUIRED` | 2      | The command asks first and cannot ask here. Add the flag it names, usually `--force`.                 |
-| `INVALID_NUMERIC_ID`    | 2      | An id is not a whole number above 0.                                                                  |
-| `DUPLICATE_ID`          | 2      | The same id is given more than once.                                                                  |
-| `INVALID_WAIT_TIMEOUT`  | 2      | `--wait-timeout` is not a duration such as `30s`, `10m` or `1h30m`.                                   |
-| `EMPTY_REQUIRED_VALUE`  | 2      | A required value is empty.                                                                            |
-| `API_REQUEST_FAILED`    | 1 or 3 | E2E refused the request. Exit 3 when it refused the key or token.                                     |
-| `API_NETWORK_ERROR`     | 5 or 1 | E2E could not be reached. Exit 5 for a read, 1 for a change.                                          |
-| `API_TIMEOUT`           | 5 or 1 | E2E did not answer in time. Exit 5 for a read, 1 for a change.                                        |
-| `INVALID_API_RESPONSE`  | 1 or 5 | The reply was not in the expected shape. Exit 5 when a read failed in a way worth retrying.           |
-| `WAIT_CHECK_FAILED`     | 1      | `--wait` could not read the status. The change was made; check it before running again.               |
-| `UNEXPECTED_ERROR`      | 1      | A failure the CLI did not expect. Update e2ectl, then report it if it stays.                          |
+| Code                    | Exit   | Meaning                                                                                                                                                              |
+| ----------------------- | ------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `USAGE`                 | 2      | A flag or argument is missing or wrong. The message names it.                                                                                                        |
+| `INVALID_USAGE`         | 2      | The command line could not be read: an unknown option, a missing argument or a missing required flag.                                                                |
+| `UNKNOWN_COMMAND`       | 2      | There is no such command. The message suggests the closest one.                                                                                                      |
+| `COMMAND_REQUIRED`      | 2      | With `--json`, only a group was given, for example `e2ectl --json tir vm`. The next step lists its commands. Without `--json` the group prints its help and exits 0. |
+| `CONFIRMATION_REQUIRED` | 2      | The command asks first and cannot ask here. Add the flag it names, usually `--force`.                                                                                |
+| `CANCELLED`             | 1      | You pressed Ctrl+C or Ctrl+D at a question. Nothing was changed.                                                                                                     |
+| `INVALID_NUMERIC_ID`    | 2      | An id is not a whole number above 0.                                                                                                                                 |
+| `DUPLICATE_ID`          | 2      | The same id is given more than once.                                                                                                                                 |
+| `INVALID_WAIT_TIMEOUT`  | 2      | `--wait-timeout` is not a duration such as `30s`, `10m` or `1h30m`.                                                                                                  |
+| `EMPTY_REQUIRED_VALUE`  | 2      | A required value is empty.                                                                                                                                           |
+| `API_REQUEST_FAILED`    | 1 or 3 | E2E refused the request. Exit 3 when it refused the key or token.                                                                                                    |
+| `API_NETWORK_ERROR`     | 5 or 1 | E2E could not be reached. Exit 5 for a read, 1 for a change.                                                                                                         |
+| `API_TIMEOUT`           | 5 or 1 | E2E did not answer in time. Exit 5 for a read, 1 for a change.                                                                                                       |
+| `INVALID_API_RESPONSE`  | 1 or 5 | The reply was not in the expected shape. Exit 5 when a read failed in a way worth retrying.                                                                          |
+| `WAIT_CHECK_FAILED`     | 1      | `--wait` could not read the status. The change was made; check it before running again.                                                                              |
+| `UNEXPECTED_ERROR`      | 1      | A failure the CLI did not expect. Update e2ectl, then report it if it stays.                                                                                         |
 
 ## Setup and configuration
 
@@ -92,31 +93,31 @@ This page lists every code.
 
 ## TIR: any product
 
-| Code                          | Exit   | Meaning                                                                               |
-| ----------------------------- | ------ | ------------------------------------------------------------------------------------- |
-| `TIR_NOT_FOUND`               | 1      | The id does not exist in this project and location.                                   |
-| `TIR_WRITE_UNCERTAIN`         | 1      | The change may or may not have gone through. Check before running it again.           |
-| `TIR_WAIT_TIMEOUT`            | 1      | `--wait` ran out of time. The resource exists and is billed.                          |
-| `TIR_NOT_RUNNING`             | 1      | The resource must be running for this command.                                        |
-| `TIR_FORBIDDEN`               | 1      | Your TIR role, policy or location does not allow this.                                |
-| `TIR_FREE_LIMIT`              | 1      | The free resource limit is reached.                                                   |
-| `TIR_BLOCKED`                 | 1      | The resource is blocked by E2E; only stop works on it.                                |
-| `TIR_LOCKED`                  | 1      | E2E has locked actions on this resource.                                              |
-| `TIR_ACCOUNT_STATE`           | 1      | The account needs attention first, such as email or KYC verification.                 |
-| `TIR_INSUFFICIENT_CREDIT`     | 1      | The account does not have enough credit.                                              |
-| `TIR_NO_CAPACITY`             | 1      | There is no capacity for that plan right now.                                         |
-| `TIR_PLAN_PRICE_UNAVAILABLE`  | 1      | The plan has no price right now, so the CLI will not use it.                          |
-| `TIR_IMAGE_VERSION_NOT_FOUND` | 2      | That image version does not exist for this product.                                   |
-| `TIR_IS_CONTAINER`            | 1      | The id is a container; use `tir container`.                                           |
-| `TIR_IS_VM`                   | 1      | The id is a VM; use `tir vm`.                                                         |
-| `DUPLICATE_MOUNT_PATH`        | 2      | Two mounts use the same path.                                                         |
-| `INVALID_MOUNT_PATH`          | 2      | The mount path is not allowed.                                                        |
-| `MOUNT_PATH_REQUIRED`         | 2      | A mount needs a path, as `<id>:/mnt/data`.                                            |
-| `TIR_FILE_EXISTS`             | 2      | The file already exists. Add `--force` to replace it.                                 |
-| `TIR_FILE_TOO_LARGE`          | 2      | The file is larger than 5 GB.                                                         |
-| `TIR_FOLDER_NOT_FOUND`        | 2      | The destination folder does not exist.                                                |
-| `TIR_OBJECT_NOT_DELETED`      | 1      | The delete was accepted but the object is still there.                                |
-| `TIR_TRANSFER_FAILED`         | 1 or 5 | E2E Object Storage refused the upload or download. Exit 5 when trying again can help. |
+| Code                          | Exit   | Meaning                                                                                              |
+| ----------------------------- | ------ | ---------------------------------------------------------------------------------------------------- |
+| `TIR_NOT_FOUND`               | 1      | The id does not exist in this project and location.                                                  |
+| `TIR_WRITE_UNCERTAIN`         | 1      | The change may or may not have gone through. Check before running it again.                          |
+| `TIR_WAIT_TIMEOUT`            | 1      | `--wait` ran out of time. The resource exists and is billed.                                         |
+| `TIR_NOT_RUNNING`             | 1      | The resource must be running for this command.                                                       |
+| `TIR_FORBIDDEN`               | 1      | Your TIR role, policy or location does not allow this.                                               |
+| `TIR_FREE_LIMIT`              | 1      | The free resource limit is reached.                                                                  |
+| `TIR_BLOCKED`                 | 1      | The resource is blocked by E2E; only stop works on it.                                               |
+| `TIR_LOCKED`                  | 1      | E2E has locked actions on this resource.                                                             |
+| `TIR_ACCOUNT_STATE`           | 1      | The account needs attention first, such as email or KYC verification.                                |
+| `TIR_INSUFFICIENT_CREDIT`     | 1      | The account does not have enough credit.                                                             |
+| `TIR_NO_CAPACITY`             | 1      | There is no capacity for that plan right now.                                                        |
+| `TIR_PLAN_PRICE_UNAVAILABLE`  | 1      | The plan has no price right now, so the CLI will not use it.                                         |
+| `TIR_IMAGE_VERSION_NOT_FOUND` | 2      | That image version does not exist for this product.                                                  |
+| `TIR_IS_CONTAINER`            | 1      | The id is a container; use `tir container`.                                                          |
+| `TIR_IS_VM`                   | 1      | The id is a VM; use `tir vm`.                                                                        |
+| `DUPLICATE_MOUNT_PATH`        | 2      | Two mounts use the same path.                                                                        |
+| `INVALID_MOUNT_PATH`          | 2      | The mount path is not allowed.                                                                       |
+| `MOUNT_PATH_REQUIRED`         | 2      | A mount needs a path, as `<id>:/mnt/data`.                                                           |
+| `TIR_FILE_EXISTS`             | 2      | The file already exists. Add `--force` to replace it.                                                |
+| `TIR_FILE_TOO_LARGE`          | 2      | The file is larger than 5 GB.                                                                        |
+| `TIR_FOLDER_NOT_FOUND`        | 2      | The destination folder does not exist.                                                               |
+| `TIR_OBJECT_NOT_DELETED`      | 1      | The delete was accepted but the object is still there.                                               |
+| `TIR_TRANSFER_FAILED`         | 1 or 5 | E2E Object Storage refused the upload or download. Exit 5 for a download that is worth trying again. |
 
 ## TIR: projects and access
 

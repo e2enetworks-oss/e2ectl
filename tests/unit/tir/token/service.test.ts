@@ -151,6 +151,29 @@ describe('TirTokenService', () => {
     await expect(quiet.create({ name: 'main' })).rejects.toBe(plain);
   });
 
+  it('says the secret is lost when a create may have gone through', async () => {
+    const service = await createService(
+      client({
+        createToken: vi.fn(() =>
+          Promise.reject(
+            new AppError('TIR API request failed: Internal server error', {
+              code: 'TIR_WRITE_UNCERTAIN',
+              exitCode: 1
+            })
+          )
+        )
+      })
+    );
+    await expect(service.create({ name: 'main' })).rejects.toMatchObject({
+      code: 'TIR_WRITE_UNCERTAIN',
+      exitCode: 1,
+      message:
+        'The token may have been created, but its API key and auth token cannot be shown again.',
+      suggestion:
+        'Run `e2ectl tir token list`, delete any token you did not receive with `e2ectl tir token delete <tokenId>`, then create another under a new name.'
+    });
+  });
+
   it('leaves create refusals it cannot improve unchanged', async () => {
     const service = await createService(
       client({

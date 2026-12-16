@@ -258,6 +258,11 @@ describe('tir vm plan and billing changes', () => {
     );
     expect(refused).toMatchObject({
       code: 'CONFIRMATION_REQUIRED',
+      details: [
+        expect.stringMatching(
+          /billed at [\d.]+ INR per VM per hour\. Continue\?/
+        )
+      ],
       exitCode: 2
     });
 

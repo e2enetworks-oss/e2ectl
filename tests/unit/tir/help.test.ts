@@ -118,7 +118,17 @@ describe('tir help', () => {
       '--vpc-id',
       'e2ectl tir autoscale-group vpc get <groupId>'
     ],
-    ['vm snapshot list', '--vm-id', 'e2ectl tir vm list']
+    ['vm snapshot list', '--vm-id', 'e2ectl tir vm list'],
+    [
+      'container alert attach',
+      '--alert-id',
+      'e2ectl tir alert list --resource-type container'
+    ],
+    [
+      'vm alert attach',
+      '--alert-id',
+      'e2ectl tir alert list --resource-type vm'
+    ]
   ])('%s %s names its source', (path, long, source) => {
     expect(flag(path, long).description).toContain(`\`${source}\``);
   });

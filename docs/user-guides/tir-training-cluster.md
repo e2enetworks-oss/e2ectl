@@ -300,7 +300,7 @@ Every command takes `--json`. `get` returns `item`; `list`, `plan list`, `image 
   `partition add` and `update` return the partition as `item`, with `default`; `update` adds
   `changed`. Both carry `warnings` when the change restarts the controller. `partition remove`
   returns `name`, `cancelled` and `waited`.
-- `log list` returns `pod` (the pod shown, `null` when there is none), `pods` and `lines`.
+- `log list` returns `replica` (the replica shown, `null` when there is none), `replicas` and `lines`.
 - `security-group list` returns `items` (`id`, `name`).
 - Attach and detach return the ids (`sfs_ids`, `pfs_ids`, `dataset_ids`, `ssh_key_ids`,
   `security_group_ids`, `reserved_ip_ids`) and `done_ids`. If a detach of several SFS or PFS fails part way, the error carries `done_ids` with

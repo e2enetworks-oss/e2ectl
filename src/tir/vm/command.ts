@@ -705,7 +705,7 @@ function buildAlertCommand(service: TirVmService, write: Write): Command {
       .description('Attach alert rules to a running VM.')
       .requiredOption(
         '--alert-id <alertId>',
-        `Alert from \`${formatTirCommand('alert list')}\`. Repeat for more.`,
+        `Alert id from \`${formatTirCommand('alert list --resource-type vm')}\`. Repeat for more.`,
         collect
       )
   ).action(

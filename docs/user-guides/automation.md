@@ -301,13 +301,19 @@ CONTAINER_ID=$(e2ectl --json tir container create --name ci-train \
 trap 'e2ectl tir container delete "$CONTAINER_ID" --force' EXIT
 
 # 3. Wait up to 20 minutes until it is ready
+STATUS=
 for _ in $(seq 80); do
   CONTAINER=$(e2ectl --json tir container get "$CONTAINER_ID")
-  [ "$(jq -r '.item.status' <<<"$CONTAINER")" = ready ] && break
+  STATUS=$(jq -r '.item.status' <<<"$CONTAINER")
+  [ "$STATUS" = ready ] && break
   sleep 15
 done
+if [ "$STATUS" != ready ]; then
+  echo "Container $CONTAINER_ID is $STATUS after 20 minutes, not ready." >&2
+  exit 1
+fi
 
-# 4. Use it; this fails, and cleans up, if it never became ready
+# 4. Use it. nvidia-smi needs a GPU plan.
 ssh "root@$(jq -er '.item.ssh.host' <<<"$CONTAINER")" nvidia-smi
 ```
 

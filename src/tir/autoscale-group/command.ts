@@ -285,7 +285,7 @@ export function buildTirAutoscaleGroupCommand(runtime: CliRuntime): Command {
         .option('--name <name>', 'New group name.')
         .option(
           '--force',
-          'Skip the prompts for a lower maximum or removed schedules.'
+          'Skip the prompts for a higher minimum, a lower maximum or removed schedules.'
         ),
       false
     ).addHelpText('after', example('update 501 --min-vms 3'))

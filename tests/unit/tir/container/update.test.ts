@@ -463,7 +463,7 @@ describe('tir container upgrade', () => {
       json: false
     });
     expect(harness.confirm).toHaveBeenCalledWith(
-      'Container 4821 moves to plan C3.32GB and starts, billed on the new plan. Its included workspace drops from 200 GB to 30 GB; 170 GB becomes billable. Continue?'
+      'Container 4821 moves to plan C3.32GB and starts, billed at 6 INR per container per hour. Its included workspace drops from 200 GB to 30 GB; 170 GB becomes billable. Continue?'
     );
     expect(harness.notebooks.updatePlan).toHaveBeenCalledWith(4821, {
       sku_item_price_id: 1700
@@ -480,7 +480,7 @@ describe('tir container upgrade', () => {
       json: false
     });
     expect(harness.confirm).toHaveBeenCalledWith(
-      'Container 4821 moves to plan SPOT.V100-8.120GB and starts, billed on the new plan. Plan SPOT.V100-8.120GB is a spot plan: E2E can stop this container at any time to reclaim capacity, and a reclaimed spot container cannot be started on a spot plan again. Continue?'
+      'Container 4821 moves to plan SPOT.V100-8.120GB and starts, billed at 30 INR per container per hour. Plan SPOT.V100-8.120GB is a spot plan: E2E can stop this container at any time to reclaim capacity, and a reclaimed spot container cannot be started on a spot plan again. Continue?'
     );
     expect(harness.stderr.buffer).not.toContain('is a spot plan');
   });

@@ -15,6 +15,7 @@ import { parseWaitTimeout, sleep, waitForStatus } from '../../core/waiter.js';
 import {
   afterWrite,
   formatDeleteAtTermQuestion,
+  formatHourlyRate,
   formatTirCommand,
   rebuildError,
   tirApiText,
@@ -1350,7 +1351,11 @@ async function upgradePlan(
           billing.committedPlanId ?? 0,
           billing.postCommitBehavior
         );
-  const question = `VM ${id} moves to plan ${plan.name} and starts, billed on the new plan. ${choice === undefined ? 'Continue?' : chargeQuestion(plan, choice)}`;
+  const question = `VM ${id} moves to plan ${plan.name} and starts, ${
+    choice === undefined
+      ? `billed at ${formatHourlyRate(plan.hourly?.price, plan.currency, 'VM')}. Continue?`
+      : `billed on the new plan. ${chargeQuestion(plan, choice)}`
+  }`;
   if (!(await task.confirm(options.force, question))) {
     return cancelled(task, 'upgrade');
   }

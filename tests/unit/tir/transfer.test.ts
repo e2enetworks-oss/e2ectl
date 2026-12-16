@@ -118,7 +118,12 @@ describe('localFileName', () => {
     ['a/..', undefined],
     ['a\\.. ', undefined],
     ['a/.', undefined],
-    ['run.txt:hidden', undefined]
+    ['run.txt:hidden', undefined],
+    ['a.bat ', undefined],
+    ['a.bat.', undefined],
+    ['NUL', undefined],
+    ['logs/con.txt', undefined],
+    ['console.txt', 'console.txt']
   ])('keeps %j inside the folder on Windows', (key, name) => {
     expect(localFileName(key, true)).toBe(name);
   });
@@ -332,7 +337,22 @@ describe('downloadFromUrl', () => {
     }
   });
 
-  it('treats a storage 5xx as retryable', async () => {
+  it('exits 1 on a storage 5xx for an upload, which is a change', async () => {
+    const server = await startTestHttpServer({
+      'PUT /x': () => ({ body: 'busy', status: 503 })
+    });
+    const path = join(await tempDir(), 'x');
+    await writeFile(path, 'data');
+    try {
+      await expect(
+        uploadToUrl(`${server.baseUrl}/x`, { path, size: 4 }, 'x', undefined)
+      ).rejects.toMatchObject({ code: 'TIR_TRANSFER_FAILED', exitCode: 1 });
+    } finally {
+      await server.close();
+    }
+  });
+
+  it('treats a storage 5xx on a download as retryable', async () => {
     const server = await startTestHttpServer({
       'GET /x': () => ({ body: 'busy', status: 503 })
     });

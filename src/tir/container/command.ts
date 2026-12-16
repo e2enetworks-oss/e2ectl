@@ -1111,7 +1111,11 @@ function buildAttachCommands(
     alert
       .command('attach <containerId>')
       .description('Attach an alert rule; the container must be running.')
-      .requiredOption('--alert-id <id>', 'Alert id. Repeat for more.', collect)
+      .requiredOption(
+        '--alert-id <id>',
+        `Alert id from \`${formatTirCommand('alert list --resource-type container')}\`. Repeat for more.`,
+        collect
+      )
   ).action(
     async (
       containerId: string,

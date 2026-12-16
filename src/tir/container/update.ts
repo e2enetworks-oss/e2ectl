@@ -3,6 +3,7 @@ import { normalizePositiveId } from '../../core/normalize.js';
 import {
   afterWrite,
   formatDeleteAtTermQuestion,
+  formatHourlyRate,
   formatTirCommand,
   toTirStatus
 } from '../api.js';
@@ -413,7 +414,7 @@ function upgradeQuestion(
   choice: CommittedChoice | undefined
 ): string {
   return [
-    `Container ${task.ref.id} moves to plan ${plan.name} and starts, billed on the new plan.`,
+    `Container ${task.ref.id} moves to plan ${plan.name} and starts, billed ${choice === undefined ? `at ${formatHourlyRate(plan.hourly?.price, plan.currency, 'container')}` : 'on the new plan'}.`,
     spotPlanWarning(plan),
     freeDiskLine(task.raw, plan),
     choice === undefined ? 'Continue?' : chargeQuestion(plan, choice)

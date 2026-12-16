@@ -395,11 +395,14 @@ export class TirEndpointService {
         id,
         buildPolicyBody(read.raw, options.postCommitBehavior, hourlyPlanId)
       );
+      const item = await afterWrite(id, async () =>
+        this.toItem(await read.client.getEndpoint(id), read.credentials, true)
+      );
       return {
         action: 'update',
         changed: true,
         endpoint_id: id,
-        item: this.toItem(read.raw, read.credentials, true),
+        item,
         waited: false,
         warnings: [
           'Saved the end-of-term policy; the endpoint was not restarted.'

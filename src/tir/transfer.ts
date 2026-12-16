@@ -126,9 +126,11 @@ export function localFileName(
   windows = process.platform === 'win32'
 ): string | undefined {
   const name = (windows ? win32 : posix).basename(objectName);
-  // Windows drops trailing dots and spaces, and reads a colon as a drive or a
-  // hidden stream.
-  const unsafe = windows ? /^[. ]*$|:/ : /^\.{0,2}$/;
+  // Windows drops trailing dots and spaces, reads a colon as a drive or a
+  // hidden stream, and keeps device names such as NUL.
+  const unsafe = windows
+    ? /^$|[. ]$|:|^(con|prn|aux|nul|com\d|lpt\d)(\..*)?$/i
+    : /^\.{0,2}$/;
   return unsafe.test(name) ? undefined : name;
 }
 
@@ -390,7 +392,10 @@ function storageError(
     `E2E Object Storage refused the ${direction} of ${objectName} (HTTP ${status}).`,
     {
       code: 'TIR_TRANSFER_FAILED',
-      exitCode: status >= 500 ? EXIT_CODES.network : EXIT_CODES.general,
+      exitCode:
+        direction === 'download' && status >= 500
+          ? EXIT_CODES.network
+          : EXIT_CODES.general,
       suggestion:
         status >= 500
           ? 'Try again in a minute.'
