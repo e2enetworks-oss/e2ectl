@@ -1828,6 +1828,8 @@ function findSchedule(
   return schedule;
 }
 
+const MAX_SCHEDULE_NAME_LENGTH = 128;
+
 // A rule name no other rule uses: a save matches an unnamed new rule to an
 // existing one by name.
 function normalizeScheduleName(
@@ -1838,6 +1840,12 @@ function normalizeScheduleName(
   const name = value.trim();
   if (name === '') {
     throw usageError('A schedule name cannot be empty.', 'Pass a --name.');
+  }
+  if (name.length > MAX_SCHEDULE_NAME_LENGTH) {
+    throw usageError(
+      `A schedule name can have up to ${MAX_SCHEDULE_NAME_LENGTH} characters.`,
+      'Pass a shorter --name.'
+    );
   }
   if (
     schedules.some(

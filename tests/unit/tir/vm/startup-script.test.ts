@@ -167,7 +167,7 @@ describe('tir vm startup-script', () => {
     );
   });
 
-  it('reports only the ids that landed', async () => {
+  it('fails and names the ids that did not land', async () => {
     const harness = await createHarness({
       notebooks: {
         // Only 61 is the project's; 999999 is dropped, as the API does.
@@ -177,16 +177,23 @@ describe('tir vm startup-script', () => {
         )
       }
     });
-    const result = await harness.run([
-      'startup-script',
-      'attach',
-      '4102',
-      '--startup-script-id',
-      '61',
-      '--startup-script-id',
-      '999999'
-    ]);
-    expect(result).toMatchObject({ done_ids: [61], startup_script_ids: [61] });
+    const error = await failureOf(
+      harness.run([
+        'startup-script',
+        'attach',
+        '4102',
+        '--startup-script-id',
+        '61',
+        '--startup-script-id',
+        '999999'
+      ])
+    );
+    expect(error).toMatchObject({
+      code: 'TIR_NOT_FOUND',
+      doneIds: [61],
+      exitCode: 1,
+      message: expect.stringContaining('Startup scripts 999999 are not in')
+    });
   });
 
   it('fails a detach when the script is still attached', async () => {

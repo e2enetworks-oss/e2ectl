@@ -394,7 +394,12 @@ describe('tir parameter-group validation and failures', () => {
     ['integer', null, 'ten', false],
     ['enum', '"read committed",serializable', 'read committed', true],
     ['enum', '"read committed",serializable', 'other', false],
-    ['string', 'a,b', 'anything', true]
+    ['string', 'a,b', 'anything', true],
+    ['integer', '1-200', '100.0', true],
+    ['integer', '1-200', '1e2', true],
+    ['integer', '1-200', '100.5', false],
+    ['integer', '', 'abc', false],
+    ['integer', '', '', false]
   ])(
     'checks a %s value against %s: %s',
     async (dataType, allowedValues, value, accepted) => {

@@ -1,7 +1,7 @@
 // VM attach and detach commands that do not wait: SSH keys, security
 // groups, reserved and floating IPs, storage, alerts and startup scripts. VPC attach is in
 // the service because it waits for the restart.
-import { AppError } from '../../core/errors.js';
+import { AppError, CliError, EXIT_CODES } from '../../core/errors.js';
 import { normalizePositiveIds } from '../../core/normalize.js';
 import {
   afterWrite,
@@ -783,6 +783,18 @@ export async function startupScriptAttach(
     throw usageError(
       `Startup scripts ${ids.join(', ')} are not in this project, so none were attached to VM ${id}.`,
       `Check the ids with \`${formatTirCommand('startup-script list')}\`.`
+    );
+  }
+  const missing = ids.filter((scriptId) => !done.includes(scriptId));
+  if (missing.length > 0) {
+    throw new CliError(
+      `Startup scripts ${missing.join(', ')} are not in this project, so they were not attached to VM ${id}. The others were.`,
+      {
+        code: 'TIR_NOT_FOUND',
+        doneIds: done,
+        exitCode: EXIT_CODES.general,
+        suggestion: `Check the ids with \`${formatTirCommand('startup-script list')}\`.`
+      }
     );
   }
   return {

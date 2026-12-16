@@ -3,9 +3,11 @@ import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
+import { AppError } from '../../../src/core/errors.js';
 import {
   downloadFromUrl,
   expectObjectGone,
+  readUploadFile,
   formatBytes,
   localFileName,
   resolveDownloadPath,
@@ -63,6 +65,20 @@ describe('expectObjectGone', () => {
     expect(isListed).toHaveBeenCalledTimes(2);
   });
 
+  it('exits 1, not the retry 5, when the check itself fails', async () => {
+    await expect(
+      expectObjectGone(
+        () => Promise.reject(new AppError('down', { code: 'X', exitCode: 5 })),
+        'a.bin',
+        'list'
+      )
+    ).rejects.toMatchObject({
+      code: 'WAIT_CHECK_FAILED',
+      details: ['Reason: down'],
+      exitCode: 1
+    });
+  });
+
   it('fails when the name stays listed', async () => {
     vi.useFakeTimers();
     const isListed = vi.fn(() => Promise.resolve(true));
@@ -75,6 +91,21 @@ describe('expectObjectGone', () => {
     });
     expect(isListed).toHaveBeenCalledTimes(3);
   });
+});
+
+describe('readUploadFile', () => {
+  // root can read every file, so there is nothing to refuse.
+  it.skipIf(process.platform === 'win32' || process.getuid?.() === 0)(
+    'refuses a file it may not read before anything is sent',
+    async () => {
+      const path = join(await tempDir(), 'a.bin');
+      await writeFile(path, 'x', { mode: 0o000 });
+      await expect(readUploadFile(path, 'hint')).rejects.toMatchObject({
+        code: 'USAGE',
+        message: `Cannot read --file ${path}.`
+      });
+    }
+  );
 });
 
 describe('localFileName', () => {

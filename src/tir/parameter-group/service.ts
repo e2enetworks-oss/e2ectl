@@ -494,11 +494,10 @@ function checkNumber(
   whole: boolean,
   range: RegExpExecArray | null
 ): void {
-  const pattern = whole
-    ? /^-?\d+$/u
-    : /^-?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?$/iu;
+  // Number('') is 0, and the databases read 100.0 or 1e3 as whole numbers.
+  const number = value === '' ? NaN : Number(value);
   const kind = whole ? 'a whole number' : 'a number';
-  if (!pattern.test(value)) {
+  if (!(whole ? Number.isInteger(number) : Number.isFinite(number))) {
     throw usageError(
       `Parameter "${name}" must be ${kind}${range === null ? '' : ` between ${range[1]} and ${range[2]}`}.`,
       `Pass --parameter ${name}=<value>.`
@@ -506,7 +505,7 @@ function checkNumber(
   }
   if (
     range !== null &&
-    (Number(value) < Number(range[1]) || Number(value) > Number(range[2]))
+    (number < Number(range[1]) || number > Number(range[2]))
   ) {
     throw usageError(
       `Parameter "${name}" must be between ${range[1]} and ${range[2]}.`,

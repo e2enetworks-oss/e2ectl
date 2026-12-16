@@ -52,10 +52,16 @@ describe('commands check their flags before the credentials', () => {
     );
     expect(waits.length).toBeGreaterThan(40);
     for (const { path } of waits) {
-      expect(
-        await run([...path, '--wait', '--wait-timeout', '5min']),
-        path.join(' ')
-      ).toMatchObject({ code: 'INVALID_WAIT_TIMEOUT', exitCode: 2 });
+      for (const flags of [
+        ['--wait', '--wait-timeout', '5min'],
+        ['--wait-timeout=5min'],
+        ['--wait', '--wait-timeout', '']
+      ]) {
+        expect(
+          await run([...path, ...flags]),
+          [...path, ...flags].join(' ')
+        ).toMatchObject({ code: 'INVALID_WAIT_TIMEOUT', exitCode: 2 });
+      }
     }
   });
 

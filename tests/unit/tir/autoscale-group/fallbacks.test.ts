@@ -299,6 +299,13 @@ describe('tir autoscale-group schedule edge cases', () => {
         .message
     ).toBe('A schedule name cannot be empty.');
     expect(
+      (
+        await failureOf(
+          harness.run([...base, '--count', '2', '--name', 'n'.repeat(129)])
+        )
+      ).message
+    ).toBe('A schedule name can have up to 128 characters.');
+    expect(
       (await failureOf(harness.run([...base, '--count', '2', '--hold', '8x'])))
         .message
     ).toBe('Hold "8x" is not a duration from 1m to 30d, or permanent.');

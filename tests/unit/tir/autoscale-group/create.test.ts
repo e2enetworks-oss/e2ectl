@@ -434,7 +434,7 @@ describe('tir autoscale-group create', () => {
               { input: { name: 'Schedule 1' }, success: true },
               {
                 errors:
-                  "Failed to create schedule: could not parse cron_expression '61 9 * * *'.",
+                  "Failed to create schedule: could not parse cron_expression '0 9 31 2 *'.",
                 input: { name: 'Schedule 2' },
                 success: false
               }
@@ -452,7 +452,7 @@ describe('tir autoscale-group create', () => {
         '--schedule',
         '0 9 * * *|2',
         '--schedule',
-        '61 9 * * *|2',
+        '0 9 31 2 *|2',
         '--wait'
       ])
     );
@@ -463,7 +463,7 @@ describe('tir autoscale-group create', () => {
       exitCode: 1
     });
     expect(error.details).toEqual([
-      'Schedule 2: the cron "61 9 * * *" is not valid'
+      'Schedule 2: the cron "0 9 31 2 *" is not valid'
     ]);
     expect(harness.client.getGroup).not.toHaveBeenCalled();
   });
@@ -477,7 +477,7 @@ describe('tir autoscale-group create', () => {
             scheduled_policy_results: [
               {
                 errors:
-                  "Failed to create schedule: could not parse cron_expression '61 9 * * *'.",
+                  "Failed to create schedule: could not parse cron_expression '0 9 31 2 *'.",
                 input: { name: 'Schedule 1' },
                 success: false
               }
@@ -501,7 +501,7 @@ describe('tir autoscale-group create', () => {
         '--scaling',
         'scheduled',
         '--schedule',
-        '61 9 * * *|2'
+        '0 9 31 2 *|2'
       ])
     );
 
@@ -510,7 +510,7 @@ describe('tir autoscale-group create', () => {
       doneIds: [501]
     });
     expect(error.details).toEqual([
-      'Schedule 1: the cron "61 9 * * *" is not valid',
+      'Schedule 1: the cron "0 9 31 2 *" is not valid',
       expect.stringContaining('This takes a snapshot of VM 4102.')
     ]);
   });

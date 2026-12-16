@@ -12,7 +12,7 @@ import {
 } from '../../core/normalize.js';
 import { readTextInput } from '../../core/text-input.js';
 import { hideSecretsIn } from '../../http/index.js';
-import { formatTirCommand, rebuildError } from '../api.js';
+import { afterWrite, formatTirCommand, rebuildError } from '../api.js';
 import type { TirAlertClient } from './client.js';
 import type {
   TirAlertApiItem,
@@ -444,7 +444,9 @@ export class TirAlertService {
       alert_group_id: groupId,
       changed: true,
       item: toTirAlertGroupItem(
-        await mapGroupErrors(client.getGroup(groupId), groupId)
+        await afterWrite(groupId, () =>
+          mapGroupErrors(client.getGroup(groupId), groupId)
+        )
       ),
       waited: false
     };

@@ -785,6 +785,18 @@ export async function startupScriptAttach(
       `Check the ids with \`${formatTirCommand('startup-script list')}\`.`
     );
   }
+  const missing = ids.filter((scriptId) => !done.includes(scriptId));
+  if (missing.length > 0) {
+    throw new CliError(
+      `Startup scripts ${missing.join(', ')} are not in this project, so they were not attached to container ${context.ref.id}. The others were.`,
+      {
+        code: 'TIR_NOT_FOUND',
+        doneIds: done,
+        exitCode: EXIT_CODES.general,
+        suggestion: `Check the ids with \`${formatTirCommand('startup-script list')}\`.`
+      }
+    );
+  }
   return {
     action: 'startup-script-attach',
     done_ids: done,

@@ -897,6 +897,26 @@ describe('listing and write failures', () => {
     ).rejects.toMatchObject({ doneIds: [] });
   });
 
+  it('fails when only some startup scripts landed', async () => {
+    const { context } = build({
+      notebooks: {
+        attachStartupScripts: vi.fn(() => Promise.resolve()),
+        getNotebook: vi.fn(() =>
+          Promise.resolve({ ...NOTEBOOK, init_scripts: [{ id: 9 }] })
+        )
+      }
+    });
+    await expect(
+      startupScriptAttach(() => Promise.resolve(context), {
+        startupScriptId: ['9', '999']
+      })
+    ).rejects.toMatchObject({
+      code: 'TIR_NOT_FOUND',
+      doneIds: [9],
+      exitCode: 1
+    });
+  });
+
   it('reports startup script attach and detach write failures', async () => {
     const failure = apiError(400, 'script failed');
     const attach = build({

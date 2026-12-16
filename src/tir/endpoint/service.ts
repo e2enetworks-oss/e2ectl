@@ -1172,26 +1172,29 @@ export class TirEndpointService {
     const attachments = (await read.client.listAlertAttachments(id)).map(
       toAlertAttachment
     );
-    const done: number[] = [];
-    for (const alertId of ids) {
+    const found = ids.map((alertId) => {
       const attachment = attachments.find((row) => row.alert_id === alertId);
       if (attachment === undefined) {
         throw new CliError(
           `Alert ${alertId} is not attached to endpoint ${id}.`,
           {
             code: 'TIR_ENDPOINT_ALERT_NOT_ATTACHED',
-            doneIds: done,
+            doneIds: [],
             exitCode: EXIT_CODES.general,
             suggestion: `Run \`${formatTirCommand(`endpoint alert list ${id}`)}\`.`
           }
         );
       }
+      return attachment;
+    });
+    const done: number[] = [];
+    for (const attachment of found) {
       try {
         await read.client.detachAlert(id, attachment.attachment_id);
       } catch (error: unknown) {
         throw attachFailure('alert-detach', id, ids, done, error);
       }
-      done.push(alertId);
+      done.push(attachment.alert_id);
     }
     return {
       action: 'alert-detach',

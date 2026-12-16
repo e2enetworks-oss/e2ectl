@@ -98,16 +98,58 @@ export function toApiStatuses(values: string[]): string[] {
   });
 }
 
-// A cron is checked as five fields here; the API checks the rest.
+// Lowest and highest value of each cron field, and the names it takes
+// (0 and 7 are both Sunday).
+const CRON_FIELDS: readonly { low: number; high: number; names?: string[] }[] =
+  [
+    { low: 0, high: 59 },
+    { low: 0, high: 23 },
+    { low: 1, high: 31 },
+    {
+      low: 1,
+      high: 12,
+      names: 'jan feb mar apr may jun jul aug sep oct nov dec'.split(' ')
+    },
+    { low: 0, high: 7, names: 'sun mon tue wed thu fri sat'.split(' ') }
+  ];
+const MAX_CRON_LENGTH = 64;
+
+// Checked in full here: the API saves and bills a new group first, and only
+// then reports a schedule it cannot read.
 export function normalizeCron(value: string, flag: string): string {
-  const cron = value.trim().split(/\s+/);
-  if (cron.length !== 5 || cron.some((field) => field === '')) {
+  const fields = value.trim().split(/\s+/);
+  const cron = fields.join(' ');
+  const valid =
+    cron.length <= MAX_CRON_LENGTH &&
+    fields.length === CRON_FIELDS.length &&
+    fields.every((field, index) =>
+      field.split(',').every((term) => isCronTerm(term, CRON_FIELDS[index]!))
+    );
+  if (!valid) {
     throw usageError(
-      `"${value}" is not a five-field cron (minute hour day month weekday).`,
+      `"${value}" is not a five-field cron (minute hour day month weekday) of up to ${MAX_CRON_LENGTH} characters.`,
       `Pass ${flag} such as "0 9 * * 1-5". Times are UTC.`
     );
   }
-  return cron.join(' ');
+  return cron;
+}
+
+// A star, a value or a range, each with an optional step.
+function isCronTerm(
+  term: string,
+  { high, low, names = [] }: (typeof CRON_FIELDS)[number]
+): boolean {
+  const match = /^(?:[*?]|(\w+)(?:-(\w+))?)(?:\/(\d+))?$/.exec(term);
+  if (match === null || Number(match[3] ?? 1) < 1) {
+    return false;
+  }
+  const read = (text: string): number => {
+    const name = names.indexOf(text.toLowerCase());
+    return name === -1 ? (/^\d+$/.test(text) ? Number(text) : NaN) : name + low;
+  };
+  const from = match[1] === undefined ? low : read(match[1]);
+  const to = match[2] === undefined ? from : read(match[2]);
+  return from >= low && from <= to && to <= high;
 }
 
 const HOLD_PATTERN = /^(?:(\d+)d)?(?:(\d+)h)?(?:(\d+)m)?(?:(\d+)s)?$/;

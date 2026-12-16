@@ -2,14 +2,14 @@
 // the console does. The URL is a credential: it is never printed, and
 // neither is a storage error body (it can echo the signing key). Files are
 // streamed, never read into memory.
-import { createReadStream, createWriteStream } from 'node:fs';
-import { rename, rm, stat } from 'node:fs/promises';
+import { constants, createReadStream, createWriteStream } from 'node:fs';
+import { access, rename, rm, stat } from 'node:fs/promises';
 import { basename, join, posix, resolve, win32 } from 'node:path';
 import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import type { ReadableStream as WebReadableStream } from 'node:stream/web';
 
-import { CliError, EXIT_CODES } from '../core/errors.js';
+import { CliError, EXIT_CODES, unexpectedMessage } from '../core/errors.js';
 import { pollUntilFound, type PollOptions } from '../core/waiter.js';
 
 // One PUT holds at most 5 GiB; the console sends bigger files to S3 tools.
@@ -35,6 +35,7 @@ export async function readUploadFile(
     if (!info.isFile()) {
       throw new Error('not a file');
     }
+    await access(path, constants.R_OK);
     size = info.size;
   } catch (error: unknown) {
     throw new CliError(`Cannot read --file ${path}.`, {
@@ -89,7 +90,18 @@ export async function expectObjectGone(
   const gone = await pollUntilFound(
     async () => ((await isListed()) ? undefined : true),
     DELETE_RECHECK
-  );
+  ).catch((error: unknown) => {
+    throw new CliError(
+      `E2E accepted the delete of ${objectName}, but checking that it is gone failed.`,
+      {
+        cause: error,
+        code: 'WAIT_CHECK_FAILED',
+        details: [`Reason: ${unexpectedMessage(error)}`],
+        exitCode: EXIT_CODES.general,
+        suggestion: `Check with \`${listHint}\`.`
+      }
+    );
+  });
   if (gone === undefined) {
     throw objectNotDeleted(objectName, listHint);
   }

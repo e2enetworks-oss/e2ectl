@@ -1596,6 +1596,20 @@ describe('endpoint service edges', () => {
     await expect(
       service.alertDetach('5512', { alertId: ['42'] })
     ).rejects.toMatchObject({ code: 'TIR_ENDPOINT_ALERT_NOT_ATTACHED' });
+
+    // Checked for every id first, so nothing is detached.
+    const detachAlert = vi.fn(() => Promise.resolve());
+    const partly = await makeService(
+      client({
+        detachAlert,
+        listAlertAttachments: () =>
+          Promise.resolve([{ alert: { id: 1, name: 'cpu' }, id: 900 }])
+      })
+    );
+    await expect(
+      partly.alertDetach('5512', { alertId: ['1', '999'] })
+    ).rejects.toMatchObject({ doneIds: [], message: /Alert 999 is not/ });
+    expect(detachAlert).not.toHaveBeenCalled();
   });
 
   it('enables async with an existing dataset', async () => {
