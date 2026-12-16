@@ -7,6 +7,7 @@ import {
   downloadFromUrl,
   expectObjectGone,
   formatBytes,
+  localFileName,
   resolveDownloadPath,
   uploadObjectName,
   uploadToUrl
@@ -76,7 +77,43 @@ describe('expectObjectGone', () => {
   });
 });
 
+describe('localFileName', () => {
+  it.each([
+    ['logs/run.txt', 'run.txt'],
+    ['x\\..\\..\\evil.bat', 'evil.bat'],
+    ['x/..\\..\\evil.bat', 'evil.bat'],
+    ['C:\\Users\\a\\Startup\\a.bat', 'a.bat'],
+    ['C:evil.bat', 'evil.bat'],
+    ['a/..', undefined],
+    ['a\\.. ', undefined],
+    ['a/.', undefined],
+    ['run.txt:hidden', undefined]
+  ])('keeps %j inside the folder on Windows', (key, name) => {
+    expect(localFileName(key, true)).toBe(name);
+  });
+
+  it.each([
+    ['logs/10:30.txt', '10:30.txt'],
+    ['a\\b.txt', 'a\\b.txt'],
+    ['../../evil.sh', 'evil.sh'],
+    ['a/..', undefined],
+    ['a/.', undefined]
+  ])('reads %j as macOS and Linux do', (key, name) => {
+    expect(localFileName(key, false)).toBe(name);
+  });
+});
+
 describe('resolveDownloadPath', () => {
+  it('needs a file path for a name that cannot be used here', async () => {
+    const dir = await tempDir();
+    await expect(resolveDownloadPath('a/..', dir, true)).rejects.toMatchObject({
+      code: 'USAGE',
+      suggestion: 'Pass --destination with a file path.'
+    });
+    const target = join(dir, 'out.txt');
+    expect(await resolveDownloadPath('a/..', target, false)).toBe(target);
+  });
+
   it('uses the object name here by default', async () => {
     const path = await resolveDownloadPath(
       'logs/zz-e2ectl-none.txt',
