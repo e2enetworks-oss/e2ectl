@@ -4,6 +4,7 @@ import { CLI_COMMAND_NAME, CLI_VERSION } from './metadata.js';
 import { buildConfigCommand } from '../config/index.js';
 import { buildMyAccountCommand } from '../myaccount/index.js';
 import { buildConfigureCommand } from './configure.js';
+import { CliError, EXIT_CODES } from '../core/errors.js';
 import { parseWaitTimeout } from '../core/waiter.js';
 import { createRuntime, type CliRuntime } from './runtime.js';
 import { buildTirCommand } from '../tir/index.js';
@@ -25,7 +26,8 @@ export function createProgram(runtime: CliRuntime = createRuntime()): Command {
 
   // Scripts and agents: with --json or --no-input nothing waits for an
   // answer, even inside a terminal.
-  program.hook('preAction', () => {
+  program.hook('preAction', (_program, command) => {
+    assertWaitTimeoutUsed(command);
     const options = program.opts<{ input?: boolean; json?: boolean }>();
     if (options.json === true || options.input === false) {
       runtime.isInteractive = false;
@@ -44,6 +46,21 @@ export function createProgram(runtime: CliRuntime = createRuntime()): Command {
 
   applyToEveryCommand(program);
   return program;
+}
+
+// --wait-timeout on its own would be ignored, and the script would go on as
+// if the command had waited.
+function assertWaitTimeoutUsed(command: Command): void {
+  if (
+    command.getOptionValueSource('waitTimeout') === 'cli' &&
+    command.getOptionValue('wait') !== true
+  ) {
+    throw new CliError('--wait-timeout does nothing without --wait.', {
+      code: 'USAGE',
+      exitCode: EXIT_CODES.usage,
+      suggestion: 'Add --wait, or leave out --wait-timeout.'
+    });
+  }
 }
 
 // Commander does not pass help or error settings down, so each command gets

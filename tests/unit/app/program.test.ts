@@ -2,6 +2,7 @@ import type { Command } from 'commander';
 
 import { CLI_COMMAND_NAME } from '../../../src/app/metadata.js';
 import { createProgram } from '../../../src/app/program.js';
+import { createTestRuntime } from '../../helpers/runtime.js';
 
 // Every runnable command today, written as typed after `e2ectl`. A command
 // lost or renamed by mistake fails here; new products may add more.
@@ -160,6 +161,26 @@ function listRunnableCommands(
 }
 
 describe('createProgram', () => {
+  it('refuses --wait-timeout without --wait before calling E2E', async () => {
+    await expect(
+      createProgram(createTestRuntime()).parseAsync([
+        'node',
+        CLI_COMMAND_NAME,
+        'tir',
+        'vm',
+        'stop',
+        '4102',
+        '--force',
+        '--wait-timeout',
+        '5m'
+      ])
+    ).rejects.toMatchObject({
+      code: 'USAGE',
+      exitCode: 2,
+      message: '--wait-timeout does nothing without --wait.'
+    });
+  });
+
   it('starts with config and myaccount at the top level', () => {
     const program = createProgram();
 

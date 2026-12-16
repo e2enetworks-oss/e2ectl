@@ -91,6 +91,8 @@ says why: `TIR_FORBIDDEN` (your role, policy or location), `TIR_FREE_LIMIT`, `TI
 A TIR create, update or delete whose outcome is unknown (a server error, a reply that is not JSON,
 a timeout) has the code `TIR_WRITE_UNCERTAIN`.
 
+`--wait-timeout` without `--wait` is an error (exit 2), because the command would not wait.
+
 ## Recipe: Import A Profile Without Prompts
 
 ```bash

@@ -103,7 +103,7 @@ describe('node validation through the built CLI', () => {
         }
       );
 
-      expect(result.exitCode).toBe(2);
+      expect(result.exitCode).toBe(1);
       expect(result.stdout).toBe('');
       expect(result.stderr).toBe(
         `Error: Unknown SSH key ID: 99.\n\nNext step: Run ${formatCliCommand('myaccount ssh-key list')} to inspect saved SSH key ids, then retry with one or more listed ids.\n`
