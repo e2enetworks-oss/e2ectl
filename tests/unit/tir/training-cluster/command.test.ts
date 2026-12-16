@@ -493,6 +493,50 @@ describe('tir training-cluster create', () => {
     expect(mocks.createCluster).not.toHaveBeenCalled();
   });
 
+  it('says a committed cluster is deleted at the end of the term', async () => {
+    await expect(
+      runCli(
+        [
+          ...CREATE.filter((_, i) => i < 5 || i > 6),
+          '--billing-type',
+          'committed',
+          '--committed-plan-id',
+          '9002',
+          '--post-commit-behavior',
+          'delete'
+        ],
+        clientMocks()
+      )
+    ).rejects.toMatchObject({
+      details: [
+        'This charges 2000000 INR for 30 days now for 2 nodes and is not refunded. At the end of the term the training cluster is deleted. Continue?'
+      ]
+    });
+  });
+
+  it('refuses a committed plan with no price, even with --force', async () => {
+    const mocks = clientMocks();
+    const unpriced = {
+      ...SKU,
+      plans: SKU.plans.map((plan) => ({ ...plan, unit_price: null }))
+    } as unknown as typeof SKU;
+    mocks.listPlans.mockResolvedValueOnce([unpriced] as never);
+    await expect(
+      runCli(
+        [
+          ...CREATE.filter((_, i) => i < 5 || i > 6),
+          '--billing-type',
+          'committed',
+          '--committed-plan-id',
+          '9002',
+          '--force'
+        ],
+        mocks
+      )
+    ).rejects.toMatchObject({ code: 'TIR_PLAN_PRICE_UNAVAILABLE' });
+    expect(mocks.createCluster).not.toHaveBeenCalled();
+  });
+
   it('rewrites the duplicate-name and failed-reservation replies', async () => {
     const mocks = clientMocks();
     mocks.listClusters.mockResolvedValue([]);

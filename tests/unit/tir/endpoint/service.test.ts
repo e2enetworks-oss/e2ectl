@@ -1959,6 +1959,39 @@ describe('endpoint VPC IP', () => {
     });
   });
 
+  it('never rewords a VPC attach or detach whose outcome is unknown', async () => {
+    const uncertain = new AppError(
+      'A VPC is already attached to the instance. VPC IP not found. Failed to detach VPC IP.',
+      { code: 'TIR_WRITE_UNCERTAIN', httpStatus: 500 }
+    );
+    const service = await makeService(
+      client({
+        attachVpcIp: () => Promise.reject(uncertain),
+        detachVpcIp: () => Promise.reject(uncertain)
+      }),
+      { vpcIps: [vpcIp] }
+    );
+    await expect(service.vpcAttach('5512', { vpcId: '4' })).rejects.toBe(
+      uncertain
+    );
+
+    const attached = await makeService(
+      client({
+        detachVpcIp: () =>
+          Promise.reject(
+            new AppError('VPC IP is in connecting state', {
+              code: 'TIR_WRITE_UNCERTAIN',
+              httpStatus: 500
+            })
+          ),
+        getEndpoint: () => Promise.resolve({ ...RAW, vpc_ips: [{ id: 4 }] })
+      })
+    );
+    await expect(
+      attached.vpcDetach('5512', { vpcId: '4' })
+    ).rejects.toMatchObject({ code: 'TIR_WRITE_UNCERTAIN' });
+  });
+
   it('explains a VPC attach that the API refuses', async () => {
     const fail = (message: string, httpStatus: number) =>
       client({
@@ -2425,11 +2458,12 @@ describe('endpoint service writes', () => {
       billingType: 'committed',
       committedPlanId: '9100',
       planId: '9001',
+      postCommitBehavior: 'delete',
       waitTimeout: '1m'
     });
     expect(declined.cancelled).toBe(true);
     expect(asked[0]).toBe(
-      'This charges ? USD for 1 worker for 30 days now and is not refunded. Continue?'
+      'This charges ? USD for 1 worker for 30 days now and is not refunded. At the end of the term the endpoint is deleted. Continue?'
     );
   });
 

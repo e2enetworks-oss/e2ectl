@@ -9,7 +9,8 @@ import {
   formatTirCommand,
   rebuildError,
   tirApiText,
-  toTirStatus
+  toTirStatus,
+  withDeleteAtTerm
 } from '../api.js';
 import type { TirImageApiVersion, TirImageClient } from '../image/index.js';
 import {
@@ -226,6 +227,18 @@ export function chargeQuestion(
   plan: TirPlanItem,
   choice: CommittedChoice,
   count = 1
+): string {
+  return withDeleteAtTerm(
+    baseChargeQuestion(plan, choice, count),
+    'VM',
+    choice.postCommitBehavior
+  );
+}
+
+function baseChargeQuestion(
+  plan: TirPlanItem,
+  choice: CommittedChoice,
+  count: number
 ): string {
   if (choice.price === null || choice.days === null) {
     return `This charges committed plan ${choice.committedPlanId} of ${plan.name} now${count > 1 ? ` for ${count} VMs` : ''} and is not refunded. Continue?`;

@@ -353,7 +353,9 @@ describe('endpoint create payload', () => {
       committed_plan_id: 9100,
       upfront_amount: 1500
     });
-    expect(prepared.question).toContain('Continue?');
+    expect(prepared.question).toContain(
+      'At the end of the term the endpoint is deleted. Continue?'
+    );
   });
 
   it('sends typed engine args by field name and drops defaults', async () => {

@@ -21,7 +21,8 @@ import {
   formatUpfrontChargeQuestion,
   requirePlanPrice,
   tirWaitTimeoutError,
-  toTirStatus
+  toTirStatus,
+  withDeleteAtTerm
 } from '../api.js';
 import { getTirDatasetName, type TirDatasetClient } from '../dataset/index.js';
 import {
@@ -1570,7 +1571,8 @@ export class TirTrainingClusterService {
         ? chargeQuestion(
             priceOf(sku, input.billing.committedPlanId),
             input.billing.committedPlanId,
-            input.nodes
+            input.nodes,
+            input.billing.behavior
           )
         : undefined;
 
@@ -1910,7 +1912,8 @@ export class TirTrainingClusterService {
       chargeQuestion(
         price,
         change.committedPlanId,
-        result.item.workers.total || (cluster.no_of_nodes ?? 1)
+        result.item.workers.total || (cluster.no_of_nodes ?? 1),
+        change.behavior
       )
     );
     if (!confirmed) {
@@ -2812,14 +2815,16 @@ function chargeQuestion(
     unit_price?: number | null;
   },
   planId: number,
-  nodes: number
+  nodes: number,
+  behavior: string
 ): string {
-  return formatUpfrontChargeQuestion({
+  const question = formatUpfrontChargeQuestion({
     currency: price.currency ?? null,
     days: price.committed_days ?? 0,
     nodes,
     price: requirePlanPrice(price, planId, 'training-cluster plan list') * nodes
   });
+  return withDeleteAtTerm(question, 'training cluster', behavior);
 }
 
 function createBilling(

@@ -19,7 +19,8 @@ import {
   rebuildError,
   tirApiText,
   tirWaitTimeoutError,
-  toTirStatus
+  toTirStatus,
+  publicText
 } from '../api.js';
 import { toTirImageItems } from '../image/index.js';
 import {
@@ -1557,7 +1558,10 @@ function partialCreateError(
       : `Launched ${created.length} of ${created.length + failed.length} VMs.`,
     {
       code: 'TIR_VM_PARTIAL_CREATE',
-      details: failed.map((row) => `${row.name}: ${row.error}`),
+      details: failed.map(
+        (row) =>
+          `${row.name}: ${publicText(row.error, 'TIR could not create this VM.') ?? ''}`
+      ),
       doneIds: created.map((row) => row.id),
       exitCode: EXIT_CODES.general,
       suggestion: `Run \`${formatTirCommand('vm list')}\` to see what was created.`

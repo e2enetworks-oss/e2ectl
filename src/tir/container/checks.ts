@@ -9,7 +9,8 @@ import {
   formatUpfrontChargeQuestion,
   rebuildError,
   tirApiText,
-  toTirStatus
+  toTirStatus,
+  withDeleteAtTerm
 } from '../api.js';
 import type { TirImageClient } from '../image/index.js';
 import {
@@ -403,6 +404,17 @@ export function committedPlanRequest(
 }
 
 export function chargeQuestion(
+  plan: TirPlanItem,
+  choice: CommittedChoice
+): string {
+  return withDeleteAtTerm(
+    baseChargeQuestion(plan, choice),
+    'container',
+    choice.postCommitBehavior
+  );
+}
+
+function baseChargeQuestion(
   plan: TirPlanItem,
   choice: CommittedChoice
 ): string {

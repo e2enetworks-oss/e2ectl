@@ -23,7 +23,8 @@ import {
   formatTirCommand,
   rebuildError,
   toTirStatus,
-  waitForDeleted
+  waitForDeleted,
+  withDeleteAtTerm
 } from '../api.js';
 import { getAutoscaleGroupPoolRef } from '../autoscale-group/index.js';
 import { getEndpointRef } from '../endpoint/index.js';
@@ -352,7 +353,11 @@ export class TirLoadBalancerService {
           : `${Math.round(upfront * 100) / 100} ${plan.currency ?? ''}`.trim();
       const term =
         committedRow.days === null ? 'its term' : `${committedRow.days} days`;
-      const question = `This charges ${amount} for ${term} for ${instances} instance(s) when the load balancer first starts serving, and is not refunded. Continue?`;
+      const question = withDeleteAtTerm(
+        `This charges ${amount} for ${term} for ${instances} instance(s) when the load balancer first starts serving, and is not refunded. Continue?`,
+        'load balancer',
+        postCommit
+      );
       if (!(await this.confirm(options.force, question))) {
         return {
           action: 'create',

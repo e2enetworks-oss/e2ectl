@@ -24,7 +24,8 @@ import {
   isOutcomeUnknown,
   tirApiText,
   tirWaitTimeoutError,
-  toTirStatus
+  toTirStatus,
+  withDeleteAtTerm
 } from '../api.js';
 import type { TirPlanItem } from '../plan/index.js';
 import type { TirDatasetClient } from '../dataset/index.js';
@@ -2415,8 +2416,11 @@ function readUpgradeBilling(
       policy,
       sku_item_price_id: committedPlanId
     },
-    question:
+    question: withDeleteAtTerm(
       `This charges ${total ?? '?'} ${plan.currency ?? ''} for ${workers} worker${workers === 1 ? '' : 's'} for ${committed.days ?? '?'} days now and is not refunded. Continue?`.trim(),
+      'endpoint',
+      behavior
+    ),
     summary: {
       billing_type: 'committed',
       committed_days: committed.days,

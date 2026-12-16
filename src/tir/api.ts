@@ -196,8 +196,9 @@ function toPublicNames(text: string): string {
 
 // Names of the platform's own machinery. A sentence carrying one is replaced
 // whole. "cluster" is not here: it is a public word for some products.
+// A hyphenated word is a resource name a customer chose, like pod-train.
 const INTERNAL_NAME =
-  /\b(?:offsite|workflows?|namespaces?|pods?|pvcs?|tracking rows?|data plane|returned non-\d{3})\b/i;
+  /(?<![\w-])(?:offsite|workflows?|namespaces?|pods?|pvcs?|tracking rows?|data plane|returned non-\d{3})(?![\w-])/i;
 
 // More names for products that never show a cluster or a field name: snake_case
 // fields, and CamelCase or acronym-led class names.
@@ -388,6 +389,20 @@ export function formatUpfrontChargeQuestion(
       : ` for ${charge.nodes} node${charge.nodes === 1 ? '' : 's'}`;
   const body = `This charges ${amount} for ${charge.days} days now${nodes} and is not refunded.`;
   return options.question === false ? body : `${body} Continue?`;
+}
+
+// A committed charge question, saying so when the resource deletes itself after.
+export function withDeleteAtTerm(
+  question: string,
+  noun: string,
+  behavior: string
+): string {
+  return behavior === 'delete'
+    ? question.replace(
+        / Continue\?$/,
+        ` At the end of the term the ${noun} is deleted. Continue?`
+      )
+    : question;
 }
 
 // What to ask before a committed resource is set to delete itself.

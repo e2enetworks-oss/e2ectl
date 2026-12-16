@@ -9,12 +9,14 @@ import {
   asUpstreamFailure,
   createTirTransport,
   formatUpfrontChargeQuestion,
+  hasInternalName,
   isOutcomeUnknown,
   mapTirError,
   tirApiText,
   tirWaitTimeoutError,
   toTirStatus,
-  waitForDeleted
+  waitForDeleted,
+  withDeleteAtTerm
 } from '../../../src/tir/api.js';
 
 const credentials = {
@@ -450,6 +452,31 @@ describe('names of internal machinery', () => {
       'POST'
     );
     expect(error.message).toContain('Kubernetes cluster name is taken');
+  });
+});
+
+describe('hasInternalName', () => {
+  it('keeps a sentence that only carries a resource name the customer chose', () => {
+    expect(
+      hasInternalName(
+        "Cannot delete dataset as it is being used by Containers or VMs: 'pod-train', 'my-workflow'"
+      )
+    ).toBe(false);
+    expect(hasInternalName('CIDR overlaps VPC pod-net (10.0.0.0/24).')).toBe(
+      false
+    );
+    expect(hasInternalName('The pod is not ready.')).toBe(true);
+    expect(hasInternalName('Namespace not found')).toBe(true);
+  });
+});
+
+describe('withDeleteAtTerm', () => {
+  it('says the resource is deleted only for the delete behavior', () => {
+    const question = 'This charges 9 INR now. Continue?';
+    expect(withDeleteAtTerm(question, 'VM', 'delete')).toBe(
+      'This charges 9 INR now. At the end of the term the VM is deleted. Continue?'
+    );
+    expect(withDeleteAtTerm(question, 'VM', 'hourly')).toBe(question);
   });
 });
 

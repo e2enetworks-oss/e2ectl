@@ -428,6 +428,25 @@ describe('tir container create', () => {
     }
   );
 
+  it('says a committed container is deleted at the end of the term', async () => {
+    const harness = await createHarness();
+    await expect(
+      harness.run([
+        ...BASE,
+        '--billing-type',
+        'committed',
+        '--committed-plan-id',
+        '2699',
+        '--post-commit-behavior',
+        'delete'
+      ])
+    ).rejects.toMatchObject({
+      details: [
+        'This charges 52000 INR for 30 days now and is not refunded. At the end of the term the container is deleted. Continue?'
+      ]
+    });
+  });
+
   it('asks before a committed create and stops without a terminal', async () => {
     const harness = await createHarness();
 

@@ -401,6 +401,31 @@ describe('tir load-balancer create', () => {
     expect(harness.client.createLoadBalancer).not.toHaveBeenCalled();
   });
 
+  it('says a committed load balancer is deleted at the end of the term', async () => {
+    const harness = await createHarness({ interactive: true });
+    await harness.run(
+      [
+        'create',
+        '--name',
+        'web',
+        '--plan-id',
+        '4102',
+        '--billing-type',
+        'committed',
+        '--committed-plan-id',
+        '4103',
+        '--post-commit-behavior',
+        'delete'
+      ],
+      { json: false }
+    );
+    expect(harness.confirm).toHaveBeenCalledWith(
+      expect.stringContaining(
+        'At the end of the term the load balancer is deleted. Continue?'
+      )
+    );
+  });
+
   it('asks before a committed charge and sends the end-of-term plan', async () => {
     const harness = await createHarness({ interactive: true });
     const args = [
