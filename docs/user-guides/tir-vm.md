@@ -204,7 +204,7 @@ e2ectl tir vm pfs list <id>
 e2ectl tir vm pfs attach <id> --pfs-id 5:/mnt/pfs
 e2ectl tir vm pfs detach <id> --pfs-id 5 --force
 e2ectl tir vm alert list <id>
-e2ectl tir vm alert attach <id> --alert-id 14
+e2ectl tir vm alert attach <id> --alert-id 14    # a VM alert: tir alert list --resource-type vm
 e2ectl tir vm alert detach <id> --alert-id 14 --force
 e2ectl tir vm startup-script attach <id> --startup-script-id 61
 e2ectl tir vm startup-script detach <id> --startup-script-id 61 --force

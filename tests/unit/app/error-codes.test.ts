@@ -61,7 +61,8 @@ describe('error code reference', () => {
     }
   });
 
-  // Codes whose exit code is set inside a helper are not covered here.
+  // Codes whose exit code depends on a condition or is set inside a helper
+  // are not covered here.
   it('documents the exit code written next to each code', () => {
     const wrong: string[] = [];
     let checked = 0;

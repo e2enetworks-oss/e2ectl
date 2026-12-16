@@ -678,6 +678,31 @@ describe('tir vm alerts', () => {
     expect(harness.notebooks.attachAlert).toHaveBeenCalledWith(4102, 14);
   });
 
+  it('refuses a container alert before any change', async () => {
+    const harness = await createHarness();
+    harness.alerts.getAlert
+      .mockResolvedValueOnce({ id: 14, resource_type_key: 'vm' })
+      .mockResolvedValueOnce({ id: 15, resource_type_key: 'notebook' });
+
+    await expect(
+      harness.run([
+        'alert',
+        'attach',
+        '4102',
+        '--alert-id',
+        '14',
+        '--alert-id',
+        '15'
+      ])
+    ).rejects.toMatchObject({
+      code: 'USAGE',
+      exitCode: 2,
+      message:
+        'Alert 15 watches containers; pick a VM alert from `e2ectl tir alert list --resource-type vm`.'
+    });
+    expect(harness.notebooks.attachAlert).not.toHaveBeenCalled();
+  });
+
   it('maps an alert id to its attachment id on detach', async () => {
     const harness = await createHarness();
 

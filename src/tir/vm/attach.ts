@@ -9,6 +9,7 @@ import {
   toTirStatus,
   withDoneIds
 } from '../api.js';
+import { assertAlertsFor } from '../alert/index.js';
 import type { TirDatasetApiItem } from '../dataset/index.js';
 import {
   addSshKeys,
@@ -684,6 +685,11 @@ export async function alertAttach(
   const ids = normalizeIds(options.alertId, 'Alert ID', '--alert-id');
   const task = await load();
   const id = task.ref.id;
+  await assertAlertsFor(
+    'vm',
+    task.runtime.createTirAlertClient(task.credentials),
+    ids
+  );
   if (!isRunning(task)) {
     throw vmError(
       'TIR_NOT_RUNNING',

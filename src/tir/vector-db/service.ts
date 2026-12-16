@@ -1676,6 +1676,18 @@ function rebuild(
 
 const DETERMINISTIC_ERRORS: readonly RewriteRule[] = [
   {
+    // E2E saves and bills the new size only when the change worked.
+    make: (error) =>
+      rebuild(error, {
+        code: 'TIR_VECTOR_DB_RESIZE_FAILED',
+        message:
+          'E2E could not change the disk size. The database keeps its old size and price.',
+        suggestion:
+          'If you just added nodes, wait a few minutes and try again. Contact E2E support if it keeps failing.'
+      }),
+    pattern: /Qdrant Disk Size updation failed/i
+  },
+  {
     make: (error, context) =>
       rebuild(error, {
         code: 'TIR_VECTOR_DB_NAME_TAKEN',

@@ -947,9 +947,9 @@ export class TirContainerService {
   ): Promise<TirNotebookItem> {
     const intervalMs = this.pollIntervalMs();
     if (goal === 'restarted') {
-      // ponytail: a fixed pause before the first read, because the status
-      // can still say ready for a moment after a restart is accepted.
-      // Switch to "saw not ready, then ready" if live use shows a race.
+      // ponytail: a fixed pause, because E2E can report ready all through a
+      // restart, so no status shows when it ends. Wait on a restart time if
+      // the API ever returns one.
       await sleep(intervalMs);
     }
 

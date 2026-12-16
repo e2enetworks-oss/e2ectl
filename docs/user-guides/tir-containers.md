@@ -99,6 +99,8 @@ e2ectl tir container start 4821 --wait
 e2ectl tir container restart 4821 --wait
 ```
 
+- E2E can report a container as `ready` all through a restart, so `restart --wait` can return a little
+  early. Retry the first SSH connection if it is refused.
 - Stopping ends plan billing; the workspace above the included size is still billed.
 - Containers with local NVMe storage at `/mnt/local` lose its contents on stop; `stop` asks first
   on those containers only.

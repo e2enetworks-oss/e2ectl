@@ -1027,3 +1027,33 @@ function urlHost(
     return null;
   }
 }
+
+const ATTACH_LABELS: Record<string, string> = {
+  notebook: 'containers',
+  vm: 'VMs',
+  distributed_job_v2: 'training clusters',
+  inference_service: 'model endpoints',
+  gateway_service: 'load balancers',
+  autoscale_group: 'Auto Scaling Groups',
+  dbaas: 'databases'
+};
+
+// Containers and VMs share one API, which accepts an alert made for the other.
+// An unexpected type gets a generic label, never the raw API name.
+export async function assertAlertsFor(
+  type: 'container' | 'vm',
+  client: Pick<TirAlertClient, 'getAlert'>,
+  alertIds: number[]
+): Promise<void> {
+  const list = formatTirCommand(`alert list --resource-type ${type}`);
+  const noun = type === 'vm' ? 'VM' : type;
+  for (const alertId of alertIds) {
+    const { resource_type_key: key } = await client.getAlert(alertId);
+    if (key !== API_RESOURCE_TYPES[type]) {
+      throw usageError(
+        `Alert ${alertId} watches ${ATTACH_LABELS[key] ?? 'another resource type'}; pick a ${noun} alert from \`${list}\`.`,
+        `Run \`${list}\` and pass a ${noun} alert id.`
+      );
+    }
+  }
+}

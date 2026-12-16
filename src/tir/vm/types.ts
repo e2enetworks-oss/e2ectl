@@ -19,6 +19,7 @@ export type TirVmContextOptions = TirContextOptions;
 export type TirVmRuntime = Pick<
   CliRuntime,
   | 'confirm'
+  | 'createTirAlertClient'
   | 'createTirDatasetClient'
   | 'createTirImageClient'
   | 'createTirNotebookClient'

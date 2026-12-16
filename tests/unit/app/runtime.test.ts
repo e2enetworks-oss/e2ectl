@@ -333,6 +333,24 @@ describe('createRuntime', () => {
     }
   });
 
+  it('ends a command with CANCELLED when a question is interrupted', async () => {
+    const aborted = Object.assign(new Error('aborted'), { name: 'AbortError' });
+    readlineMocks.question
+      .mockRejectedValueOnce(aborted)
+      .mockRejectedValueOnce(aborted);
+    const runtime = createRuntime();
+
+    for (const ask of [
+      runtime.prompt('Enter value: '),
+      runtime.confirm('Continue?')
+    ]) {
+      await expect(ask).rejects.toMatchObject({
+        code: 'CANCELLED',
+        exitCode: 1
+      });
+    }
+  });
+
   it('prompts for input, confirms yes answers, and closes readline handles', async () => {
     readlineMocks.question
       .mockResolvedValueOnce('hello')

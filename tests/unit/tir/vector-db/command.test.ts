@@ -792,18 +792,17 @@ describe('tir vector-db resize and scale', () => {
     const harness = await createHarness({
       client: clientWith({
         updateDisk: () =>
-          Promise.reject(
-            apiError(412, 'Qdrant Disk Size updation failed', {
-              code: 'TIR_WRITE_UNCERTAIN'
-            })
-          )
+          Promise.reject(apiError(412, 'Qdrant Disk Size updation failed'))
       })
     });
     const error = await failureOf(
       harness.run(['tir', 'vector-db', 'resize', '7001', '--disk', '100'])
     );
-    expect(error.code).toBe('TIR_WRITE_UNCERTAIN');
-    expect(error.message).toContain('disk change');
+    expect(error.code).toBe('TIR_VECTOR_DB_RESIZE_FAILED');
+    expect(error.exitCode).toBe(1);
+    expect(error.message).toBe(
+      'E2E could not change the disk size. The database keeps its old size and price.'
+    );
     expect(error.suggestion).toContain('wait a few minutes');
   });
 });

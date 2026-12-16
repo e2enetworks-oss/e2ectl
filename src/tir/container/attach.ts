@@ -16,6 +16,7 @@ import {
   toTirStatus,
   withDoneIds
 } from '../api.js';
+import { assertAlertsFor } from '../alert/index.js';
 import type {
   TirComputeRef,
   TirNotebookApiItem,
@@ -895,17 +896,11 @@ export async function alertAttach(
   const ids = requireIds(options.alertId, 'Alert ID', '--alert-id');
   const context = await load();
   const { id } = context.ref;
-  // A container takes only its own alerts; the API would accept a VM alert.
-  const alerts = context.runtime.createTirAlertClient(context.credentials);
-  for (const alertId of ids) {
-    const alert = await alerts.getAlert(alertId);
-    if (alert.resource_type_key !== 'notebook') {
-      throw usageError(
-        `Alert ${alertId} watches ${alertResourceLabel(alert.resource_type_key)}; pick a container alert from \`${formatTirCommand('alert list --resource-type container')}\`.`,
-        `Run \`${formatTirCommand('alert list --resource-type container')}\` and pass a container alert id.`
-      );
-    }
-  }
+  await assertAlertsFor(
+    'container',
+    context.runtime.createTirAlertClient(context.credentials),
+    ids
+  );
   if (!isRunning(context.raw)) {
     throw containerError(
       'TIR_NOT_RUNNING',
@@ -987,22 +982,6 @@ export async function alertDetach(
 
 function isRunning(raw: TirNotebookApiItem): boolean {
   return toTirStatus(raw.status) === 'ready';
-}
-
-// The customer name for each alert resource type; an unexpected type gets a
-// generic label so no internal resource key reaches the user.
-const ALERT_RESOURCE_LABELS: Record<string, string> = {
-  notebook: 'containers',
-  vm: 'VMs',
-  distributed_job_v2: 'training clusters',
-  inference_service: 'model endpoints',
-  gateway_service: 'load balancers',
-  autoscale_group: 'Auto Scaling Groups',
-  dbaas: 'databases'
-};
-
-function alertResourceLabel(resourceTypeKey: string): string {
-  return ALERT_RESOURCE_LABELS[resourceTypeKey] ?? 'another resource type';
 }
 
 function assertSshKeyStatus(raw: TirNotebookApiItem): void {

@@ -123,6 +123,8 @@ describe('localFileName', () => {
     ['a.bat.', undefined],
     ['NUL', undefined],
     ['logs/con.txt', undefined],
+    ['CONIN$', undefined],
+    ['com0', 'com0'],
     ['console.txt', 'console.txt']
   ])('keeps %j inside the folder on Windows', (key, name) => {
     expect(localFileName(key, true)).toBe(name);

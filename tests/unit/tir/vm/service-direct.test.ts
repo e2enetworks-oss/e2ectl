@@ -38,6 +38,7 @@ function runtimeWith(
   };
   return {
     confirm: () => Promise.resolve(true),
+    createTirAlertClient: unused,
     createTirDatasetClient: unused,
     createTirImageClient: unused,
     createTirNotebookClient: () => client,

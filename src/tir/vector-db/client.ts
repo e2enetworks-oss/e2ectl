@@ -47,7 +47,6 @@ export const TIR_VECTOR_DB_UPSTREAM_FAILURES: readonly RegExp[] = [
   /VectorDB deletion failed/i,
   /Failed to start Vector DB/i,
   /Failed to stop Vector DB/i,
-  /Qdrant Disk Size updation failed/i,
   /Snapshot Creation Failed/i,
   /Snapshot Restoration Failed/i
 ];

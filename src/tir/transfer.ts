@@ -129,7 +129,7 @@ export function localFileName(
   // Windows drops trailing dots and spaces, reads a colon as a drive or a
   // hidden stream, and keeps device names such as NUL.
   const unsafe = windows
-    ? /^$|[. ]$|:|^(con|prn|aux|nul|com\d|lpt\d)(\..*)?$/i
+    ? /^$|[. ]$|:|^(con|prn|aux|nul|com[1-9]|lpt[1-9]|conin\$|conout\$)(\..*)?$/i
     : /^\.{0,2}$/;
   return unsafe.test(name) ? undefined : name;
 }
