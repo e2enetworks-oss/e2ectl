@@ -252,7 +252,7 @@ the framework has no default route. `--queue` replaces all current queues, and
 
 Attach a reserved VPC IP to reach the endpoint from your VPC. The endpoint needs a
 security group first; attach one with `endpoint security-group attach`, then connect the
-VPC IP whose id the console's VPC settings show. `endpoint get` lists the attached VPC
+VPC IP by its id from `e2ectl tir vpc-ip list`. `endpoint get` lists the attached VPC
 IP, its VPC name and its connection status.
 
 ```bash

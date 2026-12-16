@@ -280,6 +280,7 @@ one entry per platform set up.
 
 ## Related Guides
 
+- [TIR command reference](./tir-commands.md): every `tir` command in one page
 - [TIR containers](./tir-containers.md)
 - [TIR VMs](./tir-vm.md)
 - [TIR Kubernetes](./tir-kubernetes.md)

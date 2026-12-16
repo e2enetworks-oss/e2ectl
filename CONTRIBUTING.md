@@ -65,7 +65,7 @@ docs/
 - `service.ts` owns validation, defaults, prompts, and orchestration.
 - `client.ts` owns reusable API paths and response parsing.
 - `formatter.ts` owns human-readable output and deterministic `--json` output.
-- `types/` owns interfaces and type aliases only.
+- `types.ts` owns interfaces and type aliases only.
 - Shared transport and API failure handling stay in `src/http/`.
 - A product is a folder such as `src/myaccount/node/`. Other code uses it only through its `index.ts`; the lint step enforces this.
 - Start a new product with `make new-domain <platform>/<product>`, for example `make new-domain myaccount/eos`. It creates the files above with one `list` command and a test, and registers the product.
@@ -83,7 +83,7 @@ Keep the service readable as orchestration:
 normalize input -> call client -> map response -> return command result
 ```
 
-Type-only files should live under a domain `types/` folder so coverage tools can exclude them consistently.
+Keep a product's interfaces and type aliases in its `types.ts`, so coverage tools can exclude them consistently.
 
 ### Shared TIR helpers
 

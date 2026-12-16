@@ -194,18 +194,24 @@ e2ectl tir vm delete <id> --reserve-public-ip --force --wait
 ## Attach Storage, Alerts And Startup Scripts
 
 ```bash
+e2ectl tir vm dataset list <id>
 e2ectl tir vm dataset attach <id> --dataset-id 65
 e2ectl tir vm dataset detach <id> --dataset-id 65 --force
+e2ectl tir vm sfs list <id>
 e2ectl tir vm sfs attach <id> --sfs-id 9:/mnt/sfs
 e2ectl tir vm sfs detach <id> --sfs-id 9 --force
+e2ectl tir vm pfs list <id>
 e2ectl tir vm pfs attach <id> --pfs-id 5:/mnt/pfs
 e2ectl tir vm pfs detach <id> --pfs-id 5 --force
+e2ectl tir vm alert list <id>
 e2ectl tir vm alert attach <id> --alert-id 14
 e2ectl tir vm alert detach <id> --alert-id 14 --force
 e2ectl tir vm startup-script attach <id> --startup-script-id 61
 e2ectl tir vm startup-script detach <id> --startup-script-id 61 --force
 ```
 
+- Each `list` shows what is attached now, with the ids `detach` takes. A dataset row has a
+  `mount_path`, or a `disk_serial` when it is a Block disk.
 - A Block disk dataset attaches as a raw disk without a restart. Find it inside the VM by its
   serial, `tirds-<id>`. Attaching and detaching a Block dataset never prints the restart
   warning.

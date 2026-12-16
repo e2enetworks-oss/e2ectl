@@ -274,6 +274,39 @@ The `--json` flag on `lb get` returns an object with `action` and `item`. The it
 
 Each entry in `backend_groups`, and in the `items` of `lb backend group list`, has the same keys: `name`, `protocol` (`HTTP`, `HTTPS` or `TCP`), `balance`, `servers` (each with `backend_name`, `backend_ip` and `backend_port`), `port` (TCP groups only), and `http_check`, `check_url` and `domain_name` (HTTP and HTTPS groups only). A key that does not apply to the group's protocol is `null`.
 
+## Recipe: Run A TIR Container, Use It And Delete It
+
+A container is billed while it exists, so set up the cleanup as soon as the id is known:
+
+```bash
+#!/usr/bin/env bash
+set -euo pipefail
+
+# Pick these once with `tir container image list`, `tir container plan list
+# --image-version-id <id>` and `tir ssh-key list`.
+: "${IMAGE_VERSION_ID:?}" "${PLAN_ID:?}" "${SSH_KEY_ID:?}"
+
+# 1. Create it and keep the id
+CONTAINER_ID=$(e2ectl --json tir container create --name ci-train \
+  --image-version-id "$IMAGE_VERSION_ID" --plan-id "$PLAN_ID" \
+  --ssh-key-id "$SSH_KEY_ID" | jq -r '.items[0].id')
+
+# 2. Delete it when the script ends, also after a failure
+trap 'e2ectl tir container delete "$CONTAINER_ID" --force --wait' EXIT
+
+# 3. Wait up to 20 minutes until it is ready
+for _ in $(seq 80); do
+  CONTAINER=$(e2ectl --json tir container get "$CONTAINER_ID")
+  [ "$(jq -r '.item.status' <<<"$CONTAINER")" = ready ] && break
+  sleep 15
+done
+
+# 4. Use it; this fails, and cleans up, if it never became ready
+ssh "root@$(jq -er '.item.ssh.host' <<<"$CONTAINER")" nvidia-smi
+```
+
+`create --wait` waits in one step, but then the script learns the id only after the wait.
+
 ## Recipe: Keep Cleanup Explicit
 
 Destructive commands should stay obvious and targeted:
@@ -300,4 +333,5 @@ Prefer recording the ids you create so teardown steps know exactly what to delet
 - [Config](./config.md)
 - [Node](./node.md)
 - [Load Balancer](./load-balancer.md)
+- [TIR containers](./tir-containers.md)
 - [Troubleshooting](./troubleshooting.md)

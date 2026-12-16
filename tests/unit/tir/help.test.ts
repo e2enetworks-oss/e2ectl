@@ -1,4 +1,5 @@
 import type { Command, Option } from 'commander';
+import { format } from 'prettier';
 
 import { createProgram } from '../../../src/app/program.js';
 
@@ -24,6 +25,14 @@ function leaves(command: Command): Command[] {
 
 function flag(path: string, long: string): Option {
   return find(path).options.find((option) => option.long === long)!;
+}
+
+// Markdown drops a bare <name> as an HTML tag; code spans keep theirs.
+function escapeTags(text: string): string {
+  return text
+    .split('`')
+    .map((part, index) => (index % 2 === 0 ? part.replace(/</g, '\\<') : part))
+    .join('`');
 }
 
 describe('tir help', () => {
@@ -95,5 +104,30 @@ describe('tir help', () => {
     expect(find('vpc create').helpInformation()).toMatch(
       /--name <name> +\(required\) Name/
     );
+  });
+
+  // The page lists every command. After a help change, update it with
+  // `npx vitest run tests/unit/tir/help.test.ts -u`.
+  it('matches the command reference in the docs', async () => {
+    const lines = (command: Command, path: string): string[] =>
+      command.commands.length === 0
+        ? [
+            `- \`e2ectl ${path}${command.registeredArguments.map((argument) => ` <${argument.name()}>`).join('')}\`: ${escapeTags(command.description())}`
+          ]
+        : command.commands.flatMap((child) =>
+            lines(child, `${path} ${child.name()}`)
+          );
+    const page = [
+      '# TIR Command Reference',
+      'Every `e2ectl tir` command. Add `--help` to a command for its flags and examples.',
+      ...tir.commands.flatMap((product) => [
+        `## tir ${product.name()}`,
+        lines(product, `tir ${product.name()}`).join('\n')
+      ])
+    ].join('\n\n');
+
+    await expect(
+      await format(page, { parser: 'markdown' })
+    ).toMatchFileSnapshot('../../../docs/user-guides/tir-commands.md');
   });
 });
