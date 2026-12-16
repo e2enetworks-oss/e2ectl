@@ -437,6 +437,23 @@ describe('tir vm lifecycle extras', () => {
     }
   );
 
+  it('never reports a refused restart as done, though the VM is ready', async () => {
+    const harness = await createHarness({
+      notebooks: {
+        getNotebook: readsOf({ status: 'ready' }),
+        runAction: vi.fn(() =>
+          Promise.reject(
+            apiError('Another start, stop or restart is still in progress', 412)
+          )
+        )
+      }
+    });
+    await expect(harness.run(['restart', '4102'])).rejects.toMatchObject({
+      code: 'TIR_VM_ACTION_IN_PROGRESS',
+      exitCode: 1
+    });
+  });
+
   it('handles an already-deleting VM with and without a wait', async () => {
     const noWait = await createHarness({
       notebooks: {
