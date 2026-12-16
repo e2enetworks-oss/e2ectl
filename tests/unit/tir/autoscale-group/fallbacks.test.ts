@@ -1,9 +1,5 @@
 // Sparse API replies, rarer refusals and the paths they take.
-import { AppError } from '../../../../src/core/errors.js';
-import {
-  explainError,
-  withDoneIds
-} from '../../../../src/tir/autoscale-group/errors.js';
+import { explainError } from '../../../../src/tir/autoscale-group/errors.js';
 import { renderTirAutoscaleGroupResult } from '../../../../src/tir/autoscale-group/formatter.js';
 import type { TirAutoscaleGroupCommandResult } from '../../../../src/tir/autoscale-group/index.js';
 import { toAutoscaleGroupItem } from '../../../../src/tir/autoscale-group/mappers.js';
@@ -695,14 +691,6 @@ describe('tir autoscale-group error wording', () => {
     expect(
       explainError(apiError(404, 'Autoscale Group not found'), { id: 501 })
     ).toMatchObject({ message: 'Auto Scaling Group 501 was not found.' });
-  });
-
-  it('passes a non-CLI error through untouched', () => {
-    const error = new Error('boom');
-    expect(withDoneIds(error, [501])).toBe(error);
-    expect(withDoneIds(new AppError('x', { code: 'X' }), [501])).toMatchObject({
-      doneIds: [501]
-    });
   });
 });
 

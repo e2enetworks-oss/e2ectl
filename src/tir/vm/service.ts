@@ -956,7 +956,7 @@ export class TirVmService {
     timeoutMs: number | undefined,
     warnings: string[]
   ): Promise<TirVmVpcChangeCommandResult> {
-    const item = await afterWrite(context.ref.id, async () =>
+    const item = await afterWrite(vpcId, async () =>
       timeoutMs === undefined
         ? toTirNotebookItem(await context.client.getNotebook(context.ref.id))
         : await this.waitForVpc(

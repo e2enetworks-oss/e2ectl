@@ -25,7 +25,8 @@ import {
   rebuildError,
   toTirStatus,
   waitForDeleted,
-  withDeleteAtTerm
+  withDeleteAtTerm,
+  withDoneIds
 } from '../api.js';
 import { getAutoscaleGroupPoolRef } from '../autoscale-group/index.js';
 import { getEndpointRef } from '../endpoint/index.js';
@@ -39,7 +40,6 @@ import {
   notSupportedMessage,
   publicText,
   usageError,
-  withDoneIds,
   type ErrorContext
 } from './errors.js';
 import {
@@ -324,11 +324,9 @@ export class TirLoadBalancerService {
         ? undefined
         : plan.committed.find((row) => row.plan_id === committedPlanId);
     if (committedPlanId !== undefined && committedRow === undefined) {
-      throw lbError(
-        'TIR_LOAD_BALANCER_PLAN_NOT_OFFERED',
+      throw usageError(
         `Price ${committedPlanId} is not a committed price of plan ${plan.name}.`,
-        `Pick a committed price of plan ${planId} from ${cmd('plan list --json')}.`,
-        2
+        `Pick a committed price of plan ${planId} from ${cmd('plan list --json')}.`
       );
     }
     const listenerPorts = protocols.map((protocol) =>
@@ -1922,7 +1920,6 @@ export class TirLoadBalancerService {
             error.code === 'TIR_ENDPOINT_NOT_READY'
             ? rebuildError(error, {
                 code: error.code,
-                exitCode: EXIT_CODES.usage,
                 suggestion: `Wait until it is ready; see \`${formatTirCommand('endpoint list')}\`.`
               })
             : error;
@@ -2157,8 +2154,7 @@ function assertWritable(balancer: Balancer): void {
     throw lbError(
       'TIR_LOAD_BALANCER_NOT_SUPPORTED',
       notSupportedMessage(balancer.id),
-      `Check it with ${cmd(`get ${balancer.id}`)}.`,
-      2
+      `Check it with ${cmd(`get ${balancer.id}`)}.`
     );
   }
 }
@@ -2206,10 +2202,9 @@ function notReadyError(
   product: string
 ): CliError {
   return lbError(
-    'USAGE',
+    'TIR_NOT_RUNNING',
     `${what}; only a ${wanted} one can be a backend.`,
-    `Pick a ${wanted} one from \`${formatTirCommand(`${product} list`)}\`.`,
-    2
+    `Pick a ${wanted} one from \`${formatTirCommand(`${product} list`)}\`.`
   );
 }
 
@@ -2306,15 +2301,13 @@ function findHourlyPlan(
   const committed = plans.find((row) =>
     row.committed.some((price) => price.plan_id === planId)
   );
-  throw lbError(
-    'TIR_LOAD_BALANCER_PLAN_NOT_OFFERED',
+  throw usageError(
     committed === undefined
       ? `Plan ${planId} is not a web load balancer plan in ${credentials.location ?? 'this location'}.`
       : `Plan ${planId} is a committed price; --plan-id takes the plan's hourly price id.`,
     committed === undefined
       ? `Pick a plan id from ${cmd('plan list')}.`
-      : `Pass --plan-id ${committed.hourly?.plan_id ?? '<hourly id>'}${committed.hourly === null || !billingFlags ? '' : ` with --billing-type committed --committed-plan-id ${planId}`}.`,
-    2
+      : `Pass --plan-id ${committed.hourly?.plan_id ?? '<hourly id>'}${committed.hourly === null || !billingFlags ? '' : ` with --billing-type committed --committed-plan-id ${planId}`}.`
   );
 }
 

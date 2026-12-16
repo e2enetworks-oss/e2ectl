@@ -563,6 +563,23 @@ export async function waitForDeleted<TValue = unknown>(
 }
 
 // Runs what follows a create's POST or an update's PUT that went through.
+// A failure of a command that writes, with the ids it had already changed.
+// Never exit 5: that means "safe to run again", which a half-done change is
+// not. Every multi-id command uses this one helper.
+export function withDoneIds(error: unknown, doneIds: number[]): unknown {
+  return error instanceof AppError
+    ? rebuildError(error, {
+        code: error.code,
+        doneIds,
+        exitCode:
+          error.exitCode === EXIT_CODES.network
+            ? EXIT_CODES.general
+            : error.exitCode,
+        suggestion: error.suggestion
+      })
+    : error;
+}
+
 // The resource exists, so a failure here must say which id it is and must
 // not exit 5, or a script retrying on 5 writes it again. Every failure is
 // rethrown as an AppError (anything else as UNEXPECTED_ERROR, with it as
@@ -592,15 +609,7 @@ export async function afterWrite<T>(
       }
     }
 
-    throw rebuildError(failure, {
-      code: failure.code,
-      doneIds,
-      exitCode:
-        failure.exitCode === EXIT_CODES.network
-          ? EXIT_CODES.general
-          : failure.exitCode,
-      suggestion: failure.suggestion
-    });
+    throw withDoneIds(failure, doneIds);
   }
 }
 

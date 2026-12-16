@@ -1,7 +1,6 @@
 import { AppError } from '../../../../src/core/errors.js';
 import {
   rewriteTrainingError,
-  withDoneIds,
   type TrainingErrorContext
 } from '../../../../src/tir/training-cluster/errors.js';
 
@@ -155,42 +154,5 @@ describe('a training cluster write with an unknown outcome', () => {
     expect(rewriteTrainingError(error, { ...context, id: 7 })).toMatchObject({
       suggestion: expect.stringContaining('training-cluster get 7') as string
     });
-  });
-});
-
-describe('withDoneIds', () => {
-  it('returns anything that is not an AppError unchanged', () => {
-    const plain = new Error('boom');
-    expect(withDoneIds(plain, [1])).toBe(plain);
-  });
-
-  it('keeps the ids changed before the failure and the error fields', () => {
-    const error = new AppError('failed', {
-      apiErrors: { detail: 'x' },
-      code: 'TIR_WRITE_UNCERTAIN',
-      details: ['one'],
-      exitCode: 3,
-      httpStatus: 500,
-      suggestion: 'retry'
-    });
-    expect(withDoneIds(error, [5, 6])).toMatchObject({
-      apiErrors: { detail: 'x' },
-      code: 'TIR_WRITE_UNCERTAIN',
-      details: ['one'],
-      doneIds: [5, 6],
-      exitCode: 3,
-      httpStatus: 500,
-      suggestion: 'retry'
-    });
-  });
-
-  it('omits status and suggestion when the error has none', () => {
-    const rewritten = withDoneIds(
-      new AppError('failed', { code: 'API_REQUEST_FAILED' }),
-      [1]
-    ) as AppError;
-    expect(rewritten.doneIds).toEqual([1]);
-    expect(rewritten.httpStatus).toBeUndefined();
-    expect(rewritten.suggestion).toBeUndefined();
   });
 });

@@ -20,7 +20,8 @@ import {
   formatTirCommand,
   rebuildError,
   tirWaitTimeoutError,
-  waitForDeleted
+  waitForDeleted,
+  withDoneIds
 } from '../api.js';
 import { listTirPlans } from '../plan/index.js';
 import { findSshGroup } from '../security-group/index.js';
@@ -35,7 +36,6 @@ import {
   explainForbidden,
   groupError,
   usageError,
-  withDoneIds,
   type ErrorContext
 } from './errors.js';
 import {
@@ -1075,7 +1075,7 @@ export class TirAutoscaleGroupService {
     await this.changeVpc(group, vpcId, 'attach', fields.subnet_id ?? null);
     return {
       ...result,
-      ...(await this.afterVpcChange(group, vpcId, running, timeoutMs)),
+      ...(await this.afterVpcChange(group, vpcId, vpcId, running, timeoutMs)),
       cancelled: false,
       done_ids: [vpcId]
     };
@@ -1120,7 +1120,7 @@ export class TirAutoscaleGroupService {
     const running = group.item.status === 'running';
     return {
       ...result,
-      ...(await this.afterVpcChange(group, null, running, timeoutMs)),
+      ...(await this.afterVpcChange(group, vpcId, null, running, timeoutMs)),
       cancelled: false,
       done_ids: [vpcId]
     };
@@ -1363,6 +1363,7 @@ export class TirAutoscaleGroupService {
 
   private async afterVpcChange(
     group: GroupContext,
+    changedVpcId: number,
     vpcId: number | null,
     running: boolean,
     timeoutMs: number | undefined
@@ -1372,7 +1373,7 @@ export class TirAutoscaleGroupService {
     warnings: string[];
   }> {
     const { client, id } = group;
-    return await afterWrite(id, async () => {
+    return await afterWrite(changedVpcId, async () => {
       if (timeoutMs !== undefined) {
         const result = await waitForStatus<TirAutoscaleGroupItem>({
           describe: describeStatus,

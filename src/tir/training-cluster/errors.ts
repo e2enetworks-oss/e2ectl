@@ -360,22 +360,3 @@ export function slurmWriteError(error: unknown, id: number): unknown {
       'Check the settings against the slurm.conf reference, then retry, or contact support.'
   });
 }
-
-// A failed multi-id detach: the failing call's error, unchanged, with the
-// ids already detached.
-export function withDoneIds(error: unknown, doneIds: number[]): unknown {
-  if (!(error instanceof AppError)) {
-    return error;
-  }
-
-  return new AppError(error.message, {
-    apiErrors: error.apiErrors,
-    cause: error,
-    code: error.code,
-    details: error.details,
-    doneIds,
-    exitCode: error.exitCode,
-    ...(error.httpStatus === undefined ? {} : { httpStatus: error.httpStatus }),
-    ...(error.suggestion === undefined ? {} : { suggestion: error.suggestion })
-  });
-}

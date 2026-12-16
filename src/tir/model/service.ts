@@ -569,7 +569,7 @@ function explainCreateError(error: unknown, name: string): unknown {
       `A model repository named "${name}" already exists here.`,
       {
         cause: error,
-        code: 'API_REQUEST_FAILED',
+        code: 'TIR_MODEL_NAME_TAKEN',
         exitCode: EXIT_CODES.general,
         suggestion:
           'Choose another --name. A deleted repository keeps its name, so it cannot be reused.'

@@ -267,10 +267,11 @@ export async function findVmImageVersion(
         candidate.is_internal !== true
     );
   if (version === undefined) {
-    throw usageError(
-      `Image version ${versionId} is not a VM image.`,
-      `Run \`${formatTirCommand(IMAGE_LIST_COMMAND)}\` and pick a listed version id.`
-    );
+    throw new CliError(`Image version ${versionId} is not a VM image.`, {
+      code: 'TIR_IMAGE_VERSION_NOT_FOUND',
+      exitCode: EXIT_CODES.usage,
+      suggestion: `Run \`${formatTirCommand(IMAGE_LIST_COMMAND)}\` and pick a listed version id.`
+    });
   }
   return version;
 }

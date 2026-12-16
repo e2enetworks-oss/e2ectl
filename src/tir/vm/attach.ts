@@ -1,13 +1,13 @@
 // VM attach and detach commands that do not wait: SSH keys, security
 // groups, reserved and floating IPs, storage, alerts and startup scripts. VPC attach is in
 // the service because it waits for the restart.
-import { AppError, CliError, EXIT_CODES } from '../../core/errors.js';
+import { CliError, EXIT_CODES } from '../../core/errors.js';
 import { normalizePositiveIds } from '../../core/normalize.js';
 import {
   afterWrite,
   formatTirCommand,
-  rebuildError,
-  toTirStatus
+  toTirStatus,
+  withDoneIds
 } from '../api.js';
 import type { TirDatasetApiItem } from '../dataset/index.js';
 import {
@@ -946,17 +946,4 @@ function normalizeIds(values: string[], label: string, flag: string): number[] {
 
 function normalizeId(value: string, label: string, flag: string): number {
   return normalizeIds([value], label, flag)[0] as number;
-}
-
-// A failed multi-id attach/detach keeps the failing call's error and adds
-// the ids already done.
-function withDoneIds(error: unknown, doneIds: number[]): unknown {
-  if (!(error instanceof AppError)) {
-    return error;
-  }
-  return rebuildError(error, {
-    code: error.code,
-    doneIds,
-    suggestion: error.suggestion
-  });
 }

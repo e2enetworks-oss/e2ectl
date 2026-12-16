@@ -23,7 +23,8 @@ import {
   requirePlanPrice,
   tirWaitTimeoutError,
   toTirStatus,
-  withDeleteAtTerm
+  withDeleteAtTerm,
+  withDoneIds
 } from '../api.js';
 import { getTirDatasetName, type TirDatasetClient } from '../dataset/index.js';
 import {
@@ -58,7 +59,6 @@ import {
   rewriteTrainingError,
   tcCommand,
   usageError,
-  withDoneIds,
   type TrainingErrorContext
 } from './errors.js';
 import {
@@ -2661,13 +2661,13 @@ function assertResizable(item: TirTrainingClusterItem): void {
   if (item.billing.billing_type !== 'hourly') {
     throw new CliError(
       `Training cluster ${item.name} (${item.id}) is on committed billing. Resizing is available only on hourly billing.`,
-      { code: 'TIR_NOT_RUNNING', exitCode: EXIT_CODES.general }
+      { code: 'TIR_TRAINING_CLUSTER_COMMITTED', exitCode: EXIT_CODES.general }
     );
   }
   if (item.workers.total < 1) {
     throw new CliError(
       `Training cluster ${item.name} (${item.id}) has no workers to resize.`,
-      { code: 'TIR_NOT_RUNNING', exitCode: EXIT_CODES.general }
+      { code: 'TIR_TRAINING_CLUSTER_NO_WORKERS', exitCode: EXIT_CODES.general }
     );
   }
 }
@@ -2680,19 +2680,24 @@ function assertConvertible(cluster: TirTrainingClusterApiItem): void {
     throw notRunningError(item, RUNNING, 'Converting to committed billing');
   }
 
-  const reason =
-    item.billing.billing_type !== 'hourly'
-      ? 'is already on committed billing'
-      : cluster.private_cloud_id !== undefined &&
-          cluster.private_cloud_id !== null
-        ? 'is a private cluster'
-        : cluster.sku_details?.specs?.series?.toUpperCase() === 'CPU'
-          ? 'is a CPU cluster'
-          : undefined;
+  const committed = item.billing.billing_type !== 'hourly';
+  const reason = committed
+    ? 'is already on committed billing'
+    : cluster.private_cloud_id !== undefined &&
+        cluster.private_cloud_id !== null
+      ? 'is a private cluster'
+      : cluster.sku_details?.specs?.series?.toUpperCase() === 'CPU'
+        ? 'is a CPU cluster'
+        : undefined;
   if (reason !== undefined) {
     throw new CliError(
       `Training cluster ${item.name} (${item.id}) ${reason}; it cannot be converted to committed billing.`,
-      { code: 'TIR_NOT_RUNNING', exitCode: EXIT_CODES.general }
+      {
+        code: committed
+          ? 'TIR_TRAINING_CLUSTER_COMMITTED'
+          : 'TIR_TRAINING_CLUSTER_NOT_CONVERTIBLE',
+        exitCode: EXIT_CODES.general
+      }
     );
   }
 }

@@ -486,7 +486,7 @@ describe('model create and delete errors', () => {
         ],
         taken
       )
-    ).rejects.toMatchObject({ code: 'API_REQUEST_FAILED' });
+    ).rejects.toMatchObject({ code: 'TIR_MODEL_NAME_TAKEN' });
   });
 
   it('words the delete per storage type and maps a missing object', async () => {

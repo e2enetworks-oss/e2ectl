@@ -257,7 +257,7 @@ const RULES: Rule[] = [
       `Check with ${cmd(`${GROUP} security-group list ${idOr(context)}`)}, then try again.`
   },
   {
-    code: 'USAGE',
+    code: 'TIR_AUTOSCALE_GROUP_INVALID',
     pattern:
       /must be between|must be a positive integer|must be an integer|must be one of|must be greater than|cannot exceed the platform limit|is required|No SSH keys provided|maximum of \d+ security groups/i,
     suggestion: () => 'Check the values against the command help.'
@@ -318,7 +318,6 @@ export function explainError(
   return rebuildError(error, {
     code,
     details,
-    ...(code === 'USAGE' ? { exitCode: EXIT_CODES.usage } : {}),
     message: rule.message?.(context, text) ?? safeMessage,
     suggestion: rule.suggestion?.(context) ?? error.suggestion
   });
@@ -366,19 +365,4 @@ export function groupError(
     exitCode: EXIT_CODES.general,
     suggestion
   });
-}
-
-// The error with the given done ids, for a multi-id change that stopped.
-export function withDoneIds(error: unknown, doneIds: number[]): unknown {
-  return error instanceof AppError
-    ? rebuildError(error, {
-        code: error.code,
-        doneIds,
-        exitCode:
-          error.exitCode === EXIT_CODES.network
-            ? EXIT_CODES.general
-            : error.exitCode,
-        suggestion: error.suggestion
-      })
-    : error;
 }

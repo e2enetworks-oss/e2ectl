@@ -312,7 +312,10 @@ Every command takes `--json`. `get` returns `item`; `list`, `plan list`, `image 
 
 | Code                                         | Meaning and next step                                                                                                   |
 | -------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
-| `TIR_NOT_RUNNING`                            | The cluster is not Running (or is committed, private or has no workers). Check `get`.                                   |
+| `TIR_NOT_RUNNING`                            | The cluster is not Running. Check `get`.                                                                                |
+| `TIR_TRAINING_CLUSTER_COMMITTED`             | The cluster is on committed billing, so it cannot be resized or converted.                                              |
+| `TIR_TRAINING_CLUSTER_NOT_CONVERTIBLE`       | A CPU or private cluster cannot move to committed billing.                                                              |
+| `TIR_TRAINING_CLUSTER_NO_WORKERS`            | The cluster has no workers to resize.                                                                                   |
 | `TIR_NOT_FOUND`                              | No such cluster, node, mount, partition, security group or reserved IP here. Run the matching `list`.                   |
 | `TIR_WAIT_TIMEOUT`                           | `--wait` ran out. The cluster still exists; check `get`, or delete it.                                                  |
 | `TIR_NO_CAPACITY`                            | Not enough free nodes. Ask for fewer, another plan, or try later.                                                       |

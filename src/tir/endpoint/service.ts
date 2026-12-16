@@ -1703,7 +1703,7 @@ export class TirEndpointService {
       throw new CliError(
         `A model endpoint named "${name}" already exists here.`,
         {
-          code: 'API_REQUEST_FAILED',
+          code: 'TIR_ENDPOINT_NAME_TAKEN',
           exitCode: EXIT_CODES.general,
           suggestion:
             'Pick another --name. Endpoint names are unique per region.'
@@ -2765,7 +2765,7 @@ function explainCreateError(error: unknown): unknown {
       'A model endpoint with that name already exists in this region.',
       {
         cause: error,
-        code: 'API_REQUEST_FAILED',
+        code: 'TIR_ENDPOINT_NAME_TAKEN',
         exitCode: EXIT_CODES.general,
         suggestion:
           'Pick another --name. Names are unique per region, across all TIR accounts.'
@@ -2775,7 +2775,7 @@ function explainCreateError(error: unknown): unknown {
   if (/format of args and commands/i.test(text)) {
     return new CliError('E2E could not read --command or --args.', {
       cause: error,
-      code: 'API_REQUEST_FAILED',
+      code: 'TIR_ENDPOINT_ARGS_INVALID',
       exitCode: EXIT_CODES.general,
       suggestion:
         'On a custom endpoint pass --command and --args as JSON lists, for example --args \'["--port","8080"]\'. Other frameworks take neither: if you passed neither, update e2ectl and retry.'

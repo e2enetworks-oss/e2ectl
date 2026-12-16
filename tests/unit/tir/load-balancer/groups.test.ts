@@ -136,7 +136,7 @@ describe('tir load-balancer backend-group create', () => {
         '501'
       ])
     );
-    expect(vmError.exitCode).toBe(2);
+    expect(vmError.exitCode).toBe(1);
     expect(vmError.message).toBe(
       'VM 501 is stopped; only a ready one can be a backend.'
     );
@@ -161,7 +161,7 @@ describe('tir load-balancer backend-group create', () => {
       ])
     );
     expect(endpointError.code).toBe('TIR_ENDPOINT_NOT_READY');
-    expect(endpointError.exitCode).toBe(2);
+    expect(endpointError.exitCode).toBe(1);
     expect(endpointError.suggestion).toContain('e2ectl tir endpoint list');
 
     const poolStopped = await createHarness({
@@ -182,7 +182,7 @@ describe('tir load-balancer backend-group create', () => {
         '21'
       ])
     );
-    expect(poolError.exitCode).toBe(2);
+    expect(poolError.exitCode).toBe(1);
     expect(poolError.suggestion).toContain('e2ectl tir autoscale-group list');
 
     for (const harness of [vmStopped, endpointBusy, poolStopped]) {

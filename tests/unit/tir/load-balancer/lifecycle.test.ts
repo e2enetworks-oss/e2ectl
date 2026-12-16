@@ -373,7 +373,7 @@ describe('tir load-balancer create', () => {
       const error = await failureOf(
         harness.run(['create', '--name', 'web', '--plan-id', planId])
       );
-      expect(error.code).toBe('TIR_LOAD_BALANCER_PLAN_NOT_OFFERED');
+      expect(error.code).toBe('USAGE');
       expect(error.exitCode).toBe(2);
       expect(error.message).toContain(text);
       if (planId === '4103') {
@@ -794,7 +794,7 @@ describe('tir load-balancer update', () => {
       legacy.run(['update', '9001', '--name', 'shop'])
     );
     expect(legacyError.code).toBe('TIR_LOAD_BALANCER_NOT_SUPPORTED');
-    expect(legacyError.exitCode).toBe(2);
+    expect(legacyError.exitCode).toBe(1);
 
     const starting = await createHarness({
       client: {
@@ -886,7 +886,7 @@ describe('tir load-balancer upgrade', () => {
     const committedTarget = await failureOf(
       harness.run(['upgrade', '9001', '--plan-id', '4103'])
     );
-    expect(committedTarget.code).toBe('TIR_LOAD_BALANCER_PLAN_NOT_OFFERED');
+    expect(committedTarget.code).toBe('USAGE');
     expect(committedTarget.exitCode).toBe(2);
     expect(committedTarget.suggestion).toBe('Pass --plan-id 4102.');
 
@@ -937,7 +937,7 @@ describe('tir load-balancer upgrade', () => {
         'The plan and HA of a committed load balancer cannot change until its term ends (07 Jan 2027).',
         'TIR_LOAD_BALANCER_COMMITTED'
       ],
-      ['Choose a different plan or HA setting.', 'USAGE']
+      ['Choose a different plan or HA setting.', 'TIR_LOAD_BALANCER_INVALID']
     ] as const) {
       const harness = await createHarness({
         client: {

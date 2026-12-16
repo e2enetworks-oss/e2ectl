@@ -61,13 +61,13 @@ the `E2E_PROFILE` profile's key and token (see [Which value wins](./config.md#wh
   resize does not ask about its hourly or storage price. Add `--force` in scripts.
 - A command whose stdout is piped still asks on stderr when stdin and stderr are a terminal; use
   `--no-input` or `--json` in scripts.
-- Exit codes:
+- Exit codes (every `code` is listed in [Error codes](./error-codes.md)):
 
 | Code | Meaning                                                                                      | Retry?     |
 | ---- | -------------------------------------------------------------------------------------------- | ---------- |
 | 0    | Success                                                                                      | -          |
-| 1    | E2E refused the request (for example a bad id), or a change may have run                     | No, check  |
-| 2    | Usage: a missing or wrong flag or argument                                                   | No, fix it |
+| 1    | E2E refused it, the resource is in the wrong state, or a change may have run                 | No, check  |
+| 2    | The command is wrong; the CLI stopped before changing anything                               | No, fix it |
 | 3    | The key or token was refused or not given (no profile and no `E2E_API_KEY`/`E2E_AUTH_TOKEN`) | No         |
 | 4    | Config: the named or default profile is missing, or no account, project or location chosen   | No, set up |
 | 5    | Network: a list or get call timed out, was rate limited or failed                            | Yes        |
@@ -78,7 +78,8 @@ before running it again. The same goes for `myaccount node create --wait` when t
 node exists and is billed, and its id is in the error's `details` as `Node ID: <id>`.
 For TIR, once a create or update has gone through, a `--wait` or re-read that fails exits 1 and
 the error JSON carries `done_ids: [<id>]` (human output: a `Done: <id>` line). stdout stays empty.
-Do not run the change again; check that id with the matching `get`.
+Do not run the change again; check that id with the matching `get`. When a command that takes
+several ids stops part way, `done_ids` holds the ones it finished, and it never exits 5.
 
 Answers that retrying cannot change also exit 1, even on a read: something was not found, the API
 returned an unexpected shape (for example a node without a VM id), or a list was longer than the

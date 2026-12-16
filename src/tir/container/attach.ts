@@ -13,7 +13,8 @@ import {
   formatTirCommand,
   rebuildError,
   tirApiText,
-  toTirStatus
+  toTirStatus,
+  withDoneIds
 } from '../api.js';
 import type {
   TirComputeRef,
@@ -1223,17 +1224,6 @@ async function mountPfsMounts(
     read_only: readOnly,
     ...(running ? { warnings: [RESTART_WARNING] } : {})
   };
-}
-
-function withDoneIds(error: unknown, doneIds: number[]): unknown {
-  if (!(error instanceof AppError)) {
-    return error;
-  }
-  return rebuildError(error, {
-    code: error.code,
-    doneIds,
-    suggestion: error.suggestion
-  });
 }
 
 function explainSecurityGroupDetach(error: unknown): unknown {

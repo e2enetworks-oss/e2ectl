@@ -990,7 +990,7 @@ export class TirDatabaseService {
         : [
             `Some settings take effect only after \`${formatTirCommand(`database restart ${id}`)}\`.`
           ];
-    const item = await afterWrite(id, async () => {
+    const item = await afterWrite(parameterGroupId, async () => {
       if (options.restart === true) {
         await client.restartDatabase(id);
         if (timeoutMs !== undefined) {
@@ -1007,7 +1007,7 @@ export class TirDatabaseService {
       action: 'parameter-group-attach',
       cancelled: false,
       database_id: id,
-      done_ids: [id],
+      done_ids: [parameterGroupId],
       item,
       parameter_group_ids: [parameterGroupId],
       ...(warnings === undefined ? {} : { warnings })
@@ -1034,6 +1034,7 @@ export class TirDatabaseService {
         parameter_group_ids: []
       };
     }
+    const parameterGroupId = current.parameter_group_id;
     const timeoutMs =
       options.wait === true
         ? parseWaitTimeout(options.waitTimeout ?? DATABASE_CREATE_WAIT_TIMEOUT)
@@ -1066,7 +1067,7 @@ export class TirDatabaseService {
         : [
             `The database keeps its current settings until another group is attached. Some changes take effect only after \`${formatTirCommand(`database restart ${id}`)}\`.`
           ];
-    const item = await afterWrite(id, async () => {
+    const item = await afterWrite(parameterGroupId, async () => {
       if (options.restart === true) {
         await client.restartDatabase(id);
         if (timeoutMs !== undefined) {
@@ -1083,7 +1084,7 @@ export class TirDatabaseService {
       action: 'parameter-group-detach',
       cancelled: false,
       database_id: id,
-      done_ids: [id],
+      done_ids: [parameterGroupId],
       item,
       parameter_group_ids: [],
       ...(warnings === undefined ? {} : { warnings })
@@ -1122,28 +1123,25 @@ export class TirDatabaseService {
     } catch (error: unknown) {
       throw explainExtensionError(error, id);
     }
-    const build = (): TirDatabaseExtensionAddCommandResult => {
-      const failed = result.failed ?? {};
-      if (Object.keys(failed).length > 0) {
-        throw new CliError(`Some extensions were not installed.`, {
-          code: 'TIR_DATABASE_EXTENSION_FAILED',
-          details: Object.entries(failed).map(
-            ([name, reason]) => `${name}: ${reason}`
-          ),
-          exitCode: EXIT_CODES.general,
-          suggestion: `Run \`${formatTirCommand(`database get ${id}`)}\` to see the installed set.`
-        });
-      }
-      return {
-        action: 'extension-add',
-        already_installed: result.already_installed ?? [],
-        database_id: id,
-        extensions: names,
-        failed,
-        installed: result.installed ?? []
-      };
+    const failed = result.failed ?? {};
+    if (Object.keys(failed).length > 0) {
+      throw new CliError(`Some extensions were not installed.`, {
+        code: 'TIR_DATABASE_EXTENSION_FAILED',
+        details: Object.entries(failed).map(
+          ([name, reason]) => `${name}: ${reason}`
+        ),
+        exitCode: EXIT_CODES.general,
+        suggestion: `Run \`${formatTirCommand(`database get ${id}`)}\` to see the installed set.`
+      });
+    }
+    return {
+      action: 'extension-add',
+      already_installed: result.already_installed ?? [],
+      database_id: id,
+      extensions: names,
+      failed,
+      installed: result.installed ?? []
     };
-    return afterWrite(id, () => Promise.resolve(build()));
   }
 
   async vpcAttach(
@@ -1200,7 +1198,7 @@ export class TirDatabaseService {
     } catch (error: unknown) {
       throw explainDatabaseError(error, id, 'vpc');
     }
-    const item = await afterWrite(id, () =>
+    const item = await afterWrite(vpcId, () =>
       timeoutMs === undefined
         ? this.readItem(client, id)
         : this.waitForVpc(client, id, timeoutMs, 'attached')
@@ -1209,7 +1207,7 @@ export class TirDatabaseService {
       action: 'vpc-attach',
       cancelled: false,
       database_id: id,
-      done_ids: [id],
+      done_ids: [vpcId],
       item,
       private_ip: item.vpc_private_ip,
       vpc_ids: [vpcId]
@@ -1271,7 +1269,7 @@ export class TirDatabaseService {
     } catch (error: unknown) {
       throw explainDatabaseError(error, id, 'vpc');
     }
-    const item = await afterWrite(id, () =>
+    const item = await afterWrite(vpcId, () =>
       timeoutMs === undefined
         ? this.readItem(client, id)
         : this.waitForVpc(client, id, timeoutMs, 'detached')
@@ -1280,7 +1278,7 @@ export class TirDatabaseService {
       action: 'vpc-detach',
       cancelled: false,
       database_id: id,
-      done_ids: [id],
+      done_ids: [vpcId],
       item,
       vpc_ids: []
     };
@@ -1627,7 +1625,7 @@ export class TirDatabaseService {
       .filter((user): user is { username: string } => user !== null);
     if (!users.some((user) => user.username === login)) {
       throw new CliError(`"${login}" is not a login on database ${id}.`, {
-        code: 'TIR_DATABASE_USER_PROTECTED',
+        code: 'TIR_DATABASE_USER_NOT_FOUND',
         exitCode: EXIT_CODES.general,
         suggestion: `Run \`${formatTirCommand(`database user list ${id}`)}\` to see the logins.`
       });
@@ -1851,7 +1849,7 @@ export class TirDatabaseService {
       alert_ids: [alertId],
       cancelled: false,
       database_id: id,
-      done_ids: [id]
+      done_ids: [alertId]
     };
   }
 
@@ -1901,7 +1899,7 @@ export class TirDatabaseService {
       alert_ids: [alertId],
       cancelled: false,
       database_id: id,
-      done_ids: [id]
+      done_ids: [alertId]
     };
   }
 

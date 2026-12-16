@@ -374,7 +374,11 @@ async function findLaunchImage(
   try {
     return await findVmImageVersion(client, versionId);
   } catch (error: unknown) {
-    if (fromSnapshot && error instanceof AppError && error.code === 'USAGE') {
+    if (
+      fromSnapshot &&
+      error instanceof AppError &&
+      error.code === 'TIR_IMAGE_VERSION_NOT_FOUND'
+    ) {
       throw vmError(
         'TIR_VM_SNAPSHOT_NO_IMAGE',
         "This snapshot's image version is no longer available, so it can't be launched.",

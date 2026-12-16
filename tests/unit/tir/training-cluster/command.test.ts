@@ -645,14 +645,14 @@ describe('tir training-cluster status gates', () => {
     });
     await expect(
       runCli([...TC, 'resize', '501', '--nodes', '3'], mocks)
-    ).rejects.toMatchObject({ code: 'TIR_NOT_RUNNING' });
+    ).rejects.toMatchObject({ code: 'TIR_TRAINING_CLUSTER_COMMITTED' });
 
     mocks.getCluster.mockResolvedValueOnce(
       withStatus('Running', { workers: { ready: 0, total: 0 } })
     );
     await expect(
       runCli([...TC, 'resize', '501', '--nodes', '3'], mocks)
-    ).rejects.toMatchObject({ code: 'TIR_NOT_RUNNING' });
+    ).rejects.toMatchObject({ code: 'TIR_TRAINING_CLUSTER_NO_WORKERS' });
     expect(mocks.getUpgradePlans).not.toHaveBeenCalled();
   });
 });
@@ -1019,13 +1019,6 @@ describe('tir training-cluster terminate, resize, restart, update', () => {
       '--force'
     ];
     for (const cluster of [
-      {
-        ...CLUSTER,
-        sku_details: {
-          ...CLUSTER.sku_details,
-          plan: { sku_item_price_id: 9002, sku_type: 'committed' }
-        }
-      },
       { ...CLUSTER, private_cloud_id: 9 },
       {
         ...CLUSTER,
@@ -1035,10 +1028,23 @@ describe('tir training-cluster terminate, resize, restart, update', () => {
       const mocks = clientMocks();
       mocks.getCluster.mockResolvedValue(cluster);
       await expect(runCli(convert, mocks)).rejects.toMatchObject({
-        code: 'TIR_NOT_RUNNING'
+        code: 'TIR_TRAINING_CLUSTER_NOT_CONVERTIBLE'
       });
       expect(mocks.runAction).not.toHaveBeenCalled();
     }
+
+    const mocks = clientMocks();
+    mocks.getCluster.mockResolvedValue({
+      ...CLUSTER,
+      sku_details: {
+        ...CLUSTER.sku_details,
+        plan: { sku_item_price_id: 9002, sku_type: 'committed' }
+      }
+    });
+    await expect(runCli(convert, mocks)).rejects.toMatchObject({
+      code: 'TIR_TRAINING_CLUSTER_COMMITTED'
+    });
+    expect(mocks.runAction).not.toHaveBeenCalled();
   });
 
   it('rewrites the infrastructure failure as a write that may be partly applied', async () => {

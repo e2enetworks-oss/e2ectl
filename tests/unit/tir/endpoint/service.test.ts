@@ -1838,7 +1838,7 @@ describe('endpoint service remaining edges', () => {
         name: 'taken',
         waitTimeout: '1m'
       })
-    ).rejects.toMatchObject({ code: 'API_REQUEST_FAILED' });
+    ).rejects.toMatchObject({ code: 'TIR_ENDPOINT_NAME_TAKEN' });
   });
 
   it('maps create failures', async () => {
@@ -1869,7 +1869,7 @@ describe('endpoint service remaining edges', () => {
       (
         await makeService(make('Inference With Same Name Already exists', 400))
       ).create(opts)
-    ).rejects.toMatchObject({ code: 'API_REQUEST_FAILED' });
+    ).rejects.toMatchObject({ code: 'TIR_ENDPOINT_NAME_TAKEN' });
     await expect(
       (
         await makeService(make('SKU Inventory temporarily unavailable', 412))

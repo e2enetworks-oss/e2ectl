@@ -179,7 +179,7 @@ function assertFits(
     `Private cluster ${flags.privateClusterId} has room for at most ${cpu ?? '?'} CPU cores, ${gpu ?? '?'} GPUs and ${memory ?? '?'} GB of memory in one workload in this project right now.`,
     {
       code: 'TIR_PRIVATE_CLUSTER_FULL',
-      exitCode: EXIT_CODES.usage,
+      exitCode: EXIT_CODES.general,
       suggestion: `Ask for less with --cpu, --gpu and --memory, free capacity on the cluster, or check \`${formatTirCommand(`private-cluster get ${flags.privateClusterId}`)}\`.`
     }
   );

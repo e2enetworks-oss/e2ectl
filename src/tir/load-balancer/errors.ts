@@ -26,7 +26,6 @@ export interface ErrorContext {
 
 interface Rule {
   code: string;
-  exitCode?: 1 | 2;
   message?: (context: ErrorContext, text: string) => string;
   pattern: RegExp;
   status?: number;
@@ -110,7 +109,6 @@ const RULES: Rule[] = [
   },
   {
     code: 'TIR_LOAD_BALANCER_PLAN_NOT_OFFERED',
-    exitCode: 2,
     message: (context) =>
       `${context.planId === undefined ? 'The plan' : `Plan ${context.planId}`} is not a web load balancer plan in ${context.location ?? 'this location'}.`,
     pattern:
@@ -140,21 +138,18 @@ const RULES: Rule[] = [
   },
   {
     code: 'TIR_LOAD_BALANCER_NOT_SUPPORTED',
-    exitCode: 2,
     message: (context) => notSupportedMessage(lbId(context)),
     pattern: /Only load balancers can be resized/i,
     suggestion: (context) => `Check it with ${cmd(`get ${lbId(context)}`)}.`
   },
   {
-    code: 'USAGE',
-    exitCode: 2,
+    code: 'TIR_LOAD_BALANCER_INVALID',
     message: () => 'Plan and instance count are unchanged.',
     pattern: /Choose a different plan or HA setting/i,
     suggestion: () => 'Pass a different --plan-id, or --ha / --no-ha.'
   },
   {
-    code: 'USAGE',
-    exitCode: 2,
+    code: 'TIR_LOAD_BALANCER_INVALID',
     message: () => 'The committed plan and end-of-term choice do not match.',
     pattern: /committed term ends|next_sku_item_price_id must be/i,
     suggestion: () => `Check ${cmd('plan list --json')}.`
@@ -242,8 +237,7 @@ const RULES: Rule[] = [
     suggestion: () => 'Remove it there first, or use another domain.'
   },
   {
-    code: 'USAGE',
-    exitCode: 2,
+    code: 'TIR_LOAD_BALANCER_INVALID',
     message: (context) =>
       `The certificate does not cover ${context.name ?? 'this domain'}.`,
     pattern: /does not cover/i,
@@ -271,8 +265,7 @@ const RULES: Rule[] = [
       `Remove the custom domain that uses it first; see ${cmd('certificate list')}.`
   },
   {
-    code: 'USAGE',
-    exitCode: 2,
+    code: 'TIR_LOAD_BALANCER_INVALID',
     pattern: /is not a valid domain name|Use your own domain|cert_mode/i,
     suggestion: () => 'Pass a domain you own, such as api.example.com.'
   }
@@ -318,11 +311,6 @@ export function explainError(
   return rebuildError(error, {
     code: rule.code,
     details,
-    ...(rule.exitCode === undefined
-      ? {}
-      : {
-          exitCode: rule.exitCode === 2 ? EXIT_CODES.usage : EXIT_CODES.general
-        }),
     message: rule.message?.(context, text) ?? safeMessage,
     suggestion: rule.suggestion?.(context) ?? error.suggestion
   });
@@ -355,27 +343,11 @@ export function usageError(message: string, suggestion: string): CliError {
 export function lbError(
   code: string,
   message: string,
-  suggestion: string,
-  exitCode: 1 | 2 = 1
+  suggestion: string
 ): CliError {
   return new CliError(message, {
     code,
-    exitCode: exitCode === 2 ? EXIT_CODES.usage : EXIT_CODES.general,
+    exitCode: EXIT_CODES.general,
     suggestion
   });
-}
-
-// The error with the given done ids, for a multi-id change that stopped.
-export function withDoneIds(error: unknown, doneIds: number[]): unknown {
-  return error instanceof AppError
-    ? rebuildError(error, {
-        code: error.code,
-        doneIds,
-        exitCode:
-          error.exitCode === EXIT_CODES.network
-            ? EXIT_CODES.general
-            : error.exitCode,
-        suggestion: error.suggestion
-      })
-    : error;
 }

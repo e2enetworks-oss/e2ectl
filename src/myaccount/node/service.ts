@@ -1809,7 +1809,7 @@ function resolveSavedSshKeys(
         : `Unknown SSH key IDs: ${missingIds.join(', ')}.`,
       {
         code: 'SSH_KEY_NOT_FOUND',
-        exitCode: EXIT_CODES.usage,
+        exitCode: EXIT_CODES.general,
         suggestion: `Run ${formatMyAccountCommand('ssh-key list')} to inspect saved SSH key ids, then retry with one or more listed ids.`
       }
     );

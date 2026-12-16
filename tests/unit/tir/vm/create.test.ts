@@ -182,7 +182,10 @@ describe('tir vm create', () => {
         '--ssh-key-id',
         '701'
       ])
-    ).rejects.toMatchObject({ code: 'USAGE', exitCode: 2 });
+    ).rejects.toMatchObject({
+      code: 'TIR_IMAGE_VERSION_NOT_FOUND',
+      exitCode: 2
+    });
 
     await expect(
       harness.run([...BASE, '--plan-id', '2699'])

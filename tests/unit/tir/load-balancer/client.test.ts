@@ -241,7 +241,7 @@ describe('load balancer error mapping', () => {
       [
         400,
         'Choose what happens when the committed term ends (committed_instance_policy).',
-        'USAGE'
+        'TIR_LOAD_BALANCER_INVALID'
       ],
       [
         400,
@@ -261,14 +261,14 @@ describe('load balancer error mapping', () => {
       [
         400,
         "The chosen certificate does not cover 'api.example.com'.",
-        'USAGE'
+        'TIR_LOAD_BALANCER_INVALID'
       ],
       [
         400,
         'No custom domain is configured on this load balancer.',
         'TIR_NOT_FOUND'
       ],
-      [400, "'bad' is not a valid domain name.", 'USAGE']
+      [400, "'bad' is not a valid domain name.", 'TIR_LOAD_BALANCER_INVALID']
     ];
     for (const [status, text, code] of cases) {
       const error = explainError(apiError(status, text), context) as AppError;

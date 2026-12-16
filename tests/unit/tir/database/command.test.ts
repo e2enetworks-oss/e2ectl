@@ -1943,7 +1943,7 @@ describe('tir database write and read failures', () => {
     ]);
     expect(attached.attachVpc).toHaveBeenCalledWith(9101, { vpc_id: 12 });
     expect(JSON.parse(stdout)).toMatchObject({
-      done_ids: [9101],
+      done_ids: [12],
       private_ip: '10.0.12.7'
     });
 
@@ -2075,7 +2075,7 @@ describe('tir database write and read failures', () => {
         '--password-file',
         '-'
       ])
-    ).rejects.toMatchObject({ code: 'TIR_DATABASE_USER_PROTECTED' });
+    ).rejects.toMatchObject({ code: 'TIR_DATABASE_USER_NOT_FOUND' });
     const weak = await passwordFile();
     const client = fakeClient();
     await fixture({ client }).run([
@@ -2320,7 +2320,7 @@ describe('tir database --wait', () => {
       '--wait'
     ]);
     const parsedAttach = JSON.parse(attached.stdout);
-    expect(parsedAttach.done_ids).toEqual([9101]);
+    expect(parsedAttach.done_ids).toEqual([88]);
     expect(parsedAttach.warnings).toBeUndefined();
     expect(attach.attachParameterGroup).toHaveBeenCalledWith(9101, 88);
     expect(attach.restartDatabase).toHaveBeenCalledWith(9101);
@@ -2387,7 +2387,7 @@ describe('tir database --wait', () => {
       '--force',
       '--wait'
     ]);
-    expect(JSON.parse(detached.stdout).done_ids).toEqual([9101]);
+    expect(JSON.parse(detached.stdout).done_ids).toEqual([12]);
     expect(detached.stderr).toContain('Database 9101: detached');
 
     const attach = fakeClient({

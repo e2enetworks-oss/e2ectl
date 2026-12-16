@@ -1,9 +1,5 @@
 // Sparse API replies, rarer refusals and the paths they take.
-import { AppError } from '../../../../src/core/errors.js';
-import {
-  explainError,
-  withDoneIds
-} from '../../../../src/tir/load-balancer/errors.js';
+import { explainError } from '../../../../src/tir/load-balancer/errors.js';
 import { toLoadBalancerItem } from '../../../../src/tir/load-balancer/mappers.js';
 import { toSeriesPoints } from '../../../../src/tir/load-balancer/observe.js';
 import {
@@ -910,13 +906,5 @@ describe('tir load-balancer helpers', () => {
         text
       ).toMatchObject({ message });
     }
-  });
-
-  it('passes a non-CLI error through untouched', () => {
-    const error = new Error('boom');
-    expect(withDoneIds(error, [9001])).toBe(error);
-    expect(withDoneIds(new AppError('x', { code: 'X' }), [9001])).toMatchObject(
-      { doneIds: [9001] }
-    );
   });
 });

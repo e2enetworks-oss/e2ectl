@@ -1,8 +1,8 @@
 // SSH-key safeguards and the add/remove steps shared by the container and VM
 // attach/detach commands.
 import type { ResolvedTirCredentials } from '../../config/index.js';
-import { AppError, CliError, EXIT_CODES } from '../../core/errors.js';
-import { afterWrite, formatTirCommand, rebuildError } from '../api.js';
+import { CliError, EXIT_CODES } from '../../core/errors.js';
+import { afterWrite, formatTirCommand, withDoneIds } from '../api.js';
 import {
   resolveSshKeys,
   type TirSshKeyClient,
@@ -217,15 +217,4 @@ function explainError(
   explain: ((error: unknown) => unknown) | undefined
 ): unknown {
   return explain === undefined ? error : explain(error);
-}
-
-function withDoneIds(error: unknown, doneIds: number[]): unknown {
-  if (!(error instanceof AppError)) {
-    return error;
-  }
-  return rebuildError(error, {
-    code: error.code,
-    doneIds,
-    suggestion: error.suggestion
-  });
 }

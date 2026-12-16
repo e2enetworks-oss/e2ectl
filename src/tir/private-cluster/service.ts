@@ -371,7 +371,7 @@ export async function resolveTirPrivateClusterReference(
       `Private cluster ${privateClusterId} has no nodes in ${project} (${context.location ?? 'this location'}).`,
       {
         code: 'TIR_PRIVATE_CLUSTER_NOT_IN_PROJECT',
-        exitCode: EXIT_CODES.usage,
+        exitCode: EXIT_CODES.general,
         suggestion: `Run \`${formatTirCommand(`private-cluster get ${privateClusterId}`)}\` to see which projects hold its nodes, or have an Owner or Admin run \`${formatTirCommand(`private-cluster allocation add ${privateClusterId} --nodes <n>`)}\`.`
       }
     );
