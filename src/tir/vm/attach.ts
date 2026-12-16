@@ -32,7 +32,7 @@ import type {
 } from './types.js';
 
 const RESTART_WARNING = 'This restarts the VM.';
-const MAX_SECURITY_GROUPS_PER_CALL = 5;
+const MAX_SECURITY_GROUPS = 5;
 
 export async function sshKeyAttach(
   task: TirVmTask,
@@ -123,20 +123,20 @@ export async function securityGroupAttach(
     'Security group ID',
     '--security-group-id'
   );
+  if (ids.length > MAX_SECURITY_GROUPS) {
+    throw usageError(
+      `Attach at most ${MAX_SECURITY_GROUPS} security groups in one call.`,
+      'Pass five ids or fewer and run the command again for the rest.'
+    );
+  }
   // Groups already on the VM need no call; they are left out of done_ids.
   const attached = new Set(
     (await task.client.listSecurityGroups(id)).map((group) => group.id)
   );
   const toAttach = ids.filter((groupId) => !attached.has(groupId));
-  const done: number[] = [];
-  for (
-    let index = 0;
-    index < toAttach.length;
-    index += MAX_SECURITY_GROUPS_PER_CALL
-  ) {
-    const chunk = toAttach.slice(index, index + MAX_SECURITY_GROUPS_PER_CALL);
+  if (toAttach.length > 0) {
     try {
-      await task.client.attachSecurityGroups(id, chunk);
+      await task.client.attachSecurityGroups(id, toAttach);
     } catch (error: unknown) {
       // The call is not atomic, so say what landed.
       throw withDoneIds(
@@ -144,11 +144,10 @@ export async function securityGroupAttach(
         await landedSecurityGroups(task.client, id, toAttach)
       );
     }
-    done.push(...chunk);
   }
   return {
     action: 'security-group-attach',
-    done_ids: done,
+    done_ids: toAttach,
     security_group_ids: ids,
     vm_id: id
   };
@@ -230,9 +229,18 @@ export async function reservedIpDetach(
     'Reserved IP ID',
     '--reserved-ip-id'
   );
+  if (
+    !(task.raw.reserve_ip ?? []).some((address) => address.id === reservedIpId)
+  ) {
+    throw vmError(
+      'TIR_RESERVED_IP_NOT_ATTACHED',
+      `Reserved IP ${reservedIpId} is not attached to VM ${id}.`,
+      `Check \`${formatTirCommand(`vm get ${id}`)}\`.`
+    );
+  }
   const confirmed = await task.confirm(
     options.force,
-    `Detach reserved IP ${reservedIpId} from VM ${id}?`
+    `Detach reserved IP ${reservedIpId} from VM ${id}? The IP stays reserved and billed.`
   );
   if (!confirmed) {
     return {

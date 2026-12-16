@@ -330,7 +330,25 @@ describe('tir vm plan and billing changes', () => {
       notebooks: { getNotebook: readsOf(COMMITTED) }
     });
 
-    await harness.run(['update', '4102', '--post-commit-behavior', 'delete']);
+    // Only a move to delete asks first.
+    const change = ['update', '4102', '--post-commit-behavior', 'delete'];
+    await expect(harness.run(change)).rejects.toMatchObject({
+      code: 'CONFIRMATION_REQUIRED'
+    });
+    const asked = await createHarness({
+      interactive: true,
+      notebooks: { getNotebook: readsOf(COMMITTED) }
+    });
+    asked.confirm.mockResolvedValue(false);
+    expect(await asked.run(change, { json: false })).toContain('ancelled');
+    expect(asked.confirm).toHaveBeenCalledWith(
+      expect.stringMatching(
+        /^VM 4102 will be deleted when its committed term ends.*Continue\?$/
+      )
+    );
+    expect(asked.notebooks.updatePlan).not.toHaveBeenCalled();
+
+    await harness.run([...change, '--force']);
 
     expect(harness.notebooks.updatePlan).toHaveBeenCalledWith(4102, {
       committed_instance_policy: 'auto_terminate',
@@ -364,7 +382,11 @@ describe('tir vm plan and billing changes', () => {
     expect(result).toMatchObject({
       action: 'resize',
       changed: true,
-      disk_size_gb: 100
+      disk_size_gb: 100,
+      warnings: [
+        'The new size can take a few minutes to show inside the VM.',
+        'Storage above the 30 GB included with this plan is billed per GB per 720-hour month.'
+      ]
     });
 
     expect(await harness.run(['resize', '4102', '--disk', '30'])).toMatchObject(

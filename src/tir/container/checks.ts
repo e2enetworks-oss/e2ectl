@@ -13,6 +13,7 @@ import {
 } from '../api.js';
 import type { TirImageClient } from '../image/index.js';
 import {
+  freeDiskForGpus,
   TIR_COMMITTED_POLICIES,
   type TirNotebookApiItem,
   type TirNotebookClient,
@@ -39,10 +40,6 @@ const NAME_PATTERN = /^[A-Za-z]([A-Za-z0-9_-]*[A-Za-z0-9])?$/;
 const MAX_NAME_LENGTH = 50;
 export const MIN_DISK_GB = 30;
 export const MAX_DISK_GB = 15_000;
-// Workspace included in the plan price: whole GPUs get 200 GB, CPU and MIG
-// plans 30 GB. Also the default size.
-const GPU_FREE_DISK_GB = 200;
-const CPU_FREE_DISK_GB = 30;
 const ADD_ONS = ['gradio', 'tensorboard'];
 
 export const IMAGE_LIST_COMMAND = 'container image list';
@@ -430,29 +427,6 @@ export function spotPlanWarning(plan: TirPlanItem): string | undefined {
 // The workspace included in a plan, which is also the default disk.
 export function freeDiskFor(plan: TirPlanItem): number {
   return freeDiskForGpus(plan.series === 'MIG' ? 0 : (plan.gpu?.count ?? 0));
-}
-
-// The same for whole GPUs given directly, as on a private cluster.
-export function freeDiskForGpus(gpus: number): number {
-  return gpus > 0 ? GPU_FREE_DISK_GB : CPU_FREE_DISK_GB;
-}
-
-// The included workspace for a container read from the API. The reply
-// normally carries free_disk_size_in_gb; older replies are derived from the
-// plan specs the same way freeDiskFor() does.
-export function freeDiskForItem(raw: TirNotebookApiItem): number | undefined {
-  const free = raw.free_disk_size_in_gb;
-  if (free !== null && free !== undefined) {
-    return free;
-  }
-  const specs = raw.sku_details?.specs;
-  if (specs === null || specs === undefined) {
-    return undefined;
-  }
-  const gpus = specs.gpu ?? 0;
-  return gpus > 0 && specs.series !== 'MIG'
-    ? GPU_FREE_DISK_GB
-    : CPU_FREE_DISK_GB;
 }
 
 // The account's largest disk; a role that cannot read datasets gets the

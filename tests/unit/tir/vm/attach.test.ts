@@ -84,7 +84,7 @@ describe('tir vm ssh-key and security groups', () => {
     expect(harness.notebooks.updateSshKeys).not.toHaveBeenCalled();
   });
 
-  it('lists groups and attaches in chunks of five', async () => {
+  it('lists groups and attaches at most five in one call', async () => {
     const harness = await createHarness();
 
     const listed = await harness.run(['security-group', 'list', '4102']);
@@ -93,26 +93,23 @@ describe('tir vm ssh-key and security groups', () => {
       items: [{ id: 11442, name: 'default-ssh', ssh_port_open: true }]
     });
 
-    await harness.run([
+    const attach = (...ids: string[]): string[] => [
       'security-group',
       'attach',
       '4102',
-      '--security-group-id',
-      '1',
-      '--security-group-id',
-      '2',
-      '--security-group-id',
-      '3',
-      '--security-group-id',
-      '4',
-      '--security-group-id',
-      '5',
-      '--security-group-id',
-      '6'
-    ]);
+      ...ids.flatMap((id) => ['--security-group-id', id])
+    ];
+    await expect(
+      harness.run(attach('1', '2', '3', '4', '5', '6'))
+    ).rejects.toMatchObject({
+      code: 'USAGE',
+      message: 'Attach at most 5 security groups in one call.'
+    });
+    expect(harness.notebooks.attachSecurityGroups).not.toHaveBeenCalled();
+
+    await harness.run(attach('1', '2', '3', '4', '5'));
     expect(harness.notebooks.attachSecurityGroups.mock.calls).toEqual([
-      [4102, [1, 2, 3, 4, 5]],
-      [4102, [6]]
+      [4102, [1, 2, 3, 4, 5]]
     ]);
   });
 
@@ -395,9 +392,61 @@ describe('tir vm ssh-key and security groups', () => {
   });
 });
 
+const WITH_RESERVED_IP = {
+  reserve_ip: [{ id: 77, ip_address: '203.0.113.77' }]
+};
+
 describe('tir vm IP attachments', () => {
-  it('never sends a reserved-IP detach without ip_type', async () => {
+  it('refuses to detach a reserved IP the VM does not have', async () => {
     const harness = await createHarness();
+    await expect(
+      harness.run([
+        'reserved-ip',
+        'detach',
+        '4102',
+        '--reserved-ip-id',
+        '77',
+        '--force'
+      ])
+    ).rejects.toMatchObject({ code: 'TIR_RESERVED_IP_NOT_ATTACHED' });
+    expect(harness.notebooks.runAction).not.toHaveBeenCalled();
+  });
+
+  it('says what to do when the last IP cannot be detached', async () => {
+    const harness = await createHarness({
+      notebooks: {
+        getNotebook: readsOf(WITH_RESERVED_IP),
+        runAction: vi.fn(() =>
+          Promise.reject(
+            new AppError('TIR API request failed', {
+              apiErrors:
+                'If Security Groups are attached, at least one IP (floating or reserved) must be attached.',
+              code: 'API_REQUEST_FAILED',
+              httpStatus: 400
+            })
+          )
+        )
+      }
+    });
+    await expect(
+      harness.run([
+        'reserved-ip',
+        'detach',
+        '4102',
+        '--reserved-ip-id',
+        '77',
+        '--force'
+      ])
+    ).rejects.toMatchObject({
+      code: 'TIR_VM_LAST_IP',
+      suggestion: expect.stringContaining('reserved-ip attach 4102') as string
+    });
+  });
+
+  it('never sends a reserved-IP detach without ip_type', async () => {
+    const harness = await createHarness({
+      notebooks: { getNotebook: readsOf(WITH_RESERVED_IP) }
+    });
 
     await harness.run([
       'reserved-ip',

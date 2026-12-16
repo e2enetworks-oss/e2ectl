@@ -8,7 +8,10 @@ import {
 } from '../../core/normalize.js';
 import { formatTirCommand, toTirStatus } from '../api.js';
 import type { TirDatasetApiItem, TirDatasetClient } from '../dataset/index.js';
-import type { TirNotebookCreateRequest } from '../notebook/index.js';
+import {
+  freeDiskForGpus,
+  type TirNotebookCreateRequest
+} from '../notebook/index.js';
 import type { TirPlanItem } from '../plan/index.js';
 import {
   assertNoPlanOnPrivateCluster,
@@ -38,7 +41,6 @@ import {
   findHourlyPlan,
   findVmImageVersion,
   freeDiskFor,
-  freeDiskForGpus,
   listVmPlans,
   normalizeBilling,
   normalizeVmCount,

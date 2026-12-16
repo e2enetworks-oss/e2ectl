@@ -22,6 +22,7 @@ import {
 } from '../api.js';
 import { toTirImageItems } from '../image/index.js';
 import {
+  diskResizeWarnings,
   readCompute,
   toTirNotebookItem,
   type ReadComputeOptions,
@@ -37,7 +38,6 @@ import {
   explainSavedImageDelete,
   explainWriteError,
   containerError,
-  freeDiskForItem,
   listContainerPlans,
   nameTakenError,
   readDiskLimit,
@@ -153,18 +153,6 @@ const SAVED_IMAGE_NAME_PATTERN = /^[a-z0-9]+([._-]{1,2}[a-z0-9]+)*$/;
 const SAVED_IMAGE_TAG_PATTERN = /^(?![.-])[A-Za-z0-9._-]*$/;
 const SAVED_IMAGE_MAX_LENGTH = 128;
 const RESTART_WARNING = 'This restarts the container.';
-const RESIZE_WARNING =
-  'The new size can take a few minutes to show inside the container.';
-
-function resizeWarnings(raw: TirNotebookApiItem): string[] {
-  const free = freeDiskForItem(raw);
-  return [
-    RESIZE_WARNING,
-    free === undefined
-      ? "Storage above the plan's included size is billed per GB per 720-hour month."
-      : `Storage above the ${free} GB included with this plan is billed per GB per 720-hour month.`
-  ];
-}
 // The API sends 30 days as 1mn.
 const METRIC_INTERVALS: Record<string, string> = {
   '1d': '1d',
@@ -535,7 +523,11 @@ export class TirContainerService {
       case 'add_ons':
         return await changeAddOns(task, group.addOns);
       case 'post_commit_behavior':
-        return await changePostCommitBehavior(task, group.behavior);
+        return await changePostCommitBehavior(
+          task,
+          group.behavior,
+          options.force
+        );
       case 'billing':
         return await convertToCommitted(task, group.billing, options.force);
       case 'image':
@@ -593,7 +585,7 @@ export class TirContainerService {
       changed: true,
       disk_size_gb: size,
       item: await this.settle(context, 'running', undefined),
-      warnings: resizeWarnings(context.raw)
+      warnings: diskResizeWarnings(context.raw, 'container')
     };
   }
 

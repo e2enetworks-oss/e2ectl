@@ -1,6 +1,11 @@
 // container update (one change at a time) and container upgrade.
 import { normalizePositiveId } from '../../core/normalize.js';
-import { afterWrite, formatTirCommand, toTirStatus } from '../api.js';
+import {
+  afterWrite,
+  formatDeleteAtTermQuestion,
+  formatTirCommand,
+  toTirStatus
+} from '../api.js';
 import {
   toTirNotebookItem,
   type TirNotebookApiItem,
@@ -159,7 +164,8 @@ export async function changeAddOns(
 
 export async function changePostCommitBehavior(
   task: ContainerTask,
-  behavior: TirPostCommitBehavior
+  behavior: TirPostCommitBehavior,
+  force: boolean | undefined
 ): Promise<TirContainerStateCommandResult> {
   const { id } = task.ref;
   const committedId = committedPriceId(task.raw);
@@ -172,6 +178,15 @@ export async function changePostCommitBehavior(
   const item = toTirNotebookItem(task.raw);
   if (item.committed?.post_commit_behavior === behavior) {
     return updateResult(task, 'post_commit_behavior', false, item);
+  }
+  if (
+    behavior === 'delete' &&
+    !(await task.confirm(
+      force,
+      formatDeleteAtTermQuestion(`Container ${id}`, item.committed?.ends_at)
+    ))
+  ) {
+    return cancelled(task, 'update', 'post_commit_behavior');
   }
 
   const hourlyPlanId =

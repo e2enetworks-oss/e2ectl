@@ -199,7 +199,7 @@ export function buildTirVmCommand(runtime: CliRuntime): Command {
     command
       .command('resize <vmId>')
       .description(
-        'Grow the VM disk; then grow the partition inside the guest.'
+        "Grow the VM disk; it never shrinks, and storage above the plan's included size is billed per GB. Then grow the partition inside the guest."
       )
       .requiredOption(
         '--disk <GB>',

@@ -148,6 +148,23 @@ describe('tir container update', () => {
     });
   });
 
+  it('asks before a container is set to delete itself', async () => {
+    const harness = await createHarness({
+      interactive: true,
+      notebooks: { getNotebook: readsOf(COMMITTED) }
+    });
+    harness.confirm.mockResolvedValue(false);
+    const change = ['update', '4821', '--post-commit-behavior', 'delete'];
+    expect(await harness.run(change, { json: false })).toContain('ancelled');
+    expect(harness.notebooks.updatePlan).not.toHaveBeenCalled();
+
+    await harness.run([...change, '--force']);
+    expect(harness.notebooks.updatePlan).toHaveBeenCalledWith(4821, {
+      committed_instance_policy: 'auto_terminate',
+      sku_item_price_id: 2699
+    });
+  });
+
   it('says to convert first when the container is hourly', async () => {
     const harness = await createHarness();
 

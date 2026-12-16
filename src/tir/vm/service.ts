@@ -14,6 +14,7 @@ import {
 import { parseWaitTimeout, sleep, waitForStatus } from '../../core/waiter.js';
 import {
   afterWrite,
+  formatDeleteAtTermQuestion,
   formatTirCommand,
   rebuildError,
   tirApiText,
@@ -22,6 +23,7 @@ import {
 } from '../api.js';
 import { toTirImageItems } from '../image/index.js';
 import {
+  diskResizeWarnings,
   readCompute,
   toTirNotebookItem,
   type ReadComputeOptions,
@@ -279,7 +281,11 @@ export class TirVmService {
       case 'name':
         return await rename(task, group.name);
       case 'post_commit_behavior':
-        return await changePostCommitBehavior(task, group.behavior);
+        return await changePostCommitBehavior(
+          task,
+          group.behavior,
+          options.force
+        );
       case 'billing':
         return await convertToCommitted(task, group.billing, options.force);
     }
@@ -327,7 +333,7 @@ export class TirVmService {
       changed: true,
       disk_size_gb: size,
       item: await reread(context),
-      warnings: ['The new size can take a few minutes to show inside the VM.']
+      warnings: diskResizeWarnings(context.raw, 'VM')
     };
   }
 
@@ -1158,7 +1164,8 @@ async function rename(
 
 async function changePostCommitBehavior(
   task: TirVmTask,
-  behavior: 'auto-renew' | 'delete' | 'hourly'
+  behavior: 'auto-renew' | 'delete' | 'hourly',
+  force: boolean | undefined
 ): Promise<TirVmStateCommandResult> {
   const { id } = task.ref;
   const committedId = committedPriceId(task.raw);
@@ -1168,15 +1175,18 @@ async function changePostCommitBehavior(
       'Use --billing-type committed --committed-plan-id <id> to convert first.'
     );
   }
+  const item = toTirNotebookItem(task.raw);
+  if (item.committed?.post_commit_behavior === behavior) {
+    return updateResult(task, 'post_commit_behavior', false, item);
+  }
   if (
-    toTirNotebookItem(task.raw).committed?.post_commit_behavior === behavior
+    behavior === 'delete' &&
+    !(await task.confirm(
+      force,
+      formatDeleteAtTermQuestion(`VM ${id}`, item.committed?.ends_at)
+    ))
   ) {
-    return updateResult(
-      task,
-      'post_commit_behavior',
-      false,
-      toTirNotebookItem(task.raw)
-    );
+    return cancelled(task, 'update', 'post_commit_behavior');
   }
 
   const hourlyPlanId =

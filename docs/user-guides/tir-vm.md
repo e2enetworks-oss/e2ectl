@@ -122,8 +122,9 @@ e2ectl tir vm resize <id> --disk 100
 - `update --billing-type committed --committed-plan-id` converts an hourly VM to committed on
   its current plan. A running VM converts in place. A stopped VM is converted and started.
 - `update --post-commit-behavior` sets what happens when a committed term ends: renew, move to
-  hourly billing, or delete the VM.
-- `resize --disk` grows the disk online. Grow the partition inside the guest afterwards.
+  hourly billing, or delete the VM. Changing it to `delete` asks first; add `--force` in scripts.
+- `resize --disk` grows the disk online; it never shrinks. Storage above the size included with the
+  plan is billed per GB. Grow the partition inside the guest afterwards.
 
 ## SSH Keys And Security Groups
 
@@ -138,7 +139,7 @@ e2ectl tir vm security-group detach <id> --security-group-id <id>
 - SSH keys can change while the VM is running, stopped or terminating, and the VM needs at
   least one security group first.
 - Keep at least one security group while SSH is enabled.
-- Attach takes up to five security groups per call. Detach asks first. A group already on the
+- Attach takes at most five security groups in one call; run it again for more. Detach asks first. A group already on the
   VM is skipped before the call and left out of `done_ids`, so re-attaching it is a no-op.
 - After an SSH-key change, the VM's keys are read again. If a key that was there before and
   was not asked to be removed is gone, the command exits 1 with `TIR_SSH_KEY_DROPPED` and
@@ -182,6 +183,8 @@ e2ectl tir vm delete <id> --reserve-public-ip --force --wait
 ```
 
 - Attaching a reserved IP does not ask. Detaching one, and releasing the floating IP, ask.
+- A detached reserved IP stays reserved and billed until you delete it. The only IP of a VM cannot be
+  detached while a security group is attached; attach another IP or a VPC first.
 - To keep the address a VM already has, use `e2ectl tir reserved-ip reserve --vm-id <id>`.
   See [TIR access](./tir-access.md).
 - `delete --reserve-public-ip` keeps the VM's public IP as a reserved IP.
@@ -285,6 +288,8 @@ command that needs confirmation exits 2 and asks for `--force`.
 | `VM <id> still exists and is billed` from a create `--wait` | Check `vm get <id>`; delete it if you do not need it.    |
 | `VM <id> is still being deleted` from `--wait`              | Billing stopped at the delete; check `vm get <id>`.      |
 | `TIR_VM_PARTIAL_CREATE`                                     | Check `done_ids`; `vm list` shows what launched.         |
+| `TIR_RESERVED_IP_NOT_ATTACHED`                              | Check the reserved IPs in `vm get <id>`.                 |
+| `TIR_VM_LAST_IP`                                            | Attach another reserved IP or a VPC first.               |
 | `TIR_SSH_KEY_DROPPED`                                       | Re-attach the named key ids to restore access.           |
 | `Your TIR role or policy does not allow this`               | Ask a project Owner or Admin for access.                 |
 

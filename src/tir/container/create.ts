@@ -9,6 +9,7 @@ import { formatTirCommand } from '../api.js';
 import type { TirDatasetClient } from '../dataset/index.js';
 import { assertUniqueMountPaths, type TirMount } from '../mount.js';
 import {
+  freeDiskForGpus,
   parseNotebookMountFlag,
   type TirNotebookCreateRequest
 } from '../notebook/index.js';
@@ -34,7 +35,6 @@ import {
   findCommittedPrice,
   findHourlyPlan,
   freeDiskFor,
-  freeDiskForGpus,
   listContainerPlans,
   normalizeAddOns,
   normalizeBilling,

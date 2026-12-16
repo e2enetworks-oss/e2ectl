@@ -26,11 +26,21 @@ describe('tir vm attachments cancelled', () => {
   });
 
   it('cancels a reserved IP detach', async () => {
-    const harness = await createHarness({ interactive: true });
+    const harness = await createHarness({
+      interactive: true,
+      notebooks: {
+        getNotebook: readsOf({
+          reserve_ip: [{ id: 77, ip_address: '203.0.113.77' }]
+        })
+      }
+    });
     harness.confirm.mockResolvedValue(false);
     const output = await harness.run(
       ['reserved-ip', 'detach', '4102', '--reserved-ip-id', '77'],
       { json: false }
+    );
+    expect(harness.confirm).toHaveBeenCalledWith(
+      'Detach reserved IP 77 from VM 4102? The IP stays reserved and billed.'
     );
     expect(output).toContain('Cancelled; nothing changed.');
     expect(harness.notebooks.runAction).not.toHaveBeenCalled();

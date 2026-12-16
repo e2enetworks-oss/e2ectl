@@ -141,7 +141,8 @@ e2ectl tir container update 4821 --post-commit-behavior delete
   `--force`.
 - A stopped container is started when you convert it.
 - `--post-commit-behavior` chooses what happens at the end of the term: `auto-renew` (default),
-  `hourly`, or `delete` (the container is deleted at the end of the term).
+  `hourly`, or `delete` (the container is deleted at the end of the term). `update` asks before it
+  changes to `delete`.
 - `create` and `upgrade` take the same `--billing-type committed --committed-plan-id` pair.
 
 ### Save And Reuse Your Environment

@@ -227,7 +227,7 @@ export function buildTirContainerCommand(runtime: CliRuntime): Command {
     command
       .command('resize <containerId>')
       .description(
-        'Grow the workspace disk while the container runs. It never shrinks.'
+        "Grow the workspace disk while the container runs. It never shrinks, and storage above the plan's included size is billed per GB."
       )
       .requiredOption(
         '--disk <GB>',

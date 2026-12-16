@@ -13,6 +13,7 @@ import {
 } from '../api.js';
 import type { TirImageApiVersion, TirImageClient } from '../image/index.js';
 import {
+  freeDiskForGpus,
   TIR_COMMITTED_POLICIES,
   type TirNotebookApiItem,
   type TirNotebookPlanRequest,
@@ -30,8 +31,6 @@ const MAX_NAME_LENGTH = 50;
 export const VM_MIN_DISK_GB = 30;
 export const VM_MAX_DISK_GB = 2000;
 export const VM_MAX_COUNT = 10;
-const GPU_FREE_DISK_GB = 200;
-const CPU_FREE_DISK_GB = 30;
 const SPOT_SERIES = 'SPOT_INSTANCE';
 
 export const IMAGE_LIST_COMMAND = 'vm image list';
@@ -240,11 +239,6 @@ export function freeDiskFor(plan: TirPlanItem): number {
   return freeDiskForGpus(plan.series === 'MIG' ? 0 : (plan.gpu?.count ?? 0));
 }
 
-// The same for whole GPUs given directly, as on a private cluster.
-export function freeDiskForGpus(gpus: number): number {
-  return gpus > 0 ? GPU_FREE_DISK_GB : CPU_FREE_DISK_GB;
-}
-
 // The image version must be in the VM catalogue (app_name=vm).
 export async function findVmImageVersion(
   client: TirImageClient,
@@ -360,6 +354,13 @@ const WRITE_FAILURES: WriteFailure[] = [
       "The project's private network could not be set up. Nothing was launched; try again.",
     pattern: /could not set up the project's vpc/i,
     suggestion: () => 'Try the command again.'
+  },
+  {
+    code: 'TIR_VM_LAST_IP',
+    message: 'This is the only IP on the VM, so it cannot be detached.',
+    pattern: /at least one ip/i,
+    suggestion: (id) =>
+      `Attach another one first with \`${formatTirCommand(`vm reserved-ip attach ${id ?? '<vmId>'} --reserved-ip-id <id>`)}\`, or attach a VPC.`
   },
   {
     code: 'TIR_VM_ACTION_IN_PROGRESS',
