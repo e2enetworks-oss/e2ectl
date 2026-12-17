@@ -246,7 +246,8 @@ Delete is permanent and always asks first: type the container name, as the conso
 answer cancels. The workspace cannot be recovered and committed time is not refunded.
 `--reserve-public-ip` keeps the public IP as a reserved IP (the container needs one, and it counts
 against your reserved-IP limit). That charges one month now and is billed monthly until you release
-it. If the delete fails, check `tir reserved-ip list`: the IP can already be reserved. Saved images,
+it. If the delete fails, check `tir reserved-ip list`: the IP can already be reserved. Detach it before you
+release it. Saved images,
 datasets and file systems are kept.
 
 ### Locked Or Blocked Containers

@@ -189,7 +189,7 @@ e2ectl tir vm delete <id> --reserve-public-ip --force --wait
   See [TIR access](./tir-access.md).
 - `delete --reserve-public-ip` keeps the VM's public IP as a reserved IP. That charges one month now
   and is billed monthly until you release it. If the delete fails, check `tir reserved-ip list`: the IP
-  can already be reserved.
+  can already be reserved. Detach it before you release it.
 - `vm get` also shows the Egress IP: the address outbound traffic leaves from, which you can
   allow-list in another service.
 

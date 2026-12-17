@@ -2765,7 +2765,7 @@ function mountBody(
       {
         code: 'TIR_NOT_FOUND',
         exitCode: EXIT_CODES.general,
-        suggestion: `Run \`e2ectl tir ${type} list\`.`
+        suggestion: `Run \`e2ectl tir ${type} list${type === 'dataset' ? ' --type eos' : ''}\`.`
       }
     );
   }

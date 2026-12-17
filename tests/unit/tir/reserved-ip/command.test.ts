@@ -881,6 +881,21 @@ describe('tir reserved-ip reserve', () => {
     });
   });
 
+  it('passes a recovery mode refusal through: nothing was reserved', async () => {
+    const client = fakeClient({
+      reserveNotebookIp: () =>
+        Promise.reject(apiError(412, 'Disable rescue mode first.'))
+    });
+
+    await expect(
+      run(
+        client,
+        ['tir', 'reserved-ip', 'reserve', '--container-id', '5513', '--force'],
+        { createTirNotebookClient: () => notebookClient() as never }
+      )
+    ).rejects.toMatchObject({ code: 'API_REQUEST_FAILED' });
+  });
+
   it('capitalises the VM noun on a 404', async () => {
     const client = fakeClient({
       reserveNotebookIp: () =>

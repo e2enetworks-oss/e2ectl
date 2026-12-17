@@ -594,7 +594,7 @@ export function explainKeptIpRefusal(error: unknown, outcome: string): unknown {
   return rebuild(error, {
     code: 'TIR_WRITE_UNCERTAIN',
     message: `${outcome}, but its public IP may now be reserved and billed monthly.`,
-    suggestion: `Check \`${formatTirCommand('reserved-ip list')}\` before you run the command again. If the IP is there and you do not need it, detach it, then release it with \`${formatTirCommand('reserved-ip delete <id>')}\`.`
+    suggestion: `Check \`${formatTirCommand('reserved-ip list')}\` before you run the command again. If the IP is there and you do not need it, run \`${formatTirCommand('reserved-ip delete <id>')}\`; while the IP is attached, that names the command to detach it first.`
   });
 }
 

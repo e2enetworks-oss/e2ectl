@@ -1390,7 +1390,8 @@ describe('tir training-cluster storage', () => {
       )
     ).rejects.toMatchObject({
       code: 'TIR_NOT_FOUND',
-      message: expect.stringContaining('or it is a disk')
+      message: expect.stringContaining('or it is a disk'),
+      suggestion: 'Run `e2ectl tir dataset list --type eos`.'
     });
     expect(mocks.runAction).not.toHaveBeenCalled();
   });
