@@ -51,7 +51,8 @@ import {
   TIR_STORAGE_NAME_PATTERN,
   type TirSfsClient
 } from '../sfs/index.js';
-import { resolveSshKeys, type TirSshKeyClient } from '../ssh-key/index.js';
+import type { TirSshKeyClient } from '../ssh-key/index.js';
+import { assertClusterId, assertOwnKeys } from './checks.js';
 import type { TirTrainingClusterClient } from './client.js';
 import {
   notRunningError,
@@ -664,7 +665,10 @@ export class TirTrainingClusterService {
 
     // The API takes any key id, even another customer's; only the caller's
     // own keys are sent. Keys other members attached stay.
-    await this.assertOwnKeys(context, added);
+    await assertOwnKeys(
+      this.dependencies.createTirSshKeyClient(context.credentials),
+      added
+    );
     const updated = await this.act(context, id, {
       action: 'update_ssh_keys',
       ssh_key_ids: [...current, ...added]
@@ -1567,7 +1571,10 @@ export class TirTrainingClusterService {
           client.listClusters(),
           this.securityGroup(credentials, input.securityGroupId),
           this.mountBodies(credentials, input.mounts),
-          this.assertOwnKeys(context, input.sshKeyIds)
+          assertOwnKeys(
+            this.dependencies.createTirSshKeyClient(credentials),
+            input.sshKeyIds
+          )
         ])
     );
 
@@ -2086,27 +2093,6 @@ export class TirTrainingClusterService {
     return { dataset, pfs, sfs };
   }
 
-  // Every key id must be one of the caller's own keys.
-  private async assertOwnKeys(context: Context, ids: number[]): Promise<void> {
-    try {
-      await resolveSshKeys(
-        this.dependencies.createTirSshKeyClient(context.credentials),
-        ids
-      );
-    } catch (error: unknown) {
-      if (error instanceof AppError && error.code === 'TIR_NOT_FOUND') {
-        throw usageError(
-          error.message.replace(
-            / was not found\.$/,
-            ' is not one of your keys.'
-          ),
-          'Run `e2ectl tir ssh-key list`.'
-        );
-      }
-      throw error;
-    }
-  }
-
   private async readGated(
     context: Context,
     id: number,
@@ -2200,10 +2186,6 @@ export class TirTrainingClusterService {
 }
 
 // ---- input checks (all before any call) ----
-
-function assertClusterId(value: string): number {
-  return normalizePositiveId(value, 'Training cluster ID', '<clusterId>');
-}
 
 function assertSshKeyIds(values: string[]): number[] {
   const ids = normalizePositiveIds(values, 'SSH key ID', '--ssh-key-id');
@@ -2815,7 +2797,7 @@ function assertDetachable(
         {
           code: 'TIR_TRAINING_CLUSTER_LOGIN_HOME_VOLUME',
           exitCode: EXIT_CODES.general,
-          suggestion: 'Turn off Login User Management in the TIR console first.'
+          suggestion: `Turn off Login User Management first with ${tcCommand(`login disable ${id}`)}.`
         }
       );
     }

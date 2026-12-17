@@ -11,6 +11,7 @@
 // - Pod names carry an internal prefix; only their aliases are shown.
 import type { ApiEnvelope, ApiTransport } from '../../http/index.js';
 import type { TirPlanApiItem } from '../plan/index.js';
+import { TirLoginApiClient, type TirLoginClient } from './login-client.js';
 import type {
   TirTrainingClusterApiImage,
   TirTrainingClusterApiItem,
@@ -54,12 +55,18 @@ export interface TirTrainingClusterClient {
     type: TirTrainingClusterStorageType,
     mountedOnly: boolean
   ): Promise<TirTrainingClusterApiStorage[]>;
+  // Login users and groups.
+  readonly login: TirLoginClient;
   rebootNode(id: number, nodeName: string): Promise<void>;
   runAction(id: number, body: Record<string, unknown>): Promise<unknown>;
 }
 
 export class TirTrainingClusterApiClient implements TirTrainingClusterClient {
-  constructor(private readonly transport: ApiTransport) {}
+  readonly login: TirLoginClient;
+
+  constructor(private readonly transport: ApiTransport) {
+    this.login = new TirLoginApiClient(transport);
+  }
 
   async createCluster(
     body: TirTrainingClusterCreateBody

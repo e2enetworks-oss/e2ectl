@@ -240,6 +240,21 @@ Every `e2ectl tir` command. Add `--help` to a command for its flags.
 - `e2ectl tir training-cluster security-group detach <clusterId>`: Detach security groups. At least one must stay.
 - `e2ectl tir training-cluster reserved-ip attach <clusterId>`: Attach an available reserved IP from this project and location.
 - `e2ectl tir training-cluster reserved-ip detach <clusterId>`: Detach a reserved IP; it stays reserved and billed. The cluster must keep one public IP.
+- `e2ectl tir training-cluster login get <clusterId>`: Show whether login users are on, and where home directories are.
+- `e2ectl tir training-cluster login enable <clusterId>`: Turn login users on. Asks first: the cluster's login service and controller restart. Home directories go on a mounted SFS or PFS.
+- `e2ectl tir training-cluster login disable <clusterId>`: Turn login users off on this cluster. Every group loses its access to it; users and groups are kept.
+- `e2ectl tir training-cluster login user list <clusterId>`: List login users, their SSH keys and clusters.
+- `e2ectl tir training-cluster login user create <clusterId>`: Create a login user. It can log in once a group it is in has access. Pass its SSH keys now: a user created without one cannot get one later.
+- `e2ectl tir training-cluster login user delete <clusterId>`: Delete a login user from every training cluster in the project and location. Asks you to type its name.
+- `e2ectl tir training-cluster login ssh-key attach <clusterId>`: Let your SSH keys log in as a login user.
+- `e2ectl tir training-cluster login ssh-key detach <clusterId>`: Stop SSH keys from logging in as a login user.
+- `e2ectl tir training-cluster login group list <clusterId>`: List login groups, their users and clusters.
+- `e2ectl tir training-cluster login group create <clusterId>`: Create a login group.
+- `e2ectl tir training-cluster login group delete <clusterId>`: Delete a login group from every training cluster; its users are kept. Asks you to type its name.
+- `e2ectl tir training-cluster login group attach <clusterId>`: Let login groups log in to this cluster.
+- `e2ectl tir training-cluster login group detach <clusterId>`: Stop login groups from logging in to this cluster.
+- `e2ectl tir training-cluster login member attach <clusterId>`: Put login users in a group. They get the access the group has.
+- `e2ectl tir training-cluster login member detach <clusterId>`: Take login users out of a group. They lose the access it gave.
 
 ## tir alert
 

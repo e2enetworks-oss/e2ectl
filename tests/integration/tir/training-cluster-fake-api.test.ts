@@ -1043,4 +1043,72 @@ describe('tir training-cluster against a fake TIR API', () => {
       }
     );
   }, 30_000);
+
+  it('turns login users on, then adds and deletes a user', async () => {
+    const server = '/gpu/persistent_login/9/';
+    const on = {
+      ...CLUSTER,
+      ldap_details: { id: 9, mount_path: '/shared', volume_name: 'shared-a' },
+      persistent_login_enabled: true
+    };
+    const user = {
+      clusters: [],
+      id: 21,
+      login_name: 'asha',
+      ssh_keys: [
+        { id: 301, label: 'laptop', ssh_key: 'ssh-ed25519 AAAAsecret' }
+      ]
+    };
+    let current: object = CLUSTER;
+    await withFixture(
+      {
+        'GET /gpu/persistent_login/': () => ok([{ id: 9, status: 'Enabled' }]),
+        [`GET ${TC}501/`]: () => ok(current),
+        [`GET ${TC}501/sfs/`]: () =>
+          ok([{ id: 77, is_mounted: true, name: 'shared-a' }]),
+        'GET /gpu/ssh_keys/': CREATE_READS['GET /gpu/ssh_keys/']!,
+        [`GET ${server}identity/`]: () => ok([user]),
+        'POST /gpu/persistent_login/cluster/501/': () => {
+          current = on;
+          return ok({ status: 'In Progress' });
+        },
+        [`POST ${server}identity/`]: () => ok(user),
+        [`DELETE ${server}identity/`]: () => ok({ deleted: [] })
+      },
+      async (fixture) => {
+        const login = async (...args: string[]) => {
+          const result = await runBuiltCli(
+            ['--json', 'tir', 'training-cluster', 'login', ...args],
+            { env: fixture.env }
+          );
+          expect(result.exitCode).toBe(0);
+          expect(result.stdout).not.toMatch(/ldap|AAAA/);
+          return JSON.parse(result.stdout) as unknown;
+        };
+        expect(
+          await login('enable', '501', '--sfs-id', '77', '--wait', '--force')
+        ).toMatchObject({ changed: true, item: { status: 'enabled' } });
+        expect(
+          // prettier-ignore
+          await login('user', 'create', '501', '--name', 'asha', '--ssh-key-id', '301')
+        ).toMatchObject({ items: [{ id: 21, name: 'asha' }] });
+        await login('user', 'delete', '501', '--user-id', '21', '--force');
+
+        expect(
+          fixture.server.requests
+            .filter((request) => request.method !== 'GET')
+            .map((request) => JSON.parse(request.body) as unknown)
+        ).toEqual([
+          { sfs_id: 77 },
+          {
+            allow_ssh: true,
+            identity_group_ids: [],
+            login_name: 'asha',
+            ssh_keys: [301]
+          },
+          { identity_ids: [21] }
+        ]);
+      }
+    );
+  }, 30_000);
 });

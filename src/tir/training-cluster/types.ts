@@ -42,6 +42,13 @@ export interface TirTrainingClusterApiItem {
   } | null;
   name: string;
   no_of_nodes?: number | null;
+  // Only while login users are on.
+  ldap_details?: {
+    id?: number | null;
+    mount_path?: string | null;
+  } | null;
+  // True as soon as login users are asked for.
+  persistent_login_enabled?: boolean | null;
   // Only on get. The controller restarts on a Slurm configuration change
   // on chart 1.0.2.
   chart_version?: string | null;

@@ -3,11 +3,13 @@ import { Command, Option } from 'commander';
 import { addTirContextOptions } from '../../app/context-options.js';
 import type { CliRuntime } from '../../app/runtime.js';
 import { formatTirCommand } from '../api.js';
+import { buildLoginCommand } from './login-command.js';
 import { noChangeNote, renderTirTrainingClusterResult } from './formatter.js';
 import {
   POST_COMMIT_BEHAVIORS,
   RESTART_SCOPES,
   TirTrainingClusterService,
+  type TirTrainingClusterServiceDependencies,
   TRAINING_CLUSTER_DEFAULT_WAIT_TIMEOUT
 } from './service.js';
 import type {
@@ -27,7 +29,7 @@ function collect(value: string, previous: string[] = []): string[] {
 }
 
 export function buildTirTrainingClusterCommand(runtime: CliRuntime): Command {
-  const service = new TirTrainingClusterService({
+  const dependencies: TirTrainingClusterServiceDependencies = {
     confirm: (message) => runtime.confirm(message),
     createTirDatasetClient: (credentials) =>
       runtime.createTirDatasetClient(credentials),
@@ -52,7 +54,8 @@ export function buildTirTrainingClusterCommand(runtime: CliRuntime): Command {
     },
     prompt: (message) => runtime.prompt(message),
     store: runtime.store
-  });
+  };
+  const service = new TirTrainingClusterService(dependencies);
   const command = new Command('training-cluster').description(
     'Manage TIR training clusters: GPU nodes with a managed Slurm scheduler. You SSH to the login node as root and submit jobs with sbatch.'
   );
@@ -128,6 +131,7 @@ export function buildTirTrainingClusterCommand(runtime: CliRuntime): Command {
   }
   addSlurmCommands(command, service, run);
   addNetworkCommands(command, service, run);
+  command.addCommand(buildLoginCommand(runtime, dependencies));
 
   command.action(() => {
     command.outputHelp();

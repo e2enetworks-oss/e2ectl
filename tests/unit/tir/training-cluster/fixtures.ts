@@ -2,6 +2,7 @@ import { createProgram } from '../../../../src/app/program.js';
 import type { CliRuntime } from '../../../../src/app/runtime.js';
 import { ConfigStore } from '../../../../src/config/store.js';
 import type { TirTrainingClusterClient } from '../../../../src/tir/training-cluster/index.js';
+import type { TirLoginClient } from '../../../../src/tir/training-cluster/login-client.js';
 import type { TirTrainingClusterApiItem } from '../../../../src/tir/training-cluster/types.js';
 import {
   createTestConfigPath,
@@ -13,6 +14,13 @@ import {
 // committed 9002), IndiaAI SKU 78 (committed 9102 only), image version 12,
 // SSH keys 301 (own) and 399 (someone else's), security group 41, SFS 77,
 // PFS 88, dataset 66, nodes e2e_node_1001..1004 (1002 has XID 79).
+
+// The API also sends the key text; it must never be printed.
+const KEY_OF_USER = {
+  id: 301,
+  label: 'laptop',
+  ssh_key: 'ssh-ed25519 AAAAexamplekeytext'
+};
 
 const KEY_WITH_TEXT = {
   label: 'laptop',
@@ -253,11 +261,75 @@ export const SFS_ROWS = [
   }
 ];
 
+type CallMocks = Omit<TirTrainingClusterClient, 'login'>;
+
 export type ClientMocks = {
-  [K in keyof TirTrainingClusterClient]: ReturnType<
-    typeof vi.fn<TirTrainingClusterClient[K]>
-  >;
+  [K in keyof CallMocks]: ReturnType<typeof vi.fn<CallMocks[K]>>;
+} & { login: LoginMocks };
+
+export type LoginMocks = {
+  [K in keyof TirLoginClient]: ReturnType<typeof vi.fn<TirLoginClient[K]>>;
 };
+
+// Login server 9 with users asha (key 301, in group 5) and ben, and groups
+// trainers (5, has access to cluster 501) and viewers (6).
+export function loginMocks(): LoginMocks {
+  const users = [
+    {
+      clusters: [],
+      gidNumber: 1001,
+      id: 22,
+      login_name: 'ben',
+      ssh_keys: [],
+      uidNumber: 1001
+    },
+    {
+      clusters: [501],
+      created_by: 'owner@example.com',
+      gidNumber: 1000,
+      id: 21,
+      login_name: 'asha',
+      ssh_keys: [KEY_OF_USER],
+      uidNumber: 1000
+    }
+  ];
+  return {
+    attachGroups: vi.fn(() => Promise.resolve()),
+    createGroup: vi.fn((_server, body) =>
+      Promise.resolve({ gid_number: 3105, id: 7, name: body.name })
+    ),
+    createUser: vi.fn((_server, body) =>
+      Promise.resolve({
+        clusters: [],
+        id: 23,
+        login_name: body.login_name,
+        ssh_keys: body.ssh_keys.map((id) => ({ id, label: 'laptop' }))
+      })
+    ),
+    deleteGroup: vi.fn(() => Promise.resolve()),
+    deleteUser: vi.fn(() => Promise.resolve()),
+    detachGroups: vi.fn(() => Promise.resolve()),
+    disable: vi.fn(() => Promise.resolve()),
+    enable: vi.fn(() => Promise.resolve()),
+    listGroups: vi.fn(() =>
+      Promise.resolve([
+        { clusters: [], id: 6, members: [], name: 'viewers' },
+        {
+          clusters: [501],
+          gid_number: 3100,
+          id: 5,
+          members: [{ id: 21, login_name: 'asha' }],
+          name: 'trainers'
+        }
+      ])
+    ),
+    listGroupUsers: vi.fn(() => Promise.resolve([users[1]!])),
+    listServers: vi.fn(() => Promise.resolve([{ id: 9, status: 'Enabled' }])),
+    listUsers: vi.fn(() => Promise.resolve(users)),
+    updateMembers: vi.fn(() => Promise.resolve({})),
+    updateUserKeys: vi.fn(() => Promise.resolve({}))
+  };
+}
 
 export function clientMocks(): ClientMocks {
   return {
@@ -339,6 +411,7 @@ export function clientMocks(): ClientMocks {
           : []
       )
     ),
+    login: loginMocks(),
     rebootNode: vi.fn(() => Promise.resolve()),
     runAction: vi.fn(() => Promise.resolve(CLUSTER as unknown))
   };
@@ -448,9 +521,13 @@ export async function runCli(
   args: string[],
   mocks: ClientMocks,
   options: {
+    // Every question the command asked.
+    asked?: string[];
     confirm?: boolean;
     location?: string;
     runtime?: Partial<CliRuntime>;
+    // The answer to a type-the-name question.
+    typed?: string;
   } = {}
 ): Promise<RunOutput> {
   const stdout = new MemoryWriter();
@@ -458,8 +535,15 @@ export async function runCli(
   await createProgram(
     createTestRuntime({
       ...OTHER_CLIENTS,
+      prompt: (message) => {
+        options.asked?.push(message);
+        return Promise.resolve(options.typed ?? '');
+      },
       ...options.runtime,
-      confirm: () => Promise.resolve(options.confirm ?? false),
+      confirm: (message) => {
+        options.asked?.push(message);
+        return Promise.resolve(options.confirm ?? false);
+      },
       createTirTrainingClusterClient: () => mocks,
       isInteractive: options.confirm !== undefined,
       stderr,

@@ -133,6 +133,17 @@ describe('tir help', () => {
     expect(flag(path, long).description).toContain(`\`${source}\``);
   });
 
+  it('sends --group-id of a login command to the login groups', () => {
+    const options = leaves(find('training-cluster login'))
+      .flatMap((command) => command.options)
+      .filter((option) => option.long === '--group-id');
+    expect(options).not.toHaveLength(0);
+    for (const option of options) {
+      expect(option.description).toContain('login group list');
+      expect(option.description).not.toContain('alert');
+    }
+  });
+
   it('gives every id argument a source', () => {
     const bare = leaves(tir).flatMap((command) =>
       command.registeredArguments

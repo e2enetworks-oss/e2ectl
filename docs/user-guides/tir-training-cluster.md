@@ -206,6 +206,42 @@ e2ectl tir training-cluster reserved-ip detach 501 --reserved-ip-id 61 --force
 - To keep the cluster's current address, reserve it with
   `e2ectl tir reserved-ip reserve --training-cluster-id 501`.
 
+## Login Users
+
+By default everyone logs in as `root`. With Login User Management on, each person logs in with their
+own name and SSH key. It works in three steps: a user has SSH keys, a group holds users, and a group
+gets access to a cluster.
+
+```bash
+e2ectl tir training-cluster login enable 501 --sfs-id 77 --wait
+e2ectl tir training-cluster login user create 501 --name asha --ssh-key-id 301
+e2ectl tir training-cluster login group create 501 --name trainers --user-id <user-id> --allow-access
+ssh asha@<address>
+```
+
+`login user create` prints the `<user-id>`.
+
+- `login enable` needs a Running cluster and one of its mounted SFS or PFS volumes, where the home
+  directories go. It asks first, because the login service and controller restart. The first time
+  in a project takes a few minutes. That volume cannot be detached until you run `login disable`.
+- The address is the cluster's own, from `get`.
+- `login get` shows the state of the login service that all your clusters in the project and
+  location share. If you turn login users on for two clusters at the same time, the second can need
+  another minute after `login get` shows Enabled.
+- Users and groups are shared by every training cluster in the project and location. Only access is
+  per cluster, so the commands take a cluster that has login users on.
+- `login group attach` and `detach` give a group access to a cluster and take it away.
+  `login member attach` and `detach` change who is in a group. `login ssh-key attach` and `detach`
+  change a user's keys; `attach` takes only your own keys. Give a user its first key when you
+  create it: a user created without one cannot get one later.
+- A login name starts with a lowercase letter and has up to 32 lowercase letters, digits, dashes and
+  underscores. It can never be used again in that
+  project and location, even after you delete the user.
+- `login user delete` removes the user from every cluster. Its home directories stay on the
+  storage, readable only by root. `login group delete` keeps the users. Both ask you to type the name, as the
+  console does.
+- `login disable` ends every group's access to that cluster, and keeps the users and groups.
+
 ## Reconfigure
 
 ```bash
@@ -308,8 +344,12 @@ from `get`. A `get` item:
 - Attach and detach return the ids (`sfs_ids`, `pfs_ids`, `dataset_ids`, `ssh_key_ids`,
   `security_group_ids`, `reserved_ip_ids`) and `done_ids`. If a detach of several SFS or PFS fails part way, the error carries `done_ids` with
   the ones already detached; a failed security-group attach carries the ones that landed.
+- `login get`, `enable` and `disable` return `item` with `enabled`, `status` and `home_directory`.
+  `login user` items have `ssh_keys`, `uid`, `gid` and `created_by`; `login group` items have
+  `users`, `gid`, `created_by` and `has_access` (to this cluster). The login attach and detach
+  commands return `done_ids` and `skipped_ids` (already so).
 - If a command fails after its change went through (for example the `--wait` ran out), it exits
-  1 and the error carries `done_ids` with the cluster id.
+  1 and the error carries `done_ids` with the ids that were changed or created.
 
 ## Errors And What To Do
 
@@ -319,8 +359,8 @@ from `get`. A `get` item:
 | `TIR_TRAINING_CLUSTER_COMMITTED`             | The cluster is on committed billing, so it cannot be scaled or converted.                                               |
 | `TIR_TRAINING_CLUSTER_NOT_CONVERTIBLE`       | A CPU or private cluster cannot move to committed billing.                                                              |
 | `TIR_TRAINING_CLUSTER_NO_WORKERS`            | The cluster has no workers to resize.                                                                                   |
-| `TIR_NOT_FOUND`                              | No such cluster, node, mount, partition, security group or reserved IP here. Run the matching `list`.                   |
-| `TIR_WAIT_TIMEOUT`                           | `--wait` ran out. The cluster still exists; check `get`, or delete it.                                                  |
+| `TIR_NOT_FOUND`                              | No such cluster, node, mount, partition, login user, group or reserved IP here. Run the matching `list`.                |
+| `TIR_WAIT_TIMEOUT`                           | `--wait` ran out. The cluster still exists; check `get` (or `login get` after `login enable`).                          |
 | `TIR_NO_CAPACITY`                            | Not enough free nodes. Ask for fewer, another plan, or try later.                                                       |
 | `TIR_INSUFFICIENT_CREDIT`                    | Add credits in the TIR console, then retry.                                                                             |
 | `TIR_PLAN_PRICE_UNAVAILABLE`                 | The committed plan has no price right now. Choose another plan or try later.                                            |
@@ -332,6 +372,12 @@ from `get`. A `get` item:
 | `TIR_TRAINING_CLUSTER_IMAGE_UNAVAILABLE`     | The image version is not offered. Run `image list`.                                                                     |
 | `TIR_TRAINING_CLUSTER_STORAGE_UNUSABLE`      | The storage must be ready and in this project and location.                                                             |
 | `TIR_TRAINING_CLUSTER_LOGIN_HOME_VOLUME`     | The volume holds login home directories. Turn off Login User Management first.                                          |
+| `TIR_TRAINING_CLUSTER_LOGIN_NOT_READY`       | Login users are off, or still being set up. Check `login get`.                                                          |
+| `TIR_TRAINING_CLUSTER_LOGIN_UNAVAILABLE`     | Login users could not be set up. Try again later or contact support.                                                    |
+| `TIR_TRAINING_CLUSTER_LOGIN_NAME_TAKEN`      | The login name was used before, or a group has that name. Choose another.                                               |
+| `TIR_TRAINING_CLUSTER_LOGIN_USER_LIMIT`      | The project has the most login users it can have. Delete one you do not need.                                           |
+| `TIR_TRAINING_CLUSTER_LOGIN_PARTIAL`         | Only part of the change was made. `done_ids` holds what was; check the list.                                            |
+| `TIR_TRAINING_CLUSTER_LOGIN_FAILED`          | E2E could not make the change. Check the lists, then try again.                                                         |
 | `TIR_TRAINING_CLUSTER_NODE_NOT_REBOOTABLE`   | The node has no GPU errors, or is already rebooting.                                                                    |
 | `TIR_TRAINING_CLUSTER_SCHEDULER_UNAVAILABLE` | Slurm did not answer. Check the cluster is Running, then retry.                                                         |
 | `TIR_TRAINING_CLUSTER_RETIRED_VERSION`       | The cluster's Slurm version no longer accepts changes. Terminate it and create anew.                                    |

@@ -220,11 +220,11 @@ const RULES: Rule[] = [
     pattern: /Storage is not currently mounted/i
   },
   {
-    build: (error) =>
+    build: (error, context) =>
       rebuildError(error, {
         code: 'TIR_TRAINING_CLUSTER_LOGIN_HOME_VOLUME',
         message: "This volume holds the login users' home directories.",
-        suggestion: 'Turn off Login User Management in the TIR console first.'
+        suggestion: `Turn off Login User Management first with ${tcCommand(`login disable ${context.id ?? '<id>'}`)}.`
       }),
     pattern: /used for persistent login/i
   },
@@ -294,7 +294,7 @@ export function rewriteTrainingError(
   return rule.internal === true ? withoutApiText(rewritten) : rewritten;
 }
 
-function withoutApiText(error: AppError): AppError {
+export function withoutApiText(error: AppError): AppError {
   return new AppError(error.message, {
     cause: error,
     code: error.code,

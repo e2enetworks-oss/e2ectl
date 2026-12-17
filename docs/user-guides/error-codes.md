@@ -437,7 +437,13 @@ This page lists every code.
 | `TIR_TRAINING_CLUSTER_FAILED`                | 1    | The cluster failed to start.                                   |
 | `TIR_TRAINING_CLUSTER_IMAGE_UNAVAILABLE`     | 1    | That image version is not available.                           |
 | `TIR_TRAINING_CLUSTER_LAST_IP`               | 1    | The cluster needs at least one public IP.                      |
+| `TIR_TRAINING_CLUSTER_LOGIN_FAILED`          | 1    | E2E could not change the login users or groups.                |
 | `TIR_TRAINING_CLUSTER_LOGIN_HOME_VOLUME`     | 1    | The volume holds the login users' home folders.                |
+| `TIR_TRAINING_CLUSTER_LOGIN_NAME_TAKEN`      | 1    | The login name was used before, or the group name is taken.    |
+| `TIR_TRAINING_CLUSTER_LOGIN_NOT_READY`       | 1    | Login User Management is off, or still being set up.           |
+| `TIR_TRAINING_CLUSTER_LOGIN_PARTIAL`         | 1    | Only part of a change to login users or groups was made.       |
+| `TIR_TRAINING_CLUSTER_LOGIN_UNAVAILABLE`     | 1    | Login User Management could not be set up.                     |
+| `TIR_TRAINING_CLUSTER_LOGIN_USER_LIMIT`      | 1    | The project has the most login users it can have.              |
 | `TIR_TRAINING_CLUSTER_LOGS_UNAVAILABLE`      | 1    | The logs could not be read.                                    |
 | `TIR_TRAINING_CLUSTER_NAME_TAKEN`            | 1    | A training cluster already has that name.                      |
 | `TIR_TRAINING_CLUSTER_NODE_NOT_REBOOTABLE`   | 1    | The node cannot be rebooted now.                               |
