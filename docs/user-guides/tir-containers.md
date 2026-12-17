@@ -244,7 +244,8 @@ e2ectl tir container delete 4821 --reserve-public-ip --force
 
 Delete is permanent and always asks first: type the container name, as the console does; any other
 answer cancels. The workspace cannot be recovered and committed time is not refunded. `--reserve-public-ip` keeps the public IP as a reserved IP (the container needs
-one, and it counts against your reserved-IP limit). Saved images, datasets and file systems are
+one, and it counts against your reserved-IP limit). That charges one month now and is billed monthly
+until you release it. Saved images, datasets and file systems are
 kept.
 
 ### Locked Or Blocked Containers
@@ -366,7 +367,7 @@ Under `--json`, a failure's `code` is part of the machine contract. The containe
 `TIR_NOT_FOUND`, `TIR_IS_VM`, `TIR_IS_CONTAINER`, `TIR_LOCKED`, `TIR_BLOCKED`, `TIR_FREE_LIMIT`,
 `TIR_FORBIDDEN`, `TIR_ACCOUNT_STATE`, `TIR_NOT_RUNNING`,
 `TIR_CONTAINER_COMMITTED`, `TIR_CONTAINER_SAVING_IMAGE`, `TIR_CONTAINER_STOPPING`,
-`TIR_CONTAINER_NAME_TAKEN`, `TIR_CONTAINER_SSH_IMAGE`, `TIR_SSH_KEY_DROPPED`,
+`TIR_CONTAINER_NAME_TAKEN`, `TIR_CONTAINER_SSH_IMAGE`, `TIR_DISK_RESIZE_FAILED`, `TIR_SSH_KEY_DROPPED`,
 `TIR_SSH_KEY_NOT_APPLIED`, `TIR_CONTAINER_NOT_STOPPED`,
 `TIR_CONTAINER_SPOT_PREEMPTED`, `TIR_CONTAINER_NOT_CONVERTIBLE`, `TIR_CONTAINER_PLAN_NOT_OFFERED`,
 `TIR_CONTAINER_FAILED`, `TIR_CONTAINER_SAVED_IMAGE_NOT_READY`, `TIR_CONTAINER_SAVED_IMAGE_FAILED`,

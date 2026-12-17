@@ -187,7 +187,8 @@ e2ectl tir vm delete <id> --reserve-public-ip --force --wait
   detached while a security group is attached; attach another IP or a VPC first.
 - To keep the address a VM already has, use `e2ectl tir reserved-ip reserve --vm-id <id>`.
   See [TIR access](./tir-access.md).
-- `delete --reserve-public-ip` keeps the VM's public IP as a reserved IP.
+- `delete --reserve-public-ip` keeps the VM's public IP as a reserved IP. That charges one month now
+  and is billed monthly until you release it.
 - `vm get` also shows the Egress IP: the address outbound traffic leaves from, which you can
   allow-list in another service.
 

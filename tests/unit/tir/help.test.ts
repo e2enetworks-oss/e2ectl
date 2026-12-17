@@ -179,7 +179,7 @@ describe('tir help', () => {
           );
     const page = [
       '# TIR Command Reference',
-      'Every `e2ectl tir` command. Add `--help` to a command for its flags and examples.',
+      'Every `e2ectl tir` command. Add `--help` to a command for its flags.',
       ...tir.commands.flatMap((product) => [
         `## tir ${product.name()}`,
         lines(product, `tir ${product.name()}`).join('\n')

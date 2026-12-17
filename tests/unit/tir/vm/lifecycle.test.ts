@@ -163,6 +163,22 @@ describe('tir vm lifecycle', () => {
     });
   });
 
+  it('names the charge of keeping the public IP', async () => {
+    const harness = await createHarness();
+
+    await expect(
+      harness.run(['delete', '4102', '--reserve-public-ip'])
+    ).rejects.toMatchObject({
+      code: 'CONFIRMATION_REQUIRED',
+      details: [
+        expect.stringContaining(
+          'Keeping its public IP 203.0.113.24 charges one month now and is billed monthly until you release it.'
+        )
+      ]
+    });
+    expect(harness.notebooks.deleteNotebook).not.toHaveBeenCalled();
+  });
+
   it('deletes with the public IP kept, waiting until the VM is gone', async () => {
     let reads = 0;
     const harness = await createHarness({

@@ -109,7 +109,7 @@ TIR guides:
 - [TIR Kubernetes](./docs/user-guides/tir-kubernetes.md)
 - [TIR storage](./docs/user-guides/tir-storage.md)
 - [TIR registry](./docs/user-guides/tir-registry.md)
-- [TIR access: SSH keys, security groups, reserved IPs, startup scripts](./docs/user-guides/tir-access.md)
+- [TIR access: SSH keys, security groups, reserved IPs, VPC IPs, startup scripts](./docs/user-guides/tir-access.md)
 - [TIR training clusters](./docs/user-guides/tir-training-cluster.md)
 - [TIR alerts](./docs/user-guides/tir-alerts.md)
 - [TIR API tokens](./docs/user-guides/tir-token.md)
@@ -122,6 +122,8 @@ TIR guides:
 - [TIR load balancers](./docs/user-guides/tir-load-balancer.md)
 - [TIR firewalls](./docs/user-guides/tir-firewall.md)
 - [TIR private clusters](./docs/user-guides/tir-private-cluster.md)
+- [TIR command reference](./docs/user-guides/tir-commands.md)
+- [Error codes](./docs/user-guides/error-codes.md)
 
 MyAccount and setup guides:
 

@@ -247,7 +247,9 @@ month now; add `--force` in scripts. In `--json`, a declined prompt returns `can
 ## JSON
 
 Every command takes `--json`. `get` returns `item`; `list`, `plan list`, `image list`,
-`node list`, `job list` and the storage lists return `items`. A `get` item:
+`node list`, `job list` and the storage lists return `items`. `list` cannot show the end of a
+committed term: `committed_until` and `post_commit_behavior` are always `null` there, so read them
+from `get`. A `get` item:
 
 ```json
 {

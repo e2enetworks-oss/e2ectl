@@ -459,12 +459,6 @@ function vpcIpNotFoundError(id: number, cause?: AppError): CliError {
 
 function vpcIpInUseError(ip: TirVpcIpItem, cause?: AppError): CliError {
   const holder = ip.attached_to;
-  const product =
-    holder?.type === 'compute'
-      ? 'container'
-      : holder?.type === 'endpoint'
-        ? 'endpoint'
-        : undefined;
   return new CliError(
     holder === null
       ? `VPC IP ${ip.id} (${ip.ip_address}) is attached to a resource.`
@@ -473,12 +467,23 @@ function vpcIpInUseError(ip: TirVpcIpItem, cause?: AppError): CliError {
       cause,
       code: 'TIR_VPC_IP_IN_USE',
       exitCode: EXIT_CODES.general,
-      suggestion:
-        holder === null || product === undefined
-          ? `Run \`${formatTirCommand('vpc-ip list')}\` to see what holds it, and detach it there first.`
-          : `Detach it first: \`${formatTirCommand(`${product} vpc-ip detach ${holder.id} --vpc-ip-id ${ip.id}`)}\`.`
+      suggestion: vpcIpDetachSuggestion(ip)
     }
   );
+}
+
+function vpcIpDetachSuggestion(ip: TirVpcIpItem): string {
+  const holder = ip.attached_to;
+  const detach = (product: string): string =>
+    `\`${formatTirCommand(`${product} vpc-ip detach ${holder?.id} --vpc-ip-id ${ip.id}`)}\``;
+  switch (holder?.type) {
+    case 'compute':
+      return `Detach it first: ${detach('container')}. If a VM holds it, detach it in the console.`;
+    case 'endpoint':
+      return `Detach it first: ${detach('endpoint')}.`;
+    default:
+      return `Run \`${formatTirCommand('vpc-ip list')}\` to see what holds it, and detach it there first.`;
+  }
 }
 
 function explainCreateRefusal(error: unknown, location: string): unknown {
@@ -495,8 +500,18 @@ function explainCreateRefusal(error: unknown, location: string): unknown {
     });
   }
   if (
+    error.httpStatus === 412 &&
+    /unable to fetch customer credit balance/i.test(apiText)
+  ) {
+    return rebuild(error, {
+      code: 'TIR_CREDIT_CHECK_FAILED',
+      message: 'Your credit could not be checked. Nothing was reserved.',
+      suggestion: 'Try again in a few minutes.'
+    });
+  }
+  if (
     (error.httpStatus === 400 || error.httpStatus === 412) &&
-    /insufficient credit|credit balance/i.test(apiText)
+    /insufficient credit/i.test(apiText)
   ) {
     return rebuild(error, {
       code: 'TIR_INSUFFICIENT_CREDIT',

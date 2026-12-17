@@ -696,7 +696,7 @@ export class TirContainerService {
     }
 
     const committed = raw.sku_details?.plan?.sku_type === 'committed';
-    const question = `Delete container ${ref.id} (${raw.name}) and its workspace? The workspace cannot be recovered${committed ? ', and committed time is not refunded' : ''}.`;
+    const question = `Delete container ${ref.id} (${raw.name}) and its workspace? The workspace cannot be recovered${committed ? ', and committed time is not refunded' : ''}.${reserve ? ` Keeping its public IP ${publicIp} charges one month now and is billed monthly until you release it.` : ''}`;
     const result = {
       action: 'delete' as const,
       container_id: ref.id,

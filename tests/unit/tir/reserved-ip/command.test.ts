@@ -235,6 +235,10 @@ describe('tir reserved-ip create', () => {
       'TIR_INSUFFICIENT_CREDIT'
     ],
     [
+      apiError(412, 'Unable to fetch Customer Credit Balance'),
+      'TIR_CREDIT_CHECK_FAILED'
+    ],
+    [
       apiError(412, 'Failed to allocate IP. IP not available.'),
       'TIR_NO_CAPACITY'
     ]
@@ -508,7 +512,10 @@ describe('tir vpc-ip delete', () => {
   });
 
   it.each([
-    ['notebook', 'container vpc-ip detach 5512 --vpc-ip-id 77'],
+    [
+      'notebook',
+      'container vpc-ip detach 5512 --vpc-ip-id 77`. If a VM holds it, detach it in the console.'
+    ],
     ['inferenceservice', 'endpoint vpc-ip detach 5512 --vpc-ip-id 77'],
     ['tenant_cluster', 'vpc-ip list']
   ])('refuses an IP a %s holds and says how to free it', async (type, hint) => {

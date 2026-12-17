@@ -1,6 +1,6 @@
 # TIR Command Reference
 
-Every `e2ectl tir` command. Add `--help` to a command for its flags and examples.
+Every `e2ectl tir` command. Add `--help` to a command for its flags.
 
 ## tir account
 

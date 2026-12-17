@@ -181,7 +181,7 @@ The item keys that matter to scripts are `id`, `name`, `status`, `engine`, `engi
 `vpc_id`. `status` is in lower case, such as `creating`, `running`, `degraded`, `stopped` or
 `failed`. `waited` is `true` only with `--wait`; without it, poll `get` until `status` settles.
 `cancelled` is `false` in JSON, because JSON never prompts; a command that needs confirmation exits
-2 and asks for `--force`. `changed` is `false` when the database was already in the asked state.
+2 and asks for `--force`. In `list`, `parameter_group_id` is always `null`; read it from `get`. `changed` is `false` when the database was already in the asked state.
 
 ## When something is wrong
 

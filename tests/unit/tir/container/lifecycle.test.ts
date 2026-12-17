@@ -353,6 +353,22 @@ describe('tir container delete', () => {
     });
   });
 
+  it('names the charge of keeping the public IP', async () => {
+    const harness = await createHarness();
+
+    await expect(
+      harness.run(['delete', '4821', '--reserve-public-ip'])
+    ).rejects.toMatchObject({
+      code: 'CONFIRMATION_REQUIRED',
+      details: [
+        expect.stringContaining(
+          'Keeping its public IP 203.0.113.10 charges one month now and is billed monthly until you release it.'
+        )
+      ]
+    });
+    expect(harness.notebooks.deleteNotebook).not.toHaveBeenCalled();
+  });
+
   it('keeps the public IP when asked', async () => {
     const harness = await createHarness();
 

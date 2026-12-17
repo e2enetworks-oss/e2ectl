@@ -95,6 +95,7 @@ This page lists every code.
 
 | Code                          | Exit   | Meaning                                                                                                   |
 | ----------------------------- | ------ | --------------------------------------------------------------------------------------------------------- |
+| `TIR_CREDIT_CHECK_FAILED`     | 1      | Your credit could not be checked. Try again in a few minutes.                                             |
 | `TIR_DISK_RESIZE_FAILED`      | 1      | E2E could not change the disk size. The size and price stay the same.                                     |
 | `TIR_NOT_FOUND`               | 1      | The id does not exist in this project and location.                                                       |
 | `TIR_WRITE_UNCERTAIN`         | 1      | The change may or may not have gone through. Check before running it again.                               |
