@@ -188,7 +188,8 @@ e2ectl tir vm delete <id> --reserve-public-ip --force --wait
 - To keep the address a VM already has, use `e2ectl tir reserved-ip reserve --vm-id <id>`.
   See [TIR access](./tir-access.md).
 - `delete --reserve-public-ip` keeps the VM's public IP as a reserved IP. That charges one month now
-  and is billed monthly until you release it.
+  and is billed monthly until you release it. If the delete fails, check `tir reserved-ip list`: the IP
+  can already be reserved.
 - `vm get` also shows the Egress IP: the address outbound traffic leaves from, which you can
   allow-list in another service.
 
@@ -304,7 +305,7 @@ command that needs confirmation exits 2 and asks for `--force`.
 
 - [TIR](./tir.md)
 - [TIR containers](./tir-containers.md)
-- [TIR access](./tir-access.md): SSH keys, security groups, reserved IPs, startup scripts
+- [TIR access](./tir-access.md): SSH keys, security groups, reserved IPs, VPC IPs, startup scripts
 - [TIR storage](./tir-storage.md): datasets, SFS and PFS
 - [TIR alerts](./tir-alerts.md)
 - [TIR VM snapshots](./tir-vm-snapshots.md)

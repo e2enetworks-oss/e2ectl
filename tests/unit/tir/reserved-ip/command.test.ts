@@ -250,6 +250,23 @@ describe('tir reserved-ip create', () => {
       )
     ).rejects.toMatchObject({ code, exitCode: 1 });
   });
+
+  it('says nothing was reserved when the credit could not be checked', async () => {
+    await expect(
+      run(
+        fakeClient({
+          createReservedIp: () =>
+            Promise.reject(
+              apiError(412, 'Unable to fetch Customer Credit Balance')
+            )
+        }),
+        ['tir', 'reserved-ip', 'create', '--force']
+      )
+    ).rejects.toMatchObject({
+      message: 'Your credit could not be checked. Nothing was reserved.',
+      suggestion: 'Try again in a few minutes.'
+    });
+  });
 });
 
 describe('tir reserved-ip delete', () => {
@@ -841,6 +858,28 @@ describe('tir reserved-ip reserve', () => {
       });
     }
   );
+
+  it('says the IP can be billed when attaching it fails', async () => {
+    const client = fakeClient({
+      reserveNotebookIp: () =>
+        Promise.reject(
+          apiError(412, 'An unexpected log error occured in attaching the IP.')
+        )
+    });
+
+    await expect(
+      run(
+        client,
+        ['tir', 'reserved-ip', 'reserve', '--container-id', '5513', '--force'],
+        { createTirNotebookClient: () => notebookClient() as never }
+      )
+    ).rejects.toMatchObject({
+      code: 'TIR_WRITE_UNCERTAIN',
+      message:
+        'The request for container 5513 failed, but its public IP may now be reserved and billed monthly.',
+      suggestion: expect.stringContaining('e2ectl tir reserved-ip list')
+    });
+  });
 
   it('capitalises the VM noun on a 404', async () => {
     const client = fakeClient({

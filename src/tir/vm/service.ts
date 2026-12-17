@@ -17,7 +17,6 @@ import {
   formatDeleteAtTermQuestion,
   formatHourlyRate,
   formatTirCommand,
-  rebuildError,
   tirApiText,
   tirWaitTimeoutError,
   toTirStatus,
@@ -37,6 +36,7 @@ import {
   type TirNotebookItem
 } from '../notebook/index.js';
 import type { TirPlanItem } from '../plan/index.js';
+import { explainKeptIpRefusal, keptIpCharge } from '../reserved-ip/index.js';
 import { getVpc } from '../vpc/index.js';
 import {
   alertAttach,
@@ -480,7 +480,7 @@ export class TirVmService {
     }
 
     const committed = raw.sku_details?.plan?.sku_type === 'committed';
-    const question = `Delete VM ${ref.id} (${raw.name}) and its disk? The disk cannot be recovered${committed ? ', and committed time is not refunded' : ''}. Its snapshots are kept and still billed; delete them with \`${formatTirCommand('vm snapshot delete')}\`.${reserve ? ` Keeping its public IP ${publicIp} charges one month now and is billed monthly until you release it.` : ''}`;
+    const question = `Delete VM ${ref.id} (${raw.name}) and its disk? The disk cannot be recovered${committed ? ', and committed time is not refunded' : ''}. Its snapshots are kept and still billed; delete them with \`${formatTirCommand('vm snapshot delete')}\`.${keptIpCharge(reserve, publicIp)}`;
     const result = {
       action: 'delete' as const,
       vm_id: ref.id,
@@ -524,7 +524,9 @@ export class TirVmService {
           reserved_public_ip: reserve ? publicIp : null
         };
       }
-      throw explainDeleteError(error, reserve);
+      throw reserve
+        ? explainKeptIpRefusal(error, `VM ${ref.id} was not deleted`)
+        : error;
     }
 
     if (timeoutMs !== undefined) {
@@ -1677,17 +1679,6 @@ function explainCreateError(error: unknown, name: string): unknown {
     }
   }
   return explainWriteError(error, undefined);
-}
-
-function explainDeleteError(error: unknown, reserve: boolean): unknown {
-  if (reserve && error instanceof AppError && error.httpStatus === 400) {
-    return rebuildError(error, {
-      code: error.code,
-      suggestion:
-        'The VM was not deleted. Run delete without --reserve-public-ip, or free a reserved IP first.'
-    });
-  }
-  return error;
 }
 
 function isAlreadyDeleting(error: unknown): boolean {

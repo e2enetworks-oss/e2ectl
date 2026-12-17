@@ -498,7 +498,7 @@ describe('tir vm lifecycle extras', () => {
     const reserving = await createHarness({
       notebooks: {
         deleteNotebook: vi.fn(() =>
-          Promise.reject(apiError('no capacity to keep it', 400))
+          Promise.reject(apiError('Failed to allocate IP.', 400))
         )
       }
     });

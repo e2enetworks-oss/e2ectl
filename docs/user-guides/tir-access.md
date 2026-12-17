@@ -1,4 +1,4 @@
-# TIR Access: SSH Keys, Security Groups, Reserved IPs, Startup Scripts
+# TIR Access: SSH Keys, Security Groups, Reserved IPs, VPC IPs, Startup Scripts
 
 ## What This Guide Covers
 
@@ -201,8 +201,9 @@ A security group's `attached` entries are `{"type","id","name"}`, where `type` i
 | `TIR_VPC_IP_VPC_UNSUPPORTED`     | Use a MyAccount VPC with an E2E address range.                                  |
 | `TIR_VPC_IP_VPC_NOT_ACTIVE`      | Wait until the MyAccount VPC is active.                                         |
 | `TIR_VPC_IP_CREATE_FAILED`       | Check the VPC id, its MyAccount project and its free addresses.                 |
-| `TIR_VPC_IP_IN_USE`              | Detach the IP with the command the message gives.                               |
+| `TIR_VPC_IP_IN_USE`              | Detach the IP as the message says.                                              |
 | `TIR_INSUFFICIENT_CREDIT`        | Add credits in the console.                                                     |
+| `TIR_CREDIT_CHECK_FAILED`        | Nothing was reserved; try again in a few minutes.                               |
 | `TIR_STARTUP_SCRIPT_NAME_TAKEN`  | Pick another `--name`.                                                          |
 | `TIR_WRITE_UNCERTAIN`            | Check with `list` before you run the command again.                             |
 | `USAGE` (exit 2)                 | Fix the flag or file the message names.                                         |

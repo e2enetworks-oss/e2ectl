@@ -243,10 +243,11 @@ e2ectl tir container delete 4821 --reserve-public-ip --force
 ```
 
 Delete is permanent and always asks first: type the container name, as the console does; any other
-answer cancels. The workspace cannot be recovered and committed time is not refunded. `--reserve-public-ip` keeps the public IP as a reserved IP (the container needs
-one, and it counts against your reserved-IP limit). That charges one month now and is billed monthly
-until you release it. Saved images, datasets and file systems are
-kept.
+answer cancels. The workspace cannot be recovered and committed time is not refunded.
+`--reserve-public-ip` keeps the public IP as a reserved IP (the container needs one, and it counts
+against your reserved-IP limit). That charges one month now and is billed monthly until you release
+it. If the delete fails, check `tir reserved-ip list`: the IP can already be reserved. Saved images,
+datasets and file systems are kept.
 
 ### Locked Or Blocked Containers
 
@@ -371,6 +372,7 @@ Under `--json`, a failure's `code` is part of the machine contract. The containe
 `TIR_SSH_KEY_NOT_APPLIED`, `TIR_CONTAINER_NOT_STOPPED`,
 `TIR_CONTAINER_SPOT_PREEMPTED`, `TIR_CONTAINER_NOT_CONVERTIBLE`, `TIR_CONTAINER_PLAN_NOT_OFFERED`,
 `TIR_CONTAINER_FAILED`, `TIR_CONTAINER_SAVED_IMAGE_NOT_READY`, `TIR_CONTAINER_SAVED_IMAGE_FAILED`,
+`TIR_CONTAINER_SAVED_IMAGE_IN_USE`, `TIR_CONTAINER_NO_PUBLIC_IP`, `TIR_CONTAINER_SSH_UPDATE_FAILED`,
 `TIR_IMAGE_VERSION_NOT_FOUND`, `TIR_NO_CAPACITY`, `TIR_INSUFFICIENT_CREDIT`, `TIR_WAIT_TIMEOUT`,
 `TIR_WRITE_UNCERTAIN`, `CONFIRMATION_REQUIRED`, `USAGE` and `UNKNOWN_COMMAND`.
 
@@ -391,6 +393,6 @@ The renamed values a 0.8.0 script may match on:
 ## Related Guides
 
 - [TIR](./tir.md)
-- [TIR access](./tir-access.md): SSH keys, security groups, reserved IPs, startup scripts
+- [TIR access](./tir-access.md): SSH keys, security groups, reserved IPs, VPC IPs, startup scripts
 - [TIR storage](./tir-storage.md): datasets, SFS and PFS
 - [TIR registry](./tir-registry.md): private images

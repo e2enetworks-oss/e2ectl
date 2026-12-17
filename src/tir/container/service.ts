@@ -15,7 +15,6 @@ import { parseWaitTimeout, sleep, waitForStatus } from '../../core/waiter.js';
 import {
   afterWrite,
   formatTirCommand,
-  rebuildError,
   tirApiText,
   tirWaitTimeoutError,
   toTirStatus
@@ -32,6 +31,7 @@ import {
   type TirNotebookItem,
   type TirSavedImageApiItem
 } from '../notebook/index.js';
+import { explainKeptIpRefusal, keptIpCharge } from '../reserved-ip/index.js';
 import {
   assertNotSavingImage,
   describeTirStatus,
@@ -696,7 +696,7 @@ export class TirContainerService {
     }
 
     const committed = raw.sku_details?.plan?.sku_type === 'committed';
-    const question = `Delete container ${ref.id} (${raw.name}) and its workspace? The workspace cannot be recovered${committed ? ', and committed time is not refunded' : ''}.${reserve ? ` Keeping its public IP ${publicIp} charges one month now and is billed monthly until you release it.` : ''}`;
+    const question = `Delete container ${ref.id} (${raw.name}) and its workspace? The workspace cannot be recovered${committed ? ', and committed time is not refunded' : ''}.${keptIpCharge(reserve, publicIp)}`;
     const result = {
       action: 'delete' as const,
       container_id: ref.id,
@@ -717,7 +717,9 @@ export class TirContainerService {
     try {
       await context.client.deleteNotebook(ref.id, reserve);
     } catch (error: unknown) {
-      throw explainDeleteError(error, reserve);
+      throw reserve
+        ? explainKeptIpRefusal(error, `Container ${ref.id} was not deleted`)
+        : error;
     }
     return {
       ...result,
@@ -1279,17 +1281,6 @@ function explainCreateError(error: unknown, name: string): unknown {
     return nameTakenError(name, error);
   }
   return explainWriteError(error, undefined);
-}
-
-function explainDeleteError(error: unknown, reserve: boolean): unknown {
-  if (reserve && error instanceof AppError && error.httpStatus === 400) {
-    return rebuildError(error, {
-      code: error.code,
-      suggestion:
-        'The container was not deleted. Run delete without --reserve-public-ip, or free a reserved IP first.'
-    });
-  }
-  return error;
 }
 
 function normalizeSavedImageId(value: string): number {

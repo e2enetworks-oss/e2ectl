@@ -478,7 +478,7 @@ function vpcIpDetachSuggestion(ip: TirVpcIpItem): string {
     `\`${formatTirCommand(`${product} vpc-ip detach ${holder?.id} --vpc-ip-id ${ip.id}`)}\``;
   switch (holder?.type) {
     case 'compute':
-      return `Detach it first: ${detach('container')}. If a VM holds it, detach it in the console.`;
+      return `If a container holds it, detach it first: ${detach('container')}. If a VM holds it, detach it in the console.`;
     case 'endpoint':
       return `Detach it first: ${detach('endpoint')}.`;
     default:
@@ -566,6 +566,38 @@ function explainReserveRefusal(
       });
 }
 
+export function keptIpCharge(keep: boolean, ip: string | null): string {
+  return keep
+    ? ` Keeping its public IP ${ip} charges one month now and is billed monthly until you release it.`
+    : '';
+}
+
+// Keeping a public IP reserves and bills it first. A step that fails after that
+// leaves it billed, so every refusal that could be one of those says so.
+export function explainKeptIpRefusal(error: unknown, outcome: string): unknown {
+  if (
+    !(error instanceof AppError) ||
+    (error.httpStatus !== 400 && error.httpStatus !== 412)
+  ) {
+    return error;
+  }
+  const apiText = typeof error.apiErrors === 'string' ? error.apiErrors : '';
+  if (/save image operation/i.test(apiText)) {
+    return error;
+  }
+  if (/maximum limit|failed to allocate ip/i.test(apiText)) {
+    return rebuild(error, {
+      code: error.code,
+      suggestion: `${outcome}, and no IP was reserved. Run the command again without --reserve-public-ip, or free a reserved IP first.`
+    });
+  }
+  return rebuild(error, {
+    code: 'TIR_WRITE_UNCERTAIN',
+    message: `${outcome}, but its public IP may now be reserved and billed monthly.`,
+    suggestion: `Check \`${formatTirCommand('reserved-ip list')}\` before you run the command again. Release an IP you do not need with \`${formatTirCommand('reserved-ip delete <id>')}\`.`
+  });
+}
+
 function explainNotebookReserveRefusal(
   error: unknown,
   id: number,
@@ -582,6 +614,9 @@ function explainNotebookReserveRefusal(
       message: `${label} ${id} has no public IP to keep.`,
       suggestion: `Check \`${formatTirCommand(`${noun === 'VM' ? 'vm' : 'container'} get ${id}`)}\`.`
     });
+  }
+  if (error.httpStatus === 412) {
+    return explainKeptIpRefusal(error, `The request for ${noun} ${id} failed`);
   }
   return explainCreateRefusal(error, location);
 }
