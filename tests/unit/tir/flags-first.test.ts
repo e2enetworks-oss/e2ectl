@@ -63,7 +63,8 @@ describe('commands check their flags before the credentials', () => {
         ).toMatchObject({ code: 'INVALID_WAIT_TIMEOUT', exitCode: 2 });
       }
     }
-  });
+    // Parses every command that waits, which is slow under coverage.
+  }, 30_000);
 
   it('asks for credentials once the flags are right', async () => {
     expect(
