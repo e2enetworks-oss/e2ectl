@@ -59,6 +59,10 @@ import { assertClusterId, assertOwnKeys } from './checks.js';
 import type { TirTrainingClusterClient } from './client.js';
 import * as observe from './observe.js';
 import {
+  addCreateChecks,
+  parseCreateChecks
+} from './health-check-selection.js';
+import {
   notRunningError,
   slurmWriteError,
   rewriteTrainingError,
@@ -371,6 +375,7 @@ export class TirTrainingClusterService {
     options: TirTrainingClusterCreateOptions
   ): Promise<TirTrainingClusterCreateResult> {
     const input = parseCreateInput(options);
+    const healthChecks = parseCreateChecks(options);
     const timeoutMs = readWaitTimeout(options);
     const credentials = await this.credentials(options);
     if (input.mounts.pfs.length > 0) {
@@ -396,6 +401,14 @@ export class TirTrainingClusterService {
     const prepared = await this.prepareCreate(context, input, lifecycleScript);
     if (slurmConfig !== undefined) {
       prepared.body.slurm_config = slurmConfig;
+    }
+    if (healthChecks !== undefined) {
+      await addCreateChecks(
+        prepared,
+        context.client.healthChecks,
+        healthChecks,
+        prepared.body.no_of_nodes
+      );
     }
     const billing = createBilling(input.billing);
     const base = {

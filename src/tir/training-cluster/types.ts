@@ -1,5 +1,6 @@
 import type { TirContextOptions } from '../../app/context-options.js';
 import type { TirPlanItem } from '../plan/index.js';
+import type { TirHealthChecksBody } from './health-check-types.js';
 
 // ---- API shapes (only the fields the CLI reads) ----
 
@@ -263,6 +264,8 @@ export type TirTrainingClusterPlacement =
 
 export type TirTrainingClusterCreateBody = TirTrainingClusterPlacement & {
   dataset_mount_list: TirTrainingClusterMountBody[];
+  // Only when checks are asked for.
+  health_checks?: TirHealthChecksBody;
   image_version_id: number;
   lifecycle_script: string;
   name: string;
@@ -411,6 +414,8 @@ export interface TirTrainingClusterBillingOptions {
 export interface TirTrainingClusterCreateOptions
   extends TirTrainingClusterWaitOptions, TirTrainingClusterBillingOptions {
   datasetId: string[];
+  healthCheck?: string[];
+  healthCheckPreset?: string;
   imageVersionId: string;
   lifecycleScriptFile?: string;
   localStorageId?: string[];

@@ -3,6 +3,8 @@ import { Command, Option } from 'commander';
 import { addTirContextOptions } from '../../app/context-options.js';
 import type { CliRuntime } from '../../app/runtime.js';
 import { formatTirCommand } from '../api.js';
+import { buildHealthCheckCommand } from './health-check-command.js';
+import { PRESET_NAMES } from './health-check-selection.js';
 import { buildLoginCommand } from './login-command.js';
 import { noChangeNote, renderTirTrainingClusterResult } from './formatter.js';
 import { METRIC_INTERVALS, METRIC_KEYS } from './observe.js';
@@ -142,6 +144,7 @@ export function buildTirTrainingClusterCommand(runtime: CliRuntime): Command {
   addVpcIpCommands(command, service, run);
   addAlertCommands(command, service, run);
   command.addCommand(buildLoginCommand(runtime, dependencies));
+  command.addCommand(buildHealthCheckCommand(runtime, dependencies));
 
   command.action(() => {
     command.outputHelp();
@@ -241,6 +244,17 @@ function addCreateCommand(
       .option(
         '--slurm-config-file <path>',
         'Slurm configuration as JSON (extra slurm.conf, prolog and epilog scripts), like the item of slurm-config get --json without partitions; - reads stdin.'
+      )
+      .addOption(
+        new Option(
+          '--health-check-preset <preset>',
+          'Check every node with this group of checks before the cluster is Running (training-cluster health-check list). Default: no checks.'
+        ).choices(PRESET_NAMES)
+      )
+      .option(
+        '--health-check <check>',
+        'Check every node with this check before the cluster is Running, as <check> or <check>:<duration>, with a name and duration from training-cluster health-check list. Repeat for more.',
+        collect
       )
       .option('--wait', 'Wait until every worker has joined (status running).')
       .option(

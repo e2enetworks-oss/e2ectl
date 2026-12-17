@@ -47,6 +47,8 @@ e2ectl tir training-cluster create --name llm-train-a --plan-id <plan-id> --node
 - `--lifecycle-script-file setup.sh` runs a script on the nodes as they start.
 - `--slurm-config-file slurm.json` sets extra `slurm.conf` lines and prolog and epilog scripts
   (see [Slurm Configuration](#slurm-configuration)). Partitions are added once the cluster runs.
+- `--health-check-preset standard` checks every node before the cluster is Running (see
+  [Health Checks](#health-checks)).
 
 Committed billing charges the full term up front and is not refunded, so `create` asks first
 (`--force` skips the question; scripts must pass it):
@@ -226,6 +228,59 @@ e2ectl tir training-cluster partition remove 501 --name debug --force
 - Every partition change rewrites `slurm.conf` like `slurm-config update`. On some clusters it also
   restarts the controller; `add` and `update` then print a warning, and `remove` says so when it
   asks.
+
+## Health Checks
+
+Health checks test the GPUs, the memory and the links of the nodes. They are for GPU clusters.
+
+```bash
+e2ectl tir training-cluster health-check list
+e2ectl tir training-cluster health-check run start 501 --node-name ALL --wait
+e2ectl tir training-cluster health-check node list 501
+e2ectl tir training-cluster health-check node get 501 --node-name slinky-0
+```
+
+- `health-check list` shows the checks, how many nodes each needs, the durations it takes and the
+  presets: `quick`, `standard` (the default) and `thorough`. To pick checks yourself, repeat
+  `--check`: `--check nvlink_p2p --check gpu_burn`. To choose one of the listed durations, add it
+  after a colon: `--check gpu_burn:<duration>`.
+- `run start` needs a Running cluster and asks first. The checks drive every GPU to its power limit
+  and run as low-priority jobs, so leave the nodes alone until the run finishes: a job you submit to
+  a node stops the checks on it. Only idle nodes can be checked.
+- `--node-name` takes the same names as a partition, such as `slinky-0` or `'slinky-[0-3]'`.
+  `ALL` is every node that is not being checked already.
+- `--wait` shows the results when the run ends. A failed check is a result, so the command still
+  exits 0: in a script, read `item.status`. The default wait is 2 hours.
+- `node list` and `node get` show each node's last result. "Couldn't test" and "No verdict" mean the
+  check gave no answer; they say nothing about the hardware.
+- `run list` shows the runs in progress, and `run stop 501 --run-id 7` cancels one. Results already
+  in are kept.
+
+To check the nodes of a new cluster, choose the checks in `create`. They run on every node before
+the cluster is Running, and a failed check does not stop the cluster from starting:
+
+```bash
+e2ectl tir training-cluster create --name llm-train-d --plan-id <plan-id> --nodes 2 \
+  --image-version-id <image-version-id> --ssh-key-id 301 --sfs-id 77:/shared \
+  --health-check-preset standard --wait --wait-timeout 1h30m
+```
+
+`--health-check <check>` picks them one by one. You can connect while they run. `run stop` ends them
+early and makes the cluster Running right away.
+
+A cluster can have one schedule:
+
+```bash
+e2ectl tir training-cluster health-check schedule create 501 --node-name ALL \
+  --frequency weekly --day-of-week sunday --hour 2
+e2ectl tir training-cluster health-check schedule update 501 --hour 4
+e2ectl tir training-cluster health-check schedule disable 501
+e2ectl tir training-cluster health-check schedule delete 501
+```
+
+- `--frequency` is `daily` (the default), `weekly` or `monthly` (`--day-of-month` 1 to 28). `--hour`
+  is a whole hour in IST. Nodes that are busy at that time are skipped.
+- `update` keeps what you leave out. `disable` pauses the schedule and `enable` turns it back on.
 
 ## Logs
 
@@ -424,7 +479,7 @@ from `get`. A `get` item:
 ```
 
 - `status` is lower-case with `_`: `creating`, `initializing_worker_nodes`, `running`, `failed`,
-  `terminating`, `terminated`.
+  `terminating`, `terminated`, and `health_check_running` while the checks chosen at create run.
 - `create` returns `items`, `waited`, `cancelled`, `billing` and the `security_group_id` it sent,
   with `warnings` when the group was the default or the cluster runs on a private cluster.
 - `terminate`, `scale`, `restart`, `reconfigure` and `update` return `changed`, `waited`,
@@ -437,6 +492,12 @@ from `get`. A `get` item:
   `partition add` and `update` return the partition as `item`, with `default`; `update` adds
   `changed`. Both carry `warnings` when the change restarts the controller. `partition remove`
   returns `name`, `cancelled` and `waited`.
+- `health-check list` returns `items` (the checks) and `presets`. `health-check node list` returns
+  `items` with each node's `status` and `last_run`, and `node get` adds the `results`.
+  `health-check run get`, `start` and `stop` return the run as `item`, with its `nodes`.
+  `health-check schedule get` returns `item` (`null` when there is none). A `status` is `passed`,
+  `failed`, `could_not_test`, `cancelled`, `running` or `pending`, and for one check also
+  `no_verdict`.
 - `log list` returns `replica` (the replica shown, `null` when there is none), `replicas` and `lines`.
 - `metric list` returns `interval` (always `5m`) and `items` with `metric`, `label`, `value`, `unit`, `node` and
   `gpu`. `node` is `null` for a figure of the whole cluster; `gpu` is set only on the rows
@@ -482,6 +543,9 @@ from `get`. A `get` item:
 | `TIR_TRAINING_CLUSTER_PLAN_UNAVAILABLE`      | The plan is not offered here. Run `plan list`.                                                                          |
 | `TIR_TRAINING_CLUSTER_IMAGE_UNAVAILABLE`     | The image version is not offered. Run `image list`.                                                                     |
 | `TIR_TRAINING_CLUSTER_STORAGE_UNUSABLE`      | The storage must be ready and in this project and location.                                                             |
+| `TIR_TRAINING_CLUSTER_HEALTH_NODE_BUSY`      | A node is in use or is being checked. Leave it out, or try again when it is idle.                                       |
+| `TIR_TRAINING_CLUSTER_HEALTH_SCHEDULED`      | A cluster can have one schedule. Change it with `health-check schedule update`.                                         |
+| `TIR_TRAINING_CLUSTER_HEALTH_UNAVAILABLE`    | The cluster has no GPUs, or a check cannot run on it. Run `health-check list`.                                          |
 | `TIR_TRAINING_CLUSTER_LOGIN_HOME_VOLUME`     | The volume holds login home directories. Turn off Login User Management first.                                          |
 | `TIR_TRAINING_CLUSTER_LOGIN_NOT_READY`       | Login users are off, or still being set up. Check `login get`.                                                          |
 | `TIR_TRAINING_CLUSTER_LOGIN_UNAVAILABLE`     | Login users could not be set up. Try again later or contact support.                                                    |

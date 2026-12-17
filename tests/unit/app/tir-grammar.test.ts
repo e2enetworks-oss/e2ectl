@@ -80,6 +80,7 @@ const REFERENCE_ID_FLAGS = new Set([
   '--registry-id',
   '--request-id',
   '--reserved-ip-id',
+  '--run-id',
   '--security-group-id',
   '--sfs-id',
   '--snapshot-id',

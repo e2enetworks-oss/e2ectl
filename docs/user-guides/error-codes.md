@@ -437,6 +437,9 @@ This page lists every code.
 | `TIR_TRAINING_CLUSTER_COMMITTED`             | 1    | The cluster is on committed billing.                           |
 | `TIR_TRAINING_CLUSTER_CREATE_FAILED`         | 1    | The nodes could not be reserved; nothing was created.          |
 | `TIR_TRAINING_CLUSTER_FAILED`                | 1    | The cluster failed to start.                                   |
+| `TIR_TRAINING_CLUSTER_HEALTH_NODE_BUSY`      | 1    | A node to check is in use, or is being checked.                |
+| `TIR_TRAINING_CLUSTER_HEALTH_SCHEDULED`      | 1    | The cluster already has a health check schedule.               |
+| `TIR_TRAINING_CLUSTER_HEALTH_UNAVAILABLE`    | 1    | The cluster, or a check, cannot run health checks.             |
 | `TIR_TRAINING_CLUSTER_IMAGE_UNAVAILABLE`     | 1    | That image version is not available.                           |
 | `TIR_TRAINING_CLUSTER_LAST_IP`               | 1    | It is the only way to reach the cluster's login node.          |
 | `TIR_TRAINING_CLUSTER_LOGIN_FAILED`          | 1    | E2E could not change the login users or groups.                |

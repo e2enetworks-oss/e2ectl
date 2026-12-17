@@ -12,6 +12,10 @@
 import type { ApiEnvelope, ApiTransport } from '../../http/index.js';
 import type { TirPlanApiItem } from '../plan/index.js';
 import type { TirVpcIpApiItem } from '../reserved-ip/index.js';
+import {
+  TirHealthCheckApiClient,
+  type TirHealthCheckClient
+} from './health-check-client.js';
 import { TirLoginApiClient, type TirLoginClient } from './login-client.js';
 import type {
   TirTrainingClusterApiAlert,
@@ -98,6 +102,7 @@ export interface TirTrainingClusterClient {
     mountedOnly: boolean
   ): Promise<TirTrainingClusterApiStorage[]>;
   listVpcIps(id: number): Promise<TirVpcIpApiItem[]>;
+  readonly healthChecks: TirHealthCheckClient;
   // Login users and groups.
   readonly login: TirLoginClient;
   rebootNode(id: number, nodeName: string): Promise<void>;
@@ -105,9 +110,11 @@ export interface TirTrainingClusterClient {
 }
 
 export class TirTrainingClusterApiClient implements TirTrainingClusterClient {
+  readonly healthChecks: TirHealthCheckClient;
   readonly login: TirLoginClient;
 
   constructor(private readonly transport: ApiTransport) {
+    this.healthChecks = new TirHealthCheckApiClient(transport);
     this.login = new TirLoginApiClient(transport);
   }
 

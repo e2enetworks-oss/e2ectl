@@ -2,6 +2,14 @@ import { createProgram } from '../../../../src/app/program.js';
 import type { CliRuntime } from '../../../../src/app/runtime.js';
 import { ConfigStore } from '../../../../src/config/store.js';
 import type { TirTrainingClusterClient } from '../../../../src/tir/training-cluster/index.js';
+import type { TirHealthCheckClient } from '../../../../src/tir/training-cluster/health-check-client.js';
+import type {
+  TirHealthCheckApiCheck,
+  TirHealthCheckApiNode,
+  TirHealthCheckApiNodes,
+  TirHealthCheckApiRun,
+  TirHealthCheckApiSchedule
+} from '../../../../src/tir/training-cluster/health-check-types.js';
 import type { TirLoginClient } from '../../../../src/tir/training-cluster/login-client.js';
 import type { TirTrainingClusterApiItem } from '../../../../src/tir/training-cluster/types.js';
 import {
@@ -325,11 +333,17 @@ export const SFS_ROWS = [
   }
 ];
 
-type CallMocks = Omit<TirTrainingClusterClient, 'login'>;
+type CallMocks = Omit<TirTrainingClusterClient, 'healthChecks' | 'login'>;
 
 export type ClientMocks = {
   [K in keyof CallMocks]: ReturnType<typeof vi.fn<CallMocks[K]>>;
-} & { login: LoginMocks };
+} & { healthChecks: HealthCheckMocks; login: LoginMocks };
+
+export type HealthCheckMocks = {
+  [K in keyof TirHealthCheckClient]: ReturnType<
+    typeof vi.fn<TirHealthCheckClient[K]>
+  >;
+};
 
 export type LoginMocks = {
   [K in keyof TirLoginClient]: ReturnType<typeof vi.fn<TirLoginClient[K]>>;
@@ -395,6 +409,148 @@ export function loginMocks(): LoginMocks {
   };
 }
 
+// The checks E2E offers, made up but shaped as it sends them; one is for
+// staff only. Slurm node slinky-0 (e2e_node_1001) passed its last checks and
+// slinky-1 (e2e_node_1002) was never checked. No run, no schedule.
+export const HEALTH_CHECKS: TirHealthCheckApiCheck[] = [
+  checkRow('dcgm_diag_r1', 'DCGM Diagnostics (quick)'),
+  checkRow('dcgm_diag_r3', 'DCGM Diagnostics (full)'),
+  checkRow('nvlink_p2p', 'NVLink peer-to-peer'),
+  checkRow('clock_stability', 'Clock stability'),
+  checkRow('gpu_burn', 'GPU burn', [60, 300, 900]),
+  checkRow('gpu_fryer', 'GPU fryer', [400, 500, 600]),
+  checkRow('nccl_allreduce_single', 'NCCL all-reduce (one node)'),
+  {
+    ...checkRow('nccl_allreduce_multi', 'NCCL all-reduce (all nodes)'),
+    scope: 'multi_node'
+  },
+  { ...checkRow('staff_probe', 'Staff probe'), is_internal: true }
+];
+
+function checkRow(
+  key: string,
+  name: string,
+  duration?: [number, number, number]
+): TirHealthCheckApiCheck {
+  return {
+    description: `What ${name} does.`,
+    display_name: name,
+    is_internal: false,
+    parameter_schema: {
+      properties:
+        duration === undefined
+          ? {}
+          : {
+              duration_seconds: {
+                default: duration[1],
+                maximum: duration[2],
+                minimum: duration[0],
+                type: 'integer'
+              }
+            }
+    },
+    scope: 'single_node',
+    test_key: key
+  };
+}
+
+export const HEALTH_NODES: TirHealthCheckApiNode[] = [
+  {
+    alias: 'e2e_node_1001',
+    job_id: 41,
+    last_run: {
+      created_at: '2026-12-10T02:00:00+05:30',
+      id: 6,
+      node_count: 1,
+      status: 'completed',
+      test_keys: ['nvlink_p2p', 'gpu_burn'],
+      trigger: 'scheduled'
+    },
+    slurm_node_name: 'slinky-0',
+    status: 'completed'
+  },
+  {
+    alias: 'e2e_node_1002',
+    job_id: null,
+    last_run: null,
+    slurm_node_name: 'slinky-1',
+    status: null
+  }
+];
+
+export const HEALTH_SCHEDULE: TirHealthCheckApiSchedule = {
+  all_nodes: true,
+  day_of_month: null,
+  day_of_week: 0,
+  frequency: 'weekly',
+  hour: 2,
+  id: 15,
+  is_enabled: true,
+  next_run_at: '2026-12-21T02:00:00+05:30',
+  node_names: [],
+  parameters: { gpu_burn: { duration_seconds: 900 } },
+  summary: 'Every Monday at 02:00 IST',
+  test_keys: ['nvlink_p2p', 'gpu_burn']
+};
+
+export const HEALTH_RUN: TirHealthCheckApiRun = {
+  created_at: '2026-12-11T10:00:00+05:30',
+  id: 7,
+  node_count: 1,
+  nodes: [
+    {
+      alias: 'e2e_node_1001',
+      job_id: 42,
+      results: [
+        {
+          display_name: 'NVLink peer-to-peer',
+          finished_at: '2026-12-11T10:00:20+05:30',
+          output: { error_code: null, message: 'All links at full speed' },
+          started_at: '2026-12-11T10:00:10+05:30',
+          status: 'completed',
+          test_key: 'nvlink_p2p'
+        }
+      ],
+      slurm_node_name: 'slinky-0',
+      status: 'completed'
+    }
+  ],
+  status: 'completed',
+  test_keys: ['nvlink_p2p'],
+  trigger: 'manual'
+};
+
+export function healthCheckMocks(): HealthCheckMocks {
+  return {
+    cancelRun: vi.fn(() => Promise.resolve()),
+    createRun: vi.fn(() => Promise.resolve(7)),
+    createSchedule: vi.fn((_id, body) =>
+      Promise.resolve({ ...HEALTH_SCHEDULE, ...body })
+    ),
+    deleteSchedule: vi.fn(() => Promise.resolve()),
+    getNode: vi.fn((_id, name) =>
+      Promise.resolve({
+        ...HEALTH_NODES.find((node) => node.alias === name)!,
+        results: HEALTH_RUN.nodes[0]!.results
+      })
+    ),
+    getRun: vi.fn(() => Promise.resolve(HEALTH_RUN)),
+    getSchedule: vi.fn(() =>
+      Promise.resolve<TirHealthCheckApiSchedule | null>(null)
+    ),
+    listChecks: vi.fn(() => Promise.resolve(HEALTH_CHECKS)),
+    listNodes: vi.fn(() =>
+      Promise.resolve<TirHealthCheckApiNodes>({
+        activeRuns: [],
+        nodes: HEALTH_NODES
+      })
+    ),
+    updateSchedule: vi.fn((_id, _scheduleId, body) =>
+      Promise.resolve({ ...HEALTH_SCHEDULE, ...body })
+    )
+  };
+}
+
 // VPC IP 812 is on cluster 501; 813 is free.
 export const VPC_IP = {
   connection_status: 'Connected',
@@ -455,6 +611,7 @@ export function clientMocks(): ClientMocks {
     ),
     deleteCluster: vi.fn(() => Promise.resolve('Cluster deleted successfully')),
     getCluster: vi.fn(() => Promise.resolve(CLUSTER)),
+    healthChecks: healthCheckMocks(),
     getIndiaAiCounterpart: vi.fn(() => Promise.resolve(null)),
     getGpuSeries: vi.fn(() => Promise.resolve(GPU_SERIES)),
     getJobSeries: vi.fn(() => Promise.resolve(OVERVIEW.slurm_jobs.job_graphs)),

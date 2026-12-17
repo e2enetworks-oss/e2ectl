@@ -1424,4 +1424,118 @@ describe('tir training-cluster against a fake TIR API', () => {
       }
     );
   }, 30_000);
+
+  it('starts health checks, shows the results and a schedule', async () => {
+    const checks = `${TC}501/health-checks/`;
+    const run = {
+      created_at: '2026-12-11T10:00:00+05:30',
+      id: 7,
+      node_count: 2,
+      nodes: ['e2e_node_1001', 'e2e_node_1002'].map((alias, index) => ({
+        alias,
+        job_id: 40 + index,
+        results: [
+          {
+            display_name: 'NVLink peer-to-peer',
+            finished_at: null,
+            output: { error_code: null, message: 'All links at full speed' },
+            started_at: null,
+            status: 'completed',
+            test_key: 'nvlink_p2p'
+          }
+        ],
+        slurm_node_name: `slinky-${index}`,
+        status: 'completed'
+      })),
+      status: 'completed',
+      test_keys: ['nvlink_p2p'],
+      trigger: 'manual'
+    };
+    const paged = (data: unknown, extra = {}) => ({
+      body: {
+        active_runs: [],
+        code: 200,
+        data,
+        errors: {},
+        message: 'Success',
+        total_count: 2,
+        total_page_number: 1,
+        ...extra
+      },
+      status: 200
+    });
+    await withFixture(
+      {
+        [`GET ${TC}501/`]: () => cluster('Running', 2),
+        [`GET ${checks}7/`]: () => paged(run),
+        [`GET ${checks}nodes/`]: () =>
+          paged(
+            run.nodes.map(({ alias, slurm_node_name: slurmName }) => ({
+              alias,
+              job_id: null,
+              last_run: null,
+              slurm_node_name: slurmName,
+              status: null
+            }))
+          ),
+        [`GET ${checks}schedule/`]: () =>
+          refused(404, 'This cluster has no health check schedule'),
+        'GET /gpu/node-history/checks/': () =>
+          ok([
+            {
+              description: 'Link speed between the GPUs of a node.',
+              display_name: 'NVLink peer-to-peer',
+              is_internal: false,
+              parameter_schema: {},
+              scope: 'single_node',
+              test_key: 'nvlink_p2p'
+            }
+          ]),
+        [`POST ${checks}`]: () => ok({ id: 7, status: 'pending' })
+      },
+      async (fixture) => {
+        const command = ['tir', 'training-cluster', 'health-check'];
+        const start = [
+          ...command,
+          'run',
+          'start',
+          '501',
+          '--node-name',
+          'slinky-[0-1]',
+          '--check',
+          'nvlink_p2p',
+          '--wait'
+        ];
+        const asked = await runBuiltCli(start, { env: fixture.env });
+        expect(asked.exitCode).toBe(2);
+        expect(asked.stderr).toContain('--force');
+
+        const result = await runBuiltCli(['--json', ...start, '--force'], {
+          env: fixture.env
+        });
+        expect(result.exitCode).toBe(0);
+        expect(JSON.parse(result.stdout)).toMatchObject({
+          action: 'health-check-run-start',
+          item: { checks_finished: 2, id: 7, status: 'passed' },
+          waited: true
+        });
+        const posts = fixture.server.requests.filter(
+          (request) => request.method === 'POST'
+        );
+        expect(posts.map((post) => JSON.parse(post.body) as unknown)).toEqual([
+          {
+            node_names: ['e2e_node_1001', 'e2e_node_1002'],
+            test_keys: ['nvlink_p2p']
+          }
+        ]);
+
+        const schedule = await runBuiltCli(
+          [...command, 'schedule', 'get', '501'],
+          { env: fixture.env }
+        );
+        expect(schedule.exitCode).toBe(0);
+        expect(schedule.stdout).toContain('Not scheduled');
+      }
+    );
+  }, 60_000);
 });
