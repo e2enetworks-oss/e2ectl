@@ -272,29 +272,28 @@ model endpoint, and `reserved-ip reserve` cannot take the address of a VM.
 
 ## Errors And What To Do
 
-| Message                                                          | What to do                                                                                                                                                      |
-| ---------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `There is no saved profile to keep this setting in.`             | Run `e2ectl configure --tir-account-id <account-id> --tir-project-id <project-id> --tir-location Chennai`.                                                      |
-| `No TIR account chosen.`                                         | Run `e2ectl tir account list`, then pass `--account-id` or run `tir configure`.                                                                                 |
-| `No TIR project and location chosen.`                            | Run `e2ectl tir project list`, then `e2ectl tir configure`.                                                                                                     |
-| `No TIR <values> given.`                                         | Add every flag the message names, or run the command in a terminal.                                                                                             |
-| `TIR account <id> is not one your key can use.`                  | Pick an id from `e2ectl tir account list`.                                                                                                                      |
-| `TIR is not turned on for account <id>.`                         | Pick another account, or ask its owner to turn TIR on.                                                                                                          |
-| `TIR project <id> was not found in account <id>.`                | Pick an id from `e2ectl tir project list --account-id <id>`.                                                                                                    |
-| `<Product> offered in Delhi and Chennai only. ...`               | Add `--location Delhi` or `--location Chennai`. Nothing was sent.                                                                                               |
-| `... or Chennai3 is not open to this account.`                   | Run the same command with `--location Delhi`. If that works, ask E2E support to open Chennai3 for the account; if not, ask a project Owner or Admin for access. |
-| `TIR could not set the project up in <location> ...`             | No project was created. Run `tir project create` again with another `--location`.                                                                               |
-| `Unsupported location`                                           | Use Delhi, Chennai or Chennai3 (any case).                                                                                                                      |
-| `TIR does not know image version <id>.`                          | Pick a version id from `e2ectl tir container image list`.                                                                                                       |
-| `Project with the same name already exists.`                     | Pick another `--name`; names are unique in an account.                                                                                                          |
-| `<email> is already a member of TIR project <id> ...`            | Change their access with `e2ectl tir project member update <member-id>`.                                                                                        |
-| `TIR project <id> has no policy named "<name>".`                 | Use a name from the list the error prints, or create the policy in the console.                                                                                 |
-| `A project member needs at least one policy.`                    | Add `--policy <name>`, or give a `project-lead` or `project-manager` role.                                                                                      |
-| `Member <id> is the account's <role> ...`                        | Change Owner, Admin and Team Lead access under Identity & Access Management (IAM) in the console.                                                               |
-| `Your TIR role or policy does not allow this ...`                | Ask a project Owner or Admin for access, or check the project and location.                                                                                     |
-| `Exceeded free resource limit of <n>`                            | Stop or delete a running resource, or add a payment method in the console.                                                                                      |
-| `Action not allowed due to incomplete KYC` (or unverified email) | Finish KYC or verify your email in the console, then retry.                                                                                                     |
-| Any other 403 (`TIR API request failed: ...`)                    | Follow the next step the error prints; suspended, locked or flagged accounts are told to contact E2E support.                                                   |
+| Message                                                          | What to do                                                                                                    |
+| ---------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| `There is no saved profile to keep this setting in.`             | Run `e2ectl configure --tir-account-id <account-id> --tir-project-id <project-id> --tir-location Chennai`.    |
+| `No TIR account chosen.`                                         | Run `e2ectl tir account list`, then pass `--account-id` or run `tir configure`.                               |
+| `No TIR project and location chosen.`                            | Run `e2ectl tir project list`, then `e2ectl tir configure`.                                                   |
+| `No TIR <values> given.`                                         | Add every flag the message names, or run the command in a terminal.                                           |
+| `TIR account <id> is not one your key can use.`                  | Pick an id from `e2ectl tir account list`.                                                                    |
+| `TIR is not turned on for account <id>.`                         | Pick another account, or ask its owner to turn TIR on.                                                        |
+| `TIR project <id> was not found in account <id>.`                | Pick an id from `e2ectl tir project list --account-id <id>`.                                                  |
+| `<Product> offered in Delhi and Chennai only. ...`               | Add `--location Delhi` or `--location Chennai`. Nothing was sent.                                             |
+| `TIR could not set the project up in <location> ...`             | No project was created. In Delhi, try again later; elsewhere, set `E2E_TIR_LOCATION=Delhi` and run it again.  |
+| `Unsupported location`                                           | Use Delhi, Chennai or Chennai3 (any case).                                                                    |
+| `TIR does not know image version <id>.`                          | Pick a version id from `e2ectl tir container image list`.                                                     |
+| `Project with the same name already exists.`                     | Pick another `--name`; names are unique in an account.                                                        |
+| `<email> is already a member of TIR project <id> ...`            | Change their access with `e2ectl tir project member update <member-id>`.                                      |
+| `TIR project <id> has no policy named "<name>".`                 | Use a name from the list the error prints, or create the policy in the console.                               |
+| `A project member needs at least one policy.`                    | Add `--policy <name>`, or give a `project-lead` or `project-manager` role.                                    |
+| `Member <id> is the account's <role> ...`                        | Change Owner, Admin and Team Lead access under Identity & Access Management (IAM) in the console.             |
+| `Your TIR role or policy does not allow this ...`                | Ask a project Owner or Admin for access, or check the project and location.                                   |
+| `Exceeded free resource limit of <n>`                            | Stop or delete a running resource, or add a payment method in the console.                                    |
+| `Action not allowed due to incomplete KYC` (or unverified email) | Finish KYC or verify your email in the console, then retry.                                                   |
+| Any other 403 (`TIR API request failed: ...`)                    | Follow the next step the error prints; suspended, locked or flagged accounts are told to contact E2E support. |
 
 ## Related Guides
 

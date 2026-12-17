@@ -375,8 +375,7 @@ export class TirPrivateClusterService {
 
 // The current project's slice of a private cluster, by the cluster id that
 // private-cluster list shows. It fails unless the project holds nodes of
-// that cluster, so a create never sends a slice of another account or
-// project: the API checks only that the slice exists.
+// that cluster.
 export async function resolveTirPrivateClusterReference(
   client: TirPrivateClusterClient,
   privateClusterId: number,

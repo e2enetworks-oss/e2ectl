@@ -66,7 +66,7 @@ export function assertOfferedIn(
   subject: string,
   locations: readonly string[],
   location: string | undefined,
-  nextStep = 'Add it to this command. The same project works there.'
+  nextStep = 'Add --location to this command. The same project works there.'
 ): void {
   const current = location?.trim().toLowerCase();
   if (locations.some((offered) => offered.toLowerCase() === current)) {
@@ -107,11 +107,15 @@ function limitedSubject(tir: Command, command: Command): string | undefined {
 }
 
 function describeLocations(tir: Command, command: Command): void {
-  if (limitedSubject(tir, command) !== undefined) {
-    const option = command.options.find(({ long }) => long === '--location');
-    if (option !== undefined) {
-      option.description = `TIR location for this command: ${joinWords(DELHI_AND_CHENNAI, 'or')}.`;
-    }
+  const offered =
+    command.parent?.name() === 'pfs'
+      ? ['Delhi']
+      : limitedSubject(tir, command) !== undefined
+        ? DELHI_AND_CHENNAI
+        : undefined;
+  const option = command.options.find(({ long }) => long === '--location');
+  if (offered !== undefined && option !== undefined) {
+    option.description = `TIR location for this command: ${joinWords(offered, 'or')}.`;
   }
   for (const child of command.commands) {
     describeLocations(tir, child);

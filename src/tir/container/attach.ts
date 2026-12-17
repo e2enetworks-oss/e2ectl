@@ -374,7 +374,7 @@ export async function vpcIpAttach(
   if (!already && other !== undefined) {
     throw containerError(
       'TIR_CONTAINER_VPC_ALREADY_ATTACHED',
-      `Container ${containerId} already has VPC IP ${other.id}; it can have one.`,
+      `Container ${containerId} already has VPC IP ${other.id}; it can have only one.`,
       `Detach it first with \`${formatTirCommand(`container vpc-ip detach ${containerId} --vpc-ip-id ${other.id}`)}\`.`
     );
   }

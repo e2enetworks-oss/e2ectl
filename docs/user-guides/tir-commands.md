@@ -269,7 +269,7 @@ Every `e2ectl tir` command. Add `--help` to a command for its flags.
 - `e2ectl tir training-cluster health-check run list <clusterId>`: List the runs in progress and how far each is.
 - `e2ectl tir training-cluster health-check run get <clusterId>`: Show a run and each node's results.
 - `e2ectl tir training-cluster health-check run start <clusterId>`: Run health checks on idle nodes of a running cluster. Asks first. The checks drive every GPU to its power limit and run as low-priority jobs: a job you submit to a node stops the checks on it.
-- `e2ectl tir training-cluster health-check run stop <clusterId>`: Cancel a run in progress. Results already in are kept. Cancelling the checks of a new cluster makes it Running right away.
+- `e2ectl tir training-cluster health-check run stop <clusterId>`: Cancel a run in progress. Asks first. Results already in are kept. Cancelling the checks of a new cluster makes it Running right away.
 - `e2ectl tir training-cluster health-check node list <clusterId>`: List the nodes with each one's last result.
 - `e2ectl tir training-cluster health-check node get <clusterId>`: Show every check of a node's last run.
 - `e2ectl tir training-cluster health-check schedule get <clusterId>`: Show the schedule and its next run.
@@ -277,7 +277,7 @@ Every `e2ectl tir` command. Add `--help` to a command for its flags.
 - `e2ectl tir training-cluster health-check schedule update <clusterId>`: Change the schedule. A flag left out keeps its current value. Asks first unless the schedule is paused.
 - `e2ectl tir training-cluster health-check schedule enable <clusterId>`: Turn a paused schedule back on. Asks first.
 - `e2ectl tir training-cluster health-check schedule disable <clusterId>`: Pause the schedule. A run already in progress carries on.
-- `e2ectl tir training-cluster health-check schedule delete <clusterId>`: Delete the schedule. A run already in progress carries on, and past results stay.
+- `e2ectl tir training-cluster health-check schedule delete <clusterId>`: Delete the schedule. Asks first. A run already in progress carries on, and past results stay.
 
 ## tir alert
 

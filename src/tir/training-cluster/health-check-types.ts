@@ -12,7 +12,7 @@ export type TirHealthCheckParameters = Record<string, Record<string, number>>;
 export interface TirHealthCheckApiCheck {
   description: string;
   display_name: string;
-  // Staff only; such a check is never shown or accepted.
+  // Checks with this set are left out.
   is_internal: boolean;
   parameter_schema?: {
     properties?: Record<

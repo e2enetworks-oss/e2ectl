@@ -20,6 +20,7 @@ import {
   HEALTH_NODES,
   HEALTH_RUN,
   HEALTH_SCHEDULE,
+  MONITORING,
   runCli,
   type ClientMocks
 } from './fixtures.js';
@@ -318,12 +319,15 @@ describe('training-cluster health-check run start', () => {
       nodes: [
         HEALTH_NODES[0]!,
         GOING,
-        { ...HEALTH_NODES[0]!, alias: 'e2e_node_1003', slurm_node_name: null }
+        { ...HEALTH_NODES[1]!, alias: 'e2e_node_1003' },
+        // Not in the node status: Slurm does not know it yet.
+        { ...HEALTH_NODES[1]!, alias: 'e2e_node_1009' }
       ]
     });
     await runCli([...START, 'ALL', '--force'], mocks);
     expect(mocks.healthChecks.createRun.mock.calls[0]![1].node_names).toEqual([
-      'e2e_node_1001'
+      'e2e_node_1001',
+      'e2e_node_1003'
     ]);
 
     await expect(
@@ -334,7 +338,7 @@ describe('training-cluster health-check run start', () => {
     });
     mocks.healthChecks.listNodes.mockResolvedValue({
       activeRuns: [],
-      nodes: [GOING, { ...GOING, slurm_node_name: 'slinky-2' }]
+      nodes: [GOING, { ...GOING, alias: 'e2e_node_1003' }]
     });
     await expect(
       runCli([...START, 'ALL', '--force'], mocks)
@@ -347,8 +351,36 @@ describe('training-cluster health-check run start', () => {
     });
     await expect(
       runCli([...START, 'ALL', '--force'], mocks)
-    ).rejects.toMatchObject({ code: 'USAGE', exitCode: 2 });
+    ).rejects.toMatchObject({
+      code: 'TIR_TRAINING_CLUSTER_SCHEDULER_UNAVAILABLE',
+      exitCode: 1
+    });
     expect(mocks.healthChecks.createRun).toHaveBeenCalledTimes(1);
+  });
+
+  it('uses the Slurm names the nodes have now, not those of their last run', async () => {
+    const mocks = clientMocks();
+    // Both nodes moved up one after a scale-down.
+    mocks.healthChecks.listNodes.mockResolvedValue({
+      activeRuns: [],
+      nodes: [
+        { ...HEALTH_NODES[0]!, slurm_node_name: 'slinky-1' },
+        {
+          ...HEALTH_NODES[0]!,
+          alias: 'e2e_node_1002',
+          slurm_node_name: 'slinky-2'
+        }
+      ]
+    });
+    await runCli([...START, 'slinky-1', '--force'], mocks);
+    expect(mocks.healthChecks.createRun.mock.calls[0]![1].node_names).toEqual([
+      'e2e_node_1002'
+    ]);
+    const { items } = await runJson([...HC, 'node', 'list', '501'], mocks);
+    expect(items).toMatchObject([
+      { node_name: 'e2e_node_1001', slurm_node_name: 'slinky-0' },
+      { node_name: 'e2e_node_1002', slurm_node_name: 'slinky-1' }
+    ]);
   });
 
   it.each([
@@ -876,6 +908,66 @@ describe('training-cluster health-check schedule', () => {
     expect(stdout).toContain('e2e_node_1001');
   });
 
+  it('says the saved nodes have left when a switch is refused for them', async () => {
+    const mocks = withSchedule({ is_enabled: true });
+    mocks.healthChecks.updateSchedule
+      .mockRejectedValueOnce(
+        apiError(400, 'These nodes are not part of this cluster: e2e_node_9')
+      )
+      .mockRejectedValueOnce(apiError(400, 'Something else'));
+    const disable = [...SCHEDULE, 'disable', '501'];
+    await expect(runCli(disable, mocks)).rejects.toMatchObject({
+      code: 'TIR_NOT_FOUND',
+      exitCode: 1,
+      message:
+        'The schedule names nodes that are no longer in training cluster 501.',
+      suggestion: matching('schedule update 501 --node-name')
+    });
+    await expect(runCli(disable, mocks)).rejects.toMatchObject({
+      code: 'API_REQUEST_FAILED'
+    });
+  });
+
+  it('checks a node of a cluster that has run no checks yet', async () => {
+    const mocks = clientMocks();
+    mocks.healthChecks.listNodes.mockResolvedValue({
+      activeRuns: [],
+      nodes: ['e2e_node_1001', 'e2e_node_1002'].map((alias) => ({
+        ...HEALTH_NODES[1]!,
+        alias
+      }))
+    });
+    for (const name of ['ALL', 'slinky-1', 'e2e_node_1002']) {
+      await runCli([...START, name, '--force'], mocks);
+    }
+    expect(
+      mocks.healthChecks.createRun.mock.calls.map(([, body]) => body.node_names)
+    ).toEqual([
+      ['e2e_node_1001', 'e2e_node_1002'],
+      ['e2e_node_1002'],
+      ['e2e_node_1002']
+    ]);
+  });
+
+  it('update keeps saved nodes that Slurm does not list right now', async () => {
+    const mocks = withSchedule({
+      all_nodes: false,
+      node_names: ['e2e_node_1001', 'e2e_node_1002']
+    });
+    mocks.getMonitoring.mockResolvedValue({
+      ...MONITORING,
+      node_status: { nodes: [] }
+    });
+    const { stderr } = await runCli(
+      [...UPDATE_SCHEDULE, '--hour', '3', '--force'],
+      mocks
+    );
+    expect(mocks.healthChecks.updateSchedule.mock.calls[0]![2]).toMatchObject({
+      node_names: ['e2e_node_1001', 'e2e_node_1002']
+    });
+    expect(stderr).not.toContain('left out');
+  });
+
   it('update leaves out nodes that are gone and checks that no longer fit', async () => {
     const mocks = withSchedule({
       all_nodes: false,
@@ -892,6 +984,9 @@ describe('training-cluster health-check schedule', () => {
       test_keys: ['nvlink_p2p']
     });
     expect(stderr).toContain('Check nccl_allreduce_multi is left out');
+    expect(stderr).toContain(
+      'No longer in the cluster, so left out of the schedule: e2e_node_9.'
+    );
 
     const gone = withSchedule({ all_nodes: false, node_names: ['e2e_node_9'] });
     await expect(

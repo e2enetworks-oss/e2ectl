@@ -138,6 +138,26 @@ export function unknownNodeError(id: number, names: string[]): CliError {
   );
 }
 
+// Turning a schedule on or off names no node, so a refused node is a saved one
+// that has left the cluster.
+export function savedNodesError(error: unknown, id: number): unknown {
+  if (
+    !(error instanceof AppError) ||
+    !/not part of this cluster/i.test(tirApiText(error))
+  ) {
+    return error;
+  }
+  return new CliError(
+    `The schedule names nodes that are no longer in training cluster ${id}.`,
+    {
+      cause: error,
+      code: 'TIR_NOT_FOUND',
+      exitCode: EXIT_CODES.general,
+      suggestion: `Choose its nodes again with ${tcCommand(`health-check schedule update ${id} --node-name <node>`)}, then retry.`
+    }
+  );
+}
+
 export function noScheduleError(id: number): CliError {
   return new CliError(`Training cluster ${id} has no health check schedule.`, {
     code: 'TIR_NOT_FOUND',
@@ -155,7 +175,7 @@ export function scheduleExistsError(id: number): CliError {
 }
 
 function scheduleExistsText(id: number): string {
-  return `Training cluster ${id} already has a health check schedule; it can have one.`;
+  return `Training cluster ${id} already has a health check schedule; it can have only one.`;
 }
 
 function scheduleExistsHint(id: number): string {

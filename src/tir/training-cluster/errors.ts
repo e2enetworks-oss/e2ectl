@@ -287,14 +287,6 @@ export function rewriteTrainingError(
     return error;
   }
 
-  if (error.code === 'TIR_FORBIDDEN') {
-    return rebuildError(error, {
-      code: error.code,
-      message: `TIR refused this request: your role in project ${context.projectId} cannot do this with training clusters, or ${context.location} is not enabled for this account.`,
-      suggestion: 'Ask a project admin.'
-    });
-  }
-
   if (error.code === 'TIR_FREE_LIMIT') {
     // Training clusters do not count toward the free-credit limit; say what
     // does, so the next step is the right resource.

@@ -225,7 +225,7 @@ describe('TirProjectService project create', () => {
   });
 });
 
-describe('TirProjectService project create in a closed location', () => {
+describe('TirProjectService project create that could not be set up', () => {
   const failure = (apiErrors: string, httpStatus = 400): AppError =>
     new AppError('TIR refused the request.', {
       apiErrors,
@@ -235,7 +235,7 @@ describe('TirProjectService project create in a closed location', () => {
     });
 
   it.each([
-    ['Chennai3', 'with --location Delhi'],
+    ['Chennai3', 'E2E_TIR_LOCATION=Delhi'],
     ['Delhi', 'Try again later']
   ])('says %s could not be set up', async (location, next) => {
     const { service } = createServiceFixture({

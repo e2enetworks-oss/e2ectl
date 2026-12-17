@@ -434,8 +434,8 @@ function normalizeMemberId(value: string): number {
   return normalizePositiveId(value, 'Member ID', '<member-id>');
 }
 
-// The project is first set up in one location. When that fails, also because
-// the location is not open to the account, TIR saves no project.
+// The project is first set up in one location. When that fails, TIR saves no
+// project.
 function explainCreateError(
   error: unknown,
   location: string | undefined
@@ -451,7 +451,10 @@ function explainCreateError(
   return rebuildError(error, {
     code: 'TIR_PROJECT_SETUP_FAILED',
     message: `TIR could not set the project up in ${where}, so it was not created.`,
-    suggestion: `${where} may not be open to this account. Try again${where === 'Delhi' ? ' later' : ' with --location Delhi; the project then works in every location open to the account'}.`
+    suggestion:
+      where === 'Delhi'
+        ? 'Try again later.'
+        : 'Set E2E_TIR_LOCATION=Delhi and run it again. A project works in every location.'
   });
 }
 

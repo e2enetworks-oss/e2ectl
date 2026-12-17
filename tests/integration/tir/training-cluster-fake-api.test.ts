@@ -1470,14 +1470,23 @@ describe('tir training-cluster against a fake TIR API', () => {
         [`GET ${checks}7/`]: () => paged(run),
         [`GET ${checks}nodes/`]: () =>
           paged(
-            run.nodes.map(({ alias, slurm_node_name: slurmName }) => ({
+            run.nodes.map(({ alias }) => ({
               alias,
               job_id: null,
               last_run: null,
-              slurm_node_name: slurmName,
+              slurm_node_name: null,
               status: null
             }))
           ),
+        [`GET ${TC}501/monitoring/`]: () =>
+          ok({
+            node_status: {
+              nodes: run.nodes.map(({ alias, slurm_node_name: slurmName }) => ({
+                node_name: alias,
+                slurm_node_name: slurmName
+              }))
+            }
+          }),
         [`GET ${checks}schedule/`]: () =>
           refused(404, 'This cluster has no health check schedule'),
         'GET /gpu/node-history/checks/': () =>

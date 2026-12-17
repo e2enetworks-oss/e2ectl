@@ -252,7 +252,7 @@ export const MONITORING = {
       available_gpu: 0,
       node_name: `e2e_node_${id}`,
       reboot_status: null,
-      slurm_node_name: `worker-${index}`,
+      slurm_node_name: `slinky-${index}`,
       state: 'MIXED',
       status: 'Ready',
       total_gpu: 8
@@ -409,9 +409,9 @@ export function loginMocks(): LoginMocks {
   };
 }
 
-// The checks E2E offers, made up but shaped as it sends them; one is for
-// staff only. Slurm node slinky-0 (e2e_node_1001) passed its last checks and
-// slinky-1 (e2e_node_1002) was never checked. No run, no schedule.
+// Made-up checks, shaped as the API sends them. Node e2e_node_1001 passed its
+// last checks and e2e_node_1002 was never checked, so it has no Slurm name
+// here; MONITORING has the current names. No run, no schedule.
 export const HEALTH_CHECKS: TirHealthCheckApiCheck[] = [
   checkRow('dcgm_diag_r1', 'DCGM Diagnostics (quick)'),
   checkRow('dcgm_diag_r3', 'DCGM Diagnostics (full)'),
@@ -473,7 +473,7 @@ export const HEALTH_NODES: TirHealthCheckApiNode[] = [
     alias: 'e2e_node_1002',
     job_id: null,
     last_run: null,
-    slurm_node_name: 'slinky-1',
+    slurm_node_name: null,
     status: null
   }
 ];

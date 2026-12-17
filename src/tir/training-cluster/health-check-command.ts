@@ -150,7 +150,7 @@ function buildRunCommand(service: Service, on: On): Command {
     run
       .command('stop <clusterId>')
       .description(
-        'Cancel a run in progress. Results already in are kept. Cancelling the checks of a new cluster makes it Running right away.'
+        'Cancel a run in progress. Asks first. Results already in are kept. Cancelling the checks of a new cluster makes it Running right away.'
       )
       .requiredOption('--run-id <id>', 'Run id (health-check run list).')
       .option('--force', FORCE_HELP),
@@ -249,7 +249,7 @@ function buildScheduleCommand(service: Service, on: On): Command {
     schedule
       .command('delete <clusterId>')
       .description(
-        'Delete the schedule. A run already in progress carries on, and past results stay.'
+        'Delete the schedule. Asks first. A run already in progress carries on, and past results stay.'
       )
       .option('--force', FORCE_HELP),
     (id, options: Parameters<Service['scheduleDelete']>[1]) =>

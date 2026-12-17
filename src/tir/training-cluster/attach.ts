@@ -132,7 +132,6 @@ export async function vpcDetach(
       suggestion: `Run ${tcCommand(`vpc get ${id}`)} to see its VPC.`
     });
   }
-  // The console blocks this; the API does not check it.
   assertOtherAddress(context, `VPC ${current.vpc_name} (${vpcId})`);
   const result = {
     action: 'vpc-detach' as const,
@@ -215,7 +214,7 @@ export async function vpcIpDetach(
       suggestion: `Retry in a minute; check it with ${tcCommand(`vpc-ip list ${id}`)}.`
     });
   }
-  // The console does not offer this either; the API does not check it.
+  // A VPC still reaches the login node.
   if (!cluster.tir_vpc_ip) {
     assertOtherAddress(context, `VPC IP ${ipId}`);
   }

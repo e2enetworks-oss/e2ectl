@@ -117,11 +117,6 @@ const TIR_FORBIDDEN_RULES: TirForbiddenRule[] = [
   }
 ];
 
-// TIR refuses a location that is not open to the account with the same text
-// as a missing role. Delhi and Chennai are open to every account.
-const LIMITED_LOCATION = 'Chennai3';
-const LIMITED_LOCATION_SUGGESTION = `Run \`${formatTirCommand('container list --location Delhi')}\`, then the same with --location ${LIMITED_LOCATION}. If only ${LIMITED_LOCATION} is refused, ask E2E support to open it for this account; otherwise ask a project Owner or Admin for access.`;
-
 const WRITE_UNCERTAIN_SUGGESTION =
   'The change may have gone through. Check with the matching get or list command before running it again.';
 
@@ -281,18 +276,6 @@ function mapTirForbidden(
     return rebuildError(error, {
       code: 'TIR_FORBIDDEN',
       suggestion: error.suggestion
-    });
-  }
-
-  if (
-    rule.code === 'TIR_FORBIDDEN' &&
-    sentProjectContext &&
-    credentials.location === LIMITED_LOCATION
-  ) {
-    return rebuildError(error, {
-      code: rule.code,
-      message: `Your TIR role or policy does not allow this in project ${String(credentials.project_id)}, or ${LIMITED_LOCATION} is not open to this account.`,
-      suggestion: LIMITED_LOCATION_SUGGESTION
     });
   }
 

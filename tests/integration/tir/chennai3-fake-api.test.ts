@@ -66,24 +66,6 @@ describe('Chennai3 against a fake TIR API', () => {
     expect(requests).toEqual([]);
   }, 30_000);
 
-  it('says the location may not be open when the API refuses it', async () => {
-    const text =
-      "You don't have permission to access this service. Please verify your policy or project.";
-    const { result } = await runInChennai3(
-      {
-        [SFS_LIST]: () => ({
-          body: { code: 403, data: {}, errors: text, message: text },
-          status: 403
-        })
-      },
-      ['tir', 'sfs', 'list']
-    );
-
-    expect(result.exitCode).toBe(1);
-    expect(result.stderr).toContain('TIR_FORBIDDEN');
-    expect(result.stderr).toContain('Chennai3 is not open to this account');
-  }, 30_000);
-
   it('is not a MyAccount location', async () => {
     const { result } = await runInChennai3({}, [
       'myaccount',

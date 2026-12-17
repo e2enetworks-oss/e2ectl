@@ -456,7 +456,7 @@ export function parseCreateChecks(options: {
   );
 }
 
-// Adds the checks a new cluster runs on every node before it is Running.
+// Adds the checks a new cluster runs on its nodes before it is Running.
 export async function addCreateChecks(
   prepared: {
     body: { health_checks?: TirHealthChecksBody };
@@ -470,6 +470,6 @@ export async function addCreateChecks(
   prepared.body.health_checks = plan.body;
   prepared.warnings.push(
     ...plan.warnings,
-    `Health checks run on every node before the cluster is Running, which adds ${plan.estimate}. With --wait, allow for it in --wait-timeout. A failed check does not stop the cluster from starting.`
+    `Health checks run on the nodes before the cluster is Running, which adds ${plan.estimate}. With --wait, allow for it in --wait-timeout. A failed check does not stop the cluster from starting.`
   );
 }

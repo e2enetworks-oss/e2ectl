@@ -486,6 +486,12 @@ describe('tir vpc-ip create', () => {
       "You don't have permission to access MyAccount VPCs.",
       'TIR_VPC_IP_CREATE_FAILED'
     ],
+    // A missing TIR role keeps its own explanation.
+    [
+      403,
+      "You don't have permission to access this service. Please verify your policy or project.",
+      'API_REQUEST_FAILED'
+    ],
     [412, 'Something else', 'API_REQUEST_FAILED']
   ])('explains a refusal: %i %s', async (status, text, code) => {
     const createVpcIp = () => Promise.reject(apiError(status, text));

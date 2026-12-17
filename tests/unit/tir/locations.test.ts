@@ -136,7 +136,7 @@ describe('products the console does not offer in Chennai3', () => {
       .map(({ path }) => path);
     const groups = new Set(
       limited.map((path) =>
-        /^(container|endpoint|training-cluster|vm (?=snapshot))/.test(path)
+        /^(container|endpoint|training-cluster|vm (?=snapshot|pfs))/.test(path)
           ? path.split(' ').slice(0, 2).join(' ')
           : path.split(' ')[0]
       )
@@ -144,6 +144,7 @@ describe('products the console does not offer in Chennai3', () => {
     // Every line of the rule reaches a real command, and nothing else is cut.
     expect([...groups].sort()).toEqual([
       'autoscale-group',
+      'container pfs',
       'container vpc-ip',
       'database',
       'endpoint vpc-ip',
@@ -151,13 +152,29 @@ describe('products the console does not offer in Chennai3', () => {
       'kubernetes',
       'load-balancer',
       'parameter-group',
+      'pfs',
+      'training-cluster pfs',
       'training-cluster vpc',
       'training-cluster vpc-ip',
       'vector-db',
       'vm',
+      'vm pfs',
       'vm snapshot',
       'vpc',
       'vpc-ip'
     ]);
+  });
+
+  it('names only Delhi in the --location help of PFS', () => {
+    const texts = tirLeaves()
+      .filter(({ path }) => path.split(' ').includes('pfs'))
+      .map(
+        ({ command }) =>
+          command.options.find(({ long }) => long === '--location')?.description
+      );
+    expect(texts.length).toBeGreaterThan(10);
+    expect(new Set(texts)).toEqual(
+      new Set(['TIR location for this command: Delhi.'])
+    );
   });
 });

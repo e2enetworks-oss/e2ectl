@@ -441,7 +441,7 @@ function explainVpcIpCreateRefusal(
   }
   // One text for a wrong VPC or project, a full VPC and a failed reserve. The
   // VPC is looked up in the account of the TIR project's owner.
-  if (/failed to allocate ip|permission to access/i.test(text)) {
+  if (/failed to allocate ip|permission to access myaccount/i.test(text)) {
     return rebuild(error, {
       code: 'TIR_VPC_IP_CREATE_FAILED',
       message: `No VPC IP could be reserved from MyAccount VPC ${vpcId}.`,

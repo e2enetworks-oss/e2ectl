@@ -47,7 +47,7 @@ e2ectl tir training-cluster create --name llm-train-a --plan-id <plan-id> --node
 - `--lifecycle-script-file setup.sh` runs a script on the nodes as they start.
 - `--slurm-config-file slurm.json` sets extra `slurm.conf` lines and prolog and epilog scripts
   (see [Slurm Configuration](#slurm-configuration)). Partitions are added once the cluster runs.
-- `--health-check-preset standard` checks every node before the cluster is Running (see
+- `--health-check-preset standard` checks the nodes before the cluster is Running (see
   [Health Checks](#health-checks)).
 
 Committed billing charges the full term up front and is not refunded, so `create` asks first
@@ -132,7 +132,7 @@ e2ectl --json tir training-cluster metric get 501 --metric running_jobs --interv
 - A dash means no value was reported. If Slurm does not answer, `metric list` still shows the GPU
   figures and warns that the job and node counts are missing.
 
-Monitoring is available once health checks run on the workers.
+Monitoring is available once the worker nodes are up.
 
 ## Change A Running Cluster
 
@@ -256,8 +256,9 @@ e2ectl tir training-cluster health-check node get 501 --node-name slinky-0
 - `run list` shows the runs in progress, and `run stop 501 --run-id 7` cancels one. Results already
   in are kept.
 
-To check the nodes of a new cluster, choose the checks in `create`. They run on every node before
-the cluster is Running, and a failed check does not stop the cluster from starting:
+To check the nodes of a new cluster, choose the checks in `create`. They run on the nodes before
+the cluster is Running, and a failed check does not stop the cluster from starting. If some workers
+are not ready within 15 minutes, checks start on the ready ones:
 
 ```bash
 e2ectl tir training-cluster create --name llm-train-d --plan-id <plan-id> --nodes 2 \
@@ -291,7 +292,7 @@ e2ectl tir training-cluster log list 501 --seconds 300
 ```
 
 `log list` prints the log of the login or a worker replica, the first one unless `--replica-name` names
-one, and lists the replicas to pick from. Logs are available once health checks run on the workers.
+one, and lists the replicas to pick from. Logs are available once the worker nodes are up.
 
 It shows the last 1000 lines. `--lines 200` shows the last 200, `--lines all` the whole log, and
 `--seconds 300` the lines from the last 300 seconds. Pass `--lines` or `--seconds`, not both.
@@ -498,6 +499,10 @@ from `get`. A `get` item:
   `health-check schedule get` returns `item` (`null` when there is none). A `status` is `passed`,
   `failed`, `could_not_test`, `cancelled`, `running` or `pending`, and for one check also
   `no_verdict`.
+- `health-check run list` returns `items` with `checks_finished` and `checks_total`, and `queued`.
+  `schedule create` returns `items` and `cancelled`; `update`, `enable` and `disable` return `item`,
+  `changed` and `cancelled`; `delete` returns `id` and `cancelled`. `warnings` is there when something
+  was left out.
 - `log list` returns `replica` (the replica shown, `null` when there is none), `replicas` and `lines`.
 - `metric list` returns `interval` (always `5m`) and `items` with `metric`, `label`, `value`, `unit`, `node` and
   `gpu`. `node` is `null` for a figure of the whole cluster; `gpu` is set only on the rows
@@ -567,7 +572,7 @@ from `get`. A `get` item:
 | `TIR_TRAINING_CLUSTER_BUSY`                  | Another network change is in progress. Retry in a minute.                                                               |
 | `TIR_TRAINING_CLUSTER_UNAVAILABLE`           | Training clusters cannot be created or changed here right now. Try later or contact support.                            |
 | `TIR_FREE_LIMIT`                             | Free-credit accounts have a limit of running containers and endpoints. Stop one, or verify a payment method.            |
-| `TIR_FORBIDDEN`                              | Your role cannot do this, or the location is not enabled. Ask a project admin.                                          |
+| `TIR_FORBIDDEN`                              | Your role or policy does not allow this in the project. Ask a project Owner or Admin.                                   |
 | `CONFIRMATION_REQUIRED`                      | The command asks first. Add `--force` in scripts and with `--json`.                                                     |
 | `USAGE`                                      | A flag is missing or wrong; the message names it. Nothing was sent.                                                     |
 | `MOUNT_PATH_REQUIRED`                        | A storage flag has no path. Pass `<id>:/path`.                                                                          |

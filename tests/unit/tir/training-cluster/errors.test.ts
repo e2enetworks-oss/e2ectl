@@ -30,14 +30,6 @@ describe('rewriteTrainingError', () => {
     expect(rewriteTrainingError(plain, CONTEXT)).toBe(plain);
   });
 
-  it('rewrites a forbidden reply with the role and location text', () => {
-    const error = new AppError('refused', { code: 'TIR_FORBIDDEN' });
-    expect(rewriteTrainingError(error, CONTEXT)).toMatchObject({
-      code: 'TIR_FORBIDDEN',
-      message: expect.stringContaining('project 4242')
-    });
-  });
-
   it('names the free limit when the reply gives a number and when it does not', () => {
     const withLimit = new AppError('refused', {
       apiErrors: 'exceeded free resource limit of 4 running nodes',

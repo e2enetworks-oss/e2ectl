@@ -1,12 +1,5 @@
 import { AppError } from '../../../../src/core/errors.js';
-import {
-  actionsSent,
-  CLUSTER,
-  clientMocks,
-  runCli,
-  SKU,
-  type ClientMocks
-} from './fixtures.js';
+import { actionsSent, CLUSTER, clientMocks, runCli, SKU } from './fixtures.js';
 
 const TC = ['tir', 'training-cluster'];
 const CREATE = [
@@ -1191,7 +1184,7 @@ describe('tir training-cluster nodes and jobs', () => {
     expect(items[1]).toEqual({
       gpu: { available: 0, total: 8 },
       name: 'e2e_node_1002',
-      slurm_name: 'worker-1',
+      slurm_name: 'slinky-1',
       state: 'MIXED',
       status: 'ready',
       xid_errors: [
@@ -1558,24 +1551,6 @@ const SFS_MOUNTED = [
   { id: 77, is_mounted: true, mount_path: '/shared', name: 'shared-a' },
   { id: 78, is_mounted: true, mount_path: '/shared-b', name: 'shared-b' }
 ];
-
-describe('tir training-cluster forbidden', () => {
-  it('rewords a role refusal for training clusters', async () => {
-    const mocks: ClientMocks = clientMocks();
-    mocks.listClusters.mockRejectedValueOnce(
-      new AppError('Your TIR role or policy does not allow this.', {
-        code: 'TIR_FORBIDDEN',
-        exitCode: 1,
-        httpStatus: 403
-      })
-    );
-    await expect(runCli([...TC, 'list'], mocks)).rejects.toMatchObject({
-      code: 'TIR_FORBIDDEN',
-      exitCode: 1,
-      message: expect.stringContaining('project 4242')
-    });
-  });
-});
 
 describe('tir training-cluster cancelled and validation paths', () => {
   const TWO_KEYS = {

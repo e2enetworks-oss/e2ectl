@@ -215,14 +215,10 @@ describe('TIR error mapping', () => {
         code: 'TIR_FORBIDDEN',
         exitCode: EXIT_CODES.general,
         message:
-          'Your TIR role or policy does not allow this in project 91011, or Chennai3 is not open to this account.',
-        suggestion: expect.stringContaining('ask E2E support to open it')
+          'Your TIR role or policy does not allow this in project 91011 (Chennai3).'
       }
     ],
-    [
-      'Exceeded free resource limit of 1',
-      { code: 'TIR_FREE_LIMIT', message: expect.not.stringContaining('open') }
-    ]
+    ['Exceeded free resource limit of 1', { code: 'TIR_FREE_LIMIT' }]
   ])('in Chennai3, reads the 403 "%s"', async (text, expected) => {
     const transport = createTirTransport(
       { ...credentials, location: 'Chennai3' },

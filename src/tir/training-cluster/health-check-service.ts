@@ -2,7 +2,7 @@
 // schedule, and see what each node's last checks found.
 import { resolveStoredTirCredentials } from '../../config/index.js';
 import { confirmUnlessForced } from '../../core/confirm.js';
-import { AppError } from '../../core/errors.js';
+import { AppError, CliError, EXIT_CODES } from '../../core/errors.js';
 import { normalizePositiveId } from '../../core/normalize.js';
 import { parseWaitTimeout, waitForStatus } from '../../core/waiter.js';
 import { afterWrite, toTirStatus } from '../api.js';
@@ -10,6 +10,7 @@ import { assertClusterId } from './checks.js';
 import type { TirTrainingClusterClient } from './client.js';
 import {
   notRunningError,
+  tcCommand,
   usageError,
   type TrainingErrorContext
 } from './errors.js';
@@ -18,6 +19,7 @@ import {
   noScheduleError,
   rewriteHealthCheckError,
   runWaitTimeoutError,
+  savedNodesError,
   scheduleExistsError,
   underCheckError,
   unknownNodeError,
@@ -73,6 +75,7 @@ import type {
   TirHealthCheckScheduleGetResult,
   TirHealthCheckScheduleOptions
 } from './health-check-types.js';
+import { toNodeItems } from './normalizers.js';
 import type { TirTrainingClusterServiceDependencies } from './service.js';
 import { ALL_NODES, parseNodeList } from './slurm.js';
 import type {
@@ -274,9 +277,7 @@ export class TirHealthCheckService {
   ): Promise<TirHealthCheckNodeListResult> {
     const context = await this.context(clusterId, options);
     await this.cluster(context, NODES_UP, 'Health checks');
-    const { nodes } = await this.call(context, (client) =>
-      client.listNodes(context.id)
-    );
+    const nodes = await this.nodes(context);
     return {
       action: 'health-check-node-list',
       items: nodes.map((node) => toNodeItem(node)),
@@ -304,7 +305,10 @@ export class TirHealthCheckService {
     );
     return {
       action: 'health-check-node-get',
-      item: toNodeDetailItem(node),
+      item: toNodeDetailItem({
+        ...node,
+        slurm_node_name: nodes[0]!.slurm_node_name
+      }),
       training_cluster_id: id
     };
   }
@@ -417,6 +421,17 @@ export class TirHealthCheckService {
       input === undefined
         ? planSavedChecks(schedule, checks, targets.nodes.length)
         : planChecks(input, checks, targets.nodes.length);
+    const gone =
+      names === undefined && !targets.all
+        ? schedule.node_names.filter(
+            (name) => !targets.nodes.some((node) => node.alias === name)
+          )
+        : [];
+    if (gone.length > 0) {
+      plan.warnings.push(
+        `No longer in the cluster, so left out of the schedule: ${gone.join(', ')}.`
+      );
+    }
     const body = scheduleBody(timing, targets, plan);
     const result: TirHealthCheckScheduleChangeResult = {
       action: 'health-check-schedule-update',
@@ -587,7 +602,7 @@ export class TirHealthCheckService {
 
   // The nodes named, by the name Slurm or node list gives them.
   private async targets(context: Context, names: string[]): Promise<Targets> {
-    const nodes = await this.slurmNodes(context);
+    const nodes = await this.nodes(context);
     if (names[0] === ALL_NODES) {
       return { all: true, nodes };
     }
@@ -609,7 +624,7 @@ export class TirHealthCheckService {
     context: Context,
     schedule: TirHealthCheckApiSchedule
   ): Promise<Targets> {
-    const nodes = await this.slurmNodes(context);
+    const nodes = await this.nodes(context);
     const { all_nodes: all, node_names: names } = schedule;
     return {
       all,
@@ -617,11 +632,22 @@ export class TirHealthCheckService {
     };
   }
 
-  private async slurmNodes(context: Context): Promise<TirHealthCheckApiNode[]> {
+  // Every worker with its latest run. That list keeps the Slurm name a node
+  // had in the run; the current one is in the node status, as in the console.
+  private async nodes(context: Context): Promise<TirHealthCheckApiNode[]> {
     const { nodes } = await this.call(context, (client) =>
       client.listNodes(context.id)
     );
-    return nodes.filter((node) => node.slurm_node_name !== null);
+    const monitoring = await this.call(context, () =>
+      context.client.getMonitoring(context.id)
+    );
+    const names = new Map(
+      toNodeItems(monitoring).map((node) => [node.name, node.slurm_name])
+    );
+    return nodes.map((node) => ({
+      ...node,
+      slurm_node_name: names.get(node.alias) ?? null
+    }));
   }
 
   // ALL is every node not already being checked; a named one that is, is
@@ -632,14 +658,20 @@ export class TirHealthCheckService {
   ): Promise<TirHealthCheckApiNode[]> {
     const { all, nodes } = await this.targets(context, names);
     const busy = nodes.filter(isUnderCheck);
-    const free = nodes.filter((node) => !isUnderCheck(node));
+    const free = nodes.filter(
+      (node) => !isUnderCheck(node) && !(all && node.slurm_node_name === null)
+    );
     if (busy.length > 0 && (!all || free.length === 0)) {
       throw underCheckError(context.id, busy.map(slurmName));
     }
     if (free.length === 0) {
-      throw usageError(
-        `Training cluster ${context.id} has no nodes to check yet.`,
-        'Try again once its worker nodes are up.'
+      throw new CliError(
+        `Slurm shows no nodes of training cluster ${context.id} right now.`,
+        {
+          code: 'TIR_TRAINING_CLUSTER_SCHEDULER_UNAVAILABLE',
+          exitCode: EXIT_CODES.general,
+          suggestion: `Check the node states with ${tcCommand(`node list ${context.id}`)}, then retry.`
+        }
       );
     }
     return free;
@@ -664,7 +696,11 @@ export class TirHealthCheckService {
     enabled: boolean
   ): Promise<TirHealthCheckScheduleChangeResult> {
     const schedule = await this.call(context, (client) =>
-      client.updateSchedule(context.id, result.item.id, { is_enabled: enabled })
+      client
+        .updateSchedule(context.id, result.item.id, { is_enabled: enabled })
+        .catch((error: unknown) => {
+          throw savedNodesError(error, context.id);
+        })
     );
     return { ...result, changed: true, item: toScheduleItem(schedule) };
   }
@@ -736,9 +772,8 @@ function isGoing(run: { status: string }): boolean {
   return run.status === 'pending' || run.status === 'running';
 }
 
-// Only nodes Slurm knows are ever chosen.
 function slurmName(node: TirHealthCheckApiNode): string {
-  return node.slurm_node_name!;
+  return node.slurm_node_name ?? node.alias;
 }
 
 function countNodes(count: number): string {

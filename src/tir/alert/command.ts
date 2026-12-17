@@ -100,7 +100,10 @@ export function buildTirAlertCommand(runtime: CliRuntime): Command {
       )
       .requiredOption('--name <name>', 'Rule name, unique in the project.')
       .addOption(
-        new Option('--resource-type <type>', 'Kind of resource it watches.')
+        new Option(
+          '--resource-type <type>',
+          'Kind of resource it watches. In Chennai3: container, training-cluster or endpoint.'
+        )
           .choices(TIR_ALERT_RESOURCE_TYPES)
           .makeOptionMandatory()
       )
