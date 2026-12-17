@@ -110,21 +110,14 @@ export interface TirTrainingClusterApiMonitoring {
     nodes?: Record<
       string,
       {
-        gpus?: Record<string, TirTrainingClusterApiGpu> | null;
-        // GB on each GPU; 0 when unknown.
-        per_gpu_memory?: number | null;
+        gpus?: Record<
+          string,
+          { DCGM_FI_DEV_XID_ERRORS?: TirTrainingClusterApiXid | null }
+        > | null;
       }
     > | null;
-    // Over every GPU of the cluster; {} when none reports.
-    avg_metrics?: TirTrainingClusterApiGpuValues | null;
   } | null;
-  node_status?: {
-    nodes?: TirTrainingClusterApiNode[] | null;
-    // Nodes per Slurm state; {} when Slurm did not answer.
-    nodes_status_count?: Record<string, number> | null;
-  } | null;
-  // Only when asked for; {} when Slurm did not answer.
-  slurm_jobs?: TirTrainingClusterApiJobs | null;
+  node_status?: { nodes?: TirTrainingClusterApiNode[] | null } | null;
 }
 
 // Values are text with two decimals, like "87.50".
@@ -138,21 +131,48 @@ export type TirTrainingClusterApiGpuValues = Partial<
   Record<TirTrainingClusterApiGpuMetric, string | null>
 >;
 
-export interface TirTrainingClusterApiGpu extends TirTrainingClusterApiGpuValues {
-  DCGM_FI_DEV_XID_ERRORS?: TirTrainingClusterApiXid | null;
-}
-
 // Times are clock times in India, without a date.
 export interface TirTrainingClusterApiSeries {
-  time_series?: string[] | null;
-  value_series?: (string | null)[] | null;
+  time_series: string[];
+  value_series: (string | null)[];
 }
 
 // One series per metric for each node, the average of its GPUs.
 export type TirTrainingClusterApiGpuSeries = Record<
   string,
-  Partial<Record<TirTrainingClusterApiGpuMetric, TirTrainingClusterApiSeries>>
+  Record<TirTrainingClusterApiGpuMetric, TirTrainingClusterApiSeries>
 >;
+
+export type TirTrainingClusterApiJobSeries = Record<
+  TirTrainingClusterApiJobMetric,
+  TirTrainingClusterApiSeries
+>;
+
+// The monitoring route with the jobs.
+export interface TirTrainingClusterApiOverview {
+  // {} when the cluster has no nodes.
+  gpu_current_metrics: {
+    // Over every GPU of the cluster; {} when none reports.
+    avg_metrics?: TirTrainingClusterApiGpuValues;
+    nodes?: Record<
+      string,
+      {
+        gpus: Record<string, TirTrainingClusterApiGpuValues>;
+        // GB on each GPU; 0 when unknown.
+        per_gpu_memory: number;
+      }
+    >;
+  };
+  node_status: {
+    // Nodes per Slurm state; {} when Slurm did not answer.
+    nodes_status_count: Partial<Record<string, number>>;
+  };
+  // {} when Slurm did not answer.
+  slurm_jobs: {
+    job_graphs?: TirTrainingClusterApiJobSeries;
+    job_status_count?: Partial<Record<string, number>>;
+  };
+}
 
 export interface TirTrainingClusterApiJob {
   gpus?: number | string | null;
@@ -171,9 +191,6 @@ export type TirTrainingClusterApiJobMetric =
   'slurm_jobs_cpus_alloc' | 'slurm_jobs_pending' | 'slurm_jobs_running';
 
 export interface TirTrainingClusterApiJobs {
-  job_graphs?: Partial<
-    Record<TirTrainingClusterApiJobMetric, TirTrainingClusterApiSeries>
-  > | null;
   job_status_count?: Record<string, number> | null;
   jobs?: TirTrainingClusterApiJob[] | null;
 }
@@ -461,11 +478,11 @@ export interface TirTrainingClusterLogOptions extends TirContextOptions {
 }
 
 export interface TirTrainingClusterMetricOptions extends TirContextOptions {
-  interval: string;
   nodeName?: string[];
 }
 
 export interface TirTrainingClusterMetricGetOptions extends TirTrainingClusterMetricOptions {
+  interval: string;
   metric: string;
 }
 

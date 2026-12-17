@@ -1237,6 +1237,13 @@ describe('tir training-cluster against a fake TIR API', () => {
         });
         expect(refused.exitCode).toBe(2);
         expect(refused.stderr).toContain('5m, 15m, 1h, 6h, 1d');
+
+        // The console has no range for these figures.
+        const ranged = await runBuiltCli(
+          [...metric, 'list', '501', '--interval', '1h'],
+          { env: fixture.env }
+        );
+        expect(ranged.exitCode).toBe(2);
       }
     );
   }, 30_000);

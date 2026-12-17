@@ -92,10 +92,9 @@ describe('tir training-cluster metric list', () => {
 
   it('shows only the named node, with each of its GPUs', async () => {
     const mocks = clientMocks();
-    const args = [...LIST, '--interval', '1h', '--node-name', 'e2e_node_1001'];
+    const args = [...LIST, '--node-name', 'e2e_node_1001'];
     const list = parse<MetricList>(await runCli(['--json', ...args], mocks));
 
-    expect(mocks.getOverview).toHaveBeenCalledWith(501, '1h');
     expect(values(list, 'e2e_node_1001', 'gpu-1')).toEqual({
       gpu_memory_used: 40,
       gpu_power: 401,
@@ -107,14 +106,16 @@ describe('tir training-cluster metric list', () => {
     const { stdout } = await runCli(args, mocks);
     expect(stdout).toMatch(/e2e_node_1001 gpu-0 +│ +90 +│ +60\.5 +│ +62/u);
     expect(stdout).toContain('GPU Temperature (°C)');
-    expect(stdout).toContain('averages over the last 1h; counts are current');
+    expect(stdout).toContain(
+      'averages over the last 5 minutes; counts are current'
+    );
   });
 
   it('warns when Slurm did not answer, and prints a dash for what is missing', async () => {
     const mocks = clientMocks();
     mocks.getOverview.mockResolvedValue({
       gpu_current_metrics: {},
-      node_status: { nodes: [], nodes_status_count: {} },
+      node_status: { nodes_status_count: {} },
       slurm_jobs: {}
     });
     const list = parse<MetricList>(await runCli(['--json', ...LIST], mocks));
@@ -136,25 +137,22 @@ describe('tir training-cluster metric list', () => {
       code: 'USAGE',
       suggestion: 'It reports no nodes; leave --node-name out.'
     });
-
-    // Sections missing altogether read the same.
-    mocks.getOverview.mockResolvedValue({});
-    expect(
-      values(parse<MetricList>(await runCli(['--json', ...LIST], mocks)))
-    ).toMatchObject({ allocated_cpus: null, total_gpus: null });
   });
 
   it('counts a partly used node as allocated', async () => {
     const mocks = clientMocks();
-    for (const counts of [{ MIXED: 2 }, { ALLOCATED: 2 }]) {
+    for (const counts of [
+      { ALLOCATED: 0, IDLE: 1, MIXED: 2 },
+      { ALLOCATED: 1, IDLE: 1, MIXED: 1 }
+    ]) {
       mocks.getOverview.mockResolvedValue({
         ...OVERVIEW,
-        node_status: { nodes: [], nodes_status_count: counts }
+        node_status: { nodes_status_count: counts }
       });
       const list = parse<MetricList>(await runCli(['--json', ...LIST], mocks));
       expect(values(list)).toMatchObject({
         allocated_nodes: 2,
-        idle_nodes: null
+        idle_nodes: 1
       });
     }
   });
@@ -209,7 +207,7 @@ describe('tir training-cluster metric get', () => {
     }>(await runCli(['--json', ...GET, metric, '--interval', '15m'], mocks));
 
     expect(mocks.getGpuSeries).toHaveBeenCalledWith(501, '15m');
-    expect(mocks.listJobs).not.toHaveBeenCalled();
+    expect(mocks.getJobSeries).not.toHaveBeenCalled();
     expect(output).toMatchObject({
       action: 'metric-get',
       interval: '15m',
@@ -258,9 +256,15 @@ describe('tir training-cluster metric get', () => {
     ['allocated_cpus', 'slurm_jobs_cpus_alloc', 'CPUs']
   ])('reads %s as one series of the cluster', async (metric, api, unit) => {
     const mocks = clientMocks();
-    const graph = { time_series: ['05:30:PM'], value_series: ['3.00'] };
-    mocks.listJobs.mockResolvedValue({
-      job_graphs: { [api]: graph }
+    const empty = { time_series: [], value_series: [] };
+    const none = {
+      slurm_jobs_cpus_alloc: empty,
+      slurm_jobs_pending: empty,
+      slurm_jobs_running: empty
+    };
+    mocks.getJobSeries.mockResolvedValue({
+      ...none,
+      [api]: { time_series: ['05:30:PM'], value_series: ['3.00'] }
     });
     const args = [...GET, metric, '--interval', '1d'];
     expect(parse(await runCli(['--json', ...args], mocks))).toMatchObject({
@@ -279,13 +283,13 @@ describe('tir training-cluster metric get', () => {
       metric,
       unit
     });
-    expect(mocks.listJobs).toHaveBeenCalledWith(501, '1d');
+    expect(mocks.getJobSeries).toHaveBeenCalledWith(501, '1d');
     expect(mocks.getGpuSeries).not.toHaveBeenCalled();
     expect((await runCli(args, mocks)).stdout).toBe(
       `${metric}: 3 ${unit} at 05:30:PM\nUse --json for the series.\n`
     );
 
-    mocks.listJobs.mockResolvedValue({});
+    mocks.getJobSeries.mockResolvedValue(none);
     expect((await runCli(args, mocks)).stdout).toBe(
       `${metric}: no data\nUse --json for the series.\n`
     );
@@ -320,7 +324,7 @@ describe('tir training-cluster metric get', () => {
 
   it('says when Slurm cannot list the jobs', async () => {
     const mocks = clientMocks();
-    mocks.listJobs.mockRejectedValue(
+    mocks.getJobSeries.mockRejectedValue(
       refusal(412, 'Failed to fetch jobs from Slurm')
     );
     await expect(runCli([...GET, 'running_jobs'], mocks)).rejects.toMatchObject(

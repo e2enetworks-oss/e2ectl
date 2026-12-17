@@ -14,8 +14,7 @@ import type {
   TirTrainingClusterApiGpuMetric,
   TirTrainingClusterApiGpuValues,
   TirTrainingClusterApiJobMetric,
-  TirTrainingClusterApiJobs,
-  TirTrainingClusterApiMonitoring,
+  TirTrainingClusterApiOverview,
   TirTrainingClusterLogOptions,
   TirTrainingClusterMetricGetOptions,
   TirTrainingClusterMetricGetResult,
@@ -27,6 +26,9 @@ import type {
 // The console's ranges. The API also takes 7d and a month; the console does
 // not offer them.
 export const METRIC_INTERVALS = ['5m', '15m', '1h', '6h', '1d'];
+
+// The console's card figures are averages over this window.
+const CARD_INTERVAL = '5m';
 
 // The console's default filter.
 const DEFAULT_LOG_LINES = 1000;
@@ -102,31 +104,31 @@ export async function metricList(
   const context = await load();
   const { id } = context;
   const overview = await context.call((client) =>
-    client.getOverview(id, options.interval)
+    client.getOverview(id, CARD_INTERVAL)
   );
   const nodes = pickNodes(
-    Object.entries(overview.gpu_current_metrics?.nodes ?? {}),
+    Object.entries(overview.gpu_current_metrics.nodes ?? {}),
     wanted,
     id
   );
   return {
     action: 'metric-list',
-    interval: options.interval,
+    interval: CARD_INTERVAL,
     items: [
       ...clusterItems(overview),
       ...nodes.flatMap(([node, { gpus }]) => [
-        ...gpuItems(average(Object.values(gpus ?? {})), node),
+        ...gpuItems(average(Object.values(gpus)), node),
         // Each GPU only for nodes asked for: a node has up to eight.
         ...(wanted.length === 0
           ? []
-          : Object.entries(gpus ?? {}).flatMap(([gpu, values]) =>
+          : Object.entries(gpus).flatMap(([gpu, values]) =>
               gpuItems(values, node, gpu)
             ))
       ])
     ],
     training_cluster_id: id,
     // The API leaves the jobs out, without an error, when Slurm is down.
-    ...(overview.slurm_jobs?.job_status_count
+    ...(overview.slurm_jobs.job_status_count
       ? {}
       : {
           warnings: [
@@ -168,7 +170,7 @@ export async function metricGet(
       items: pickNodes(Object.entries(series), wanted, id).map(
         ([node, metrics]) => ({
           node,
-          points: toSeriesPoints(metrics[gpuMetric.api] ?? {}, requestedAt)
+          points: toSeriesPoints(metrics[gpuMetric.api], requestedAt)
         })
       ),
       unit: gpuMetric.unit
@@ -177,16 +179,15 @@ export async function metricGet(
 
   // Commander takes only the metric keys.
   const jobMetric = JOB_METRICS[metric]!;
-  const jobs = await context.call((client) => client.listJobs(id, interval));
+  const series = await context.call((client) =>
+    client.getJobSeries(id, interval)
+  );
   return {
     ...result,
     items: [
       {
         node: null,
-        points: toSeriesPoints(
-          jobs.job_graphs?.[jobMetric.api] ?? {},
-          requestedAt
-        )
+        points: toSeriesPoints(series[jobMetric.api], requestedAt)
       }
     ],
     unit: jobMetric.unit
@@ -228,27 +229,25 @@ export function readLogFilter(
 
 // The cards of the Cluster Overview, Nodes and Monitoring tabs.
 function clusterItems(
-  overview: TirTrainingClusterApiMonitoring
+  overview: TirTrainingClusterApiOverview
 ): TirTrainingClusterMetricItem[] {
   return [
-    ...gpuCards(overview.gpu_current_metrics ?? {}),
-    ...nodeCards(overview.node_status?.nodes_status_count ?? {}),
-    ...jobCards(overview.slurm_jobs ?? {})
+    ...gpuCards(overview.gpu_current_metrics),
+    ...nodeCards(overview.node_status.nodes_status_count),
+    ...jobCards(overview.slurm_jobs)
   ];
 }
 
 function gpuCards({
-  avg_metrics: averages,
-  nodes
-}: NonNullable<
-  TirTrainingClusterApiMonitoring['gpu_current_metrics']
->): TirTrainingClusterMetricItem[] {
-  const rows = Object.values(nodes ?? {});
-  const gpus = rows.flatMap((node) => Object.keys(node.gpus ?? {})).length;
+  avg_metrics: averages = {},
+  nodes = {}
+}: TirTrainingClusterApiOverview['gpu_current_metrics']): TirTrainingClusterMetricItem[] {
+  const rows = Object.values(nodes);
+  const gpus = rows.flatMap((node) => Object.keys(node.gpus)).length;
   return [
     card('total_gpus', 'Total GPUs', 'GPUs', gpus || null),
     // The console averages only these two over the cluster.
-    ...gpuItems(averages ?? {}, null).filter((item) =>
+    ...gpuItems(averages, null).filter((item) =>
       ['gpu_utilization', 'gpu_memory_used'].includes(item.metric)
     ),
     card(
@@ -261,28 +260,26 @@ function gpuCards({
 }
 
 function nodeCards(
-  states: Record<string, number>
+  states: TirTrainingClusterApiOverview['node_status']['nodes_status_count']
 ): TirTrainingClusterMetricItem[] {
-  // A node running jobs is ALLOCATED when full and MIXED when not.
-  const busy = [states.ALLOCATED, states.MIXED].filter(
-    (count) => count !== undefined
-  );
+  const { ALLOCATED: full, IDLE: idle, MIXED: partly } = states;
   return [
     card(
       'allocated_nodes',
       'Allocated Nodes',
       'nodes',
-      busy.length === 0 ? null : busy.reduce((total, count) => total + count)
+      // A node running jobs is ALLOCATED when full and MIXED when not.
+      full === undefined || partly === undefined ? null : full + partly
     ),
-    card('idle_nodes', 'Idle Nodes', 'nodes', states.IDLE ?? null)
+    card('idle_nodes', 'Idle Nodes', 'nodes', idle ?? null)
   ];
 }
 
 function jobCards(
-  jobs: TirTrainingClusterApiJobs
+  jobs: TirTrainingClusterApiOverview['slurm_jobs']
 ): TirTrainingClusterMetricItem[] {
   const counts = jobs.job_status_count ?? {};
-  const cpus = jobs.job_graphs?.slurm_jobs_cpus_alloc?.value_series;
+  const cpus = jobs.job_graphs?.slurm_jobs_cpus_alloc.value_series;
   return [
     card('running_jobs', 'Running Jobs', 'jobs', counts.RUNNING ?? null),
     card('pending_jobs', 'Pending Jobs', 'jobs', counts.PENDING ?? null),

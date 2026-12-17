@@ -112,20 +112,20 @@ e2ectl tir training-cluster node list 501
 
 ```bash
 e2ectl tir training-cluster metric list 501
-e2ectl tir training-cluster metric list 501 --node-name e2e_node_1001 --interval 1h
+e2ectl tir training-cluster metric list 501 --node-name e2e_node_1001
 e2ectl tir training-cluster metric get 501 --metric gpu_utilization --interval 6h
 e2ectl --json tir training-cluster metric get 501 --metric running_jobs --interval 1d
 ```
 
 - `metric list` shows the cluster's figures (GPUs, allocated and idle nodes, jobs, CPUs given to
   jobs), then GPU use, memory, temperature and power for each node. GPU figures are averages over
-  `--interval`; job and node counts are current. `--node-name` shows only that node, and each of its
-  GPUs.
+  the last 5 minutes; job and node counts are current. `--node-name` shows only that node, and each
+  of its GPUs.
 - `metric get` prints the latest value of one metric; add `--json` for the values over time. GPU
   metrics have one series per node, the average of its GPUs. Job metrics have one for the cluster.
 - `--metric` is `gpu_utilization`, `gpu_memory_used` (GB), `gpu_temperature` (°C), `gpu_power` (W),
   `running_jobs`, `pending_jobs` or `allocated_cpus` (a number of CPUs).
-- `--interval` is `5m` (the default), `15m`, `1h`, `6h` or `1d`.
+- `--interval` of `metric get` is `5m` (the default), `15m`, `1h`, `6h` or `1d`.
 - Node names come from `node list`. Repeat `--node-name` for several.
 - A dash means no value was reported. If Slurm does not answer, `metric list` still shows the GPU
   figures and warns that the job and node counts are missing.
@@ -438,7 +438,7 @@ from `get`. A `get` item:
   `changed`. Both carry `warnings` when the change restarts the controller. `partition remove`
   returns `name`, `cancelled` and `waited`.
 - `log list` returns `replica` (the replica shown, `null` when there is none), `replicas` and `lines`.
-- `metric list` returns `interval` and `items` with `metric`, `label`, `value`, `unit`, `node` and
+- `metric list` returns `interval` (always `5m`) and `items` with `metric`, `label`, `value`, `unit`, `node` and
   `gpu`. `node` is `null` for a figure of the whole cluster; `gpu` is set only on the rows
   `--node-name` adds for each GPU. `warnings` says when Slurm did not answer.
 - `metric get` returns `metric`, `interval`, `unit` and `items`, one per node (`node` is `null` for a

@@ -22,7 +22,7 @@ export function renderMetricList(
   }
 
   const id = result.training_cluster_id;
-  const footer = `GPU figures are averages over the last ${result.interval}; counts are current. For a metric over time, run ${tcCommand(`metric get ${id} --metric <key>`)}.\n`;
+  const footer = `GPU figures are averages over the last 5 minutes; counts are current. For a metric over time, run ${tcCommand(`metric get ${id} --metric <key>`)}.\n`;
   const [first] = rows.values();
   if (first === undefined) {
     return `${cluster.toString()}\n${footer}`;

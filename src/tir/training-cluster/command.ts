@@ -708,17 +708,12 @@ function addMetricCommands(
   );
   const nodeHelp =
     'Only this node, from node list. Repeat for several (default: every node).';
-  const intervalOption = () =>
-    new Option('--interval <interval>', 'The window to read.')
-      .choices(METRIC_INTERVALS)
-      .default('5m');
   addTirContextOptions(
     metric
       .command('list <clusterId>')
       .description(
-        'Show every figure of a cluster and its nodes. GPU figures are averages over --interval; job and node counts are current.'
+        'Show every figure of a cluster and its nodes. GPU figures are averages over the last 5 minutes; job and node counts are current.'
       )
-      .addOption(intervalOption())
       .option(
         '--node-name <name>',
         `${nodeHelp} Also shows each of its GPUs.`,
@@ -743,7 +738,11 @@ function addMetricCommands(
           .choices(METRIC_KEYS)
           .makeOptionMandatory()
       )
-      .addOption(intervalOption())
+      .addOption(
+        new Option('--interval <interval>', 'The window to read.')
+          .choices(METRIC_INTERVALS)
+          .default('5m')
+      )
       .option('--node-name <name>', `${nodeHelp} GPU metrics only.`, collect)
   ).action(
     run(

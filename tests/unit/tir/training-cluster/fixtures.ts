@@ -167,6 +167,11 @@ const gpu = (util: string, memory: string, temp: string, power: string) => ({
   DCGM_FI_DEV_XID_ERRORS: { error_code: 0, error_msg: '' }
 });
 
+const series = (...values: string[]) => ({
+  time_series: ['05:29:45PM', '05:30:00PM'].slice(0, values.length),
+  value_series: values
+});
+
 // Node 1001 has two GPUs; node 1002 reports none.
 export const OVERVIEW = {
   gpu_current_metrics: {
@@ -194,20 +199,14 @@ export const OVERVIEW = {
   },
   slurm_jobs: {
     job_graphs: {
-      slurm_jobs_cpus_alloc: {
-        time_series: ['05:29:45PM', '05:30:00PM'],
-        value_series: ['0.00', '104.00']
-      }
+      slurm_jobs_cpus_alloc: series('0.00', '104.00'),
+      slurm_jobs_pending: series('1.00', '2.00'),
+      slurm_jobs_running: series('0.00', '1.00')
     },
     job_status_count: { COMPLETED: 5, FAILED: 1, PENDING: 2, RUNNING: 1 },
     jobs: []
   }
 };
-
-const series = (...values: string[]) => ({
-  time_series: ['05:29:45PM', '05:30:00PM'].slice(0, values.length),
-  value_series: values
-});
 
 export const GPU_SERIES = {
   e2e_node_1001: {
@@ -216,7 +215,12 @@ export const GPU_SERIES = {
     DCGM_FI_DEV_GPU_UTIL: series('70.00', '85.00'),
     DCGM_FI_DEV_POWER_USAGE: series('400.00', '410.50')
   },
-  e2e_node_1002: { DCGM_FI_DEV_GPU_UTIL: series() }
+  e2e_node_1002: {
+    DCGM_FI_DEV_FB_USED: series(),
+    DCGM_FI_DEV_GPU_TEMP: series(),
+    DCGM_FI_DEV_GPU_UTIL: series(),
+    DCGM_FI_DEV_POWER_USAGE: series()
+  }
 };
 
 export const MONITORING = {
@@ -453,6 +457,7 @@ export function clientMocks(): ClientMocks {
     getCluster: vi.fn(() => Promise.resolve(CLUSTER)),
     getIndiaAiCounterpart: vi.fn(() => Promise.resolve(null)),
     getGpuSeries: vi.fn(() => Promise.resolve(GPU_SERIES)),
+    getJobSeries: vi.fn(() => Promise.resolve(OVERVIEW.slurm_jobs.job_graphs)),
     getMonitoring: vi.fn(() => Promise.resolve(MONITORING)),
     getOverview: vi.fn(() => Promise.resolve(OVERVIEW)),
     getPodLogs: vi.fn(() =>

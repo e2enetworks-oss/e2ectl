@@ -207,19 +207,19 @@ describe('TirTrainingClusterApiClient Slurm, logs and security groups', () => {
   });
 
   it('reads the figures and series of one interval', async () => {
-    const { calls, transport } = createStubTransport({});
+    const { calls, transport } = createStubTransport({ job_graphs: 'series' });
     const client = new TirTrainingClusterApiClient(transport);
 
-    await client.getOverview(501, '1h');
+    await client.getOverview(501, '5m');
     await client.getGpuSeries(501, '6h');
-    await client.listJobs(501, '1d');
+    expect(await client.getJobSeries(501, '1d')).toBe('series');
 
     expect(calls).toEqual([
       {
         method: 'GET',
         options: {
           query: {
-            interval: '1h',
+            interval: '5m',
             sections: 'gpu_current_metrics,node_status,slurm_jobs'
           }
         },
