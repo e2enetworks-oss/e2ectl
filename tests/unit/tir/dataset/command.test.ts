@@ -403,7 +403,8 @@ describe('tir dataset create', () => {
       ])
     ).rejects.toMatchObject({
       exitCode: 2,
-      message: 'Object storage encryption is offered in Delhi only.'
+      message:
+        'Object storage encryption is offered in Delhi only. Use --location Delhi.'
     });
     expect(mocks.createDataset).not.toHaveBeenCalled();
   });

@@ -225,6 +225,47 @@ describe('TirProjectService project create', () => {
   });
 });
 
+describe('TirProjectService project create in a closed location', () => {
+  const failure = (apiErrors: string, httpStatus = 400): AppError =>
+    new AppError('TIR refused the request.', {
+      apiErrors,
+      code: httpStatus < 500 ? 'TIR_REQUEST_FAILED' : 'TIR_WRITE_UNCERTAIN',
+      exitCode: EXIT_CODES.general,
+      httpStatus
+    });
+
+  it.each([
+    ['Chennai3', 'with --location Delhi'],
+    ['Delhi', 'Try again later']
+  ])('says %s could not be set up', async (location, next) => {
+    const { service } = createServiceFixture({
+      createProject: () => Promise.reject(failure('Namespace creation failed'))
+    });
+
+    const error = await service
+      .create({ location, name: 'ok' })
+      .catch((caught: unknown) => caught);
+
+    expect(error).toMatchObject({
+      code: 'TIR_PROJECT_SETUP_FAILED',
+      message: `TIR could not set the project up in ${location}, so it was not created.`
+    });
+    expect((error as AppError).suggestion).toContain(next);
+  });
+
+  it.each([
+    ['another refusal', failure('Name already exists')],
+    ['a server error', failure('Namespace creation failed', 500)],
+    ['a fault in the CLI', new Error('fetch is not defined')]
+  ])('leaves %s as it is', async (_label, refused) => {
+    const { service } = createServiceFixture({
+      createProject: () => Promise.reject(refused)
+    });
+
+    await expect(service.create({ name: 'ok' })).rejects.toBe(refused);
+  });
+});
+
 describe('TirProjectService project update', () => {
   it('resends the name when only the description changes', async () => {
     const getProject = vi.fn(() => Promise.resolve(PROJECT));

@@ -24,6 +24,7 @@ export const ENDPOINT_NAME_MAX_LENGTH = 50;
 
 const INFERENCE_BASE_BY_LOCATION: Record<string, string> = {
   chennai: 'https://in-south1-infer.e2enetworks.net',
+  chennai3: 'https://in-chn3-infer.e2enetworks.net',
   delhi: 'https://infer.e2enetworks.net'
 };
 

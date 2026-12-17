@@ -23,6 +23,7 @@ import {
   tirWaitTimeoutError,
   toTirStatus
 } from '../api.js';
+import { assertOfferedIn } from '../locations.js';
 import {
   downloadFromUrl,
   expectObjectGone,
@@ -721,9 +722,11 @@ function assertEncryptionLocation(
   encryption: string,
   location: string | undefined
 ): void {
-  if (encryption !== 'none' && location?.trim().toLowerCase() !== 'delhi') {
-    throw usage(
-      'Object storage encryption is offered in Delhi only.',
+  if (encryption !== 'none') {
+    assertOfferedIn(
+      'Object storage encryption is',
+      ['Delhi'],
+      location,
       'Drop --encryption, or pass --location Delhi.'
     );
   }

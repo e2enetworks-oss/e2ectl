@@ -208,6 +208,33 @@ describe('TIR error mapping', () => {
     });
   });
 
+  it.each([
+    [
+      "You don't have permission to access this service. Please verify your policy or project.",
+      {
+        code: 'TIR_FORBIDDEN',
+        exitCode: EXIT_CODES.general,
+        message:
+          'Your TIR role or policy does not allow this in project 91011, or Chennai3 is not open to this account.',
+        suggestion: expect.stringContaining('ask E2E support to open it')
+      }
+    ],
+    [
+      'Exceeded free resource limit of 1',
+      { code: 'TIR_FREE_LIMIT', message: expect.not.stringContaining('open') }
+    ]
+  ])('in Chennai3, reads the 403 "%s"', async (text, expected) => {
+    const transport = createTirTransport(
+      { ...credentials, location: 'Chennai3' },
+      {
+        baseUrl: 'https://tir.example.test/gpu',
+        fetchFn: forbidden(text)
+      }
+    );
+
+    await expect(transport.get('/notebooks/')).rejects.toMatchObject(expected);
+  });
+
   it.each(['POST', 'PUT', 'DELETE'] as const)(
     'calls an HTML 500 on a %s a write that may have gone through',
     async (method) => {

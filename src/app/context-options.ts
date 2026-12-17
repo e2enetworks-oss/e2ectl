@@ -44,6 +44,6 @@ export function addTirContextOptions<TCommand extends Command>(
     )
     .option(
       '--location <location>',
-      'TIR location for this command: Delhi or Chennai.'
+      'TIR location for this command: Delhi, Chennai or Chennai3.'
     );
 }

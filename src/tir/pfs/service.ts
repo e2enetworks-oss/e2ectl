@@ -20,6 +20,7 @@ import {
   tirWaitTimeoutError,
   toTirStatus
 } from '../api.js';
+import { assertOfferedIn } from '../locations.js';
 import { TIR_STORAGE_NAME_PATTERN } from '../sfs/index.js';
 import type { TirPfsClient } from './client.js';
 import type {
@@ -45,14 +46,12 @@ export const PFS_DEFAULT_WAIT_TIMEOUT = '30m';
 // The console offers PFS in Delhi only. Every PFS command, and every
 // --pfs-id on a compute command, checks the location with this.
 export function assertPfsLocation(location: string | undefined): void {
-  if (location?.trim().toLowerCase() !== 'delhi') {
-    throw new CliError('PFS is offered in Delhi only. Use --location Delhi.', {
-      code: 'USAGE',
-      exitCode: EXIT_CODES.usage,
-      suggestion:
-        'Pass --location Delhi, or use an SFS (tir sfs) in other locations.'
-    });
-  }
+  assertOfferedIn(
+    'PFS is',
+    ['Delhi'],
+    location,
+    'Pass --location Delhi, or use an SFS (tir sfs) in other locations.'
+  );
 }
 
 export interface TirPfsServiceDependencies {

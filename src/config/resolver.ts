@@ -11,6 +11,7 @@ import type {
 import {
   AUTH_ENV_VAR_BY_FIELD,
   CONTEXT_ENV_VAR_BY_FIELD,
+  LOCATIONS,
   PROFILE_ENV_VAR,
   REQUIRED_AUTH_FIELDS,
   REQUIRED_CONTEXT_FIELDS,
@@ -278,19 +279,25 @@ function resolveMyAccountContext(
     profile: selection.profile?.myaccount?.location
   });
 
-  return withCanonicalLocation({
-    ...(projectId === undefined ? {} : { project_id: projectId.value }),
-    ...(location === undefined ? {} : { location: location.value })
-  });
+  return withCanonicalLocation(
+    {
+      ...(projectId === undefined ? {} : { project_id: projectId.value }),
+      ...(location === undefined ? {} : { location: location.value })
+    },
+    'myaccount'
+  );
 }
 
 // "chennai" works like "Chennai"; anything else is checked later.
-function withCanonicalLocation<T extends { location?: string }>(context: T): T {
+function withCanonicalLocation<T extends { location?: string }>(
+  context: T,
+  platform: keyof typeof LOCATIONS
+): T {
   return context.location === undefined
     ? context
     : {
         ...context,
-        location: findLocation(context.location) ?? context.location
+        location: findLocation(context.location, platform) ?? context.location
       };
 }
 
@@ -317,7 +324,7 @@ function resolveTirContext(
     }
   }
 
-  return withCanonicalLocation(context);
+  return withCanonicalLocation(context, 'tir');
 }
 
 function assertTirContext(
@@ -349,7 +356,7 @@ function assertTirContext(
     throw new CliError('No TIR project and location chosen.', {
       code: 'MISSING_TIR_PROJECT',
       exitCode: EXIT_CODES.config,
-      suggestion: `Run \`${formatCliCommand('tir project list')}\`, then \`${formatCliCommand('tir configure --account-id <id> --project-id <id> --location <Delhi|Chennai>')}\`, or set ${TIR_CONTEXT_ENV_VAR_BY_FIELD.project_id} and ${TIR_CONTEXT_ENV_VAR_BY_FIELD.location}.`
+      suggestion: `Run \`${formatCliCommand('tir project list')}\`, then \`${formatCliCommand(`tir configure --account-id <id> --project-id <id> --location <${LOCATIONS.tir.join('|')}>`)}\`, or set ${TIR_CONTEXT_ENV_VAR_BY_FIELD.project_id} and ${TIR_CONTEXT_ENV_VAR_BY_FIELD.location}.`
     });
   }
   normalizeRequiredNumericId(
@@ -357,7 +364,7 @@ function assertTirContext(
     'TIR project ID',
     '--project-id'
   );
-  normalizeLocation(context.location);
+  normalizeLocation(context.location, 'tir');
 }
 
 function getMissingFields<TField extends string>(
@@ -526,5 +533,5 @@ function describeContextFlags(options: ResolveCredentialsOptions): string[] {
 
 function validateResolvedContext(projectId: string, location: string): void {
   normalizeRequiredNumericId(projectId, 'Project ID', '--project-id');
-  normalizeLocation(location);
+  normalizeLocation(location, 'myaccount');
 }

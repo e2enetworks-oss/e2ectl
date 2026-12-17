@@ -1,24 +1,39 @@
 import { CliError, EXIT_CODES } from '../core/errors.js';
-import { VALID_LOCATIONS } from './types.js';
+import { LOCATIONS } from './types.js';
 
-export type Location = (typeof VALID_LOCATIONS)[number];
+type Platform = keyof typeof LOCATIONS;
 
-// Delhi or Chennai, typed in any case.
-export function findLocation(value: string): Location | undefined {
-  const typed = value.trim().toLowerCase();
-  return VALID_LOCATIONS.find((location) => location.toLowerCase() === typed);
+// A location of the platform, typed in any case. The console writes Chennai3
+// as "Chennai-3", so that works too.
+export function findLocation(
+  value: string,
+  platform: Platform
+): string | undefined {
+  const typed = value.trim().toLowerCase().replace(/-3$/, '3');
+  return LOCATIONS[platform].find(
+    (location) => location.toLowerCase() === typed
+  );
 }
 
-export function normalizeLocation(value: string): Location {
-  const location = findLocation(value);
+export function normalizeLocation(value: string, platform: Platform): string {
+  const location = findLocation(value, platform);
   if (location !== undefined) {
     return location;
   }
 
+  const locations = LOCATIONS[platform];
   throw new CliError(`Unsupported location "${value}".`, {
     code: 'INVALID_LOCATION',
-    details: [`Expected one of: ${VALID_LOCATIONS.join(', ')}`],
+    details: [`Expected one of: ${locations.join(', ')}`],
     exitCode: EXIT_CODES.usage,
-    suggestion: 'Use Delhi or Chennai.'
+    suggestion: `Use ${joinWords(locations, 'or')}.`
   });
+}
+
+// ['a', 'b', 'c'] -> "a, b and c".
+export function joinWords(
+  words: readonly string[],
+  last: 'and' | 'or' = 'and'
+): string {
+  return words.join(', ').replace(/, ([^,]*)$/, ` ${last} $1`);
 }

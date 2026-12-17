@@ -24,6 +24,7 @@ import { buildTirTrainingClusterCommand } from './training-cluster/index.js';
 import { buildTirAlertCommand } from './alert/index.js';
 import { buildTirTokenCommand } from './token/index.js';
 import { describeIdSources } from './id-sources.js';
+import { limitLocations } from './locations.js';
 import { buildTirKubernetesCommand } from './kubernetes/index.js';
 import { buildTirTokenFactoryCommand } from './token-factory/index.js';
 import { buildTirVectorDbCommand } from './vector-db/index.js';
@@ -78,6 +79,7 @@ export function buildTirCommand(runtime: CliRuntime): Command {
   command.addCommand(buildTirPrivateClusterCommand(runtime));
 
   describeIdSources(command);
+  limitLocations(command, runtime.store);
 
   command.action(() => {
     command.outputHelp();

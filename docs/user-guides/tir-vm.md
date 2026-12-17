@@ -11,6 +11,7 @@ Every command works in the TIR project and location chosen with `tir configure` 
 
 ## Before You Start
 
+- VMs and their snapshots are offered in Delhi and Chennai.
 - Run `e2ectl tir configure`.
 - You need an SSH key. TIR keeps its own keys, separate from MyAccount's:
   `e2ectl tir ssh-key create --name laptop --public-key-file ~/.ssh/id_ed25519.pub`. See

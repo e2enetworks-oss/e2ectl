@@ -126,7 +126,7 @@ export async function rename(
   );
   if (taken) {
     // listNotebooks is scoped to this location, while create's own name
-    // check is project-wide; a name taken in the other location is caught
+    // check is project-wide; a name taken in another location is caught
     // by the server at create time.
     throw containerError(
       'TIR_CONTAINER_NAME_TAKEN',

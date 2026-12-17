@@ -81,7 +81,7 @@ This page lists every code.
 | `INVALID_IMPORT_FILE_SHAPE`      | 4    | The import file is not an object keyed by profile name.            |
 | `INVALID_IMPORT_PROFILE`         | 4    | A profile in the import file has no name or is not valid.          |
 | `INVALID_IMPORT_DEFAULT_PROFILE` | 2    | `--default` names a profile that is not in the import.             |
-| `INVALID_LOCATION`               | 2    | The location is not one E2E offers.                                |
+| `INVALID_LOCATION`               | 2    | The location is not one MyAccount, or TIR, has.                    |
 | `INVALID_PROFILE_NAME`           | 2    | That name cannot be used for a profile.                            |
 | `INVALID_PROJECT_ID`             | 2    | A project id is not a number.                                      |
 | `MISSING_PLATFORM`               | 2    | `configure` needs at least one platform.                           |
@@ -123,22 +123,23 @@ This page lists every code.
 
 ## TIR: projects and access
 
-| Code                                      | Exit | Meaning                                                           |
-| ----------------------------------------- | ---- | ----------------------------------------------------------------- |
-| `TIR_PROJECT_MEMBER_EXISTS`               | 2    | That person is already a member.                                  |
-| `TIR_PROJECT_MEMBER_NOT_EDITABLE`         | 2    | That member's access comes from their account role.               |
-| `TIR_PROJECT_POLICY_AMBIGUOUS`            | 2    | More than one policy has that name.                               |
-| `TIR_PROJECT_POLICY_NOT_FOUND`            | 2    | The project has no policy with that name.                         |
-| `TIR_EXTERNAL_INTEGRATION_NAME_TAKEN`     | 1    | An external integration already has that name.                    |
-| `TIR_EXTERNAL_INTEGRATION_TOKEN_REJECTED` | 1    | The other service refused the token.                              |
-| `TIR_TOKEN_NAME_TAKEN`                    | 1    | An API token already has that name; revoked ones count.           |
-| `TIR_TOKEN_SETUP_FAILED`                  | 1    | The token could not be set up; nothing was created.               |
-| `TIR_SSH_KEY_INVALID`                     | 1    | That is not a valid SSH public key.                               |
-| `TIR_SSH_KEY_IN_USE`                      | 1    | The SSH key is still used by a resource.                          |
-| `TIR_SSH_KEY_NAME_TAKEN`                  | 1    | An SSH key already has that name.                                 |
-| `TIR_SSH_KEY_NOT_APPLIED`                 | 1    | The SSH key was saved but did not reach the machine.              |
-| `TIR_SSH_KEY_DROPPED`                     | 1    | Another SSH key that was on the machine is gone after the change. |
-| `TIR_STARTUP_SCRIPT_NAME_TAKEN`           | 1    | A startup script already has that name.                           |
+| Code                                      | Exit | Meaning                                                                 |
+| ----------------------------------------- | ---- | ----------------------------------------------------------------------- |
+| `TIR_PROJECT_MEMBER_EXISTS`               | 2    | That person is already a member.                                        |
+| `TIR_PROJECT_MEMBER_NOT_EDITABLE`         | 2    | That member's access comes from their account role.                     |
+| `TIR_PROJECT_POLICY_AMBIGUOUS`            | 2    | More than one policy has that name.                                     |
+| `TIR_PROJECT_POLICY_NOT_FOUND`            | 2    | The project has no policy with that name.                               |
+| `TIR_PROJECT_SETUP_FAILED`                | 1    | TIR could not set the project up in that location. Nothing was created. |
+| `TIR_EXTERNAL_INTEGRATION_NAME_TAKEN`     | 1    | An external integration already has that name.                          |
+| `TIR_EXTERNAL_INTEGRATION_TOKEN_REJECTED` | 1    | The other service refused the token.                                    |
+| `TIR_TOKEN_NAME_TAKEN`                    | 1    | An API token already has that name; revoked ones count.                 |
+| `TIR_TOKEN_SETUP_FAILED`                  | 1    | The token could not be set up; nothing was created.                     |
+| `TIR_SSH_KEY_INVALID`                     | 1    | That is not a valid SSH public key.                                     |
+| `TIR_SSH_KEY_IN_USE`                      | 1    | The SSH key is still used by a resource.                                |
+| `TIR_SSH_KEY_NAME_TAKEN`                  | 1    | An SSH key already has that name.                                       |
+| `TIR_SSH_KEY_NOT_APPLIED`                 | 1    | The SSH key was saved but did not reach the machine.                    |
+| `TIR_SSH_KEY_DROPPED`                     | 1    | Another SSH key that was on the machine is gone after the change.       |
+| `TIR_STARTUP_SCRIPT_NAME_TAKEN`           | 1    | A startup script already has that name.                                 |
 
 ## TIR: alerts
 

@@ -21,7 +21,12 @@ export interface ProfileConfig {
   tir?: TirContext;
 }
 
-export const VALID_LOCATIONS = ['Delhi', 'Chennai'] as const;
+// The API's own names. TIR runs in more locations than MyAccount, so each
+// platform checks a location against its own list.
+export const LOCATIONS = {
+  myaccount: ['Delhi', 'Chennai'],
+  tir: ['Delhi', 'Chennai', 'Chennai3']
+} as const;
 
 export interface ConfigFile {
   profiles: Record<string, ProfileConfig>;

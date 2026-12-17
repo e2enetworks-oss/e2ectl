@@ -588,7 +588,6 @@ export class TirFirewallService {
   private async credentials(
     options: TirFirewallContextOptions
   ): Promise<ResolvedTirCredentials> {
-    // The context only takes Delhi or Chennai, the firewall's locations.
     return resolveStoredTirCredentials(
       this.dependencies.store,
       options,

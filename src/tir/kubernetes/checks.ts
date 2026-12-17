@@ -674,7 +674,7 @@ const REWRITES: Rewrite[] = [
     pattern: /tenant cluster is not available in the requested region/i,
     statuses: [412],
     suggestion: () =>
-      `Try the other TIR location with --location ${contextLocation('Delhi', 'Chennai')}.`
+      'Kubernetes is offered in Delhi and Chennai. Pass --location with one of them.'
   },
   {
     code: 'TIR_NOT_FOUND',
@@ -849,10 +849,6 @@ const REWRITES: Rewrite[] = [
         : `Run \`${formatTirCommand(`kubernetes metric list ${idText(context.clusterId)}`)}\` for its node names.`
   }
 ];
-
-function contextLocation(first: string, second: string): string {
-  return `<${first}|${second}>`;
-}
 
 function idText(id: number | undefined): string {
   return id === undefined ? '<id>' : String(id);

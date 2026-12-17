@@ -1,5 +1,5 @@
 import { confirmByTypingUnlessForced } from '../../core/confirm.js';
-import { CliError, EXIT_CODES } from '../../core/errors.js';
+import { AppError, CliError, EXIT_CODES } from '../../core/errors.js';
 import {
   normalizePositiveId,
   normalizeRequiredString
@@ -9,7 +9,12 @@ import {
   type CredentialResolutionStore,
   type ResolvedTirCredentials
 } from '../../config/index.js';
-import { formatTirCommand } from '../api.js';
+import {
+  formatTirCommand,
+  isOutcomeUnknown,
+  rebuildError,
+  tirApiText
+} from '../api.js';
 import type { TirProjectClient } from './client.js';
 import {
   TIR_PROJECT_ROLES,
@@ -81,14 +86,15 @@ export class TirProjectService {
     const { accountId, client, credentials } =
       await this.accountRequest(options);
 
-    const project = await client.createProject(
-      accountId,
-      credentials.location,
-      {
+    let project: TirProjectApiDetail;
+    try {
+      project = await client.createProject(accountId, credentials.location, {
         project_name: name,
         ...(description === undefined ? {} : { description })
-      }
-    );
+      });
+    } catch (error: unknown) {
+      throw explainCreateError(error, credentials.location);
+    }
 
     return {
       account_id: Number(accountId),
@@ -426,6 +432,27 @@ function normalizeProjectId(value: string): number {
 
 function normalizeMemberId(value: string): number {
   return normalizePositiveId(value, 'Member ID', '<member-id>');
+}
+
+// The project is first set up in one location. When that fails, also because
+// the location is not open to the account, TIR saves no project.
+function explainCreateError(
+  error: unknown,
+  location: string | undefined
+): unknown {
+  if (
+    !(error instanceof AppError) ||
+    isOutcomeUnknown(error) ||
+    !/namespace creation failed/i.test(tirApiText(error))
+  ) {
+    return error;
+  }
+  const where = location ?? 'Delhi';
+  return rebuildError(error, {
+    code: 'TIR_PROJECT_SETUP_FAILED',
+    message: `TIR could not set the project up in ${where}, so it was not created.`,
+    suggestion: `${where} may not be open to this account. Try again${where === 'Delhi' ? ' later' : ' with --location Delhi; the project then works in every location open to the account'}.`
+  });
 }
 
 function normalizeProjectName(value: string): string {

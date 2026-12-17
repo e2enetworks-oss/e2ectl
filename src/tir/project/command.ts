@@ -291,7 +291,7 @@ export function buildTirConfigureCommand(runtime: CliRuntime): Command {
       '--project-id <projectId>',
       'TIR project id (from tir project list).'
     )
-    .option('--location <location>', 'Delhi or Chennai.')
+    .option('--location <location>', 'Delhi, Chennai or Chennai3.')
     .addHelpText(
       'after',
       `\nExample:\n  ${formatTirCommand('configure --account-id 12 --project-id 34 --location Delhi')}\n`

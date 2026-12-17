@@ -52,7 +52,7 @@ Where the values come from:
   IAM user. `e2ectl tir account list` shows each id with your role.
 - `--tir-project-id`: a project in that account, from `e2ectl tir project list --account-id <id>`.
 - `--myaccount-project-id`: a MyAccount project, from `e2ectl myaccount project list`.
-- `--tir-location` and `--myaccount-location`: `Delhi` or `Chennai`.
+- `--tir-location`: `Delhi`, `Chennai` or `Chennai3`. `--myaccount-location`: `Delhi` or `Chennai`.
 
 `e2ectl configure` with no flags asks for each of these in turn.
 

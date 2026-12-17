@@ -25,7 +25,7 @@ const TIR_API_BASE_URL = 'https://api.e2enetworks.com/myaccount/api/v1/gpu';
 // Project calls carry the account (active_iam), project and location.
 const TIR_PROJECT_CONTEXT: TransportProjectContext = {
   accountParameter: 'active_iam',
-  missingContextSuggestion: `Run \`${formatTirCommand('project list')}\`, then \`${formatTirCommand('configure --account-id <id> --project-id <id> --location <Delhi|Chennai>')}\`.`
+  missingContextSuggestion: `Run \`${formatTirCommand('project list')}\`, then \`${formatTirCommand('configure --account-id <id> --project-id <id> --location <Delhi|Chennai|Chennai3>')}\`.`
 };
 
 // TIR answers 403 for an account or project the key cannot use, not only
@@ -116,6 +116,11 @@ const TIR_FORBIDDEN_RULES: TirForbiddenRule[] = [
     suggestion: 'This account is locked. Contact E2E support.'
   }
 ];
+
+// TIR refuses a location that is not open to the account with the same text
+// as a missing role. Delhi and Chennai are open to every account.
+const LIMITED_LOCATION = 'Chennai3';
+const LIMITED_LOCATION_SUGGESTION = `Run \`${formatTirCommand('container list --location Delhi')}\`, then the same with --location ${LIMITED_LOCATION}. If only ${LIMITED_LOCATION} is refused, ask E2E support to open it for this account; otherwise ask a project Owner or Admin for access.`;
 
 const WRITE_UNCERTAIN_SUGGESTION =
   'The change may have gone through. Check with the matching get or list command before running it again.';
@@ -276,6 +281,18 @@ function mapTirForbidden(
     return rebuildError(error, {
       code: 'TIR_FORBIDDEN',
       suggestion: error.suggestion
+    });
+  }
+
+  if (
+    rule.code === 'TIR_FORBIDDEN' &&
+    sentProjectContext &&
+    credentials.location === LIMITED_LOCATION
+  ) {
+    return rebuildError(error, {
+      code: rule.code,
+      message: `Your TIR role or policy does not allow this in project ${String(credentials.project_id)}, or ${LIMITED_LOCATION} is not open to this account.`,
+      suggestion: LIMITED_LOCATION_SUGGESTION
     });
   }
 

@@ -8,6 +8,7 @@ the cluster joins, then connect with `kubectl`.
 
 ## Before You Start
 
+- Kubernetes is offered in Delhi and Chennai.
 - Set the TIR context once with `e2ectl tir account list`, `e2ectl tir project list` and
   `e2ectl tir configure`, or pass `--account-id`, `--project-id` and `--location` on each command.
 - Have an **Active** TIR VPC with a subnet in the same project and location. The cluster uses the
@@ -207,7 +208,7 @@ Errors carry a `code` that scripts can branch on.
 | `TIR_INSUFFICIENT_CREDIT` / `TIR_NO_CAPACITY` | No credit, or no free capacity.                                      | Add credit or pick another plan.                                            |
 | `TIR_WAIT_TIMEOUT`                            | `--wait` ran out; the resource still exists and is billed.           | `get` it, then `delete` it if you do not need it.                           |
 | `TIR_KUBERNETES_FAILED`                       | The cluster or a node pool failed; it still exists and is billed.    | Delete it, or add a replacement pool, then delete the failed one.           |
-| `TIR_KUBERNETES_UNAVAILABLE`                  | Kubernetes is not offered in this location.                          | Try the other TIR location with `--location`.                               |
+| `TIR_KUBERNETES_UNAVAILABLE`                  | Kubernetes is not offered in this location.                          | Use `--location Delhi` or `--location Chennai`.                             |
 | `TIR_KUBERNETES_ADDON_UNSUPPORTED`            | An add-on has no version for the chosen Kubernetes version.          | Pick another version with `version list`.                                   |
 | `TIR_KUBERNETES_AUTOSCALE_UNAVAILABLE`        | CPU or memory autoscaling is not offered here or for this plan.      | Use a fixed size with `--nodes`.                                            |
 | `TIR_KUBERNETES_LB_POOL_FAILED`               | The LoadBalancer IP pool could not be updated; nothing was attached. | Retry.                                                                      |

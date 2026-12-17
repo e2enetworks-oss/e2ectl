@@ -26,7 +26,7 @@ export function renderTirProjectResult(
       return renderProjectList(result);
     case 'create': {
       const project = result.items[0];
-      return `Created TIR project ${project.id} (${project.name}).\n${renderProjectTable(project)}Next: ${formatTirCommand(`configure --account-id ${result.account_id} --project-id ${project.id} --location <Delhi|Chennai>`)}\n`;
+      return `Created TIR project ${project.id} (${project.name}).\n${renderProjectTable(project)}Next: ${formatTirCommand(`configure --account-id ${result.account_id} --project-id ${project.id} --location <Delhi|Chennai|Chennai3>`)}\n`;
     }
     case 'update':
       return result.changed
@@ -75,7 +75,7 @@ function renderProjectList(result: TirProjectListCommandResult): string {
     table.push([String(item.id), item.name, item.created_at]);
   }
 
-  return `${table.toString()}\nNext: ${formatTirCommand(`configure --account-id ${result.account_id} --project-id <id> --location <Delhi|Chennai>`)}\n`;
+  return `${table.toString()}\nNext: ${formatTirCommand(`configure --account-id ${result.account_id} --project-id <id> --location <Delhi|Chennai|Chennai3>`)}\n`;
 }
 
 function renderProjectTable(project: TirProjectDetailItem): string {
