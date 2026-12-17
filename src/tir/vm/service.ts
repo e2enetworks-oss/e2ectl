@@ -714,8 +714,7 @@ export class TirVmService {
     vmId: string,
     options: TirVmContextOptions
   ): Promise<TirVmSecurityGroupListCommandResult> {
-    // A list is a read: it works on a locked, blocked or recovery-mode VM,
-    // where the backend keeps GETs open.
+    // A list is a read: it works on a locked, blocked or recovery-mode VM.
     const context = await this.read(vmId, options);
     return await securityGroupList(context);
   }

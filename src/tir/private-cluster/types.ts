@@ -35,7 +35,6 @@ export interface TirPrivateClusterApiDistribution {
 }
 
 // One private cluster from list, get, create and the node moves.
-// created_by, MIG, local storage and health check fields are never read.
 export interface TirPrivateClusterApiItem {
   committed_info?: {
     end_date?: string | null;
@@ -70,8 +69,7 @@ export interface TirPrivateClusterApiProjectAllocation {
   status?: string | null;
 }
 
-// One node of a project's slice, with what is free on it. worker_type and the
-// other internal fields are never read.
+// One node of a project's slice, with what is free on it.
 export interface TirPrivateClusterApiNode {
   free_cpu?: number | null;
   free_gpu?: number | null;

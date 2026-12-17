@@ -710,9 +710,8 @@ export class TirTrainingClusterLoginService {
     return item;
   }
 
-  // The API shows the login server's status, not the cluster's, so
-  // a second cluster enabled while the first is still being set up can read
-  // as ready up to 30 seconds early.
+  // The status is the login server's, which every cluster in the project and
+  // location shares.
   private async waitUntilEnabled(
     context: Context,
     timeoutMs: number

@@ -1,6 +1,4 @@
-// API rows to the printed shapes. Never copies created_by, the actor's
-// email, internal placement identifiers, the source VM's internal name or
-// the raw audit detail.
+// API rows to the printed shapes. Only the fields the console shows.
 import {
   publicText as tirPublicText,
   TIR_MACHINE_NAMES,
@@ -56,8 +54,8 @@ const FAILURE_TEXT: Record<string, string> = {
   transient: 'The launch failed for a temporary reason.'
 };
 
-// Progress-step keys are stable ids for scripts; keep them, but use the
-// product noun ("pool") in place of the backend's internal one.
+// Progress-step keys are stable ids for scripts; keep them, but use the product
+// noun ("pool").
 export function publicStepKey(key: string): string {
   return key.replace(/vmpool/gi, 'pool');
 }
@@ -312,8 +310,7 @@ export function toNode(
     observed_at: nul(raw.observed_at),
     ordinal: nul(raw.ordinal),
     phase: nul(raw.phase),
-    // The pod IP is internal and the console never shows it; the VM's private
-    // address is its VPC IP.
+    // The VM's private address is its VPC IP, as in the console.
     public_ip: nul(raw.public_ip),
     ready: raw.ready === true,
     status: statusOf(raw.status),

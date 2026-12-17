@@ -35,8 +35,8 @@ import type {
   TirVpcIpListCommandResult
 } from './types.js';
 
-// What holds an IP, by the API's service type. The API does not say whether
-// a compute is a container or a VM.
+// What holds an IP, by the API's service type. A compute is a container or a
+// VM.
 const ATTACHMENT_TYPES: Record<string, string> = {
   distributed_jobs_v2: 'training-cluster',
   inferenceservice: 'endpoint',
@@ -332,9 +332,8 @@ export class TirReservedIpService {
   }
 }
 
-// For compute creates that take --reserved-ip-id: the IP must be free and
-// in this project and location (the list is already scoped to both). The
-// API would otherwise launch the compute with no public IP.
+// For compute creates that take --reserved-ip-id: the IP must be free and in
+// this project and location (the list is already scoped to both).
 export async function assertUsableReservedIp(
   client: TirReservedIpClient,
   id: number
@@ -439,8 +438,7 @@ function explainVpcIpCreateRefusal(
       suggestion: `Wait until its state is Active in ${listVpcs}, then try again.`
     });
   }
-  // One text for a wrong VPC or project, a full VPC and a failed reserve. The
-  // VPC is looked up in the account of the TIR project's owner.
+  // One text for a wrong VPC or project, a full VPC and a failed reserve.
   if (/failed to allocate ip|permission to access myaccount/i.test(text)) {
     return rebuild(error, {
       code: 'TIR_VPC_IP_CREATE_FAILED',
@@ -562,8 +560,8 @@ function explainReserveRefusal(
   }
 
   const apiText = typeof error.apiErrors === 'string' ? error.apiErrors : '';
-  // The backend reserved the IP, then failed to attach it. The IP stays
-  // billed, so name that before the generic create refusals.
+  // The IP is reserved and billed but not attached, so name that before the
+  // generic create refusals.
   if (/ip reserved successfully.*ip attach failed/i.test(apiText)) {
     return rebuild(error, {
       code: 'TIR_WRITE_UNCERTAIN',

@@ -199,7 +199,7 @@ export class TirLoadBalancerService {
     const descending = options.order === 'desc';
     const name = options.name?.trim().toLowerCase() ?? '';
     const context = await this.context(options);
-    // The API ignores name and status filters, so both are applied here.
+    // The name and status filters are applied here.
     const rows = await read(
       () => context.client.listLoadBalancers(),
       errorContext(context)

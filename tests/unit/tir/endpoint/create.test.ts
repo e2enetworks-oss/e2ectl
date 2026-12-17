@@ -166,11 +166,7 @@ async function build(overrides: Overrides = {}, rt: CliRuntime = runtime()) {
 }
 
 describe('endpoint create payload', () => {
-  // The console's Create Endpoint body for vLLM with a Hugging Face model,
-  // less the keys E2E ignores for vLLM: E2E starts vLLM with --model set to
-  // the Hugging Face id only when model_load_integration_id is sent (else to
-  // the empty model disk), and adds the readiness probe only when
-  // advance_config is present.
+  // The console's Create Endpoint body for vLLM with a Hugging Face model.
   it('sends the console body for a vLLM Hugging Face deploy', async () => {
     const prepared = await build({
       huggingFaceId: 'Qwen/Qwen2.5-0.5B-Instruct',

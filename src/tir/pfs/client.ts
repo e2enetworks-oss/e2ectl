@@ -1,10 +1,8 @@
 // API quirks:
 // - No route for one PFS: get and --wait read the list.
-// - location must never be in the create body (the transport sends it in
-//   the query); the API fails on it.
-// - Update must not send name (it trips the name check).
-// - "In use" and failures of the storage backend are 404s; the service
-//   reads the text.
+// - location goes in the query, never in the create body.
+// - Update does not send name.
+// - The service reads the text of a 404, not only the status.
 import type { ApiEnvelope, ApiTransport } from '../../http/index.js';
 import type { TirPfsApiItem } from './types.js';
 

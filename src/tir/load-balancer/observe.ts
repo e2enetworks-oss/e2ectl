@@ -1,5 +1,5 @@
-// Metrics and logs: the backend's shapes turned into the shared series and
-// line items. Nothing here calls the API.
+// Metrics and logs: the API's shapes turned into the shared series and line
+// items. Nothing here calls the API.
 import type {
   TirLoadBalancerApiMetricSummary,
   TirLoadBalancerApiSeries,
@@ -8,7 +8,7 @@ import type {
   TirLoadBalancerMetricPoint
 } from './types.js';
 
-// The windows this backend accepts.
+// The windows the API takes.
 export const METRIC_INTERVALS = ['5m', '15m', '30m', '1h', '3h', '6h', '12h'];
 
 // The web load balancer metrics and their units, in the console's order.
@@ -47,10 +47,10 @@ export function toMetricItems(
   }));
 }
 
-// One series. The backend gives IST wall-clock labels with no date, so each
-// time is rebuilt from its label and the request time: the last point is
-// today (or yesterday when it is still ahead of now), and walking back the
-// date rolls over whenever a label is later than the one after it.
+// One series. The API gives IST wall-clock labels with no date, so each time is
+// rebuilt from its label and the request time: the last point is today (or
+// yesterday when it is still ahead of now), and walking back the date rolls
+// over whenever a label is later than the one after it.
 export function toSeriesPoints(
   series: TirLoadBalancerApiSeries,
   requestedAt: Date

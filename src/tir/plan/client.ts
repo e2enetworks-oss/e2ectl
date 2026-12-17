@@ -3,7 +3,7 @@
 //   kubernetes. kind=storage lists storage prices instead of machines.
 // - The reply is grouped by series, with yes/no flags mixed in; see
 //   TirPlanApiGroups.
-// - The API accepts any location here, so the CLI checks it itself.
+// - The CLI checks the location itself.
 import type { ApiEnvelope, ApiTransport } from '../../http/index.js';
 import type { TirPlanApiGroups, TirPlanQuery } from './types.js';
 

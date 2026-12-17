@@ -699,8 +699,7 @@ function buildDiskBody(
   }
 
   return {
-    // The API encrypts disks unless told not to, and fails where it cannot,
-    // so this is always sent.
+    // This is always sent.
     encryption_enable: options.encryption === 'sse-kms',
     ...(options.encryption === 'sse-kms' ? { encryption_type: 'sse-kms' } : {}),
     name,
@@ -882,8 +881,7 @@ function rewriteDatasetError(
     : rewritten;
 }
 
-// Never reads access_key or created_by: list and get output carry no
-// secret and no person.
+// List and get output carry no secret.
 export function toDatasetItem(dataset: TirDatasetApiItem): TirDatasetItem {
   const volumeMode = readVolumeMode(dataset);
   const bucket = dataset.bucket ?? null;

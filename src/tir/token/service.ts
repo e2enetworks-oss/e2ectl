@@ -164,9 +164,8 @@ function mapCreateError(error: unknown): unknown {
     });
   }
 
-  // E2E made the key, could not give it access to the project's endpoints,
-  // and removed it again before answering, so nothing was created. The
-  // API's text names an internal step; it is replaced, details included.
+  // E2E made the key, could not give it access to the project's endpoints, and
+  // removed it again before answering, so nothing was created.
   if (error.httpStatus === 400 && SETUP_FAILED.test(apiText)) {
     return rebuildError(error, {
       code: 'TIR_TOKEN_SETUP_FAILED',

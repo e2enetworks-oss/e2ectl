@@ -205,8 +205,7 @@ export class TirPfsService {
       };
     }
 
-    // The API reports ok after a resize even when the resize failed, so the
-    // size decides.
+    // The size shows whether a resize went through.
     const item = await this.waitUntilSettled(client, id, timeoutMs);
     if (item.size_gb !== size) {
       throw new CliError(
@@ -339,9 +338,7 @@ function assertPfsName(value: string): string {
   return name;
 }
 
-// The PFS texts worth a clearer message. "In use", "not found" and a
-// failure of the storage backend all come back as 404, so the text
-// decides.
+// The PFS texts worth a clearer message. The text decides, not the status.
 function rewritePfsError(
   error: unknown,
   method: 'DELETE' | 'POST' | 'PUT',

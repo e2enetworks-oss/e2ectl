@@ -33,8 +33,7 @@ import {
   type TirExternalIntegrationUpdateOptions
 } from './types.js';
 
-// The API's name rule (a full match). The API takes 50 characters, but the
-// console allows 30 and cannot edit a longer name.
+// The API's name rule (a full match). The console allows 30 characters.
 const NAME_PATTERN = /^[a-z](?:[-a-z0-9]*[a-z0-9])?$/;
 const NAME_MAX_LENGTH = 30;
 
@@ -45,7 +44,7 @@ const TOKEN_LABELS: Record<string, string> = {
   'weights-biases': 'W&B key'
 };
 
-// The console edits only these; a GitHub update fails on the API side.
+// The console edits only these.
 const UPDATABLE_TYPES = new Set(['hugging-face', 'weights-biases']);
 
 export interface TirExternalIntegrationServiceDependencies {
@@ -265,7 +264,7 @@ export class TirExternalIntegrationService {
       }
     }
 
-    // The console refuses a token with spaces; a W&B key is not checked.
+    // The console refuses a token with spaces.
     if (type !== 'weights-biases' && /\s/.test(token)) {
       throw usage(
         `The ${label} contains spaces.`,
@@ -298,8 +297,7 @@ async function readIntegration(
   }
 }
 
-// Only the three fields the caller needs. created_by and
-// integration_details never reach output.
+// Only the three fields the caller needs.
 function toTirExternalIntegrationItem(
   row: TirExternalIntegrationApiItem
 ): TirExternalIntegrationItem {

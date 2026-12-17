@@ -1,4 +1,4 @@
-// A public reserved IP as the API returns it. reserved_by is never read.
+// A public reserved IP as the API returns it.
 export interface TirReservedIpApiItem {
   created_at: string;
   id: number;

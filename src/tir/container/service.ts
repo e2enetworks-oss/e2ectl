@@ -953,9 +953,8 @@ export class TirContainerService {
   ): Promise<TirNotebookItem> {
     const intervalMs = this.pollIntervalMs();
     if (goal === 'restarted') {
-      // ponytail: a fixed pause, because E2E can report ready all through a
-      // restart, so no status shows when it ends. Wait on a restart time if
-      // the API ever returns one.
+      // ponytail: a fixed pause. Wait on a restart time if the API ever returns
+      // one.
       await sleep(intervalMs);
     }
 
@@ -1213,10 +1212,10 @@ function readWaitTimeout(options: TirContainerWaitOptions): number | undefined {
     : undefined;
 }
 
-// ponytail: a test-only env var, because the built CLI used by the
-// integration tests cannot take a dependency. Unit tests inject
-// runtime.pollIntervalMs instead. Floored so a tiny value cannot turn a
-// --wait into back-to-back reads; the backend reads the cluster on each poll.
+// ponytail: a test-only env var, because the built CLI used by the integration
+// tests cannot take a dependency. Unit tests inject runtime.pollIntervalMs
+// instead. Floored so a tiny value cannot turn a --wait into back-to-back
+// reads.
 function readTestPollIntervalMs(): number {
   const value = Number(process.env[POLL_INTERVAL_ENV_VAR]);
   return Number.isInteger(value) && value > 0

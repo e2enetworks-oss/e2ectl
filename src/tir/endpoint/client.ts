@@ -1,11 +1,10 @@
 // API quirks:
-// - Endpoint list filters (name/status/framework) are ignored unless
-//   is_advanced_search=true, so the caller always sets it when filtering.
+// - Endpoint list filters (name/status/framework) need is_advanced_search=true,
+//   so the caller always sets it when filtering.
 // - A missing endpoint detail answers 401 "inference not found", not 404.
 // - Update is a non-partial full replace; the caller builds the whole body.
-// - Replica list/get/DELETE and access logs are not project-scoped on the
-//   server, so every command must do the project-scoped endpoint pre-read.
-// - The monitoring window is capped at 7d by the backend.
+// - Every command reads the endpoint in its project first.
+// - The monitoring window is at most 7d.
 import type { ApiEnvelope, ApiTransport } from '../../http/index.js';
 import { asUpstreamFailure } from '../api.js';
 import type {
@@ -17,10 +16,8 @@ import type {
 const INFERENCE_PATH = '/serving/inference/';
 const PAGE_SIZE = 100;
 
-// A call whose backend wraps a failed upstream call. A read is retried by
-// the waiter, so it exits 5 rather than looking like a refusal. An update
-// saves the record before the upstream call, so a write may have partly
-// applied and is TIR_WRITE_UNCERTAIN.
+// A call that can fail for a moment. A read is retried by the waiter, so it
+// exits 5 rather than looking like a refusal. A write is TIR_WRITE_UNCERTAIN.
 const UPSTREAM_PATTERNS = [
   /updation_failed/i,
   /updation failed/i,

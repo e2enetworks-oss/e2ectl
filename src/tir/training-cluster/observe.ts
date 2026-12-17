@@ -23,8 +23,7 @@ import type {
   TirTrainingClusterMetricOptions
 } from './types.js';
 
-// The console's ranges. The API also takes 7d and a month; the console does
-// not offer them.
+// The console's ranges.
 export const METRIC_INTERVALS = ['5m', '15m', '1h', '6h', '1d'];
 
 // The console's card figures are averages over this window.
@@ -127,7 +126,7 @@ export async function metricList(
       ])
     ],
     training_cluster_id: id,
-    // The API leaves the jobs out, without an error, when Slurm is down.
+    // No jobs are listed when Slurm is down.
     ...(overview.slurm_jobs.job_status_count
       ? {}
       : {
@@ -194,8 +193,8 @@ export async function metricGet(
   };
 }
 
-// The console filters by lines, seconds or nothing. The API passes both on
-// when both are sent, so only one is taken. undefined is the whole log.
+// The console filters by lines, seconds or nothing. Only one of them is taken.
+// undefined is the whole log.
 export function readLogFilter(
   options: TirTrainingClusterLogOptions
 ): TirTrainingClusterLogFilter {
@@ -350,8 +349,7 @@ function readNodeNames(names: string[] = []): string[] {
   );
 }
 
-// Every node unless some are named. The API drops a name it does not know
-// without a word, so the names are checked here.
+// Every node unless some are named. The names are checked here.
 function pickNodes<T>(
   nodes: [string, T][],
   wanted: string[],

@@ -2,8 +2,7 @@
 // - Keys belong to the signed-in user, not to a project or location, so no
 //   call sends the project context.
 // - Create answers 200 with no id; the service lists again to find it.
-// - get takes resource_type; anything but all, the per-kind values or
-//   training_cluster is a server error, so it always sends all.
+// - get takes resource_type; the CLI always sends all.
 import type { ApiEnvelope, ApiTransport } from '../../http/index.js';
 import type {
   TirSshKeyApiDetail,

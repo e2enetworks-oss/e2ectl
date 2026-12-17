@@ -1,6 +1,6 @@
 import type { TirContextOptions } from '../../app/context-options.js';
 
-// One PFS as the API returns it. created_by is never read.
+// One PFS as the API returns it.
 export interface TirPfsApiItem {
   created_at?: string | null;
   // Whole GB.

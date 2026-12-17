@@ -423,7 +423,7 @@ interface ParsedResponseBody {
 }
 
 // A body that is not JSON is often an HTML error page from a gateway. Its text
-// can expose server software and upstream details, so it is never echoed.
+// is never echoed.
 const NON_JSON_RESPONSE_LINE = 'The API returned a non-JSON error page.';
 
 interface FallbackApiErrorInput extends ParsedResponseBody {

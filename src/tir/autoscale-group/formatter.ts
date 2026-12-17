@@ -352,10 +352,10 @@ function renderNodes(items: TirAutoscaleGroupNode[]): string {
   );
 }
 
-// The private address to show, as the console does: every VM in a TIR region
-// is on a VPC (the project default included), so it is the VPC IP, and blank
-// until one is stored. The pod IP is never shown. An unassigned "" counts as
-// absent. The public IP is its own column.
+// The private address to show, as the console does: every VM in a TIR region is
+// on a VPC (the project default included), so it is the VPC IP, and blank until
+// one is stored. An unassigned "" counts as absent. The public IP is its own
+// column.
 function privateIpOf(node: TirAutoscaleGroupNode): string {
   return node.vpc_ip || '';
 }

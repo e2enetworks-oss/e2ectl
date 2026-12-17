@@ -473,8 +473,7 @@ export class TirAutoscaleGroupService {
   ): Promise<TirAutoscaleGroupStateCommandResult> {
     const timeoutMs = readTimeout(options, AUTOSCALE_GROUP_CREATE_WAIT_TIMEOUT);
     const group = await this.group(groupId, options);
-    // The platform relaunches a stuck launch that is still Creating as well as
-    // a Failed one, but only while the group never ran.
+    // A relaunch needs a Creating or Failed group that never ran.
     const stuckOrFailed =
       group.item.status === 'failed' || group.item.status === 'creating';
     if (
@@ -1353,7 +1352,7 @@ export class TirAutoscaleGroupService {
         'Your role cannot change VPCs in this project.',
         `Ask a project Owner or Admin for VPC access, or check with \`${formatTirCommand('vpc list')}\`.`
       );
-      // A refusal moved nothing; an upstream failure may have moved the pool.
+      // A refusal moved nothing; a temporary failure may have moved the pool.
       throw uncertainWrite(
         withDoneIds(explainError(mapped, { id: group.id }), []),
         vpcId
@@ -1700,8 +1699,8 @@ function assertSshStatus(group: GroupContext): void {
   assertStatus(group, ['running', 'stopped'], 'given SSH key changes');
 }
 
-// Any schedule the API could not save is a failure, even when the group write
-// itself went through: the group exists and bills but will not scale as asked.
+// Any schedule that was not saved is a failure: the group exists and bills but
+// will not scale as asked.
 function assertSchedulesSaved(
   id: number,
   results: TirAutoscaleGroupApiScheduleResult[] | undefined,

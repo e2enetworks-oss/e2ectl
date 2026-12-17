@@ -1,5 +1,5 @@
-// The API's known Auto Scaling Group failures as public codes and next steps.
-// A sentence that names an internal part of the platform is replaced whole.
+// The API's known Auto Scaling Group failures as public codes and next steps. A
+// sentence that does not help the user is replaced whole.
 import { AppError, CliError, EXIT_CODES } from '../../core/errors.js';
 import {
   formatTirCommand,
@@ -264,8 +264,7 @@ const RULES: Rule[] = [
   }
 ];
 
-// The status's public sentence, for a reply whose text names an internal
-// part of the platform.
+// The status's public sentence, for a reply whose text does not help the user.
 function publicSentence(error: AppError): string {
   if (error.code === 'TIR_WRITE_UNCERTAIN') {
     return 'TIR could not finish the request; the change may or may not have gone through.';

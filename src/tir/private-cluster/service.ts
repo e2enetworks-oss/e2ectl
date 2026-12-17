@@ -72,7 +72,7 @@ const POLICY_FROM_API: Record<string, TirPostCommitBehavior> = {
   convert_to_hourly_billing: 'hourly'
 };
 
-// The console's name limit; the API allows more.
+// The console's name limit.
 const NAME_MAX_LENGTH = 50;
 
 // The plan groups the console offers for a private cluster.

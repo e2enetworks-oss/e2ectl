@@ -105,8 +105,8 @@ function ok(data: unknown, code = 200): ReturnType<HttpRouteHandler> {
   return { body: { code, data, errors: {}, message: 'OK' }, status: code };
 }
 
-// E2E parses detailed_info.args and .commands on every create: each must be
-// an empty string or a base64 list; a missing key fails the parse.
+// detailed_info.args and .commands are always sent: an empty string or a base64
+// list.
 function parsesArgsAndCommands(info: Record<string, unknown>): boolean {
   return [info.args, info.commands].every((value) => {
     if (value === '') {

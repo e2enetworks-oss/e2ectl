@@ -3,8 +3,7 @@ import type { CliRuntime } from '../../app/runtime.js';
 import type { TirPlanItem } from '../plan/index.js';
 
 // ---------------------------------------------------------------------------
-// API shapes. Only the fields the CLI reads are listed; created_by,
-// description, websocket_timeout, vpc_id and the router fields are never read.
+// API shapes. Only the fields the CLI reads are listed.
 // ---------------------------------------------------------------------------
 
 export interface TirLoadBalancerApiTarget {

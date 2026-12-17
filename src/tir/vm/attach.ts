@@ -265,7 +265,7 @@ export async function reservedIpDetach(
     };
   }
   try {
-    // ip_type is always sent: without it the backend forwards None.
+    // ip_type is always sent.
     await task.client.runAction(id, 'detach_reserve_ip', {
       ip_type: 'reserved',
       reserved_ip_id: reservedIpId
@@ -763,8 +763,7 @@ export async function alertDetach(
   return { ...result, done_ids: done };
 }
 
-// The API skips an id that is not in the project and still answers 200, so a
-// re-read decides which ids actually landed.
+// A re-read decides which ids were attached.
 export async function startupScriptAttach(
   load: () => Promise<TirVmTask>,
   options: TirVmStartupScriptOptions

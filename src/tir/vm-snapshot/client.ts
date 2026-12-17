@@ -25,9 +25,8 @@ import type {
 const PROJECT_SNAPSHOTS_PATH = '/notebooks/vm/snapshots/';
 const LOCAL_TIER = { tier: 'local' };
 
-// Backend 4xx texts that mean the platform failed to cut or delete the
-// snapshot, not that the request was refused: a read exits 5 and a write is
-// uncertain.
+// 4xx texts that mean a temporary failure, not a refusal: a read exits 5 and a
+// write is uncertain.
 export const VM_SNAPSHOT_UPSTREAM_PATTERNS: readonly RegExp[] = [
   /Failed to delete snapshot on /i,
   /Snapshot create failed/i

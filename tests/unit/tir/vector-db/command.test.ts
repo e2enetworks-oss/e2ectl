@@ -919,7 +919,7 @@ describe('tir vector-db resize and scale guards', () => {
   });
 });
 
-describe('tir vector-db internal names', () => {
+describe('tir vector-db unclear error texts', () => {
   it('replaces an unknown message that names the product internally', async () => {
     const harness = await createHarness({
       client: clientWith({

@@ -1,5 +1,4 @@
-// API snapshot, restore and schedule objects as the CLI prints them. Owner
-// fields and internal references are never read.
+// API snapshot, restore and schedule objects as the CLI prints them.
 import { publicText, TIR_MACHINE_NAMES, toTirStatus } from '../api.js';
 import type {
   TirVmSnapshotApiItem,

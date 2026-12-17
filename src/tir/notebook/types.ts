@@ -53,8 +53,7 @@ export interface TirNotebookApiAddress {
   ip_address: string;
 }
 
-// One notebook as get and list return it. created_by is never read.
-// committed_info is on get only.
+// One notebook as get and list return it. committed_info is on get only.
 export interface TirNotebookApiItem {
   // {name: url}.
   add_ons?: Record<string, string> | null;
@@ -204,7 +203,7 @@ export type TirNotebookApiMetrics = Record<
   TirNotebookApiMetricGroup | null
 >;
 
-// A saved image as the list returns it. created_by is never read.
+// A saved image as the list returns it.
 export interface TirSavedImageApiItem {
   created_at?: string | null;
   e2e_registry_id?: number | null;
@@ -220,7 +219,7 @@ export interface TirSavedImageApiItem {
 
 export interface TirSavedImageCreateRequest {
   image_name: string;
-  // Always sent: the API fails without it.
+  // Always sent.
   image_tag: string;
   registry_namespace_id: number;
 }

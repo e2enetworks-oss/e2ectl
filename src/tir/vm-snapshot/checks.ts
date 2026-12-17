@@ -334,9 +334,9 @@ function remappable(error: AppError): boolean {
   );
 }
 
-// A create or delete the platform failed to carry out answers 412 with its
-// own text: the cut or delete may be half done. Run after explainError, so a
-// 412 it already named (storage, recovery mode) keeps its code.
+// A 412 with one of these texts leaves the outcome of a create or delete
+// unknown. Run after explainError, so a 412 it already named (storage, recovery
+// mode) keeps its code.
 export function uncertainSnapshotWrite(
   error: unknown,
   message: string,

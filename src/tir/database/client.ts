@@ -31,7 +31,7 @@ const DATABASE_PATH = '/dbaas/';
 const VERSIONS_PATH = '/dbaas/versions/';
 const EXTENSIONS_PATH = '/dbaas/extensions/';
 
-// A 4xx that wraps a failed upstream call: the read is retryable, a write is
+// A 4xx that means a temporary failure: the read is retryable, a write is
 // uncertain. `asUpstreamFailure` keeps 401/403/404 alone.
 export const TIR_DATABASE_UPSTREAM_PATTERNS: readonly RegExp[] = [
   /Error occurred at backend!/i
@@ -556,8 +556,8 @@ export class TirDatabaseApiClient implements TirDatabaseClient {
     });
   }
 
-  // Every call goes through this, so an upstream 4xx is retryable on a read
-  // and uncertain on a write, as the shared rule requires.
+  // Every call goes through this, so a temporary 4xx is retryable on a read and
+  // uncertain on a write, as the shared rule requires.
   private async run<T>(method: HttpMethod, call: () => Promise<T>): Promise<T> {
     try {
       return await call();

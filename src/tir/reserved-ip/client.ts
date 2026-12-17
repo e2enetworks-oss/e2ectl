@@ -2,7 +2,7 @@
 // - GET /reserved_ips/ lists the public IPs only, with the limit and the
 //   free count beside them, and is whole unless page_no and per_page are
 //   sent.
-// - Create takes an empty body; a stray service_id would be stored.
+// - Create takes an empty body.
 // - There is no get by id: <id>/ answers DELETE only.
 // - A training cluster keeps its address through the cluster's own action
 //   route; the reply is the new reserved IP, already attached.

@@ -198,9 +198,8 @@ export async function securityGroupAttach(
   }
 
   const context = await load();
-  // Groups already on the container need no call; the API fails the whole add
-  // when any id is already attached, so leave those out and make the attach an
-  // idempotent no-op, as the VM command does.
+  // Groups already on the container need no call, so leave those out, as the VM
+  // command does.
   const attached = new Set(
     (await context.client.listSecurityGroups(context.ref.id)).map(
       (group) => group.id
@@ -211,7 +210,7 @@ export async function securityGroupAttach(
     try {
       await context.client.attachSecurityGroups(context.ref.id, toAttach);
     } catch (error: unknown) {
-      // The API does not roll back a partial add, so say what landed.
+      // Say which ones were attached.
       throw withDoneIds(
         error,
         await landedSecurityGroups(context.client, context.ref.id, toAttach)
@@ -379,7 +378,7 @@ export async function vpcIpAttach(
     );
   }
   if (!already) {
-    // The API fails with a 500 on an id that is not a VPC IP of the project.
+    // The id must be a VPC IP of the project.
     await assertUsableVpcIp(reservedIps, vpcIpId);
     await context.client.attachVpcIp(containerId, vpcIpId);
   }

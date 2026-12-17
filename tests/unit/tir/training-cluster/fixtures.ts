@@ -23,7 +23,7 @@ import {
 // SSH keys 301 (own) and 399 (someone else's), security group 41, SFS 77,
 // PFS 88, dataset 66, nodes e2e_node_1001..1004 (1002 has XID 79).
 
-// The API also sends the key text; it must never be printed.
+// The key text must never be printed.
 const KEY_OF_USER = {
   id: 301,
   label: 'laptop',
@@ -75,7 +75,7 @@ export const CLUSTER: TirTrainingClusterApiItem & Record<string, unknown> = {
       variant: 'e2e'
     }
   },
-  // The API also sends the key text; it must never be printed.
+  // The key text must never be printed.
   ssh_keys: [KEY_WITH_TEXT],
   ssh_public_ip: '203.0.113.10',
   status: 'Running',
@@ -577,8 +577,8 @@ export const CLUSTER_VPC = {
   vpc_name: 'data-vpc'
 };
 
-// Alert 71, attached to cluster 501 as attachment 9. The API also sends the
-// rule's id in its monitoring system; it must never be printed.
+// Alert 71, attached to cluster 501 as attachment 9. This id must never be
+// printed.
 export const ATTACHED_ALERT = {
   alert: {
     id: 71,

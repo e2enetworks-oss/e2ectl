@@ -1,7 +1,7 @@
 // API quirks:
 // - There is no get by id: <id>/ answers PUT and DELETE only, so get reads
 //   the list.
-// - A rename does not check that the name is free; the service does.
+// - The service checks that a new name is free.
 // - Update refusals come back as 412, not 400.
 import type { ApiEnvelope, ApiTransport } from '../../http/index.js';
 import type {

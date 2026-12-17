@@ -4,7 +4,7 @@ import type { TirPlanItem } from '../plan/index.js';
 // A number the API sometimes sends as a decimal string.
 type ApiNumber = number | string | null | undefined;
 
-// One vector database as the API returns it. created_by is never read.
+// One vector database as the API returns it.
 export interface TirVectorDbApiItem {
   created_at?: string | null;
   custom_sku?: TirVectorDbApiCustomSku | null;

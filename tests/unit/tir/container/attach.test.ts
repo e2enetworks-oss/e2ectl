@@ -1042,7 +1042,7 @@ describe('tir container startup scripts and alerts', () => {
   });
 
   it('fails when an attach id is not a script of this project', async () => {
-    // The API answers 200 and silently drops the id.
+    // The reply leaves the id out.
     const harness = await createHarness({
       notebooks: {
         attachStartupScripts: vi.fn(() => Promise.resolve()),

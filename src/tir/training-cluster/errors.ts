@@ -1,6 +1,6 @@
 // Training cluster failures: the API texts worth a clearer message, and the
-// errors the service raises itself. Internal texts (model names, chart
-// versions, node names, infrastructure replies) are replaced, never shown.
+// errors the service raises itself. A text that does not help the user is
+// replaced.
 import { AppError, CliError, EXIT_CODES } from '../../core/errors.js';
 import {
   formatTirCommand,
@@ -19,8 +19,7 @@ export interface TrainingErrorContext {
 
 interface Rule {
   build(error: AppError, context: TrainingErrorContext): AppError;
-  // The API text is internal (a model name, chart or infrastructure
-  // detail): drop it from the details too.
+  // The API text does not help the user: drop it from the details too.
   internal?: boolean;
   pattern: RegExp;
 }
@@ -352,8 +351,7 @@ export function usageError(message: string, suggestion: string): CliError {
   });
 }
 
-// A client-side status gate: the API would accept the change in any
-// status, the console offers it only in some.
+// The console offers the change only in some statuses.
 export function notRunningError(
   cluster: { id: number; name: string; status: string },
   allowed: string[],

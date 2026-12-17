@@ -145,7 +145,7 @@ describe('tir vm startup-script', () => {
   });
 
   it('fails when an attach id is not a script of this project', async () => {
-    // The API answers 200 and silently drops the id.
+    // The reply leaves the id out.
     const harness = await createHarness({
       notebooks: {
         attachStartupScripts: vi.fn(() => Promise.resolve()),
@@ -170,7 +170,7 @@ describe('tir vm startup-script', () => {
   it('fails and names the ids that did not land', async () => {
     const harness = await createHarness({
       notebooks: {
-        // Only 61 is the project's; 999999 is dropped, as the API does.
+        // Only 61 is the project's; 999999 is left out.
         attachStartupScripts: vi.fn(() => Promise.resolve()),
         getNotebook: vi.fn(() =>
           Promise.resolve({ ...VM, init_scripts: [{ id: 61, name: 'setup' }] })

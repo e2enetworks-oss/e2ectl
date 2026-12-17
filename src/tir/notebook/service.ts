@@ -197,7 +197,7 @@ export const TIR_COMMITTED_POLICIES: Record<TirPostCommitBehavior, string> = {
   hourly: 'convert_to_hourly_billing'
 };
 
-// The one container and VM object. Owner fields are never read.
+// The one container and VM object.
 export function toTirNotebookItem(raw: TirNotebookApiItem): TirNotebookItem {
   const status = toTirStatus(raw.status);
   const reservedIps = raw.reserve_ip ?? [];

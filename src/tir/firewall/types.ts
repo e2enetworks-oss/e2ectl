@@ -1,8 +1,7 @@
 import type { TirContextOptions } from '../../app/context-options.js';
 import type { TirPlanItem } from '../plan/index.js';
 
-// One firewall as the API returns it. legs, protected_vms, route_mode and
-// stage_message are never read: the console does not show them.
+// One firewall as the API returns it. Only the fields the console shows.
 export interface TirFirewallApiItem {
   admin_access?: TirFirewallApiAdminAccess | null;
   cpu?: number | null;

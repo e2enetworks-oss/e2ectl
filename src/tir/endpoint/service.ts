@@ -258,7 +258,7 @@ export class TirEndpointService {
       options
     );
     const { credentials } = prepared;
-    // The backend saves an unknown model id as no model at all.
+    // Check the model id before it is sent.
     if (typeof prepared.body.model_id === 'number') {
       await this.assertModel(credentials, prepared.body.model_id);
     }
@@ -1030,7 +1030,7 @@ export class TirEndpointService {
       'Worker name',
       '<workerName>'
     );
-    // The project-scoped pre-read is mandatory, especially before this DELETE.
+    // Read the endpoint in its project first.
     const read = await this.preRead(id, options);
     const confirmed = await confirmUnlessForced(
       this.dependencies,
@@ -1747,8 +1747,8 @@ export class TirEndpointService {
       : undefined;
   }
 
-  // The hourly plan of the endpoint's own SKU, which the backend requires
-  // for a term that ends on hourly billing.
+  // The hourly plan of the endpoint's own SKU, needed for a term that ends on
+  // hourly billing.
   private async hourlyPlanFor(
     raw: TirEndpointApiItem,
     credentials: ResolvedTirCredentials
@@ -1806,9 +1806,7 @@ export class TirEndpointService {
             item.status === 'ready' ||
             item.status === 'running' ||
             (idleWhenZero && item.status === 'idle'),
-      // E2E works out error again on every worker change, and a worker that
-      // restarts turns the endpoint back to deploying, so error is not final:
-      // only the timeout ends the wait.
+      // An endpoint can leave error again, so only the timeout ends the wait.
       isFailed: (item) =>
         item.status === 'failed' || item.status === 'unavailable',
       label: `Model endpoint ${id}`,

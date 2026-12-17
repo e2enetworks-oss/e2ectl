@@ -103,8 +103,7 @@ describe('TirTokenService', () => {
       code: 'TIR_TOKEN_NAME_TAKEN'
     });
 
-    // E2E removes the new key before answering: a definite failure, and the
-    // API's internal wording reaches neither the message nor the details.
+    // A definite failure: nothing was created.
     const setup = await createService(
       client({
         createToken: vi.fn(() =>

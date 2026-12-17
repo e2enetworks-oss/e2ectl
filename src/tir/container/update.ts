@@ -119,8 +119,7 @@ export async function rename(
     return updateResult(task, 'name', false, toTirNotebookItem(task.raw));
   }
   assertNotSavingImage(task.raw, task.ref.id);
-  // A rename does not check the name, so check it here, across containers
-  // and VMs as create does.
+  // Check the new name here, across containers and VMs as create does.
   const taken = (await task.client.listNotebooks()).some(
     (notebook) => notebook.id !== task.ref.id && notebook.name === name
   );
@@ -192,8 +191,7 @@ export async function changePostCommitBehavior(
 
   const hourlyPlanId =
     behavior === 'hourly' ? await hourlyPlanOf(task, committedId) : null;
-  // The current committed id goes with it: an hourly id skips the API's
-  // checks and fails.
+  // The current committed id goes with it.
   const body = committedPlanRequest({
     committedPlanId: committedId,
     days: null,
@@ -233,8 +231,8 @@ export async function convertToCommitted(
     billing.committedPlanId ?? 0,
     billing.postCommitBehavior
   );
-  // The API does a plain convert only when the container is not stopped,
-  // stopping or failed; otherwise the plan update also starts it.
+  // A plain convert needs a container that is not stopped, stopping or failed;
+  // otherwise the plan update also starts it.
   const startsAfter = ['stopped', 'terminating', 'error'].includes(status);
   const question = `${startsAfter ? `Container ${id} ${describeTirStatus(status)}; converting it also starts it. ` : ''}${chargeQuestion(plan, choice)}`;
   if (!(await task.confirm(force, question))) {
@@ -443,8 +441,8 @@ function freeDiskLine(
   return `Its included workspace drops from ${before} GB to ${after} GB; ${billable} GB becomes billable.`;
 }
 
-// The API would quietly change only the end-of-term action of a committed
-// container, so plan changes are refused here.
+// A committed container changes only its end-of-term action, so plan changes
+// are refused here.
 function assertHourlyPlan(raw: TirNotebookApiItem, id: number): void {
   if (committedPriceId(raw) !== undefined) {
     throw containerError(

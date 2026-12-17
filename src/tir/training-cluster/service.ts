@@ -178,8 +178,7 @@ const NAME_MAX_LENGTH = 50;
 const POLL_INTERVAL_MS = 15_000;
 export const TRAINING_CLUSTER_DEFAULT_WAIT_TIMEOUT = '30m';
 
-// The console offers each change only in these statuses; the API takes
-// them in any status, so the CLI checks first.
+// The console offers each change only in these statuses.
 const RUNNING = ['running'];
 const NODE_STATUSES = [
   'initializing_worker_nodes',
@@ -192,7 +191,7 @@ const JOB_STATUSES = ['health_check_running', 'running'];
 const RECONFIGURE_STATUSES = ['creating', ...NODE_STATUSES];
 // Security groups taken in one call, as the API and console allow.
 const MAX_SECURITY_GROUPS = 5;
-// The controller restarts on a Slurm configuration change on this chart.
+// On this version, a Slurm configuration change restarts the controller.
 const CHART_RECREATES_CONTROLLER = '1.0.2';
 
 export const RESTART_SCOPES = ['cluster', 'workers', 'login'] as const;
@@ -1273,7 +1272,7 @@ export class TirTrainingClusterService {
     const attached = (await this.attachedGroups(context, id)).map((g) => g.id);
     const added = ids.filter((groupId) => !attached.includes(groupId));
     const skipped = ids.filter((groupId) => attached.includes(groupId));
-    // The API caps the ids sent, not the ones already attached.
+    // The limit is on the ids sent.
     if (added.length > MAX_SECURITY_GROUPS) {
       throw usageError(
         `Attach at most ${MAX_SECURITY_GROUPS} security groups in one call.`,
@@ -1297,7 +1296,7 @@ export class TirTrainingClusterService {
       return result;
     }
 
-    // The API does not say which id it could not find.
+    // Name every id that may be missing.
     const groups = await this.dependencies
       .createTirSecurityGroupClient(context.credentials)
       .listSecurityGroups();
@@ -1985,7 +1984,7 @@ export class TirTrainingClusterService {
       );
     }
 
-    // Nodes must come from the cluster's own rack, as the console checks.
+    // Nodes must be close to the cluster, as the console checks.
     const upgrade = await this.call(context, (c) => c.getUpgradePlans(item.id));
     const free = upgrade.available_inventory_count ?? 0;
     if (added > free) {
@@ -2875,8 +2874,7 @@ function assertScalable(item: TirTrainingClusterItem): void {
   }
 }
 
-// Convert runs only on a Running, hourly, GPU, non-private cluster; in any
-// other state the API would still charge the term.
+// Convert runs only on a Running, hourly, GPU, non-private cluster.
 function assertConvertible(cluster: TirTrainingClusterApiItem): void {
   const item = toClusterItem(cluster);
   if (item.status !== 'running') {

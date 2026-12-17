@@ -451,7 +451,7 @@ describe('TIR error mapping', () => {
   });
 });
 
-describe('names of internal machinery', () => {
+describe('terms a user cannot act on', () => {
   const reply = (errors: string, status: number): FetchLike =>
     replyWith(status, 'Failed', { code: status, errors, message: 'Failed' });
 

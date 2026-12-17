@@ -144,10 +144,9 @@ export function mapTirError(
   return error;
 }
 
-// A backend 4xx that wraps a failed upstream call (an outage, a busy quota, a
-// key store that could not be read). On a read it must exit 5 so waitForStatus
-// retries it; on a write it is an uncertain write (the after-write rule). Any
-// other error passes through.
+// A 4xx that means a temporary failure, not a refusal. On a read it must exit 5
+// so waitForStatus retries it; on a write it is an uncertain write (the
+// after-write rule). Any other error passes through.
 export function asUpstreamFailure(
   error: unknown,
   method: HttpMethod,
@@ -191,14 +190,14 @@ export function asUpstreamFailure(
   });
 }
 
-// The API names some products by internal names; say what users know.
+// Use the product names users know.
 function toPublicNames(text: string): string {
   return text.replace(/slinky[\s_-]?cluster(s?)/gi, 'training cluster$1');
 }
 
-// Backend terms a CLI user cannot act on. A sentence carrying one is replaced
-// whole by a plain one. "cluster" is not here: some products use it.
-// A hyphenated word is a resource name a customer chose, like pod-train.
+// Terms a CLI user cannot act on. A sentence carrying one is replaced whole by
+// a plain one. "cluster" is not here: some products use it. A hyphenated word
+// is a resource name a customer chose, like pod-train.
 const INTERNAL_NAME =
   /(?<![\w-])(?:offsite|workflows?|namespaces?|pods?|pvcs?|data plane|returned non-\d{3})(?![\w-])/i;
 

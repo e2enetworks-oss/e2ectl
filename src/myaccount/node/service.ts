@@ -1322,8 +1322,7 @@ function toNodeWaitError(error: unknown, nodeId: number): CliError {
   );
 }
 
-// E2E answers an unknown snapshot id with a web page instead of an error,
-// so check the id against the node's snapshots first.
+// Check the id against the node's snapshots first.
 async function assertSnapshotExists(
   client: NodeClient,
   nodeId: number,

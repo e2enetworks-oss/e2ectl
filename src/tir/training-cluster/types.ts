@@ -27,8 +27,7 @@ export interface TirTrainingClusterApiSpecs {
   variant?: string | null;
 }
 
-// One cluster from list or get. created_by and the internal fields are
-// never read.
+// One cluster from list or get.
 export interface TirTrainingClusterApiItem {
   committed_info?: {
     end_date?: string | null;
@@ -50,8 +49,8 @@ export interface TirTrainingClusterApiItem {
   } | null;
   // True as soon as login users are asked for.
   persistent_login_enabled?: boolean | null;
-  // Only on get. The controller restarts on a Slurm configuration change
-  // on chart 1.0.2.
+  // Only on get. Some versions restart the controller on a Slurm configuration
+  // change.
   chart_version?: string | null;
   // The project's slice of a private cluster; null on a plan.
   private_cloud_id?: number | null;
@@ -520,8 +519,7 @@ export interface TirTrainingClusterAlertOptions extends TirTrainingClusterForceO
   alertId: string[];
 }
 
-// An alert rule attached to a cluster. The API also sends the id of the rule
-// in its monitoring system; it is never read.
+// An alert rule attached to a cluster.
 export interface TirTrainingClusterApiAlert {
   alert: {
     id: number;

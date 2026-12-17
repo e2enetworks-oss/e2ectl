@@ -226,7 +226,7 @@ export class TirRegistryService {
     const context = await this.createContext(options);
     const registry = await readRegistry(context, id);
     const repository = toRepositoryName(registry, options.repository);
-    // E2E reports a delete of a missing repository as done, so check first.
+    // Check that the repository exists first.
     const rows = await readAllRepositories(context, id);
     if (
       !rows.some((row) => toRepositoryName(registry, row.name) === repository)

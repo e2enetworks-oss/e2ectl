@@ -832,8 +832,8 @@ export class TirVectorDbService {
     client: TirVectorDbClient,
     id: number
   ): Promise<void> {
-    // Refuse only a count that parses to 0; "" or a failed read defers to the
-    // backend, so a stray Failed snapshot can never be created for nothing.
+    // Refuse only a count that parses to 0; for "" or a failed read the API
+    // decides.
     let value: unknown;
     try {
       const gauge = await client.getGauge(id, 'collections_total');
@@ -1161,9 +1161,7 @@ export class TirVectorDbService {
     try {
       return (await this.readVectorDb(client, id, credentials, 'delete')).name;
     } catch (error: unknown) {
-      // The key store or the platform can block the one action that ends
-      // billing, so a 412 falls back to the list row and the delete still
-      // goes out.
+      // On a 412 the list row is used, so the delete still goes out.
       if (error instanceof AppError && error.httpStatus === 412) {
         try {
           const rows = await client.listVectorDbs();
@@ -1810,7 +1808,7 @@ const INTERNAL_DETAIL_NAMES: [RegExp, string][] = [
   [/VectorDB/gi, 'vector database']
 ];
 
-// Every branch keeps the backend text in details, so clean them last.
+// Every branch keeps the API text in details, so clean them last.
 function scrubDetails(error: AppError): AppError {
   const details = error.details.map((line) =>
     INTERNAL_DETAIL_NAMES.reduce(
@@ -1860,8 +1858,8 @@ function rewriteVectorDbMessage(
   return rewriteInternalNames(error);
 }
 
-// Unknown backend texts can still carry a product token. Replace the whole
-// message, and clean the details, so no internal name reaches the user.
+// Unknown API texts can be unclear. Replace the whole message, and clean the
+// details.
 function rewriteInternalNames(error: AppError): AppError {
   const token = /VectorDB|Qdrant Disk Size updation/i;
   const text = `${error.message}\n${tirApiText(error)}\n${error.details.join('\n')}`;

@@ -1,6 +1,5 @@
-// API rows to CLI output. Every output object is built field by field from
-// an allow-list: created_by, auto_repair, optimal_rack, key text and the
-// other internal fields never reach a table or --json.
+// API rows to CLI output. Every output object is built field by field from an
+// allow-list.
 import { formatApiMemory, parseApiCount, toTirStatus } from '../api.js';
 import { toTirImageItems } from '../image/index.js';
 import { toTirPlanItem, type TirPlanApiItem } from '../plan/index.js';
@@ -37,7 +36,7 @@ const POLICY_FROM_API: Record<string, TirPostCommitBehavior> = {
 // The billing type of a cluster on a private cluster.
 export const PRIVATE_CLUSTER_BILLING = 'private-cluster';
 
-// Jobs the platform runs to check GPUs are named hc-<run>-<node>.
+// Health check jobs are named hc-<run>-<node>.
 const HEALTH_CHECK_JOB_NAME = /^hc-\d+-\d+$/;
 
 // The console's label for a normalized status: "initializing_worker_nodes"
@@ -177,7 +176,7 @@ export function isGpuPlan(plan: TirPlanApiItem): boolean {
   return plan.series?.toUpperCase() !== 'CPU';
 }
 
-// Internal images and versions are never shown.
+// Only the images the console lists.
 export function toImageItems(
   images: TirTrainingClusterApiImage[]
 ): TirTrainingClusterImageItem[] {

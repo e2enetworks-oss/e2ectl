@@ -7,8 +7,7 @@ export interface TirSshKeyApiItem {
   total_resources?: number;
 }
 
-// One resource using a key. The reply also names the project owner, which
-// is never read.
+// One resource using a key.
 export interface TirSshKeyApiUsage {
   id: number;
   project_id: number | null;

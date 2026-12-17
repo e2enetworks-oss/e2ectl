@@ -1,6 +1,6 @@
 import type { TirContextOptions } from '../../app/context-options.js';
 
-// One SFS as the API returns it. created_by is never read.
+// One SFS as the API returns it.
 export interface TirSfsApiItem {
   created_at?: string | null;
   // Lossy ("1 TB" for 1500 GB); size_in_gb is the exact size.

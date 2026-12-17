@@ -13,8 +13,7 @@ export interface TirProjectItem {
 }
 
 // A project member row. The person's name and email live under
-// team_member.iam_user.added_user; created_by and other personal fields are
-// ignored.
+// team_member.iam_user.added_user.
 export interface TirProjectMemberApiItem {
   id: number;
   project_id: number;

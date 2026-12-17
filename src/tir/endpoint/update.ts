@@ -1,7 +1,6 @@
-// The PUT bodies for endpoint update and upgrade. The backend replaces the
-// whole record, so every field is rebuilt from the RAW pre-read, never from
-// the normalized copy: the normalizer strips env values and
-// private_image_details, and resending that would wipe them.
+// The PUT bodies for endpoint update and upgrade. An update sends the whole
+// record, so every field is rebuilt from the RAW pre-read, never from the
+// normalized copy.
 import { CliError, EXIT_CODES } from '../../core/errors.js';
 import { formatTirCommand } from '../api.js';
 import { encodeList } from './create.js';
@@ -201,8 +200,7 @@ export function buildUpgradeBody(
     | undefined
 ): Record<string, unknown> {
   const body = buildFullReplaceBody(raw, replaceAction, {}, stopped);
-  // A committed upgrade sends the committed plan: the backend only starts
-  // the term when the plan it receives is a committed one.
+  // A committed upgrade sends the committed plan.
   return {
     ...body,
     sku_item_price_id: committed?.sku_item_price_id ?? planId,
@@ -217,9 +215,8 @@ export function buildUpgradeBody(
   };
 }
 
-// The record holds s3://<bucket>/<path>, but a write sends <path> and the
-// backend rebuilds the URL from it, so an empty path would move the files to
-// the bucket root. No model or dataset means no path.
+// The record holds s3://<bucket>/<path>, but a write sends <path>. No model or
+// dataset means no path.
 function bucketPath(
   url: unknown,
   owner: Record<string, unknown> | undefined,

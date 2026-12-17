@@ -1,6 +1,6 @@
 import type { TirImageApiItem, TirImageItem } from './types.js';
 
-// One row per version. Internal images and versions are never shown.
+// One row per version. Only the images the console lists.
 export function toTirImageItems(image: TirImageApiItem): TirImageItem[] {
   if (image.is_internal === true) {
     return [];

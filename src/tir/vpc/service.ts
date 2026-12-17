@@ -180,8 +180,7 @@ export class TirVpcService {
     const result = await waitForStatus({
       describe: (item: TirVpcItem) => item.status,
       isDone: (item) => item.status === 'active',
-      // The platform defines a Failed status but never writes it, so a
-      // create that cannot settle times out instead.
+      // A create that cannot settle times out.
       isFailed: () => false,
       label: `VPC ${id}`,
       poll: { intervalMs: this.pollIntervalMs(), timeoutMs },

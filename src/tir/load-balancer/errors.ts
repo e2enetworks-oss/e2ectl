@@ -1,7 +1,6 @@
 // The API's known load balancer failures as public codes and next steps.
-// Control flow never depends on these texts: they only pick a clearer
-// message. A sentence that names an internal part of the platform is
-// replaced whole.
+// Control flow never depends on these texts: they only pick a clearer message.
+// A sentence that does not help the user is replaced whole.
 import { AppError, CliError, EXIT_CODES } from '../../core/errors.js';
 import {
   formatTirCommand,
@@ -271,8 +270,8 @@ const RULES: Rule[] = [
   }
 ];
 
-// The product's failures named, and every internal name removed. A 401, a
-// 403 and a retryable read pass through as the shared mapping made them.
+// The product's failures, in the words the commands use. A 401, a 403 and a
+// retryable read pass through as the shared mapping made them.
 export function explainError(
   error: unknown,
   context: ErrorContext = {}

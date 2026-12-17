@@ -4,11 +4,9 @@
 // - Lists are whole unless page_no and per_page are sent, so none are sent.
 // - Node counts must be JSON numbers, not strings.
 // - remove_dataset takes a list of ids; remove_sfs and remove_pfs take one.
-// - The images route ignores its path value; it is always Slurm.
-// - The reboot reply names the internal node; it is never read.
+// - The images are always Slurm ones.
 // - update_slurm_config replaces the whole configuration: a field left out
 //   is cleared, so the CLI always sends every field.
-// - Pod names carry an internal prefix; only their aliases are shown.
 import type { ApiEnvelope, ApiTransport } from '../../http/index.js';
 import type { TirPlanApiItem } from '../plan/index.js';
 import type { TirVpcIpApiItem } from '../reserved-ip/index.js';
@@ -73,8 +71,8 @@ export interface TirTrainingClusterClient {
     id: number,
     interval: string
   ): Promise<TirTrainingClusterApiOverview>;
-  // The pod's log lines: strings, or objects with a logs list. The whole log
-  // without a filter.
+  // The replica's log lines: strings, or objects with a logs list. The whole
+  // log without a filter.
   getPodLogs(
     id: number,
     podName: string,

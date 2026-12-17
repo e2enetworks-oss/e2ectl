@@ -5,7 +5,7 @@
 //   activity list sends them, for --limit.
 // - Metrics take the window as `range`, and the day is spelled 24h.
 // - The SSH key routes take public key text, not key ids.
-// - A failed SSH key push answers 412; it is an outage, not a refusal.
+// - A failed SSH key change can answer 412; it is temporary, not a refusal.
 // - A create or save that carries schedules answers each one in
 //   scheduled_policy_results, even when the group write itself went through.
 // - The load balancers that use a pool are found by its pool name, on the
@@ -34,8 +34,8 @@ import type {
 
 const GROUPS_PATH = '/notebooks/autoscale-groups/';
 
-// Backend 4xx texts that mean an upstream call failed, not that the request
-// was refused: a read exits 5 and a write is uncertain.
+// 4xx texts that mean a temporary failure, not a refusal: a read exits 5 and a
+// write is uncertain.
 export const AUTOSCALE_GROUP_UPSTREAM_PATTERNS: readonly RegExp[] = [
   /Failed to update SSH keys on the cluster/i,
   /Could not attach the VPC/i,

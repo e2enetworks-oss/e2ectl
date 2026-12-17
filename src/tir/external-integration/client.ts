@@ -1,8 +1,7 @@
 // API quirks:
 // - The list is paged; page_no and per_page fetch one page, and total_count
 //   rides beside data in the reply.
-// - A row carries created_by and integration_details; only id, name and
-//   integration_type are used. The token is stored apart and never returned.
+// - Only id, name and integration_type are used. The token is never returned.
 // - The detail read answers 201, not 200.
 // - Create and update check the token with Hugging Face, GitHub or W&B before
 //   saving; a rejected token is a 400.

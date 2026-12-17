@@ -1,5 +1,4 @@
-// Login User Management failures, in the words the commands use. The API's
-// own text is replaced, never shown.
+// Login User Management failures, in the words the commands use.
 import { AppError, CliError, EXIT_CODES } from '../../core/errors.js';
 import { isOutcomeUnknown, rebuildError, tirApiText } from '../api.js';
 import {
@@ -79,8 +78,7 @@ const FAILED: LoginRule = {
     `${LISTS(id)} Then try again, or contact support if it keeps failing.`
 };
 
-// The same for a new user: it fails after the name was taken, and E2E never
-// gives a name back.
+// The same for a new user: the name stays taken.
 export const CREATE_USER_FAILED: LoginRule = {
   ...FAILED,
   message:
@@ -212,7 +210,7 @@ export function loginNotFoundError(
   });
 }
 
-// E2E answered 200 but left some ids out, or all. doneIds went through.
+// Some ids were left out, or all. doneIds went through.
 export function loginPartialError(
   message: string,
   doneIds: number[],

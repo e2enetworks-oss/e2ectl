@@ -408,8 +408,7 @@ function readLlmSource(input: {
       'Pass --model-serve-type full for a complete model.'
     );
   }
-  // E2E downloads a Hugging Face model only with an integration's token;
-  // without one the server starts with no model and never becomes ready.
+  // A Hugging Face model needs an integration's token.
   if (input.huggingFaceId !== undefined && input.integrationId === undefined) {
     throw usage(
       'A Hugging Face model needs --hf-integration-id: E2E downloads the model with that external integration.',

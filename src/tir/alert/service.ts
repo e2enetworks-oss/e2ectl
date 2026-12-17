@@ -43,10 +43,9 @@ import type {
   TirAlertUpdateRequest
 } from './types.js';
 
-// CLI --resource-type -> the API's resource_type. An API type the CLI does not
-// manage (weka, the retired distributed_job, ...) gets a neutral label, never
-// the raw API name. gateway_service_l4 is an accepted input alias that the API
-// stores as gateway_service.
+// CLI --resource-type -> the API's resource_type. A type the CLI does not
+// manage gets a neutral label. gateway_service_l4 is an accepted input alias
+// that the API stores as gateway_service.
 export const API_RESOURCE_TYPES: Record<string, string> = {
   container: 'notebook',
   vm: 'vm',
@@ -555,8 +554,7 @@ function buildAlertUpdate(
     !(current.resource_type in METRICS_BY_RESOURCE_TYPE)
       ? (options.metric ?? current.metric)
       : normalizeMetric(options.metric, current.resource_type);
-  // The API keeps the stored condition when only the metric changes, and
-  // that condition can be wrong for the new metric.
+  // A new metric needs its own condition.
   if (
     metric !== current.metric &&
     (options.operator === undefined || options.threshold === undefined)
@@ -580,8 +578,7 @@ function buildAlertUpdate(
     severity: ifGiven(options.severity, toApiSeverity),
     threshold_value: condition.threshold
   };
-  // A new metric always carries its condition, so the API never keeps a
-  // stored value that changed after the read.
+  // A new metric always carries its condition.
   const keepCondition = wanted.metric_type !== undefined;
   const now: Record<string, unknown> = {
     evaluate_for: current.duration,
@@ -788,9 +785,8 @@ function explainSlackTestError(error: unknown): unknown {
   return error;
 }
 
-// A Slack webhook URL or bot token is a secret, but the API can echo it: a
-// failed test call returns the raw request error, which names the webhook
-// path. So every error from a call that sent one is masked.
+// A Slack webhook URL or bot token is a secret, so every error from a call that
+// sent one is masked.
 async function hidingSlackSecrets<T>(
   config: TirAlertSlackConfig | undefined,
   call: Promise<T>

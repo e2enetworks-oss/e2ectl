@@ -3,8 +3,8 @@
 // - get reconciles a Creating row, so --wait polls it.
 // - create checks the CIDR on cidr/validate/ first; the free ranges come
 //   from cidr/available/ only when the check refuses.
-// - Attach and detach validate with a raw DRF body (no envelope); the
-//   transport flattens it.
+// - Attach and detach errors come without the usual envelope; the transport
+//   flattens them.
 import type { ApiEnvelope, ApiTransport } from '../../http/index.js';
 import type {
   TirVpcApiItem,
