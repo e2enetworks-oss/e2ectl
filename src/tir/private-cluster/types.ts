@@ -61,11 +61,32 @@ export interface TirPrivateClusterApiItem {
 export interface TirPrivateClusterApiProjectAllocation {
   free_nodes_count?: number | null;
   id: number;
+  // True when every node of the private cluster has local storage.
+  is_local_pv_enabled?: boolean | null;
   nodes_count?: number | null;
   parent_private_cluster_id?: number | null;
   private_cluster_name?: string | null;
   sku_details?: { specs?: TirPrivateClusterApiSpecs | null } | null;
   status?: string | null;
+}
+
+// One node of a project's slice, with what is free on it. worker_type and the
+// other internal fields are never read.
+export interface TirPrivateClusterApiNode {
+  free_cpu?: number | null;
+  free_gpu?: number | null;
+  free_memory?: number | null;
+  local_pv?:
+    | {
+        id: number;
+        is_local_pv_available?: boolean | null;
+        // Who uses it, in words; empty when it is free.
+        local_pv_usage_info?: string | null;
+        pv_display_name?: string | null;
+        size?: number | null;
+      }[]
+    | null;
+  name: string;
 }
 
 export interface TirPrivateClusterCreateBody {
@@ -116,12 +137,26 @@ export interface TirPrivateClusterItem {
   status: string;
 }
 
+export interface TirPrivateClusterNodeItem {
+  free: { gpu: number | null; memory_gb: number | null; vcpu: number | null };
+  // null when the private cluster has no local storage.
+  local_storage: {
+    available: boolean;
+    id: number;
+    name: string | null;
+    size_gb: number | null;
+    usage: string | null;
+  } | null;
+  name: string;
+}
+
 // What a container, VM or endpoint create needs to run on a private
 // cluster from the current project.
 export interface TirPrivateClusterReference {
   // Nodes of the project's slice with nothing running on them.
   free_nodes: number | null;
   gpu_type: string | null;
+  has_local_storage: boolean;
   // The project's slice of the cluster; creates send it as private_cloud_id.
   private_cloud_id: number;
   private_cluster_id: number;
@@ -156,6 +191,12 @@ export interface TirPrivateClusterListCommandResult {
 export interface TirPrivateClusterGetCommandResult {
   action: 'get';
   item: TirPrivateClusterItem;
+}
+
+export interface TirPrivateClusterNodeListCommandResult {
+  action: 'node-list';
+  items: TirPrivateClusterNodeItem[];
+  private_cluster_id: number;
 }
 
 export interface TirPrivateClusterPlanListCommandResult {
@@ -197,4 +238,5 @@ export type TirPrivateClusterCommandResult =
   | TirPrivateClusterDeleteCommandResult
   | TirPrivateClusterGetCommandResult
   | TirPrivateClusterListCommandResult
+  | TirPrivateClusterNodeListCommandResult
   | TirPrivateClusterPlanListCommandResult;

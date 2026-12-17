@@ -69,6 +69,14 @@ e2ectl tir private-cluster allocation remove 31 --nodes 1 --project-id 501
 - Neither changes billing: every node of the private cluster is billed already.
 - `get` shows how many nodes each project holds, how many are in use and how many are free.
 
+```bash
+e2ectl tir private-cluster node list 31
+```
+
+`node list` shows the nodes the current project holds, with the GPUs, CPU and memory free on each.
+When the private cluster has local storage, it also shows each node's storage, its size and whether
+it is available.
+
 ## Run Containers, VMs And Endpoints On It
 
 Once the current project holds nodes of a private cluster, `container create`, `vm create` and
@@ -91,6 +99,16 @@ e2ectl tir endpoint create --name qwen-private --framework vllm --framework-vers
   GPUs, else 30 GB) is still billed. There is no committed billing on a private cluster, so
   `--plan-id`, `--billing-type committed`, `--committed-plan-id` and `--post-commit-behavior` are
   refused with `--private-cluster-id`.
+
+## Run A Training Cluster On It
+
+A training cluster takes whole nodes, so give `--nodes` instead of `--cpu`, `--memory` and `--gpu`:
+
+```bash
+e2ectl tir training-cluster create --name llm-train-a --private-cluster-id 31 --nodes 2 --image-version-id <image-version-id> --ssh-key-id <ssh-key-id> --sfs-id <sfs-id>:/shared
+```
+
+See [TIR training clusters](./tir-training-cluster.md) for its local storage, scaling and billing.
 
 ## Delete
 
@@ -144,6 +162,8 @@ item:
 }
 ```
 
+- `node list` returns `items`, each with `name`, `free` (`gpu`, `vcpu`, `memory_gb`) and
+  `local_storage` (`id`, `name`, `size_gb`, `available` and `usage`, or `null`).
 - `create` returns `items`, `billing` and `cancelled`; `waited` is always `false`.
 - `allocation add` and `allocation remove` return the private cluster as `item`, the
   `project_id` and the project's new `allocated_nodes`.
@@ -163,7 +183,7 @@ item:
 | `TIR_PRIVATE_CLUSTER_IN_USE`         | Services still run on it. Delete the ones the message names, then retry.                 |
 | `TIR_PRIVATE_CLUSTER_NODES_IN_USE`   | Nodes running services cannot be removed from a project. Remove fewer.                   |
 | `TIR_PRIVATE_CLUSTER_NOT_IN_PROJECT` | A create named a private cluster the project holds no nodes of. Allocate nodes first.    |
-| `TIR_PRIVATE_CLUSTER_FULL`           | A create asked for more CPU, GPUs or memory than is free. Ask for less.                  |
+| `TIR_PRIVATE_CLUSTER_FULL`           | A create asked for more CPU, GPUs, memory or nodes than is free. Ask for less.           |
 | `TIR_WRITE_UNCERTAIN`                | The change may have gone through. Check `get` or `list` before you retry.                |
 | `CONFIRMATION_REQUIRED`              | The command asks first. Add `--force` in scripts and with `--json`.                      |
 | `USAGE`                              | A flag is missing or wrong; the message names it. Nothing was sent.                      |
@@ -173,4 +193,5 @@ item:
 - [TIR](./tir.md)
 - [TIR containers](./tir-containers.md)
 - [TIR inference](./tir-inference.md)
+- [TIR training clusters](./tir-training-cluster.md)
 - [TIR VMs](./tir-vm.md)

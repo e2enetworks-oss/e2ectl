@@ -209,8 +209,8 @@ Every `e2ectl tir` command. Add `--help` to a command for its flags.
 - `e2ectl tir training-cluster get <clusterId>`: Show one training cluster and how to connect to it.
 - `e2ectl tir training-cluster create`: Create a training cluster. Needs an SSH key and at least one SFS, PFS or dataset mount. On a free-credit account, the cluster is deleted if your credits go negative.
 - `e2ectl tir training-cluster delete <clusterId>`: Delete a training cluster. Returns when the record is gone; mounted storage is kept.
-- `e2ectl tir training-cluster terminate <clusterId>`: Stop a training cluster for good: nodes are released and billing stops. The record stays until you delete it.
-- `e2ectl tir training-cluster scale <clusterId>`: Change the node count of a running hourly cluster. Always asks first; going up shows the price. Going down needs the nodes to remove (from node list).
+- `e2ectl tir training-cluster terminate <clusterId>`: Stop a training cluster for good: nodes are released and billing stops (a private cluster stays billed). The record stays until you delete it.
+- `e2ectl tir training-cluster scale <clusterId>`: Change the node count of a running cluster on hourly billing or a private cluster. Always asks first; going up shows the price. Going down needs the nodes to remove (from node list).
 - `e2ectl tir training-cluster restart <clusterId>`: Restart a running cluster: all of it, its workers, or its login service.
 - `e2ectl tir training-cluster reconfigure <clusterId>`: Apply the cluster's saved settings to it again (the console's Reconfigure Cluster), from Creating until Running.
 - `e2ectl tir training-cluster update <clusterId>`: Change the image of a running cluster, or convert a running hourly cluster to committed billing. One change per call.
@@ -535,6 +535,7 @@ Every `e2ectl tir` command. Add `--help` to a command for its flags.
 - `e2ectl tir private-cluster list`: List the private clusters of the account in this location.
 - `e2ectl tir private-cluster get <clusterId>`: Show one private cluster: plan, billing, nodes and how they are allocated to projects.
 - `e2ectl tir private-cluster create`: Create a private cluster of dedicated GPU nodes. Billing starts at once for every node, used or not, until you delete it; nodes cannot be removed later. Asks first; --force skips.
+- `e2ectl tir private-cluster node list <clusterId>`: List the project's nodes of a private cluster: free GPUs, CPU and memory, and each node's local storage for training-cluster create --local-storage-id.
 - `e2ectl tir private-cluster allocation add <clusterId>`: Allocate more of the cluster's unallocated nodes to the project. No extra charge: the cluster's nodes are already billed.
 - `e2ectl tir private-cluster allocation remove <clusterId>`: Return some of the project's free nodes to the cluster. Nodes running services cannot be removed. Billing does not change.
 - `e2ectl tir private-cluster delete <clusterId>`: Delete a private cluster once nothing runs on it. Its nodes go back to E2E and billing stops; a committed charge is not refunded.

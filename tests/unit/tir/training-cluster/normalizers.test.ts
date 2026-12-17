@@ -89,6 +89,7 @@ describe('toClusterItem', () => {
         name: 'GDC.H100',
         vcpu: 32
       },
+      private_cluster_name: null,
       status: 'ready',
       workers: { ready: 2, total: 2 }
     });

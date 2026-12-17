@@ -444,6 +444,103 @@ describe('tir training-cluster against a fake TIR API', () => {
     );
   }, 30_000);
 
+  it('creates on a private cluster with local storage, then scales it without a price', async () => {
+    const onPrivate = {
+      ...CLUSTER,
+      private_cloud_id: 401,
+      private_cloud_name: 'gpu-pool'
+    };
+    const planQueries: (string | undefined)[] = [];
+    await withFixture(
+      {
+        ...CREATE_READS,
+        [`GET ${TC}501/`]: () => ok(onPrivate),
+        [`GET ${TC}501/upgrade-plans/`]: () =>
+          ok({ ...SKU, available_inventory_count: 1, plans: [] }),
+        [`GET ${TC}plans/`]: (request) => {
+          planQueries.push(request.query.private_cloud_id);
+          return ok([{ ...SKU, available_inventory_count: 1, plans: [] }]);
+        },
+        'GET /gpu/node-allocations/': () =>
+          ok([
+            {
+              id: 401,
+              is_local_pv_enabled: true,
+              nodes_count: 2,
+              parent_private_cluster_id: 31,
+              private_cluster_name: 'gpu-pool'
+            }
+          ]),
+        'GET /gpu/node-allocations/401/nodes-info/': () =>
+          ok([
+            {
+              local_pv: [{ id: 91, is_local_pv_available: true, size: 7000 }],
+              name: 'e2e_node_1001'
+            }
+          ]),
+        [`POST ${TC}`]: () => ok({ ...onPrivate, status: 'Creating' }, 201),
+        [`PUT ${TC}501/`]: () => ok({ ...onPrivate, no_of_nodes: 3 })
+      },
+      async (fixture) => {
+        const created = await runBuiltCli(
+          [
+            '--json',
+            'tir',
+            'training-cluster',
+            'create',
+            '--name',
+            'llm-train-b',
+            '--private-cluster-id',
+            '31',
+            '--local-storage-id',
+            '91',
+            '--image-version-id',
+            '12',
+            '--ssh-key-id',
+            '301',
+            '--sfs-id',
+            '77:/shared'
+          ],
+          { env: fixture.env }
+        );
+        expect(created.stderr).toBe('');
+        expect(created.exitCode).toBe(0);
+        expect(JSON.parse(created.stdout)).toMatchObject({
+          billing: { billing_type: 'private-cluster' },
+          items: [{ private_cluster_name: 'gpu-pool' }]
+        });
+        const post = fixture.server.requests.find((r) => r.method === 'POST');
+        const body = JSON.parse(post?.body ?? '{}') as Record<string, unknown>;
+        expect(body).toMatchObject({
+          local_storage_ids: [91],
+          no_of_nodes: 1,
+          private_cloud_id: 401
+        });
+        expect(body).not.toHaveProperty('sku_id');
+        expect(body).not.toHaveProperty('sku_item_price_id');
+        expect(planQueries).toEqual(['401']);
+
+        const scaled = await runBuiltCli(
+          [
+            '--json',
+            'tir',
+            'training-cluster',
+            'scale',
+            '501',
+            '--nodes',
+            '3',
+            '--force'
+          ],
+          { env: fixture.env }
+        );
+        expect(scaled.exitCode).toBe(0);
+        expect(puts(fixture)).toEqual([
+          { action: 'scale_cluster', additional_nodes: 1 }
+        ]);
+      }
+    );
+  }, 60_000);
+
   it('scales down by node name', async () => {
     await withFixture(
       {

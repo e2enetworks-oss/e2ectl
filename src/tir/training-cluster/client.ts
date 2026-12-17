@@ -59,7 +59,8 @@ export interface TirTrainingClusterClient {
   listClusters(): Promise<TirTrainingClusterApiItem[]>;
   listImages(): Promise<TirTrainingClusterApiImage[]>;
   listJobs(id: number): Promise<TirTrainingClusterApiJobs>;
-  listPlans(): Promise<TirPlanApiItem[]>;
+  // With a private cluster slice: its own machine type and free nodes.
+  listPlans(privateCloudId?: number): Promise<TirPlanApiItem[]>;
   listPods(id: number): Promise<TirTrainingClusterApiPod[]>;
   listSecurityGroups(id: number): Promise<{ id: number; name: string }[]>;
   // The partitions Slurm knows now, the platform's own included.
@@ -201,9 +202,12 @@ export class TirTrainingClusterApiClient implements TirTrainingClusterClient {
     return response.data;
   }
 
-  async listPlans(): Promise<TirPlanApiItem[]> {
+  async listPlans(privateCloudId?: number): Promise<TirPlanApiItem[]> {
     const response = await this.transport.get<ApiEnvelope<TirPlanApiItem[]>>(
-      `${CLUSTER_PATH}plans/`
+      `${CLUSTER_PATH}plans/`,
+      privateCloudId === undefined
+        ? undefined
+        : { query: { private_cloud_id: String(privateCloudId) } }
     );
     return response.data;
   }

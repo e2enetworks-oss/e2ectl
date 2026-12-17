@@ -38,6 +38,7 @@ import {
   type TirPfsClient
 } from '../pfs/index.js';
 import type { TirPlanApiItem } from '../plan/index.js';
+import type { TirPrivateClusterClient } from '../private-cluster/index.js';
 import {
   assertUsableReservedIp,
   type TirReservedIpClient
@@ -76,6 +77,14 @@ import {
   toPlanItems,
   toStorageItem
 } from './normalizers.js';
+import {
+  onPrivateCluster,
+  parsePrivateClusterChoice,
+  preparePrivateCluster,
+  type PrivateClusterChoice,
+  privateClusterName,
+  releaseEffect
+} from './private.js';
 import {
   adoptLivePartitions,
   assertCreatable,
@@ -121,6 +130,7 @@ import type {
   TirTrainingClusterPartitionRemoveResult,
   TirTrainingClusterPartitionListResult,
   TirTrainingClusterPartitionOptions,
+  TirTrainingClusterPlacement,
   TirTrainingClusterPlanListResult,
   TirTrainingClusterReconfigureResult,
   TirTrainingClusterReservedIpChangeResult,
@@ -230,6 +240,9 @@ export interface TirTrainingClusterServiceDependencies {
   confirm(message: string): Promise<boolean>;
   createTirDatasetClient(credentials: ResolvedTirCredentials): TirDatasetClient;
   createTirPfsClient(credentials: ResolvedTirCredentials): TirPfsClient;
+  createTirPrivateClusterClient(
+    credentials: ResolvedTirCredentials
+  ): TirPrivateClusterClient;
   createTirReservedIpClient(
     credentials: ResolvedTirCredentials
   ): TirReservedIpClient;
@@ -268,7 +281,7 @@ type BillingChoice =
     };
 
 interface CreateInput {
-  billing: BillingChoice;
+  billing: BillingChoice | PrivateClusterChoice;
   imageVersionId: number;
   mounts: Mounts;
   name: string;
@@ -428,7 +441,7 @@ export class TirTrainingClusterService {
     const confirmed = await confirmByTypingUnlessForced(
       this.dependencies,
       options.force,
-      `Delete training cluster ${cluster.name} (${id})? Running jobs stop, nodes are released and billing stops. Mounted storage is kept.`,
+      `Delete training cluster ${cluster.name} (${id})? Running jobs stop, ${releaseEffect(toClusterItem(cluster))}. Mounted storage is kept.`,
       'training cluster name',
       cluster.name
     );
@@ -474,7 +487,7 @@ export class TirTrainingClusterService {
     const confirmed = await confirmByTypingUnlessForced(
       this.dependencies,
       options.force,
-      `Terminate training cluster ${cluster.name} (${id})? Running jobs stop, nodes are released and billing stops. The record stays until you delete it.`,
+      `Terminate training cluster ${cluster.name} (${id})? Running jobs stop, ${releaseEffect(result.item)}. The record stays until you delete it.`,
       'training cluster name',
       cluster.name
     );
@@ -503,7 +516,7 @@ export class TirTrainingClusterService {
           code: 'TIR_WAIT_TIMEOUT',
           details: [`Training cluster ID: ${id}`],
           exitCode: EXIT_CODES.general,
-          suggestion: `Billing stopped when termination began. Check ${tcCommand(`get ${id}`)}.`
+          suggestion: `${onPrivateCluster(result.item) ? '' : 'Billing stopped when termination began. '}Check ${tcCommand(`get ${id}`)}.`
         });
       }
 
@@ -1668,11 +1681,11 @@ export class TirTrainingClusterService {
     warnings: string[];
   }> {
     const { client, credentials } = context;
-    const [plans, images, clusters, group, mounts] = await this.call(
+    const [choice, images, clusters, group, mounts] = await this.call(
       context,
       () =>
         Promise.all([
-          client.listPlans(),
+          this.choosePlacement(context, input.billing, input.nodes),
           client.listImages(),
           client.listClusters(),
           this.securityGroup(credentials, input.securityGroupId),
@@ -1684,47 +1697,83 @@ export class TirTrainingClusterService {
         ])
     );
 
-    const sku = findSku(plans, input.billing);
-    assertCapacity(sku, input.nodes);
     assertImageListed(images, input.imageVersionId);
     assertNameFree(clusters, input.name);
 
-    const terms =
-      input.billing.type === 'committed'
-        ? await this.committedTerms(context, sku, input.billing)
-        : { next: null, policy: '' };
-    const question =
-      input.billing.type === 'committed'
-        ? chargeQuestion(
-            priceOf(sku, input.billing.committedPlanId),
-            input.billing.committedPlanId,
-            input.nodes,
-            input.billing.behavior
-          )
-        : undefined;
-
     return {
       body: {
-        committed_instance_policy: terms.policy,
+        ...choice.body,
         dataset_mount_list: mounts.dataset,
         image_version_id: input.imageVersionId,
         lifecycle_script: lifecycleScript,
         name: input.name,
-        next_sku_item_price_id: terms.next,
         no_of_nodes: input.nodes,
         pfs_mount_list: mounts.pfs,
         script_added: lifecycleScript !== '',
         security_group_id: group.id,
         sfs_mount_list: mounts.sfs,
-        sku_id: sku.sku_id!,
-        sku_item_price_id:
-          input.billing.type === 'committed'
-            ? input.billing.committedPlanId
-            : input.billing.planId,
         ssh_key_ids: input.sshKeyIds
       },
-      chargeQuestion: question,
-      warnings: group.warning === undefined ? [] : [group.warning]
+      chargeQuestion: choice.chargeQuestion,
+      warnings: [
+        ...(group.warning === undefined ? [] : [group.warning]),
+        ...choice.warnings
+      ]
+    };
+  }
+
+  private async choosePlacement(
+    context: Context,
+    billing: CreateInput['billing'],
+    nodes: number
+  ): Promise<{
+    body: TirTrainingClusterPlacement;
+    chargeQuestion?: string;
+    warnings: string[];
+  }> {
+    const { client, credentials } = context;
+    if (billing.type === 'private-cluster') {
+      return await preparePrivateCluster(
+        {
+          privateCluster:
+            this.dependencies.createTirPrivateClusterClient(credentials),
+          trainingCluster: client
+        },
+        billing,
+        nodes,
+        { location: credentials.location, projectId: credentials.project_id }
+      );
+    }
+
+    const sku = findSku(await client.listPlans(), billing);
+    assertCapacity(sku, nodes);
+    if (billing.type === 'hourly') {
+      return {
+        body: {
+          committed_instance_policy: '',
+          next_sku_item_price_id: null,
+          sku_id: sku.sku_id!,
+          sku_item_price_id: billing.planId
+        },
+        warnings: []
+      };
+    }
+
+    const terms = await this.committedTerms(context, sku, billing);
+    return {
+      body: {
+        committed_instance_policy: terms.policy,
+        next_sku_item_price_id: terms.next,
+        sku_id: sku.sku_id!,
+        sku_item_price_id: billing.committedPlanId
+      },
+      chargeQuestion: chargeQuestion(
+        priceOf(sku, billing.committedPlanId),
+        billing.committedPlanId,
+        nodes,
+        billing.behavior
+      ),
+      warnings: []
     };
   }
 
@@ -1787,6 +1836,7 @@ export class TirTrainingClusterService {
     if (result === undefined) {
       const workers = last === undefined ? undefined : toClusterItem(last);
       throw tirWaitTimeoutError({
+        billed: workers === undefined || !onPrivateCluster(workers),
         id,
         noun: 'Training cluster',
         product: 'training-cluster',
@@ -1818,9 +1868,10 @@ export class TirTrainingClusterService {
     timeoutMs: number,
     isDone: (cluster: TirTrainingClusterApiItem) => boolean
   ): Promise<TirTrainingClusterApiItem> {
-    const { result } = await this.waitFor(context, id, timeoutMs, isDone);
+    const { last, result } = await this.waitFor(context, id, timeoutMs, isDone);
     if (result === undefined) {
       throw tirWaitTimeoutError({
+        billed: last === undefined || !onPrivateCluster(toClusterItem(last)),
         id,
         noun: 'Training cluster',
         product: 'training-cluster'
@@ -1899,12 +1950,14 @@ export class TirTrainingClusterService {
         }
       );
     }
-    const cost = formatAddedCost({
-      added,
-      currency: item.billing.currency,
-      price: item.billing.unit_price,
-      unit: 'node'
-    });
+    const cost = onPrivateCluster(item)
+      ? `The added node${added === 1 ? '' : 's'} come${added === 1 ? 's' : ''} from ${privateClusterName(item)}, whose plan already covers ${added === 1 ? 'it' : 'them'}.`
+      : formatAddedCost({
+          added,
+          currency: item.billing.currency,
+          price: item.billing.unit_price,
+          unit: 'node'
+        });
     const confirmed = await confirmUnlessForced(
       this.dependencies,
       force,
@@ -2482,7 +2535,7 @@ function parseCreateInput(
   assertUniqueMountPaths(all);
 
   return {
-    billing: parseCreateBilling(options),
+    billing: parsePrivateClusterChoice(options) ?? parseCreateBilling(options),
     imageVersionId: normalizePositiveId(
       options.imageVersionId,
       'Image version ID',
@@ -2566,7 +2619,7 @@ function parseCreateBilling(
   if (planId === undefined) {
     throw usageError(
       'Pass --plan-id (the Hourly Plan ID from `e2ectl tir training-cluster plan list`).',
-      'Or pass --billing-type committed --committed-plan-id <id>.'
+      'Or pass --billing-type committed --committed-plan-id <id>, or --private-cluster-id <id>.'
     );
   }
   return { planId, type: 'hourly' };
@@ -2755,9 +2808,9 @@ function assertScalable(item: TirTrainingClusterItem): void {
   if (item.status !== 'running') {
     throw notRunningError(cluster, RUNNING, 'Scaling');
   }
-  if (item.billing.billing_type !== 'hourly') {
+  if (item.billing.billing_type !== 'hourly' && !onPrivateCluster(item)) {
     throw new CliError(
-      `Training cluster ${item.name} (${item.id}) is on committed billing. Scaling is available only on hourly billing.`,
+      `Training cluster ${item.name} (${item.id}) is on committed billing. Scaling is available only on hourly billing or a private cluster.`,
       { code: 'TIR_TRAINING_CLUSTER_COMMITTED', exitCode: EXIT_CODES.general }
     );
   }
@@ -2777,12 +2830,12 @@ function assertConvertible(cluster: TirTrainingClusterApiItem): void {
     throw notRunningError(item, RUNNING, 'Converting to committed billing');
   }
 
-  const committed = item.billing.billing_type !== 'hourly';
+  const onPrivate = onPrivateCluster(item);
+  const committed = !onPrivate && item.billing.billing_type !== 'hourly';
   const reason = committed
     ? 'is already on committed billing'
-    : cluster.private_cloud_id !== undefined &&
-        cluster.private_cloud_id !== null
-      ? 'is a private cluster'
+    : onPrivate
+      ? `runs on ${privateClusterName(item)}, whose plan covers it`
       : cluster.sku_details?.specs?.series?.toUpperCase() === 'CPU'
         ? 'is a CPU cluster'
         : undefined;
@@ -2954,7 +3007,7 @@ function chargeQuestion(
 }
 
 function createBilling(
-  billing: BillingChoice
+  billing: CreateInput['billing']
 ): TirTrainingClusterCreateResult['billing'] {
   return billing.type === 'committed'
     ? {
@@ -2962,7 +3015,7 @@ function createBilling(
         committed_plan_id: billing.committedPlanId,
         post_commit_behavior: billing.behavior
       }
-    : { billing_type: 'hourly' };
+    : { billing_type: billing.type };
 }
 
 function deleteResult(

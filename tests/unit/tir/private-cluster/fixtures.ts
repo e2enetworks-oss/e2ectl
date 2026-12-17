@@ -2,6 +2,7 @@ import { createProgram } from '../../../../src/app/program.js';
 import { ConfigStore } from '../../../../src/config/store.js';
 import { AppError } from '../../../../src/core/errors.js';
 import type { TirPlanApiGroups } from '../../../../src/tir/plan/index.js';
+import type { TirPrivateClusterApiNode } from '../../../../src/tir/private-cluster/types.js';
 import type {
   TirPrivateClusterApiItem,
   TirPrivateClusterClient
@@ -156,6 +157,9 @@ export function clientMocks() {
     ),
     listClusters: vi.fn((): Promise<TirPrivateClusterApiItem[]> =>
       Promise.resolve([CLUSTER])
+    ),
+    listNodes: vi.fn((): Promise<TirPrivateClusterApiNode[]> =>
+      Promise.resolve([])
     ),
     listProjectAllocations: vi.fn(() => Promise.resolve([])),
     setProjectNodes: vi.fn((): Promise<TirPrivateClusterApiItem> =>

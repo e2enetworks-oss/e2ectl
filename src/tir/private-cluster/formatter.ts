@@ -4,7 +4,8 @@ import { formatTirCommand } from '../api.js';
 import { renderTirPlanTable } from '../plan/index.js';
 import type {
   TirPrivateClusterCommandResult,
-  TirPrivateClusterItem
+  TirPrivateClusterItem,
+  TirPrivateClusterNodeItem
 } from './types.js';
 
 export function renderTirPrivateClusterResult(
@@ -22,17 +23,14 @@ function renderHuman(result: TirPrivateClusterCommandResult): string {
       return renderList(result.items);
     case 'get':
       return renderDetail(result.item);
+    case 'node-list':
+      return renderNodes(result.items);
     case 'plan-list':
       return result.items.length === 0
         ? 'No private cluster plans are offered in this location right now.\n'
         : renderTirPlanTable(result.items, { freeNodes: true });
-    case 'create': {
-      const item = result.items[0];
-      if (result.cancelled || item === undefined) {
-        return 'Create cancelled.\n';
-      }
-      return `Created private cluster ${item.name} (${item.id}) with ${item.nodes.total ?? '?'} nodes.\nAllocate nodes to a project with \`${formatTirCommand(`private-cluster allocation add ${item.id} --nodes <n>`)}\`.\n`;
-    }
+    case 'create':
+      return renderCreate(result);
     case 'allocation-add':
     case 'allocation-remove':
       return `Project ${result.project_id} now holds ${result.allocated_nodes} node${result.allocated_nodes === 1 ? '' : 's'} of private cluster ${result.item.name} (${result.private_cluster_id}); ${result.item.nodes.unallocated ?? '?'} unallocated.\n`;
@@ -41,6 +39,16 @@ function renderHuman(result: TirPrivateClusterCommandResult): string {
         ? 'Deletion cancelled.\n'
         : `Deleted private cluster ${result.private_cluster_id}.\n`;
   }
+}
+
+function renderCreate(
+  result: Extract<TirPrivateClusterCommandResult, { action: 'create' }>
+): string {
+  const item = result.items[0];
+  if (result.cancelled || item === undefined) {
+    return 'Create cancelled.\n';
+  }
+  return `Created private cluster ${item.name} (${item.id}) with ${item.nodes.total ?? '?'} nodes.\nAllocate nodes to a project with \`${formatTirCommand(`private-cluster allocation add ${item.id} --nodes <n>`)}\`.\n`;
 }
 
 function renderList(items: TirPrivateClusterItem[]): string {
@@ -70,6 +78,42 @@ function renderList(items: TirPrivateClusterItem[]): string {
       count(item.nodes.total),
       count(item.nodes.allocated),
       count(item.nodes.unallocated)
+    ]);
+  }
+  return `${table.toString()}\n`;
+}
+
+function renderNodes(items: TirPrivateClusterNodeItem[]): string {
+  if (items.length === 0) {
+    return 'No nodes reported yet.\n';
+  }
+
+  const withStorage = items.some((item) => item.local_storage !== null);
+  const table = buildTable({
+    head: [
+      'Node',
+      'Free GPUs',
+      'Free vCPU',
+      'Free Memory (GB)',
+      ...(withStorage
+        ? ['Local Storage ID', 'Local Storage', 'Size (GB)', 'Available']
+        : [])
+    ]
+  });
+  for (const { free, local_storage: storage, name } of items) {
+    table.push([
+      name,
+      count(free.gpu),
+      count(free.vcpu),
+      count(free.memory_gb),
+      ...(withStorage
+        ? [
+            count(storage?.id ?? null),
+            storage?.name ?? '',
+            count(storage?.size_gb ?? null),
+            storage?.available === true ? 'yes' : 'no'
+          ]
+        : [])
     ]);
   }
   return `${table.toString()}\n`;

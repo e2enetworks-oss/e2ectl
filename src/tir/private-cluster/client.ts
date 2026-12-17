@@ -11,6 +11,7 @@ import type { ApiEnvelope, ApiTransport } from '../../http/index.js';
 import type { TirPlanApiItem } from '../plan/index.js';
 import type {
   TirPrivateClusterApiItem,
+  TirPrivateClusterApiNode,
   TirPrivateClusterApiProjectAllocation,
   TirPrivateClusterCreateBody
 } from './types.js';
@@ -27,6 +28,8 @@ export interface TirPrivateClusterClient {
   // The standard plan behind an IndiaAI plan; null when there is none.
   getIndiaAiCounterpart(skuId: number): Promise<TirPlanApiItem | null>;
   listClusters(): Promise<TirPrivateClusterApiItem[]>;
+  // The nodes of one slice, by the slice's id.
+  listNodes(privateCloudId: number): Promise<TirPrivateClusterApiNode[]>;
   // The private cluster slices the current project holds.
   listProjectAllocations(): Promise<TirPrivateClusterApiProjectAllocation[]>;
   // Sets the number of nodes a project holds in the cluster.
@@ -74,6 +77,13 @@ export class TirPrivateClusterApiClient implements TirPrivateClusterClient {
       await this.transport.get<ApiEnvelope<TirPrivateClusterApiItem[]>>(
         PRIVATE_CLUSTER_PATH
       );
+    return response.data;
+  }
+
+  async listNodes(privateCloudId: number): Promise<TirPrivateClusterApiNode[]> {
+    const response = await this.transport.get<
+      ApiEnvelope<TirPrivateClusterApiNode[]>
+    >(`${PROJECT_ALLOCATIONS_PATH}${privateCloudId}/nodes-info/`);
     return response.data;
   }
 

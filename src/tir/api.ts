@@ -459,6 +459,8 @@ export function formatDeleteAtTermQuestion(
 }
 
 export interface TirWaitTimeoutInput {
+  // false on a private cluster, whose plan covers it.
+  billed?: boolean;
   id: number;
   // A sentence added to the next step, such as why a VM can take hours.
   note?: string;
@@ -472,15 +474,18 @@ export interface TirWaitTimeoutInput {
 // to check it and how to delete it.
 export function tirWaitTimeoutError(input: TirWaitTimeoutInput): AppError {
   const { id, noun, product } = input;
-  return new AppError(`${noun} ${id} still exists and is billed.`, {
-    code: 'TIR_WAIT_TIMEOUT',
-    details: [`${noun} ID: ${id}`],
-    exitCode: EXIT_CODES.general,
-    suggestion: [
-      `Check \`${formatTirCommand(`${product} get ${id}`)}\`; delete it with \`${formatTirCommand(`${product} delete ${id}`)}\` if you do not need it.`,
-      ...(input.note === undefined ? [] : [input.note])
-    ].join(' ')
-  });
+  return new AppError(
+    `${noun} ${id} still exists${input.billed === false ? '' : ' and is billed'}.`,
+    {
+      code: 'TIR_WAIT_TIMEOUT',
+      details: [`${noun} ID: ${id}`],
+      exitCode: EXIT_CODES.general,
+      suggestion: [
+        `Check \`${formatTirCommand(`${product} get ${id}`)}\`; delete it with \`${formatTirCommand(`${product} delete ${id}`)}\` if you do not need it.`,
+        ...(input.note === undefined ? [] : [input.note])
+      ].join(' ')
+    }
+  );
 }
 
 interface TirWaitForDeletedOptions<TValue> {

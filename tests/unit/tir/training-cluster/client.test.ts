@@ -3,6 +3,18 @@ import { TirTrainingClusterApiClient } from '../../../../src/tir/training-cluste
 import { createStubTransport } from '../../../helpers/stub-transport.js';
 
 describe('TirTrainingClusterApiClient', () => {
+  it("asks for a private cluster's own plan by the project's slice of it", async () => {
+    const { calls, transport } = createStubTransport([]);
+    await new TirTrainingClusterApiClient(transport).listPlans(401);
+    expect(calls).toEqual([
+      {
+        method: 'GET',
+        options: { query: { private_cloud_id: '401' } },
+        path: '/distributed_jobs_v2/cluster/plans/'
+      }
+    ]);
+  });
+
   it('calls the training routes with numbers as JSON numbers and no paging', async () => {
     const { calls, transport } = createStubTransport({});
     const client = new TirTrainingClusterApiClient(transport);

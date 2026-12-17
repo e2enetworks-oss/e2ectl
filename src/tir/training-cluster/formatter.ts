@@ -2,6 +2,7 @@ import { stableStringify, type JsonValue } from '../../core/json.js';
 import { buildTable } from '../../core/table.js';
 import { tcCommand } from './errors.js';
 import { statusLabel } from './normalizers.js';
+import { onPrivateCluster, privateClusterName } from './private.js';
 import type {
   TirTrainingClusterAlertItem,
   TirTrainingClusterCommandResult,
@@ -300,9 +301,7 @@ function renderStateChange(
 
   switch (result.action) {
     case 'terminate':
-      return result.waited
-        ? `Training cluster ${id} is terminated. Delete the record with ${tcCommand(`delete ${id}`)}.\n`
-        : `Terminating training cluster ${id}. Billing has stopped.\n`;
+      return renderTerminate(id, result.item, result.waited);
     case 'scale':
       return result.waited
         ? `Training cluster ${id} now has ${result.nodes.after} nodes.\n`
@@ -314,6 +313,21 @@ function renderStateChange(
         ? `Updating the image of training cluster ${id}; nodes restart in turn.\n`
         : `Training cluster ${id} is now on committed billing.\n`;
   }
+}
+
+function renderTerminate(
+  id: number,
+  item: TirTrainingClusterItem | null,
+  waited: boolean
+): string {
+  if (waited) {
+    return `Training cluster ${id} is terminated. Delete the record with ${tcCommand(`delete ${id}`)}.\n`;
+  }
+  const effect =
+    item !== null && onPrivateCluster(item)
+      ? `Its nodes go back to ${privateClusterName(item)}.`
+      : 'Billing has stopped.';
+  return `Terminating training cluster ${id}. ${effect}\n`;
 }
 
 function renderCreate(
@@ -336,7 +350,12 @@ function renderDetail(item: TirTrainingClusterItem): string {
     ['Name', item.name],
     ['Status', statusLabel(item.status)],
     ['Workers', `${item.workers.ready}/${item.workers.total} ready`],
-    ['Plan', item.plan.name ?? ''],
+    [
+      'Plan',
+      onPrivateCluster(item)
+        ? upperFirst(privateClusterName(item))
+        : (item.plan.name ?? '')
+    ],
     ['GPU per node', formatGpu(item.plan.gpu)],
     ['vCPU per node', item.plan.vcpu === null ? '' : String(item.plan.vcpu)],
     ['Memory per node', item.plan.memory ?? ''],
@@ -379,7 +398,9 @@ function renderClusters(items: TirTrainingClusterItem[]): string {
       statusLabel(item.status),
       `${item.workers.ready}/${item.workers.total}`,
       formatGpu(item.plan.gpu),
-      item.billing.billing_type ?? '',
+      onPrivateCluster(item)
+        ? privateClusterName(item)
+        : (item.billing.billing_type ?? ''),
       item.created_at ?? ''
     ]);
   }
@@ -613,7 +634,14 @@ function formatImage(image: TirTrainingClusterItem['image']): string {
     : `${image.name ?? ''} ${image.version ?? ''} (${image.version_id})`.trim();
 }
 
+function upperFirst(text: string): string {
+  return text[0]!.toUpperCase() + text.slice(1);
+}
+
 function formatBilling(item: TirTrainingClusterItem): string {
+  if (onPrivateCluster(item)) {
+    return 'included in the private cluster plan';
+  }
   const { billing } = item;
   const price =
     billing.unit_price === null

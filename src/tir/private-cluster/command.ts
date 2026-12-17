@@ -134,6 +134,27 @@ export function buildTirPrivateClusterCommand(runtime: CliRuntime): Command {
     write(await service.create(options), cmd);
   });
 
+  const node = new Command('node').description(
+    'The private cluster nodes the current project holds.'
+  );
+  node.helpCommand('help [command]', 'Show help for a node command');
+  addTirContextOptions(
+    node
+      .command('list <clusterId>')
+      .description(
+        "List the project's nodes of a private cluster: free GPUs, CPU and memory, and each node's local storage for training-cluster create --local-storage-id."
+      )
+  ).action(
+    async (
+      clusterId: string,
+      options: TirPrivateClusterContextOptions,
+      cmd: Command
+    ) => {
+      write(await service.nodeList(clusterId, options), cmd);
+    }
+  );
+  command.addCommand(node);
+
   const allocation = new Command('allocation').description(
     "Allocate a private cluster's nodes to projects, or take them back. The project is --project-id, or your configured project."
   );

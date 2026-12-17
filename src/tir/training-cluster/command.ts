@@ -36,6 +36,8 @@ export function buildTirTrainingClusterCommand(runtime: CliRuntime): Command {
       runtime.createTirDatasetClient(credentials),
     createTirPfsClient: (credentials) =>
       runtime.createTirPfsClient(credentials),
+    createTirPrivateClusterClient: (credentials) =>
+      runtime.createTirPrivateClusterClient(credentials),
     createTirReservedIpClient: (credentials) =>
       runtime.createTirReservedIpClient(credentials),
     createTirVpcClient: (credentials) =>
@@ -186,8 +188,17 @@ function addCreateCommand(
         ).choices(POST_COMMIT_BEHAVIORS)
       )
       .option(
+        '--private-cluster-id <privateClusterId>',
+        `Run on this private cluster from \`${formatTirCommand('private-cluster list')}\` instead of a plan; the current project must hold nodes of it. Its plan covers the compute.`
+      )
+      .option(
+        '--local-storage-id <id>',
+        `Local storage of a private cluster node, from \`${formatTirCommand('private-cluster node list')}\`. Repeat once per node.`,
+        collect
+      )
+      .option(
         '--nodes <n>',
-        "Number of nodes, up to the plan's Free Nodes.",
+        "Number of nodes, up to the plan's Free Nodes or the private cluster's free nodes.",
         '1'
       )
       .requiredOption(
@@ -241,7 +252,7 @@ function addCreateCommand(
       )
       .addHelpText(
         'after',
-        `\nExample:\n  ${formatTirCommand('training-cluster create --name llm-train-a --plan-id <plan-id> --nodes 2 --image-version-id <image-version-id> --ssh-key-id <ssh-key-id> --sfs-id <sfs-id>:/shared --wait')}\nFind <plan-id> with ${formatTirCommand('training-cluster plan list')}, <image-version-id> with ${formatTirCommand('training-cluster image list')}, <ssh-key-id> with ${formatTirCommand('ssh-key list')} and <sfs-id> with ${formatTirCommand('sfs list')}.\n`
+        `\nExamples:\n  ${formatTirCommand('training-cluster create --name llm-train-a --plan-id <plan-id> --nodes 2 --image-version-id <image-version-id> --ssh-key-id <ssh-key-id> --sfs-id <sfs-id>:/shared --wait')}\n  ${formatTirCommand('training-cluster create --name llm-train-b --private-cluster-id <private-cluster-id> --nodes 2 --image-version-id <image-version-id> --ssh-key-id <ssh-key-id> --sfs-id <sfs-id>:/shared --wait')}\nFind <plan-id> with ${formatTirCommand('training-cluster plan list')}, <image-version-id> with ${formatTirCommand('training-cluster image list')}, <ssh-key-id> with ${formatTirCommand('ssh-key list')} and <sfs-id> with ${formatTirCommand('sfs list')}.\n`
       )
   ).action(
     run((options: Parameters<TirTrainingClusterService['create']>[0]) =>
@@ -272,7 +283,7 @@ function addLifecycleCommands(
     command
       .command('terminate <clusterId>')
       .description(
-        'Stop a training cluster for good: nodes are released and billing stops. The record stays until you delete it.'
+        'Stop a training cluster for good: nodes are released and billing stops (a private cluster stays billed). The record stays until you delete it.'
       )
       .option('--force', FORCE_HELP)
       .option('--wait', 'Wait until it is terminated.')
@@ -294,7 +305,7 @@ function addLifecycleCommands(
     command
       .command('scale <clusterId>')
       .description(
-        'Change the node count of a running hourly cluster. Always asks first; going up shows the price. Going down needs the nodes to remove (from node list).'
+        'Change the node count of a running cluster on hourly billing or a private cluster. Always asks first; going up shows the price. Going down needs the nodes to remove (from node list).'
       )
       .requiredOption('--nodes <n>', 'The new total number of nodes.')
       .option(

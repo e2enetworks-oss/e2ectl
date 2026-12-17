@@ -128,6 +128,7 @@ describe('tir training-cluster list and get', () => {
           name: 'GPU-8xH100',
           vcpu: 208
         },
+        private_cluster_name: null,
         ssh: {
           commands: ['ssh root@203.0.113.10'],
           public_ip: '203.0.113.10',

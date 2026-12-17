@@ -34,6 +34,9 @@ const POLICY_FROM_API: Record<string, TirPostCommitBehavior> = {
   convert_to_hourly_billing: 'hourly'
 };
 
+// The billing type of a cluster on a private cluster.
+export const PRIVATE_CLUSTER_BILLING = 'private-cluster';
+
 // Jobs the platform runs to check GPUs are named hc-<run>-<node>.
 const HEALTH_CHECK_JOB_NAME = /^hc-\d+-\d+$/;
 
@@ -63,6 +66,7 @@ export function toClusterItem(
     name: cluster.name,
     nodes: cluster.no_of_nodes ?? null,
     plan: toPlan(cluster.sku_details?.specs ?? {}),
+    private_cluster_name: cluster.private_cloud_name ?? null,
     status: toTirStatus(cluster.status),
     workers: {
       ready: cluster.workers?.ready ?? 0,
@@ -74,6 +78,19 @@ export function toClusterItem(
 function toBilling(
   cluster: TirTrainingClusterApiItem
 ): TirTrainingClusterItem['billing'] {
+  // The plan in the reply is then the private cluster's own.
+  if (typeof cluster.private_cloud_id === 'number') {
+    return {
+      billing_type: PRIVATE_CLUSTER_BILLING,
+      committed_days: null,
+      committed_until: null,
+      currency: null,
+      plan_id: null,
+      post_commit_behavior: null,
+      unit_price: null
+    };
+  }
+
   const price: Partial<TirTrainingClusterApiPrice> =
     cluster.sku_details?.plan ?? {};
   const info = cluster.committed_info ?? {};

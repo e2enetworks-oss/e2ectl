@@ -52,7 +52,10 @@ export interface TirTrainingClusterApiItem {
   // Only on get. The controller restarts on a Slurm configuration change
   // on chart 1.0.2.
   chart_version?: string | null;
+  // The project's slice of a private cluster; null on a plan.
   private_cloud_id?: number | null;
+  // The private cluster's own name.
+  private_cloud_name?: string | null;
   reserve_ip?: { id?: number; ip_address?: string | null }[] | null;
   sku_details?: {
     plan?: TirTrainingClusterApiPrice | null;
@@ -191,30 +194,38 @@ export interface TirTrainingClusterMountBody {
   name: string;
 }
 
-export interface TirTrainingClusterCreateBody {
-  committed_instance_policy: string;
+// Where the nodes come from: a plan, or a private cluster.
+export type TirTrainingClusterPlacement =
+  | {
+      committed_instance_policy: string;
+      next_sku_item_price_id: number | null;
+      sku_id: number;
+      sku_item_price_id: number;
+    }
+  | { local_storage_ids?: number[]; private_cloud_id: number };
+
+export type TirTrainingClusterCreateBody = TirTrainingClusterPlacement & {
   dataset_mount_list: TirTrainingClusterMountBody[];
   image_version_id: number;
   lifecycle_script: string;
   name: string;
-  next_sku_item_price_id: number | null;
   no_of_nodes: number;
   pfs_mount_list: TirTrainingClusterMountBody[];
   script_added: boolean;
   security_group_id: number;
   sfs_mount_list: TirTrainingClusterMountBody[];
-  sku_id: number;
-  sku_item_price_id: number;
   // Only when --slurm-config-file is given.
   slurm_config?: Partial<TirTrainingClusterSlurmConfig>;
   ssh_key_ids: number[];
-}
+};
 
 // ---- Output ----
 
 export type TirPostCommitBehavior = 'auto-renew' | 'delete' | 'hourly';
 
 export interface TirTrainingClusterItem {
+  // On a private cluster the type is private-cluster and the rest is null:
+  // the private cluster is what is billed.
   billing: {
     billing_type: string | null;
     committed_days: number | null;
@@ -239,6 +250,8 @@ export interface TirTrainingClusterItem {
     name: string | null;
     vcpu: number | null;
   };
+  // null on a plan.
+  private_cluster_name: string | null;
   // get and create --wait only.
   ssh?: {
     commands: string[];
@@ -343,10 +356,12 @@ export interface TirTrainingClusterCreateOptions
   datasetId: string[];
   imageVersionId: string;
   lifecycleScriptFile?: string;
+  localStorageId?: string[];
   name: string;
   nodes: string;
   pfsId: string[];
   planId?: string;
+  privateClusterId?: string;
   securityGroupId?: string;
   sfsId: string[];
   slurmConfigFile?: string;
@@ -475,7 +490,7 @@ export interface TirTrainingClusterGetResult {
 export interface TirTrainingClusterCreateResult {
   action: 'create';
   billing: {
-    billing_type: 'committed' | 'hourly';
+    billing_type: 'committed' | 'hourly' | 'private-cluster';
     committed_plan_id?: number;
     post_commit_behavior?: TirPostCommitBehavior;
   };

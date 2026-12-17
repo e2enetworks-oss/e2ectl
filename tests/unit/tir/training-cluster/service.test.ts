@@ -26,6 +26,7 @@ async function createService(mocks: ClientMocks) {
     confirm: () => Promise.resolve(true),
     createTirDatasetClient: OTHER_CLIENTS.createTirDatasetClient!,
     createTirPfsClient: OTHER_CLIENTS.createTirPfsClient!,
+    createTirPrivateClusterClient: OTHER_CLIENTS.createTirPrivateClusterClient!,
     createTirReservedIpClient: OTHER_CLIENTS.createTirReservedIpClient!,
     createTirSecurityGroupClient: OTHER_CLIENTS.createTirSecurityGroupClient!,
     createTirSfsClient: OTHER_CLIENTS.createTirSfsClient!,

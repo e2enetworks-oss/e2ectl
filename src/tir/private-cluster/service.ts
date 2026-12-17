@@ -36,6 +36,7 @@ import type {
   TirPrivateClusterAllocationCommandResult,
   TirPrivateClusterAllocationOptions,
   TirPrivateClusterApiItem,
+  TirPrivateClusterApiNode,
   TirPrivateClusterApiPrice,
   TirPrivateClusterApiSpecs,
   TirPrivateClusterContextOptions,
@@ -47,6 +48,8 @@ import type {
   TirPrivateClusterGetCommandResult,
   TirPrivateClusterItem,
   TirPrivateClusterListCommandResult,
+  TirPrivateClusterNodeItem,
+  TirPrivateClusterNodeListCommandResult,
   TirPrivateClusterPlanListCommandResult,
   TirPrivateClusterReference
 } from './types.js';
@@ -133,6 +136,27 @@ export class TirPrivateClusterService {
     return {
       action: 'get',
       item: toPrivateClusterItem(await readCluster(context, id))
+    };
+  }
+
+  // The nodes the current project holds in the cluster.
+  async nodeList(
+    clusterId: string,
+    options: TirPrivateClusterContextOptions
+  ): Promise<TirPrivateClusterNodeListCommandResult> {
+    const id = assertClusterId(clusterId);
+    const { client, credentials } = await this.context(options);
+    const reference = await resolveTirPrivateClusterReference(client, id, {
+      location: credentials.location,
+      projectId: credentials.project_id
+    });
+    const nodes = await client.listNodes(reference.private_cloud_id);
+    return {
+      action: 'node-list',
+      items: nodes.map((node) =>
+        toTirPrivateClusterNodeItem(node, reference.has_local_storage)
+      ),
+      private_cluster_id: id
     };
   }
 
@@ -347,7 +371,7 @@ export class TirPrivateClusterService {
   }
 }
 
-// ---- for container, VM and endpoint creates ----
+// ---- for container, VM, endpoint and training cluster creates ----
 
 // The current project's slice of a private cluster, by the cluster id that
 // private-cluster list shows. It fails unless the project holds nodes of
@@ -382,6 +406,7 @@ export async function resolveTirPrivateClusterReference(
   return {
     free_nodes: slice.free_nodes_count ?? null,
     gpu_type: blankToNull(slice.sku_details?.specs?.gpu_card_type),
+    has_local_storage: slice.is_local_pv_enabled === true,
     private_cloud_id: slice.id,
     private_cluster_id: privateClusterId,
     private_cluster_name: slice.private_cluster_name ?? null
@@ -389,6 +414,32 @@ export async function resolveTirPrivateClusterReference(
 }
 
 // ---- mapping ----
+
+export function toTirPrivateClusterNodeItem(
+  node: TirPrivateClusterApiNode,
+  hasLocalStorage: boolean
+): TirPrivateClusterNodeItem {
+  // A node has at most one; the console reads the first.
+  const storage = hasLocalStorage ? node.local_pv?.[0] : undefined;
+  return {
+    free: {
+      gpu: node.free_gpu ?? null,
+      memory_gb: node.free_memory ?? null,
+      vcpu: node.free_cpu ?? null
+    },
+    local_storage:
+      storage === undefined
+        ? null
+        : {
+            available: storage.is_local_pv_available === true,
+            id: storage.id,
+            name: storage.pv_display_name ?? null,
+            size_gb: storage.size ?? null,
+            usage: blankToNull(storage.local_pv_usage_info)
+          },
+    name: node.name
+  };
+}
 
 function toPrivateClusterItem(
   cluster: TirPrivateClusterApiItem

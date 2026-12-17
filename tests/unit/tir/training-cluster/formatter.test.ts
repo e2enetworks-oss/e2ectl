@@ -32,6 +32,7 @@ function item(
       name: 'GDC.H100',
       vcpu: 32
     },
+    private_cluster_name: null,
     ssh: {
       commands: ['ssh root@203.0.113.10'],
       public_ip: '203.0.113.10',

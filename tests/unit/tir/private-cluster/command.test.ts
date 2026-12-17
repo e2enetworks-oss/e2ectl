@@ -760,6 +760,7 @@ describe('resolveTirPrivateClusterReference', () => {
     ).resolves.toEqual({
       free_nodes: 1,
       gpu_type: 'H100',
+      has_local_storage: false,
       private_cloud_id: 401,
       private_cluster_id: 31,
       private_cluster_name: 'gpu-pool'

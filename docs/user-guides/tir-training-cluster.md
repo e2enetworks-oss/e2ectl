@@ -60,6 +60,33 @@ e2ectl tir training-cluster create --name llm-train-b --billing-type committed \
 At the end of the term the cluster renews (`auto-renew`, the default), switches to hourly billing
 (`hourly`) or is deleted (`delete`). IndiaAI plans cannot renew automatically.
 
+## Create A Cluster On Your Private Cluster
+
+When the current project holds nodes of a [private cluster](./tir-private-cluster.md), a training
+cluster can run on them instead of on a plan. Give `--private-cluster-id` in place of `--plan-id`:
+
+```bash
+e2ectl tir private-cluster list
+e2ectl tir private-cluster node list 31
+e2ectl tir training-cluster create --name llm-train-d --private-cluster-id 31 --nodes 2 \
+  --image-version-id <image-version-id> --ssh-key-id 301 --sfs-id 77:/shared --wait
+```
+
+- The private cluster's plan covers the nodes, so the training cluster is not billed per hour and
+  `create` does not ask. `--plan-id`, `--billing-type committed`, `--committed-plan-id` and
+  `--post-commit-behavior` are refused with `--private-cluster-id`.
+- `--nodes` is checked against the free nodes before anything is sent. The nodes of one training
+  cluster must be close together, so the limit can be lower than the number of free nodes.
+- `--local-storage-id` uses the local storage of the private cluster's nodes, when it has any
+  (`node list` shows it). It is optional: leave it out, or repeat it once per node with storage that
+  is available.
+- `list` and `get` show the private cluster's name in place of a price. In `--json`,
+  `private_cluster_name` is set, `billing.billing_type` is `private-cluster` and the other `billing`
+  fields are `null`; `private-cluster get` shows what is billed.
+- It can be scaled up and down like an hourly cluster. Added nodes come from the private cluster and
+  cost nothing more. It cannot be converted to committed billing.
+- `terminate` and `delete` give the nodes back to the private cluster, which is still billed.
+
 ## Connect And Run A Job
 
 ```bash
@@ -96,7 +123,8 @@ e2ectl tir training-cluster update 501 --billing-type committed --committed-plan
 ```
 
 - `scale` takes the new total and asks first. Going up shows what the added nodes cost per hour. Going down needs one `--remove-node-name` per node removed (names
-  from `node list`) and restarts the remaining workers. Committed clusters cannot be scaled.
+  from `node list`) and restarts the remaining workers. Committed clusters cannot be scaled; a
+  cluster on a private cluster can, at no extra charge.
 - At least one SSH key and one storage mount must stay.
 - `update --image-version-id` restarts every node in turn.
 - Converting to committed charges the term now and asks first. The end-of-term choice is set only
@@ -354,6 +382,7 @@ from `get`. A `get` item:
     "name": "GPU-8xH100",
     "vcpu": 208
   },
+  "private_cluster_name": null,
   "ssh": {
     "commands": ["ssh root@203.0.113.10"],
     "public_ip": "203.0.113.10",
@@ -369,7 +398,7 @@ from `get`. A `get` item:
 - `status` is lower-case with `_`: `creating`, `initializing_worker_nodes`, `running`, `failed`,
   `terminating`, `terminated`.
 - `create` returns `items`, `waited`, `cancelled`, `billing` and the `security_group_id` it sent,
-  with `warnings` when the group was the default.
+  with `warnings` when the group was the default or the cluster runs on a private cluster.
 - `terminate`, `scale`, `restart`, `reconfigure` and `update` return `changed`, `waited`,
   `cancelled` and the cluster as `item` (`null` for `restart` and `reconfigure`). `changed: false`
   means nothing needed doing.
@@ -408,6 +437,8 @@ from `get`. A `get` item:
 | `TIR_TRAINING_CLUSTER_NO_WORKERS`            | The cluster has no workers to scale.                                                                                    |
 | `TIR_NOT_FOUND`                              | No such cluster, node, mount, partition, login user, group, alert, reserved IP or VPC here. Run the matching `list`.    |
 | `TIR_WAIT_TIMEOUT`                           | `--wait` ran out. The cluster still exists; check `get` (or `login get` after `login enable`).                          |
+| `TIR_PRIVATE_CLUSTER_FULL`                   | The private cluster has too few free nodes. Ask for fewer, or free some.                                                |
+| `TIR_PRIVATE_CLUSTER_NOT_IN_PROJECT`         | The project holds no nodes of that private cluster. Allocate nodes first.                                               |
 | `TIR_NO_CAPACITY`                            | Not enough free nodes. Ask for fewer, another plan, or try later.                                                       |
 | `TIR_INSUFFICIENT_CREDIT`                    | Add credits in the TIR console, then retry.                                                                             |
 | `TIR_PLAN_PRICE_UNAVAILABLE`                 | The committed plan has no price right now. Choose another plan or try later.                                            |
