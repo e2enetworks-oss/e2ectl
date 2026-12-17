@@ -16,6 +16,8 @@ export interface TirReservedIpApiItem {
 export interface TirVpcIpApiItem extends TirReservedIpApiItem {
   // Idle, Connecting, Connected or Connection Failed.
   connection_status?: string | null;
+  // The address outgoing traffic to the VPC comes from.
+  egress_ip?: string | null;
   vpc_details?: { name?: string | null } | null;
 }
 

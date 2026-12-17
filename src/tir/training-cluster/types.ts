@@ -406,6 +406,33 @@ export interface TirTrainingClusterReservedIpOptions extends TirTrainingClusterF
   reservedIpId: string;
 }
 
+export interface TirTrainingClusterVpcIpOptions extends TirTrainingClusterForceOptions {
+  vpcIpId: string;
+  wait?: boolean;
+  // Commander fills in the default.
+  waitTimeout: string;
+}
+
+export interface TirTrainingClusterAlertOptions extends TirTrainingClusterForceOptions {
+  alertId: string[];
+}
+
+// An alert rule attached to a cluster. The API also sends the id of the rule
+// in its monitoring system; it is never read.
+export interface TirTrainingClusterApiAlert {
+  alert: {
+    id: number;
+    metric_type: string;
+    metric_type_unit: string | null;
+    name: string;
+    operator: string;
+    severity: string;
+    threshold_value: number | null;
+  };
+  // The attachment's id.
+  id: number;
+}
+
 // ---- Results ----
 
 export interface TirTrainingClusterPlanListResult {
@@ -611,7 +638,66 @@ export interface TirTrainingClusterReservedIpChangeResult {
   training_cluster_id: number;
 }
 
+export interface TirTrainingClusterVpcIpItem {
+  // idle, connecting, connected or connection_failed.
+  connection_status: string | null;
+  // The address the cluster's outgoing traffic to the VPC comes from.
+  egress_ip: string | null;
+  id: number;
+  ip_address: string;
+  vpc_name: string | null;
+}
+
+export interface TirTrainingClusterVpcIpListResult {
+  action: 'vpc-ip-list';
+  items: TirTrainingClusterVpcIpItem[];
+  training_cluster_id: number;
+}
+
+export interface TirTrainingClusterVpcIpChangeResult {
+  action: 'vpc-ip-attach' | 'vpc-ip-detach';
+  // Detach only: it can prompt.
+  cancelled?: boolean;
+  // Attach only.
+  connection_status?: string;
+  done_ids: number[];
+  training_cluster_id: number;
+  vpc_ip_ids: number[];
+  // Attach only: detach is done when it returns.
+  waited?: boolean;
+}
+
+export interface TirTrainingClusterAlertItem {
+  // The alert rule's id, as in tir alert list.
+  id: number;
+  metric: string;
+  name: string;
+  operator: string;
+  severity: string;
+  threshold: number | null;
+  unit: string | null;
+}
+
+export interface TirTrainingClusterAlertListResult {
+  action: 'alert-list';
+  items: TirTrainingClusterAlertItem[];
+  training_cluster_id: number;
+}
+
+export interface TirTrainingClusterAlertChangeResult {
+  action: 'alert-attach' | 'alert-detach';
+  alert_ids: number[];
+  // Detach only: it can prompt.
+  cancelled?: boolean;
+  done_ids: number[];
+  training_cluster_id: number;
+}
+
 export type TirTrainingClusterCommandResult =
+  | TirTrainingClusterAlertChangeResult
+  | TirTrainingClusterAlertListResult
+  | TirTrainingClusterVpcIpChangeResult
+  | TirTrainingClusterVpcIpListResult
   | TirTrainingClusterCreateResult
   | TirTrainingClusterDeleteResult
   | TirTrainingClusterGetResult

@@ -166,7 +166,7 @@ This page lists every code.
 | `TIR_VPC_IN_USE`                | 1    | The VPC still has attached resources.                            |
 | `TIR_VPC_IP_CREATE_FAILED`      | 1    | No VPC IP could be reserved from that MyAccount VPC.             |
 | `TIR_VPC_IP_IN_USE`             | 1    | The VPC IP is attached to a resource.                            |
-| `TIR_VPC_IP_NOT_ATTACHED`       | 1    | The VPC IP is not attached to that container.                    |
+| `TIR_VPC_IP_NOT_ATTACHED`       | 1    | The VPC IP is not attached to that resource.                     |
 | `TIR_VPC_IP_VPC_NOT_ACTIVE`     | 1    | The MyAccount VPC is not active yet.                             |
 | `TIR_VPC_IP_VPC_UNSUPPORTED`    | 1    | The MyAccount VPC does not use an E2E address range.             |
 | `TIR_VPC_LIMIT`                 | 1    | The VPC limit is reached.                                        |
@@ -431,6 +431,7 @@ This page lists every code.
 
 | Code                                         | Exit | Meaning                                                        |
 | -------------------------------------------- | ---- | -------------------------------------------------------------- |
+| `TIR_TRAINING_CLUSTER_ALERT_UNUSABLE`        | 1    | The alert cannot be attached to this cluster.                  |
 | `TIR_TRAINING_CLUSTER_BUSY`                  | 1    | The cluster is busy. Try again in a minute.                    |
 | `TIR_TRAINING_CLUSTER_COMMITTED`             | 1    | The cluster is on committed billing.                           |
 | `TIR_TRAINING_CLUSTER_CREATE_FAILED`         | 1    | The nodes could not be reserved; nothing was created.          |
@@ -455,6 +456,8 @@ This page lists every code.
 | `TIR_TRAINING_CLUSTER_SLURM_CONFIG_FAILED`   | 1    | The Slurm configuration failed; the previous one was restored. |
 | `TIR_TRAINING_CLUSTER_STORAGE_UNUSABLE`      | 1    | That storage cannot be mounted.                                |
 | `TIR_TRAINING_CLUSTER_UNAVAILABLE`           | 1    | Training clusters cannot be created here right now.            |
+| `TIR_TRAINING_CLUSTER_VPC_IP_FAILED`         | 1    | The VPC IP did not connect.                                    |
+| `TIR_TRAINING_CLUSTER_VPC_IP_LIMIT`          | 1    | The cluster already has a VPC IP.                              |
 
 ## MyAccount: nodes
 

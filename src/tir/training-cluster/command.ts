@@ -3,6 +3,7 @@ import { Command, Option } from 'commander';
 import { addTirContextOptions } from '../../app/context-options.js';
 import type { CliRuntime } from '../../app/runtime.js';
 import { formatTirCommand } from '../api.js';
+import { VPC_IP_DEFAULT_WAIT_TIMEOUT } from './attach.js';
 import { buildLoginCommand } from './login-command.js';
 import { noChangeNote, renderTirTrainingClusterResult } from './formatter.js';
 import {
@@ -131,6 +132,8 @@ export function buildTirTrainingClusterCommand(runtime: CliRuntime): Command {
   }
   addSlurmCommands(command, service, run);
   addNetworkCommands(command, service, run);
+  addVpcIpCommands(command, service, run);
+  addAlertCommands(command, service, run);
   command.addCommand(buildLoginCommand(runtime, dependencies));
 
   command.action(() => {
@@ -771,4 +774,121 @@ function addNetworkCommands(
     )
   );
   command.addCommand(reservedIp);
+}
+
+function addVpcIpCommands(
+  command: Command,
+  service: TirTrainingClusterService,
+  run: Run
+): void {
+  const vpcIp = new Command('vpc-ip').description(
+    "A running cluster's VPC IP, which connects it to one of your MyAccount VPCs."
+  );
+  addTirContextOptions(
+    vpcIp
+      .command('list <clusterId>')
+      .description('Show the VPC IP attached to a cluster and its connection.')
+  ).action(
+    run((clusterId: string, options: object) =>
+      service.vpcIpList(clusterId, options)
+    )
+  );
+  addTirContextOptions(
+    vpcIp
+      .command('attach <clusterId>')
+      .description(
+        'Attach a VPC IP; one per cluster. The connection is made in the background.'
+      )
+      .requiredOption(
+        '--vpc-ip-id <id>',
+        `Available VPC IP from \`${formatTirCommand('vpc-ip list')}\`.`
+      )
+      .option('--wait', 'Wait until the VPC IP is connected.')
+      .option(
+        '--wait-timeout <duration>',
+        WAIT_TIMEOUT_HELP,
+        VPC_IP_DEFAULT_WAIT_TIMEOUT
+      )
+  ).action(
+    run(
+      (
+        clusterId: string,
+        options: Parameters<TirTrainingClusterService['vpcIpAttach']>[1]
+      ) => service.vpcIpAttach(clusterId, options)
+    )
+  );
+  addTirContextOptions(
+    vpcIp
+      .command('detach <clusterId>')
+      .description(
+        'Detach the VPC IP; the cluster loses its VPC connection and the IP stays reserved.'
+      )
+      .requiredOption('--vpc-ip-id <id>', 'Attached VPC IP id.')
+      .option('--force', FORCE_HELP)
+  ).action(
+    run(
+      (
+        clusterId: string,
+        options: Parameters<TirTrainingClusterService['vpcIpDetach']>[1]
+      ) => service.vpcIpDetach(clusterId, options)
+    )
+  );
+  command.addCommand(vpcIp);
+}
+
+function addAlertCommands(
+  command: Command,
+  service: TirTrainingClusterService,
+  run: Run
+): void {
+  const alert = new Command('alert').description(
+    'Alert rules on a running cluster. Create one with tir alert create.'
+  );
+  addTirContextOptions(
+    alert
+      .command('list <clusterId>')
+      .description('List the alert rules attached to a cluster.')
+  ).action(
+    run((clusterId: string, options: object) =>
+      service.alertList(clusterId, options)
+    )
+  );
+  addTirContextOptions(
+    alert
+      .command('attach <clusterId>')
+      .description(
+        'Attach alert rules. After a failure, reports which were attached.'
+      )
+      .requiredOption(
+        '--alert-id <id>',
+        `Alert rule from \`${formatTirCommand('alert list --resource-type training-cluster')}\`. Repeat for several.`,
+        collect
+      )
+  ).action(
+    run(
+      (
+        clusterId: string,
+        options: Parameters<TirTrainingClusterService['alertAttach']>[1]
+      ) => service.alertAttach(clusterId, options)
+    )
+  );
+  addTirContextOptions(
+    alert
+      .command('detach <clusterId>')
+      .description('Detach alert rules from a cluster; the rules are kept.')
+      .requiredOption(
+        '--alert-id <id>',
+        'Attached alert rule id. Repeat for several.',
+        collect
+      )
+      .option('--force', FORCE_HELP)
+  ).action(
+    run(
+      (
+        clusterId: string,
+        options: Parameters<TirTrainingClusterService['alertDetach']>[1]
+      ) => service.alertDetach(clusterId, options)
+    )
+  );
+  command.addCommand(alert);
 }

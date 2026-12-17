@@ -331,8 +331,44 @@ export function loginMocks(): LoginMocks {
   };
 }
 
+// VPC IP 812 is on cluster 501; 813 is free.
+export const VPC_IP = {
+  connection_status: 'Connected',
+  created_at: '2026-11-01',
+  egress_ip: '10.20.0.9',
+  id: 812,
+  ip_address: '10.20.0.8',
+  location: 'Delhi',
+  myaccount_project_id: 4242,
+  service_id: 501,
+  service_name: 'llm-train-a',
+  service_type: 'distributed_jobs_v2',
+  status: 'Unavailable',
+  vpc_details: { ipv4_cidr: '10.20.0.0/23', name: 'office-vpc' }
+};
+
+// Alert 71, attached to cluster 501 as attachment 9. The API also sends the
+// rule's id in its monitoring system; it must never be printed.
+export const ATTACHED_ALERT = {
+  alert: {
+    id: 71,
+    metric_type: 'GPU Temperature',
+    metric_type_unit: 'C',
+    name: 'gpu-hot',
+    operator: 'Greater Than or Equal To',
+    severity: 'Critical',
+    threshold_value: 85
+  },
+  id: 9,
+  monitoring_rule_id: 'rule-not-printed'
+};
+
 export function clientMocks(): ClientMocks {
   return {
+    attachAlert: vi.fn(() => Promise.resolve()),
+    detachAlert: vi.fn(() => Promise.resolve()),
+    listAlerts: vi.fn(() => Promise.resolve([ATTACHED_ALERT])),
+    listVpcIps: vi.fn(() => Promise.resolve([VPC_IP])),
     createCluster: vi.fn(() =>
       Promise.resolve({
         ...CLUSTER,
@@ -424,6 +460,19 @@ export const OTHER_CLIENTS: Partial<CliRuntime> = {
     }) as never,
   createTirReservedIpClient: () =>
     ({
+      listVpcIps: () =>
+        Promise.resolve([
+          VPC_IP,
+          {
+            ...VPC_IP,
+            connection_status: 'Idle',
+            id: 813,
+            service_id: null,
+            service_type: '',
+            status: 'Available'
+          },
+          { ...VPC_IP, id: 814, service_id: 777, service_name: 'llm-train-b' }
+        ]),
       listReservedIps: () =>
         Promise.resolve({
           available_reserved_ip: 3,

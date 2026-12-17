@@ -1111,4 +1111,91 @@ describe('tir training-cluster against a fake TIR API', () => {
       }
     );
   }, 30_000);
+
+  it('attaches and detaches a VPC IP and an alert rule', async () => {
+    const ip = {
+      connection_status: 'Idle',
+      created_at: '2026-12-01',
+      egress_ip: '10.20.0.9',
+      id: 812,
+      ip_address: '10.20.0.8',
+      location: 'Delhi',
+      service_id: null,
+      service_name: '',
+      service_type: '',
+      status: 'Available',
+      vpc_details: { name: 'office-vpc' }
+    };
+    const rule = {
+      alert: {
+        id: 71,
+        metric_type: 'CPU Utilization',
+        metric_type_unit: '%',
+        name: 'cpu-high',
+        operator: 'Greater Than',
+        severity: 'Warning',
+        threshold_value: 90
+      },
+      id: 9,
+      monitoring_rule_id: 'rule-not-printed'
+    };
+    let ips: object[] = [];
+    let rules: object[] = [];
+    await withFixture(
+      {
+        'GET /gpu/reserved_ips/private-ip/': () => ok([ip]),
+        [`GET ${TC}501/`]: () => ok(CLUSTER),
+        [`GET ${TC}501/vpc-ips/`]: () => ok(ips),
+        [`GET ${TC}501/alerts/`]: () => ok(rules),
+        [`PUT ${TC}501/`]: (request) => {
+          const { action } = JSON.parse(request.body) as { action: string };
+          ips =
+            action === 'attach_vpc_ip'
+              ? [{ ...ip, connection_status: 'Connected' }]
+              : [];
+          return ok('VPC IP action scheduled successfully.');
+        },
+        [`POST ${TC}501/alerts/`]: () => {
+          rules = [rule];
+          return ok(rule);
+        },
+        [`DELETE ${TC}501/alerts/9/`]: () => ok({})
+      },
+      async (fixture) => {
+        const run = async (...args: string[]) => {
+          const result = await runBuiltCli(
+            ['--json', 'tir', 'training-cluster', ...args],
+            { env: fixture.env }
+          );
+          expect(result.exitCode).toBe(0);
+          expect(result.stdout).not.toContain('rule-not-printed');
+          return JSON.parse(result.stdout) as unknown;
+        };
+        expect(
+          await run('vpc-ip', 'attach', '501', '--vpc-ip-id', '812', '--wait')
+        ).toMatchObject({ connection_status: 'connected', done_ids: [812] });
+        expect(await run('vpc-ip', 'list', '501')).toMatchObject({
+          items: [{ id: 812, vpc_name: 'office-vpc' }]
+        });
+        await run('vpc-ip', 'detach', '501', '--vpc-ip-id', '812', '--force');
+
+        await run('alert', 'attach', '501', '--alert-id', '71');
+        expect(await run('alert', 'list', '501')).toMatchObject({
+          items: [{ id: 71, operator: '>' }]
+        });
+        await run('alert', 'detach', '501', '--alert-id', '71', '--force');
+
+        expect(
+          fixture.server.requests
+            .filter((request) => request.method !== 'GET')
+            .map((request) => `${request.method} ${request.body}`.trim())
+        ).toEqual([
+          'PUT {"action":"attach_vpc_ip","private_vpc_ip_id":812}',
+          'PUT {"action":"detach_vpc_ip","private_vpc_ip_id":812}',
+          'POST {"alert_id":71}',
+          'DELETE'
+        ]);
+      }
+    );
+  }, 30_000);
 });

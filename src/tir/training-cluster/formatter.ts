@@ -3,6 +3,7 @@ import { buildTable } from '../../core/table.js';
 import { tcCommand } from './errors.js';
 import { statusLabel } from './normalizers.js';
 import type {
+  TirTrainingClusterAlertItem,
   TirTrainingClusterCommandResult,
   TirTrainingClusterImageItem,
   TirTrainingClusterItem,
@@ -14,7 +15,8 @@ import type {
   TirTrainingClusterSlurmConfig,
   TirTrainingClusterSshKeyResult,
   TirTrainingClusterStorageChangeResult,
-  TirTrainingClusterStorageListResult
+  TirTrainingClusterStorageListResult,
+  TirTrainingClusterVpcIpItem
 } from './types.js';
 
 const STORAGE_LABELS = { dataset: 'dataset', pfs: 'PFS', sfs: 'SFS' };
@@ -177,8 +179,64 @@ function renderNetworkResult(result: TirTrainingClusterCommandResult): string {
     case 'reconfigure':
       return `Reconfiguring training cluster ${id}.\n`;
     default:
+      return renderAttachResult(result);
+  }
+}
+
+function renderAttachResult(result: TirTrainingClusterCommandResult): string {
+  switch (result.action) {
+    case 'vpc-ip-list':
+      return result.items.length === 0
+        ? `No VPC IP on training cluster ${result.training_cluster_id}.\n`
+        : renderVpcIps(result.items);
+    case 'vpc-ip-attach':
+      return `VPC IP ${result.vpc_ip_ids.join(', ')} on training cluster ${result.training_cluster_id}: ${statusLabel(result.connection_status ?? '')}.${result.connection_status === 'connecting' ? ` Check it with ${tcCommand(`vpc-ip list ${result.training_cluster_id}`)}.` : ''}\n`;
+    case 'vpc-ip-detach':
+      return `Detached VPC IP ${result.done_ids.join(', ')} from training cluster ${result.training_cluster_id}. It stays reserved; release it with \`e2ectl tir vpc-ip delete\`.\n`;
+    case 'alert-list':
+      return result.items.length === 0
+        ? `No alerts attached to training cluster ${result.training_cluster_id}.\n`
+        : renderAlerts(result.items);
+    case 'alert-attach':
+      return result.done_ids.length === 0
+        ? 'Already attached; nothing changed.\n'
+        : `Attached alert${result.done_ids.length === 1 ? '' : 's'} ${result.done_ids.join(', ')} to training cluster ${result.training_cluster_id}.\n`;
+    case 'alert-detach':
+      return `Detached alert${result.done_ids.length === 1 ? '' : 's'} ${result.done_ids.join(', ')} from training cluster ${result.training_cluster_id}.\n`;
+    default:
       return renderStorageResult(result);
   }
+}
+
+function renderVpcIps(items: TirTrainingClusterVpcIpItem[]): string {
+  const table = buildTable({
+    head: ['ID', 'VPC', 'Status', 'Inbound IP', 'Outbound IP']
+  });
+  for (const item of items) {
+    table.push([
+      String(item.id),
+      item.vpc_name ?? '',
+      statusLabel(item.connection_status ?? ''),
+      item.ip_address,
+      item.egress_ip ?? ''
+    ]);
+  }
+  return `${table.toString()}\n`;
+}
+
+function renderAlerts(items: TirTrainingClusterAlertItem[]): string {
+  const table = buildTable({ head: ['ID', 'Name', 'Rule', 'Severity'] });
+  for (const item of items) {
+    table.push([
+      String(item.id),
+      item.name,
+      [item.metric, item.operator, item.threshold, item.unit]
+        .filter((part) => part !== null)
+        .join(' '),
+      item.severity
+    ]);
+  }
+  return `${table.toString()}\n`;
 }
 
 function renderStorageResult(result: TirTrainingClusterCommandResult): string {

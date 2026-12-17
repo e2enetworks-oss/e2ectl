@@ -11,8 +11,10 @@
 // - Pod names carry an internal prefix; only their aliases are shown.
 import type { ApiEnvelope, ApiTransport } from '../../http/index.js';
 import type { TirPlanApiItem } from '../plan/index.js';
+import type { TirVpcIpApiItem } from '../reserved-ip/index.js';
 import { TirLoginApiClient, type TirLoginClient } from './login-client.js';
 import type {
+  TirTrainingClusterApiAlert,
   TirTrainingClusterApiImage,
   TirTrainingClusterApiItem,
   TirTrainingClusterApiJobs,
@@ -28,10 +30,13 @@ const BASE_PATH = '/distributed_jobs_v2';
 const CLUSTER_PATH = `${BASE_PATH}/cluster/`;
 
 export interface TirTrainingClusterClient {
+  attachAlert(id: number, alertId: number): Promise<void>;
   createCluster(
     body: TirTrainingClusterCreateBody
   ): Promise<TirTrainingClusterApiItem>;
   deleteCluster(id: number): Promise<string>;
+  // Takes the attachment's id, not the alert rule's.
+  detachAlert(id: number, attachmentId: number): Promise<void>;
   getCluster(id: number): Promise<TirTrainingClusterApiItem>;
   // The standard plan behind an IndiaAI plan; null when there is none.
   getIndiaAiCounterpart(skuId: number): Promise<TirPlanApiItem | null>;
@@ -41,6 +46,7 @@ export interface TirTrainingClusterClient {
   // The cluster's machine type, its prices and how many more nodes fit next
   // to it.
   getUpgradePlans(id: number): Promise<TirPlanApiItem>;
+  listAlerts(id: number): Promise<TirTrainingClusterApiAlert[]>;
   listClusters(): Promise<TirTrainingClusterApiItem[]>;
   listImages(): Promise<TirTrainingClusterApiImage[]>;
   listJobs(id: number): Promise<TirTrainingClusterApiJobs>;
@@ -55,6 +61,7 @@ export interface TirTrainingClusterClient {
     type: TirTrainingClusterStorageType,
     mountedOnly: boolean
   ): Promise<TirTrainingClusterApiStorage[]>;
+  listVpcIps(id: number): Promise<TirVpcIpApiItem[]>;
   // Login users and groups.
   readonly login: TirLoginClient;
   rebootNode(id: number, nodeName: string): Promise<void>;
@@ -66,6 +73,12 @@ export class TirTrainingClusterApiClient implements TirTrainingClusterClient {
 
   constructor(private readonly transport: ApiTransport) {
     this.login = new TirLoginApiClient(transport);
+  }
+
+  async attachAlert(id: number, alertId: number): Promise<void> {
+    await this.transport.post(`${CLUSTER_PATH}${id}/alerts/`, {
+      body: { alert_id: alertId }
+    });
   }
 
   async createCluster(
@@ -82,6 +95,10 @@ export class TirTrainingClusterApiClient implements TirTrainingClusterClient {
       `${CLUSTER_PATH}${id}/`
     );
     return typeof response.data === 'string' ? response.data : '';
+  }
+
+  async detachAlert(id: number, attachmentId: number): Promise<void> {
+    await this.transport.delete(`${CLUSTER_PATH}${id}/alerts/${attachmentId}/`);
   }
 
   async getCluster(id: number): Promise<TirTrainingClusterApiItem> {
@@ -120,6 +137,13 @@ export class TirTrainingClusterApiClient implements TirTrainingClusterClient {
     const response = await this.transport.get<ApiEnvelope<TirPlanApiItem>>(
       `${CLUSTER_PATH}${id}/upgrade-plans/`
     );
+    return response.data;
+  }
+
+  async listAlerts(id: number): Promise<TirTrainingClusterApiAlert[]> {
+    const response = await this.transport.get<
+      ApiEnvelope<TirTrainingClusterApiAlert[]>
+    >(`${CLUSTER_PATH}${id}/alerts/`);
     return response.data;
   }
 
@@ -189,6 +213,13 @@ export class TirTrainingClusterApiClient implements TirTrainingClusterClient {
     >(`${CLUSTER_PATH}${id}/${type}/`, {
       ...(mountedOnly ? { query: { search_filter: 'mounted' } } : {})
     });
+    return response.data;
+  }
+
+  async listVpcIps(id: number): Promise<TirVpcIpApiItem[]> {
+    const response = await this.transport.get<ApiEnvelope<TirVpcIpApiItem[]>>(
+      `${CLUSTER_PATH}${id}/vpc-ips/`
+    );
     return response.data;
   }
 

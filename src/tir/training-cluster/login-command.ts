@@ -114,7 +114,7 @@ function buildUserCommand(service: Service, on: On): Command {
   on(
     user
       .command('list <clusterId>')
-      .description('List login users, their SSH keys and clusters.')
+      .description('List login users and their SSH keys.')
       .option(
         '--group-id <id>',
         'Only the users of this login group (login group list).'
@@ -200,7 +200,9 @@ function buildGroupCommand(service: Service, on: On): Command {
   on(
     group
       .command('list <clusterId>')
-      .description('List login groups, their users and clusters.'),
+      .description(
+        'List login groups, their users, and whether they have access to this cluster.'
+      ),
     (id, options: Parameters<Service['groupList']>[1]) =>
       service.groupList(id, options)
   );

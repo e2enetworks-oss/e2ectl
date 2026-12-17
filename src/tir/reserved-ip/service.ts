@@ -352,6 +352,21 @@ export async function assertUsableReservedIp(
   return ip;
 }
 
+// The same for --vpc-ip-id.
+export async function assertUsableVpcIp(
+  client: TirReservedIpClient,
+  id: number
+): Promise<void> {
+  const row = (await client.listVpcIps()).find((item) => item.id === id);
+  if (row === undefined) {
+    throw vpcIpNotFoundError(id);
+  }
+  const ip = toTirVpcIpItem(row);
+  if (ip.status !== 'available') {
+    throw vpcIpInUseError(ip);
+  }
+}
+
 async function findReservedIp(
   client: TirReservedIpClient,
   id: number
@@ -480,7 +495,8 @@ function vpcIpDetachSuggestion(ip: TirVpcIpItem): string {
     case 'compute':
       return `If a container holds it, detach it first: ${detach('container')}. If a VM holds it, detach it in the console.`;
     case 'endpoint':
-      return `Detach it first: ${detach('endpoint')}.`;
+    case 'training-cluster':
+      return `Detach it first: ${detach(holder.type)}.`;
     default:
       return `Run \`${formatTirCommand('vpc-ip list')}\` to see what holds it, and detach it there first.`;
   }

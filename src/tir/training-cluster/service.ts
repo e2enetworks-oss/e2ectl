@@ -52,6 +52,7 @@ import {
   type TirSfsClient
 } from '../sfs/index.js';
 import type { TirSshKeyClient } from '../ssh-key/index.js';
+import * as attach from './attach.js';
 import { assertClusterId, assertOwnKeys } from './checks.js';
 import type { TirTrainingClusterClient } from './client.js';
 import {
@@ -92,6 +93,9 @@ import {
 } from './slurm.js';
 import type {
   TirPostCommitBehavior,
+  TirTrainingClusterAlertChangeResult,
+  TirTrainingClusterAlertListResult,
+  TirTrainingClusterAlertOptions,
   TirTrainingClusterApiItem,
   TirTrainingClusterApiStorage,
   TirTrainingClusterBillingOptions,
@@ -141,6 +145,9 @@ import type {
   TirTrainingClusterTerminateResult,
   TirTrainingClusterUpdateOptions,
   TirTrainingClusterUpdateResult,
+  TirTrainingClusterVpcIpChangeResult,
+  TirTrainingClusterVpcIpListResult,
+  TirTrainingClusterVpcIpOptions,
   TirTrainingClusterWaitOptions
 } from './types.js';
 
@@ -1181,7 +1188,7 @@ export class TirTrainingClusterService {
   ): Promise<TirTrainingClusterSecurityGroupListResult> {
     const id = assertClusterId(clusterId);
     const context = await this.context(options, id);
-    await this.readGated(context, id, RUNNING, 'Security groups');
+    await this.readGated(context, id, RUNNING, 'Listing security groups');
     return {
       action: 'security-group-list',
       items: await this.attachedGroups(context, id),
@@ -1396,6 +1403,62 @@ export class TirTrainingClusterService {
     return { ...result, done_ids: [ipId] };
   }
 
+  // ---- VPC IPs and alert rules ----
+
+  async vpcIpList(
+    clusterId: string,
+    options: TirTrainingClusterContextOptions
+  ): Promise<TirTrainingClusterVpcIpListResult> {
+    return await attach.vpcIpList(this.attachContext(clusterId, options));
+  }
+
+  async vpcIpAttach(
+    clusterId: string,
+    options: TirTrainingClusterVpcIpOptions
+  ): Promise<TirTrainingClusterVpcIpChangeResult> {
+    return await attach.vpcIpAttach(
+      this.attachContext(clusterId, options),
+      options
+    );
+  }
+
+  async vpcIpDetach(
+    clusterId: string,
+    options: Omit<TirTrainingClusterVpcIpOptions, 'wait' | 'waitTimeout'>
+  ): Promise<TirTrainingClusterVpcIpChangeResult> {
+    return await attach.vpcIpDetach(
+      this.attachContext(clusterId, options),
+      options
+    );
+  }
+
+  async alertList(
+    clusterId: string,
+    options: TirTrainingClusterContextOptions
+  ): Promise<TirTrainingClusterAlertListResult> {
+    return await attach.alertList(this.attachContext(clusterId, options));
+  }
+
+  async alertAttach(
+    clusterId: string,
+    options: TirTrainingClusterAlertOptions
+  ): Promise<TirTrainingClusterAlertChangeResult> {
+    return await attach.alertAttach(
+      this.attachContext(clusterId, options),
+      options
+    );
+  }
+
+  async alertDetach(
+    clusterId: string,
+    options: TirTrainingClusterAlertOptions
+  ): Promise<TirTrainingClusterAlertChangeResult> {
+    return await attach.alertDetach(
+      this.attachContext(clusterId, options),
+      options
+    );
+  }
+
   // ---- reconfigure ----
 
   async reconfigure(
@@ -1513,6 +1576,30 @@ export class TirTrainingClusterService {
     return isCluster(data) && data.slurm_config !== undefined
       ? normalizeSlurmConfig(data.slurm_config)
       : sent;
+  }
+
+  private attachContext(
+    clusterId: string,
+    options: TirTrainingClusterContextOptions
+  ): (action: string) => Promise<attach.AttachContext> {
+    const id = assertClusterId(clusterId);
+    return async (action) => {
+      const context = await this.context(options, id);
+      return {
+        call: (run) => this.call(context, run),
+        cluster: await this.readGated(context, id, RUNNING, action),
+        confirm: (force, question) =>
+          confirmUnlessForced(this.dependencies, force, question),
+        id,
+        pollIntervalMs: this.dependencies.pollIntervalMs ?? POLL_INTERVAL_MS,
+        progress: (line) => {
+          this.dependencies.progress(line);
+        },
+        reservedIps: this.dependencies.createTirReservedIpClient(
+          context.credentials
+        )
+      };
+    };
   }
 
   private async attachedGroups(

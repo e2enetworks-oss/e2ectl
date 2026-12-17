@@ -206,6 +206,39 @@ e2ectl tir training-cluster reserved-ip detach 501 --reserved-ip-id 61 --force
 - To keep the cluster's current address, reserve it with
   `e2ectl tir reserved-ip reserve --training-cluster-id 501`.
 
+## VPC IP
+
+A VPC IP connects the cluster to one of your MyAccount VPCs. Reserve one first with
+`e2ectl tir vpc-ip create` ([how](./tir-access.md#reserve-a-vpc-ip)).
+
+```bash
+e2ectl tir training-cluster vpc-ip list 501
+e2ectl tir training-cluster vpc-ip attach 501 --vpc-ip-id 812 --wait
+e2ectl tir training-cluster vpc-ip detach 501 --vpc-ip-id 812 --force
+```
+
+- A cluster takes one VPC IP, and only while it is Running. `attach` returns once the connection is
+  scheduled; `--wait` waits until it is connected. Running it again only reports or waits.
+- `list` shows the VPC, the connection, the inbound address and the outbound address.
+- `detach` asks first. The IP stays reserved; release it with `e2ectl tir vpc-ip delete`. You
+  cannot detach it while it is connecting, or when it is the cluster's only address.
+
+## Alerts
+
+Create a rule for training clusters with `e2ectl tir alert create --resource-type training-cluster`
+([TIR alerts](./tir-alerts.md)), then attach it to a Running cluster.
+
+```bash
+e2ectl tir alert list --resource-type training-cluster
+e2ectl tir training-cluster alert attach 501 --alert-id 71
+e2ectl tir training-cluster alert list 501
+e2ectl tir training-cluster alert detach 501 --alert-id 71 --force
+```
+
+- Repeat `--alert-id` for several rules; rules already attached are skipped. GPU rules need a GPU
+  cluster.
+- `detach` asks first. The rule itself is kept.
+
 ## Login Users
 
 By default everyone logs in as `root`. With Login User Management on, each person logs in with their
@@ -342,8 +375,13 @@ from `get`. A `get` item:
 - `log list` returns `replica` (the replica shown, `null` when there is none), `replicas` and `lines`.
 - `security-group list` returns `items` (`id`, `name`).
 - Attach and detach return the ids (`sfs_ids`, `pfs_ids`, `dataset_ids`, `ssh_key_ids`,
-  `security_group_ids`, `reserved_ip_ids`) and `done_ids`. If a detach of several SFS or PFS fails part way, the error carries `done_ids` with
+  `security_group_ids`, `reserved_ip_ids`, `vpc_ip_ids`, `alert_ids`) and `done_ids`. If a detach of several SFS or PFS fails part way, the error carries `done_ids` with
   the ones already detached; a failed security-group attach carries the ones that landed.
+- `vpc-ip list` returns `items` with `id`, `ip_address`, `egress_ip`, `vpc_name` and
+  `connection_status` (`connecting`, `connected`, `connection_failed` or `idle`). `vpc-ip attach` adds
+  `connection_status` and `waited`.
+- `alert list` returns `items` with `id` (the rule's), `name`, `metric`, `operator`, `threshold`, `unit`
+  and `severity`.
 - `login get`, `enable` and `disable` return `item` with `enabled`, `status` and `home_directory`.
   `login user` items have `ssh_keys`, `uid`, `gid` and `created_by`; `login group` items have
   `users`, `gid`, `created_by` and `has_access` (to this cluster). The login attach and detach
@@ -359,7 +397,7 @@ from `get`. A `get` item:
 | `TIR_TRAINING_CLUSTER_COMMITTED`             | The cluster is on committed billing, so it cannot be scaled or converted.                                               |
 | `TIR_TRAINING_CLUSTER_NOT_CONVERTIBLE`       | A CPU or private cluster cannot move to committed billing.                                                              |
 | `TIR_TRAINING_CLUSTER_NO_WORKERS`            | The cluster has no workers to resize.                                                                                   |
-| `TIR_NOT_FOUND`                              | No such cluster, node, mount, partition, login user, group or reserved IP here. Run the matching `list`.                |
+| `TIR_NOT_FOUND`                              | No such cluster, node, mount, partition, login user, group, alert, reserved IP or VPC IP here. Run the matching `list`. |
 | `TIR_WAIT_TIMEOUT`                           | `--wait` ran out. The cluster still exists; check `get` (or `login get` after `login enable`).                          |
 | `TIR_NO_CAPACITY`                            | Not enough free nodes. Ask for fewer, another plan, or try later.                                                       |
 | `TIR_INSUFFICIENT_CREDIT`                    | Add credits in the TIR console, then retry.                                                                             |
@@ -383,6 +421,11 @@ from `get`. A `get` item:
 | `TIR_TRAINING_CLUSTER_RETIRED_VERSION`       | The cluster's Slurm version no longer accepts changes. Terminate it and create anew.                                    |
 | `TIR_TRAINING_CLUSTER_SLURM_CONFIG_FAILED`   | The cluster could not apply the Slurm configuration; the previous one was restored. Check the settings.                 |
 | `TIR_TRAINING_CLUSTER_LAST_IP`               | The cluster must keep one public IP. Attach another reserved IP first.                                                  |
+| `TIR_TRAINING_CLUSTER_VPC_IP_LIMIT`          | The cluster already has a VPC IP. Detach it first.                                                                      |
+| `TIR_TRAINING_CLUSTER_VPC_IP_FAILED`         | The VPC IP did not connect. Check `vpc-ip list`, detach it, then attach it again.                                       |
+| `TIR_VPC_IP_IN_USE`                          | Something else uses the VPC IP. Detach it there first.                                                                  |
+| `TIR_VPC_IP_NOT_ATTACHED`                    | The VPC IP is not on this cluster. Check `vpc-ip list`.                                                                 |
+| `TIR_TRAINING_CLUSTER_ALERT_UNUSABLE`        | The alert is not for training clusters, or is a GPU rule on a CPU cluster. Choose another.                              |
 | `TIR_TRAINING_CLUSTER_LOGS_UNAVAILABLE`      | TIR could not read the logs. Retry in a minute.                                                                         |
 | `TIR_TRAINING_CLUSTER_BUSY`                  | Another network change is in progress. Retry in a minute.                                                               |
 | `TIR_TRAINING_CLUSTER_UNAVAILABLE`           | Training clusters cannot be created or changed here right now. Try later or contact support.                            |

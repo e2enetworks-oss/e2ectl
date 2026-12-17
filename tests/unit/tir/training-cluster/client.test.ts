@@ -19,6 +19,10 @@ describe('TirTrainingClusterApiClient', () => {
     await client.getIndiaAiCounterpart(78);
     await client.rebootNode(501, 'e2e_node_1002');
     await client.deleteCluster(501);
+    await client.listVpcIps(501);
+    await client.listAlerts(501);
+    await client.attachAlert(501, 71);
+    await client.detachAlert(501, 9);
     await client.runAction(501, {
       action: 'scale_cluster',
       additional_nodes: 2
@@ -80,6 +84,26 @@ describe('TirTrainingClusterApiClient', () => {
         method: 'DELETE',
         options: undefined,
         path: '/distributed_jobs_v2/cluster/501/'
+      },
+      {
+        method: 'GET',
+        options: undefined,
+        path: '/distributed_jobs_v2/cluster/501/vpc-ips/'
+      },
+      {
+        method: 'GET',
+        options: undefined,
+        path: '/distributed_jobs_v2/cluster/501/alerts/'
+      },
+      {
+        method: 'POST',
+        options: { body: { alert_id: 71 } },
+        path: '/distributed_jobs_v2/cluster/501/alerts/'
+      },
+      {
+        method: 'DELETE',
+        options: undefined,
+        path: '/distributed_jobs_v2/cluster/501/alerts/9/'
       },
       {
         method: 'REQUEST',

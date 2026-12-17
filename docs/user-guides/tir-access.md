@@ -7,7 +7,7 @@ The TIR resources you set up before you create a container, VM or training clust
 - `tir ssh-key`: your SSH public keys.
 - `tir security-group`: firewall rules for a project and location.
 - `tir reserved-ip`: public IPs that stay yours while you keep them.
-- `tir vpc-ip`: private addresses from your MyAccount VPCs, for containers and endpoints.
+- `tir vpc-ip`: private addresses from your MyAccount VPCs, for containers, training clusters and endpoints.
   A VM joins a TIR VPC instead, with `tir vm vpc`.
 - `tir startup-script`: Bash scripts a container or VM runs at every start.
 

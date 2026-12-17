@@ -156,6 +156,25 @@ const RULES: Rule[] = [
   {
     build: (error) =>
       rebuildError(error, {
+        code: 'TIR_TRAINING_CLUSTER_ALERT_UNUSABLE',
+        message:
+          'That alert is not a training cluster alert in this project and location.',
+        suggestion: `Run \`${formatTirCommand('alert list --resource-type training-cluster')}\`.`
+      }),
+    pattern: /Alert is invalid for this training cluster/i
+  },
+  {
+    build: (error) =>
+      rebuildError(error, {
+        code: 'TIR_TRAINING_CLUSTER_ALERT_UNUSABLE',
+        message: 'A GPU alert can be attached only to a GPU training cluster.',
+        suggestion: 'Choose an alert on another metric.'
+      }),
+    pattern: /GPU metrics can only be attached to GPU training clusters/i
+  },
+  {
+    build: (error) =>
+      rebuildError(error, {
         code: 'TIR_TRAINING_CLUSTER_LOGS_UNAVAILABLE',
         message: "TIR could not read the cluster's logs right now.",
         suggestion: 'Retry in a minute.'
