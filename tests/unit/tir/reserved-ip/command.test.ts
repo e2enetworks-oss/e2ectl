@@ -489,6 +489,18 @@ describe('tir vpc-ip create', () => {
     ).rejects.toMatchObject({ code });
   });
 
+  it('says the VPC must belong to the owner of the TIR project', async () => {
+    const createVpcIp = () =>
+      Promise.reject(apiError(412, 'Failed to allocate IP.'));
+    await expect(
+      run(fakeClient({ createVpcIp }), CREATE)
+    ).rejects.toMatchObject({
+      suggestion: expect.stringContaining(
+        'ask the owner to reserve the VPC IP'
+      ) as unknown
+    });
+  });
+
   it('passes a failure that is not from the API through', async () => {
     const failure = new Error('socket closed');
     await expect(

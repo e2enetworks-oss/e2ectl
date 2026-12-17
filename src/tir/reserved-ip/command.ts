@@ -158,7 +158,7 @@ export function buildTirVpcIpCommand(runtime: CliRuntime): Command {
       )
       .requiredOption(
         '--myaccount-vpc-id <id>',
-        'MyAccount VPC, not a TIR VPC: network_id from `e2ectl myaccount vpc list`.'
+        "VPC in the MyAccount account of the TIR project's owner, not a TIR VPC: network_id from `e2ectl myaccount vpc list`."
       )
       .requiredOption(
         '--myaccount-project-id <id>',

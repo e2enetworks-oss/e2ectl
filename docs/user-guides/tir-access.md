@@ -140,7 +140,9 @@ e2ectl tir vpc-ip delete <vpcIpId>
 ```
 
 - A VPC IP is a private address from one of your **MyAccount** VPCs, not from a `tir vpc`. Attach it
-  to a container or an endpoint so the two can talk over that VPC.
+  to a container, a training cluster or an endpoint so the two can talk over that VPC.
+- The VPC must belong to the account that owns the TIR project. In a project shared with you, ask
+  the owner to reserve the VPC IP; you can then attach it.
 - The VPC must be active, use an E2E address range (`cidr_source` is `e2e`) and be in the same
   location as the TIR project.
 - `delete` refuses an attached IP and says which command detaches it. Delete its VPC IPs before you

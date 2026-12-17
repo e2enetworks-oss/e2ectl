@@ -432,12 +432,13 @@ function explainVpcIpCreateRefusal(
       suggestion: `Wait until its state is Active in ${listVpcs}, then try again.`
     });
   }
-  // One text for a wrong VPC or project, a full VPC and a failed reserve.
+  // One text for a wrong VPC or project, a full VPC and a failed reserve. The
+  // VPC is looked up in the account of the TIR project's owner.
   if (/failed to allocate ip/i.test(text)) {
     return rebuild(error, {
       code: 'TIR_VPC_IP_CREATE_FAILED',
       message: `No VPC IP could be reserved from MyAccount VPC ${vpcId}.`,
-      suggestion: `Check that the VPC is in MyAccount project ${projectId} and ${location} with ${listVpcs}, and that it has free addresses.`
+      suggestion: `Check that the VPC is in MyAccount project ${projectId} and ${location} with ${listVpcs}, and that it has free addresses. It must belong to the account that owns the TIR project: in a project shared with you, ask the owner to reserve the VPC IP.`
     });
   }
   return error;
