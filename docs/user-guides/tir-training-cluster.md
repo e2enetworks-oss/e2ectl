@@ -206,22 +206,28 @@ e2ectl tir training-cluster reserved-ip detach 501 --reserved-ip-id 61 --force
 - To keep the cluster's current address, reserve it with
   `e2ectl tir reserved-ip reserve --training-cluster-id 501`.
 
-## VPC IP
+## VPC
 
-A VPC IP connects the cluster to one of your MyAccount VPCs. Reserve one first with
-`e2ectl tir vpc-ip create` ([how](./tir-access.md#reserve-a-vpc-ip)).
+A TIR VPC gives the login node a private address, so it can reach your VMs and databases on that
+VPC. Attach it once the cluster is Running; `create` has no VPC option.
 
 ```bash
-e2ectl tir training-cluster vpc-ip list 501
-e2ectl tir training-cluster vpc-ip attach 501 --vpc-ip-id 812 --wait
-e2ectl tir training-cluster vpc-ip detach 501 --vpc-ip-id 812 --force
+e2ectl tir vpc list
+e2ectl tir training-cluster vpc attach 501 --vpc-id 12
+e2ectl tir training-cluster vpc get 501
+e2ectl tir training-cluster vpc detach 501 --vpc-id 12 --force
 ```
 
-- A cluster takes one VPC IP, and only while it is Running. `attach` returns once the connection is
-  scheduled; `--wait` waits until it is connected. Running it again only reports or waits.
-- `list` shows the VPC, the connection, the inbound address and the outbound address.
-- `detach` asks first. The IP stays reserved; release it with `e2ectl tir vpc-ip delete`. You
-  cannot detach it while it is connecting, or when it is the cluster's only address.
+- A cluster is on one VPC. `attach` with another VPC moves it there.
+- `attach` and `detach` ask first: the login node restarts, which disconnects open SSH sessions.
+  Workers and running jobs are not affected.
+- `get` shows the subnet, the status and the login node's address, which stays the same across
+  restarts.
+- You cannot detach the VPC when the cluster has no public IP.
+
+A cluster may still have a VPC IP from a MyAccount VPC. See it with
+`training-cluster vpc-ip list 501`, and remove it with
+`training-cluster vpc-ip detach 501 --vpc-ip-id 812` before you attach a VPC.
 
 ## Alerts
 
@@ -350,7 +356,8 @@ from `get`. A `get` item:
   "ssh": {
     "commands": ["ssh root@203.0.113.10"],
     "public_ip": "203.0.113.10",
-    "reserved_ips": []
+    "reserved_ips": [],
+    "vpc_ip": null
   },
   "ssh_keys": [{ "id": 301, "label": "laptop" }],
   "status": "running",
@@ -378,8 +385,9 @@ from `get`. A `get` item:
   `security_group_ids`, `reserved_ip_ids`, `vpc_ip_ids`, `alert_ids`) and `done_ids`. If a detach of several SFS or PFS fails part way, the error carries `done_ids` with
   the ones already detached; a failed security-group attach carries the ones that landed.
 - `vpc-ip list` returns `items` with `id`, `ip_address`, `egress_ip`, `vpc_name` and
-  `connection_status` (`connecting`, `connected`, `connection_failed` or `idle`). `vpc-ip attach` adds
-  `connection_status` and `waited`.
+  `connection_status` (`connecting`, `connected`, `connection_failed` or `idle`).
+- `vpc get` returns `item` (`null` when there is no VPC) with `id`, `name`, `subnet_cidr`, `status`
+  and `private_ip`. `vpc attach` and `detach` return `vpc_ids`, `done_ids` and `private_ip`.
 - `alert list` returns `items` with `id` (the rule's), `name`, `metric`, `operator`, `threshold`, `unit`
   and `severity`.
 - `login get`, `enable` and `disable` return `item` with `enabled`, `status` and `home_directory`.
@@ -397,7 +405,7 @@ from `get`. A `get` item:
 | `TIR_TRAINING_CLUSTER_COMMITTED`             | The cluster is on committed billing, so it cannot be scaled or converted.                                               |
 | `TIR_TRAINING_CLUSTER_NOT_CONVERTIBLE`       | A CPU or private cluster cannot move to committed billing.                                                              |
 | `TIR_TRAINING_CLUSTER_NO_WORKERS`            | The cluster has no workers to resize.                                                                                   |
-| `TIR_NOT_FOUND`                              | No such cluster, node, mount, partition, login user, group, alert, reserved IP or VPC IP here. Run the matching `list`. |
+| `TIR_NOT_FOUND`                              | No such cluster, node, mount, partition, login user, group, alert, reserved IP or VPC here. Run the matching `list`.    |
 | `TIR_WAIT_TIMEOUT`                           | `--wait` ran out. The cluster still exists; check `get` (or `login get` after `login enable`).                          |
 | `TIR_NO_CAPACITY`                            | Not enough free nodes. Ask for fewer, another plan, or try later.                                                       |
 | `TIR_INSUFFICIENT_CREDIT`                    | Add credits in the TIR console, then retry.                                                                             |
@@ -420,10 +428,9 @@ from `get`. A `get` item:
 | `TIR_TRAINING_CLUSTER_SCHEDULER_UNAVAILABLE` | Slurm did not answer. Check the cluster is Running, then retry.                                                         |
 | `TIR_TRAINING_CLUSTER_RETIRED_VERSION`       | The cluster's Slurm version no longer accepts changes. Terminate it and create anew.                                    |
 | `TIR_TRAINING_CLUSTER_SLURM_CONFIG_FAILED`   | The cluster could not apply the Slurm configuration; the previous one was restored. Check the settings.                 |
-| `TIR_TRAINING_CLUSTER_LAST_IP`               | The cluster must keep one public IP. Attach another reserved IP first.                                                  |
-| `TIR_TRAINING_CLUSTER_VPC_IP_LIMIT`          | The cluster already has a VPC IP. Detach it first.                                                                      |
-| `TIR_TRAINING_CLUSTER_VPC_IP_FAILED`         | The VPC IP did not connect. Check `vpc-ip list`, detach it, then attach it again.                                       |
-| `TIR_VPC_IP_IN_USE`                          | Something else uses the VPC IP. Detach it there first.                                                                  |
+| `TIR_TRAINING_CLUSTER_LAST_IP`               | It is the only way to reach the login node. Attach another reserved IP first.                                           |
+| `TIR_TRAINING_CLUSTER_VPC_IP_ATTACHED`       | The cluster has a VPC IP, which cannot be used with a VPC. Detach it first.                                             |
+| `TIR_TRAINING_CLUSTER_VPC_NOT_ATTACHED`      | The cluster is not on that VPC. Check `vpc get`.                                                                        |
 | `TIR_VPC_IP_NOT_ATTACHED`                    | The VPC IP is not on this cluster. Check `vpc-ip list`.                                                                 |
 | `TIR_TRAINING_CLUSTER_ALERT_UNUSABLE`        | The alert is not for training clusters, or is a GPU rule on a CPU cluster. Choose another.                              |
 | `TIR_TRAINING_CLUSTER_LOGS_UNAVAILABLE`      | TIR could not read the logs. Retry in a minute.                                                                         |

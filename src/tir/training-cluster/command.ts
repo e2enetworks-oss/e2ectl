@@ -3,7 +3,6 @@ import { Command, Option } from 'commander';
 import { addTirContextOptions } from '../../app/context-options.js';
 import type { CliRuntime } from '../../app/runtime.js';
 import { formatTirCommand } from '../api.js';
-import { VPC_IP_DEFAULT_WAIT_TIMEOUT } from './attach.js';
 import { buildLoginCommand } from './login-command.js';
 import { noChangeNote, renderTirTrainingClusterResult } from './formatter.js';
 import {
@@ -15,7 +14,8 @@ import {
 } from './service.js';
 import type {
   TirTrainingClusterCommandResult,
-  TirTrainingClusterStorageType
+  TirTrainingClusterStorageType,
+  TirTrainingClusterVpcOptions
 } from './types.js';
 
 interface GlobalOptions {
@@ -38,6 +38,8 @@ export function buildTirTrainingClusterCommand(runtime: CliRuntime): Command {
       runtime.createTirPfsClient(credentials),
     createTirReservedIpClient: (credentials) =>
       runtime.createTirReservedIpClient(credentials),
+    createTirVpcClient: (credentials) =>
+      runtime.createTirVpcClient(credentials),
     createTirSecurityGroupClient: (credentials) =>
       runtime.createTirSecurityGroupClient(credentials),
     createTirSfsClient: (credentials) =>
@@ -132,6 +134,7 @@ export function buildTirTrainingClusterCommand(runtime: CliRuntime): Command {
   }
   addSlurmCommands(command, service, run);
   addNetworkCommands(command, service, run);
+  addVpcCommands(command, service, run);
   addVpcIpCommands(command, service, run);
   addAlertCommands(command, service, run);
   command.addCommand(buildLoginCommand(runtime, dependencies));
@@ -776,13 +779,62 @@ function addNetworkCommands(
   command.addCommand(reservedIp);
 }
 
+function addVpcCommands(
+  command: Command,
+  service: TirTrainingClusterService,
+  run: Run
+): void {
+  const vpc = new Command('vpc').description(
+    "Put the cluster's login node on a TIR VPC, or take it off."
+  );
+  addTirContextOptions(
+    vpc
+      .command('get <clusterId>')
+      .description("Show the cluster's VPC and the login node's address on it.")
+  ).action(
+    run((clusterId: string, options: object) =>
+      service.vpcGet(clusterId, options)
+    )
+  );
+  addTirContextOptions(
+    vpc
+      .command('attach <clusterId>')
+      .description(
+        'Put the login node on a VPC, replacing the one it is on. Asks first: the login node restarts.'
+      )
+      .requiredOption(
+        '--vpc-id <id>',
+        `VPC from \`${formatTirCommand('vpc list')}\`.`
+      )
+      .option('--force', FORCE_HELP)
+  ).action(
+    run((clusterId: string, options: TirTrainingClusterVpcOptions) =>
+      service.vpcAttach(clusterId, options)
+    )
+  );
+  addTirContextOptions(
+    vpc
+      .command('detach <clusterId>')
+      .description(
+        'Take the login node off its VPC. Asks first: the login node restarts.'
+      )
+      .requiredOption('--vpc-id <id>', 'VPC the cluster is on.')
+      .option('--force', FORCE_HELP)
+  ).action(
+    run((clusterId: string, options: TirTrainingClusterVpcOptions) =>
+      service.vpcDetach(clusterId, options)
+    )
+  );
+  command.addCommand(vpc);
+}
+
 function addVpcIpCommands(
   command: Command,
   service: TirTrainingClusterService,
   run: Run
 ): void {
   const vpcIp = new Command('vpc-ip').description(
-    "A running cluster's VPC IP, which connects it to one of your MyAccount VPCs."
+    'A VPC IP attached to the cluster earlier. New connections use training-cluster vpc.'
   );
   addTirContextOptions(
     vpcIp
@@ -791,30 +843,6 @@ function addVpcIpCommands(
   ).action(
     run((clusterId: string, options: object) =>
       service.vpcIpList(clusterId, options)
-    )
-  );
-  addTirContextOptions(
-    vpcIp
-      .command('attach <clusterId>')
-      .description(
-        'Attach a VPC IP; one per cluster. The connection is made in the background.'
-      )
-      .requiredOption(
-        '--vpc-ip-id <id>',
-        `Available VPC IP from \`${formatTirCommand('vpc-ip list')}\`.`
-      )
-      .option('--wait', 'Wait until the VPC IP is connected.')
-      .option(
-        '--wait-timeout <duration>',
-        WAIT_TIMEOUT_HELP,
-        VPC_IP_DEFAULT_WAIT_TIMEOUT
-      )
-  ).action(
-    run(
-      (
-        clusterId: string,
-        options: Parameters<TirTrainingClusterService['vpcIpAttach']>[1]
-      ) => service.vpcIpAttach(clusterId, options)
     )
   );
   addTirContextOptions(

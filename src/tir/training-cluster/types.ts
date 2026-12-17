@@ -64,6 +64,8 @@ export interface TirTrainingClusterApiItem {
   slurm_config_nodes?: string[] | null;
   // Only on get. Empty or missing while the login service has no address.
   ssh_public_ip?: string | null;
+  // Only on get: the login node's address on the cluster's TIR VPC.
+  tir_vpc_ip?: string | null;
   ssh_keys?: { label?: string | null; pk: number }[] | null;
   // Title Case with spaces: "Initializing Worker Nodes".
   status: string;
@@ -242,6 +244,8 @@ export interface TirTrainingClusterItem {
     commands: string[];
     public_ip: string | null;
     reserved_ips: string[];
+    // On the TIR VPC; reachable only from it.
+    vpc_ip: string | null;
   };
   ssh_keys?: TirTrainingClusterSshKey[];
   status: string;
@@ -408,9 +412,20 @@ export interface TirTrainingClusterReservedIpOptions extends TirTrainingClusterF
 
 export interface TirTrainingClusterVpcIpOptions extends TirTrainingClusterForceOptions {
   vpcIpId: string;
-  wait?: boolean;
-  // Commander fills in the default.
-  waitTimeout: string;
+}
+
+export interface TirTrainingClusterVpcOptions extends TirTrainingClusterForceOptions {
+  vpcId: string;
+}
+
+// The TIR VPC the login node is on.
+export interface TirTrainingClusterApiVpc {
+  // null until the login node holds it.
+  login_ip_address: string | null;
+  status: string;
+  subnet_cidr?: string | null;
+  vpc_id: number;
+  vpc_name: string;
 }
 
 export interface TirTrainingClusterAlertOptions extends TirTrainingClusterForceOptions {
@@ -655,16 +670,35 @@ export interface TirTrainingClusterVpcIpListResult {
 }
 
 export interface TirTrainingClusterVpcIpChangeResult {
-  action: 'vpc-ip-attach' | 'vpc-ip-detach';
-  // Detach only: it can prompt.
-  cancelled?: boolean;
-  // Attach only.
-  connection_status?: string;
+  action: 'vpc-ip-detach';
+  cancelled: boolean;
   done_ids: number[];
   training_cluster_id: number;
   vpc_ip_ids: number[];
-  // Attach only: detach is done when it returns.
-  waited?: boolean;
+}
+
+export interface TirTrainingClusterVpcItem {
+  id: number;
+  name: string;
+  // The login node's fixed address on the VPC.
+  private_ip: string | null;
+  status: string;
+  subnet_cidr: string | null;
+}
+
+export interface TirTrainingClusterVpcGetResult {
+  action: 'vpc-get';
+  item: TirTrainingClusterVpcItem | null;
+  training_cluster_id: number;
+}
+
+export interface TirTrainingClusterVpcChangeResult {
+  action: 'vpc-attach' | 'vpc-detach';
+  cancelled: boolean;
+  done_ids: number[];
+  private_ip: string | null;
+  training_cluster_id: number;
+  vpc_ids: number[];
 }
 
 export interface TirTrainingClusterAlertItem {
@@ -698,6 +732,8 @@ export type TirTrainingClusterCommandResult =
   | TirTrainingClusterAlertListResult
   | TirTrainingClusterVpcIpChangeResult
   | TirTrainingClusterVpcIpListResult
+  | TirTrainingClusterVpcChangeResult
+  | TirTrainingClusterVpcGetResult
   | TirTrainingClusterCreateResult
   | TirTrainingClusterDeleteResult
   | TirTrainingClusterGetResult

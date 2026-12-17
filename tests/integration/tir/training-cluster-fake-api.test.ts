@@ -1112,18 +1112,18 @@ describe('tir training-cluster against a fake TIR API', () => {
     );
   }, 30_000);
 
-  it('attaches and detaches a VPC IP and an alert rule', async () => {
+  it('detaches an old VPC IP, moves to a VPC and attaches an alert rule', async () => {
     const ip = {
-      connection_status: 'Idle',
+      connection_status: 'Connected',
       created_at: '2026-12-01',
       egress_ip: '10.20.0.9',
       id: 812,
       ip_address: '10.20.0.8',
       location: 'Delhi',
-      service_id: null,
-      service_name: '',
-      service_type: '',
-      status: 'Available',
+      service_id: 501,
+      service_name: 'llm-train-a',
+      service_type: 'distributed_jobs_v2',
+      status: 'Unavailable',
       vpc_details: { name: 'office-vpc' }
     };
     const rule = {
@@ -1139,20 +1139,36 @@ describe('tir training-cluster against a fake TIR API', () => {
       id: 9,
       monitoring_rule_id: 'rule-not-printed'
     };
-    let ips: object[] = [];
+    let ips: object[] = [ip];
+    let vpc: object | null = null;
     let rules: object[] = [];
     await withFixture(
       {
-        'GET /gpu/reserved_ips/private-ip/': () => ok([ip]),
         [`GET ${TC}501/`]: () => ok(CLUSTER),
         [`GET ${TC}501/vpc-ips/`]: () => ok(ips),
         [`GET ${TC}501/alerts/`]: () => ok(rules),
-        [`PUT ${TC}501/`]: (request) => {
-          const { action } = JSON.parse(request.body) as { action: string };
-          ips =
-            action === 'attach_vpc_ip'
-              ? [{ ...ip, connection_status: 'Connected' }]
-              : [];
+        'GET /gpu/vpc/22/': () =>
+          ok({
+            cidr: '10.0.2.0/24',
+            id: 22,
+            name: 'data-vpc',
+            status: 'Active',
+            subnets: [{ id: 32 }]
+          }),
+        [`GET ${TC}501/tir-vpc/`]: () => ok(vpc),
+        [`PUT ${TC}501/tir-vpc/`]: () => {
+          vpc = {
+            login_ip_address: '10.0.2.250',
+            status: 'Attached',
+            subnet_cidr: '10.0.2.0/24',
+            vpc_id: 22,
+            vpc_name: 'data-vpc'
+          };
+          return ok(vpc);
+        },
+        [`DELETE ${TC}501/tir-vpc/`]: () => ok({}),
+        [`PUT ${TC}501/`]: () => {
+          ips = [];
           return ok('VPC IP action scheduled successfully.');
         },
         [`POST ${TC}501/alerts/`]: () => {
@@ -1171,13 +1187,18 @@ describe('tir training-cluster against a fake TIR API', () => {
           expect(result.stdout).not.toContain('rule-not-printed');
           return JSON.parse(result.stdout) as unknown;
         };
-        expect(
-          await run('vpc-ip', 'attach', '501', '--vpc-ip-id', '812', '--wait')
-        ).toMatchObject({ connection_status: 'connected', done_ids: [812] });
         expect(await run('vpc-ip', 'list', '501')).toMatchObject({
           items: [{ id: 812, vpc_name: 'office-vpc' }]
         });
         await run('vpc-ip', 'detach', '501', '--vpc-ip-id', '812', '--force');
+
+        expect(
+          await run('vpc', 'attach', '501', '--vpc-id', '22', '--force')
+        ).toMatchObject({ done_ids: [22], private_ip: '10.0.2.250' });
+        expect(await run('vpc', 'get', '501')).toMatchObject({
+          item: { id: 22, status: 'attached' }
+        });
+        await run('vpc', 'detach', '501', '--vpc-id', '22', '--force');
 
         await run('alert', 'attach', '501', '--alert-id', '71');
         expect(await run('alert', 'list', '501')).toMatchObject({
@@ -1190,8 +1211,9 @@ describe('tir training-cluster against a fake TIR API', () => {
             .filter((request) => request.method !== 'GET')
             .map((request) => `${request.method} ${request.body}`.trim())
         ).toEqual([
-          'PUT {"action":"attach_vpc_ip","private_vpc_ip_id":812}',
           'PUT {"action":"detach_vpc_ip","private_vpc_ip_id":812}',
+          'PUT {"vpc_id":22,"subnet_id":32}',
+          'DELETE',
           'POST {"alert_id":71}',
           'DELETE'
         ]);

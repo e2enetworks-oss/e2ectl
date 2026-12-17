@@ -129,14 +129,18 @@ export function toClusterDetailItem(
   const reservedIps = (cluster.reserve_ip ?? [])
     .map((ip) => blankToNull(ip.ip_address))
     .filter((ip): ip is string => ip !== null);
-  const addresses = [...(publicIp === null ? [] : [publicIp]), ...reservedIps];
+  const vpcIp = blankToNull(cluster.tir_vpc_ip);
+  const addresses = [publicIp, ...reservedIps, vpcIp].filter(
+    (ip): ip is string => ip !== null
+  );
 
   return {
     ...toClusterItem(cluster),
     ssh: {
       commands: [...new Set(addresses)].map((ip) => `ssh root@${ip}`),
       public_ip: publicIp,
-      reserved_ips: reservedIps
+      reserved_ips: reservedIps,
+      vpc_ip: vpcIp
     },
     ssh_keys: (cluster.ssh_keys ?? []).map((key) => ({
       id: key.pk,

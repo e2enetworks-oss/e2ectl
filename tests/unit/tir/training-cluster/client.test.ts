@@ -20,6 +20,9 @@ describe('TirTrainingClusterApiClient', () => {
     await client.rebootNode(501, 'e2e_node_1002');
     await client.deleteCluster(501);
     await client.listVpcIps(501);
+    await client.getVpc(501);
+    await client.attachVpc(501, { subnet_id: 32, vpc_id: 22 });
+    await client.detachVpc(501);
     await client.listAlerts(501);
     await client.attachAlert(501, 71);
     await client.detachAlert(501, 9);
@@ -89,6 +92,24 @@ describe('TirTrainingClusterApiClient', () => {
         method: 'GET',
         options: undefined,
         path: '/distributed_jobs_v2/cluster/501/vpc-ips/'
+      },
+      {
+        method: 'GET',
+        options: undefined,
+        path: '/distributed_jobs_v2/cluster/501/tir-vpc/'
+      },
+      {
+        method: 'REQUEST',
+        options: {
+          body: { subnet_id: 32, vpc_id: 22 },
+          method: 'PUT',
+          path: '/distributed_jobs_v2/cluster/501/tir-vpc/'
+        }
+      },
+      {
+        method: 'DELETE',
+        options: undefined,
+        path: '/distributed_jobs_v2/cluster/501/tir-vpc/'
       },
       {
         method: 'GET',

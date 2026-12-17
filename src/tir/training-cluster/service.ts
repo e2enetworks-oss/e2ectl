@@ -42,6 +42,7 @@ import {
   assertUsableReservedIp,
   type TirReservedIpClient
 } from '../reserved-ip/index.js';
+import type { TirVpcClient } from '../vpc/index.js';
 import {
   findSshGroup,
   type TirSecurityGroupClient
@@ -145,9 +146,12 @@ import type {
   TirTrainingClusterTerminateResult,
   TirTrainingClusterUpdateOptions,
   TirTrainingClusterUpdateResult,
+  TirTrainingClusterVpcChangeResult,
+  TirTrainingClusterVpcGetResult,
   TirTrainingClusterVpcIpChangeResult,
   TirTrainingClusterVpcIpListResult,
   TirTrainingClusterVpcIpOptions,
+  TirTrainingClusterVpcOptions,
   TirTrainingClusterWaitOptions
 } from './types.js';
 
@@ -229,6 +233,7 @@ export interface TirTrainingClusterServiceDependencies {
   createTirReservedIpClient(
     credentials: ResolvedTirCredentials
   ): TirReservedIpClient;
+  createTirVpcClient(credentials: ResolvedTirCredentials): TirVpcClient;
   createTirSecurityGroupClient(
     credentials: ResolvedTirCredentials
   ): TirSecurityGroupClient;
@@ -1412,11 +1417,28 @@ export class TirTrainingClusterService {
     return await attach.vpcIpList(this.attachContext(clusterId, options));
   }
 
-  async vpcIpAttach(
+  async vpcGet(
     clusterId: string,
-    options: TirTrainingClusterVpcIpOptions
-  ): Promise<TirTrainingClusterVpcIpChangeResult> {
-    return await attach.vpcIpAttach(
+    options: TirTrainingClusterContextOptions
+  ): Promise<TirTrainingClusterVpcGetResult> {
+    return await attach.vpcGet(this.attachContext(clusterId, options));
+  }
+
+  async vpcAttach(
+    clusterId: string,
+    options: TirTrainingClusterVpcOptions
+  ): Promise<TirTrainingClusterVpcChangeResult> {
+    return await attach.vpcAttach(
+      this.attachContext(clusterId, options),
+      options
+    );
+  }
+
+  async vpcDetach(
+    clusterId: string,
+    options: TirTrainingClusterVpcOptions
+  ): Promise<TirTrainingClusterVpcChangeResult> {
+    return await attach.vpcDetach(
       this.attachContext(clusterId, options),
       options
     );
@@ -1424,7 +1446,7 @@ export class TirTrainingClusterService {
 
   async vpcIpDetach(
     clusterId: string,
-    options: Omit<TirTrainingClusterVpcIpOptions, 'wait' | 'waitTimeout'>
+    options: TirTrainingClusterVpcIpOptions
   ): Promise<TirTrainingClusterVpcIpChangeResult> {
     return await attach.vpcIpDetach(
       this.attachContext(clusterId, options),
@@ -1581,23 +1603,20 @@ export class TirTrainingClusterService {
   private attachContext(
     clusterId: string,
     options: TirTrainingClusterContextOptions
-  ): (action: string) => Promise<attach.AttachContext> {
+  ): (action?: string) => Promise<attach.AttachContext> {
     const id = assertClusterId(clusterId);
     return async (action) => {
       const context = await this.context(options, id);
       return {
         call: (run) => this.call(context, run),
-        cluster: await this.readGated(context, id, RUNNING, action),
+        cluster:
+          action === undefined
+            ? await this.read(context, id)
+            : await this.readGated(context, id, RUNNING, action),
         confirm: (force, question) =>
           confirmUnlessForced(this.dependencies, force, question),
         id,
-        pollIntervalMs: this.dependencies.pollIntervalMs ?? POLL_INTERVAL_MS,
-        progress: (line) => {
-          this.dependencies.progress(line);
-        },
-        reservedIps: this.dependencies.createTirReservedIpClient(
-          context.credentials
-        )
+        vpcs: this.dependencies.createTirVpcClient(context.credentials)
       };
     };
   }

@@ -31,6 +31,7 @@ async function createService(mocks: ClientMocks) {
     createTirSfsClient: OTHER_CLIENTS.createTirSfsClient!,
     createTirSshKeyClient: OTHER_CLIENTS.createTirSshKeyClient!,
     createTirTrainingClusterClient: () => mocks,
+    createTirVpcClient: OTHER_CLIENTS.createTirVpcClient!,
     isInteractive: false,
     pollIntervalMs: 1,
     progress: (line) => progress.push(line),

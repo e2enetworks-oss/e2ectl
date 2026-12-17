@@ -347,6 +347,16 @@ export const VPC_IP = {
   vpc_details: { ipv4_cidr: '10.20.0.0/23', name: 'office-vpc' }
 };
 
+export const CLUSTER_VPC = {
+  attachment_id: 5,
+  login_ip_address: '10.0.1.250',
+  status: 'Attached',
+  subnet_cidr: '10.0.1.0/24',
+  subnet_id: 31,
+  vpc_id: 21,
+  vpc_name: 'data-vpc'
+};
+
 // Alert 71, attached to cluster 501 as attachment 9. The API also sends the
 // rule's id in its monitoring system; it must never be printed.
 export const ATTACHED_ALERT = {
@@ -366,7 +376,10 @@ export const ATTACHED_ALERT = {
 export function clientMocks(): ClientMocks {
   return {
     attachAlert: vi.fn(() => Promise.resolve()),
+    attachVpc: vi.fn(() => Promise.resolve('10.0.2.250')),
     detachAlert: vi.fn(() => Promise.resolve()),
+    detachVpc: vi.fn(() => Promise.resolve()),
+    getVpc: vi.fn(() => Promise.resolve(CLUSTER_VPC)),
     listAlerts: vi.fn(() => Promise.resolve([ATTACHED_ALERT])),
     listVpcIps: vi.fn(() => Promise.resolve([VPC_IP])),
     createCluster: vi.fn(() =>
@@ -460,19 +473,6 @@ export const OTHER_CLIENTS: Partial<CliRuntime> = {
     }) as never,
   createTirReservedIpClient: () =>
     ({
-      listVpcIps: () =>
-        Promise.resolve([
-          VPC_IP,
-          {
-            ...VPC_IP,
-            connection_status: 'Idle',
-            id: 813,
-            service_id: null,
-            service_type: '',
-            status: 'Available'
-          },
-          { ...VPC_IP, id: 814, service_id: 777, service_name: 'llm-train-b' }
-        ]),
       listReservedIps: () =>
         Promise.resolve({
           available_reserved_ip: 3,
@@ -546,6 +546,17 @@ export const OTHER_CLIENTS: Partial<CliRuntime> = {
             timestamp: '2026-11-01'
           }
         ])
+    }) as never,
+  createTirVpcClient: () =>
+    ({
+      getVpc: (id: number) =>
+        Promise.resolve({
+          cidr: '10.0.2.0/24',
+          id,
+          name: `vpc-${id}`,
+          status: 'Active',
+          subnets: id === 23 ? [] : [{ id: 32 }]
+        })
     }) as never
 };
 

@@ -7,7 +7,7 @@ The TIR resources you set up before you create a container, VM or training clust
 - `tir ssh-key`: your SSH public keys.
 - `tir security-group`: firewall rules for a project and location.
 - `tir reserved-ip`: public IPs that stay yours while you keep them.
-- `tir vpc-ip`: private addresses from your MyAccount VPCs, for containers, training clusters and endpoints.
+- `tir vpc-ip`: private addresses from your MyAccount VPCs, for containers and endpoints.
   A VM joins a TIR VPC instead, with `tir vm vpc`.
 - `tir startup-script`: Bash scripts a container or VM runs at every start.
 
@@ -140,7 +140,7 @@ e2ectl tir vpc-ip delete <vpcIpId>
 ```
 
 - A VPC IP is a private address from one of your **MyAccount** VPCs, not from a `tir vpc`. Attach it
-  to a container, a training cluster or an endpoint so the two can talk over that VPC.
+  to a container or an endpoint so the two can talk over that VPC.
 - The VPC must belong to the account that owns the TIR project. In a project shared with you, ask
   the owner to reserve the VPC IP; you can then attach it.
 - The VPC must be active, use an E2E address range (`cidr_source` is `e2e`) and be in the same

@@ -1,22 +1,13 @@
-// What attaches to a running cluster besides storage and public IPs: a VPC
-// IP and alert rules.
+// What attaches to a running cluster besides storage and public IPs: a TIR
+// VPC, a VPC IP attached earlier, and alert rules.
 import { CliError, EXIT_CODES } from '../../core/errors.js';
 import {
   normalizePositiveId,
   normalizePositiveIds
 } from '../../core/normalize.js';
-import { parseWaitTimeout, waitForStatus } from '../../core/waiter.js';
-import {
-  afterWrite,
-  formatTirCommand,
-  toTirStatus,
-  withDoneIds
-} from '../api.js';
-import {
-  assertUsableVpcIp,
-  type TirReservedIpClient,
-  type TirVpcIpApiItem
-} from '../reserved-ip/index.js';
+import { formatTirCommand, toTirStatus, withDoneIds } from '../api.js';
+import type { TirVpcIpApiItem } from '../reserved-ip/index.js';
+import { getVpc, type TirVpcClient } from '../vpc/index.js';
 import type { TirTrainingClusterClient } from './client.js';
 import { tcCommand, usageError } from './errors.js';
 import type {
@@ -29,10 +20,11 @@ import type {
   TirTrainingClusterVpcIpChangeResult,
   TirTrainingClusterVpcIpItem,
   TirTrainingClusterVpcIpListResult,
-  TirTrainingClusterVpcIpOptions
+  TirTrainingClusterVpcIpOptions,
+  TirTrainingClusterVpcChangeResult,
+  TirTrainingClusterVpcGetResult,
+  TirTrainingClusterVpcOptions
 } from './types.js';
-
-export const VPC_IP_DEFAULT_WAIT_TIMEOUT = '10m';
 
 export interface AttachContext {
   // Runs an API call and gives its failures their code and text.
@@ -40,15 +32,150 @@ export interface AttachContext {
   cluster: TirTrainingClusterApiItem;
   confirm(force: boolean | undefined, question: string): Promise<boolean>;
   id: number;
-  pollIntervalMs: number;
-  progress(line: string): void;
-  reservedIps: TirReservedIpClient;
+  vpcs: TirVpcClient;
 }
 
-// Reads the cluster and checks it is Running; called after the input checks.
-type Load = (action: string) => Promise<AttachContext>;
+// Reads the cluster, and checks it is Running when an action is named; called
+// after the input checks.
+type Load = (action?: string) => Promise<AttachContext>;
+
+// ---- TIR VPC ----
+
+const LOGIN_RESTART =
+  'The login node restarts, which disconnects open SSH sessions; workers and running jobs are not affected.';
+
+export async function vpcGet(
+  load: Load
+): Promise<TirTrainingClusterVpcGetResult> {
+  const context = await load();
+  const vpc = await context.call((client) => client.getVpc(context.id));
+  return {
+    action: 'vpc-get',
+    item:
+      vpc === null
+        ? null
+        : {
+            id: vpc.vpc_id,
+            name: vpc.vpc_name,
+            private_ip: vpc.login_ip_address,
+            status: toTirStatus(vpc.status),
+            subnet_cidr: vpc.subnet_cidr ?? null
+          },
+    training_cluster_id: context.id
+  };
+}
+
+export async function vpcAttach(
+  load: Load,
+  options: TirTrainingClusterVpcOptions
+): Promise<TirTrainingClusterVpcChangeResult> {
+  const vpcId = assertVpcId(options.vpcId);
+  const context = await load('Changing the VPC');
+  const { cluster, id } = context;
+  const vpc = await getVpc(context.vpcs, vpcId);
+  const current = await context.call((client) => client.getVpc(id));
+  const result = {
+    action: 'vpc-attach' as const,
+    cancelled: false,
+    done_ids: [] as number[],
+    private_ip: current?.login_ip_address ?? null,
+    training_cluster_id: id,
+    vpc_ids: [vpcId]
+  };
+  if (current?.vpc_id === vpcId) {
+    return result;
+  }
+  const [vpcIp] = await attachedVpcIps(context);
+  if (vpcIp !== undefined) {
+    throw new CliError(
+      `Training cluster ${id} has VPC IP ${vpcIp.id} attached; it cannot be used together with a VPC.`,
+      {
+        code: 'TIR_TRAINING_CLUSTER_VPC_IP_ATTACHED',
+        exitCode: EXIT_CODES.general,
+        suggestion: `Detach it first with ${tcCommand(`vpc-ip detach ${id} --vpc-ip-id ${vpcIp.id}`)}.`
+      }
+    );
+  }
+  const instead =
+    current === null
+      ? ''
+      : ` It replaces VPC ${current.vpc_name} (${current.vpc_id}).`;
+  const confirmed = await context.confirm(
+    options.force,
+    `Attach VPC ${vpc.item.name} (${vpcId}) to training cluster ${cluster.name} (${id})?${instead} ${LOGIN_RESTART}`
+  );
+  if (!confirmed) {
+    return { ...result, cancelled: true };
+  }
+
+  const privateIp = await context.call((client) =>
+    client.attachVpc(id, {
+      vpc_id: vpcId,
+      ...(vpc.subnet_id === null ? {} : { subnet_id: vpc.subnet_id })
+    })
+  );
+  return { ...result, done_ids: [vpcId], private_ip: privateIp };
+}
+
+export async function vpcDetach(
+  load: Load,
+  options: TirTrainingClusterVpcOptions
+): Promise<TirTrainingClusterVpcChangeResult> {
+  const vpcId = assertVpcId(options.vpcId);
+  const context = await load('Changing the VPC');
+  const { cluster, id } = context;
+  const current = await context.call((client) => client.getVpc(id));
+  if (current?.vpc_id !== vpcId) {
+    throw new CliError(`Training cluster ${id} is not on VPC ${vpcId}.`, {
+      code: 'TIR_TRAINING_CLUSTER_VPC_NOT_ATTACHED',
+      exitCode: EXIT_CODES.general,
+      suggestion: `Run ${tcCommand(`vpc get ${id}`)} to see its VPC.`
+    });
+  }
+  // The console blocks this; the API does not check it.
+  assertOtherAddress(context, `VPC ${current.vpc_name} (${vpcId})`);
+  const result = {
+    action: 'vpc-detach' as const,
+    cancelled: false,
+    done_ids: [] as number[],
+    private_ip: current.login_ip_address,
+    training_cluster_id: id,
+    vpc_ids: [vpcId]
+  };
+  const confirmed = await context.confirm(
+    options.force,
+    `Detach VPC ${current.vpc_name} (${vpcId}) from training cluster ${cluster.name} (${id})? ${LOGIN_RESTART}`
+  );
+  if (!confirmed) {
+    return { ...result, cancelled: true };
+  }
+
+  await context.call((client) => client.detachVpc(id));
+  return { ...result, done_ids: [vpcId], private_ip: null };
+}
+
+function assertVpcId(value: string): number {
+  return normalizePositiveId(value, 'VPC ID', '--vpc-id');
+}
+
+// Without a public IP, what is being detached is the only way to the login node.
+function assertOtherAddress(context: AttachContext, what: string): void {
+  const { cluster, id } = context;
+  if (!cluster.ssh_public_ip && (cluster.reserve_ip ?? []).length === 0) {
+    throw new CliError(
+      `${what} is the only way to reach training cluster ${id}.`,
+      {
+        code: 'TIR_TRAINING_CLUSTER_LAST_IP',
+        exitCode: EXIT_CODES.general,
+        suggestion: `Attach a reserved IP first with ${tcCommand(`reserved-ip attach ${id} --reserved-ip-id <id>`)}.`
+      }
+    );
+  }
+}
 
 // ---- VPC IPs ----
+// The console offers a TIR VPC instead; a VPC IP attached earlier can only be
+// seen and detached.
 
 export async function vpcIpList(
   load: Load
@@ -62,56 +189,9 @@ export async function vpcIpList(
   };
 }
 
-export async function vpcIpAttach(
-  load: Load,
-  options: TirTrainingClusterVpcIpOptions
-): Promise<TirTrainingClusterVpcIpChangeResult> {
-  const ipId = assertVpcIpId(options.vpcIpId);
-  const timeoutMs =
-    options.wait === true ? parseWaitTimeout(options.waitTimeout) : undefined;
-  const context = await load('Changing the VPC IP');
-  const { id } = context;
-  const attached = await attachedVpcIps(context);
-  // Already on this cluster: a rerun only reports or waits.
-  const already = attached.some((row) => row.id === ipId);
-  const other = attached[0];
-  if (!already && other !== undefined) {
-    throw new CliError(
-      `Training cluster ${id} already has VPC IP ${other.id} (${other.ip_address}); it can have one.`,
-      {
-        code: 'TIR_TRAINING_CLUSTER_VPC_IP_LIMIT',
-        exitCode: EXIT_CODES.general,
-        suggestion: `Detach it first with ${tcCommand(`vpc-ip detach ${id} --vpc-ip-id ${other.id}`)}.`
-      }
-    );
-  }
-  if (!already) {
-    // The API answers 500 for an id that is not a VPC IP of the project.
-    await assertUsableVpcIp(context.reservedIps, ipId);
-    await context.call((client) =>
-      client.runAction(id, { action: 'attach_vpc_ip', private_vpc_ip_id: ipId })
-    );
-  }
-
-  const settle = () =>
-    timeoutMs === undefined
-      ? vpcIpStatus(context, ipId)
-      : waitUntilConnected(context, ipId, timeoutMs);
-  // A rerun changed nothing, so its failures name no id as done.
-  const status = already ? await settle() : await afterWrite(ipId, settle);
-  return {
-    action: 'vpc-ip-attach',
-    connection_status: status,
-    done_ids: already ? [] : [ipId],
-    training_cluster_id: id,
-    vpc_ip_ids: [ipId],
-    waited: timeoutMs !== undefined
-  };
-}
-
 export async function vpcIpDetach(
   load: Load,
-  options: Omit<TirTrainingClusterVpcIpOptions, 'wait' | 'waitTimeout'>
+  options: TirTrainingClusterVpcIpOptions
 ): Promise<TirTrainingClusterVpcIpChangeResult> {
   const ipId = assertVpcIpId(options.vpcIpId);
   const context = await load('Changing the VPC IP');
@@ -136,15 +216,8 @@ export async function vpcIpDetach(
     });
   }
   // The console does not offer this either; the API does not check it.
-  if (!cluster.ssh_public_ip && (cluster.reserve_ip ?? []).length === 0) {
-    throw new CliError(
-      `VPC IP ${ipId} is the only address of training cluster ${id}.`,
-      {
-        code: 'TIR_TRAINING_CLUSTER_LAST_IP',
-        exitCode: EXIT_CODES.general,
-        suggestion: `Attach a reserved IP first with ${tcCommand(`reserved-ip attach ${id} --reserved-ip-id <id>`)}.`
-      }
-    );
+  if (!cluster.tir_vpc_ip) {
+    assertOtherAddress(context, `VPC IP ${ipId}`);
   }
   const result = {
     action: 'vpc-ip-detach' as const,
@@ -171,60 +244,6 @@ async function attachedVpcIps(
   context: AttachContext
 ): Promise<TirVpcIpApiItem[]> {
   return await context.call((client) => client.listVpcIps(context.id));
-}
-
-async function vpcIpStatus(
-  context: AttachContext,
-  ipId: number
-): Promise<string> {
-  const row = (await attachedVpcIps(context)).find(
-    (candidate) => candidate.id === ipId
-  );
-  return row === undefined
-    ? 'not_attached'
-    : toTirStatus(row.connection_status ?? 'connecting');
-}
-
-async function waitUntilConnected(
-  context: AttachContext,
-  ipId: number,
-  timeoutMs: number
-): Promise<string> {
-  const { id } = context;
-  const result = await waitForStatus({
-    describe: (status: string) => status.replace('_', ' '),
-    isDone: (status) => status === 'connected',
-    // Idle or gone after an accepted attach means it was rolled back.
-    isFailed: (status) =>
-      ['connection_failed', 'idle', 'not_attached'].includes(status),
-    label: `VPC IP ${ipId}`,
-    poll: { intervalMs: context.pollIntervalMs, timeoutMs },
-    progress: (line) => {
-      context.progress(line);
-    },
-    read: () => vpcIpStatus(context, ipId)
-  });
-  if (result === undefined) {
-    throw new CliError(
-      `VPC IP ${ipId} is still connecting to training cluster ${id}.`,
-      {
-        code: 'TIR_WAIT_TIMEOUT',
-        exitCode: EXIT_CODES.general,
-        suggestion: `Check ${tcCommand(`vpc-ip list ${id}`)}.`
-      }
-    );
-  }
-  if (result.failed) {
-    throw new CliError(
-      `VPC IP ${ipId} did not connect to training cluster ${id}.`,
-      {
-        code: 'TIR_TRAINING_CLUSTER_VPC_IP_FAILED',
-        exitCode: EXIT_CODES.general,
-        suggestion: `Check ${tcCommand(`vpc-ip list ${id}`)}; detach it if it is still listed, then attach it again.`
-      }
-    );
-  }
-  return result.value;
 }
 
 function toVpcIpItem(row: TirVpcIpApiItem): TirTrainingClusterVpcIpItem {

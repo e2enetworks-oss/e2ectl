@@ -131,7 +131,8 @@ describe('tir training-cluster list and get', () => {
         ssh: {
           commands: ['ssh root@203.0.113.10'],
           public_ip: '203.0.113.10',
-          reserved_ips: []
+          reserved_ips: [],
+          vpc_ip: null
         },
         ssh_keys: [{ id: 301, label: 'laptop' }],
         status: 'running',

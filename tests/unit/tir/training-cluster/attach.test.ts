@@ -1,29 +1,21 @@
 import { AppError } from '../../../../src/core/errors.js';
-import { vpcIpAttach } from '../../../../src/tir/training-cluster/attach.js';
 import {
   actionsSent,
   ATTACHED_ALERT,
   CLUSTER,
+  CLUSTER_VPC,
   clientMocks,
-  OTHER_CLIENTS,
   runCli,
   VPC_IP,
   type ClientMocks
 } from './fixtures.js';
 
-const VPC = ['tir', 'training-cluster', 'vpc-ip'];
+const VPC = ['tir', 'training-cluster', 'vpc'];
+const VPC_IPS = ['tir', 'training-cluster', 'vpc-ip'];
 const ALERT = ['tir', 'training-cluster', 'alert'];
-const ATTACH = [...VPC, 'attach', '501', '--vpc-ip-id'];
-const DETACH = [...VPC, 'detach', '501', '--vpc-ip-id', '812'];
-
-// No VPC IP yet; after the attach the cluster lists 813.
-function freeCluster(status = 'Connecting'): ClientMocks {
-  const mocks = clientMocks();
-  mocks.listVpcIps
-    .mockResolvedValue([{ ...VPC_IP, connection_status: status, id: 813 }])
-    .mockResolvedValueOnce([]);
-  return mocks;
-}
+const VPC_ATTACH = [...VPC, 'attach', '501', '--vpc-id'];
+const VPC_DETACH = [...VPC, 'detach', '501', '--vpc-id', '21'];
+const DETACH = [...VPC_IPS, 'detach', '501', '--vpc-ip-id', '812'];
 
 function apiError(status: number, errors: unknown): AppError {
   return new AppError('Bad Request', {
@@ -33,10 +25,160 @@ function apiError(status: number, errors: unknown): AppError {
   });
 }
 
+// On no VPC and with no VPC IP, so a VPC can be attached.
+function freeCluster(): ClientMocks {
+  const mocks = clientMocks();
+  mocks.getVpc.mockResolvedValue(null);
+  mocks.listVpcIps.mockResolvedValue([]);
+  return mocks;
+}
+
+describe('tir training-cluster vpc', () => {
+  it('get shows the VPC in any cluster status, or that there is none', async () => {
+    const mocks = clientMocks();
+    mocks.getCluster.mockResolvedValue({ ...CLUSTER, status: 'Failed' });
+    const { stdout } = await runCli(['--json', ...VPC, 'get', '501'], mocks);
+    expect(JSON.parse(stdout)).toEqual({
+      action: 'vpc-get',
+      item: {
+        id: 21,
+        name: 'data-vpc',
+        private_ip: '10.0.1.250',
+        status: 'attached',
+        subnet_cidr: '10.0.1.0/24'
+      },
+      training_cluster_id: 501
+    });
+    const table = (await runCli([...VPC, 'get', '501'], mocks)).stdout;
+    expect(table).toContain('10.0.1.250');
+    expect(table).toContain('Attached');
+
+    mocks.getVpc.mockResolvedValue({
+      login_ip_address: null,
+      status: 'Attaching',
+      vpc_id: 21,
+      vpc_name: 'data-vpc'
+    });
+    expect((await runCli([...VPC, 'get', '501'], mocks)).stdout).toContain(
+      'Attaching'
+    );
+    expect((await runCli([...VPC, 'get', '501'], freeCluster())).stdout).toBe(
+      'No VPC on training cluster 501. Attach one with `e2ectl tir training-cluster vpc attach 501 --vpc-id <id>`.\n'
+    );
+  });
+
+  it('attach asks first, sends the subnet and reports the login address', async () => {
+    const mocks = freeCluster();
+    const asked: string[] = [];
+    const cancelled = await runCli([...VPC_ATTACH, '22'], mocks, {
+      asked,
+      confirm: false
+    });
+    expect(cancelled.stdout).toBe('Cancelled; nothing changed.\n');
+    expect(asked[0]).toContain('Attach VPC vpc-22 (22)');
+    expect(asked[0]).toContain('disconnects open SSH sessions');
+    expect(asked[0]).not.toContain('replaces');
+    expect(mocks.attachVpc).not.toHaveBeenCalled();
+
+    const { stdout } = await runCli(
+      ['--json', ...VPC_ATTACH, '22', '--force'],
+      mocks
+    );
+    expect(mocks.attachVpc).toHaveBeenCalledWith(501, {
+      subnet_id: 32,
+      vpc_id: 22
+    });
+    expect(JSON.parse(stdout)).toEqual({
+      action: 'vpc-attach',
+      cancelled: false,
+      done_ids: [22],
+      private_ip: '10.0.2.250',
+      training_cluster_id: 501,
+      vpc_ids: [22]
+    });
+
+    mocks.attachVpc.mockResolvedValue(null);
+    const text = await runCli([...VPC_ATTACH, '23', '--force'], mocks);
+    expect(mocks.attachVpc).toHaveBeenLastCalledWith(501, { vpc_id: 23 });
+    expect(text.stdout).toContain('Login node address: not assigned yet.');
+  });
+
+  it('attach names the VPC it replaces, and does nothing when already on it', async () => {
+    const mocks = clientMocks();
+    mocks.listVpcIps.mockResolvedValue([]);
+    const asked: string[] = [];
+    await runCli([...VPC_ATTACH, '22'], mocks, { asked, confirm: true });
+    expect(asked[0]).toContain('It replaces VPC data-vpc (21).');
+    expect(mocks.attachVpc).toHaveBeenCalledTimes(1);
+
+    const again = clientMocks();
+    const { stdout } = await runCli([...VPC_ATTACH, '21'], again);
+    expect(stdout).toBe(
+      'Training cluster 501 is already on VPC 21; nothing changed.\n'
+    );
+    expect(again.attachVpc).not.toHaveBeenCalled();
+  });
+
+  it('attach refuses while a VPC IP is attached or the cluster is not Running', async () => {
+    const held = clientMocks();
+    held.getVpc.mockResolvedValue(null);
+    await expect(
+      runCli([...VPC_ATTACH, '22', '--force'], held)
+    ).rejects.toMatchObject({
+      code: 'TIR_TRAINING_CLUSTER_VPC_IP_ATTACHED',
+      suggestion: expect.stringContaining(
+        'vpc-ip detach 501 --vpc-ip-id 812'
+      ) as unknown
+    });
+    const failed = freeCluster();
+    failed.getCluster.mockResolvedValue({ ...CLUSTER, status: 'Failed' });
+    await expect(
+      runCli([...VPC_ATTACH, '22', '--force'], failed)
+    ).rejects.toMatchObject({ code: 'TIR_NOT_RUNNING' });
+    expect(held.attachVpc).not.toHaveBeenCalled();
+    expect(failed.attachVpc).not.toHaveBeenCalled();
+  });
+
+  it('detach asks first, then takes the login node off the VPC', async () => {
+    const mocks = clientMocks();
+    const asked: string[] = [];
+    await runCli(VPC_DETACH, mocks, { asked, confirm: false });
+    expect(asked[0]).toContain('Detach VPC data-vpc (21)');
+    expect(asked[0]).toContain('The login node restarts');
+    expect(mocks.detachVpc).not.toHaveBeenCalled();
+
+    const { stdout } = await runCli([...VPC_DETACH, '--force'], mocks);
+    expect(mocks.detachVpc).toHaveBeenCalledWith(501);
+    expect(stdout).toBe(
+      'Detached VPC 21 from training cluster 501. The login node is restarting.\n'
+    );
+  });
+
+  it('detach refuses another VPC, or one that is the only way in', async () => {
+    const other = clientMocks();
+    other.getVpc.mockResolvedValue({ ...CLUSTER_VPC, vpc_id: 22 });
+    const only = clientMocks();
+    only.getCluster.mockResolvedValue({ ...CLUSTER, ssh_public_ip: null });
+    for (const [mocks, code] of [
+      [other, 'TIR_TRAINING_CLUSTER_VPC_NOT_ATTACHED'],
+      [freeCluster(), 'TIR_TRAINING_CLUSTER_VPC_NOT_ATTACHED'],
+      [only, 'TIR_TRAINING_CLUSTER_LAST_IP']
+    ] as const) {
+      await expect(
+        runCli([...VPC_DETACH, '--force'], mocks)
+      ).rejects.toMatchObject({ code });
+      expect(mocks.detachVpc).not.toHaveBeenCalled();
+    }
+  });
+});
+
 describe('tir training-cluster vpc-ip', () => {
   it('list shows what the console shows', async () => {
     const mocks = clientMocks();
-    const { stdout } = await runCli(['--json', ...VPC, 'list', '501'], mocks);
+    const { stdout } = await runCli(
+      ['--json', ...VPC_IPS, 'list', '501'],
+      mocks
+    );
     expect(JSON.parse(stdout)).toEqual({
       action: 'vpc-ip-list',
       items: [
@@ -50,114 +192,14 @@ describe('tir training-cluster vpc-ip', () => {
       ],
       training_cluster_id: 501
     });
-    const table = (await runCli([...VPC, 'list', '501'], mocks)).stdout;
+    const table = (await runCli([...VPC_IPS, 'list', '501'], mocks)).stdout;
     expect(table).toContain('Connected');
     expect(table).toContain('Outbound IP');
 
     mocks.listVpcIps.mockResolvedValue([]);
-    expect((await runCli([...VPC, 'list', '501'], mocks)).stdout).toBe(
+    expect((await runCli([...VPC_IPS, 'list', '501'], mocks)).stdout).toBe(
       'No VPC IP on training cluster 501.\n'
     );
-  });
-
-  it('attach sends a free VPC IP and reports the connection', async () => {
-    const mocks = freeCluster();
-    const { stdout } = await runCli(['--json', ...ATTACH, '813'], mocks);
-    expect(actionsSent(mocks)).toEqual([
-      { action: 'attach_vpc_ip', private_vpc_ip_id: 813 }
-    ]);
-    expect(JSON.parse(stdout)).toEqual({
-      action: 'vpc-ip-attach',
-      connection_status: 'connecting',
-      done_ids: [813],
-      training_cluster_id: 501,
-      vpc_ip_ids: [813],
-      waited: false
-    });
-    expect((await runCli([...ATTACH, '813'], freeCluster())).stdout).toContain(
-      'VPC IP 813 on training cluster 501: Connecting. Check it with'
-    );
-  });
-
-  it('attach again changes nothing, and --wait waits until it is connected', async () => {
-    const again = clientMocks();
-    const { stdout } = await runCli(['--json', ...ATTACH, '812'], again);
-    expect(actionsSent(again)).toEqual([]);
-    expect(JSON.parse(stdout)).toMatchObject({
-      connection_status: 'connected',
-      done_ids: []
-    });
-
-    const waited = await runCli(
-      [...ATTACH, '813', '--wait'],
-      freeCluster('Connected')
-    );
-    expect(waited.stdout).toBe(
-      'VPC IP 813 on training cluster 501: Connected.\n'
-    );
-  });
-
-  it('attach refuses a second VPC IP, an unknown one and one in use', async () => {
-    const full = clientMocks();
-    await expect(runCli([...ATTACH, '813'], full)).rejects.toMatchObject({
-      code: 'TIR_TRAINING_CLUSTER_VPC_IP_LIMIT',
-      suggestion: expect.stringContaining(
-        'vpc-ip detach 501 --vpc-ip-id 812'
-      ) as unknown
-    });
-    const unknown = freeCluster();
-    await expect(runCli([...ATTACH, '999'], unknown)).rejects.toMatchObject({
-      code: 'TIR_NOT_FOUND'
-    });
-    const inUse = freeCluster();
-    await expect(runCli([...ATTACH, '814'], inUse)).rejects.toMatchObject({
-      code: 'TIR_VPC_IP_IN_USE',
-      suggestion: expect.stringContaining(
-        'training-cluster vpc-ip detach 777 --vpc-ip-id 814'
-      ) as unknown
-    });
-    expect([full, unknown, inUse].flatMap(actionsSent)).toEqual([]);
-  });
-
-  it('attach --wait says when the VPC IP failed, or is still connecting', async () => {
-    const failed = freeCluster('Connection Failed');
-    await expect(
-      runCli([...ATTACH, '813', '--wait'], failed)
-    ).rejects.toMatchObject({
-      code: 'TIR_TRAINING_CLUSTER_VPC_IP_FAILED',
-      doneIds: [813]
-    });
-
-    const mocks = freeCluster();
-    await expect(
-      vpcIpAttach(
-        () =>
-          Promise.resolve({
-            call: (run) => run(mocks),
-            cluster: CLUSTER,
-            confirm: () => Promise.resolve(true),
-            id: 501,
-            pollIntervalMs: 1,
-            progress: () => undefined,
-            reservedIps: OTHER_CLIENTS.createTirReservedIpClient!({} as never)
-          }),
-        { vpcIpId: '813', wait: true, waitTimeout: '1s' }
-      )
-    ).rejects.toMatchObject({ code: 'TIR_WAIT_TIMEOUT', doneIds: [813] });
-  });
-
-  it('a rerun that fails to connect reports nothing as done', async () => {
-    const mocks = clientMocks();
-    mocks.listVpcIps.mockResolvedValue([
-      { ...VPC_IP, connection_status: 'Connection Failed' }
-    ]);
-    const error = await runCli([...ATTACH, '812', '--wait'], mocks).catch(
-      (caught: unknown) => caught
-    );
-    expect(error).toMatchObject({
-      code: 'TIR_TRAINING_CLUSTER_VPC_IP_FAILED'
-    });
-    expect((error as AppError).doneIds ?? []).toEqual([]);
   });
 
   it('detach asks first, naming the address and the VPC', async () => {
@@ -204,6 +246,24 @@ describe('tir training-cluster vpc-ip', () => {
     });
     await runCli([...DETACH, '--force'], reserved);
     expect(actionsSent(reserved)).toHaveLength(1);
+
+    const onVpc = clientMocks();
+    onVpc.getCluster.mockResolvedValue({
+      ...CLUSTER,
+      ssh_public_ip: null,
+      tir_vpc_ip: '10.0.1.250'
+    });
+    await runCli([...DETACH, '--force'], onVpc);
+    expect(actionsSent(onVpc)).toHaveLength(1);
+    const { stdout } = await runCli(
+      ['--json', 'tir', 'training-cluster', 'get', '501'],
+      onVpc
+    );
+    expect(JSON.parse(stdout)).toMatchObject({
+      item: {
+        ssh: { commands: ['ssh root@10.0.1.250'], vpc_ip: '10.0.1.250' }
+      }
+    });
   });
 });
 
@@ -310,8 +370,8 @@ describe('tir training-cluster alert', () => {
     for (const args of [
       [...ALERT, 'list', '501'],
       [...ALERT, 'attach', '501', '--alert-id', '72'],
-      [...VPC, 'list', '501'],
-      [...ATTACH, '813']
+      [...VPC_IPS, 'list', '501'],
+      [...VPC_ATTACH, '22']
     ]) {
       await expect(runCli(args, mocks)).rejects.toMatchObject({
         code: 'TIR_NOT_RUNNING'

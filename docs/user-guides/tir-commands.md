@@ -240,8 +240,10 @@ Every `e2ectl tir` command. Add `--help` to a command for its flags.
 - `e2ectl tir training-cluster security-group detach <clusterId>`: Detach security groups. At least one must stay.
 - `e2ectl tir training-cluster reserved-ip attach <clusterId>`: Attach an available reserved IP from this project and location.
 - `e2ectl tir training-cluster reserved-ip detach <clusterId>`: Detach a reserved IP; it stays reserved and billed. The cluster must keep one public IP.
+- `e2ectl tir training-cluster vpc get <clusterId>`: Show the cluster's VPC and the login node's address on it.
+- `e2ectl tir training-cluster vpc attach <clusterId>`: Put the login node on a VPC, replacing the one it is on. Asks first: the login node restarts.
+- `e2ectl tir training-cluster vpc detach <clusterId>`: Take the login node off its VPC. Asks first: the login node restarts.
 - `e2ectl tir training-cluster vpc-ip list <clusterId>`: Show the VPC IP attached to a cluster and its connection.
-- `e2ectl tir training-cluster vpc-ip attach <clusterId>`: Attach a VPC IP; one per cluster. The connection is made in the background.
 - `e2ectl tir training-cluster vpc-ip detach <clusterId>`: Detach the VPC IP; the cluster loses its VPC connection and the IP stays reserved.
 - `e2ectl tir training-cluster alert list <clusterId>`: List the alert rules attached to a cluster.
 - `e2ectl tir training-cluster alert attach <clusterId>`: Attach alert rules. After a failure, reports which were attached.

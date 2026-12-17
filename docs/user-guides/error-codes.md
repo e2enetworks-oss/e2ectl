@@ -437,7 +437,7 @@ This page lists every code.
 | `TIR_TRAINING_CLUSTER_CREATE_FAILED`         | 1    | The nodes could not be reserved; nothing was created.          |
 | `TIR_TRAINING_CLUSTER_FAILED`                | 1    | The cluster failed to start.                                   |
 | `TIR_TRAINING_CLUSTER_IMAGE_UNAVAILABLE`     | 1    | That image version is not available.                           |
-| `TIR_TRAINING_CLUSTER_LAST_IP`               | 1    | The cluster needs at least one public IP.                      |
+| `TIR_TRAINING_CLUSTER_LAST_IP`               | 1    | It is the only way to reach the cluster's login node.          |
 | `TIR_TRAINING_CLUSTER_LOGIN_FAILED`          | 1    | E2E could not change the login users or groups.                |
 | `TIR_TRAINING_CLUSTER_LOGIN_HOME_VOLUME`     | 1    | The volume holds the login users' home folders.                |
 | `TIR_TRAINING_CLUSTER_LOGIN_NAME_TAKEN`      | 1    | The login name was used before, or the group name is taken.    |
@@ -456,8 +456,8 @@ This page lists every code.
 | `TIR_TRAINING_CLUSTER_SLURM_CONFIG_FAILED`   | 1    | The Slurm configuration failed; the previous one was restored. |
 | `TIR_TRAINING_CLUSTER_STORAGE_UNUSABLE`      | 1    | That storage cannot be mounted.                                |
 | `TIR_TRAINING_CLUSTER_UNAVAILABLE`           | 1    | Training clusters cannot be created here right now.            |
-| `TIR_TRAINING_CLUSTER_VPC_IP_FAILED`         | 1    | The VPC IP did not connect.                                    |
-| `TIR_TRAINING_CLUSTER_VPC_IP_LIMIT`          | 1    | The cluster already has a VPC IP.                              |
+| `TIR_TRAINING_CLUSTER_VPC_IP_ATTACHED`       | 1    | The cluster has a VPC IP, so it cannot join a VPC.             |
+| `TIR_TRAINING_CLUSTER_VPC_NOT_ATTACHED`      | 1    | The cluster is not on that VPC.                                |
 
 ## MyAccount: nodes
 

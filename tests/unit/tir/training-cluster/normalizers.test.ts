@@ -216,7 +216,8 @@ describe('toClusterDetailItem', () => {
     expect(detail.ssh).toEqual({
       commands: ['ssh root@203.0.113.10', 'ssh root@203.0.113.9'],
       public_ip: '203.0.113.10',
-      reserved_ips: ['203.0.113.9']
+      reserved_ips: ['203.0.113.9'],
+      vpc_ip: null
     });
     expect(detail.ssh_keys).toEqual([
       { id: 1, label: 'laptop' },
@@ -232,7 +233,8 @@ describe('toClusterDetailItem', () => {
     expect(detail.ssh).toEqual({
       commands: [],
       public_ip: null,
-      reserved_ips: []
+      reserved_ips: [],
+      vpc_ip: null
     });
     expect(detail.ssh_keys).toEqual([]);
   });

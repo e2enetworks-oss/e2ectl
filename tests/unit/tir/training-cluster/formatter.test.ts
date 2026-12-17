@@ -35,7 +35,8 @@ function item(
     ssh: {
       commands: ['ssh root@203.0.113.10'],
       public_ip: '203.0.113.10',
-      reserved_ips: []
+      reserved_ips: [],
+      vpc_ip: null
     },
     ssh_keys: [{ id: 1, label: 'laptop' }],
     status: 'ready',
@@ -217,7 +218,7 @@ describe('tir training cluster list and detail', () => {
             name: null,
             vcpu: null
           },
-          ssh: { commands: [], public_ip: null, reserved_ips: [] }
+          ssh: { commands: [], public_ip: null, reserved_ips: [], vpc_ip: null }
         })
       })
     ).toContain('login address is not ready');
@@ -520,7 +521,7 @@ describe('tir training cluster formatter edge cases', () => {
         },
         created_at: null,
         image: { name: null, version: null, version_id: 9 },
-        ssh: { commands: [], public_ip: null, reserved_ips: [] },
+        ssh: { commands: [], public_ip: null, reserved_ips: [], vpc_ip: null },
         ssh_keys: undefined as unknown as TirTrainingClusterSshKey[]
       }
     });
