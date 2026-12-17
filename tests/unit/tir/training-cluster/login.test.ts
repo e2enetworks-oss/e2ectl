@@ -746,3 +746,79 @@ describe('TirLoginApiClient', () => {
     ]);
   });
 });
+
+describe('training-cluster login when there is little to show or do', () => {
+  it('changes nothing when turning it on is declined', async () => {
+    const mocks = clientMocks();
+    const { stdout } = await runCli(
+      [...LOGIN, 'enable', '501', '--sfs-id', '77'],
+      mocks,
+      { confirm: false }
+    );
+    expect(stdout).toContain('Cancelled');
+    expect(mocks.login.enable).not.toHaveBeenCalled();
+  });
+
+  it('lists users and groups whose reply leaves fields out', async () => {
+    const mocks = mocksOn();
+    mocks.login.listUsers.mockResolvedValue([
+      { id: 31, login_name: 'cara', ssh_keys: [{ id: 301 }] },
+      { id: 32, login_name: 'dev' }
+    ]);
+    mocks.login.listGroups.mockResolvedValue([{ id: 8, name: 'new-team' }]);
+    expect(await runJson(['user', 'list', '501'], mocks)).toMatchObject({
+      items: [
+        {
+          created_by: null,
+          gid: null,
+          name: 'cara',
+          ssh_keys: [{ id: 301, name: '' }],
+          uid: null
+        },
+        { name: 'dev', ssh_keys: [] }
+      ]
+    });
+    expect(await runJson(['group', 'list', '501'], mocks)).toMatchObject({
+      items: [{ gid: null, has_access: false, name: 'new-team', users: [] }]
+    });
+  });
+
+  it('says how to create the first user and group', async () => {
+    const mocks = mocksOn();
+    mocks.login.listUsers.mockResolvedValue([]);
+    mocks.login.listGroups.mockResolvedValue([]);
+    const users = await runCli([...LOGIN, 'user', 'list', '501'], mocks);
+    expect(users.stdout).toContain('login user create 501');
+    const groups = await runCli([...LOGIN, 'group', 'list', '501'], mocks);
+    expect(groups.stdout).toContain('login group create 501');
+  });
+
+  it.each(['Ml-Team', '9team', 'team-', 'a'.repeat(80)])(
+    'refuses group name %s before any request',
+    async (name) => {
+      const mocks = mocksOn();
+      await expect(
+        runCli([...LOGIN, 'group', 'create', '501', '--name', name], mocks)
+      ).rejects.toMatchObject({ code: 'USAGE', exitCode: 2 });
+      expect(mocks.login.createGroup).not.toHaveBeenCalled();
+    }
+  );
+
+  it('sends nothing when a link is already as asked', async () => {
+    const mocks = mocksOn();
+    mocks.login.listUsers.mockResolvedValue([{ id: 32, login_name: 'dev' }]);
+    mocks.login.listGroups.mockResolvedValue([{ id: 8, name: 'new-team' }]);
+    const user = ['--user-id', '32'];
+    const calls: string[][] = [
+      ['ssh-key', 'detach', '501', ...user, '--ssh-key-id', '301'],
+      ['group', 'detach', '501', '--group-id', '8'],
+      ['member', 'detach', '501', '--group-id', '8', ...user]
+    ];
+    for (const args of calls) {
+      expect(await runJson([...args, '--force'], mocks)).toMatchObject({
+        done_ids: []
+      });
+    }
+    expect(mocks.login.detachGroups).not.toHaveBeenCalled();
+  });
+});
