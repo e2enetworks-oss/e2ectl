@@ -447,6 +447,7 @@ This page lists every code.
 | `TIR_TRAINING_CLUSTER_LOGIN_UNAVAILABLE`     | 1    | Login User Management could not be set up.                     |
 | `TIR_TRAINING_CLUSTER_LOGIN_USER_LIMIT`      | 1    | The project has the most login users it can have.              |
 | `TIR_TRAINING_CLUSTER_LOGS_UNAVAILABLE`      | 1    | The logs could not be read.                                    |
+| `TIR_TRAINING_CLUSTER_METRICS_UNAVAILABLE`   | 1    | The GPU metrics could not be read.                             |
 | `TIR_TRAINING_CLUSTER_NAME_TAKEN`            | 1    | A training cluster already has that name.                      |
 | `TIR_TRAINING_CLUSTER_NODE_NOT_REBOOTABLE`   | 1    | The node cannot be rebooted now.                               |
 | `TIR_TRAINING_CLUSTER_NOT_CONVERTIBLE`       | 1    | A CPU or private cluster cannot move to committed billing.     |

@@ -177,6 +177,13 @@ function puts(fixture: Fixture): unknown[] {
     .map((request) => JSON.parse(request.body) as unknown);
 }
 
+// The query of every request whose path ends like this.
+function queries(fixture: Fixture, ending: string): Record<string, string>[] {
+  return fixture.server.requests
+    .filter((request) => request.pathname.endsWith(ending))
+    .map((request) => request.query);
+}
+
 describe('tir training-cluster against a fake TIR API', () => {
   it('creates with --wait: one JSON document on stdout, progress on stderr', async () => {
     const reads = [
@@ -1137,6 +1144,99 @@ describe('tir training-cluster against a fake TIR API', () => {
         expect(result.stdout).toBe(
           '==> slurm-login <==\nsshd started\nready\n'
         );
+      }
+    );
+  }, 30_000);
+
+  it('filters a pod log by lines or seconds', async () => {
+    await withFixture(
+      {
+        [`GET ${TC}501/`]: () => ok(CLUSTER),
+        [`GET ${TC}501/pods/`]: () =>
+          ok({ pods: [{ alias: 'slurm-login', name: 'tc-501-login-0' }] }),
+        [`GET ${TC}501/pods/tc-501-login-0/logs/`]: () => ok(['ready'])
+      },
+      async (fixture) => {
+        const args = ['tir', 'training-cluster', 'log', 'list', '501'];
+        for (const flags of [
+          [],
+          ['--lines', '20'],
+          ['--lines', 'all'],
+          ['--seconds', '60']
+        ]) {
+          const result = await runBuiltCli([...args, ...flags], {
+            env: fixture.env
+          });
+          expect(result.exitCode).toBe(0);
+        }
+        expect(
+          queries(fixture, '/logs/').map(({ last_n_lines, last_n_seconds }) => [
+            last_n_lines,
+            last_n_seconds
+          ])
+        ).toEqual([
+          ['1000', undefined],
+          ['20', undefined],
+          [undefined, undefined],
+          [undefined, '60']
+        ]);
+      }
+    );
+  }, 30_000);
+
+  it('reads the metrics of one interval, and refuses other intervals', async () => {
+    const graph = { time_series: ['05:30PM'], value_series: ['85.00'] };
+    await withFixture(
+      {
+        [`GET ${TC}501/`]: () => ok(CLUSTER),
+        [`GET ${TC}501/gpu-metrics/graph/`]: () =>
+          ok({ e2e_node_1001: { DCGM_FI_DEV_GPU_UTIL: graph } }),
+        [`GET ${TC}501/monitoring/`]: () =>
+          ok({
+            gpu_current_metrics: {
+              avg_metrics: { DCGM_FI_DEV_GPU_UTIL: '85.00' },
+              nodes: {
+                e2e_node_1001: {
+                  gpus: { 'gpu-0': { DCGM_FI_DEV_GPU_UTIL: '85.00' } },
+                  per_gpu_memory: 80
+                }
+              }
+            },
+            node_status: { nodes: [], nodes_status_count: { IDLE: 1 } },
+            slurm_jobs: { job_status_count: { RUNNING: 0 }, jobs: [] }
+          })
+      },
+      async (fixture) => {
+        const metric = ['--json', 'tir', 'training-cluster', 'metric'];
+        const get = [...metric, 'get', '501', '--metric', 'gpu_utilization'];
+        const series = await runBuiltCli([...get, '--interval', '1h'], {
+          env: fixture.env
+        });
+        expect(series.exitCode).toBe(0);
+        expect(JSON.parse(series.stdout)).toMatchObject({
+          action: 'metric-get',
+          items: [{ node: 'e2e_node_1001', points: [{ value: 85 }] }],
+          unit: '%'
+        });
+        expect(queries(fixture, '/graph/')).toMatchObject([{ interval: '1h' }]);
+
+        const list = await runBuiltCli([...metric, 'list', '501'], {
+          env: fixture.env
+        });
+        expect(list.exitCode).toBe(0);
+        expect(list.stdout).not.toContain('DCGM');
+        expect(queries(fixture, '/monitoring/')).toMatchObject([
+          {
+            interval: '5m',
+            sections: 'gpu_current_metrics,node_status,slurm_jobs'
+          }
+        ]);
+
+        const refused = await runBuiltCli([...get, '--interval', '7d'], {
+          env: fixture.env
+        });
+        expect(refused.exitCode).toBe(2);
+        expect(refused.stderr).toContain('5m, 15m, 1h, 6h, 1d');
       }
     );
   }, 30_000);

@@ -191,14 +191,50 @@ describe('TirTrainingClusterApiClient Slurm, logs and security groups', () => {
     expect(await client.listPods(501)).toEqual([
       { alias: 'worker-0', name: 'w' }
     ]);
-    await client.getPodLogs(501, 'pod/0');
+    await client.getPodLogs(501, 'pod/0', { last_n_lines: '50' });
+    await client.getPodLogs(501, 'pod/0', undefined);
     await client.listSecurityGroups(501);
 
     expect(calls.map((call) => call.path)).toEqual([
       '/distributed_jobs_v2/cluster/501/slurm-partitions/',
       '/distributed_jobs_v2/cluster/501/pods/',
       '/distributed_jobs_v2/cluster/501/pods/pod%2F0/logs/',
+      '/distributed_jobs_v2/cluster/501/pods/pod%2F0/logs/',
       '/distributed_jobs_v2/cluster/501/security-groups/'
+    ]);
+    expect(calls[2]?.options).toEqual({ query: { last_n_lines: '50' } });
+    expect(calls[3]?.options).toEqual({ query: {} });
+  });
+
+  it('reads the figures and series of one interval', async () => {
+    const { calls, transport } = createStubTransport({});
+    const client = new TirTrainingClusterApiClient(transport);
+
+    await client.getOverview(501, '1h');
+    await client.getGpuSeries(501, '6h');
+    await client.listJobs(501, '1d');
+
+    expect(calls).toEqual([
+      {
+        method: 'GET',
+        options: {
+          query: {
+            interval: '1h',
+            sections: 'gpu_current_metrics,node_status,slurm_jobs'
+          }
+        },
+        path: '/distributed_jobs_v2/cluster/501/monitoring/'
+      },
+      {
+        method: 'GET',
+        options: { query: { interval: '6h' } },
+        path: '/distributed_jobs_v2/cluster/501/gpu-metrics/graph/'
+      },
+      {
+        method: 'GET',
+        options: { query: { interval: '1d' } },
+        path: '/distributed_jobs_v2/cluster/501/slurm-jobs/'
+      }
     ]);
   });
 

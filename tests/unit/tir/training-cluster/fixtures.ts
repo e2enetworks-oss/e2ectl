@@ -159,6 +159,66 @@ export const IMAGES = [
   }
 ];
 
+const gpu = (util: string, memory: string, temp: string, power: string) => ({
+  DCGM_FI_DEV_FB_USED: memory,
+  DCGM_FI_DEV_GPU_TEMP: temp,
+  DCGM_FI_DEV_GPU_UTIL: util,
+  DCGM_FI_DEV_POWER_USAGE: power,
+  DCGM_FI_DEV_XID_ERRORS: { error_code: 0, error_msg: '' }
+});
+
+// Node 1001 has two GPUs; node 1002 reports none.
+export const OVERVIEW = {
+  gpu_current_metrics: {
+    avg_metrics: {
+      DCGM_FI_DEV_FB_USED: '50.25',
+      DCGM_FI_DEV_GPU_TEMP: '61.00',
+      DCGM_FI_DEV_GPU_UTIL: '85.00',
+      DCGM_FI_DEV_POWER_USAGE: '410.50'
+    },
+    nodes: {
+      e2e_node_1001: {
+        display_name: 'e2e_node_1001 (slinky-0)',
+        gpus: {
+          'gpu-0': gpu('90.00', '60.50', '62.00', '420.00'),
+          'gpu-1': gpu('80.00', '40.00', '60.00', '401.00')
+        },
+        per_gpu_memory: 80
+      },
+      e2e_node_1002: { gpus: {}, per_gpu_memory: 80 }
+    }
+  },
+  node_status: {
+    nodes: [],
+    nodes_status_count: { ALLOCATED: 1, DOWN: 0, IDLE: 1, MIXED: 0 }
+  },
+  slurm_jobs: {
+    job_graphs: {
+      slurm_jobs_cpus_alloc: {
+        time_series: ['05:29:45PM', '05:30:00PM'],
+        value_series: ['0.00', '104.00']
+      }
+    },
+    job_status_count: { COMPLETED: 5, FAILED: 1, PENDING: 2, RUNNING: 1 },
+    jobs: []
+  }
+};
+
+const series = (...values: string[]) => ({
+  time_series: ['05:29:45PM', '05:30:00PM'].slice(0, values.length),
+  value_series: values
+});
+
+export const GPU_SERIES = {
+  e2e_node_1001: {
+    DCGM_FI_DEV_FB_USED: series('50.00', '50.25'),
+    DCGM_FI_DEV_GPU_TEMP: series('60.00', '61.00'),
+    DCGM_FI_DEV_GPU_UTIL: series('70.00', '85.00'),
+    DCGM_FI_DEV_POWER_USAGE: series('400.00', '410.50')
+  },
+  e2e_node_1002: { DCGM_FI_DEV_GPU_UTIL: series() }
+};
+
 export const MONITORING = {
   gpu_current_metrics: {
     nodes: {
@@ -392,7 +452,9 @@ export function clientMocks(): ClientMocks {
     deleteCluster: vi.fn(() => Promise.resolve('Cluster deleted successfully')),
     getCluster: vi.fn(() => Promise.resolve(CLUSTER)),
     getIndiaAiCounterpart: vi.fn(() => Promise.resolve(null)),
+    getGpuSeries: vi.fn(() => Promise.resolve(GPU_SERIES)),
     getMonitoring: vi.fn(() => Promise.resolve(MONITORING)),
+    getOverview: vi.fn(() => Promise.resolve(OVERVIEW)),
     getPodLogs: vi.fn(() =>
       Promise.resolve(['slurmd started', 'node registered'] as unknown)
     ),

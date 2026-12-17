@@ -5,6 +5,7 @@ import type { CliRuntime } from '../../app/runtime.js';
 import { formatTirCommand } from '../api.js';
 import { buildLoginCommand } from './login-command.js';
 import { noChangeNote, renderTirTrainingClusterResult } from './formatter.js';
+import { METRIC_INTERVALS, METRIC_KEYS } from './observe.js';
 import {
   POST_COMMIT_BEHAVIORS,
   RESTART_SCOPES,
@@ -135,6 +136,7 @@ export function buildTirTrainingClusterCommand(runtime: CliRuntime): Command {
     addStorageCommands(command, service, run, type);
   }
   addSlurmCommands(command, service, run);
+  addMetricCommands(command, service, run);
   addNetworkCommands(command, service, run);
   addVpcCommands(command, service, run);
   addVpcIpCommands(command, service, run);
@@ -680,6 +682,11 @@ function addSlurmCommands(
         '--replica-name <name>',
         'Login or worker replica, like slurm-login or worker-0.'
       )
+      .option(
+        '--lines <n|all>',
+        'The last n lines, or all of them (default 1000).'
+      )
+      .option('--seconds <n>', 'The lines from the last n seconds, instead.')
   ).action(
     run(
       (
@@ -689,6 +696,64 @@ function addSlurmCommands(
     )
   );
   command.addCommand(log);
+}
+
+function addMetricCommands(
+  command: Command,
+  service: TirTrainingClusterService,
+  run: Run
+): void {
+  const metric = new Command('metric').description(
+    'GPU use, memory, temperature and power of the nodes, and job counts.'
+  );
+  const nodeHelp =
+    'Only this node, from node list. Repeat for several (default: every node).';
+  const intervalOption = () =>
+    new Option('--interval <interval>', 'The window to read.')
+      .choices(METRIC_INTERVALS)
+      .default('5m');
+  addTirContextOptions(
+    metric
+      .command('list <clusterId>')
+      .description(
+        'Show every figure of a cluster and its nodes. GPU figures are averages over --interval; job and node counts are current.'
+      )
+      .addOption(intervalOption())
+      .option(
+        '--node-name <name>',
+        `${nodeHelp} Also shows each of its GPUs.`,
+        collect
+      )
+  ).action(
+    run(
+      (
+        clusterId: string,
+        options: Parameters<TirTrainingClusterService['metricList']>[1]
+      ) => service.metricList(clusterId, options)
+    )
+  );
+  addTirContextOptions(
+    metric
+      .command('get <clusterId>')
+      .description(
+        'Show the latest value of one metric; --json has the series. A GPU metric has one series per node, the average of its GPUs.'
+      )
+      .addOption(
+        new Option('--metric <key>', 'The metric to read.')
+          .choices(METRIC_KEYS)
+          .makeOptionMandatory()
+      )
+      .addOption(intervalOption())
+      .option('--node-name <name>', `${nodeHelp} GPU metrics only.`, collect)
+  ).action(
+    run(
+      (
+        clusterId: string,
+        options: Parameters<TirTrainingClusterService['metricGet']>[1]
+      ) => service.metricGet(clusterId, options)
+    )
+  );
+  command.addCommand(metric);
 }
 
 function addNetworkCommands(

@@ -4,6 +4,7 @@ export {
   TirLoadBalancerApiClient,
   type TirLoadBalancerClient
 } from './client.js';
+export { toSeriesPoints } from './observe.js';
 export type {
   TirLoadBalancerApiItem,
   TirLoadBalancerCommandResult,

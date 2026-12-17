@@ -110,15 +110,49 @@ export interface TirTrainingClusterApiMonitoring {
     nodes?: Record<
       string,
       {
-        gpus?: Record<
-          string,
-          { DCGM_FI_DEV_XID_ERRORS?: TirTrainingClusterApiXid | null }
-        > | null;
+        gpus?: Record<string, TirTrainingClusterApiGpu> | null;
+        // GB on each GPU; 0 when unknown.
+        per_gpu_memory?: number | null;
       }
     > | null;
+    // Over every GPU of the cluster; {} when none reports.
+    avg_metrics?: TirTrainingClusterApiGpuValues | null;
   } | null;
-  node_status?: { nodes?: TirTrainingClusterApiNode[] | null } | null;
+  node_status?: {
+    nodes?: TirTrainingClusterApiNode[] | null;
+    // Nodes per Slurm state; {} when Slurm did not answer.
+    nodes_status_count?: Record<string, number> | null;
+  } | null;
+  // Only when asked for; {} when Slurm did not answer.
+  slurm_jobs?: TirTrainingClusterApiJobs | null;
 }
+
+// Values are text with two decimals, like "87.50".
+export type TirTrainingClusterApiGpuMetric =
+  | 'DCGM_FI_DEV_FB_USED'
+  | 'DCGM_FI_DEV_GPU_TEMP'
+  | 'DCGM_FI_DEV_GPU_UTIL'
+  | 'DCGM_FI_DEV_POWER_USAGE';
+
+export type TirTrainingClusterApiGpuValues = Partial<
+  Record<TirTrainingClusterApiGpuMetric, string | null>
+>;
+
+export interface TirTrainingClusterApiGpu extends TirTrainingClusterApiGpuValues {
+  DCGM_FI_DEV_XID_ERRORS?: TirTrainingClusterApiXid | null;
+}
+
+// Times are clock times in India, without a date.
+export interface TirTrainingClusterApiSeries {
+  time_series?: string[] | null;
+  value_series?: (string | null)[] | null;
+}
+
+// One series per metric for each node, the average of its GPUs.
+export type TirTrainingClusterApiGpuSeries = Record<
+  string,
+  Partial<Record<TirTrainingClusterApiGpuMetric, TirTrainingClusterApiSeries>>
+>;
 
 export interface TirTrainingClusterApiJob {
   gpus?: number | string | null;
@@ -133,7 +167,13 @@ export interface TirTrainingClusterApiJob {
   user?: string | null;
 }
 
+export type TirTrainingClusterApiJobMetric =
+  'slurm_jobs_cpus_alloc' | 'slurm_jobs_pending' | 'slurm_jobs_running';
+
 export interface TirTrainingClusterApiJobs {
+  job_graphs?: Partial<
+    Record<TirTrainingClusterApiJobMetric, TirTrainingClusterApiSeries>
+  > | null;
   job_status_count?: Record<string, number> | null;
   jobs?: TirTrainingClusterApiJob[] | null;
 }
@@ -414,7 +454,19 @@ export interface TirTrainingClusterPartitionOptions extends TirTrainingClusterFo
 }
 
 export interface TirTrainingClusterLogOptions extends TirContextOptions {
+  // A number, or all.
+  lines?: string;
   replicaName?: string;
+  seconds?: string;
+}
+
+export interface TirTrainingClusterMetricOptions extends TirContextOptions {
+  interval: string;
+  nodeName?: string[];
+}
+
+export interface TirTrainingClusterMetricGetOptions extends TirTrainingClusterMetricOptions {
+  metric: string;
 }
 
 export interface TirTrainingClusterSecurityGroupOptions extends TirTrainingClusterForceOptions {
@@ -643,6 +695,41 @@ export interface TirTrainingClusterLogListResult {
   training_cluster_id: number;
 }
 
+export interface TirTrainingClusterMetricItem {
+  // null for a figure of the whole node or cluster.
+  gpu: string | null;
+  label: string;
+  metric: string;
+  // null for a figure of the whole cluster.
+  node: string | null;
+  unit: string;
+  value: number | null;
+}
+
+export interface TirTrainingClusterMetricListResult {
+  action: 'metric-list';
+  interval: string;
+  items: TirTrainingClusterMetricItem[];
+  training_cluster_id: number;
+  warnings?: string[];
+}
+
+export interface TirTrainingClusterMetricPoint {
+  label: string;
+  time: string | null;
+  value: number | null;
+}
+
+export interface TirTrainingClusterMetricGetResult {
+  action: 'metric-get';
+  interval: string;
+  // One series per node; a job metric has one, with node null.
+  items: { node: string | null; points: TirTrainingClusterMetricPoint[] }[];
+  metric: string;
+  training_cluster_id: number;
+  unit: string;
+}
+
 export interface TirTrainingClusterSecurityGroupListResult {
   action: 'security-group-list';
   items: TirTrainingClusterSecurityGroupItem[];
@@ -757,6 +844,8 @@ export type TirTrainingClusterCommandResult =
   | TirTrainingClusterListResult
   | TirTrainingClusterNodeListResult
   | TirTrainingClusterLogListResult
+  | TirTrainingClusterMetricGetResult
+  | TirTrainingClusterMetricListResult
   | TirTrainingClusterNodeRebootResult
   | TirTrainingClusterPartitionChangeResult
   | TirTrainingClusterPartitionRemoveResult

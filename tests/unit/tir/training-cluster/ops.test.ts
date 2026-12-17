@@ -880,16 +880,49 @@ describe('tir training-cluster log list', () => {
       replicas: ['slurm-login', 'worker-0'],
       training_cluster_id: 501
     });
-    expect(mocks.getPodLogs).toHaveBeenCalledWith(501, 'tc-501-login-0');
+    expect(mocks.getPodLogs).toHaveBeenCalledWith(501, 'tc-501-login-0', {
+      last_n_lines: '1000'
+    });
 
     const human = await runCli(
       [...TC, 'log', 'list', '501', '--replica-name', 'worker-0'],
       mocks
     );
-    expect(mocks.getPodLogs).toHaveBeenLastCalledWith(501, 'tc-501-worker-0');
+    expect(mocks.getPodLogs).toHaveBeenLastCalledWith(501, 'tc-501-worker-0', {
+      last_n_lines: '1000'
+    });
     expect(human.stdout).toBe(
       'Replicas: slurm-login, worker-0. Pick one with --replica-name.\n==> worker-0 <==\nslurmd started\nnode registered\n'
     );
+  });
+
+  it.each([
+    [['--lines', '50'], { last_n_lines: '50' }],
+    [['--seconds', '300'], { last_n_seconds: '300' }],
+    [['--lines', 'all'], undefined]
+  ])('filters the log with %j', async (flags, filter) => {
+    const mocks = mocksFor();
+    await runCli([...TC, 'log', 'list', '501', ...flags], mocks);
+    expect(mocks.getPodLogs).toHaveBeenCalledWith(
+      501,
+      'tc-501-login-0',
+      filter
+    );
+  });
+
+  it.each([
+    [['--lines', '0'], 'Lines must be a whole number of at least 1.'],
+    [['--seconds', '1.5'], 'Seconds must be a whole number of at least 1.'],
+    [
+      ['--lines', 'all', '--seconds', '5'],
+      'Pass --lines or --seconds, not both.'
+    ]
+  ])('refuses the filter %j before any call', async (flags, message) => {
+    const mocks = mocksFor();
+    await expect(
+      runCli([...TC, 'log', 'list', '501', ...flags], mocks)
+    ).rejects.toMatchObject({ code: 'USAGE', exitCode: 2, message });
+    expect(mocks.getCluster).not.toHaveBeenCalled();
   });
 
   it('names the replicas when --replica-name is wrong, and says when there are none', async () => {

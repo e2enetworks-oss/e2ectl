@@ -57,6 +57,7 @@ import type { TirSshKeyClient } from '../ssh-key/index.js';
 import * as attach from './attach.js';
 import { assertClusterId, assertOwnKeys } from './checks.js';
 import type { TirTrainingClusterClient } from './client.js';
+import * as observe from './observe.js';
 import {
   notRunningError,
   slurmWriteError,
@@ -122,6 +123,10 @@ import type {
   TirTrainingClusterListResult,
   TirTrainingClusterLogListResult,
   TirTrainingClusterLogOptions,
+  TirTrainingClusterMetricGetOptions,
+  TirTrainingClusterMetricGetResult,
+  TirTrainingClusterMetricListResult,
+  TirTrainingClusterMetricOptions,
   TirTrainingClusterMountBody,
   TirTrainingClusterNodeListResult,
   TirTrainingClusterNodeRebootOptions,
@@ -177,7 +182,7 @@ const NODE_STATUSES = [
   'health_check_running',
   'running'
 ];
-// Jobs and logs.
+// Jobs, monitoring and logs.
 const JOB_STATUSES = ['health_check_running', 'running'];
 // The console offers Reconfigure Cluster from Creating until Running.
 const RECONFIGURE_STATUSES = ['creating', ...NODE_STATUSES];
@@ -1165,6 +1170,7 @@ export class TirTrainingClusterService {
             'Replica name',
             '--replica-name'
           );
+    const filter = observe.readLogFilter(options);
     const context = await this.context(options, id);
     await this.readGated(context, id, JOB_STATUSES, 'The log');
     const pods = await this.call(context, (c) => c.listPods(id));
@@ -1194,8 +1200,38 @@ export class TirTrainingClusterService {
       );
     }
 
-    const data = await this.call(context, (c) => c.getPodLogs(id, pod.name));
+    const data = await this.call(context, (c) =>
+      c.getPodLogs(id, pod.name, filter)
+    );
     return { ...result, lines: toLogLines(data), replica: pod.alias };
+  }
+
+  // ---- monitoring ----
+
+  async metricList(
+    clusterId: string,
+    options: TirTrainingClusterMetricOptions
+  ): Promise<TirTrainingClusterMetricListResult> {
+    return await observe.metricList(this.observed(clusterId, options), options);
+  }
+
+  async metricGet(
+    clusterId: string,
+    options: TirTrainingClusterMetricGetOptions
+  ): Promise<TirTrainingClusterMetricGetResult> {
+    return await observe.metricGet(this.observed(clusterId, options), options);
+  }
+
+  private observed(
+    clusterId: string,
+    options: TirTrainingClusterContextOptions
+  ): observe.Load {
+    return async () => {
+      const id = assertClusterId(clusterId);
+      const context = await this.context(options, id);
+      await this.readGated(context, id, JOB_STATUSES, 'Monitoring');
+      return { call: (run) => this.call(context, run), id };
+    };
   }
 
   // ---- security groups and reserved IPs ----

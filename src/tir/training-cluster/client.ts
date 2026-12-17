@@ -15,6 +15,7 @@ import type { TirVpcIpApiItem } from '../reserved-ip/index.js';
 import { TirLoginApiClient, type TirLoginClient } from './login-client.js';
 import type {
   TirTrainingClusterApiAlert,
+  TirTrainingClusterApiGpuSeries,
   TirTrainingClusterApiImage,
   TirTrainingClusterApiItem,
   TirTrainingClusterApiJobs,
@@ -29,6 +30,9 @@ import type {
 
 const BASE_PATH = '/distributed_jobs_v2';
 const CLUSTER_PATH = `${BASE_PATH}/cluster/`;
+
+export type TirTrainingClusterLogFilter =
+  { last_n_lines: string } | { last_n_seconds: string } | undefined;
 
 export interface TirTrainingClusterClient {
   attachAlert(id: number, alertId: number): Promise<void>;
@@ -47,9 +51,24 @@ export interface TirTrainingClusterClient {
   getCluster(id: number): Promise<TirTrainingClusterApiItem>;
   // The standard plan behind an IndiaAI plan; null when there is none.
   getIndiaAiCounterpart(skuId: number): Promise<TirPlanApiItem | null>;
+  // Every node's GPU series over the interval; {} on a CPU cluster.
+  getGpuSeries(
+    id: number,
+    interval: string
+  ): Promise<TirTrainingClusterApiGpuSeries>;
   getMonitoring(id: number): Promise<TirTrainingClusterApiMonitoring>;
-  // The pod's log lines: strings, or objects with a logs list.
-  getPodLogs(id: number, podName: string): Promise<unknown>;
+  // With the jobs too, and GPU figures averaged over the interval.
+  getOverview(
+    id: number,
+    interval: string
+  ): Promise<TirTrainingClusterApiMonitoring>;
+  // The pod's log lines: strings, or objects with a logs list. The whole log
+  // without a filter.
+  getPodLogs(
+    id: number,
+    podName: string,
+    filter: TirTrainingClusterLogFilter
+  ): Promise<unknown>;
   // The cluster's machine type, its prices and how many more nodes fit next
   // to it.
   getUpgradePlans(id: number): Promise<TirPlanApiItem>;
@@ -58,7 +77,8 @@ export interface TirTrainingClusterClient {
   listAlerts(id: number): Promise<TirTrainingClusterApiAlert[]>;
   listClusters(): Promise<TirTrainingClusterApiItem[]>;
   listImages(): Promise<TirTrainingClusterApiImage[]>;
-  listJobs(id: number): Promise<TirTrainingClusterApiJobs>;
+  // The interval sets the window of the job series.
+  listJobs(id: number, interval?: string): Promise<TirTrainingClusterApiJobs>;
   // With a private cluster slice: its own machine type and free nodes.
   listPlans(privateCloudId?: number): Promise<TirPlanApiItem[]>;
   listPods(id: number): Promise<TirTrainingClusterApiPod[]>;
@@ -148,6 +168,16 @@ export class TirTrainingClusterApiClient implements TirTrainingClusterClient {
       : (response.data as TirPlanApiItem);
   }
 
+  async getGpuSeries(
+    id: number,
+    interval: string
+  ): Promise<TirTrainingClusterApiGpuSeries> {
+    const response = await this.transport.get<
+      ApiEnvelope<TirTrainingClusterApiGpuSeries>
+    >(`${CLUSTER_PATH}${id}/gpu-metrics/graph/`, { query: { interval } });
+    return response.data;
+  }
+
   async getMonitoring(id: number): Promise<TirTrainingClusterApiMonitoring> {
     const response = await this.transport.get<
       ApiEnvelope<TirTrainingClusterApiMonitoring>
@@ -157,9 +187,29 @@ export class TirTrainingClusterApiClient implements TirTrainingClusterClient {
     return response.data;
   }
 
-  async getPodLogs(id: number, podName: string): Promise<unknown> {
+  async getOverview(
+    id: number,
+    interval: string
+  ): Promise<TirTrainingClusterApiMonitoring> {
+    const response = await this.transport.get<
+      ApiEnvelope<TirTrainingClusterApiMonitoring>
+    >(`${CLUSTER_PATH}${id}/monitoring/`, {
+      query: {
+        interval,
+        sections: 'gpu_current_metrics,node_status,slurm_jobs'
+      }
+    });
+    return response.data;
+  }
+
+  async getPodLogs(
+    id: number,
+    podName: string,
+    filter: TirTrainingClusterLogFilter
+  ): Promise<unknown> {
     const response = await this.transport.get<ApiEnvelope<unknown>>(
-      `${CLUSTER_PATH}${id}/pods/${encodeURIComponent(podName)}/logs/`
+      `${CLUSTER_PATH}${id}/pods/${encodeURIComponent(podName)}/logs/`,
+      { query: { ...filter } }
     );
     return response.data;
   }
@@ -195,10 +245,16 @@ export class TirTrainingClusterApiClient implements TirTrainingClusterClient {
     return response.data;
   }
 
-  async listJobs(id: number): Promise<TirTrainingClusterApiJobs> {
+  async listJobs(
+    id: number,
+    interval?: string
+  ): Promise<TirTrainingClusterApiJobs> {
     const response = await this.transport.get<
       ApiEnvelope<TirTrainingClusterApiJobs>
-    >(`${CLUSTER_PATH}${id}/slurm-jobs/`);
+    >(
+      `${CLUSTER_PATH}${id}/slurm-jobs/`,
+      ...(interval === undefined ? [] : [{ query: { interval } }])
+    );
     return response.data;
   }
 

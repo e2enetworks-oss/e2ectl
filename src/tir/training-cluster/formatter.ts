@@ -2,6 +2,7 @@ import { stableStringify, type JsonValue } from '../../core/json.js';
 import { buildTable } from '../../core/table.js';
 import { tcCommand } from './errors.js';
 import { statusLabel } from './normalizers.js';
+import { renderMetricGet, renderMetricList } from './observe-formatter.js';
 import { onPrivateCluster, privateClusterName } from './private.js';
 import type {
   TirTrainingClusterAlertItem,
@@ -157,6 +158,10 @@ function renderSlurmResult(result: TirTrainingClusterCommandResult): string {
       return `Removed partition ${result.name} from training cluster ${id}; Slurm is reloading slurm.conf.\n`;
     case 'log-list':
       return renderLogs(result);
+    case 'metric-list':
+      return renderMetricList(result);
+    case 'metric-get':
+      return renderMetricGet(result);
     default:
       return renderNetworkResult(result);
   }

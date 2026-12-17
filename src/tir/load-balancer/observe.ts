@@ -33,7 +33,7 @@ const IST_OFFSET_MS = (5 * 60 + 30) * 60 * 1000;
 const DAY_MS = 24 * 60 * 60 * 1000;
 // A clock a little ahead of ours still counts as today.
 const FUTURE_SLACK_MS = 5 * 60 * 1000;
-const LABEL = /^(\d{1,2}):(\d{2})(?::(\d{2}))?\s*([AP]M)$/i;
+const LABEL = /^(\d{1,2}):(\d{2})(?::(\d{2}))?:?\s*([AP]M)$/i;
 
 export function toMetricItems(
   summary: Record<string, TirLoadBalancerApiMetricSummary>
@@ -86,7 +86,8 @@ export function toSeriesPoints(
   }));
 }
 
-// Milliseconds since midnight for "05:30:15PM" or "05:30PM", else null.
+// Milliseconds since midnight for "05:30:15PM", "05:30PM" or "05:30:PM",
+// else null.
 function parseLabel(label: string): number | null {
   const match = LABEL.exec(label.trim());
   if (match === null) {

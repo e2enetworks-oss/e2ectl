@@ -12,7 +12,10 @@ const REFERENCE = 'docs/user-guides/error-codes.md';
 // uses, and environment variable names.
 const NOT_ERROR_CODES = new Set([
   'CARD_TYPE',
+  'DCGM_FI_DEV_FB_USED',
+  'DCGM_FI_DEV_GPU_TEMP',
   'DCGM_FI_DEV_GPU_UTIL',
+  'DCGM_FI_DEV_POWER_USAGE',
   'ECDSA_SK',
   'HF_HOME',
   'LEAST_CONNECTION',

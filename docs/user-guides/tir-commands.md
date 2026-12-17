@@ -235,6 +235,8 @@ Every `e2ectl tir` command. Add `--help` to a command for its flags.
 - `e2ectl tir training-cluster partition update <clusterId>`: Change a partition. A partition is renamed by removing it and adding it again.
 - `e2ectl tir training-cluster partition remove <clusterId>`: Remove a partition. Queued jobs that name it will not be scheduled.
 - `e2ectl tir training-cluster log list <clusterId>`: Print one replica's log, the first unless --replica-name names one.
+- `e2ectl tir training-cluster metric list <clusterId>`: Show every figure of a cluster and its nodes. GPU figures are averages over --interval; job and node counts are current.
+- `e2ectl tir training-cluster metric get <clusterId>`: Show the latest value of one metric; --json has the series. A GPU metric has one series per node, the average of its GPUs.
 - `e2ectl tir training-cluster security-group list <clusterId>`: List the security groups attached to a cluster.
 - `e2ectl tir training-cluster security-group attach <clusterId>`: Attach up to five security groups. After a failure, reports which landed.
 - `e2ectl tir training-cluster security-group detach <clusterId>`: Detach security groups. At least one must stay.

@@ -182,6 +182,24 @@ const RULES: Rule[] = [
     pattern: /Failed to fetch (cluster pods|pod logs)/i
   },
   {
+    build: (error) =>
+      rebuildError(error, {
+        code: 'TIR_TRAINING_CLUSTER_METRICS_UNAVAILABLE',
+        message: "TIR could not read the cluster's GPU metrics right now.",
+        suggestion: 'Retry in a minute.'
+      }),
+    pattern: /Failed to retrieve GPU monitoring data/i
+  },
+  {
+    build: (error, context) =>
+      rebuildError(error, {
+        code: 'TIR_NOT_FOUND',
+        message: `Training cluster ${context.id ?? ''} reports no nodes yet.`,
+        suggestion: `Check ${tcCommand(`node list ${context.id ?? '<id>'}`)}.`
+      }),
+    pattern: /No nodes found for this cluster/i
+  },
+  {
     build: (error, context) =>
       rebuildError(error, {
         code: 'TIR_WRITE_UNCERTAIN',
