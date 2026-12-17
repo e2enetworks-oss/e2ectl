@@ -127,6 +127,17 @@ export function unsupportedError(cluster: {
   );
 }
 
+export function noSlurmNodesError(id: number): CliError {
+  return new CliError(
+    `Slurm shows no nodes of training cluster ${id} right now.`,
+    {
+      code: 'TIR_TRAINING_CLUSTER_SCHEDULER_UNAVAILABLE',
+      exitCode: EXIT_CODES.general,
+      suggestion: `Check the node states with ${tcCommand(`node list ${id}`)}, then retry.`
+    }
+  );
+}
+
 export function unknownNodeError(id: number, names: string[]): CliError {
   return new CliError(
     `${names.join(', ')} ${names.length === 1 ? 'is not a node' : 'are not nodes'} of training cluster ${id}.`,
@@ -141,14 +152,15 @@ export function unknownNodeError(id: number, names: string[]): CliError {
 // Turning a schedule on or off names no node, so a refused node is a saved one
 // that has left the cluster.
 export function savedNodesError(error: unknown, id: number): unknown {
-  if (
-    !(error instanceof AppError) ||
-    !/not part of this cluster/i.test(tirApiText(error))
-  ) {
+  const names =
+    error instanceof AppError
+      ? /not part of this cluster: (.+)/i.exec(tirApiText(error))?.[1]
+      : undefined;
+  if (names === undefined) {
     return error;
   }
   return new CliError(
-    `The schedule names nodes that are no longer in training cluster ${id}.`,
+    `The schedule names nodes that are no longer in training cluster ${id}: ${names}.`,
     {
       cause: error,
       code: 'TIR_NOT_FOUND',

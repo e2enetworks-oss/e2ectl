@@ -8,8 +8,7 @@ export function assertClusterId(value: string): number {
   return normalizePositiveId(value, 'Training cluster ID', '<clusterId>');
 }
 
-// Every key id must be one of the caller's own keys: the API takes any key
-// id, even another customer's.
+// Only the caller's own keys are sent.
 export async function assertOwnKeys(
   client: TirSshKeyClient,
   ids: number[]

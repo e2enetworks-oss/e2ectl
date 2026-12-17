@@ -706,8 +706,7 @@ export class TirTrainingClusterService {
       return result;
     }
 
-    // The API takes any key id, even another customer's; only the caller's
-    // own keys are sent. Keys other members attached stay.
+    // Only the caller's own keys are sent. Keys other members attached stay.
     await assertOwnKeys(
       this.dependencies.createTirSshKeyClient(context.credentials),
       added

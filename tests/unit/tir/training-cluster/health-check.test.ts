@@ -920,11 +920,32 @@ describe('training-cluster health-check schedule', () => {
       code: 'TIR_NOT_FOUND',
       exitCode: 1,
       message:
-        'The schedule names nodes that are no longer in training cluster 501.',
+        'The schedule names nodes that are no longer in training cluster 501: e2e_node_9.',
       suggestion: matching('schedule update 501 --node-name')
     });
     await expect(runCli(disable, mocks)).rejects.toMatchObject({
       code: 'API_REQUEST_FAILED'
+    });
+  });
+
+  it.each([
+    [[...START, 'slinky-0', '--force']],
+    [[...HC, 'node', 'get', '501', '--node-name', 'slinky-0']],
+    [[...UPDATE_SCHEDULE, '--node-name', 'slinky-0', '--force']]
+  ])('blames Slurm, not the name, when Slurm gives none: %j', async (args) => {
+    const mocks = withSchedule();
+    mocks.getMonitoring.mockResolvedValue({
+      ...MONITORING,
+      node_status: {
+        nodes: MONITORING.node_status.nodes.map((node) => ({
+          ...node,
+          slurm_node_name: ''
+        }))
+      }
+    });
+    await expect(runCli(args, mocks)).rejects.toMatchObject({
+      code: 'TIR_TRAINING_CLUSTER_SCHEDULER_UNAVAILABLE',
+      exitCode: 1
     });
   });
 

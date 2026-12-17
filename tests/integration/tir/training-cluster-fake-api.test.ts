@@ -953,7 +953,8 @@ describe('tir training-cluster against a fake TIR API', () => {
         expect(JSON.parse(forbidden.stderr)).toMatchObject({
           error: {
             code: 'TIR_FORBIDDEN',
-            message: expect.stringContaining('training clusters')
+            message:
+              'Your TIR role or policy does not allow this in project 4242 (Delhi).'
           }
         });
 

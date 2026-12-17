@@ -2,7 +2,7 @@
 // schedule, and see what each node's last checks found.
 import { resolveStoredTirCredentials } from '../../config/index.js';
 import { confirmUnlessForced } from '../../core/confirm.js';
-import { AppError, CliError, EXIT_CODES } from '../../core/errors.js';
+import { AppError } from '../../core/errors.js';
 import { normalizePositiveId } from '../../core/normalize.js';
 import { parseWaitTimeout, waitForStatus } from '../../core/waiter.js';
 import { afterWrite, toTirStatus } from '../api.js';
@@ -10,13 +10,13 @@ import { assertClusterId } from './checks.js';
 import type { TirTrainingClusterClient } from './client.js';
 import {
   notRunningError,
-  tcCommand,
   usageError,
   type TrainingErrorContext
 } from './errors.js';
 import type { TirHealthCheckClient } from './health-check-client.js';
 import {
   noScheduleError,
+  noSlurmNodesError,
   rewriteHealthCheckError,
   runWaitTimeoutError,
   savedNodesError,
@@ -612,7 +612,10 @@ export class TirHealthCheckService {
       );
     const unknown = names.filter((name) => find(name) === undefined);
     if (unknown.length > 0) {
-      throw unknownNodeError(context.id, unknown);
+      // Without Slurm's names, a right one looks unknown too.
+      throw nodes.every((node) => node.slurm_node_name === null)
+        ? noSlurmNodesError(context.id)
+        : unknownNodeError(context.id, unknown);
     }
     return {
       all: false,
@@ -665,14 +668,7 @@ export class TirHealthCheckService {
       throw underCheckError(context.id, busy.map(slurmName));
     }
     if (free.length === 0) {
-      throw new CliError(
-        `Slurm shows no nodes of training cluster ${context.id} right now.`,
-        {
-          code: 'TIR_TRAINING_CLUSTER_SCHEDULER_UNAVAILABLE',
-          exitCode: EXIT_CODES.general,
-          suggestion: `Check the node states with ${tcCommand(`node list ${context.id}`)}, then retry.`
-        }
-      );
+      throw noSlurmNodesError(context.id);
     }
     return free;
   }

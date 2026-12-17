@@ -367,8 +367,7 @@ export class TirEndpointService {
           'Run it on its own.'
         );
       }
-      // The backend reads the endpoint's committed term without checking
-      // that one exists.
+      // Only a committed endpoint has a term to change.
       if (!isCommitted(read.raw)) {
         throw usage(
           '--post-commit-behavior is only for a committed endpoint.',
