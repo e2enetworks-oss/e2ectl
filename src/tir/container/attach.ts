@@ -30,7 +30,10 @@ import {
 } from '../notebook/index.js';
 import { assertUniqueMountPaths, type TirMount } from '../mount.js';
 import { assertPfsLocation } from '../pfs/index.js';
-import { assertUsableReservedIp } from '../reserved-ip/index.js';
+import {
+  assertUsableReservedIp,
+  assertUsableVpcIp
+} from '../reserved-ip/index.js';
 import { containerError, usageError } from './checks.js';
 import type {
   TirContainerAlertAttachResult,
@@ -364,27 +367,24 @@ export async function vpcIpAttach(
   const reservedIps = context.runtime.createTirReservedIpClient(
     context.credentials
   );
-  // The API fails with a 500 on an id that is not a VPC IP of the project.
-  // The error lists the ones there are, to save a vpc-ip list.
-  const vpcIps = await reservedIps.listVpcIps();
-  if (!vpcIps.some((ip) => ip.id === vpcIpId)) {
+  const attachedIps = context.raw.vpc_ips ?? [];
+  // Already on this container: a rerun only reports or waits.
+  const already = attachedIps.some((address) => address.id === vpcIpId);
+  const other = attachedIps[0];
+  if (!already && other !== undefined) {
     throw containerError(
-      'TIR_NOT_FOUND',
-      `VPC IP ${vpcIpId} was not found in this project and location.`,
-      vpcIps.length === 0
-        ? `Reserve one with \`${formatTirCommand('vpc-ip create')}\`, then run this again with its id.`
-        : `VPC IPs here: ${vpcIps.map((ip) => `${ip.id} (${ip.ip_address}, ${ip.status})`).join(', ')}.`
+      'TIR_CONTAINER_VPC_ALREADY_ATTACHED',
+      `Container ${containerId} already has VPC IP ${other.id}; it can have one.`,
+      `Detach it first with \`${formatTirCommand(`container vpc-ip detach ${containerId} --vpc-ip-id ${other.id}`)}\`.`
     );
   }
-  // Already on this container: a rerun only reports or waits.
-  const attached = (context.raw.vpc_ips ?? []).some(
-    (address) => address.id === vpcIpId
-  );
-  if (!attached) {
+  if (!already) {
+    // The API fails with a 500 on an id that is not a VPC IP of the project.
+    await assertUsableVpcIp(reservedIps, vpcIpId);
     await context.client.attachVpcIp(containerId, vpcIpId);
   }
 
-  const status = await afterWrite(vpcIpId, async () => {
+  const settle = async (): Promise<string | null> => {
     if (timeoutMs === undefined) {
       const row = (await reservedIps.listVpcIps()).find(
         (ip) => ip.id === vpcIpId
@@ -392,12 +392,14 @@ export async function vpcIpAttach(
       return toTirStatus(row?.connection_status ?? '') || null;
     }
     return await waitForVpcIp(context, vpcIpId, intervalMs, timeoutMs);
-  });
+  };
+  // A rerun changed nothing, so its failures name no id as done.
+  const status = already ? await settle() : await afterWrite(vpcIpId, settle);
   return {
     action: 'vpc-ip-attach',
     connection_status: status,
     container_id: containerId,
-    done_ids: [vpcIpId],
+    done_ids: already ? [] : [vpcIpId],
     vpc_ip_ids: [vpcIpId],
     waited: timeoutMs !== undefined
   };

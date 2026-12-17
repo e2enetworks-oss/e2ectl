@@ -481,12 +481,27 @@ describe('tir vpc-ip create', () => {
     [400, 'VPC with custom CIDR not allowed', 'TIR_VPC_IP_VPC_UNSUPPORTED'],
     [400, 'VPC must be in active state', 'TIR_VPC_IP_VPC_NOT_ACTIVE'],
     [412, 'Failed to allocate IP.', 'TIR_VPC_IP_CREATE_FAILED'],
+    [
+      412,
+      "You don't have permission to access MyAccount VPCs.",
+      'TIR_VPC_IP_CREATE_FAILED'
+    ],
     [412, 'Something else', 'API_REQUEST_FAILED']
   ])('explains a refusal: %i %s', async (status, text, code) => {
     const createVpcIp = () => Promise.reject(apiError(status, text));
     await expect(
       run(fakeClient({ createVpcIp }), CREATE)
     ).rejects.toMatchObject({ code });
+  });
+
+  it('names the Source column for a VPC with its own address range', async () => {
+    const createVpcIp = () =>
+      Promise.reject(apiError(400, 'VPC with custom CIDR not allowed'));
+    await expect(
+      run(fakeClient({ createVpcIp }), CREATE)
+    ).rejects.toMatchObject({
+      suggestion: expect.stringContaining('Source is E2E') as unknown
+    });
   });
 
   it('says the VPC must belong to the owner of the TIR project', async () => {
@@ -782,7 +797,7 @@ describe('tir reserved-ip reserve', () => {
       message:
         'The IP was reserved and is billed monthly, but was not attached.',
       suggestion: expect.stringMatching(
-        /reserved-ip list.*reserved-ip delete.*console/
+        /reserved-ip list.*reserved-ip delete.*training-cluster reserved-ip attach/
       )
     });
   });

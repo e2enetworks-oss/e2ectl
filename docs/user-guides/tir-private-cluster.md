@@ -148,7 +148,7 @@ item:
 - `allocation add` and `allocation remove` return the private cluster as `item`, the
   `project_id` and the project's new `allocated_nodes`.
 - `delete` returns `private_cluster_id`, `cancelled` and `waited`.
-- In `--json`, a declined prompt returns `cancelled: true`.
+- `--json` never asks: without `--force` it exits 2 `CONFIRMATION_REQUIRED`.
 
 ## Errors And What To Do
 

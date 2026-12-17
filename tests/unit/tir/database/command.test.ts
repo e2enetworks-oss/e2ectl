@@ -931,6 +931,30 @@ describe('tir database edit actions', () => {
     });
   });
 
+  it('names the installed extensions when others failed', async () => {
+    const client = fakeClient({
+      addExtensions: vi.fn(async () => ({
+        already_installed: [],
+        extensions: [],
+        failed: { pg_trgm: 'timeout' },
+        installed: ['vector']
+      }))
+    });
+    await expect(
+      fixture({ client }).run([
+        'extension',
+        'add',
+        '9101',
+        '--extension',
+        'pg_trgm'
+      ])
+    ).rejects.toMatchObject({
+      code: 'TIR_DATABASE_EXTENSION_FAILED',
+      details: ['Installed: vector', 'pg_trgm: timeout'],
+      doneIds: [9101]
+    });
+  });
+
   it('reports a partial extension failure with the failed names', async () => {
     const client = fakeClient({
       addExtensions: vi.fn(async () => ({

@@ -1,5 +1,6 @@
 import { stableStringify, type JsonValue } from '../../core/json.js';
 import { buildTable } from '../../core/table.js';
+import { formatTirCommand } from '../api.js';
 import { renderTirPlanTable } from '../plan/index.js';
 import type {
   TirEndpointCommandResult,
@@ -364,7 +365,7 @@ function formatMetricList(
       item.unit ?? ''
     ]);
   }
-  return `${table.toString()}\nUse --json for the series.\n`;
+  return `${table.toString()}\nFor the series, run \`${formatTirCommand(`endpoint metric get ${result.endpoint_id} --metric <key>`)}\`.\n`;
 }
 
 function formatMetricGet(

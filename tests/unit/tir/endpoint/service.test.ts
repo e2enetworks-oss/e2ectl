@@ -2044,6 +2044,7 @@ describe('endpoint VPC IP', () => {
 
     const result = await service.vpcAttach('5512', { vpcIpId: '4' });
     expect(result.connection_status).toBe('connected');
+    expect(result.done_ids).toEqual([]);
     expect(attachVpcIp).not.toHaveBeenCalled();
   });
 
@@ -2064,13 +2065,13 @@ describe('endpoint VPC IP', () => {
     ).rejects.toMatchObject({ code: 'TIR_ENDPOINT_VPC_SECURITY_GROUP' });
   });
 
-  it('lists the VPC IPs there are when the id is unknown', async () => {
+  it('says where to find VPC IPs when the id is unknown', async () => {
     const service = await makeService(client(), { vpcIps: [vpcIp] });
     await expect(
       service.vpcAttach('5512', { vpcIpId: '99' })
     ).rejects.toMatchObject({
       code: 'TIR_NOT_FOUND',
-      suggestion: expect.stringContaining('4 (10.20.0.15, Available)') as string
+      suggestion: expect.stringContaining('tir vpc-ip list') as string
     });
 
     const empty = await makeService(client(), { vpcIps: [] });
@@ -2402,7 +2403,8 @@ describe('endpoint service reads and mapping', () => {
       })
     ).rejects.toMatchObject({
       code: 'USAGE',
-      message: 'Unknown metric "bad".'
+      message: 'Unknown metric "bad".',
+      suggestion: expect.stringContaining('Metrics with a series: ') as unknown
     });
   });
 
@@ -2925,7 +2927,30 @@ describe('endpoint service failure pass-through', () => {
 });
 
 describe('endpoint VPC attach edges', () => {
-  it('lists a VPC IP without an address as -', async () => {
+  it('refuses a VPC IP that something else holds', async () => {
+    const attachVpcIp = vi.fn(() => Promise.resolve({}));
+    const service = await makeService(client({ attachVpcIp }), {
+      vpcIps: [
+        {
+          connection_status: 'Connected',
+          created_at: '2026-12-01T10:00:00Z',
+          id: 4,
+          ip_address: '10.20.0.5',
+          location: 'Delhi',
+          service_id: 99,
+          service_name: 'other',
+          service_type: 'notebook',
+          status: 'Unavailable'
+        }
+      ]
+    });
+    await expect(
+      service.vpcAttach('5512', { vpcIpId: '4' })
+    ).rejects.toMatchObject({ code: 'TIR_VPC_IP_IN_USE' });
+    expect(attachVpcIp).not.toHaveBeenCalled();
+  });
+
+  it('refuses a VPC IP that is not in the project', async () => {
     const service = await makeService(client(), {
       vpcIps: [
         {
@@ -2945,7 +2970,7 @@ describe('endpoint VPC attach edges', () => {
       service.vpcAttach('5512', { vpcIpId: '4' })
     ).rejects.toMatchObject({
       code: 'TIR_NOT_FOUND',
-      suggestion: 'VPC IPs here: 5 (-, Available).'
+      suggestion: expect.stringContaining('tir vpc-ip list') as unknown
     });
   });
 

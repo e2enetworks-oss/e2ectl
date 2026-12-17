@@ -245,9 +245,9 @@ export function buildTirAutoscaleGroupCommand(runtime: CliRuntime): Command {
             '--disk <GB>',
             'Disk per VM in GB, from the source disk size up to 500 (default: the source disk).'
           )
-          .option(
+          .requiredOption(
             '--ssh-key-id <id>',
-            'A saved SSH key put on every VM; at least one is needed. Comma-separated or repeated.',
+            'A saved SSH key put on every VM, from `ssh-key list`. Comma-separated or repeated.',
             collect
           )
           .option(
@@ -583,7 +583,7 @@ function buildScheduleCommand(
     schedule
       .command('update <groupId> <scheduleId>')
       .description(
-        "Change a rule's cron, count, hold or name. Times are UTC. VMs a schedule adds are billed."
+        "Change a rule's cron, VM count, hold or name. Times are UTC. VMs a schedule adds are billed."
       )
       .option('--cron <expr>', 'Five-field cron in UTC.')
       .option('--vms <n>', 'VMs the rule sets, below the group maximum.')

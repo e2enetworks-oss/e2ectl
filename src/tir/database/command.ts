@@ -723,7 +723,7 @@ function buildSnapshotCommand(
         )
         .requiredOption(
           '--name <name>',
-          'Name for the new database: 3-50 lowercase letters, digits and hyphens.'
+          'Name for the new database: 3-50 lowercase letters, digits and hyphens; starts with a letter, ends with a letter or digit.'
         ),
       DATABASE_CREATE_WAIT_TIMEOUT
     )

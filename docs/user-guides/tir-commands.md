@@ -421,8 +421,8 @@ Every `e2ectl tir` command. Add `--help` to a command for its flags.
 - `e2ectl tir endpoint start <endpointId>`: Start a stopped model endpoint. Workers resume and billing restarts.
 - `e2ectl tir endpoint stop <endpointId>`: Stop an hourly model endpoint; workers stop billing. Committed endpoints cannot be stopped.
 - `e2ectl tir endpoint restart <endpointId>`: Restart the workers of a ready model endpoint. Always asks first.
-- `e2ectl tir endpoint upgrade <endpointId>`: Change the plan. Refused on a committed endpoint. A running endpoint asks because the workers restart.
-- `e2ectl tir endpoint update <endpointId>`: Rename, change env vars, or change the custom container. A running endpoint asks because it restarts.
+- `e2ectl tir endpoint upgrade <endpointId>`: Change the plan of an hourly endpoint. Refused on a committed endpoint. Always asks first and shows the price; a running endpoint's workers restart.
+- `e2ectl tir endpoint update <endpointId>`: Rename, change env vars, or change the custom container. Asks when the endpoint is running, because it restarts, and for --post-commit-behavior delete.
 - `e2ectl tir endpoint autoscale update <endpointId>`: Set the autoscaling worker policy. Raising the minimum asks first and shows the price.
 - `e2ectl tir endpoint autoscale disable <endpointId>`: Turn autoscaling off and fix the worker count. Always asks first.
 - `e2ectl tir endpoint log list <endpointId>`: One worker's log lines.
@@ -431,7 +431,7 @@ Every `e2ectl tir` command. Add `--help` to a command for its flags.
 - `e2ectl tir endpoint worker list <endpointId>`: List the workers with status and node.
 - `e2ectl tir endpoint worker get <endpointId> <workerName>`: Show one worker, including its events.
 - `e2ectl tir endpoint worker restart <endpointId> <workerName>`: Remove one worker so a new one takes its place. Always asks first.
-- `e2ectl tir endpoint metric list <endpointId>`: Current or summary value of every metric. Use --json for the series.
+- `e2ectl tir endpoint metric list <endpointId>`: Current or summary value of every metric. For the series, run metric get.
 - `e2ectl tir endpoint metric get <endpointId>`: One metric's series.
 - `e2ectl tir endpoint alert list <endpointId>`: List the alerts attached.
 - `e2ectl tir endpoint alert attach <endpointId>`: Attach alerts. The endpoint must be ready.
@@ -463,7 +463,7 @@ Every `e2ectl tir` command. Add `--help` to a command for its flags.
 - `e2ectl tir autoscale-group activity list <groupId>`: Scale events and setting changes, newest first.
 - `e2ectl tir autoscale-group schedule list <groupId>`: The group's schedules.
 - `e2ectl tir autoscale-group schedule create <groupId>`: Add a rule to a scheduled group. Times are UTC. VMs a schedule adds are billed.
-- `e2ectl tir autoscale-group schedule update <groupId> <scheduleId>`: Change a rule's cron, count, hold or name. Times are UTC. VMs a schedule adds are billed.
+- `e2ectl tir autoscale-group schedule update <groupId> <scheduleId>`: Change a rule's cron, VM count, hold or name. Times are UTC. VMs a schedule adds are billed.
 - `e2ectl tir autoscale-group schedule delete <groupId> <scheduleId>`: Remove a rule. Asks first. A scheduled group keeps at least one.
 - `e2ectl tir autoscale-group ssh-key list <groupId>`: The keys on the group.
 - `e2ectl tir autoscale-group ssh-key attach <groupId>`: Add saved SSH keys to every VM. The group must be running or stopped and have a security group.

@@ -125,8 +125,7 @@ e2ectl tir reserved-ip delete <reservedIpId>
   `--container-id <id>`, `--vm-id <id>` and `--training-cluster-id <id>`, so the IP survives a stop
   or a delete. It counts toward your limit and is billed monthly, so it asks first; `--force` skips
   the question, and without `--force` a script gets exit 2 `CONFIRMATION_REQUIRED`. When you
-  decline, it prints "Reservation cancelled." and `--json` returns `cancelled: true` with a null
-  `item`. `--json` names the flag you used:
+  decline, it prints "Reservation cancelled." `--json` names the flag you used:
   `{"action": "reserve", "cancelled": false, "container_id": <id>, "item": {...}}` (or `vm_id`,
   `training_cluster_id`).
 
@@ -134,7 +133,7 @@ e2ectl tir reserved-ip delete <reservedIpId>
 
 ```bash
 e2ectl myaccount vpc list --project-id <myaccount-project-id> --location Delhi
-e2ectl tir vpc-ip create --myaccount-vpc-id <network_id> --myaccount-project-id <myaccount-project-id>
+e2ectl tir vpc-ip create --myaccount-vpc-id <vpc-id> --myaccount-project-id <myaccount-project-id>
 e2ectl tir vpc-ip list
 e2ectl tir vpc-ip delete <vpcIpId>
 ```
@@ -143,7 +142,7 @@ e2ectl tir vpc-ip delete <vpcIpId>
   to a container or an endpoint so the two can talk over that VPC.
 - The VPC must belong to the account that owns the TIR project. In a project shared with you, ask
   the owner to reserve the VPC IP; you can then attach it.
-- The VPC must be active, use an E2E address range (`cidr_source` is `e2e`) and be in the same
+- The VPC must be active, use an E2E address range (**Source** is `E2E` in `myaccount vpc list`) and be in the same
   location as the TIR project.
 - `delete` refuses an attached IP and says which command detaches it. Delete its VPC IPs before you
   delete the MyAccount VPC.

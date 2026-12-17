@@ -258,7 +258,8 @@ With `--json`, each command prints exactly one JSON document on stdout:
 - `{"action":"sfs-attach","vm_id":4102,"sfs_ids":[9],"done_ids":[9],"cancelled":false,
 "mounts":[{"id":9,"path":"/mnt/sfs"}]}` for SFS and PFS; a detach has no `mounts`
 - `{"action":"dataset-attach","vm_id":4102,"dataset_ids":[65],"done_ids":[65],
-"cancelled":false}` for datasets and alerts, with `warnings` when a restart is implied
+"cancelled":false}` for datasets, with `warnings` when a restart is implied; alerts use
+  `alert_ids`, and an alert attach has no `cancelled`
 - `{"action":"startup-script-detach","vm_id":4102,"startup_script_ids":[61],"done_ids":[61],
 "cancelled":false}` for startup scripts; an attach has no `cancelled`
 

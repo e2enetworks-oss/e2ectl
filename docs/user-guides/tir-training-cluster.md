@@ -172,7 +172,7 @@ e2ectl tir training-cluster partition remove 501 --name debug --force
 - `remove` asks you to type the partition name, as the console does: queued jobs that name the
   partition will not be scheduled.
 - Every partition change rewrites `slurm.conf` like `slurm-config update`. On some clusters it also
-  restarts the controller; `add` and `update` then print a warning, and `delete` says so when it
+  restarts the controller; `add` and `update` then print a warning, and `remove` says so when it
   asks.
 
 ## Logs
@@ -280,6 +280,7 @@ ssh asha@<address>
   storage, readable only by root. `login group delete` keeps the users. Both ask you to type the name, as the
   console does.
 - `login disable` ends every group's access to that cluster, and keeps the users and groups.
+- `login disable` and every login `detach` ask first; add `--force` in scripts.
 
 ## Reconfigure
 
@@ -318,7 +319,7 @@ e2ectl tir training-cluster delete 501 --force
 
 To keep the cluster's login address before you delete it:
 `e2ectl tir reserved-ip reserve --training-cluster-id 501`. This asks first because it charges one
-month now; add `--force` in scripts. In `--json`, a declined prompt returns `cancelled: true`.
+month now; `--json` never asks: without `--force` it exits 2 `CONFIRMATION_REQUIRED`.
 
 ## JSON
 
@@ -389,7 +390,7 @@ from `get`. A `get` item:
 - `vpc get` returns `item` (`null` when there is no VPC) with `id`, `name`, `subnet_cidr`, `status`
   and `private_ip`. `vpc attach` and `detach` return `vpc_ids`, `done_ids` and `private_ip`.
 - `alert list` returns `items` with `id` (the rule's), `name`, `metric`, `operator`, `threshold`, `unit`
-  and `severity`.
+  and `severity`; `metric` is the display name, for example `GPU Temperature`.
 - `login get`, `enable` and `disable` return `item` with `enabled`, `status` and `home_directory`.
   `login user` items have `ssh_keys`, `uid`, `gid` and `created_by`; `login group` items have
   `users`, `gid`, `created_by` and `has_access` (to this cluster). The login attach and detach
@@ -404,7 +405,7 @@ from `get`. A `get` item:
 | `TIR_NOT_RUNNING`                            | The cluster is not Running. Check `get`.                                                                                |
 | `TIR_TRAINING_CLUSTER_COMMITTED`             | The cluster is on committed billing, so it cannot be scaled or converted.                                               |
 | `TIR_TRAINING_CLUSTER_NOT_CONVERTIBLE`       | A CPU or private cluster cannot move to committed billing.                                                              |
-| `TIR_TRAINING_CLUSTER_NO_WORKERS`            | The cluster has no workers to resize.                                                                                   |
+| `TIR_TRAINING_CLUSTER_NO_WORKERS`            | The cluster has no workers to scale.                                                                                    |
 | `TIR_NOT_FOUND`                              | No such cluster, node, mount, partition, login user, group, alert, reserved IP or VPC here. Run the matching `list`.    |
 | `TIR_WAIT_TIMEOUT`                           | `--wait` ran out. The cluster still exists; check `get` (or `login get` after `login enable`).                          |
 | `TIR_NO_CAPACITY`                            | Not enough free nodes. Ask for fewer, another plan, or try later.                                                       |
@@ -447,5 +448,5 @@ from `get`. A `get` item:
 ## Related Guides
 
 - [TIR](./tir.md)
-- [TIR access](./tir-access.md): SSH keys, security groups, reserved IPs
+- [TIR access](./tir-access.md): SSH keys, security groups, reserved IPs, VPC IPs
 - [TIR storage](./tir-storage.md): SFS, PFS and datasets

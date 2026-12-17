@@ -39,6 +39,9 @@ describe('tir help', () => {
   // The service refuses these when they are missing, so help must say so.
   it.each([
     ['kubernetes create', '--vpc-id'],
+    ['autoscale-group create', '--ssh-key-id'],
+    ['vector-db resize', '--disk'],
+    ['vector-db scale', '--nodes'],
     ['database create', '--cidr'],
     ['database allowlist update', '--cidr'],
     ['database extension add', '--extension'],

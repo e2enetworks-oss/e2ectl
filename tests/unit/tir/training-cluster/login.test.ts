@@ -725,24 +725,27 @@ describe('TirLoginApiClient', () => {
     await client.detachGroups(9, 501, [5]);
 
     const sent = calls.map(({ method, options, path }) => {
-      const request = options as { method?: string; path?: string } | undefined;
-      return `${request?.method ?? method} ${request?.path ?? path}`;
+      const request = options as
+        { body?: unknown; method?: string; path?: string } | undefined;
+      const body =
+        request?.body === undefined ? '' : ` ${JSON.stringify(request.body)}`;
+      return `${request?.method ?? method} ${request?.path ?? path}${body}`;
     });
     expect(sent).toEqual([
-      'POST /persistent_login/cluster/501/',
+      'POST /persistent_login/cluster/501/ {"sfs_id":77}',
       'DELETE /persistent_login/cluster/501/',
       'GET /persistent_login/',
       'GET /persistent_login/9/identity/',
       'GET /persistent_login/9/groups/5/members/',
-      'POST /persistent_login/9/identity/',
-      'PUT /persistent_login/9/identity/21/',
-      'DELETE /persistent_login/9/identity/',
+      'POST /persistent_login/9/identity/ {"allow_ssh":false,"identity_group_ids":[],"login_name":"chen","ssh_keys":[]}',
+      'PUT /persistent_login/9/identity/21/ {"keys_to_add":[1],"keys_to_remove":[]}',
+      'DELETE /persistent_login/9/identity/ {"identity_ids":[21]}',
       'GET /persistent_login/9/groups/',
-      'POST /persistent_login/9/groups/',
-      'PUT /persistent_login/9/groups/5/members/',
+      'POST /persistent_login/9/groups/ {"identity_ids":[],"name":"ml"}',
+      'PUT /persistent_login/9/groups/5/members/ {"members_to_add":[22],"members_to_remove":[]}',
       'DELETE /persistent_login/9/groups/5/',
-      'POST /persistent_login/9/cluster/501/access/groups/',
-      'DELETE /persistent_login/9/cluster/501/access/groups/'
+      'POST /persistent_login/9/cluster/501/access/groups/ {"group_ids":[5]}',
+      'DELETE /persistent_login/9/cluster/501/access/groups/ {"group_ids":[5]}'
     ]);
   });
 });

@@ -189,8 +189,8 @@ File commands return `{"action": "object-list", "dataset_id": 31, "items": [{"na
 "object-delete", ..., "cancelled": false, "waited": false}`. `empty` returns `{"action": "empty",
 "dataset_id": 31, "cancelled": false, "waited": false}`.
 
-Creates return `{"action": "create", "items": [...], "waited": ...}`; updates return
-`{"action": "update", "<noun>_id": ..., "changed": ..., "waited": ..., "item": {...}}`; deletes
+Creates return `{"action": "create", "items": [...], "waited": ...}`; resizes return
+`{"action": "resize", "<noun>_id": ..., "changed": ..., "waited": ..., "item": {...}}`; deletes
 return `{"action": "delete", "<noun>_id": ..., "cancelled": ..., "waited": false}`.
 
 ## Errors And What To Do

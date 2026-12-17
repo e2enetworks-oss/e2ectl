@@ -194,6 +194,7 @@ This page lists every code.
 | `TIR_CONTAINER_SSH_IMAGE`             | 1    | This image needs SSH, so add-ons are not available.    |
 | `TIR_CONTAINER_SSH_UPDATE_FAILED`     | 1    | The SSH keys could not be updated.                     |
 | `TIR_CONTAINER_STOPPING`              | 1    | The container is stopping; try when it has stopped.    |
+| `TIR_CONTAINER_VPC_ALREADY_ATTACHED`  | 1    | The container already has a VPC IP.                    |
 | `TIR_CONTAINER_VPC_IP_FAILED`         | 1    | The VPC IP did not connect.                            |
 
 ## TIR: VMs and VM snapshots
@@ -449,7 +450,7 @@ This page lists every code.
 | `TIR_TRAINING_CLUSTER_NAME_TAKEN`            | 1    | A training cluster already has that name.                      |
 | `TIR_TRAINING_CLUSTER_NODE_NOT_REBOOTABLE`   | 1    | The node cannot be rebooted now.                               |
 | `TIR_TRAINING_CLUSTER_NOT_CONVERTIBLE`       | 1    | A CPU or private cluster cannot move to committed billing.     |
-| `TIR_TRAINING_CLUSTER_NO_WORKERS`            | 1    | The cluster has no workers to resize.                          |
+| `TIR_TRAINING_CLUSTER_NO_WORKERS`            | 1    | The cluster has no workers to scale.                           |
 | `TIR_TRAINING_CLUSTER_PLAN_UNAVAILABLE`      | 1    | That plan is not available for this cluster.                   |
 | `TIR_TRAINING_CLUSTER_RETIRED_VERSION`       | 1    | The cluster's Slurm version takes no more changes.             |
 | `TIR_TRAINING_CLUSTER_SCHEDULER_UNAVAILABLE` | 1    | The scheduler did not answer.                                  |

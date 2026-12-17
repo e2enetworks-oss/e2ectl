@@ -513,7 +513,7 @@ describe('tir vm lifecycle extras', () => {
     const error = await failureOf(
       reserving.run(['delete', '4102', '--force', '--reserve-public-ip'])
     );
-    expect(error).toMatchObject({ code: 'API_REQUEST_FAILED' });
+    expect(error).toMatchObject({ code: 'TIR_RESERVED_IP_LIMIT' });
     expect(JSON.stringify(error)).toContain('without --reserve-public-ip');
 
     const plain = await createHarness({

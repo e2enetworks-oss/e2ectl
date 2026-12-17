@@ -431,7 +431,7 @@ export function buildTirEndpointCommand(runtime: CliRuntime): Command {
         command
           .command('upgrade <endpointId>')
           .description(
-            'Change the plan. Refused on a committed endpoint. A running endpoint asks because the workers restart.'
+            "Change the plan of an hourly endpoint. Refused on a committed endpoint. Always asks first and shows the price; a running endpoint's workers restart."
           )
           .requiredOption(
             '--plan-id <planId>',
@@ -457,7 +457,7 @@ export function buildTirEndpointCommand(runtime: CliRuntime): Command {
       command
         .command('update <endpointId>')
         .description(
-          'Rename, change env vars, or change the custom container. A running endpoint asks because it restarts.'
+          'Rename, change env vars, or change the custom container. Asks when the endpoint is running, because it restarts, and for --post-commit-behavior delete.'
         )
         .option(
           '--name <name>',
@@ -694,7 +694,7 @@ export function buildTirEndpointCommand(runtime: CliRuntime): Command {
     metric
       .command('list <endpointId>')
       .description(
-        'Current or summary value of every metric. Use --json for the series.'
+        'Current or summary value of every metric. For the series, run metric get.'
       )
       .addOption(
         new Option('--section <section>', 'Dashboard section.')

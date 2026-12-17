@@ -595,7 +595,7 @@ describe('tir container stop and delete edge paths', () => {
     [
       400,
       'You have reached the maximum limit for reserving IPs.',
-      'API_REQUEST_FAILED',
+      'TIR_RESERVED_IP_LIMIT',
       'no IP was reserved'
     ],
     [

@@ -1124,12 +1124,19 @@ export class TirDatabaseService {
       throw explainExtensionError(error, id);
     }
     const failed = result.failed ?? {};
+    const installed = result.installed ?? [];
     if (Object.keys(failed).length > 0) {
       throw new CliError(`Some extensions were not installed.`, {
         code: 'TIR_DATABASE_EXTENSION_FAILED',
-        details: Object.entries(failed).map(
-          ([name, reason]) => `${name}: ${reason}`
-        ),
+        details: [
+          ...(installed.length > 0
+            ? [`Installed: ${installed.join(', ')}`]
+            : []),
+          ...Object.entries(failed).map(
+            ([name, reason]) => `${name}: ${reason}`
+          )
+        ],
+        ...(installed.length > 0 ? { doneIds: [id] } : {}),
         exitCode: EXIT_CODES.general,
         suggestion: `Run \`${formatTirCommand(`database get ${id}`)}\` to see the installed set.`
       });
@@ -1140,7 +1147,7 @@ export class TirDatabaseService {
       database_id: id,
       extensions: names,
       failed,
-      installed: result.installed ?? []
+      installed
     };
   }
 

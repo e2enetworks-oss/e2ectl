@@ -357,9 +357,16 @@ export async function assertUsableVpcIp(
   client: TirReservedIpClient,
   id: number
 ): Promise<void> {
-  const row = (await client.listVpcIps()).find((item) => item.id === id);
+  const rows = await client.listVpcIps();
+  const row = rows.find((item) => item.id === id);
   if (row === undefined) {
-    throw vpcIpNotFoundError(id);
+    throw rows.length === 0
+      ? new CliError(`VPC IP ${id} was not found.`, {
+          code: 'TIR_NOT_FOUND',
+          exitCode: EXIT_CODES.general,
+          suggestion: `This project and location has no VPC IPs. Reserve one with \`${formatTirCommand('vpc-ip create')}\`.`
+        })
+      : vpcIpNotFoundError(id);
   }
   const ip = toTirVpcIpItem(row);
   if (ip.status !== 'available') {
@@ -422,7 +429,7 @@ function explainVpcIpCreateRefusal(
     return rebuild(error, {
       code: 'TIR_VPC_IP_VPC_UNSUPPORTED',
       message: `MyAccount VPC ${vpcId} uses its own address range; a VPC IP needs a VPC with an E2E address range.`,
-      suggestion: `Pick one whose cidr_source is e2e in ${listVpcs}, or create one with --cidr-source e2e.`
+      suggestion: `Pick one whose Source is E2E in ${listVpcs}, or create one with \`e2ectl myaccount vpc create --name <name> --cidr-source e2e --project-id ${projectId} --location ${location}\`.`
     });
   }
   if (/must be in active state/i.test(text)) {
@@ -434,7 +441,7 @@ function explainVpcIpCreateRefusal(
   }
   // One text for a wrong VPC or project, a full VPC and a failed reserve. The
   // VPC is looked up in the account of the TIR project's owner.
-  if (/failed to allocate ip/i.test(text)) {
+  if (/failed to allocate ip|permission to access/i.test(text)) {
     return rebuild(error, {
       code: 'TIR_VPC_IP_CREATE_FAILED',
       message: `No VPC IP could be reserved from MyAccount VPC ${vpcId}.`,
@@ -562,7 +569,7 @@ function explainReserveRefusal(
       code: 'TIR_WRITE_UNCERTAIN',
       message:
         'The IP was reserved and is billed monthly, but was not attached.',
-      suggestion: `Find it in \`${formatTirCommand('reserved-ip list')}\`; delete it with \`${formatTirCommand('reserved-ip delete <id>')}\`, or attach it to the cluster in the console.`
+      suggestion: `Find it in \`${formatTirCommand('reserved-ip list')}\`; delete it with \`${formatTirCommand('reserved-ip delete <id>')}\`, or attach it with \`${formatTirCommand(`training-cluster reserved-ip attach ${clusterId} --reserved-ip-id <id>`)}\`.`
     });
   }
 
@@ -604,7 +611,7 @@ export function explainKeptIpRefusal(error: unknown, outcome: string): unknown {
   }
   if (/maximum limit/i.test(apiText)) {
     return rebuild(error, {
-      code: error.code,
+      code: 'TIR_RESERVED_IP_LIMIT',
       suggestion: `${outcome}, and no IP was reserved. Run the command again without --reserve-public-ip, or free a reserved IP first.`
     });
   }

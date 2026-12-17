@@ -33,6 +33,7 @@ import type { TirPlanItem } from '../plan/index.js';
 import type { TirDatasetClient } from '../dataset/index.js';
 import type { TirModelClient } from '../model/index.js';
 import {
+  assertUsableVpcIp,
   type TirReservedIpClient,
   type TirVpcIpApiItem
 } from '../reserved-ip/index.js';
@@ -1117,7 +1118,9 @@ export class TirEndpointService {
     if (series === undefined) {
       throw usage(
         `Unknown metric "${metric}".`,
-        `Run \`${formatTirCommand(`endpoint metric list ${id} --json`)}\` to see the metric keys.`
+        charts.size === 0
+          ? 'No metric has a series in this section.'
+          : `Metrics with a series: ${[...charts.keys()].join(', ')}.`
       );
     }
     return {
@@ -1315,7 +1318,7 @@ export class TirEndpointService {
       return {
         action: 'vpc-ip-attach',
         connection_status: existing.connection_status,
-        done_ids: [vpcIpId],
+        done_ids: [],
         endpoint_id: id,
         vpc_ip_ids: [vpcIpId]
       };
@@ -1341,21 +1344,10 @@ export class TirEndpointService {
         }
       );
     }
-    const vpcIps = await this.reservedIps(read.credentials);
-    const target = vpcIps.find((row) => row.id === vpcIpId);
-    if (target === undefined) {
-      throw new CliError(
-        `VPC IP ${vpcIpId} was not found in this project and location.`,
-        {
-          code: 'TIR_NOT_FOUND',
-          exitCode: EXIT_CODES.general,
-          suggestion:
-            vpcIps.length === 0
-              ? `Reserve one with \`${formatTirCommand('vpc-ip create')}\`, then run this again with its id.`
-              : `VPC IPs here: ${vpcIps.map((row) => `${row.id} (${row.ip_address ?? '-'}, ${row.status})`).join(', ')}.`
-        }
-      );
-    }
+    await assertUsableVpcIp(
+      this.dependencies.createTirReservedIpClient(read.credentials),
+      vpcIpId
+    );
     try {
       await read.client.attachVpcIp(id, vpcIpId);
     } catch (error: unknown) {

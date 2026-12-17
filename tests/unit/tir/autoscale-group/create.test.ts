@@ -305,7 +305,7 @@ describe('tir autoscale-group create', () => {
       'exactly one'
     ],
     [[...BASE, '--vm-id', '4102'], 'exactly one'],
-    [BASE.slice(0, -2), 'needs an SSH key: pass --ssh-key-id'],
+    [[...BASE.slice(0, -1), ''], 'Pass at least one value'],
     [[...BASE.slice(0, 4), 'bad name!', ...BASE.slice(5)], 'letters'],
     [[...BASE, '--disk', '501'], '--disk'],
     [[...BASE, '--disk', '0'], 'Disk'],

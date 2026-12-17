@@ -77,31 +77,57 @@ describe('tir container vpc-ip attach', () => {
     expect(harness.notebooks.attachVpcIp).not.toHaveBeenCalled();
     expect(result).toMatchObject({
       connection_status: 'connected',
+      done_ids: [],
       waited: true
     });
   });
 
-  it('refuses an id that is not a VPC IP of the project and lists those there are', async () => {
+  it('refuses an id that is not a VPC IP of the project', async () => {
     const harness = await createHarness();
     await expect(
       harness.run(['vpc-ip', 'attach', ID, '--vpc-ip-id', '31'])
     ).rejects.toMatchObject({
       code: 'TIR_NOT_FOUND',
       exitCode: 1,
-      suggestion: 'VPC IPs here: 812 (10.20.0.5, Available).'
+      suggestion: expect.stringContaining('tir vpc-ip list') as unknown
     });
     expect(harness.notebooks.attachVpcIp).not.toHaveBeenCalled();
   });
 
-  it('says where to reserve one when the project has none', async () => {
+  it('refuses a VPC IP that something else holds', async () => {
     const harness = await createHarness();
-    harness.reservedIps.listVpcIps = vi.fn(() => Promise.resolve([]));
-    const error = await failureOf(
+    harness.reservedIps.listVpcIps = vi.fn(() =>
+      Promise.resolve([
+        {
+          ...VPC_IP,
+          service_id: 99,
+          service_name: 'other',
+          service_type: 'notebook',
+          status: 'Unavailable'
+        }
+      ])
+    );
+    await expect(
       harness.run(['vpc-ip', 'attach', ID, '--vpc-ip-id', '812'])
-    );
-    expect((error as { suggestion: string }).suggestion).toContain(
-      'e2ectl tir vpc-ip create'
-    );
+    ).rejects.toMatchObject({ code: 'TIR_VPC_IP_IN_USE' });
+    expect(harness.notebooks.attachVpcIp).not.toHaveBeenCalled();
+  });
+
+  it('refuses a second VPC IP and names the one to detach', async () => {
+    const harness = await createHarness({
+      notebooks: {
+        getNotebook: readsOf({
+          vpc_ips: [{ id: 900, ip_address: '10.20.0.9' }]
+        })
+      }
+    });
+    await expect(
+      harness.run(['vpc-ip', 'attach', ID, '--vpc-ip-id', '812'])
+    ).rejects.toMatchObject({
+      code: 'TIR_CONTAINER_VPC_ALREADY_ATTACHED',
+      suggestion: expect.stringContaining('--vpc-ip-id 900') as unknown
+    });
+    expect(harness.notebooks.attachVpcIp).not.toHaveBeenCalled();
   });
 
   it('fails when the connection fails', async () => {
