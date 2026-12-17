@@ -85,7 +85,8 @@ function renderList(items: TirPrivateClusterItem[]): string {
 
 function renderNodes(items: TirPrivateClusterNodeItem[]): string {
   if (items.length === 0) {
-    return 'No nodes reported yet.\n';
+    // The API leaves out nodes that a training cluster uses.
+    return 'No free nodes: training clusters use all of them.\n';
   }
 
   const withStorage = items.some((item) => item.local_storage !== null);

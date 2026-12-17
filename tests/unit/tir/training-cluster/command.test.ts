@@ -830,6 +830,23 @@ describe('tir training-cluster terminate, scale, restart, update', () => {
     });
   });
 
+  it.each([
+    [0, 'No more nodes are free next to this cluster.'],
+    [1, 'Only 1 more node is free next to this cluster.']
+  ])(
+    'says how many nodes are free when there are %i',
+    async (free, message) => {
+      const mocks = clientMocks();
+      mocks.getUpgradePlans.mockResolvedValue({
+        ...SKU,
+        available_inventory_count: free
+      });
+      await expect(
+        runCli([...TC, 'scale', '501', '--nodes', '5'], mocks)
+      ).rejects.toMatchObject({ code: 'TIR_NO_CAPACITY', message });
+    }
+  );
+
   it('asks with the price before adding nodes', async () => {
     const mocks = clientMocks();
     await expect(
@@ -1182,7 +1199,7 @@ describe('tir training-cluster nodes and jobs', () => {
     const items = output.items as Record<string, unknown>[];
     expect(items).toHaveLength(4);
     expect(items[1]).toEqual({
-      gpu: { available: 0, total: 8 },
+      gpu: { total: 8 },
       name: 'e2e_node_1002',
       slurm_name: 'slinky-1',
       state: 'MIXED',

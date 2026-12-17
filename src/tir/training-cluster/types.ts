@@ -90,7 +90,6 @@ export interface TirTrainingClusterApiImage {
 }
 
 export interface TirTrainingClusterApiNode {
-  available_gpu?: number | null;
   // The alias, e2e_node_<n>: what scale-down and reboot take.
   node_name: string;
   slurm_node_name?: string | null;
@@ -341,7 +340,7 @@ export interface TirTrainingClusterImageItem {
 }
 
 export interface TirTrainingClusterNodeItem {
-  gpu: { available: number | null; total: number | null };
+  gpu: { total: number | null };
   name: string;
   slurm_name: string | null;
   state: string | null;

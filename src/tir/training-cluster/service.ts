@@ -1990,11 +1990,16 @@ export class TirTrainingClusterService {
     const free = upgrade.available_inventory_count ?? 0;
     if (added > free) {
       throw new CliError(
-        `Only ${free} more nodes are free next to this cluster.`,
+        free === 0
+          ? 'No more nodes are free next to this cluster.'
+          : `Only ${free} more node${free === 1 ? ' is' : 's are'} free next to this cluster.`,
         {
           code: 'TIR_NO_CAPACITY',
           exitCode: EXIT_CODES.general,
-          suggestion: `Pass --nodes ${free === 0 ? 'with the current count' : `up to the current count plus ${free}`}, or try later.`
+          suggestion:
+            free === 0
+              ? 'Try later.'
+              : `Pass --nodes up to the current count plus ${free}, or try later.`
         }
       );
     }

@@ -131,7 +131,7 @@ export class TirHealthCheckService {
     options: TirTrainingClusterContextOptions
   ): Promise<TirHealthCheckRunListResult> {
     const context = await this.context(clusterId, options);
-    const cluster = await this.cluster(context, NODES_UP, 'Health checks');
+    const cluster = await this.cluster(context, NODES_UP, 'Health checking');
     const { activeRuns, nodes } = await this.call(context, (client) =>
       client.listNodes(context.id)
     );
@@ -158,7 +158,7 @@ export class TirHealthCheckService {
   ): Promise<TirHealthCheckRunGetResult> {
     const runId = assertRunId(options.runId);
     const context = await this.context(clusterId, options);
-    await this.cluster(context, NODES_UP, 'Health checks');
+    await this.cluster(context, NODES_UP, 'Health checking');
     return {
       action: 'health-check-run-get',
       item: await this.readRun(context, runId),
@@ -226,7 +226,7 @@ export class TirHealthCheckService {
     const runId = assertRunId(options.runId);
     const context = await this.context(clusterId, options);
     const { id } = context;
-    const cluster = await this.cluster(context, NODES_UP, 'Health checks');
+    const cluster = await this.cluster(context, NODES_UP, 'Health checking');
     const run = await this.readRun(context, runId);
     const result: TirHealthCheckRunStopResult = {
       action: 'health-check-run-stop',
@@ -276,7 +276,7 @@ export class TirHealthCheckService {
     options: TirTrainingClusterContextOptions
   ): Promise<TirHealthCheckNodeListResult> {
     const context = await this.context(clusterId, options);
-    await this.cluster(context, NODES_UP, 'Health checks');
+    await this.cluster(context, NODES_UP, 'Health checking');
     const nodes = await this.nodes(context);
     return {
       action: 'health-check-node-list',
@@ -298,7 +298,7 @@ export class TirHealthCheckService {
     }
     const context = await this.context(clusterId, options);
     const { id } = context;
-    await this.cluster(context, NODES_UP, 'Health checks');
+    await this.cluster(context, NODES_UP, 'Health checking');
     const { nodes } = await this.targets(context, names);
     const node = await this.call(context, (client) =>
       client.getNode(id, nodes[0]!.alias)
@@ -320,7 +320,7 @@ export class TirHealthCheckService {
     options: TirTrainingClusterContextOptions
   ): Promise<TirHealthCheckScheduleGetResult> {
     const context = await this.context(clusterId, options);
-    await this.cluster(context, NODES_UP, 'Health checks');
+    await this.cluster(context, NODES_UP, 'Health checking');
     const schedule = await this.call(context, (client) =>
       client.getSchedule(context.id)
     );
@@ -590,7 +590,7 @@ export class TirHealthCheckService {
     cluster: TirTrainingClusterApiItem;
     schedule: TirHealthCheckApiSchedule;
   }> {
-    const cluster = await this.cluster(context, NODES_UP, 'Health checks');
+    const cluster = await this.cluster(context, NODES_UP, 'Health checking');
     const schedule = await this.call(context, (client) =>
       client.getSchedule(context.id)
     );

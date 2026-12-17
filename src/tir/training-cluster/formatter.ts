@@ -532,7 +532,7 @@ function renderSecurityGroups(items: { id: number; name: string }[]): string {
 
 function renderNodes(items: TirTrainingClusterNodeItem[]): string {
   const table = buildTable({
-    head: ['Node', 'Slurm Name', 'State', 'Status', 'GPUs (free/total)', 'XID']
+    head: ['Node', 'Slurm Name', 'State', 'Status', 'GPUs', 'XID']
   });
   for (const item of items) {
     table.push([
@@ -540,7 +540,7 @@ function renderNodes(items: TirTrainingClusterNodeItem[]): string {
       item.slurm_name ?? '',
       item.state ?? '',
       statusLabel(item.status),
-      `${item.gpu.available ?? '?'}/${item.gpu.total ?? '?'}`,
+      item.gpu.total === null ? '' : String(item.gpu.total),
       item.xid_errors.map((xid) => `${xid.gpu}: ${xid.code}`).join('\n')
     ]);
   }

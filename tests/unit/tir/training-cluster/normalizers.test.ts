@@ -306,7 +306,6 @@ describe('node and job normalizers', () => {
       node_status: {
         nodes: [
           {
-            available_gpu: 2,
             node_name: 'e2e_node_1',
             slurm_node_name: ' c1 ',
             state: 'idle',
@@ -314,7 +313,6 @@ describe('node and job normalizers', () => {
             total_gpu: 8
           },
           {
-            available_gpu: null,
             node_name: 'e2e_node_2',
             slurm_node_name: null,
             state: null,
@@ -328,14 +326,14 @@ describe('node and job normalizers', () => {
     const nodes = toNodeItems(monitoring);
 
     expect(nodes[0]).toMatchObject({
-      gpu: { available: 2, total: 8 },
+      gpu: { total: 8 },
       name: 'e2e_node_1',
       slurm_name: 'c1',
       status: 'ready',
       xid_errors: [{ code: 79, gpu: '0', message: 'xid' }]
     });
     expect(nodes[1]).toMatchObject({
-      gpu: { available: null, total: null },
+      gpu: { total: null },
       slurm_name: null,
       status: null,
       xid_errors: []

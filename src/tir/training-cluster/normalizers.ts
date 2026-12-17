@@ -201,7 +201,6 @@ export function toNodeItems(
 
   return (monitoring.node_status?.nodes ?? []).map((node) => ({
     gpu: {
-      available: node.available_gpu ?? null,
       total: node.total_gpu ?? null
     },
     name: node.node_name,

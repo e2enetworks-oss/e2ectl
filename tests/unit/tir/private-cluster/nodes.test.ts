@@ -112,7 +112,9 @@ describe('tir private-cluster node list', () => {
     expect(sparse.stdout).toContain('93');
 
     const none = await run(LIST, { client: mocks(SLICE, []) });
-    expect(none.stdout).toBe('No nodes reported yet.\n');
+    expect(none.stdout).toBe(
+      'No free nodes: training clusters use all of them.\n'
+    );
   });
 
   it('refuses a cluster the project holds no nodes of', async () => {

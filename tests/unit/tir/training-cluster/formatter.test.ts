@@ -365,7 +365,7 @@ describe('tir training cluster changes', () => {
         training_cluster_id: 77,
         items: [
           {
-            gpu: { available: 2, total: 8 },
+            gpu: { total: 8 },
             name: 'node-1',
             slurm_name: 'c1',
             state: 'idle',
@@ -373,7 +373,7 @@ describe('tir training cluster changes', () => {
             xid_errors: [{ code: 79, gpu: '0', message: 'xid' }]
           },
           {
-            gpu: { available: null, total: null },
+            gpu: { total: null },
             name: 'node-2',
             slurm_name: null,
             state: null,
@@ -382,7 +382,7 @@ describe('tir training cluster changes', () => {
           }
         ]
       })
-    ).toContain('2/8');
+    ).toMatch(/Ready +│ 8 /);
     expect(
       render({
         action: 'node-reboot',
