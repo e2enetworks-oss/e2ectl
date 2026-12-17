@@ -610,6 +610,7 @@ describe('tir container stop and delete edge paths', () => {
       'TIR_WRITE_UNCERTAIN',
       'e2ectl tir reserved-ip list'
     ],
+    [400, 'Disable rescue mode first.', 'API_REQUEST_FAILED', undefined],
     [
       400,
       'Save Image operation is currently in progress. Please wait for it to complete.',

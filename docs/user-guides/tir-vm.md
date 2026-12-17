@@ -241,7 +241,7 @@ other answer cancels), and the disk cannot be recovered. Billing
 closes when the delete starts. The VM's snapshots are kept and still billed; delete them with
 `e2ectl tir vm snapshot delete <snapshot-id>`. `--wait` returns when the VM is gone. To keep the public
 address, add `--reserve-public-ip`. If the VM is already being deleted, the command notes that
-on stderr and exits 0. If `--wait` runs out, the VM is still being deleted; billing stopped
+on stderr and exits 0; that second delete does not keep the IP. If `--wait` runs out, the VM is still being deleted; billing stopped
 when the delete began. Check `e2ectl tir vm get <id>`.
 
 ## JSON For Scripts

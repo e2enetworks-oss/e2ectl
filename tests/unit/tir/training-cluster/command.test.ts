@@ -1381,6 +1381,20 @@ describe('tir training-cluster storage', () => {
     });
   });
 
+  it('says a disk dataset cannot be mounted', async () => {
+    const mocks = clientMocks();
+    await expect(
+      runCli(
+        [...TC, 'dataset', 'attach', '501', '--dataset-id', '4375:/data'],
+        mocks
+      )
+    ).rejects.toMatchObject({
+      code: 'TIR_NOT_FOUND',
+      message: expect.stringContaining('or it is a disk')
+    });
+    expect(mocks.runAction).not.toHaveBeenCalled();
+  });
+
   it('exits 1 for an id that is not in the project, like create', async () => {
     const mocks = clientMocks();
     await expect(

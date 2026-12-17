@@ -41,6 +41,7 @@ e2ectl tir training-cluster create --name llm-train-a --plan-id <plan-id> --node
   location, including failed and terminated clusters.
 - Mount flags are `<id>:<path>` and the path is required: `--sfs-id 77:/shared`,
   `--pfs-id 88:/pfs`, `--dataset-id 66:/data`. Repeat a flag for more. Each path must be unique.
+  Only object storage (`eos`) datasets can be mounted, not disks.
 - `--wait` returns when every worker has joined (status `running`) and prints the SSH command.
   The default wait is 30 minutes; change it with `--wait-timeout 1h`.
 - `--lifecycle-script-file setup.sh` runs a script on the nodes as they start.

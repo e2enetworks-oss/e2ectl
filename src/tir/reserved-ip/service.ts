@@ -582,10 +582,10 @@ export function explainKeptIpRefusal(error: unknown, outcome: string): unknown {
     return error;
   }
   const apiText = typeof error.apiErrors === 'string' ? error.apiErrors : '';
-  if (/save image operation/i.test(apiText)) {
+  if (/save image operation|rescue mode/i.test(apiText)) {
     return error;
   }
-  if (/maximum limit|failed to allocate ip/i.test(apiText)) {
+  if (/maximum limit/i.test(apiText)) {
     return rebuild(error, {
       code: error.code,
       suggestion: `${outcome}, and no IP was reserved. Run the command again without --reserve-public-ip, or free a reserved IP first.`
@@ -594,7 +594,7 @@ export function explainKeptIpRefusal(error: unknown, outcome: string): unknown {
   return rebuild(error, {
     code: 'TIR_WRITE_UNCERTAIN',
     message: `${outcome}, but its public IP may now be reserved and billed monthly.`,
-    suggestion: `Check \`${formatTirCommand('reserved-ip list')}\` before you run the command again. Release an IP you do not need with \`${formatTirCommand('reserved-ip delete <id>')}\`.`
+    suggestion: `Check \`${formatTirCommand('reserved-ip list')}\` before you run the command again. If the IP is there and you do not need it, detach it, then release it with \`${formatTirCommand('reserved-ip delete <id>')}\`.`
   });
 }
 

@@ -502,7 +502,9 @@ export class TirVmService {
       await context.client.deleteNotebook(ref.id, reserve);
     } catch (error: unknown) {
       if (isAlreadyDeleting(error)) {
-        this.runtime.stderr.write(`VM ${ref.id} is already being deleted.\n`);
+        this.runtime.stderr.write(
+          `VM ${ref.id} is already being deleted.${reserve ? ` This command did not keep its public IP ${publicIp}; check \`${formatTirCommand('reserved-ip list')}\` to see whether the first delete did.` : ''}\n`
+        );
         if (timeoutMs !== undefined) {
           await afterWrite(ref.id, () =>
             this.waitForGone(
@@ -514,14 +516,14 @@ export class TirVmService {
           return {
             ...result,
             cancelled: false,
-            reserved_public_ip: reserve ? publicIp : null,
+            reserved_public_ip: null,
             waited: true
           };
         }
         return {
           ...result,
           cancelled: false,
-          reserved_public_ip: reserve ? publicIp : null
+          reserved_public_ip: null
         };
       }
       throw reserve

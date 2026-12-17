@@ -464,7 +464,10 @@ describe('tir vm lifecycle extras', () => {
     });
     expect(
       await noWait.run(['delete', '4102', '--force', '--reserve-public-ip'])
-    ).toMatchObject({ cancelled: false, reserved_public_ip: '203.0.113.24' });
+    ).toMatchObject({ cancelled: false, reserved_public_ip: null });
+    expect(noWait.stderr.buffer).toContain(
+      'did not keep its public IP 203.0.113.24'
+    );
 
     const waiting = await createHarness({
       notebooks: {
@@ -489,7 +492,7 @@ describe('tir vm lifecycle extras', () => {
       ])
     ).toMatchObject({
       cancelled: false,
-      reserved_public_ip: '203.0.113.24',
+      reserved_public_ip: null,
       waited: true
     });
   });
@@ -498,7 +501,12 @@ describe('tir vm lifecycle extras', () => {
     const reserving = await createHarness({
       notebooks: {
         deleteNotebook: vi.fn(() =>
-          Promise.reject(apiError('Failed to allocate IP.', 400))
+          Promise.reject(
+            apiError(
+              'You have reached the maximum limit for reserving IPs.',
+              400
+            )
+          )
         )
       }
     });

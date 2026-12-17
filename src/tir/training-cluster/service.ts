@@ -2759,7 +2759,9 @@ function mountBody(
     // The id was checked against the API, not the command line: this is a
     // not-found (exit 1), as when create resolves the same id.
     throw new CliError(
-      `${label} ${mount.id} is not in this project and location.`,
+      type === 'dataset'
+        ? `Dataset ${mount.id} cannot be mounted: it is not in this project and location, or it is a disk. Clusters mount only object storage datasets.`
+        : `${label} ${mount.id} is not in this project and location.`,
       {
         code: 'TIR_NOT_FOUND',
         exitCode: EXIT_CODES.general,
