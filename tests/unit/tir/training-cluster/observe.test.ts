@@ -322,6 +322,17 @@ describe('tir training-cluster metric get', () => {
     });
   });
 
+  it('names the cluster that reports no nodes', async () => {
+    const mocks = clientMocks();
+    mocks.getGpuSeries.mockRejectedValue(
+      refusal(404, 'No nodes found for this cluster')
+    );
+    await expect(runCli([...GET, 'gpu_power'], mocks)).rejects.toMatchObject({
+      message: 'Training cluster 501 reports no nodes yet.',
+      suggestion: 'Check `e2ectl tir training-cluster node list 501`.'
+    });
+  });
+
   it('says when Slurm cannot list the jobs', async () => {
     const mocks = clientMocks();
     mocks.getJobSeries.mockRejectedValue(

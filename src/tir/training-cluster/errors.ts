@@ -194,8 +194,8 @@ const RULES: Rule[] = [
     build: (error, context) =>
       rebuildError(error, {
         code: 'TIR_NOT_FOUND',
-        message: `Training cluster ${context.id ?? ''} reports no nodes yet.`,
-        suggestion: `Check ${tcCommand(`node list ${context.id ?? '<id>'}`)}.`
+        message: `Training cluster ${context.id!} reports no nodes yet.`,
+        suggestion: `Check ${tcCommand(`node list ${context.id!}`)}.`
       }),
     pattern: /No nodes found for this cluster/i
   },
