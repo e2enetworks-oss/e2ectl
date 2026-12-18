@@ -848,12 +848,13 @@ export async function startupScriptDetach(
     readStartupScriptIds(task.client, id)
   );
   const done = ids.filter((scriptId) => !landed.includes(scriptId));
-  if (done.length === 0) {
+  const stillAttached = ids.filter((scriptId) => landed.includes(scriptId));
+  if (stillAttached.length > 0) {
     throw new CliError(
-      `Startup scripts ${ids.join(', ')} are still attached to VM ${id}.`,
+      `Startup scripts ${stillAttached.join(', ')} are still attached to VM ${id}.${done.length > 0 ? ' The others were detached.' : ''}`,
       {
         code: 'TIR_WRITE_UNCERTAIN',
-        doneIds: [],
+        doneIds: done,
         exitCode: EXIT_CODES.general,
         suggestion: `Check the attached scripts with \`${formatTirCommand(`vm get ${id}`)}\`.`
       }

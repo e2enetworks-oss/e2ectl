@@ -431,39 +431,39 @@ This page lists every code.
 
 ## TIR: training clusters
 
-| Code                                         | Exit | Meaning                                                        |
-| -------------------------------------------- | ---- | -------------------------------------------------------------- |
-| `TIR_TRAINING_CLUSTER_ALERT_UNUSABLE`        | 1    | The alert cannot be attached to this cluster.                  |
-| `TIR_TRAINING_CLUSTER_BUSY`                  | 1    | The cluster is busy. Try again in a minute.                    |
-| `TIR_TRAINING_CLUSTER_COMMITTED`             | 1    | The cluster is on committed billing.                           |
-| `TIR_TRAINING_CLUSTER_CREATE_FAILED`         | 1    | The nodes could not be reserved; nothing was created.          |
-| `TIR_TRAINING_CLUSTER_FAILED`                | 1    | The cluster failed to start.                                   |
-| `TIR_TRAINING_CLUSTER_HEALTH_NODE_BUSY`      | 1    | A node to check is in use, or is being checked.                |
-| `TIR_TRAINING_CLUSTER_HEALTH_SCHEDULED`      | 1    | The cluster already has a health check schedule.               |
-| `TIR_TRAINING_CLUSTER_HEALTH_UNAVAILABLE`    | 1    | The cluster, or a check, cannot run health checks.             |
-| `TIR_TRAINING_CLUSTER_IMAGE_UNAVAILABLE`     | 1    | That image version is not available.                           |
-| `TIR_TRAINING_CLUSTER_LAST_IP`               | 1    | It is the only way to reach the cluster's login node.          |
-| `TIR_TRAINING_CLUSTER_LOGIN_FAILED`          | 1    | E2E could not change the login users or groups.                |
-| `TIR_TRAINING_CLUSTER_LOGIN_HOME_VOLUME`     | 1    | The volume holds the login users' home folders.                |
-| `TIR_TRAINING_CLUSTER_LOGIN_NAME_TAKEN`      | 1    | The login name was used before, or the group name is taken.    |
-| `TIR_TRAINING_CLUSTER_LOGIN_NOT_READY`       | 1    | Login User Management is off, or still being set up.           |
-| `TIR_TRAINING_CLUSTER_LOGIN_PARTIAL`         | 1    | Only part of a change to login users or groups was made.       |
-| `TIR_TRAINING_CLUSTER_LOGIN_UNAVAILABLE`     | 1    | Login User Management could not be set up.                     |
-| `TIR_TRAINING_CLUSTER_LOGIN_USER_LIMIT`      | 1    | The project has the most login users it can have.              |
-| `TIR_TRAINING_CLUSTER_LOGS_UNAVAILABLE`      | 1    | The logs could not be read.                                    |
-| `TIR_TRAINING_CLUSTER_METRICS_UNAVAILABLE`   | 1    | The GPU metrics could not be read.                             |
-| `TIR_TRAINING_CLUSTER_NAME_TAKEN`            | 1    | A training cluster already has that name.                      |
-| `TIR_TRAINING_CLUSTER_NODE_NOT_REBOOTABLE`   | 1    | The node cannot be rebooted now.                               |
-| `TIR_TRAINING_CLUSTER_NOT_CONVERTIBLE`       | 1    | A CPU or private cluster cannot move to committed billing.     |
-| `TIR_TRAINING_CLUSTER_NO_WORKERS`            | 1    | The cluster has no workers to scale.                           |
-| `TIR_TRAINING_CLUSTER_PLAN_UNAVAILABLE`      | 1    | That plan is not available for this cluster.                   |
-| `TIR_TRAINING_CLUSTER_RETIRED_VERSION`       | 1    | The cluster's Slurm version takes no more changes.             |
-| `TIR_TRAINING_CLUSTER_SCHEDULER_UNAVAILABLE` | 1    | The scheduler did not answer, or shows no nodes to check.      |
-| `TIR_TRAINING_CLUSTER_SLURM_CONFIG_FAILED`   | 1    | The Slurm configuration failed; the previous one was restored. |
-| `TIR_TRAINING_CLUSTER_STORAGE_UNUSABLE`      | 1    | That storage cannot be mounted.                                |
-| `TIR_TRAINING_CLUSTER_UNAVAILABLE`           | 1    | Training clusters cannot be created here right now.            |
-| `TIR_TRAINING_CLUSTER_VPC_IP_ATTACHED`       | 1    | The cluster has a VPC IP, so it cannot join a VPC.             |
-| `TIR_TRAINING_CLUSTER_VPC_NOT_ATTACHED`      | 1    | The cluster is not on that VPC.                                |
+| Code                                         | Exit | Meaning                                                         |
+| -------------------------------------------- | ---- | --------------------------------------------------------------- |
+| `TIR_TRAINING_CLUSTER_ALERT_UNUSABLE`        | 1    | The alert cannot be attached to this cluster.                   |
+| `TIR_TRAINING_CLUSTER_BUSY`                  | 1    | The cluster is busy. Try again in a minute.                     |
+| `TIR_TRAINING_CLUSTER_COMMITTED`             | 1    | The cluster is on committed billing.                            |
+| `TIR_TRAINING_CLUSTER_CREATE_FAILED`         | 1    | The nodes could not be reserved; nothing was created.           |
+| `TIR_TRAINING_CLUSTER_FAILED`                | 1    | The cluster failed to start, or ended Failed while terminating. |
+| `TIR_TRAINING_CLUSTER_HEALTH_NODE_BUSY`      | 1    | A node to check is in use, or is being checked.                 |
+| `TIR_TRAINING_CLUSTER_HEALTH_SCHEDULED`      | 1    | The cluster already has a health check schedule.                |
+| `TIR_TRAINING_CLUSTER_HEALTH_UNAVAILABLE`    | 1    | The cluster, or a check, cannot run health checks.              |
+| `TIR_TRAINING_CLUSTER_IMAGE_UNAVAILABLE`     | 1    | That image version is not available.                            |
+| `TIR_TRAINING_CLUSTER_LAST_IP`               | 1    | It is the only way to reach the cluster's login node.           |
+| `TIR_TRAINING_CLUSTER_LOGIN_FAILED`          | 1    | E2E could not change the login users or groups.                 |
+| `TIR_TRAINING_CLUSTER_LOGIN_HOME_VOLUME`     | 1    | The volume holds the login users' home folders.                 |
+| `TIR_TRAINING_CLUSTER_LOGIN_NAME_TAKEN`      | 1    | The login name was used before, or the group name is taken.     |
+| `TIR_TRAINING_CLUSTER_LOGIN_NOT_READY`       | 1    | Login User Management is off, or still being set up.            |
+| `TIR_TRAINING_CLUSTER_LOGIN_PARTIAL`         | 1    | Only part of a change to login users or groups was made.        |
+| `TIR_TRAINING_CLUSTER_LOGIN_UNAVAILABLE`     | 1    | Login User Management could not be set up.                      |
+| `TIR_TRAINING_CLUSTER_LOGIN_USER_LIMIT`      | 1    | The project has the most login users it can have.               |
+| `TIR_TRAINING_CLUSTER_LOGS_UNAVAILABLE`      | 1    | The logs could not be read.                                     |
+| `TIR_TRAINING_CLUSTER_METRICS_UNAVAILABLE`   | 1    | The GPU metrics could not be read.                              |
+| `TIR_TRAINING_CLUSTER_NAME_TAKEN`            | 1    | A training cluster already has that name.                       |
+| `TIR_TRAINING_CLUSTER_NODE_NOT_REBOOTABLE`   | 1    | The node cannot be rebooted now.                                |
+| `TIR_TRAINING_CLUSTER_NOT_CONVERTIBLE`       | 1    | A CPU or private cluster cannot move to committed billing.      |
+| `TIR_TRAINING_CLUSTER_NO_WORKERS`            | 1    | The cluster has no workers to scale.                            |
+| `TIR_TRAINING_CLUSTER_PLAN_UNAVAILABLE`      | 1    | That plan is not available for this cluster.                    |
+| `TIR_TRAINING_CLUSTER_RETIRED_VERSION`       | 1    | The cluster's Slurm version takes no more changes.              |
+| `TIR_TRAINING_CLUSTER_SCHEDULER_UNAVAILABLE` | 1    | The scheduler did not answer, or shows no nodes to check.       |
+| `TIR_TRAINING_CLUSTER_SLURM_CONFIG_FAILED`   | 1    | The Slurm configuration failed; the previous one was restored.  |
+| `TIR_TRAINING_CLUSTER_STORAGE_UNUSABLE`      | 1    | That storage cannot be mounted.                                 |
+| `TIR_TRAINING_CLUSTER_UNAVAILABLE`           | 1    | Training clusters cannot be created here right now.             |
+| `TIR_TRAINING_CLUSTER_VPC_IP_ATTACHED`       | 1    | The cluster has a VPC IP, so it cannot join a VPC.              |
+| `TIR_TRAINING_CLUSTER_VPC_NOT_ATTACHED`      | 1    | The cluster is not on that VPC.                                 |
 
 ## MyAccount: nodes
 

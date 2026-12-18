@@ -914,6 +914,34 @@ describe('tir reserved-ip reserve', () => {
     });
   });
 
+  it('says a training cluster IP can be billed when the outcome is unknown', async () => {
+    const client = fakeClient({
+      reserveTrainingClusterIp: () =>
+        Promise.reject(
+          new AppError('Request failed', {
+            code: 'TIR_WRITE_UNCERTAIN',
+            exitCode: 1,
+            httpStatus: 500
+          })
+        )
+    });
+
+    await expect(
+      run(client, [
+        'tir',
+        'reserved-ip',
+        'reserve',
+        '--training-cluster-id',
+        '501',
+        '--force'
+      ])
+    ).rejects.toMatchObject({
+      code: 'TIR_WRITE_UNCERTAIN',
+      exitCode: 1,
+      suggestion: expect.stringContaining('e2ectl tir reserved-ip list')
+    });
+  });
+
   it('says the IP can be billed when the outcome is unknown', async () => {
     const client = fakeClient({
       reserveNotebookIp: () =>

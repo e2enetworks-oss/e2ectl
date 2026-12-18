@@ -374,7 +374,13 @@ describe('tir kubernetes node pool scale paths', () => {
         interactive: true,
         kubernetes: {
           getCluster: vi.fn(() =>
-            Promise.resolve(clusterWith({ ready_replicas: 5, replicas: 5 }))
+            Promise.resolve(
+              clusterWith({
+                autoscaling: { max_replicas: 8, min_replicas: 2 },
+                ready_replicas: 5,
+                replicas: 5
+              })
+            )
           )
         }
       });

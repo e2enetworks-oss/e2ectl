@@ -200,6 +200,48 @@ describe('tir vm startup-script', () => {
     });
   });
 
+  it('names the scripts still attached after a partial detach', async () => {
+    let detached = false;
+    const harness = await createHarness({
+      notebooks: {
+        detachStartupScripts: vi.fn(() => {
+          detached = true;
+          return Promise.resolve();
+        }),
+        getNotebook: vi.fn(() =>
+          Promise.resolve({
+            ...VM,
+            init_scripts: detached
+              ? [{ id: 62, name: 'warm' }]
+              : [
+                  { id: 61, name: 'setup' },
+                  { id: 62, name: 'warm' }
+                ]
+          })
+        )
+      }
+    });
+    const error = await failureOf(
+      harness.run([
+        'startup-script',
+        'detach',
+        '4102',
+        '--startup-script-id',
+        '61',
+        '--startup-script-id',
+        '62',
+        '--force'
+      ])
+    );
+    expect(error).toMatchObject({
+      code: 'TIR_WRITE_UNCERTAIN',
+      doneIds: [61],
+      exitCode: 1,
+      message:
+        'Startup scripts 62 are still attached to VM 4102. The others were detached.'
+    });
+  });
+
   it('fails a detach when the script is still attached', async () => {
     const harness = await createHarness({
       notebooks: {

@@ -144,7 +144,7 @@ Each `tir project member list --json` item looks like this:
 ```
 
 A project id you cannot use and a role that cannot read members both exit 1 with `TIR_FORBIDDEN`;
-the API does not tell them apart.
+check the project id and your role.
 
 ### Manage Projects
 
@@ -164,7 +164,7 @@ e2ectl tir project delete <project-id>
   project's value, and `--description ""` clears it. Nothing is sent when the values are already
   set (`"changed": false`).
 - `tir project delete` deletes the project and **every resource in it, in every location**:
-  containers, VMs, endpoints, datasets, training clusters and the rest. It does not refuse while
+  containers, VMs, endpoints, datasets, training clusters and the rest, even while
   resources exist; they are deleted in the background after the command returns, and members lose
   access at once. In a terminal you type the project name to confirm, as in the console; anything
   else cancels. Scripts and `--json` pass `--force`. If your TIR context points at the deleted

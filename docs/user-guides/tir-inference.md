@@ -24,8 +24,8 @@ e2ectl tir model-library get llama-3-1-8b-instruct
 window and smallest GPU memory footprint. `get` prints the Hugging Face id
 (`hf_model_id`), whether the model needs a Hugging Face external integration, and the GPU sizes
 it fits; its `--json` `hardware` lists only GPU plans. It also prints the two discovery steps,
-`tir endpoint framework list` and `tir endpoint plan list --framework vllm`; recipe
-mode is not part of this release, so there is no copy-paste deploy command.
+`tir endpoint framework list` and `tir endpoint plan list --framework vllm`; there is no
+copy-paste deploy command.
 
 ## Import your own model
 

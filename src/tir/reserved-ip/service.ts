@@ -571,6 +571,12 @@ function explainReserveRefusal(
     });
   }
 
+  if (error.code === 'TIR_WRITE_UNCERTAIN') {
+    return explainKeptIpRefusal(
+      error,
+      `The request for training cluster ${clusterId} failed`
+    );
+  }
   if (error.httpStatus !== 404) {
     return explainCreateRefusal(error, location);
   }

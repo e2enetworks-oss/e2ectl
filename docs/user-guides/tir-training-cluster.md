@@ -531,56 +531,56 @@ from `get`. A `get` item:
 
 ## Errors And What To Do
 
-| Code                                         | Meaning and next step                                                                                                   |
-| -------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
-| `TIR_NOT_RUNNING`                            | The cluster is not Running. Check `get`.                                                                                |
-| `TIR_TRAINING_CLUSTER_COMMITTED`             | The cluster is on committed billing, so it cannot be scaled or converted.                                               |
-| `TIR_TRAINING_CLUSTER_NOT_CONVERTIBLE`       | A CPU or private cluster cannot move to committed billing.                                                              |
-| `TIR_TRAINING_CLUSTER_NO_WORKERS`            | The cluster has no workers to scale.                                                                                    |
-| `TIR_NOT_FOUND`                              | No such cluster, node, mount, partition, login user, group, alert, reserved IP or VPC here. Run the matching `list`.    |
-| `TIR_WAIT_TIMEOUT`                           | `--wait` ran out. The cluster still exists; check `get` (or `login get` after `login enable`).                          |
-| `TIR_PRIVATE_CLUSTER_FULL`                   | The private cluster has too few free nodes. Ask for fewer, or free some.                                                |
-| `TIR_PRIVATE_CLUSTER_NOT_IN_PROJECT`         | The project holds no nodes of that private cluster. Allocate nodes first.                                               |
-| `TIR_NO_CAPACITY`                            | Not enough free nodes. Ask for fewer, another plan, or try later.                                                       |
-| `TIR_INSUFFICIENT_CREDIT`                    | Add credits in the TIR console, then retry.                                                                             |
-| `TIR_PLAN_PRICE_UNAVAILABLE`                 | The committed plan has no price right now. Choose another plan or try later.                                            |
-| `TIR_WRITE_UNCERTAIN`                        | The change may be partly applied. Check `get` and `node list` (`slurm-config get` for a Slurm change) before you retry. |
-| `TIR_TRAINING_CLUSTER_NAME_TAKEN`            | The name is used in this project. Delete that cluster or choose another name.                                           |
-| `TIR_TRAINING_CLUSTER_CREATE_FAILED`         | Nodes could not be reserved. Delete the failed record, or use another name.                                             |
-| `TIR_TRAINING_CLUSTER_FAILED`                | The cluster failed to start. Nothing is billed; delete it and try again.                                                |
-| `TIR_TRAINING_CLUSTER_PLAN_UNAVAILABLE`      | The plan is not offered here. Run `plan list`.                                                                          |
-| `TIR_TRAINING_CLUSTER_IMAGE_UNAVAILABLE`     | The image version is not offered. Run `image list`.                                                                     |
-| `TIR_TRAINING_CLUSTER_STORAGE_UNUSABLE`      | The storage must be ready and in this project and location.                                                             |
-| `TIR_TRAINING_CLUSTER_HEALTH_NODE_BUSY`      | A node is in use or is being checked. Leave it out, or try again when it is idle.                                       |
-| `TIR_TRAINING_CLUSTER_HEALTH_SCHEDULED`      | A cluster can have one schedule. Change it with `health-check schedule update`.                                         |
-| `TIR_TRAINING_CLUSTER_HEALTH_UNAVAILABLE`    | The cluster has no GPUs, or a check cannot run on it. Run `health-check list`.                                          |
-| `TIR_TRAINING_CLUSTER_LOGIN_HOME_VOLUME`     | The volume holds login home directories. Turn off Login User Management first.                                          |
-| `TIR_TRAINING_CLUSTER_LOGIN_NOT_READY`       | Login users are off, or still being set up. Check `login get`.                                                          |
-| `TIR_TRAINING_CLUSTER_LOGIN_UNAVAILABLE`     | Login users could not be set up. Try again later or contact support.                                                    |
-| `TIR_TRAINING_CLUSTER_LOGIN_NAME_TAKEN`      | The login name was used before, or a group has that name. Choose another.                                               |
-| `TIR_TRAINING_CLUSTER_LOGIN_USER_LIMIT`      | The project has the most login users it can have. Delete one you do not need.                                           |
-| `TIR_TRAINING_CLUSTER_LOGIN_PARTIAL`         | Only part of the change was made. `done_ids` holds what was; check the list.                                            |
-| `TIR_TRAINING_CLUSTER_LOGIN_FAILED`          | E2E could not make the change. Check the lists, then try again.                                                         |
-| `TIR_TRAINING_CLUSTER_NODE_NOT_REBOOTABLE`   | The node has no GPU errors, or is already rebooting.                                                                    |
-| `TIR_TRAINING_CLUSTER_SCHEDULER_UNAVAILABLE` | Slurm did not answer, or shows no nodes to check. Check `get` and `node list`, then retry.                              |
-| `TIR_TRAINING_CLUSTER_RETIRED_VERSION`       | The cluster's Slurm version no longer accepts changes. Terminate it and create anew.                                    |
-| `TIR_TRAINING_CLUSTER_SLURM_CONFIG_FAILED`   | The cluster could not apply the Slurm configuration; the previous one was restored. Check the settings.                 |
-| `TIR_TRAINING_CLUSTER_LAST_IP`               | It is the only way to reach the login node. Attach another reserved IP first.                                           |
-| `TIR_TRAINING_CLUSTER_VPC_IP_ATTACHED`       | The cluster has a VPC IP, which cannot be used with a VPC. Detach it first.                                             |
-| `TIR_TRAINING_CLUSTER_VPC_NOT_ATTACHED`      | The cluster is not on that VPC. Check `vpc get`.                                                                        |
-| `TIR_VPC_IP_NOT_ATTACHED`                    | The VPC IP is not on this cluster. Check `vpc-ip list`.                                                                 |
-| `TIR_TRAINING_CLUSTER_ALERT_UNUSABLE`        | The alert is not for training clusters, or is a GPU rule on a CPU cluster. Choose another.                              |
-| `TIR_TRAINING_CLUSTER_LOGS_UNAVAILABLE`      | TIR could not read the logs. Retry in a minute.                                                                         |
-| `TIR_TRAINING_CLUSTER_METRICS_UNAVAILABLE`   | TIR could not read the GPU metrics. Retry in a minute.                                                                  |
-| `TIR_TRAINING_CLUSTER_BUSY`                  | Another network change is in progress. Retry in a minute.                                                               |
-| `TIR_TRAINING_CLUSTER_UNAVAILABLE`           | Training clusters cannot be created or changed here right now. Try later or contact support.                            |
-| `TIR_FREE_LIMIT`                             | Free-credit accounts have a limit of running containers and endpoints. Stop one, or verify a payment method.            |
-| `TIR_FORBIDDEN`                              | Your role or policy does not allow this in the project. Ask a project Owner or Admin.                                   |
-| `CONFIRMATION_REQUIRED`                      | The command asks first. Add `--force` in scripts and with `--json`.                                                     |
-| `USAGE`                                      | A flag is missing or wrong; the message names it. Nothing was sent.                                                     |
-| `MOUNT_PATH_REQUIRED`                        | A storage flag has no path. Pass `<id>:/path`.                                                                          |
-| `INVALID_MOUNT_PATH`                         | The path is not absolute or has an empty segment. Use `/mnt/data`.                                                      |
-| `DUPLICATE_MOUNT_PATH`                       | Two mounts use the same path. Give each its own.                                                                        |
+| Code                                         | Meaning and next step                                                                                                       |
+| -------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| `TIR_NOT_RUNNING`                            | The cluster is not Running. Check `get`.                                                                                    |
+| `TIR_TRAINING_CLUSTER_COMMITTED`             | The cluster is on committed billing, so it cannot be scaled or converted.                                                   |
+| `TIR_TRAINING_CLUSTER_NOT_CONVERTIBLE`       | A CPU or private cluster cannot move to committed billing.                                                                  |
+| `TIR_TRAINING_CLUSTER_NO_WORKERS`            | The cluster has no workers to scale.                                                                                        |
+| `TIR_NOT_FOUND`                              | No such cluster, node, mount, partition, login user, group, alert, reserved IP or VPC here. Run the matching `list`.        |
+| `TIR_WAIT_TIMEOUT`                           | `--wait` ran out. The cluster still exists; check `get` (or `login get` after `login enable`).                              |
+| `TIR_PRIVATE_CLUSTER_FULL`                   | The private cluster has too few free nodes. Ask for fewer, or free some.                                                    |
+| `TIR_PRIVATE_CLUSTER_NOT_IN_PROJECT`         | The project holds no nodes of that private cluster. Allocate nodes first.                                                   |
+| `TIR_NO_CAPACITY`                            | Not enough free nodes. Ask for fewer, another plan, or try later.                                                           |
+| `TIR_INSUFFICIENT_CREDIT`                    | Add credits in the TIR console, then retry.                                                                                 |
+| `TIR_PLAN_PRICE_UNAVAILABLE`                 | The committed plan has no price right now. Choose another plan or try later.                                                |
+| `TIR_WRITE_UNCERTAIN`                        | The change may be partly applied. Check `get` and `node list` (`slurm-config get` for a Slurm change) before you retry.     |
+| `TIR_TRAINING_CLUSTER_NAME_TAKEN`            | The name is used in this project. Delete that cluster or choose another name.                                               |
+| `TIR_TRAINING_CLUSTER_CREATE_FAILED`         | Nodes could not be reserved. Delete the failed record, or use another name.                                                 |
+| `TIR_TRAINING_CLUSTER_FAILED`                | The cluster failed to start: nothing is billed; delete it and try again. Or it ended Failed while terminating: check `get`. |
+| `TIR_TRAINING_CLUSTER_PLAN_UNAVAILABLE`      | The plan is not offered here. Run `plan list`.                                                                              |
+| `TIR_TRAINING_CLUSTER_IMAGE_UNAVAILABLE`     | The image version is not offered. Run `image list`.                                                                         |
+| `TIR_TRAINING_CLUSTER_STORAGE_UNUSABLE`      | The storage must be ready and in this project and location.                                                                 |
+| `TIR_TRAINING_CLUSTER_HEALTH_NODE_BUSY`      | A node is in use or is being checked. Leave it out, or try again when it is idle.                                           |
+| `TIR_TRAINING_CLUSTER_HEALTH_SCHEDULED`      | A cluster can have one schedule. Change it with `health-check schedule update`.                                             |
+| `TIR_TRAINING_CLUSTER_HEALTH_UNAVAILABLE`    | The cluster has no GPUs, or a check cannot run on it. Run `health-check list`.                                              |
+| `TIR_TRAINING_CLUSTER_LOGIN_HOME_VOLUME`     | The volume holds login home directories. Turn off Login User Management first.                                              |
+| `TIR_TRAINING_CLUSTER_LOGIN_NOT_READY`       | Login users are off, or still being set up. Check `login get`.                                                              |
+| `TIR_TRAINING_CLUSTER_LOGIN_UNAVAILABLE`     | Login users could not be set up. Try again later or contact support.                                                        |
+| `TIR_TRAINING_CLUSTER_LOGIN_NAME_TAKEN`      | The login name was used before, or a group has that name. Choose another.                                                   |
+| `TIR_TRAINING_CLUSTER_LOGIN_USER_LIMIT`      | The project has the most login users it can have. Delete one you do not need.                                               |
+| `TIR_TRAINING_CLUSTER_LOGIN_PARTIAL`         | Only part of the change was made. `done_ids` holds what was; check the list.                                                |
+| `TIR_TRAINING_CLUSTER_LOGIN_FAILED`          | E2E could not make the change. Check the lists, then try again.                                                             |
+| `TIR_TRAINING_CLUSTER_NODE_NOT_REBOOTABLE`   | The node has no GPU errors, or is already rebooting.                                                                        |
+| `TIR_TRAINING_CLUSTER_SCHEDULER_UNAVAILABLE` | Slurm did not answer, or shows no nodes to check. Check `get` and `node list`, then retry.                                  |
+| `TIR_TRAINING_CLUSTER_RETIRED_VERSION`       | The cluster's Slurm version no longer accepts changes. Terminate it and create anew.                                        |
+| `TIR_TRAINING_CLUSTER_SLURM_CONFIG_FAILED`   | The cluster could not apply the Slurm configuration; the previous one was restored. Check the settings.                     |
+| `TIR_TRAINING_CLUSTER_LAST_IP`               | It is the only way to reach the login node. Attach another reserved IP first.                                               |
+| `TIR_TRAINING_CLUSTER_VPC_IP_ATTACHED`       | The cluster has a VPC IP, which cannot be used with a VPC. Detach it first.                                                 |
+| `TIR_TRAINING_CLUSTER_VPC_NOT_ATTACHED`      | The cluster is not on that VPC. Check `vpc get`.                                                                            |
+| `TIR_VPC_IP_NOT_ATTACHED`                    | The VPC IP is not on this cluster. Check `vpc-ip list`.                                                                     |
+| `TIR_TRAINING_CLUSTER_ALERT_UNUSABLE`        | The alert is not for training clusters, or is a GPU rule on a CPU cluster. Choose another.                                  |
+| `TIR_TRAINING_CLUSTER_LOGS_UNAVAILABLE`      | TIR could not read the logs. Retry in a minute.                                                                             |
+| `TIR_TRAINING_CLUSTER_METRICS_UNAVAILABLE`   | TIR could not read the GPU metrics. Retry in a minute.                                                                      |
+| `TIR_TRAINING_CLUSTER_BUSY`                  | Another network change is in progress. Retry in a minute.                                                                   |
+| `TIR_TRAINING_CLUSTER_UNAVAILABLE`           | Training clusters cannot be created or changed here right now. Try later or contact support.                                |
+| `TIR_FREE_LIMIT`                             | Free-credit accounts have a limit of running containers and endpoints. Stop one, or verify a payment method.                |
+| `TIR_FORBIDDEN`                              | Your role or policy does not allow this in the project. Ask a project Owner or Admin.                                       |
+| `CONFIRMATION_REQUIRED`                      | The command asks first. Add `--force` in scripts and with `--json`.                                                         |
+| `USAGE`                                      | A flag is missing or wrong; the message names it. Nothing was sent.                                                         |
+| `MOUNT_PATH_REQUIRED`                        | A storage flag has no path. Pass `<id>:/path`.                                                                              |
+| `INVALID_MOUNT_PATH`                         | The path is not absolute or has an empty segment. Use `/mnt/data`.                                                          |
+| `DUPLICATE_MOUNT_PATH`                       | Two mounts use the same path. Give each its own.                                                                            |
 
 ## Related Guides
 

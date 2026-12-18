@@ -269,7 +269,7 @@ A VM item has the same shape as a container item. The keys that matter to script
 `committed`, `reserved_ips`, `vpc_ips`, `ssh_keys`, `startup_scripts`, `actions_locked`,
 `internet_blocked`, `recovery_mode`, `launch_flow` and `local_storage_gb`. `ssh.command` is
 `null` until the VM is running and has an address; `progress` carries `stage`, `message`,
-`percent`, `reason` and `can_relaunch`; `vpc` is `null` on the hidden project default.
+`percent`, `reason` and `can_relaunch`; `vpc` is `null` when the VM is on none of your VPCs.
 
 `status` values are the platform's words in lower case with underscores, such as `ready`,
 `waiting`, `queuing`, `terminating` and `error`. Deleting is shown as `progress.stage`
