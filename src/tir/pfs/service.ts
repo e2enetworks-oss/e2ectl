@@ -14,11 +14,13 @@ import { parseWaitTimeout, waitForStatus } from '../../core/waiter.js';
 import {
   afterWrite,
   formatTirCommand,
+  isOutcomeUnknown,
   rebuildError,
   tirApiText,
   tirWaitTimeoutError,
   toTirStatus
 } from '../api.js';
+import { assertOfferedIn } from '../locations.js';
 import { TIR_STORAGE_NAME_PATTERN } from '../sfs/index.js';
 import type { TirPfsClient } from './client.js';
 import type {
@@ -31,8 +33,8 @@ import type {
   TirPfsGetCommandResult,
   TirPfsItem,
   TirPfsListCommandResult,
-  TirPfsUpdateCommandResult,
-  TirPfsUpdateOptions,
+  TirPfsResizeCommandResult,
+  TirPfsResizeOptions,
   TirPfsWaitOptions
 } from './types.js';
 
@@ -44,14 +46,12 @@ export const PFS_DEFAULT_WAIT_TIMEOUT = '30m';
 // The console offers PFS in Delhi only. Every PFS command, and every
 // --pfs-id on a compute command, checks the location with this.
 export function assertPfsLocation(location: string | undefined): void {
-  if (location?.trim().toLowerCase() !== 'delhi') {
-    throw new CliError('PFS is offered in Delhi only. Use --location Delhi.', {
-      code: 'USAGE',
-      exitCode: EXIT_CODES.usage,
-      suggestion:
-        'Pass --location Delhi, or use an SFS (tir sfs) in other locations.'
-    });
-  }
+  assertOfferedIn(
+    'PFS is',
+    ['Delhi'],
+    location,
+    'Pass --location Delhi, or use an SFS (tir sfs) in other locations.'
+  );
 }
 
 export interface TirPfsServiceDependencies {
@@ -107,10 +107,10 @@ export class TirPfsService {
     return { action: 'create', items: [ready], waited: true };
   }
 
-  async update(
+  async resize(
     pfsId: string,
-    options: TirPfsUpdateOptions
-  ): Promise<TirPfsUpdateCommandResult> {
+    options: TirPfsResizeOptions
+  ): Promise<TirPfsResizeCommandResult> {
     const id = assertPfsId(pfsId);
     const size = assertPfsSize(options.size);
     const timeoutMs = readWaitTimeout(options);
@@ -119,7 +119,7 @@ export class TirPfsService {
 
     if (current.size_gb === size) {
       return {
-        action: 'update',
+        action: 'resize',
         changed: false,
         item: current,
         pfs_id: id,
@@ -194,10 +194,10 @@ export class TirPfsService {
     id: number,
     size: number,
     timeoutMs: number | undefined
-  ): Promise<TirPfsUpdateCommandResult> {
+  ): Promise<TirPfsResizeCommandResult> {
     if (timeoutMs === undefined) {
       return {
-        action: 'update',
+        action: 'resize',
         changed: true,
         item: toPfsItem(await readPfs(client, id)),
         pfs_id: id,
@@ -205,8 +205,7 @@ export class TirPfsService {
       };
     }
 
-    // The API reports ok after a resize even when the resize failed, so the
-    // size decides.
+    // The size shows whether a resize went through.
     const item = await this.waitUntilSettled(client, id, timeoutMs);
     if (item.size_gb !== size) {
       throw new CliError(
@@ -220,7 +219,7 @@ export class TirPfsService {
       );
     }
 
-    return { action: 'update', changed: true, item, pfs_id: id, waited: true };
+    return { action: 'resize', changed: true, item, pfs_id: id, waited: true };
   }
 
   private async waitUntilSettled(
@@ -339,15 +338,13 @@ function assertPfsName(value: string): string {
   return name;
 }
 
-// The PFS texts worth a clearer message. "In use", "not found" and a
-// failure of the storage backend all come back as 404, so the text
-// decides.
+// The PFS texts worth a clearer message. The text decides, not the status.
 function rewritePfsError(
   error: unknown,
   method: 'DELETE' | 'POST' | 'PUT',
   context: { id?: number; name?: string }
 ): unknown {
-  if (!(error instanceof AppError)) {
+  if (!(error instanceof AppError) || isOutcomeUnknown(error)) {
     return error;
   }
 

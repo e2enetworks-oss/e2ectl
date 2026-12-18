@@ -56,6 +56,21 @@ describe('runCli', () => {
     }
   );
 
+  it('names every missing required option in one error', async () => {
+    const { runtime, stderr } = createRuntimeFixture();
+
+    const exitCode = await runCli(
+      ['node', CLI_COMMAND_NAME, 'tir', 'vpc', 'create'],
+      runtime,
+      stderr
+    );
+
+    expect(exitCode).toBe(2);
+    expect(stderr.buffer).toBe(
+      "Error: required options '--name <name>', '--cidr <cidr>' not specified\n\nNext step: Run the command again with --help for usage.\n"
+    );
+  });
+
   it('formats missing required options as CLI usage errors', async () => {
     const { runtime, stderr, stdout } = createRuntimeFixture();
 

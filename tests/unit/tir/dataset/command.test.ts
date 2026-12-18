@@ -16,6 +16,7 @@ import {
   MemoryWriter
 } from '../../../helpers/runtime.js';
 import { createStubTransport } from '../../../helpers/stub-transport.js';
+import { captureHelp } from '../../../helpers/capture-help.js';
 
 const SECRET = 'S3CR3T-never-in-list';
 
@@ -402,7 +403,8 @@ describe('tir dataset create', () => {
       ])
     ).rejects.toMatchObject({
       exitCode: 2,
-      message: 'Object storage encryption is offered in Delhi only.'
+      message:
+        'Object storage encryption is offered in Delhi only. Use --location Delhi.'
     });
     expect(mocks.createDataset).not.toHaveBeenCalled();
   });
@@ -548,7 +550,7 @@ describe('tir dataset create --wait', () => {
   });
 });
 
-describe('tir dataset update, delete and credential get', () => {
+describe('tir dataset resize, delete and credential get', () => {
   it('grows a disk and notes the VM step for block disks', async () => {
     const mocks = datasetMocks();
     const block = {
@@ -562,7 +564,7 @@ describe('tir dataset update, delete and credential get', () => {
     });
 
     const { stderr, stdout } = await run(
-      ['--json', 'tir', 'dataset', 'update', '32', '--size', '200'],
+      ['--json', 'tir', 'dataset', 'resize', '32', '--size', '200'],
       mocks
     );
 
@@ -586,7 +588,7 @@ describe('tir dataset update, delete and credential get', () => {
       );
 
     await expect(
-      run(['tir', 'dataset', 'update', '32', '--size', '200'], mocks)
+      run(['tir', 'dataset', 'resize', '32', '--size', '200'], mocks)
     ).rejects.toMatchObject({
       code: 'API_NETWORK_ERROR',
       doneIds: [32],
@@ -598,12 +600,12 @@ describe('tir dataset update, delete and credential get', () => {
   it('refuses to resize object storage or shrink a disk', async () => {
     const mocks = datasetMocks();
     await expect(
-      run(['tir', 'dataset', 'update', '31', '--size', '200'], mocks)
+      run(['tir', 'dataset', 'resize', '31', '--size', '200'], mocks)
     ).rejects.toMatchObject({ code: 'TIR_DATASET_NOT_DISK' });
 
     mocks.getDataset.mockResolvedValueOnce(DISK);
     await expect(
-      run(['tir', 'dataset', 'update', '32', '--size', '50'], mocks)
+      run(['tir', 'dataset', 'resize', '32', '--size', '50'], mocks)
     ).rejects.toMatchObject({
       code: 'USAGE',
       message: '--size must be larger than 100 GB.'
@@ -643,6 +645,22 @@ describe('tir dataset update, delete and credential get', () => {
     );
 
     expect(mocks.deleteDataset).toHaveBeenCalledWith(31);
+  });
+
+  it('names what uses a dataset even when the filter hid the sentence', async () => {
+    const mocks = datasetMocks();
+    const text =
+      "Cannot delete dataset as it is being used by Containers or VMs: 'workflow'";
+    mocks.deleteDataset.mockRejectedValueOnce(
+      new AppError('TIR refused the request.', {
+        apiErrors: text,
+        code: 'API_REQUEST_FAILED',
+        httpStatus: 412
+      })
+    );
+    await expect(
+      run(['tir', 'dataset', 'delete', '31', '--force'], mocks)
+    ).rejects.toMatchObject({ code: 'TIR_DATASET_IN_USE', message: text });
   });
 
   it('passes the in-use text through with its own code', async () => {
@@ -754,7 +772,7 @@ describe('tir dataset on a PFS row', () => {
   it.each([
     [['get', '33']],
     [['delete', '33', '--force']],
-    [['update', '33', '--size', '200']],
+    [['resize', '33', '--size', '200']],
     [['credential', 'get', '33']]
   ])('refuses %j and sends no write', async (args) => {
     const mocks = datasetMocks();
@@ -769,7 +787,8 @@ describe('tir dataset on a PFS row', () => {
         code: 'TIR_NOT_FOUND',
         exitCode: 1,
         message: 'Dataset 33 is a PFS.',
-        suggestion: 'Use `e2ectl tir pfs get 33`.'
+        suggestion:
+          'Find it with `e2ectl tir pfs list`; its PFS ID is not the dataset ID.'
       }
     );
     expect(mocks.deleteDataset).not.toHaveBeenCalled();
@@ -821,7 +840,7 @@ describe('tir dataset command output extras', () => {
     mocks.getDataset.mockResolvedValue({ ...DISK, status: 'OK' });
 
     const { stderr } = await run(
-      ['tir', 'dataset', 'update', '32', '--size', '100'],
+      ['tir', 'dataset', 'resize', '32', '--size', '100'],
       mocks
     );
 
@@ -844,7 +863,7 @@ describe('tir dataset command output extras', () => {
       });
 
     const { stderr } = await run(
-      ['tir', 'dataset', 'update', '32', '--size', '200'],
+      ['tir', 'dataset', 'resize', '32', '--size', '200'],
       mocks
     );
 
@@ -852,8 +871,11 @@ describe('tir dataset command output extras', () => {
   });
 
   it('prints help for the dataset and credential groups', async () => {
-    await expect(run(['tir', 'dataset'])).resolves.toBeDefined();
-    await expect(run(['tir', 'dataset', 'credential'])).resolves.toBeDefined();
+    for (const path of ['dataset', 'dataset credential']) {
+      expect(
+        await captureHelp(() => run(['tir', ...path.split(' ')]))
+      ).toContain(`Usage: e2ectl tir ${path}`);
+    }
   });
 });
 
@@ -873,7 +895,7 @@ describe('tir dataset failure paths', () => {
     mocks.resizeDataset.mockRejectedValue(boom);
 
     await expect(
-      run(['tir', 'dataset', 'update', '32', '--size', '200'], mocks)
+      run(['tir', 'dataset', 'resize', '32', '--size', '200'], mocks)
     ).rejects.toBe(boom);
   });
 
@@ -922,6 +944,18 @@ describe('tir dataset failure paths', () => {
     );
     await expect(
       run([...CREATE, '--name', 'imagenet-sub', '--type', 'eos'], failed)
+    ).rejects.toMatchObject({ code: 'TIR_WRITE_UNCERTAIN' });
+
+    const unknown = datasetMocks();
+    unknown.createDataset.mockRejectedValue(
+      new AppError('failed', {
+        apiErrors: 'Storage with this name already exists',
+        code: 'TIR_WRITE_UNCERTAIN',
+        httpStatus: 500
+      })
+    );
+    await expect(
+      run([...CREATE, '--name', 'imagenet-sub', '--type', 'eos'], unknown)
     ).rejects.toMatchObject({ code: 'TIR_WRITE_UNCERTAIN' });
 
     const credit = datasetMocks();

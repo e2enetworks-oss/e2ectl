@@ -58,7 +58,7 @@ describe('renderTirDatasetResult', () => {
     ).toContain('Created dataset.');
     expect(
       render({
-        action: 'update',
+        action: 'resize',
         changed: true,
         dataset_id: 41,
         item: DATASET,
@@ -67,7 +67,7 @@ describe('renderTirDatasetResult', () => {
     ).toContain('Resized dataset 41');
     expect(
       render({
-        action: 'update',
+        action: 'resize',
         changed: false,
         dataset_id: 41,
         item: DATASET,

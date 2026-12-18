@@ -14,7 +14,6 @@ import {
   findHourlyPlan,
   findPlanOfPrice,
   freeDiskFor,
-  freeDiskForItem,
   normalizeAddOns,
   normalizeBilling,
   normalizeDiskSize,
@@ -26,7 +25,10 @@ import {
 } from '../../../../src/tir/container/checks.js';
 import type { TirImageClient } from '../../../../src/tir/image/client.js';
 import type { TirRegistryClient } from '../../../../src/tir/registry/client.js';
-import type { TirNotebookClient } from '../../../../src/tir/notebook/index.js';
+import {
+  freeDiskForItem,
+  type TirNotebookClient
+} from '../../../../src/tir/notebook/index.js';
 import type { TirPlanItem } from '../../../../src/tir/plan/index.js';
 
 function plan(overrides: Partial<TirPlanItem> = {}): TirPlanItem {

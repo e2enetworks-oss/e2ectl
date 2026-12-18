@@ -197,7 +197,7 @@ export const TIR_COMMITTED_POLICIES: Record<TirPostCommitBehavior, string> = {
   hourly: 'convert_to_hourly_billing'
 };
 
-// The one container and VM object. Owner fields are never read.
+// The one container and VM object.
 export function toTirNotebookItem(raw: TirNotebookApiItem): TirNotebookItem {
   const status = toTirStatus(raw.status);
   const reservedIps = raw.reserve_ip ?? [];
@@ -381,6 +381,43 @@ function emptyToNull(value: string | null | undefined): string | null {
   return value === undefined || value === null || value.trim() === ''
     ? null
     : value;
+}
+
+// Storage included in the plan price, also the default size: 200 GB with a
+// whole GPU, 30 GB on CPU and MIG plans.
+const GPU_FREE_DISK_GB = 200;
+const CPU_FREE_DISK_GB = 30;
+
+export function freeDiskForGpus(gpus: number): number {
+  return gpus > 0 ? GPU_FREE_DISK_GB : CPU_FREE_DISK_GB;
+}
+
+// The included storage of a notebook read from the API. The reply normally
+// carries free_disk_size_in_gb; older replies are derived from the plan specs.
+export function freeDiskForItem(raw: TirNotebookApiItem): number | undefined {
+  const free = raw.free_disk_size_in_gb;
+  if (free !== null && free !== undefined) {
+    return free;
+  }
+  const specs = raw.sku_details?.specs;
+  if (specs === null || specs === undefined) {
+    return undefined;
+  }
+  return freeDiskForGpus(specs.series === 'MIG' ? 0 : (specs.gpu ?? 0));
+}
+
+// What a disk resize has to say, on a container and on a VM.
+export function diskResizeWarnings(
+  raw: TirNotebookApiItem,
+  noun: 'container' | 'VM'
+): string[] {
+  const free = freeDiskForItem(raw);
+  return [
+    `The new size can take a few minutes to show inside the ${noun}.`,
+    free === undefined
+      ? "Storage above the plan's included size is billed per GB per 720-hour month."
+      : `Storage above the ${free} GB included with this plan is billed per GB per 720-hour month.`
+  ];
 }
 
 const STATUS_LABELS: Record<string, string> = {

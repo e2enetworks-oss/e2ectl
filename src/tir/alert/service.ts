@@ -12,7 +12,7 @@ import {
 } from '../../core/normalize.js';
 import { readTextInput } from '../../core/text-input.js';
 import { hideSecretsIn } from '../../http/index.js';
-import { formatTirCommand, rebuildError } from '../api.js';
+import { afterWrite, formatTirCommand, rebuildError } from '../api.js';
 import type { TirAlertClient } from './client.js';
 import type {
   TirAlertApiItem,
@@ -43,10 +43,9 @@ import type {
   TirAlertUpdateRequest
 } from './types.js';
 
-// CLI --resource-type -> the API's resource_type. An API type the CLI does not
-// manage (weka, the retired distributed_job, ...) gets a neutral label, never
-// the raw API name. gateway_service_l4 is an accepted input alias that the API
-// stores as gateway_service.
+// CLI --resource-type -> the API's resource_type. A type the CLI does not
+// manage gets a neutral label. gateway_service_l4 is an accepted input alias
+// that the API stores as gateway_service.
 export const API_RESOURCE_TYPES: Record<string, string> = {
   container: 'notebook',
   vm: 'vm',
@@ -444,7 +443,9 @@ export class TirAlertService {
       alert_group_id: groupId,
       changed: true,
       item: toTirAlertGroupItem(
-        await mapGroupErrors(client.getGroup(groupId), groupId)
+        await afterWrite(groupId, () =>
+          mapGroupErrors(client.getGroup(groupId), groupId)
+        )
       ),
       waited: false
     };
@@ -553,8 +554,7 @@ function buildAlertUpdate(
     !(current.resource_type in METRICS_BY_RESOURCE_TYPE)
       ? (options.metric ?? current.metric)
       : normalizeMetric(options.metric, current.resource_type);
-  // The API keeps the stored condition when only the metric changes, and
-  // that condition can be wrong for the new metric.
+  // A new metric needs its own condition.
   if (
     metric !== current.metric &&
     (options.operator === undefined || options.threshold === undefined)
@@ -578,8 +578,7 @@ function buildAlertUpdate(
     severity: ifGiven(options.severity, toApiSeverity),
     threshold_value: condition.threshold
   };
-  // A new metric always carries its condition, so the API never keeps a
-  // stored value that changed after the read.
+  // A new metric always carries its condition.
   const keepCondition = wanted.metric_type !== undefined;
   const now: Record<string, unknown> = {
     evaluate_for: current.duration,
@@ -786,9 +785,8 @@ function explainSlackTestError(error: unknown): unknown {
   return error;
 }
 
-// A Slack webhook URL or bot token is a secret, but the API can echo it: a
-// failed test call returns the raw request error, which names the webhook
-// path. So every error from a call that sent one is masked.
+// A Slack webhook URL or bot token is a secret, so every error from a call that
+// sent one is masked.
 async function hidingSlackSecrets<T>(
   config: TirAlertSlackConfig | undefined,
   call: Promise<T>
@@ -1023,5 +1021,38 @@ function urlHost(
     return new URL(url).host;
   } catch {
     return null;
+  }
+}
+
+const ATTACH_LABELS: Record<string, string> = {
+  notebook: 'containers',
+  vm: 'VMs',
+  distributed_job_v2: 'training clusters',
+  inference_service: 'model endpoints',
+  gateway_service: 'load balancers',
+  autoscale_group: 'Auto Scaling Groups',
+  dbaas: 'databases'
+};
+
+// Containers and VMs share one API, which accepts an alert made for the other.
+// An unexpected type gets a generic label, never the raw API name.
+export async function assertAlertsFor(
+  type: 'container' | 'vm',
+  client: Pick<TirAlertClient, 'getAlert'>,
+  alertIds: number[]
+): Promise<void> {
+  const list = formatTirCommand(`alert list --resource-type ${type}`);
+  const noun = type === 'vm' ? 'VM' : type;
+  for (const alertId of alertIds) {
+    const { resource_type_key: key } = await mapAlertErrors(
+      client.getAlert(alertId),
+      alertId
+    );
+    if (key !== API_RESOURCE_TYPES[type]) {
+      throw usageError(
+        `Alert ${alertId} watches ${ATTACH_LABELS[key] ?? 'another resource type'}; pick a ${noun} alert from \`${list}\`.`,
+        `Run \`${list}\` and pass a ${noun} alert id.`
+      );
+    }
   }
 }

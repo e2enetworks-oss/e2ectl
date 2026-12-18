@@ -24,7 +24,7 @@ import type {
   TirLoadBalancerContextOptions,
   TirLoadBalancerCreateOptions,
   TirLoadBalancerDeleteOptions,
-  TirLoadBalancerDomainAttachOptions,
+  TirLoadBalancerDomainAddOptions,
   TirLoadBalancerDomainGetOptions,
   TirLoadBalancerForceOptions,
   TirLoadBalancerGroupOptions,
@@ -73,13 +73,18 @@ function addForce(command: Command, help = 'Skip the confirmation.'): Command {
   return command.option('--force', help);
 }
 
+function addName(command: Command, create: boolean): Command {
+  return create
+    ? command.requiredOption(
+        '--name <name>',
+        'Name, unique on this load balancer.'
+      )
+    : command.option('--name <name>', 'New name.');
+}
+
 function addGroupOptions(command: Command, create: boolean): Command {
   const current = create ? '' : ' Left out: the current value.';
-  return command
-    .option(
-      '--name <name>',
-      create ? 'Name, unique on this load balancer.' : 'New name.'
-    )
+  return addName(command, create)
     .addOption(
       new Option(
         '--protocol <protocol>',
@@ -152,15 +157,14 @@ function addGroupOptions(command: Command, create: boolean): Command {
 }
 
 function addRuleOptions(command: Command, create: boolean): Command {
-  return command
-    .option(
-      '--name <name>',
-      create ? 'Name, unique on this load balancer.' : 'New name.'
-    )
-    .option(
-      '--forward <group-id[:weight]>',
-      `A backend group to send matching requests to. Repeat for a weighted split such as 7002:90 and 7003:10; give every --forward a weight or none (an even split).${create ? '' : ' Replaces the destinations.'}`,
-      collect
+  return addName(command, create)
+    .addOption(
+      new Option(
+        '--forward <group-id[:weight]>',
+        `A backend group to send matching requests to. Repeat for a weighted split such as 7002:90 and 7003:10; give every --forward a weight or none (an even split).${create ? '' : ' Replaces the destinations.'}`
+      )
+        .argParser(collect)
+        .makeOptionMandatory(create)
     )
     .option(
       '--priority <n>',
@@ -260,7 +264,7 @@ export function buildTirLoadBalancerCommand(runtime: CliRuntime): Command {
       .description(
         'Show a load balancer: status, address, plan, capacity, protocols, timeouts, backend groups and rules.'
       )
-      .argument(ID, 'Load balancer id from list.')
+      .argument(ID)
   ).action(
     async (
       id: string,
@@ -285,7 +289,7 @@ export function buildTirLoadBalancerCommand(runtime: CliRuntime): Command {
           )
           .requiredOption(
             '--plan-id <id>',
-            `The plan's hourly price id from ${formatTirCommand(`${PRODUCT} plan list`)}, for either billing type.`
+            `Hourly plan id from \`${formatTirCommand(`${PRODUCT} plan list`)}\`, for either billing type.`
           )
           .addOption(
             new Option('--billing-type <type>', 'How the plan is billed.')
@@ -294,12 +298,12 @@ export function buildTirLoadBalancerCommand(runtime: CliRuntime): Command {
           )
           .option(
             '--committed-plan-id <id>',
-            'With --billing-type committed: a committed price id of the same plan.'
+            `Committed plan id of the same plan from \`${formatTirCommand(`${PRODUCT} plan list --json`)}\`.`
           )
           .addOption(
             new Option(
               '--post-commit-behavior <behavior>',
-              'With --billing-type committed: what happens when the term ends (default auto-renew).'
+              'What happens at the end of the committed term (default: auto-renew). delete: the load balancer is deleted at the end of the term.'
             ).choices(['auto-renew', 'hourly', 'delete'])
           )
           .option('--ha', 'Run 2 instances (the default); each is billed.')
@@ -362,7 +366,7 @@ export function buildTirLoadBalancerCommand(runtime: CliRuntime): Command {
       .description(
         'Rename a load balancer. Never asks; nothing about billing changes.'
       )
-      .argument(ID, 'Load balancer id from list.')
+      .argument(ID)
       .option('--name <name>', 'New name.')
   ).action(
     async (
@@ -379,20 +383,19 @@ export function buildTirLoadBalancerCommand(runtime: CliRuntime): Command {
       command
         .command('upgrade')
         .description(
-          'Change the plan or HA of a running hourly load balancer. It is billed at the new rate from now; an HA change moves traffic and asks first.'
+          'Change the plan or HA of a running hourly load balancer. It is billed at the new rate from now. Always asks first; an HA change also moves traffic.'
         )
-        .argument(ID, 'Load balancer id from list.')
+        .argument(ID)
         .option(
           '--plan-id <id>',
-          `An hourly price id from ${formatTirCommand(`${PRODUCT} plan list`)}.`
+          `Hourly plan id from \`${formatTirCommand(`${PRODUCT} plan list`)}\`.`
         )
         .option('--ha', 'Run 2 instances.')
         .option('--no-ha', 'Run 1 instance.')
         .addHelpText(
           'after',
           example('upgrade <load-balancer-id> --plan-id <plan-id>')
-        ),
-      'Skip the HA question.'
+        )
     )
   ).action(
     async (
@@ -412,7 +415,7 @@ export function buildTirLoadBalancerCommand(runtime: CliRuntime): Command {
           .description(
             'Delete a load balancer with its listeners, backend groups and rules. Always asks. It keeps billing until deletion finishes.'
           )
-          .argument(ID, 'Load balancer id from list.')
+          .argument(ID)
       ),
       LOAD_BALANCER_DELETE_WAIT_TIMEOUT,
       'Wait until the load balancer is gone.'
@@ -487,7 +490,7 @@ function buildGroupCommand(
     groups
       .command('list')
       .description('List the backend groups of a load balancer.')
-      .argument(ID, 'Load balancer id from list.')
+      .argument(ID)
   ).action(
     async (
       id: string,
@@ -501,8 +504,8 @@ function buildGroupCommand(
     groups
       .command('get')
       .description('Show a backend group and its backends.')
-      .argument(ID, 'Load balancer id from list.')
-      .argument('<backendGroupId>', 'Backend group id from backend-group list.')
+      .argument(ID)
+      .argument('<backendGroupId>')
   ).action(
     async (
       id: string,
@@ -520,7 +523,7 @@ function buildGroupCommand(
         .description(
           'Create a backend group of one kind: VMs, model endpoints or Auto Scaling Groups. A load balancer that is still starting takes groups too.'
         )
-        .argument(ID, 'Load balancer id from list.'),
+        .argument(ID),
       true
     ).addHelpText(
       'after',
@@ -544,11 +547,8 @@ function buildGroupCommand(
         .description(
           'Change a backend group. A member flag replaces every member; health check flags left out keep their current values.'
         )
-        .argument(ID, 'Load balancer id from list.')
-        .argument(
-          '<backendGroupId>',
-          'Backend group id from backend-group list.'
-        ),
+        .argument(ID)
+        .argument('<backendGroupId>'),
       false
     )
   ).action(
@@ -566,11 +566,8 @@ function buildGroupCommand(
       groups
         .command('delete')
         .description('Delete a backend group no rule forwards to. Always asks.')
-        .argument(ID, 'Load balancer id from list.')
-        .argument(
-          '<backendGroupId>',
-          'Backend group id from backend-group list.'
-        )
+        .argument(ID)
+        .argument('<backendGroupId>')
     )
   ).action(
     async (
@@ -597,7 +594,7 @@ function buildRuleCommand(
     rules
       .command('list')
       .description('List the rules of a load balancer.')
-      .argument(ID, 'Load balancer id from list.')
+      .argument(ID)
   ).action(
     async (
       id: string,
@@ -611,8 +608,8 @@ function buildRuleCommand(
     rules
       .command('get')
       .description('Show a rule.')
-      .argument(ID, 'Load balancer id from list.')
-      .argument('<ruleId>', 'Rule id from rule list.')
+      .argument(ID)
+      .argument('<ruleId>')
   ).action(
     async (
       id: string,
@@ -630,7 +627,7 @@ function buildRuleCommand(
         .description(
           'Create a rule on a running load balancer. With no conditions it matches every request.'
         )
-        .argument(ID, 'Load balancer id from list.'),
+        .argument(ID),
       true
     ).addHelpText(
       'after',
@@ -655,8 +652,8 @@ function buildRuleCommand(
         .description(
           'Change a rule. Each condition kind given replaces that kind; everything left out is kept.'
         )
-        .argument(ID, 'Load balancer id from list.')
-        .argument('<ruleId>', 'Rule id from rule list.'),
+        .argument(ID)
+        .argument('<ruleId>'),
       false
     ).option(
       '--clear-conditions',
@@ -677,8 +674,8 @@ function buildRuleCommand(
       rules
         .command('delete')
         .description('Delete a rule. Always asks.')
-        .argument(ID, 'Load balancer id from list.')
-        .argument('<ruleId>', 'Rule id from rule list.')
+        .argument(ID)
+        .argument('<ruleId>')
     )
   ).action(
     async (
@@ -708,7 +705,7 @@ function buildDomainCommand(
         .description(
           'Show the custom domain and its status. Each check is what requests a free certificate once your CNAME points here.'
         )
-        .argument(ID, 'Load balancer id from list.'),
+        .argument(ID),
       LOAD_BALANCER_DOMAIN_WAIT_TIMEOUT,
       'Keep checking until the domain is active or failed.'
     )
@@ -724,11 +721,11 @@ function buildDomainCommand(
   addTirContextOptions(
     addForce(
       domain
-        .command('attach')
+        .command('add')
         .description(
-          'Attach or replace the custom domain. A free certificate (Chennai only) turns HTTP on and asks first; elsewhere upload one with certificate create.'
+          'Add or replace the custom domain. A free certificate (Chennai only) turns HTTP on and asks first; elsewhere upload one with certificate create.'
         )
-        .argument(ID, 'Load balancer id from list.')
+        .argument(ID)
         .requiredOption(
           '--domain <name>',
           'Your domain, such as api.example.com.'
@@ -746,27 +743,27 @@ function buildDomainCommand(
         .addHelpText(
           'after',
           example(
-            'domain attach 9001 --domain api.example.com --cert-mode upload --certificate-id 41'
+            'domain add 9001 --domain api.example.com --cert-mode upload --certificate-id 41'
           )
         )
     )
   ).action(
     async (
       id: string,
-      options: TirLoadBalancerDomainAttachOptions,
+      options: TirLoadBalancerDomainAddOptions,
       commandInstance: Command
     ) => {
-      write(await service.domainAttach(id, options), commandInstance);
+      write(await service.domainAdd(id, options), commandInstance);
     }
   );
   addTirContextOptions(
     addForce(
       domain
-        .command('delete')
+        .command('remove')
         .description(
           'Remove the custom domain; the E2E address keeps working. Always asks.'
         )
-        .argument(ID, 'Load balancer id from list.')
+        .argument(ID)
     )
   ).action(
     async (
@@ -774,7 +771,7 @@ function buildDomainCommand(
       options: TirLoadBalancerForceOptions,
       commandInstance: Command
     ) => {
-      write(await service.domainDelete(id, options), commandInstance);
+      write(await service.domainRemove(id, options), commandInstance);
     }
   );
   return domain;
@@ -836,7 +833,7 @@ function buildCertificateCommand(
       certificate
         .command('delete')
         .description('Delete a certificate no load balancer uses. Always asks.')
-        .argument('<certificateId>', 'Certificate id from certificate list.')
+        .argument('<certificateId>')
     )
   ).action(
     async (
@@ -868,7 +865,7 @@ function buildMetricCommand(
       metric
         .command('list')
         .description('Show the current value of every metric.')
-        .argument(ID, 'Load balancer id from list.')
+        .argument(ID)
     )
   ).action(
     async (
@@ -884,7 +881,7 @@ function buildMetricCommand(
       metric
         .command('get')
         .description('Show one metric over time; --json has the series.')
-        .argument(ID, 'Load balancer id from list.')
+        .argument(ID)
         .addOption(
           new Option('--metric <key>', 'The metric to read.')
             .choices(METRIC_KEYS)
@@ -912,7 +909,7 @@ function buildLogCommand(
     log
       .command('list')
       .description('Show a snapshot of the latest lines (not a live tail).')
-      .argument(ID, 'Load balancer id from list.')
+      .argument(ID)
       .option('--lines <n>', 'The last n lines (default 1000).')
       .option('--seconds <n>', 'The lines from the last n seconds, instead.')
       .option('--filter <text>', 'Only lines that contain this, any case.')
@@ -940,7 +937,7 @@ function buildSecurityGroupCommand(
     securityGroup
       .command('list')
       .description('List the security groups attached to a load balancer.')
-      .argument(ID, 'Load balancer id from list.')
+      .argument(ID)
   ).action(
     async (
       id: string,
@@ -956,7 +953,7 @@ function buildSecurityGroupCommand(
       .description(
         'Attach security groups. Make sure they allow ports 80 and 443 in, or public traffic stops.'
       )
-      .argument(ID, 'Load balancer id from list.')
+      .argument(ID)
       .requiredOption(
         '--security-group-id <id>',
         `A group from ${formatTirCommand('security-group list')}. Comma-separated or repeated.`,
@@ -976,7 +973,7 @@ function buildSecurityGroupCommand(
       securityGroup
         .command('detach')
         .description('Detach security groups. Always asks.')
-        .argument(ID, 'Load balancer id from list.')
+        .argument(ID)
         .requiredOption(
           '--security-group-id <id>',
           'An attached group. Comma-separated or repeated.',
@@ -1009,7 +1006,7 @@ function buildAlertCommand(
       .description(
         'List the alerts attached to a load balancer. A new one already carries a few default alerts.'
       )
-      .argument(ID, 'Load balancer id from list.')
+      .argument(ID)
   ).action(
     async (
       id: string,
@@ -1023,7 +1020,7 @@ function buildAlertCommand(
     alert
       .command('attach')
       .description('Attach alerts to a running load balancer.')
-      .argument(ID, 'Load balancer id from list.')
+      .argument(ID)
       .requiredOption(
         '--alert-id <id>',
         `An alert from ${formatTirCommand('alert list --resource-type load-balancer')}. Comma-separated or repeated.`,
@@ -1045,7 +1042,7 @@ function buildAlertCommand(
         .description(
           'Detach alerts; the alerts themselves are kept. Always asks.'
         )
-        .argument(ID, 'Load balancer id from list.')
+        .argument(ID)
         .requiredOption(
           '--alert-id <id>',
           'An attached alert. Comma-separated or repeated.',

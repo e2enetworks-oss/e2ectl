@@ -6,9 +6,9 @@ import { createProgram } from '../../../src/app/program.js';
 import { createTestRuntime } from '../../helpers/runtime.js';
 
 // Every `e2ectl ...` example in README, CONTRIBUTING and docs/**/*.md must
-// name real commands. Nothing is executed. Flags are not checked: an example
-// may show a placeholder or a flag from a later product; the command path is
-// the contract this test protects.
+// name real commands and real flags. Nothing is executed. Flags are also read
+// from the examples the command check skips: continued lines, pipes, `$(...)`
+// and `trap '...'`.
 
 const repoRoot = process.cwd();
 const PLACEHOLDER = '__E2ECTL_PLACEHOLDER__';
@@ -152,6 +152,41 @@ function assertExample(example: Example, program: Command): string | undefined {
   return undefined;
 }
 
+function unknownFlags(file: string, program: Command): string[] {
+  const contents = readFileSync(file, 'utf8')
+    .replace(/<!-- old -->.*/gu, '')
+    .replace(/\\\n\s*/gu, ' ')
+    .replace(/<[^>\n]*>|\S*\.\.\./gu, PLACEHOLDER);
+  return [...contents.matchAll(/\be2ectl ([^|;&`'()#\n]*)/gu)].flatMap(
+    ([, line = '']) => {
+      const known = new Set(['--help', '--version']);
+      let command: Command | undefined = program;
+      const failures: string[] = [];
+      const learn = (next: Command): void => {
+        for (const option of next.options) {
+          known.add(option.long ?? '');
+        }
+      };
+      learn(program);
+      for (const token of line.trim().split(/\s+/u)) {
+        const flag = /^--[a-z][\w-]*/u.exec(token)?.[0];
+        if (flag === undefined) {
+          const child: Command | undefined = command.commands.find(
+            (candidate) => candidate.name() === token
+          );
+          if (child !== undefined) {
+            command = child;
+            learn(child);
+          }
+        } else if (!known.has(flag)) {
+          failures.push(`${relative(repoRoot, file)}: ${flag} in: ${line}`);
+        }
+      }
+      return failures;
+    }
+  );
+}
+
 describe('documented e2ectl examples', () => {
   const examples = markdownFiles().flatMap((file) =>
     extractExamples(readFileSync(file, 'utf8'), file)
@@ -180,5 +215,12 @@ describe('documented e2ectl examples', () => {
       .filter((failure): failure is string => failure !== undefined);
 
     expect(failures).toEqual([]);
+  });
+
+  it('uses only flags that exist', () => {
+    const program = createProgram(createTestRuntime());
+    expect(
+      markdownFiles().flatMap((file) => unknownFlags(file, program))
+    ).toEqual([]);
   });
 });

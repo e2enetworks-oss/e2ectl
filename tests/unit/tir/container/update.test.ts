@@ -148,6 +148,23 @@ describe('tir container update', () => {
     });
   });
 
+  it('asks before a container is set to delete itself', async () => {
+    const harness = await createHarness({
+      interactive: true,
+      notebooks: { getNotebook: readsOf(COMMITTED) }
+    });
+    harness.confirm.mockResolvedValue(false);
+    const change = ['update', '4821', '--post-commit-behavior', 'delete'];
+    expect(await harness.run(change, { json: false })).toContain('ancelled');
+    expect(harness.notebooks.updatePlan).not.toHaveBeenCalled();
+
+    await harness.run([...change, '--force']);
+    expect(harness.notebooks.updatePlan).toHaveBeenCalledWith(4821, {
+      committed_instance_policy: 'auto_terminate',
+      sku_item_price_id: 2699
+    });
+  });
+
   it('says to convert first when the container is hourly', async () => {
     const harness = await createHarness();
 
@@ -446,7 +463,7 @@ describe('tir container upgrade', () => {
       json: false
     });
     expect(harness.confirm).toHaveBeenCalledWith(
-      'Container 4821 moves to plan C3.32GB and starts, billed on the new plan. Its included workspace drops from 200 GB to 30 GB; 170 GB becomes billable. Continue?'
+      'Container 4821 moves to plan C3.32GB and starts, billed at 6 INR per container per hour. Its included workspace drops from 200 GB to 30 GB; 170 GB becomes billable. Continue?'
     );
     expect(harness.notebooks.updatePlan).toHaveBeenCalledWith(4821, {
       sku_item_price_id: 1700
@@ -463,7 +480,7 @@ describe('tir container upgrade', () => {
       json: false
     });
     expect(harness.confirm).toHaveBeenCalledWith(
-      'Container 4821 moves to plan SPOT.V100-8.120GB and starts, billed on the new plan. Plan SPOT.V100-8.120GB is a spot plan: E2E can stop this container at any time to reclaim capacity, and a reclaimed spot container cannot be started on a spot plan again. Continue?'
+      'Container 4821 moves to plan SPOT.V100-8.120GB and starts, billed at 30 INR per container per hour. Plan SPOT.V100-8.120GB is a spot plan: E2E can stop this container at any time to reclaim capacity, and a reclaimed spot container cannot be started on a spot plan again. Continue?'
     );
     expect(harness.stderr.buffer).not.toContain('is a spot plan');
   });
@@ -510,7 +527,6 @@ describe('tir container upgrade', () => {
       ])
     );
     expect(error).toMatchObject({ code: 'CONFIRMATION_REQUIRED' });
-    expect(JSON.stringify(error)).toBeDefined();
     expect((error as { details: string[] }).details[0]).toContain(
       'This charges 3000 INR for 30 days now and is not refunded. Continue?'
     );

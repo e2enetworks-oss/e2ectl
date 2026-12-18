@@ -28,9 +28,9 @@ import type {
   TirAutoscaleGroupForceOptions,
   TirAutoscaleGroupListOptions,
   TirAutoscaleGroupMetricOptions,
-  TirAutoscaleGroupNodeListOptions,
-  TirAutoscaleGroupNodeMetricOptions,
-  TirAutoscaleGroupResizeOptions,
+  TirAutoscaleGroupVmListOptions,
+  TirAutoscaleGroupVmMetricOptions,
+  TirAutoscaleGroupScaleOptions,
   TirAutoscaleGroupScheduleOptions,
   TirAutoscaleGroupSecurityGroupOptions,
   TirAutoscaleGroupSshKeyOptions,
@@ -72,11 +72,11 @@ function addPolicyOptions(command: Command, create: boolean): Command {
   const current = create ? '' : ' Left out: the current value.';
   return command
     .option(
-      '--min-replicas <n>',
+      '--min-vms <n>',
       `Fewest VMs the group keeps, at least 1 (default 2).${current}`
     )
     .option(
-      '--max-replicas <n>',
+      '--max-vms <n>',
       `Most VMs the group runs, up to 60 and greater than the minimum, so the smallest band is 1 to 2 (default 5).${current}`
     )
     .addOption(
@@ -239,15 +239,15 @@ export function buildTirAutoscaleGroupCommand(runtime: CliRuntime): Command {
           )
           .requiredOption(
             '--plan-id <id>',
-            `An hourly CPU VM plan id from ${formatTirCommand(`${PRODUCT} plan list`)}.`
+            `Hourly plan id from \`${formatTirCommand(`${PRODUCT} plan list`)}\`.`
           )
           .option(
             '--disk <GB>',
             'Disk per VM in GB, from the source disk size up to 500 (default: the source disk).'
           )
-          .option(
+          .requiredOption(
             '--ssh-key-id <id>',
-            'Required. A saved SSH key put on every VM. Comma-separated or repeated.',
+            'A saved SSH key put on every VM, from `ssh-key list`. Comma-separated or repeated.',
             collect
           )
           .option(
@@ -280,15 +280,15 @@ export function buildTirAutoscaleGroupCommand(runtime: CliRuntime): Command {
       command
         .command('update <groupId>')
         .description(
-          'Change the standing band, scaling, speed and health check. The plan, disk and source are fixed. A group must be running, stopped or failed. Raising the band can add billed VMs.'
+          'Change the standing band, scaling, speed and health check. The plan, disk and source are fixed. A group must be running, stopped or failed. Raising the band can add billed VMs; a higher minimum asks first.'
         )
         .option('--name <name>', 'New group name.')
         .option(
           '--force',
-          'Skip the prompts for a lower maximum or removed schedules.'
+          'Skip the prompts for a higher minimum, a lower maximum or removed schedules.'
         ),
       false
-    ).addHelpText('after', example('update 501 --min-replicas 3'))
+    ).addHelpText('after', example('update 501 --min-vms 3'))
   ).action(
     async (
       groupId: string,
@@ -382,23 +382,24 @@ export function buildTirAutoscaleGroupCommand(runtime: CliRuntime): Command {
 
   addTirContextOptions(
     command
-      .command('resize <groupId>')
+      .command('scale <groupId>')
       .description(
-        'Hold a running group at a VM count for a few minutes, inside its band. To keep it, raise --min-replicas with update. Scaling out adds billed VMs.'
+        'Hold a running group at a VM count for a few minutes, inside its band. To keep it, raise --min-vms with update. Scaling out adds billed VMs and asks first.'
       )
-      .requiredOption('--nodes <n>', 'How many VMs to hold.')
-      .addHelpText('after', example('resize 501 --nodes 4'))
+      .requiredOption('--vms <n>', 'How many VMs to hold.')
+      .option('--force', 'Skip the confirmation prompt.')
+      .addHelpText('after', example('scale 501 --vms 4'))
   ).action(
     async (
       groupId: string,
-      options: TirAutoscaleGroupResizeOptions,
+      options: TirAutoscaleGroupScaleOptions,
       commandInstance: Command
     ) => {
-      write(await service.resize(groupId, options), commandInstance);
+      write(await service.scale(groupId, options), commandInstance);
     }
   );
 
-  command.addCommand(buildNodeCommand(service, write));
+  command.addCommand(buildVmCommand(service, write));
   command.addCommand(buildMetricCommand(service, write));
   command.addCommand(buildActivityCommand(service, write));
   command.addCommand(buildScheduleCommand(service, write));
@@ -430,13 +431,13 @@ function group(name: string, description: string): Command {
   return command;
 }
 
-function buildNodeCommand(
+function buildVmCommand(
   service: TirAutoscaleGroupService,
   write: Write
 ): Command {
-  const node = group('node', "The group's VMs.");
+  const vm = group('vm', "The group's VMs.");
   addTirContextOptions(
-    node
+    vm
       .command('list <groupId>')
       .description(
         `List the VMs with status, addresses and their latest CPU and memory. ${CACHE_NOTE}`
@@ -445,10 +446,10 @@ function buildNodeCommand(
   ).action(
     async (
       groupId: string,
-      options: TirAutoscaleGroupNodeListOptions,
+      options: TirAutoscaleGroupVmListOptions,
       commandInstance: Command
     ) => {
-      write(await service.nodeList(groupId, options), commandInstance);
+      write(await service.vmList(groupId, options), commandInstance);
     }
   );
 
@@ -460,21 +461,21 @@ function buildNodeCommand(
         "One VM's CPU, load, memory, storage, disk and network over a window, and the VM roster. The series is in --json."
       )
       .option(
-        '--node-name <name>',
-        'The VM to show, from node list (default: the first).'
+        '--vm-name <name>',
+        'The VM to show, from vm list (default: the first).'
       )
       .addOption(intervalOption())
   ).action(
     async (
       groupId: string,
-      options: TirAutoscaleGroupNodeMetricOptions,
+      options: TirAutoscaleGroupVmMetricOptions,
       commandInstance: Command
     ) => {
-      write(await service.nodeMetricList(groupId, options), commandInstance);
+      write(await service.vmMetricList(groupId, options), commandInstance);
     }
   );
-  node.addCommand(metric);
-  return node;
+  vm.addCommand(metric);
+  return vm;
 }
 
 function buildMetricCommand(
@@ -556,7 +557,7 @@ function buildScheduleCommand(
         'Five-field cron in UTC, such as "0 9 * * 1-5".'
       )
       .requiredOption(
-        '--count <n>',
+        '--vms <n>',
         'VMs the rule sets, below the group maximum.'
       )
       .option('--hold <duration>', `${hold} Default 8h.`)
@@ -566,7 +567,7 @@ function buildScheduleCommand(
       )
       .addHelpText(
         'after',
-        `\nA usage-based group takes no schedule; switch it with ${formatTirCommand(`${PRODUCT} update <groupId> --scaling scheduled --schedule "<cron>|<count>[|<hold>]"`)}.\n${example('schedule create 501 --cron "0 9 * * 1-5" --count 3 --hold 8h')}`
+        `\nA usage-based group takes no schedule; switch it with ${formatTirCommand(`${PRODUCT} update <groupId> --scaling scheduled --schedule "<cron>|<count>[|<hold>]"`)}.\n${example('schedule create 501 --cron "0 9 * * 1-5" --vms 3 --hold 8h')}`
       )
   ).action(
     async (
@@ -582,10 +583,10 @@ function buildScheduleCommand(
     schedule
       .command('update <groupId> <scheduleId>')
       .description(
-        "Change a rule's cron, count, hold or name. Times are UTC. VMs a schedule adds are billed."
+        "Change a rule's cron, VM count, hold or name. Times are UTC. VMs a schedule adds are billed."
       )
       .option('--cron <expr>', 'Five-field cron in UTC.')
-      .option('--count <n>', 'VMs the rule sets, below the group maximum.')
+      .option('--vms <n>', 'VMs the rule sets, below the group maximum.')
       .option('--hold <duration>', hold)
       .option('--name <name>', 'Rule name, unique in the group.')
   ).action(

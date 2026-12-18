@@ -435,6 +435,7 @@ describe('tir firewall', () => {
       [['--name', 'edge-']],
       [['--vpc-id', '0']],
       [['--admin-source', '10.0.0.0/7']],
+      [['--admin-source', '203.0.113.4/0']],
       [['--admin-source', '300.1.1.1']],
       [['--admin-source', '10.0.0.0/33']],
       [['--admin-source', '10.0.0.0/8/1']],
@@ -452,11 +453,29 @@ describe('tir firewall', () => {
       expect(mocks.createFirewall).not.toHaveBeenCalled();
     });
 
-    it('accepts 0.0.0.0/0 and any /0 as anyone, as the API does', () => {
-      expect(readAdminSources(['0.0.0.0/0', '10.1.2.3/0'])).toEqual([
-        '0.0.0.0/0'
-      ]);
+    it('takes only 0.0.0.0/0 as anyone, as the console does', () => {
+      expect(readAdminSources(['0.0.0.0/0'])).toEqual(['0.0.0.0/0']);
       expect(readAdminSources(['10.200.3.4/8'])).toEqual(['10.0.0.0/8']);
+      expect(() => readAdminSources(['203.0.113.4/0'])).toThrow(
+        expect.objectContaining({
+          code: 'USAGE',
+          message: '203.0.113.4/0 would allow anyone.',
+          suggestion:
+            'Use 0.0.0.0/0 to allow anyone, or 203.0.113.4 for that one address.'
+        }) as Error
+      );
+    });
+
+    it('never rewords a create whose outcome is unknown', async () => {
+      const mocks = firewallMocks();
+      const uncertain = new AppError('Firewall plan not found.', {
+        code: 'TIR_WRITE_UNCERTAIN',
+        httpStatus: 500
+      });
+      mocks.createFirewall.mockRejectedValueOnce(uncertain);
+      await expect(run(['tir', 'firewall', ...base], mocks)).rejects.toBe(
+        uncertain
+      );
     });
 
     it('points a refused plan, VPC or reserved IP at the list to pick from', async () => {

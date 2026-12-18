@@ -159,7 +159,7 @@ describe('resolveTirPrivateClusterLaunch', () => {
       )
     ).rejects.toMatchObject({
       code: 'TIR_PRIVATE_CLUSTER_FULL',
-      exitCode: 2,
+      exitCode: 1,
       message:
         'Private cluster 31 has room for at most 52 CPU cores, 2 GPUs and 500 GB of memory in one workload in this project right now.'
     });

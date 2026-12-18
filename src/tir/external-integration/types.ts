@@ -36,8 +36,7 @@ export function integrationTypeLabel(type: string): string {
   return TYPE_LABELS[type] ?? type;
 }
 
-// What the API returns. created_by and integration_details carry no value
-// here and are never read; the token never comes back.
+// What the API returns. The token never comes back.
 export interface TirExternalIntegrationApiItem {
   created_by?: unknown;
   id: number;

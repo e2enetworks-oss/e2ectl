@@ -1,10 +1,9 @@
-// API quirks:
+// API notes:
 // - Everything is below /token_factory/ and project-scoped.
-// - An upstream timeout, a busy upstream and an unreachable upstream come back
-//   as 412, not 5xx: a read must stay retryable (exit 5), a write is uncertain
-//   unless it is busy (busy refused before acting).
-// - The models route always serves the Delhi catalog, whatever --location says.
-// - A key's id is its 64-hex SHA-256, a string, not a number.
+// - Some 412s are temporary: a read stays retryable (exit 5), and a write is
+//   uncertain unless the text says busy.
+// - The models route serves one catalog for every location.
+// - A key's id is a 64-character string, not a number.
 // - Create returns the full secret once; read it before anything else, so a
 //   malformed answer never becomes an error that echoes it.
 import type {
@@ -33,8 +32,8 @@ const ACCOUNT_PATH = `${TOKEN_FACTORY_PATH}account/`;
 const UNAVAILABLE_PATTERN = /Token Factory is unavailable right now/i;
 const BUSY_PATTERN = /Token Factory is busy right now/i;
 
-// A read retries both upstream failures; a write treats only an unavailable
-// upstream as uncertain, because a busy upstream refused before acting.
+// A read retries both temporary failures; a write treats only an unavailable
+// service as uncertain.
 export const TIR_TOKEN_FACTORY_READ_UPSTREAM_PATTERNS = [
   UNAVAILABLE_PATTERN,
   BUSY_PATTERN

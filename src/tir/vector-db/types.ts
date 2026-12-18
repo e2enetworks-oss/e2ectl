@@ -4,7 +4,7 @@ import type { TirPlanItem } from '../plan/index.js';
 // A number the API sometimes sends as a decimal string.
 type ApiNumber = number | string | null | undefined;
 
-// One vector database as the API returns it. created_by is never read.
+// One vector database as the API returns it.
 export interface TirVectorDbApiItem {
   created_at?: string | null;
   custom_sku?: TirVectorDbApiCustomSku | null;
@@ -195,9 +195,12 @@ export interface TirVectorDbCreateOptions
 }
 
 export interface TirVectorDbResizeOptions extends TirContextOptions {
-  disk?: string;
+  disk: string;
+}
+
+export interface TirVectorDbScaleOptions extends TirContextOptions {
   force?: boolean;
-  nodes?: string;
+  nodes: string;
 }
 
 export interface TirVectorDbStateOptions
@@ -242,8 +245,8 @@ export interface TirVectorDbCreateCommandResult {
   waited: boolean;
 }
 
-export interface TirVectorDbResizeNodesCommandResult {
-  action: 'resize';
+export interface TirVectorDbScaleCommandResult {
+  action: 'scale';
   cancelled: boolean;
   changed: boolean;
   item: TirVectorDbDetailItem;
@@ -253,7 +256,7 @@ export interface TirVectorDbResizeNodesCommandResult {
   warnings?: string[];
 }
 
-export interface TirVectorDbResizeDiskCommandResult {
+export interface TirVectorDbResizeCommandResult {
   action: 'resize';
   changed: boolean;
   disk_size_gb: number;
@@ -262,9 +265,6 @@ export interface TirVectorDbResizeDiskCommandResult {
   waited: false;
   warnings?: string[];
 }
-
-export type TirVectorDbResizeCommandResult =
-  TirVectorDbResizeDiskCommandResult | TirVectorDbResizeNodesCommandResult;
 
 export interface TirVectorDbStateCommandResult {
   action: 'start' | 'stop';
@@ -344,6 +344,7 @@ export type TirVectorDbCommandResult =
   | TirVectorDbMetricListCommandResult
   | TirVectorDbPlanListCommandResult
   | TirVectorDbResizeCommandResult
+  | TirVectorDbScaleCommandResult
   | TirVectorDbSnapshotCreateCommandResult
   | TirVectorDbSnapshotDeleteCommandResult
   | TirVectorDbSnapshotListCommandResult

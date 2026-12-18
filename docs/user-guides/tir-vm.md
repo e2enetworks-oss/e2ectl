@@ -11,6 +11,7 @@ Every command works in the TIR project and location chosen with `tir configure` 
 
 ## Before You Start
 
+- VMs and their snapshots are offered in Delhi and Chennai.
 - Run `e2ectl tir configure`.
 - You need an SSH key. TIR keeps its own keys, separate from MyAccount's:
   `e2ectl tir ssh-key create --name laptop --public-key-file ~/.ssh/id_ed25519.pub`. See
@@ -122,8 +123,9 @@ e2ectl tir vm resize <id> --disk 100
 - `update --billing-type committed --committed-plan-id` converts an hourly VM to committed on
   its current plan. A running VM converts in place. A stopped VM is converted and started.
 - `update --post-commit-behavior` sets what happens when a committed term ends: renew, move to
-  hourly billing, or delete the VM.
-- `resize --disk` grows the disk online. Grow the partition inside the guest afterwards.
+  hourly billing, or delete the VM. Changing it to `delete` asks first; add `--force` in scripts.
+- `resize --disk` grows the disk online; it never shrinks. Storage above the size included with the
+  plan is billed per GB. Grow the partition inside the guest afterwards.
 
 ## SSH Keys And Security Groups
 
@@ -138,7 +140,7 @@ e2ectl tir vm security-group detach <id> --security-group-id <id>
 - SSH keys can change while the VM is running, stopped or terminating, and the VM needs at
   least one security group first.
 - Keep at least one security group while SSH is enabled.
-- Attach takes up to five security groups per call. Detach asks first. A group already on the
+- Attach takes at most five security groups in one call; run it again for more. Detach asks first. A group already on the
   VM is skipped before the call and left out of `done_ids`, so re-attaching it is a no-op.
 - After an SSH-key change, the VM's keys are read again. If a key that was there before and
   was not asked to be removed is gone, the command exits 1 with `TIR_SSH_KEY_DROPPED` and
@@ -182,27 +184,37 @@ e2ectl tir vm delete <id> --reserve-public-ip --force --wait
 ```
 
 - Attaching a reserved IP does not ask. Detaching one, and releasing the floating IP, ask.
+- A detached reserved IP stays reserved and billed until you delete it. The only IP of a VM cannot be
+  detached while a security group is attached; attach another IP or a VPC first.
 - To keep the address a VM already has, use `e2ectl tir reserved-ip reserve --vm-id <id>`.
   See [TIR access](./tir-access.md).
-- `delete --reserve-public-ip` keeps the VM's public IP as a reserved IP.
+- `delete --reserve-public-ip` keeps the VM's public IP as a reserved IP. That charges one month now
+  and is billed monthly until you release it. If the delete fails, check `tir reserved-ip list`: the IP
+  can already be reserved. Detach it before you release it.
 - `vm get` also shows the Egress IP: the address outbound traffic leaves from, which you can
   allow-list in another service.
 
 ## Attach Storage, Alerts And Startup Scripts
 
 ```bash
+e2ectl tir vm dataset list <id>
 e2ectl tir vm dataset attach <id> --dataset-id 65
 e2ectl tir vm dataset detach <id> --dataset-id 65 --force
+e2ectl tir vm sfs list <id>
 e2ectl tir vm sfs attach <id> --sfs-id 9:/mnt/sfs
 e2ectl tir vm sfs detach <id> --sfs-id 9 --force
+e2ectl tir vm pfs list <id>
 e2ectl tir vm pfs attach <id> --pfs-id 5:/mnt/pfs
 e2ectl tir vm pfs detach <id> --pfs-id 5 --force
-e2ectl tir vm alert attach <id> --alert-id 14
+e2ectl tir vm alert list <id>
+e2ectl tir vm alert attach <id> --alert-id 14    # a VM alert: tir alert list --resource-type vm
 e2ectl tir vm alert detach <id> --alert-id 14 --force
 e2ectl tir vm startup-script attach <id> --startup-script-id 61
 e2ectl tir vm startup-script detach <id> --startup-script-id 61 --force
 ```
 
+- Each `list` shows what is attached now, with the ids `detach` takes. A dataset row has a
+  `mount_path`, or a `disk_serial` when it is a Block disk.
 - A Block disk dataset attaches as a raw disk without a restart. Find it inside the VM by its
   serial, `tirds-<id>`. Attaching and detaching a Block dataset never prints the restart
   warning.
@@ -216,8 +228,8 @@ e2ectl tir vm startup-script detach <id> --startup-script-id 61 --force
 - Alerts attach only to a running VM. Detaching asks.
 - Startup scripts come from `e2ectl tir startup-script list`. A script attached to a running VM
   runs at its next start or restart; `e2ectl tir vm get <id>` lists the attached scripts.
-  Detaching asks. The API ignores a script id that is not in the project, so check `get`
-  after attaching.
+  Detaching asks. Use a script id from `e2ectl tir startup-script list` in this project; an id
+  from elsewhere is not attached, and the command says so.
 
 ## Delete
 
@@ -230,7 +242,7 @@ other answer cancels), and the disk cannot be recovered. Billing
 closes when the delete starts. The VM's snapshots are kept and still billed; delete them with
 `e2ectl tir vm snapshot delete <snapshot-id>`. `--wait` returns when the VM is gone. To keep the public
 address, add `--reserve-public-ip`. If the VM is already being deleted, the command notes that
-on stderr and exits 0. If `--wait` runs out, the VM is still being deleted; billing stopped
+on stderr and exits 0; that second delete does not keep the IP. If `--wait` runs out, the VM is still being deleted; billing stopped
 when the delete began. Check `e2ectl tir vm get <id>`.
 
 ## JSON For Scripts
@@ -247,7 +259,8 @@ With `--json`, each command prints exactly one JSON document on stdout:
 - `{"action":"sfs-attach","vm_id":4102,"sfs_ids":[9],"done_ids":[9],"cancelled":false,
 "mounts":[{"id":9,"path":"/mnt/sfs"}]}` for SFS and PFS; a detach has no `mounts`
 - `{"action":"dataset-attach","vm_id":4102,"dataset_ids":[65],"done_ids":[65],
-"cancelled":false}` for datasets and alerts, with `warnings` when a restart is implied
+"cancelled":false}` for datasets, with `warnings` when a restart is implied; alerts use
+  `alert_ids`, and an alert attach has no `cancelled`
 - `{"action":"startup-script-detach","vm_id":4102,"startup_script_ids":[61],"done_ids":[61],
 "cancelled":false}` for startup scripts; an attach has no `cancelled`
 
@@ -256,7 +269,7 @@ A VM item has the same shape as a container item. The keys that matter to script
 `committed`, `reserved_ips`, `vpc_ips`, `ssh_keys`, `startup_scripts`, `actions_locked`,
 `internet_blocked`, `recovery_mode`, `launch_flow` and `local_storage_gb`. `ssh.command` is
 `null` until the VM is running and has an address; `progress` carries `stage`, `message`,
-`percent`, `reason` and `can_relaunch`; `vpc` is `null` on the hidden project default.
+`percent`, `reason` and `can_relaunch`; `vpc` is `null` when the VM is on none of your VPCs.
 
 `status` values are the platform's words in lower case with underscores, such as `ready`,
 `waiting`, `queuing`, `terminating` and `error`. Deleting is shown as `progress.stage`
@@ -285,6 +298,8 @@ command that needs confirmation exits 2 and asks for `--force`.
 | `VM <id> still exists and is billed` from a create `--wait` | Check `vm get <id>`; delete it if you do not need it.    |
 | `VM <id> is still being deleted` from `--wait`              | Billing stopped at the delete; check `vm get <id>`.      |
 | `TIR_VM_PARTIAL_CREATE`                                     | Check `done_ids`; `vm list` shows what launched.         |
+| `TIR_RESERVED_IP_NOT_ATTACHED`                              | Check the reserved IPs in `vm get <id>`.                 |
+| `TIR_VM_LAST_IP`                                            | Attach another reserved IP or a VPC first.               |
 | `TIR_SSH_KEY_DROPPED`                                       | Re-attach the named key ids to restore access.           |
 | `Your TIR role or policy does not allow this`               | Ask a project Owner or Admin for access.                 |
 
@@ -292,7 +307,7 @@ command that needs confirmation exits 2 and asks for `--force`.
 
 - [TIR](./tir.md)
 - [TIR containers](./tir-containers.md)
-- [TIR access](./tir-access.md): SSH keys, security groups, reserved IPs, startup scripts
+- [TIR access](./tir-access.md): SSH keys, security groups, reserved IPs, VPC IPs, startup scripts
 - [TIR storage](./tir-storage.md): datasets, SFS and PFS
 - [TIR alerts](./tir-alerts.md)
 - [TIR VM snapshots](./tir-vm-snapshots.md)

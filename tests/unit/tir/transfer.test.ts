@@ -3,10 +3,13 @@ import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
+import { AppError } from '../../../src/core/errors.js';
 import {
   downloadFromUrl,
   expectObjectGone,
+  readUploadFile,
   formatBytes,
+  localFileName,
   resolveDownloadPath,
   uploadObjectName,
   uploadToUrl
@@ -62,6 +65,20 @@ describe('expectObjectGone', () => {
     expect(isListed).toHaveBeenCalledTimes(2);
   });
 
+  it('exits 1, not the retry 5, when the check itself fails', async () => {
+    await expect(
+      expectObjectGone(
+        () => Promise.reject(new AppError('down', { code: 'X', exitCode: 5 })),
+        'a.bin',
+        'list'
+      )
+    ).rejects.toMatchObject({
+      code: 'WAIT_CHECK_FAILED',
+      details: ['Reason: down'],
+      exitCode: 1
+    });
+  });
+
   it('fails when the name stays listed', async () => {
     vi.useFakeTimers();
     const isListed = vi.fn(() => Promise.resolve(true));
@@ -76,7 +93,69 @@ describe('expectObjectGone', () => {
   });
 });
 
+describe('readUploadFile', () => {
+  // root can read every file, so there is nothing to refuse.
+  it.skipIf(process.platform === 'win32' || process.getuid?.() === 0)(
+    'refuses a file it may not read before anything is sent',
+    async () => {
+      const path = join(await tempDir(), 'a.bin');
+      await writeFile(path, 'x', { mode: 0o000 });
+      await expect(readUploadFile(path, 'hint')).rejects.toMatchObject({
+        code: 'USAGE',
+        message: `Cannot read --file ${path}.`
+      });
+    }
+  );
+});
+
+describe('localFileName', () => {
+  it.each([
+    ['logs/run.txt', 'run.txt'],
+    ['x\\..\\..\\evil.bat', 'evil.bat'],
+    ['x/..\\..\\evil.bat', 'evil.bat'],
+    ['C:\\Users\\a\\Startup\\a.bat', 'a.bat'],
+    ['C:evil.bat', 'evil.bat'],
+    ['a/..', undefined],
+    ['a\\.. ', undefined],
+    ['a/.', undefined],
+    ['run.txt:hidden', undefined],
+    ['a.bat ', undefined],
+    ['a.bat.', undefined],
+    ['NUL', undefined],
+    ['logs/con.txt', undefined],
+    ['CONIN$', undefined],
+    ['conout$.txt', undefined],
+    ['COM1', undefined],
+    ['LPT9.log', undefined],
+    ['lpt0', 'lpt0'],
+    ['com0', 'com0'],
+    ['console.txt', 'console.txt']
+  ])('keeps %j inside the folder on Windows', (key, name) => {
+    expect(localFileName(key, true)).toBe(name);
+  });
+
+  it.each([
+    ['logs/10:30.txt', '10:30.txt'],
+    ['a\\b.txt', 'a\\b.txt'],
+    ['../../evil.sh', 'evil.sh'],
+    ['a/..', undefined],
+    ['a/.', undefined]
+  ])('reads %j as macOS and Linux do', (key, name) => {
+    expect(localFileName(key, false)).toBe(name);
+  });
+});
+
 describe('resolveDownloadPath', () => {
+  it('needs a file path for a name that cannot be used here', async () => {
+    const dir = await tempDir();
+    await expect(resolveDownloadPath('a/..', dir, true)).rejects.toMatchObject({
+      code: 'USAGE',
+      suggestion: 'Pass --destination with a file path.'
+    });
+    const target = join(dir, 'out.txt');
+    expect(await resolveDownloadPath('a/..', target, false)).toBe(target);
+  });
+
   it('uses the object name here by default', async () => {
     const path = await resolveDownloadPath(
       'logs/zz-e2ectl-none.txt',
@@ -264,7 +343,22 @@ describe('downloadFromUrl', () => {
     }
   });
 
-  it('treats a storage 5xx as retryable', async () => {
+  it('exits 1 on a storage 5xx for an upload, which is a change', async () => {
+    const server = await startTestHttpServer({
+      'PUT /x': () => ({ body: 'busy', status: 503 })
+    });
+    const path = join(await tempDir(), 'x');
+    await writeFile(path, 'data');
+    try {
+      await expect(
+        uploadToUrl(`${server.baseUrl}/x`, { path, size: 4 }, 'x', undefined)
+      ).rejects.toMatchObject({ code: 'TIR_TRANSFER_FAILED', exitCode: 1 });
+    } finally {
+      await server.close();
+    }
+  });
+
+  it('treats a storage 5xx on a download as retryable', async () => {
     const server = await startTestHttpServer({
       'GET /x': () => ({ body: 'busy', status: 503 })
     });

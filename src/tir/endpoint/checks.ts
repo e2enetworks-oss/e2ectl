@@ -24,6 +24,7 @@ export const ENDPOINT_NAME_MAX_LENGTH = 50;
 
 const INFERENCE_BASE_BY_LOCATION: Record<string, string> = {
   chennai: 'https://in-south1-infer.e2enetworks.net',
+  chennai3: 'https://in-chn3-infer.e2enetworks.net',
   delhi: 'https://infer.e2enetworks.net'
 };
 
@@ -92,7 +93,7 @@ export function assertCreatableFramework(name: string): void {
   }
 }
 
-// The visible frameworks and versions. Internal ones are never offered.
+// The frameworks and versions the console offers.
 export function toVisibleFrameworks(
   rows: TirEndpointFrameworkApi[]
 ): TirEndpointFramework[] {
@@ -181,9 +182,8 @@ export const ASYNC_DATE_FILTERS: Record<string, string> = {
   '30d': 'custom'
 };
 
-// The platform does not check a custom metric name, so a name the framework
-// version does not publish would make a rule that never fires. Only the
-// custom framework takes free text.
+// A custom metric must be one the framework version publishes. Only the custom
+// framework takes free text.
 export function assertCustomMetric(
   framework: string,
   customMetric: string | undefined,

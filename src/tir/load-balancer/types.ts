@@ -3,8 +3,7 @@ import type { CliRuntime } from '../../app/runtime.js';
 import type { TirPlanItem } from '../plan/index.js';
 
 // ---------------------------------------------------------------------------
-// API shapes. Only the fields the CLI reads are listed; created_by,
-// description, websocket_timeout, vpc_id and the router fields are never read.
+// API shapes. Only the fields the CLI reads are listed.
 // ---------------------------------------------------------------------------
 
 export interface TirLoadBalancerApiTarget {
@@ -529,7 +528,7 @@ export interface TirLoadBalancerDomainGetOptions extends TirContextOptions {
   waitTimeout: string;
 }
 
-export interface TirLoadBalancerDomainAttachOptions extends TirContextOptions {
+export interface TirLoadBalancerDomainAddOptions extends TirContextOptions {
   certMode?: string;
   certificateId?: string;
   domain: string;
@@ -710,8 +709,8 @@ export interface TirLoadBalancerDomainGetCommandResult {
   waited: boolean;
 }
 
-export interface TirLoadBalancerDomainAttachCommandResult {
-  action: 'domain-attach';
+export interface TirLoadBalancerDomainAddCommandResult {
+  action: 'domain-add';
   cancelled: boolean;
   changed: boolean;
   item: TirLoadBalancerDomainItem | null;
@@ -720,8 +719,8 @@ export interface TirLoadBalancerDomainAttachCommandResult {
   warnings?: string[];
 }
 
-export interface TirLoadBalancerDomainDeleteCommandResult {
-  action: 'domain-delete';
+export interface TirLoadBalancerDomainRemoveCommandResult {
+  action: 'domain-remove';
   cancelled: boolean;
   load_balancer_id: number;
   waited: false;
@@ -804,8 +803,8 @@ export type TirLoadBalancerCommandResult =
   | TirLoadBalancerCertificateListCommandResult
   | TirLoadBalancerCreateCommandResult
   | TirLoadBalancerDeleteCommandResult
-  | TirLoadBalancerDomainAttachCommandResult
-  | TirLoadBalancerDomainDeleteCommandResult
+  | TirLoadBalancerDomainAddCommandResult
+  | TirLoadBalancerDomainRemoveCommandResult
   | TirLoadBalancerDomainGetCommandResult
   | TirLoadBalancerGetCommandResult
   | TirLoadBalancerGroupCreateCommandResult

@@ -280,8 +280,7 @@ describeManual('manual LB destructive built CLI checks', () => {
         await attachVpcStep(context, lbId, vpcIdToUse);
         await getLbVerifyVpcAttachedStep(context, lbId, vpcIdToUse);
 
-        // 7. VPC detach, then let the load balancer settle: E2E can drop a
-        // change made while it is still applying the detach
+        // 7. VPC detach, then let the load balancer settle
         await detachVpcStep(context, lbId, vpcIdToUse);
         await waitForLbRunningStep(context, lbId);
 
@@ -655,10 +654,8 @@ async function addBackendGroupStep(
   }
 }
 
-// Lists the groups until the one just added shows up. E2E can drop a change
-// made while it is still applying an earlier one (such as a VPC detach), so
-// this fails with a clear message instead of letting the next step report
-// "not found".
+// Lists the groups until the one just added shows up. This fails with a clear
+// message instead of letting the next step report "not found".
 async function listBackendGroupsStep(
   context: LbTestContext,
   lbId: number,

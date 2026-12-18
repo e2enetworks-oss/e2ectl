@@ -1,4 +1,4 @@
-import { hasInternalName } from '../../../../src/tir/vm-snapshot/checks.js';
+import { hasInternalName, TIR_MACHINE_NAMES } from '../../../../src/tir/api.js';
 import {
   apiError,
   createHarness,
@@ -442,13 +442,13 @@ describe('tir vm snapshot create', () => {
       'The backup workflow failed',
       'No pod could mount the disk'
     ]) {
-      expect(hasInternalName(text)).toBe(true);
+      expect(hasInternalName(text, TIR_MACHINE_NAMES)).toBe(true);
     }
     for (const text of [
       'The disk could not be copied.',
       'Not enough GPUs or VMs in the region.'
     ]) {
-      expect(hasInternalName(text)).toBe(false);
+      expect(hasInternalName(text, TIR_MACHINE_NAMES)).toBe(false);
     }
   });
 

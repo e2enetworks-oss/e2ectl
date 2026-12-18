@@ -9,7 +9,7 @@ import type {
   TirAutoscaleGroupLoadBalancerItem,
   TirAutoscaleGroupMetricsItem,
   TirAutoscaleGroupNode,
-  TirAutoscaleGroupNodeMetricsItem,
+  TirAutoscaleGroupVmMetricsItem,
   TirAutoscaleGroupPoint,
   TirAutoscaleGroupSchedule,
   TirAutoscaleGroupStateCommandResult,
@@ -51,17 +51,17 @@ const RENDERERS: Renderers = {
   list: (result) => renderList(result.items),
   'load-balancer-list': (result) => renderLoadBalancers(result.items),
   'metric-list': (result) => renderGroupMetrics(result.item),
-  'node-list': (result) =>
+  'vm-list': (result) =>
     result.terminated
       ? renderTerminatedNodes(result.items as TirAutoscaleGroupTerminatedNode[])
       : renderNodes(result.items as TirAutoscaleGroupNode[]),
-  'node-metric-list': (result) => renderNodeMetrics(result.item),
+  'vm-metric-list': (result) => renderNodeMetrics(result.item),
   'plan-list': (result) => renderPlans(result.items),
   relaunch: renderState,
-  resize: (result) =>
+  scale: (result) =>
     result.changed
-      ? `Resizing ${describe(result.item)}.\n`
-      : `${describe(result.item)} was not resized.\n`,
+      ? `Scaling ${describe(result.item)}.\n`
+      : `${describe(result.item)} was not scaled.\n`,
   'schedule-create': (result) =>
     `Added schedule ${result.items[0].id} to Auto Scaling Group ${result.autoscale_group_id}.\n${renderSchedules(result.items)}`,
   'schedule-delete': (result) =>
@@ -352,10 +352,10 @@ function renderNodes(items: TirAutoscaleGroupNode[]): string {
   );
 }
 
-// The private address to show, as the console does: every VM in a TIR region
-// is on a VPC (the project default included), so it is the VPC IP, and blank
-// until one is stored. The pod IP is never shown. An unassigned "" counts as
-// absent. The public IP is its own column.
+// The private address to show, as the console does: every VM in a TIR region is
+// on a VPC (the project default included), so it is the VPC IP, and blank until
+// one is stored. An unassigned "" counts as absent. The public IP is its own
+// column.
 function privateIpOf(node: TirAutoscaleGroupNode): string {
   return node.vpc_ip || '';
 }
@@ -380,7 +380,7 @@ function lastValue(points: TirAutoscaleGroupPoint[]): string {
   return value === undefined || value === null ? '-' : String(round(value));
 }
 
-function renderNodeMetrics(item: TirAutoscaleGroupNodeMetricsItem): string {
+function renderNodeMetrics(item: TirAutoscaleGroupVmMetricsItem): string {
   const roster = renderTable(
     ['Name', 'Status', 'Public IP'],
     item.nodes.map((node) => [

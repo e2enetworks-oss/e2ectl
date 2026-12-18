@@ -34,6 +34,7 @@ describe('endpoint checks', () => {
     expect(buildEndpointUrl('Chennai', '2', 5).url).toContain(
       'in-south1-infer'
     );
+    expect(buildEndpointUrl('Chennai3', '2', 5).url).toContain('in-chn3-infer');
     expect(buildEndpointUrl(undefined, '2', 5).url).toBeNull();
     expect(buildEndpointUrl('Delhi', undefined, 5).url).toBeNull();
     expect(buildEndpointUrl('Mumbai', '2', 5).warning).toContain(

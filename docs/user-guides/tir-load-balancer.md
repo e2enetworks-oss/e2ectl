@@ -13,6 +13,7 @@ security groups, logs, metrics and alerts add no charge of their own.
 
 ## Before You Start
 
+- Load balancers are offered in Delhi and Chennai.
 - Set the TIR context once with `e2ectl tir account list`, `e2ectl tir project list` and
   `e2ectl tir configure`, or pass `--account-id`, `--project-id` and `--location` on each command.
 - Your TIR role needs permission to create load balancers in the project.
@@ -130,15 +131,15 @@ e2ectl tir load-balancer rule create 9001 --name api-v2 --path /api/v2 --path-ty
 The E2E address keeps working. Add your own domain after the load balancer has been running:
 
 ```bash
-e2ectl tir load-balancer domain attach 9001 --domain api.example.com
+e2ectl tir load-balancer domain add 9001 --domain api.example.com
 e2ectl tir load-balancer domain get 9001 --wait
 ```
 
 Point your domain at the load balancer with a CNAME record to the `cname_target` that
-`domain attach` and `domain get` show.
+`domain add` and `domain get` show.
 
 - In Chennai a free certificate is the default. It needs HTTP on port 80, so a load balancer that
-  serves only HTTPS turns HTTP on (redirected to HTTPS); `domain attach` asks first.
+  serves only HTTPS turns HTTP on (redirected to HTTPS); `domain add` asks first.
 - The free certificate is requested only when `domain get` sees your CNAME. A domain that waits on
   DNS does not move on by itself: run `domain get`, or `domain get --wait`, after the CNAME is live.
 - Elsewhere, upload a certificate and attach it:
@@ -146,13 +147,13 @@ Point your domain at the load balancer with a CNAME record to the `cname_target`
 ```bash
 e2ectl tir load-balancer certificate create --name star-example --cert-file ./chain.pem \
   --private-key-file ./key.pem
-e2ectl tir load-balancer domain attach 9001 --domain api.example.com --cert-mode upload \
+e2ectl tir load-balancer domain add 9001 --domain api.example.com --cert-mode upload \
   --certificate-id 41
 ```
 
 The status is `pending_dns` (waiting for your CNAME), `issuing` (the certificate is on its way),
-`active` or `failed` (with the reason). A second `domain attach` replaces the first and asks first.
-`domain delete` removes the domain and asks first.
+`active` or `failed` (with the reason). A second `domain add` replaces the first and asks first.
+`domain remove` removes the domain and asks first.
 
 Certificates are shared by the whole project. The private key is read from `--private-key-file`
 (or `-` for stdin), or asked for without echo in a terminal, and is never shown again.
@@ -191,8 +192,8 @@ e2ectl tir load-balancer upgrade 9001 --no-ha
 ```
 
 The load balancer must be `running` and hourly. It is billed at the new rate from now; the time so
-far is billed at the old rate. A plan change prints the new rate; an HA change moves traffic as
-instances change, so it asks first. The plan of a committed load balancer is fixed until its term
+far is billed at the old rate. It asks first and shows the new rate (`--force` skips the question);
+an HA change also moves traffic as instances change. The plan of a committed load balancer is fixed until its term
 ends. `update --name` renames a load balancer.
 
 ## Lock It Down

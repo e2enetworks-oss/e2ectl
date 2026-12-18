@@ -74,8 +74,7 @@ export const COMMENT_MAX_LENGTH = 250;
 export const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 // Subjects must be printable ASCII only (matches the API's `^[\x20-\x7E]+$`
-// rule). Unicode-only or non-printable characters that the CLI would otherwise
-// accept are rejected server-side, so we reject them here.
+// rule). Other characters are refused here.
 export const ASCII_PRINTABLE_PATTERN = /^[\x20-\x7E]+$/;
 
 export const ALLOWED_ATTACHMENT_EXTENSIONS: ReadonlySet<string> = new Set([

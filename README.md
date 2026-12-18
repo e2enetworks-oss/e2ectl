@@ -52,7 +52,7 @@ Where the values come from:
   IAM user. `e2ectl tir account list` shows each id with your role.
 - `--tir-project-id`: a project in that account, from `e2ectl tir project list --account-id <id>`.
 - `--myaccount-project-id`: a MyAccount project, from `e2ectl myaccount project list`.
-- `--tir-location` and `--myaccount-location`: `Delhi` or `Chennai`.
+- `--tir-location`: `Delhi`, `Chennai` or `Chennai3`. `--myaccount-location`: `Delhi` or `Chennai`.
 
 `e2ectl configure` with no flags asks for each of these in turn.
 
@@ -109,7 +109,7 @@ TIR guides:
 - [TIR Kubernetes](./docs/user-guides/tir-kubernetes.md)
 - [TIR storage](./docs/user-guides/tir-storage.md)
 - [TIR registry](./docs/user-guides/tir-registry.md)
-- [TIR access: SSH keys, security groups, reserved IPs, startup scripts](./docs/user-guides/tir-access.md)
+- [TIR access: SSH keys, security groups, reserved IPs, VPC IPs, startup scripts](./docs/user-guides/tir-access.md)
 - [TIR training clusters](./docs/user-guides/tir-training-cluster.md)
 - [TIR alerts](./docs/user-guides/tir-alerts.md)
 - [TIR API tokens](./docs/user-guides/tir-token.md)
@@ -122,6 +122,8 @@ TIR guides:
 - [TIR load balancers](./docs/user-guides/tir-load-balancer.md)
 - [TIR firewalls](./docs/user-guides/tir-firewall.md)
 - [TIR private clusters](./docs/user-guides/tir-private-cluster.md)
+- [TIR command reference](./docs/user-guides/tir-commands.md)
+- [Error codes](./docs/user-guides/error-codes.md)
 
 MyAccount and setup guides:
 

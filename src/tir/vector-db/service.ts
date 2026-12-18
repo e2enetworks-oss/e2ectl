@@ -20,7 +20,9 @@ import {
 import { parseWaitTimeout, waitForStatus } from '../../core/waiter.js';
 import {
   afterWrite,
+  formatAddedCost,
   formatTirCommand,
+  isOutcomeUnknown,
   rebuildError,
   tirApiText,
   tirWaitTimeoutError,
@@ -64,6 +66,8 @@ import type {
   TirVectorDbPlanListCommandResult,
   TirVectorDbResizeCommandResult,
   TirVectorDbResizeOptions,
+  TirVectorDbScaleCommandResult,
+  TirVectorDbScaleOptions,
   TirVectorDbSnapshotCreateCommandResult,
   TirVectorDbSnapshotDeleteCommandResult,
   TirVectorDbSnapshotDeleteOptions,
@@ -185,6 +189,7 @@ type VectorDbOperation =
   | 'metric-list'
   | 'plan-list'
   | 'resize'
+  | 'scale'
   | 'snapshot-create'
   | 'snapshot-delete'
   | 'snapshot-list'
@@ -197,7 +202,6 @@ interface ErrorContext {
   id?: number;
   name?: string;
   operation: VectorDbOperation;
-  resizeMode?: 'disk' | 'nodes';
   snapshotId?: number;
 }
 
@@ -332,31 +336,35 @@ export class TirVectorDbService {
     vectorDbId: string,
     options: TirVectorDbResizeOptions
   ): Promise<TirVectorDbResizeCommandResult> {
-    const nodes = options.nodes;
-    const disk = options.disk;
-    if ((nodes === undefined) === (disk === undefined)) {
-      throw new CliError('Pass exactly one of --nodes or --disk.', {
-        code: 'USAGE',
-        exitCode: EXIT_CODES.usage,
-        suggestion: 'Use --nodes to add nodes, or --disk to grow the disk.'
-      });
-    }
-
     const id = assertVectorDbId(vectorDbId);
     const { client, credentials } = await this.clients(options);
     const current = await this.readVectorDb(client, id, credentials);
     assertNotRestoreFailed(current, id);
+    return await this.resizeDisk(
+      client,
+      credentials,
+      id,
+      current,
+      options.disk
+    );
+  }
 
-    return nodes === undefined
-      ? await this.resizeDisk(client, credentials, id, current, disk ?? '')
-      : await this.resizeNodes(
-          client,
-          credentials,
-          id,
-          current,
-          nodes,
-          options.force
-        );
+  async scale(
+    vectorDbId: string,
+    options: TirVectorDbScaleOptions
+  ): Promise<TirVectorDbScaleCommandResult> {
+    const id = assertVectorDbId(vectorDbId);
+    const { client, credentials } = await this.clients(options);
+    const current = await this.readVectorDb(client, id, credentials);
+    assertNotRestoreFailed(current, id);
+    return await this.scaleNodes(
+      client,
+      credentials,
+      id,
+      current,
+      options.nodes,
+      options.force
+    );
   }
 
   async start(
@@ -824,8 +832,8 @@ export class TirVectorDbService {
     client: TirVectorDbClient,
     id: number
   ): Promise<void> {
-    // Refuse only a count that parses to 0; "" or a failed read defers to the
-    // backend, so a stray Failed snapshot can never be created for nothing.
+    // Refuse only a count that parses to 0; for "" or a failed read the API
+    // decides.
     let value: unknown;
     try {
       const gauge = await client.getGauge(id, 'collections_total');
@@ -843,14 +851,14 @@ export class TirVectorDbService {
     }
   }
 
-  private async resizeNodes(
+  private async scaleNodes(
     client: TirVectorDbClient,
     credentials: ResolvedTirCredentials,
     id: number,
     current: TirVectorDbDetailItem,
     nodesText: string,
     force: boolean | undefined
-  ): Promise<TirVectorDbResizeCommandResult> {
+  ): Promise<TirVectorDbScaleCommandResult> {
     const nodes = parseNodeCount(nodesText);
     const currentNodes = current.node_count;
     if (currentNodes !== null && nodes < currentNodes) {
@@ -862,7 +870,7 @@ export class TirVectorDbService {
     }
     if (nodes === currentNodes) {
       return {
-        action: 'resize',
+        action: 'scale',
         cancelled: false,
         changed: false,
         item: current,
@@ -882,7 +890,7 @@ export class TirVectorDbService {
     );
     if (!confirmed) {
       return {
-        action: 'resize',
+        action: 'scale',
         cancelled: true,
         changed: false,
         item: current,
@@ -897,7 +905,7 @@ export class TirVectorDbService {
         await client.updateReplicas(id, nodes)
       );
       return {
-        action: 'resize',
+        action: 'scale',
         cancelled: false,
         changed: true,
         item: updated,
@@ -909,8 +917,7 @@ export class TirVectorDbService {
       throw rewriteVectorDbError(error, {
         credentials,
         id,
-        operation: 'resize',
-        resizeMode: 'nodes'
+        operation: 'scale'
       });
     }
   }
@@ -974,8 +981,7 @@ export class TirVectorDbService {
       throw rewriteVectorDbError(error, {
         credentials,
         id,
-        operation: 'resize',
-        resizeMode: 'disk'
+        operation: 'resize'
       });
     }
   }
@@ -1155,9 +1161,7 @@ export class TirVectorDbService {
     try {
       return (await this.readVectorDb(client, id, credentials, 'delete')).name;
     } catch (error: unknown) {
-      // The key store or the platform can block the one action that ends
-      // billing, so a 412 falls back to the list row and the delete still
-      // goes out.
+      // On a 412 the list row is used, so the delete still goes out.
       if (error instanceof AppError && error.httpStatus === 412) {
         try {
           const rows = await client.listVectorDbs();
@@ -1520,15 +1524,18 @@ function nodeQuestion(
   currentNodes: number | null,
   current: TirVectorDbDetailItem
 ): string {
-  const price =
-    current.plan?.unit_price === null || current.plan?.unit_price === undefined
-      ? ''
-      : ` The new hourly total is ${nodes} x ${current.plan.unit_price}/hr.`;
   const change =
     currentNodes === null
-      ? `Growing vector database ${id} to ${nodes} node(s)`
-      : `Adding ${nodes - currentNodes} node(s) to vector database ${id} (${currentNodes} -> ${nodes})`;
-  return `${change} starts billing for them now, and nodes cannot be removed later. New nodes start empty; existing data is not moved to them.${price} Continue?`;
+      ? `Grow vector database ${current.name} (${id}) to ${nodes} nodes?`
+      : `Grow vector database ${current.name} (${id}) from ${currentNodes} to ${nodes} nodes?`;
+  const cost = formatAddedCost({
+    added: nodes - (currentNodes ?? 0),
+    currency: current.plan?.currency,
+    price: current.plan?.unit_price,
+    unit: 'node',
+    upTo: currentNodes === null
+  });
+  return `${change} ${cost} Nodes cannot be removed later. New nodes start empty; existing data is not moved to them. Continue?`;
 }
 
 function diskWarning(currentDisk: number | null, newDisk: number): string {
@@ -1667,6 +1674,30 @@ function rebuild(
 
 const DETERMINISTIC_ERRORS: readonly RewriteRule[] = [
   {
+    // On this refusal E2E has not saved or billed the new size.
+    make: (error) =>
+      rebuild(error, {
+        code: 'TIR_VECTOR_DB_RESIZE_FAILED',
+        message:
+          'E2E could not change the disk size. The database keeps its old size and price.',
+        suggestion:
+          'If you just added nodes, wait a few minutes and try again. Contact E2E support if it keeps failing.'
+      }),
+    pattern: /Qdrant Disk Size updation failed/i
+  },
+  {
+    // On this refusal E2E has not saved or billed the new node count.
+    make: (error) =>
+      rebuild(error, {
+        code: 'TIR_VECTOR_DB_SCALE_FAILED',
+        message:
+          'E2E could not add the nodes. The node count and price stay the same.',
+        suggestion:
+          'Wait a few minutes and try again. Contact E2E support if it keeps failing.'
+      }),
+    pattern: /VectorDB updation failed/i
+  },
+  {
     make: (error, context) =>
       rebuild(error, {
         code: 'TIR_VECTOR_DB_NAME_TAKEN',
@@ -1777,7 +1808,7 @@ const INTERNAL_DETAIL_NAMES: [RegExp, string][] = [
   [/VectorDB/gi, 'vector database']
 ];
 
-// Every branch keeps the backend text in details, so clean them last.
+// Every branch keeps the API text in details, so clean them last.
 function scrubDetails(error: AppError): AppError {
   const details = error.details.map((line) =>
     INTERNAL_DETAIL_NAMES.reduce(
@@ -1808,7 +1839,10 @@ function rewriteVectorDbMessage(
 
   const text = tirApiText(error);
   for (const rule of DETERMINISTIC_ERRORS) {
-    if (rule.pattern.test(text) || rule.pattern.test(error.message)) {
+    if (
+      !isOutcomeUnknown(error) &&
+      (rule.pattern.test(text) || rule.pattern.test(error.message))
+    ) {
       return rule.make(error, context);
     }
   }
@@ -1824,8 +1858,8 @@ function rewriteVectorDbMessage(
   return rewriteInternalNames(error);
 }
 
-// Unknown backend texts can still carry a product token. Replace the whole
-// message, and clean the details, so no internal name reaches the user.
+// Unknown API texts can be unclear. Replace the whole message, and clean the
+// details.
 function rewriteInternalNames(error: AppError): AppError {
   const token = /VectorDB|Qdrant Disk Size updation/i;
   const text = `${error.message}\n${tirApiText(error)}\n${error.details.join('\n')}`;
@@ -1876,18 +1910,18 @@ const UNCERTAIN_WRITE: Readonly<
     suggestion: `Check \`${formatTirCommand('vector-db list')}\`; if the database is still listed, retry, and contact support if it repeats.`
   }),
   resize: (context) => ({
-    message:
-      context.resizeMode === 'nodes'
-        ? 'The node change may have gone through.'
-        : context.resizeMode === 'disk'
-          ? 'The disk change may have gone through.'
-          : 'The change may have gone through.',
+    message: 'The disk change may have gone through.',
     suggestion:
       context.id === undefined
         ? 'Check the database before running it again.'
-        : context.resizeMode === 'disk'
-          ? `Check \`${formatTirCommand(`vector-db get ${context.id}`)}\`; if you just added nodes, wait a few minutes and try again.`
-          : `Check \`${formatTirCommand(`vector-db get ${context.id}`)}\` before retrying.`
+        : `Check \`${formatTirCommand(`vector-db get ${context.id}`)}\`; if you just added nodes, wait a few minutes and try again.`
+  }),
+  scale: (context) => ({
+    message: 'The node change may have gone through.',
+    suggestion:
+      context.id === undefined
+        ? 'Check the database before running it again.'
+        : `Check \`${formatTirCommand(`vector-db get ${context.id}`)}\` before retrying.`
   }),
   'snapshot-create': (context) => ({
     message: 'The snapshot may have been started.',

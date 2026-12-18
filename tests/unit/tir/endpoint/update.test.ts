@@ -138,7 +138,7 @@ describe('endpoint update mapping', () => {
     expect(ced.service_port).toBe(true);
   });
 
-  it('merges a user env set while keeping HF_HOME and platform keys', () => {
+  it('changes only the variables named and removes only on request', () => {
     expect(
       mergedEnv(
         [
@@ -146,13 +146,23 @@ describe('endpoint update mapping', () => {
           { key: 'E2E_TIR_API_KEY', value: 'platform' },
           { key: 'OLD', value: 'x' }
         ],
-        [{ key: 'NEW', value: 'y' }]
+        { remove: [], set: [{ key: 'NEW', value: 'y' }] }
       )
     ).toEqual([
       { key: 'HF_HOME', value: '/mnt/models/.cache' },
       { key: 'E2E_TIR_API_KEY', value: 'platform' },
+      { key: 'OLD', value: 'x' },
       { key: 'NEW', value: 'y' }
     ]);
+    expect(
+      mergedEnv(
+        [
+          { key: 'OLD', value: 'x' },
+          { key: 'GONE', value: 'z' }
+        ],
+        { remove: ['GONE'], set: [{ key: 'OLD', value: 'new' }] }
+      )
+    ).toEqual([{ key: 'OLD', value: 'new' }]);
     expect(mergedEnv([], undefined)).toBeUndefined();
   });
 
@@ -194,7 +204,7 @@ describe('endpoint update mapping', () => {
 
   it('builds the full update_container_config block from the raw record', () => {
     const body = buildContainerConfigBody(RAW, {
-      env: [{ key: 'API_TOKEN', value: 'new' }]
+      env: { remove: [], set: [{ key: 'API_TOKEN', value: 'new' }] }
     });
     expect(body).toMatchObject({
       grpc_enabled: true,
@@ -269,10 +279,10 @@ describe('endpoint update edges', () => {
 
   it('lets a user value replace a kept key', () => {
     expect(
-      mergedEnv(
-        [{ key: 'HF_HOME', value: 'old' }],
-        [{ key: 'HF_HOME', value: 'new' }]
-      )
+      mergedEnv([{ key: 'HF_HOME', value: 'old' }], {
+        remove: [],
+        set: [{ key: 'HF_HOME', value: 'new' }]
+      })
     ).toEqual([{ key: 'HF_HOME', value: 'new' }]);
   });
 });
@@ -306,7 +316,7 @@ describe('endpoint update with a sparse record', () => {
         custom_endpoint_details: { resource_details: { env_variables: 'x' } }
       },
       'patch',
-      { env: [{ key: 'NEW', value: 'y' }] },
+      { env: { remove: [], set: [{ key: 'NEW', value: 'y' }] } },
       false
     );
     expect(

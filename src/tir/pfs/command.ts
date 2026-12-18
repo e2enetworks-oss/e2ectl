@@ -10,7 +10,7 @@ import type {
   TirPfsContextOptions,
   TirPfsCreateOptions,
   TirPfsDeleteOptions,
-  TirPfsUpdateOptions
+  TirPfsResizeOptions
 } from './types.js';
 
 interface GlobalOptions {
@@ -36,7 +36,7 @@ export function buildTirPfsCommand(runtime: CliRuntime): Command {
     'Manage TIR parallel file systems (PFS), offered in Delhi only.'
   );
   const write = (result: TirPfsCommandResult, commandInstance: Command) => {
-    if (result.action === 'update' && !result.changed) {
+    if (result.action === 'resize' && !result.changed) {
       runtime.stderr.write(
         `PFS ${result.pfs_id} is already ${result.item.size_gb ?? '?'} GB; nothing changed.\n`
       );
@@ -96,7 +96,7 @@ export function buildTirPfsCommand(runtime: CliRuntime): Command {
 
   addTirContextOptions(
     command
-      .command('update <pfsId>')
+      .command('resize <pfsId>')
       .description(
         'Grow a PFS that is ok. With --wait, also checks that the new size applied.'
       )
@@ -110,10 +110,10 @@ export function buildTirPfsCommand(runtime: CliRuntime): Command {
   ).action(
     async (
       pfsId: string,
-      options: TirPfsUpdateOptions,
+      options: TirPfsResizeOptions,
       commandInstance: Command
     ) => {
-      write(await service.update(pfsId, options), commandInstance);
+      write(await service.resize(pfsId, options), commandInstance);
     }
   );
 

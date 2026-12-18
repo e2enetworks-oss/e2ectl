@@ -342,7 +342,7 @@ function toCondition(
 export function toCertificateItem(
   raw: TirLoadBalancerApiCertificate
 ): TirLoadBalancerCertificateItem {
-  // cert_chain and the private key are never read.
+  // Only what the console shows.
   return {
     days_remaining: nul(raw.days_remaining),
     domains: raw.domains ?? [],

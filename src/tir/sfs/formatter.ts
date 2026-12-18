@@ -19,7 +19,7 @@ export function renderTirSfsResult(
       return renderTable([result.item]);
     case 'create':
       return `Created SFS.\n${renderTable(result.items)}`;
-    case 'update':
+    case 'resize':
       return result.changed
         ? `Resized SFS ${result.sfs_id}.\n${renderTable([result.item])}`
         : renderTable([result.item]);

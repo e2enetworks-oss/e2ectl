@@ -123,7 +123,7 @@ describe('tir load-balancer domain get', () => {
   });
 });
 
-describe('tir load-balancer domain attach', () => {
+describe('tir load-balancer domain add', () => {
   it('attaches a free certificate in Chennai after asking about HTTP', async () => {
     const harness = await createHarness({
       client: {
@@ -136,7 +136,7 @@ describe('tir load-balancer domain attach', () => {
     });
 
     const output = await harness.run(
-      ['domain', 'attach', '9001', '--domain', 'API.Example.com.'],
+      ['domain', 'add', '9001', '--domain', 'API.Example.com.'],
       { json: false }
     );
 
@@ -165,7 +165,7 @@ describe('tir load-balancer domain attach', () => {
     expect(
       await json.run([
         'domain',
-        'attach',
+        'add',
         '9001',
         '--domain',
         'api.example.com',
@@ -185,14 +185,14 @@ describe('tir load-balancer domain attach', () => {
     expect(
       await harness.run([
         'domain',
-        'attach',
+        'add',
         '9001',
         '--domain',
         'api.example.com',
         '--certificate-id',
         '41'
       ])
-    ).toMatchObject({ action: 'domain-attach', item: { status: 'active' } });
+    ).toMatchObject({ action: 'domain-add', item: { status: 'active' } });
     expect(harness.client.setDomain).toHaveBeenCalledWith(9001, {
       cert_mode: 'upload',
       certificate_id: 41,
@@ -227,7 +227,7 @@ describe('tir load-balancer domain attach', () => {
     ];
     for (const [args, code] of cases) {
       const error = await failureOf(
-        harness.run(['domain', 'attach', '9001', ...args])
+        harness.run(['domain', 'add', '9001', ...args])
       );
       expect(error.code, args.join(' ')).toBe(code);
     }
@@ -237,7 +237,7 @@ describe('tir load-balancer domain attach', () => {
         await failureOf(
           chennai.run([
             'domain',
-            'attach',
+            'add',
             '9001',
             '--domain',
             'api.example.com',
@@ -267,7 +267,7 @@ describe('tir load-balancer domain attach', () => {
       await harness.run(
         [
           'domain',
-          'attach',
+          'add',
           '9001',
           '--domain',
           'api.example.com',
@@ -300,7 +300,7 @@ describe('tir load-balancer domain attach', () => {
     const error = await failureOf(
       harness.run([
         'domain',
-        'attach',
+        'add',
         '9001',
         '--domain',
         'api.example.com',
@@ -330,7 +330,7 @@ describe('tir load-balancer domain attach', () => {
     const error = await failureOf(
       harness.run([
         'domain',
-        'attach',
+        'add',
         '9001',
         '--domain',
         'api.example.com',
@@ -353,20 +353,14 @@ describe('tir load-balancer domain attach', () => {
     expect(
       (
         await failureOf(
-          harness.run([
-            'domain',
-            'attach',
-            '9001',
-            '--domain',
-            'api.example.com'
-          ])
+          harness.run(['domain', 'add', '9001', '--domain', 'api.example.com'])
         )
       ).code
     ).toBe('TIR_NOT_RUNNING');
   });
 });
 
-describe('tir load-balancer domain delete', () => {
+describe('tir load-balancer domain remove', () => {
   it('asks naming the address that keeps working', async () => {
     const harness = await createHarness({
       client: { getDomain: vi.fn(() => Promise.resolve(domain())) },
@@ -374,7 +368,7 @@ describe('tir load-balancer domain delete', () => {
     });
 
     expect(
-      await harness.run(['domain', 'delete', '9001'], { json: false })
+      await harness.run(['domain', 'remove', '9001'], { json: false })
     ).toBe('Removed the custom domain from load balancer 9001.\n');
     expect(harness.confirm).toHaveBeenCalledWith(
       `Remove custom domain api.example.com from load balancer 9001? Traffic to it stops; the balancer keeps answering on ${PLATFORM_HOST}. Continue?`
@@ -385,7 +379,7 @@ describe('tir load-balancer domain delete', () => {
   it('says there is no domain to remove', async () => {
     const harness = await createHarness();
     const error = await failureOf(
-      harness.run(['domain', 'delete', '9001', '--force'])
+      harness.run(['domain', 'remove', '9001', '--force'])
     );
     expect(error.code).toBe('TIR_NOT_FOUND');
     expect(error.message).toBe('Load balancer 9001 has no custom domain.');

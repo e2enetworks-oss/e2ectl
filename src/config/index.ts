@@ -42,6 +42,7 @@ export type {
 export type { CredentialResolutionStore } from './resolver.js';
 export {
   CONTEXT_ENV_VAR_BY_FIELD,
+  LOCATIONS,
   PROFILE_ENV_VAR,
   TIR_CONTEXT_ENV_VAR_BY_FIELD
 } from './types.js';
@@ -59,4 +60,4 @@ export {
   type SetupPlatform,
   type SetupValues
 } from './platform-setup.js';
-export { findLocation, normalizeLocation, type Location } from './checks.js';
+export { joinWords } from './checks.js';

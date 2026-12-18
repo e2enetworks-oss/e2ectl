@@ -4,7 +4,7 @@ import {
   type ResolvedCredentials
 } from '../../config/index.js';
 import { formatMyAccountCommand } from '../api.js';
-import { CliError, EXIT_CODES } from '../../core/errors.js';
+import { CliError, EXIT_CODES, unexpectedMessage } from '../../core/errors.js';
 import type { SecurityGroupClient } from './client.js';
 import type {
   SecurityGroupCreateRequest,
@@ -552,19 +552,24 @@ async function resolveCreatedSecurityGroupId(
     return returnedId;
   }
 
-  const matches = (await client.listSecurityGroups()).filter(
-    (item) => item.name === securityGroupName
-  );
-
-  if (matches.length === 1) {
-    return matches[0]!.id;
+  let reason: string;
+  try {
+    const matches = (await client.listSecurityGroups()).filter(
+      (item) => item.name === securityGroupName
+    );
+    if (matches.length === 1) {
+      return matches[0]!.id;
+    }
+    reason = `Matching security groups found: ${matches.length}`;
+  } catch (error: unknown) {
+    reason = `Reason: ${unexpectedMessage(error)}`;
   }
 
   throw new CliError(
     `Security group "${securityGroupName}" was created, but the CLI could not determine its id safely.`,
     {
       code: 'SECURITY_GROUP_ID_LOOKUP_FAILED',
-      details: [`Matching security groups found: ${matches.length}`],
+      details: [reason],
       // The group exists; running create again makes a second one.
       exitCode: EXIT_CODES.general,
       suggestion: `Run ${formatMyAccountCommand('security-group list')} and use the exact name to inspect the new security-group id.`

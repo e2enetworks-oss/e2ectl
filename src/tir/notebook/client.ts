@@ -1,12 +1,11 @@
 // The one client for /notebooks/, shared by containers and VMs.
-// API quirks:
+// API notes:
 // - A 404 says "Bad Request" in its message; services decide by status.
 // - errors is {} on success, and a string, list or dict on failure.
 // - Statuses are mixed case ("ready", "Saving Image"); see toTirStatus.
 // - kind filters the list only with is_advanced_search=true; without it
 //   containers and VMs both come back (the rename check wants that).
-// - The list and get ask the cluster for every status and public IP, so a
-//   big project is slow. The list is never polled.
+// - The list is never polled; waits read one notebook.
 // - committed_info is on get only. reserve_ip and vpc_ips are null, not [],
 //   when empty. e2e_registry_id is a string on get.
 // - Action replies carry no notebook ({}); re-read for state. Rename
@@ -18,15 +17,12 @@
 //   image_tag must always be sent on a saved-image create.
 // - Field names differ: create disk_size_in_gb, resize size; create
 //   reserve_ip_id, actions reserved_ip_id.
-// - A PUT on a committed notebook ignores the plan and changes only the
-//   end-of-term action, so the services refuse plan changes there.
-// - Logs and startup-script attach skip the per-project check; services
-//   always read the notebook in the project first.
-// - A VPC IP attach answers once it is scheduled; the IP's connection
-//   status moves from Connecting to Connected. An id that is not a VPC IP
-//   fails with a 500, so services check the id first.
+// - A PUT on a committed notebook changes only the end-of-term action, so the
+//   services refuse plan changes there.
+// - Services read the notebook in its project first.
+// - A VPC IP attach answers once it is scheduled; the IP's connection status
+//   moves from Connecting to Connected. Services check the id first.
 // - delete takes reserve_public_ip as "true" or "false".
-// - The admin-lock text says "VM actions" for containers too; never shown.
 // - A saved image has no get route (DELETE only), so waits read the list.
 import type { ApiEnvelope, ApiTransport } from '../../http/index.js';
 import type {

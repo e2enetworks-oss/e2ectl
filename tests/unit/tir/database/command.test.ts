@@ -742,7 +742,9 @@ describe('tir database connect and replicas', () => {
     const { stderr, stdout } = await run(['replica', 'add', '9101', '--force']);
     expect(stdout).toContain('Added a read replica');
     expect(stdout).toContain('pg-9101');
-    expect(stderr).toContain('9.5 INR/hr');
+    expect(stderr).toContain(
+      'This adds 1 node at 9.5 INR per node per hour, 9.5 INR per hour more. Storage is billed separately.'
+    );
     expect(client.addReplica).toHaveBeenCalledWith(9101);
   });
 
@@ -769,7 +771,7 @@ describe('tir database connect and replicas', () => {
       'replica',
       'remove',
       '9101',
-      '--replica',
+      '--node-name',
       'pg-9101-r1'
     ]);
     expect(stdout).toContain('Removed read replica pg-9101-r1');
@@ -784,7 +786,7 @@ describe('tir database connect and replicas', () => {
       client,
       confirm: false,
       interactive: true
-    }).run(['replica', 'remove', '9101', '--replica', 'pg-9101-r1']);
+    }).run(['replica', 'remove', '9101', '--node-name', 'pg-9101-r1']);
     expect(human.stdout).toBe('Removal cancelled.\n');
     expect(client.removeReplica).not.toHaveBeenCalled();
 
@@ -802,7 +804,7 @@ describe('tir database connect and replicas', () => {
         'replica',
         'remove',
         '9101',
-        '--replica',
+        '--node-name',
         'nonsense',
         '--force'
       ])
@@ -926,6 +928,30 @@ describe('tir database edit actions', () => {
       ])
     ).rejects.toMatchObject({
       code: 'TIR_DATABASE_EXTENSION_ALREADY_INSTALLED'
+    });
+  });
+
+  it('names the installed extensions when others failed', async () => {
+    const client = fakeClient({
+      addExtensions: vi.fn(async () => ({
+        already_installed: [],
+        extensions: [],
+        failed: { pg_trgm: 'timeout' },
+        installed: ['vector']
+      }))
+    });
+    await expect(
+      fixture({ client }).run([
+        'extension',
+        'add',
+        '9101',
+        '--extension',
+        'pg_trgm'
+      ])
+    ).rejects.toMatchObject({
+      code: 'TIR_DATABASE_EXTENSION_FAILED',
+      details: ['Installed: vector', 'pg_trgm: timeout'],
+      doneIds: [9101]
     });
   });
 
@@ -1512,7 +1538,7 @@ describe('tir database write and read failures', () => {
             throw failure();
           })
         },
-        ['replica', 'remove', '9101', '--replica', 'pg-9101-r1', '--force']
+        ['replica', 'remove', '9101', '--node-name', 'pg-9101-r1', '--force']
       ],
       [
         'allowlist update',
@@ -1844,6 +1870,13 @@ describe('tir database write and read failures', () => {
       '12',
       '--force'
     ]);
+
+    for (const client of [same, none]) {
+      expect(client.attachParameterGroup).not.toHaveBeenCalled();
+      expect(client.detachParameterGroup).not.toHaveBeenCalled();
+      expect(client.attachVpc).not.toHaveBeenCalled();
+      expect(client.detachVpc).not.toHaveBeenCalled();
+    }
   });
 
   it('declines each restart confirmation without writing', async () => {
@@ -1922,7 +1955,8 @@ describe('tir database write and read failures', () => {
         })
       )
     });
-    await fixture({ client: attached }).run([
+    const { stdout } = await fixture({ client: attached }).run([
+      '--json',
       'vpc',
       'attach',
       '9101',
@@ -1931,6 +1965,11 @@ describe('tir database write and read failures', () => {
       '--force',
       '--wait'
     ]);
+    expect(attached.attachVpc).toHaveBeenCalledWith(9101, { vpc_id: 12 });
+    expect(JSON.parse(stdout)).toMatchObject({
+      done_ids: [12],
+      private_ip: '10.0.12.7'
+    });
 
     const pending = fakeClient({
       getDatabase: vi.fn(async () =>
@@ -2060,18 +2099,22 @@ describe('tir database write and read failures', () => {
         '--password-file',
         '-'
       ])
-    ).rejects.toMatchObject({ code: 'TIR_DATABASE_USER_PROTECTED' });
+    ).rejects.toMatchObject({ code: 'TIR_DATABASE_USER_NOT_FOUND' });
     const weak = await passwordFile();
-    await expect(
-      fixture().run([
-        'user',
-        'reset-password',
-        '9101',
-        'admin',
-        '--password-file',
-        weak
-      ])
-    ).resolves.toBeDefined();
+    const client = fakeClient();
+    await fixture({ client }).run([
+      'user',
+      'reset-password',
+      '9101',
+      'admin',
+      '--password-file',
+      weak
+    ]);
+    expect(client.resetPassword).toHaveBeenCalledWith(
+      9101,
+      'admin',
+      expect.any(String)
+    );
   });
 });
 
@@ -2132,7 +2175,7 @@ describe('tir database state guards', () => {
       ['resize', '9101', '--disk', '250'],
       ['connect', '9101'],
       ['replica', 'add', '9101', '--force'],
-      ['replica', 'remove', '9101', '--replica', 'pg-9101-r1', '--force'],
+      ['replica', 'remove', '9101', '--node-name', 'pg-9101-r1', '--force'],
       ['allowlist', 'update', '9101', '--cidr', '198.51.100.7', '--force'],
       ['parameter-group', 'attach', '9101', '--parameter-group-id', '88'],
       ['parameter-group', 'detach', '9101'],
@@ -2265,7 +2308,7 @@ describe('tir database --wait', () => {
         'addReplica'
       ],
       [
-        ['replica', 'remove', '9101', '--replica', 'pg-9101-r1', '--force'],
+        ['replica', 'remove', '9101', '--node-name', 'pg-9101-r1', '--force'],
         [database({ replicas: 2 }), database({ replicas: 1 })],
         'removeReplica'
       ]
@@ -2301,7 +2344,7 @@ describe('tir database --wait', () => {
       '--wait'
     ]);
     const parsedAttach = JSON.parse(attached.stdout);
-    expect(parsedAttach.done_ids).toEqual([9101]);
+    expect(parsedAttach.done_ids).toEqual([88]);
     expect(parsedAttach.warnings).toBeUndefined();
     expect(attach.attachParameterGroup).toHaveBeenCalledWith(9101, 88);
     expect(attach.restartDatabase).toHaveBeenCalledWith(9101);
@@ -2368,7 +2411,7 @@ describe('tir database --wait', () => {
       '--force',
       '--wait'
     ]);
-    expect(JSON.parse(detached.stdout).done_ids).toEqual([9101]);
+    expect(JSON.parse(detached.stdout).done_ids).toEqual([12]);
     expect(detached.stderr).toContain('Database 9101: detached');
 
     const attach = fakeClient({
@@ -2607,7 +2650,7 @@ describe('tir database edge inputs', () => {
     );
   });
 
-  it('rejects a blank version or no --cidr before any call', async () => {
+  it('rejects a blank version or --cidr before any call', async () => {
     const password = await passwordFile();
     const args = [
       'create',
@@ -2629,10 +2672,10 @@ describe('tir database edge inputs', () => {
       ])
     ).rejects.toMatchObject({ code: 'USAGE', message: 'Give --db-version.' });
     await expect(
-      fixture({ client }).run([...args, '--db-version', '16'])
+      fixture({ client }).run([...args, '--db-version', '16', '--cidr', ' '])
     ).rejects.toMatchObject({ code: 'USAGE' });
     await expect(
-      fixture({ client }).run(['allowlist', 'update', '9101'])
+      fixture({ client }).run(['allowlist', 'update', '9101', '--cidr', ' '])
     ).rejects.toMatchObject({ code: 'USAGE' });
     expect(client.createDatabase).not.toHaveBeenCalled();
     expect(client.updateAllowlist).not.toHaveBeenCalled();
@@ -2677,7 +2720,10 @@ describe('tir database edge inputs', () => {
     ]);
     const parsed = JSON.parse(stdout);
     expect(parsed.nodes).toEqual([]);
-    expect(parsed.warnings).toEqual(['It adds another node to the bill.']);
+    expect(parsed.warnings).toEqual([
+      "This adds 1 node at the plan's hourly rate. Storage is billed separately.",
+      'The replica was added, but its nodes could not be read. Check `e2ectl tir database node list 9101`.'
+    ]);
 
     const unnamed = fakeClient({
       listNodes: vi.fn(async () => [{ name: null }, { name: 'pg-9101-r1' }])
@@ -2702,7 +2748,7 @@ describe('tir database edge inputs', () => {
         'replica',
         'remove',
         '9101',
-        '--replica',
+        '--node-name',
         'pg-9101-r1',
         '--force'
       ])
@@ -2760,9 +2806,15 @@ describe('tir database edge inputs', () => {
           >
       )
     });
-    for (const extra of [[], ['--extension', ' ']]) {
+    for (const blank of ['', ' ']) {
       await expect(
-        fixture({ client }).run(['extension', 'add', '9101', ...extra])
+        fixture({ client }).run([
+          'extension',
+          'add',
+          '9101',
+          '--extension',
+          blank
+        ])
       ).rejects.toMatchObject({
         code: 'USAGE',
         message: 'Give at least one --extension.'

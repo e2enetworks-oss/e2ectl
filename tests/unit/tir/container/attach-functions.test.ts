@@ -144,7 +144,7 @@ describe('ssh key attach', () => {
     });
 
     await expect(
-      sshKeyAttach(context, { sshKeyId: ['77'] })
+      sshKeyAttach(() => Promise.resolve(context), { sshKeyId: ['77'] })
     ).rejects.toMatchObject({ code: 'TIR_CONTAINER_NO_SECURITY_GROUP' });
     expect(notebooks.updateSshKeys).not.toHaveBeenCalled();
   });
@@ -157,7 +157,7 @@ describe('ssh key attach', () => {
     });
 
     await expect(
-      sshKeyAttach(context, { sshKeyId: ['77'] })
+      sshKeyAttach(() => Promise.resolve(context), { sshKeyId: ['77'] })
     ).rejects.toMatchObject({
       code: 'API_REQUEST_FAILED',
       doneIds: [77]
@@ -173,26 +173,28 @@ describe('ssh key attach', () => {
     });
 
     await expect(
-      sshKeyAttach(context, { sshKeyId: ['77'] })
+      sshKeyAttach(() => Promise.resolve(context), { sshKeyId: ['77'] })
     ).rejects.toMatchObject({ doneIds: [] });
   });
 
   it('works on a stopped container and refuses one still settling', async () => {
     const stopped = build({ raw: { status: 'stopped' } });
     await expect(
-      sshKeyAttach(stopped.context, { sshKeyId: ['77'] })
+      sshKeyAttach(() => Promise.resolve(stopped.context), { sshKeyId: ['77'] })
     ).resolves.toMatchObject({ done_ids: [77] });
 
     const waiting = build({ raw: { status: 'waiting' } });
     await expect(
-      sshKeyAttach(waiting.context, { sshKeyId: ['77'] })
+      sshKeyAttach(() => Promise.resolve(waiting.context), { sshKeyId: ['77'] })
     ).rejects.toMatchObject({ code: 'TIR_NOT_RUNNING' });
   });
 
   it('needs at least one --ssh-key-id', async () => {
     const { context } = build();
 
-    await expect(sshKeyAttach(context, {})).rejects.toMatchObject({
+    await expect(
+      sshKeyAttach(() => Promise.resolve(context), {})
+    ).rejects.toMatchObject({
       code: 'USAGE',
       message: 'Pass --ssh-key-id <id>.'
     });
@@ -204,7 +206,10 @@ describe('ssh key detach', () => {
     const { context } = build();
 
     await expect(
-      sshKeyDetach(context, { all: true, sshKeyId: ['77'] })
+      sshKeyDetach(() => Promise.resolve(context), {
+        all: true,
+        sshKeyId: ['77']
+      })
     ).rejects.toMatchObject({ code: 'USAGE' });
   });
 
@@ -212,7 +217,7 @@ describe('ssh key detach', () => {
     const { confirm, context, notebooks } = build({ confirm: false });
 
     await expect(
-      sshKeyDetach(context, { sshKeyId: ['77'] })
+      sshKeyDetach(() => Promise.resolve(context), { sshKeyId: ['77'] })
     ).resolves.toMatchObject({
       action: 'ssh-key-detach',
       cancelled: true,
@@ -225,7 +230,9 @@ describe('ssh key detach', () => {
   it('does nothing with --all on a container that has no keys', async () => {
     const { context } = build({ raw: { ssh_keys: null } });
 
-    await expect(sshKeyDetach(context, { all: true })).resolves.toMatchObject({
+    await expect(
+      sshKeyDetach(() => Promise.resolve(context), { all: true })
+    ).resolves.toMatchObject({
       action: 'ssh-key-detach',
       cancelled: false,
       done_ids: []
@@ -238,7 +245,9 @@ describe('security groups', () => {
     const { confirm, context } = build({ confirm: false });
 
     await expect(
-      securityGroupDetach(context, { securityGroupId: ['11442'] })
+      securityGroupDetach(() => Promise.resolve(context), {
+        securityGroupId: ['11442']
+      })
     ).resolves.toMatchObject({ cancelled: true });
     expect(confirm).toHaveBeenCalled();
   });
@@ -252,7 +261,7 @@ describe('security groups', () => {
     });
 
     await expect(
-      securityGroupDetach(context, {
+      securityGroupDetach(() => Promise.resolve(context), {
         force: true,
         securityGroupId: ['11442']
       })
@@ -269,7 +278,7 @@ describe('security groups', () => {
     });
 
     await expect(
-      securityGroupDetach(context, {
+      securityGroupDetach(() => Promise.resolve(context), {
         force: true,
         securityGroupId: ['11442']
       })
@@ -287,7 +296,9 @@ describe('security groups', () => {
     });
 
     await expect(
-      securityGroupAttach(context, { securityGroupId: ['11442'] })
+      securityGroupAttach(() => Promise.resolve(context), {
+        securityGroupId: ['11442']
+      })
     ).rejects.toBe(boom);
   });
 });
@@ -296,10 +307,14 @@ describe('reserved and floating IPs', () => {
   it('needs a reserved IP id to attach or detach', async () => {
     const { context } = build();
 
-    await expect(reservedIpAttach(context, {})).rejects.toMatchObject({
+    await expect(
+      reservedIpAttach(() => Promise.resolve(context), {})
+    ).rejects.toMatchObject({
       code: 'EMPTY_REQUIRED_VALUE'
     });
-    await expect(reservedIpDetach(context, {})).rejects.toMatchObject({
+    await expect(
+      reservedIpDetach(() => Promise.resolve(context), {})
+    ).rejects.toMatchObject({
       code: 'EMPTY_REQUIRED_VALUE'
     });
   });
@@ -311,7 +326,7 @@ describe('reserved and floating IPs', () => {
     });
 
     await expect(
-      reservedIpDetach(context, { reservedIpId: '77' })
+      reservedIpDetach(() => Promise.resolve(context), { reservedIpId: '77' })
     ).resolves.toMatchObject({ cancelled: true });
     expect(confirm).toHaveBeenCalled();
   });
@@ -370,7 +385,7 @@ describe('datasets', () => {
     const { confirm, context } = build({ confirm: false });
 
     await expect(
-      datasetAttach(context, { datasetId: ['88'] })
+      datasetAttach(() => Promise.resolve(context), { datasetId: ['88'] })
     ).resolves.toMatchObject({ cancelled: true });
     expect(confirm).toHaveBeenCalled();
   });
@@ -379,7 +394,7 @@ describe('datasets', () => {
     const { context } = build({ datasets: [] });
 
     await expect(
-      datasetAttach(context, { datasetId: ['88'] })
+      datasetAttach(() => Promise.resolve(context), { datasetId: ['88'] })
     ).rejects.toMatchObject({ code: 'TIR_NOT_FOUND' });
   });
 
@@ -387,7 +402,7 @@ describe('datasets', () => {
     const { confirm, context } = build({ confirm: false });
 
     await expect(
-      datasetDetach(context, { datasetId: ['88'] })
+      datasetDetach(() => Promise.resolve(context), { datasetId: ['88'] })
     ).resolves.toMatchObject({ cancelled: true });
     expect(confirm).toHaveBeenCalled();
   });
@@ -395,7 +410,9 @@ describe('datasets', () => {
   it('does not warn about a restart on a stopped detach', async () => {
     const { context } = build({ raw: { status: 'stopped' } });
 
-    const result = await datasetDetach(context, { datasetId: ['88'] });
+    const result = await datasetDetach(() => Promise.resolve(context), {
+      datasetId: ['88']
+    });
     expect(result).not.toHaveProperty('warnings');
     expect(result).toMatchObject({ cancelled: false, done_ids: [88] });
   });
@@ -426,7 +443,9 @@ describe('SFS', () => {
   it('needs at least one --sfs-id', async () => {
     const { context } = build();
 
-    await expect(sfsAttach(context, {})).rejects.toMatchObject({
+    await expect(
+      sfsAttach(() => Promise.resolve(context), {})
+    ).rejects.toMatchObject({
       code: 'USAGE'
     });
   });
@@ -435,7 +454,7 @@ describe('SFS', () => {
     const { confirm, context } = build({ confirm: false });
 
     await expect(
-      sfsAttach(context, { sfsId: ['62:/mnt/data'] })
+      sfsAttach(() => Promise.resolve(context), { sfsId: ['62:/mnt/data'] })
     ).resolves.toMatchObject({ cancelled: true });
     expect(confirm).toHaveBeenCalled();
   });
@@ -443,7 +462,9 @@ describe('SFS', () => {
   it('attaches on a stopped container without a restart warning', async () => {
     const { context } = build({ raw: { status: 'stopped' } });
 
-    const result = await sfsAttach(context, { sfsId: ['62:/mnt/data'] });
+    const result = await sfsAttach(() => Promise.resolve(context), {
+      sfsId: ['62:/mnt/data']
+    });
     expect(result).not.toHaveProperty('warnings');
     expect(result).toMatchObject({
       cancelled: false,
@@ -454,7 +475,9 @@ describe('SFS', () => {
   it('returns cancelled when a detach question is declined', async () => {
     const { confirm, context } = build({ confirm: false });
 
-    await expect(sfsDetach(context, { sfsId: ['62'] })).resolves.toMatchObject({
+    await expect(
+      sfsDetach(() => Promise.resolve(context), { sfsId: ['62'] })
+    ).resolves.toMatchObject({
       cancelled: true
     });
     expect(confirm).toHaveBeenCalled();
@@ -463,7 +486,9 @@ describe('SFS', () => {
   it('detaches on a stopped container without a restart warning', async () => {
     const { context } = build({ raw: { status: 'stopped' } });
 
-    const result = await sfsDetach(context, { sfsId: ['62'] });
+    const result = await sfsDetach(() => Promise.resolve(context), {
+      sfsId: ['62']
+    });
     expect(result).not.toHaveProperty('warnings');
     expect(result).toMatchObject({ cancelled: false, done_ids: [62] });
   });
@@ -500,7 +525,7 @@ describe('PFS', () => {
     const { confirm, context } = build({ confirm: false });
 
     await expect(
-      pfsAttach(context, { pfsId: ['5:/mnt/pfs'] })
+      pfsAttach(() => Promise.resolve(context), { pfsId: ['5:/mnt/pfs'] })
     ).resolves.toMatchObject({ cancelled: true });
     expect(confirm).toHaveBeenCalled();
   });
@@ -509,14 +534,16 @@ describe('PFS', () => {
     const { context } = build({ pfs: [] });
 
     await expect(
-      pfsAttach(context, { pfsId: ['5:/mnt/pfs'] })
+      pfsAttach(() => Promise.resolve(context), { pfsId: ['5:/mnt/pfs'] })
     ).rejects.toMatchObject({ code: 'TIR_NOT_FOUND' });
   });
 
   it('attaches on a stopped container without a restart warning', async () => {
     const { context } = build({ raw: { status: 'stopped' } });
 
-    const result = await pfsAttach(context, { pfsId: ['5:/mnt/pfs'] });
+    const result = await pfsAttach(() => Promise.resolve(context), {
+      pfsId: ['5:/mnt/pfs']
+    });
     expect(result).not.toHaveProperty('warnings');
     expect(result).toMatchObject({ cancelled: false, read_only: false });
   });
@@ -524,7 +551,9 @@ describe('PFS', () => {
   it('returns cancelled when a detach question is declined', async () => {
     const { confirm, context } = build({ confirm: false });
 
-    await expect(pfsDetach(context, { pfsId: ['5'] })).resolves.toMatchObject({
+    await expect(
+      pfsDetach(() => Promise.resolve(context), { pfsId: ['5'] })
+    ).resolves.toMatchObject({
       cancelled: true
     });
     expect(confirm).toHaveBeenCalled();
@@ -533,7 +562,9 @@ describe('PFS', () => {
   it('detaches on a stopped container without a restart warning', async () => {
     const { context } = build({ raw: { status: 'stopped' } });
 
-    const result = await pfsDetach(context, { pfsId: ['5'] });
+    const result = await pfsDetach(() => Promise.resolve(context), {
+      pfsId: ['5']
+    });
     expect(result).not.toHaveProperty('warnings');
     expect(result).toMatchObject({ cancelled: false, done_ids: [5] });
   });
@@ -544,7 +575,9 @@ describe('startup scripts', () => {
     const { confirm, context } = build({ confirm: false });
 
     await expect(
-      startupScriptDetach(context, { startupScriptId: ['9'] })
+      startupScriptDetach(() => Promise.resolve(context), {
+        startupScriptId: ['9']
+      })
     ).resolves.toMatchObject({ cancelled: true });
     expect(confirm).toHaveBeenCalled();
   });
@@ -552,7 +585,9 @@ describe('startup scripts', () => {
   it('refuses a script that is not attached, before any write', async () => {
     const { context, notebooks } = build({});
     await expect(
-      startupScriptDetach(context, { startupScriptId: ['9', '999'] })
+      startupScriptDetach(() => Promise.resolve(context), {
+        startupScriptId: ['9', '999']
+      })
     ).rejects.toThrow('Startup scripts 999 are not attached');
     expect(notebooks.detachStartupScripts).not.toHaveBeenCalled();
   });
@@ -562,9 +597,13 @@ describe('startup scripts', () => {
       notebooks: { detachStartupScripts: vi.fn(() => Promise.resolve()) }
     });
     await expect(
-      startupScriptDetach(context, { startupScriptId: ['9'] })
+      startupScriptDetach(() => Promise.resolve(context), {
+        startupScriptId: ['9']
+      })
     ).rejects.toMatchObject({
-      code: 'USAGE',
+      code: 'TIR_WRITE_UNCERTAIN',
+      doneIds: [],
+      exitCode: 1,
       message: 'Startup scripts 9 are still attached to container 4821.'
     });
     expect(notebooks.detachStartupScripts).toHaveBeenCalledWith(4821, [9]);
@@ -580,7 +619,9 @@ describe('startup scripts', () => {
       }
     });
     await expect(
-      startupScriptDetach(context, { startupScriptId: ['9'] })
+      startupScriptDetach(() => Promise.resolve(context), {
+        startupScriptId: ['9']
+      })
     ).resolves.toMatchObject({ cancelled: false, done_ids: [9] });
   });
 });
@@ -617,7 +658,7 @@ describe('alerts', () => {
     const { context } = build({ alert: { ...ALERT, resource_type_key: key } });
 
     await expect(
-      alertAttach(context, { alertId: ['14'] })
+      alertAttach(() => Promise.resolve(context), { alertId: ['14'] })
     ).rejects.toMatchObject({
       code: 'USAGE',
       message: `Alert 14 watches ${label}; pick a container alert from \`e2ectl tir alert list --resource-type container\`.`
@@ -636,7 +677,7 @@ describe('alerts', () => {
     });
 
     await expect(
-      alertAttach(context, { alertId: ['14'] })
+      alertAttach(() => Promise.resolve(context), { alertId: ['14'] })
     ).rejects.toMatchObject({
       code: 'TIR_NOT_RUNNING',
       message: 'Container 4821 must be running.'
@@ -648,7 +689,9 @@ describe('alerts', () => {
     const { context } = build({
       notebooks: { attachAlert: vi.fn(() => Promise.reject(boom)) }
     });
-    await expect(alertAttach(context, { alertId: ['14'] })).rejects.toBe(boom);
+    await expect(
+      alertAttach(() => Promise.resolve(context), { alertId: ['14'] })
+    ).rejects.toBe(boom);
   });
 
   it('refuses an alert that is not attached', async () => {
@@ -659,7 +702,7 @@ describe('alerts', () => {
     });
 
     await expect(
-      alertDetach(context, { alertId: ['14'] })
+      alertDetach(() => Promise.resolve(context), { alertId: ['14'] })
     ).rejects.toMatchObject({ code: 'TIR_NOT_FOUND' });
   });
 
@@ -676,7 +719,10 @@ describe('alerts', () => {
     });
 
     await expect(
-      alertDetach(context, { alertId: ['14'], force: true })
+      alertDetach(() => Promise.resolve(context), {
+        alertId: ['14'],
+        force: true
+      })
     ).resolves.toMatchObject({ cancelled: false, done_ids: [14] });
     expect(notebooks.detachAlert).toHaveBeenCalledWith(4821, 901);
   });
@@ -692,7 +738,7 @@ describe('alerts', () => {
     });
 
     await expect(
-      alertDetach(context, { alertId: ['14'] })
+      alertDetach(() => Promise.resolve(context), { alertId: ['14'] })
     ).resolves.toMatchObject({ cancelled: true });
     expect(confirm).toHaveBeenCalled();
   });
@@ -712,7 +758,10 @@ describe('reserved IP detach failures', () => {
     });
 
     await expect(
-      reservedIpDetach(context, { force: true, reservedIpId: '77' })
+      reservedIpDetach(() => Promise.resolve(context), {
+        force: true,
+        reservedIpId: '77'
+      })
     ).rejects.toMatchObject({
       code: 'API_REQUEST_FAILED',
       suggestion: 'Attach another reserved IP first.'
@@ -728,7 +777,10 @@ describe('reserved IP detach failures', () => {
     });
 
     await expect(
-      reservedIpDetach(context, { force: true, reservedIpId: '77' })
+      reservedIpDetach(() => Promise.resolve(context), {
+        force: true,
+        reservedIpId: '77'
+      })
     ).rejects.toMatchObject({ code: 'API_REQUEST_FAILED' });
   });
 
@@ -740,7 +792,10 @@ describe('reserved IP detach failures', () => {
       }
     });
     await expect(
-      reservedIpDetach(server.context, { force: true, reservedIpId: '77' })
+      reservedIpDetach(() => Promise.resolve(server.context), {
+        force: true,
+        reservedIpId: '77'
+      })
     ).rejects.toMatchObject({ code: 'API_REQUEST_FAILED' });
 
     const boom = new Error('socket closed');
@@ -749,7 +804,10 @@ describe('reserved IP detach failures', () => {
       notebooks: { runAction: vi.fn(() => Promise.reject(boom)) }
     });
     await expect(
-      reservedIpDetach(plain.context, { force: true, reservedIpId: '77' })
+      reservedIpDetach(() => Promise.resolve(plain.context), {
+        force: true,
+        reservedIpId: '77'
+      })
     ).rejects.toBe(boom);
   });
 });
@@ -797,14 +855,18 @@ describe('listing and write failures', () => {
       notebooks: { attachDatasets: vi.fn(() => Promise.reject(failure)) }
     });
     await expect(
-      datasetAttach(attach.context, { datasetId: ['88'] })
+      datasetAttach(() => Promise.resolve(attach.context), {
+        datasetId: ['88']
+      })
     ).rejects.toMatchObject({ doneIds: [] });
 
     const detach = build({
       notebooks: { detachDatasets: vi.fn(() => Promise.reject(failure)) }
     });
     await expect(
-      datasetDetach(detach.context, { datasetId: ['88'] })
+      datasetDetach(() => Promise.resolve(detach.context), {
+        datasetId: ['88']
+      })
     ).rejects.toMatchObject({ doneIds: [] });
   });
 
@@ -814,14 +876,14 @@ describe('listing and write failures', () => {
       notebooks: { unmountSfs: vi.fn(() => Promise.reject(failure)) }
     });
     await expect(
-      sfsDetach(sfs.context, { sfsId: ['62'] })
+      sfsDetach(() => Promise.resolve(sfs.context), { sfsId: ['62'] })
     ).rejects.toMatchObject({ doneIds: [] });
 
     const pfs = build({
       notebooks: { unmountPfs: vi.fn(() => Promise.reject(failure)) }
     });
     await expect(
-      pfsDetach(pfs.context, { pfsId: ['5'] })
+      pfsDetach(() => Promise.resolve(pfs.context), { pfsId: ['5'] })
     ).rejects.toMatchObject({ doneIds: [] });
   });
 
@@ -833,8 +895,28 @@ describe('listing and write failures', () => {
     });
 
     await expect(
-      pfsAttach(context, { pfsId: ['5:/mnt/pfs'] })
+      pfsAttach(() => Promise.resolve(context), { pfsId: ['5:/mnt/pfs'] })
     ).rejects.toMatchObject({ doneIds: [] });
+  });
+
+  it('fails when only some startup scripts landed', async () => {
+    const { context } = build({
+      notebooks: {
+        attachStartupScripts: vi.fn(() => Promise.resolve()),
+        getNotebook: vi.fn(() =>
+          Promise.resolve({ ...NOTEBOOK, init_scripts: [{ id: 9 }] })
+        )
+      }
+    });
+    await expect(
+      startupScriptAttach(() => Promise.resolve(context), {
+        startupScriptId: ['9', '999']
+      })
+    ).rejects.toMatchObject({
+      code: 'TIR_NOT_FOUND',
+      doneIds: [9],
+      exitCode: 1
+    });
   });
 
   it('reports startup script attach and detach write failures', async () => {
@@ -845,7 +927,9 @@ describe('listing and write failures', () => {
       }
     });
     await expect(
-      startupScriptAttach(attach.context, { startupScriptId: ['9'] })
+      startupScriptAttach(() => Promise.resolve(attach.context), {
+        startupScriptId: ['9']
+      })
     ).rejects.toMatchObject({ doneIds: [] });
 
     const detach = build({
@@ -854,7 +938,9 @@ describe('listing and write failures', () => {
       }
     });
     await expect(
-      startupScriptDetach(detach.context, { startupScriptId: ['9'] })
+      startupScriptDetach(() => Promise.resolve(detach.context), {
+        startupScriptId: ['9']
+      })
     ).rejects.toMatchObject({ doneIds: [] });
   });
 
@@ -871,7 +957,10 @@ describe('listing and write failures', () => {
     });
 
     await expect(
-      alertDetach(context, { alertId: ['14'], force: true })
+      alertDetach(() => Promise.resolve(context), {
+        alertId: ['14'],
+        force: true
+      })
     ).rejects.toMatchObject({ doneIds: [] });
   });
 
@@ -888,7 +977,7 @@ describe('listing and write failures', () => {
     });
 
     await expect(
-      sfsAttach(context, { sfsId: ['62:/mnt/data'] })
+      sfsAttach(() => Promise.resolve(context), { sfsId: ['62:/mnt/data'] })
     ).resolves.toMatchObject({ cancelled: false });
   });
 });

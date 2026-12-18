@@ -477,7 +477,7 @@ describe('tir security-group create', () => {
     );
 
     expect(create?.helpInformation().replaceAll(/\s+/g, ' ')).toContain(
-      'The platform allows single hosts only; a rule for a whole subnet is not possible yet.'
+      'Each rule takes one address. For several addresses add one rule each'
     );
   });
 
@@ -556,7 +556,7 @@ describe('tir security-group update', () => {
     );
 
     expect(update?.helpInformation().replaceAll(/\s+/g, ' ')).toContain(
-      'The platform allows single hosts only; a rule for a whole subnet is not possible yet.'
+      'Each rule takes one address. For several addresses add one rule each'
     );
   });
 

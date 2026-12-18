@@ -55,7 +55,7 @@ describe('tir autoscale-group schedules', () => {
       '501',
       '--cron',
       ' 30  6 * * 1 ',
-      '--count',
+      '--vms',
       '4'
     ]);
 
@@ -106,7 +106,7 @@ describe('tir autoscale-group schedules', () => {
       '501',
       '--cron',
       '0 9 * * *',
-      '--count',
+      '--vms',
       '2',
       '--hold',
       'permanent',
@@ -126,7 +126,7 @@ describe('tir autoscale-group schedules', () => {
         '501',
         '--cron',
         '0 9 * * *',
-        '--count',
+        '--vms',
         '2',
         '--name',
         'Schedule 3'
@@ -144,7 +144,7 @@ describe('tir autoscale-group schedules', () => {
         '501',
         '--cron',
         '0 9 * * *',
-        '--count',
+        '--vms',
         '2'
       ])
     );
@@ -164,7 +164,7 @@ describe('tir autoscale-group schedules', () => {
         '501',
         '--cron',
         '0 9 * *',
-        '--count',
+        '--vms',
         '2'
       ])
     ).rejects.toMatchObject({ exitCode: 2 });
@@ -176,7 +176,7 @@ describe('tir autoscale-group schedules', () => {
         '501',
         '--cron',
         '0 9 * * *',
-        '--count',
+        '--vms',
         '5'
       ])
     ).rejects.toMatchObject({ exitCode: 2 });
@@ -202,7 +202,7 @@ describe('tir autoscale-group schedules', () => {
         '501',
         '--cron',
         '0 9 * * *',
-        '--count',
+        '--vms',
         '2'
       ])
     );
@@ -224,7 +224,7 @@ describe('tir autoscale-group schedules', () => {
       'update',
       '501',
       '92',
-      '--count',
+      '--vms',
       '2',
       '--hold',
       '4h'
@@ -289,7 +289,7 @@ describe('tir autoscale-group schedules', () => {
       harness.run(['schedule', 'update', '501', '91'])
     ).rejects.toMatchObject({ code: 'USAGE' });
     await expect(
-      harness.run(['schedule', 'update', '501', '99', '--count', '2'])
+      harness.run(['schedule', 'update', '501', '99', '--vms', '2'])
     ).rejects.toMatchObject({ code: 'TIR_NOT_FOUND' });
   });
 
@@ -369,10 +369,10 @@ describe('tir autoscale-group schedules', () => {
       '501',
       '--cron',
       '0 9 * * *',
-      '--count',
+      '--vms',
       '2'
     ]);
-    await harness.run(['schedule', 'update', '501', '91', '--count', '2']);
+    await harness.run(['schedule', 'update', '501', '91', '--vms', '2']);
     await harness.run(['schedule', 'delete', '501', '92', '--force']);
 
     expect(harness.client.updateGroup).toHaveBeenCalledTimes(3);

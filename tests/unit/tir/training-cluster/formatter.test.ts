@@ -32,10 +32,12 @@ function item(
       name: 'GDC.H100',
       vcpu: 32
     },
+    private_cluster_name: null,
     ssh: {
       commands: ['ssh root@203.0.113.10'],
       public_ip: '203.0.113.10',
-      reserved_ips: []
+      reserved_ips: [],
+      vpc_ip: null
     },
     ssh_keys: [{ id: 1, label: 'laptop' }],
     status: 'ready',
@@ -111,7 +113,7 @@ describe('tir training cluster no-change notes', () => {
     expect(
       noChangeNote({
         ...base,
-        action: 'resize',
+        action: 'scale',
         nodes: { before: 2, after: 2 },
         removed_node_names: []
       })
@@ -217,7 +219,7 @@ describe('tir training cluster list and detail', () => {
             name: null,
             vcpu: null
           },
-          ssh: { commands: [], public_ip: null, reserved_ips: [] }
+          ssh: { commands: [], public_ip: null, reserved_ips: [], vpc_ip: null }
         })
       })
     ).toContain('login address is not ready');
@@ -301,7 +303,7 @@ describe('tir training cluster changes', () => {
     expect(
       render({
         ...base,
-        action: 'resize',
+        action: 'scale',
         nodes: { after: 4, before: 2 },
         removed_node_names: []
       })
@@ -309,7 +311,7 @@ describe('tir training cluster changes', () => {
     expect(
       render({
         ...base,
-        action: 'resize',
+        action: 'scale',
         nodes: { after: 4, before: 2 },
         removed_node_names: [],
         waited: true
@@ -363,7 +365,7 @@ describe('tir training cluster changes', () => {
         training_cluster_id: 77,
         items: [
           {
-            gpu: { available: 2, total: 8 },
+            gpu: { total: 8 },
             name: 'node-1',
             slurm_name: 'c1',
             state: 'idle',
@@ -371,7 +373,7 @@ describe('tir training cluster changes', () => {
             xid_errors: [{ code: 79, gpu: '0', message: 'xid' }]
           },
           {
-            gpu: { available: null, total: null },
+            gpu: { total: null },
             name: 'node-2',
             slurm_name: null,
             state: null,
@@ -380,7 +382,7 @@ describe('tir training cluster changes', () => {
           }
         ]
       })
-    ).toContain('2/8');
+    ).toMatch(/Ready +│ 8 /);
     expect(
       render({
         action: 'node-reboot',
@@ -520,7 +522,7 @@ describe('tir training cluster formatter edge cases', () => {
         },
         created_at: null,
         image: { name: null, version: null, version_id: 9 },
-        ssh: { commands: [], public_ip: null, reserved_ips: [] },
+        ssh: { commands: [], public_ip: null, reserved_ips: [], vpc_ip: null },
         ssh_keys: undefined as unknown as TirTrainingClusterSshKey[]
       }
     });

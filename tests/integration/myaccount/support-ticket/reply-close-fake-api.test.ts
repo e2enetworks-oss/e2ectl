@@ -120,8 +120,7 @@ describe('support-ticket reply/close against a fake MyAccount API', () => {
         imagedata: string[];
         soc_ticket: boolean;
       };
-      // The backend reads abuse_ticket/soc_ticket from the request body, so the
-      // flag must travel there (not in the query string).
+      // The flag goes in the request body, not in the query string.
       expect(body.abuse_ticket).toBe(true);
       expect(body.soc_ticket).toBe(false);
       expect(body.file).toBeUndefined();

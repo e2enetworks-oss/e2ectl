@@ -292,30 +292,29 @@ describe('tir container attach failure wording', () => {
 });
 
 describe('tir container attach direct guards', () => {
-  const empty = {} as AttachContext;
-  const delhi = {
-    credentials: { location: 'Delhi' }
-  } as unknown as AttachContext;
+  // Reached only after the flags are checked.
+  const load = (): Promise<AttachContext> =>
+    Promise.reject(new Error('the container was read first'));
 
   it('refuses a missing id list and a missing mount id', async () => {
-    await expect(sshKeyAttach(empty, {})).rejects.toMatchObject({
+    await expect(sshKeyAttach(load, {})).rejects.toMatchObject({
       code: 'USAGE'
     });
-    await expect(sfsAttach(empty, {})).rejects.toMatchObject({
+    await expect(sfsAttach(load, {})).rejects.toMatchObject({
       code: 'USAGE'
     });
-    await expect(pfsAttach(delhi, {})).rejects.toMatchObject({
+    await expect(pfsAttach(load, {})).rejects.toMatchObject({
       code: 'USAGE'
     });
   });
 
   it('refuses a missing reserved IP id on attach and detach', async () => {
-    await expect(reservedIpAttach(empty, {})).rejects.toMatchObject({
+    await expect(reservedIpAttach(load, {})).rejects.toMatchObject({
       code: 'EMPTY_REQUIRED_VALUE'
     });
-    await expect(
-      reservedIpDetach({ ref: { id: 1 } } as unknown as AttachContext, {})
-    ).rejects.toMatchObject({ code: 'EMPTY_REQUIRED_VALUE' });
+    await expect(reservedIpDetach(load, {})).rejects.toMatchObject({
+      code: 'EMPTY_REQUIRED_VALUE'
+    });
   });
 });
 
@@ -418,5 +417,64 @@ describe('tir container attach status and wording', () => {
     await expect(
       genericAlert.run(['alert', 'attach', ID, '--alert-id', '14'])
     ).rejects.toThrow('boom');
+  });
+});
+
+describe('tir container startup scripts when the check read fails', () => {
+  it.each(['attach', 'detach'])(
+    '%s reports the change as made',
+    async (verb) => {
+      const down = new AppError('network down', {
+        code: 'NETWORK',
+        exitCode: 5
+      });
+      const raw = { ...NOTEBOOK, init_scripts: [{ id: 9, name: 'boot' }] };
+      const getNotebook = vi.fn();
+      // Reads before the write succeed; every later one fails.
+      let written = false;
+      getNotebook.mockImplementation(() =>
+        written ? Promise.reject(down) : Promise.resolve(raw)
+      );
+      const write = vi.fn(() => {
+        written = true;
+        return Promise.resolve();
+      });
+      const harness = await createHarness({
+        notebooks: {
+          attachStartupScripts: write,
+          detachStartupScripts: write,
+          getNotebook
+        }
+      });
+      await expect(
+        harness.run([
+          'startup-script',
+          verb,
+          ID,
+          '--startup-script-id',
+          '9',
+          ...(verb === 'detach' ? ['--force'] : [])
+        ])
+      ).rejects.toMatchObject({ doneIds: [9], exitCode: 1 });
+      expect(write).toHaveBeenCalledTimes(1);
+    }
+  );
+});
+
+describe('tir container attach flags', () => {
+  it.each([
+    ['security-group', 'attach', '--security-group-id'],
+    ['security-group', 'detach', '--security-group-id'],
+    ['alert', 'attach', '--alert-id'],
+    ['startup-script', 'detach', '--startup-script-id'],
+    ['ssh-key', 'detach', '--ssh-key-id'],
+    ['pfs', 'detach', '--pfs-id']
+  ])('%s %s checks %s before any read', async (group, verb, flag) => {
+    const getNotebook = vi.fn();
+    const harness = await createHarness({ notebooks: { getNotebook } });
+    await expect(
+      harness.run([group, verb, ID, flag, 'abc'])
+    ).rejects.toMatchObject({ exitCode: 2 });
+    expect(getNotebook).not.toHaveBeenCalled();
   });
 });

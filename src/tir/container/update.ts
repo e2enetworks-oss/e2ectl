@@ -1,6 +1,12 @@
 // container update (one change at a time) and container upgrade.
 import { normalizePositiveId } from '../../core/normalize.js';
-import { afterWrite, formatTirCommand, toTirStatus } from '../api.js';
+import {
+  afterWrite,
+  formatDeleteAtTermQuestion,
+  formatHourlyRate,
+  formatTirCommand,
+  toTirStatus
+} from '../api.js';
 import {
   toTirNotebookItem,
   type TirNotebookApiItem,
@@ -113,14 +119,13 @@ export async function rename(
     return updateResult(task, 'name', false, toTirNotebookItem(task.raw));
   }
   assertNotSavingImage(task.raw, task.ref.id);
-  // A rename does not check the name, so check it here, across containers
-  // and VMs as create does.
+  // Check the new name here, across containers and VMs as create does.
   const taken = (await task.client.listNotebooks()).some(
     (notebook) => notebook.id !== task.ref.id && notebook.name === name
   );
   if (taken) {
     // listNotebooks is scoped to this location, while create's own name
-    // check is project-wide; a name taken in the other location is caught
+    // check is project-wide; a name taken in another location is caught
     // by the server at create time.
     throw containerError(
       'TIR_CONTAINER_NAME_TAKEN',
@@ -159,7 +164,8 @@ export async function changeAddOns(
 
 export async function changePostCommitBehavior(
   task: ContainerTask,
-  behavior: TirPostCommitBehavior
+  behavior: TirPostCommitBehavior,
+  force: boolean | undefined
 ): Promise<TirContainerStateCommandResult> {
   const { id } = task.ref;
   const committedId = committedPriceId(task.raw);
@@ -173,11 +179,19 @@ export async function changePostCommitBehavior(
   if (item.committed?.post_commit_behavior === behavior) {
     return updateResult(task, 'post_commit_behavior', false, item);
   }
+  if (
+    behavior === 'delete' &&
+    !(await task.confirm(
+      force,
+      formatDeleteAtTermQuestion(`Container ${id}`, item.committed?.ends_at)
+    ))
+  ) {
+    return cancelled(task, 'update', 'post_commit_behavior');
+  }
 
   const hourlyPlanId =
     behavior === 'hourly' ? await hourlyPlanOf(task, committedId) : null;
-  // The current committed id goes with it: an hourly id skips the API's
-  // checks and fails.
+  // The current committed id goes with it.
   const body = committedPlanRequest({
     committedPlanId: committedId,
     days: null,
@@ -217,8 +231,8 @@ export async function convertToCommitted(
     billing.committedPlanId ?? 0,
     billing.postCommitBehavior
   );
-  // The API does a plain convert only when the container is not stopped,
-  // stopping or failed; otherwise the plan update also starts it.
+  // A plain convert needs a container that is not stopped, stopping or failed;
+  // otherwise the plan update also starts it.
   const startsAfter = ['stopped', 'terminating', 'error'].includes(status);
   const question = `${startsAfter ? `Container ${id} ${describeTirStatus(status)}; converting it also starts it. ` : ''}${chargeQuestion(plan, choice)}`;
   if (!(await task.confirm(force, question))) {
@@ -398,7 +412,7 @@ function upgradeQuestion(
   choice: CommittedChoice | undefined
 ): string {
   return [
-    `Container ${task.ref.id} moves to plan ${plan.name} and starts, billed on the new plan.`,
+    `Container ${task.ref.id} moves to plan ${plan.name} and starts, billed ${choice === undefined ? `at ${formatHourlyRate(plan.hourly?.price, plan.currency, 'container')}` : 'on the new plan'}.`,
     spotPlanWarning(plan),
     freeDiskLine(task.raw, plan),
     choice === undefined ? 'Continue?' : chargeQuestion(plan, choice)
@@ -427,8 +441,8 @@ function freeDiskLine(
   return `Its included workspace drops from ${before} GB to ${after} GB; ${billable} GB becomes billable.`;
 }
 
-// The API would quietly change only the end-of-term action of a committed
-// container, so plan changes are refused here.
+// A committed container changes only its end-of-term action, so plan changes
+// are refused here.
 function assertHourlyPlan(raw: TirNotebookApiItem, id: number): void {
   if (committedPriceId(raw) !== undefined) {
     throw containerError(

@@ -3,6 +3,9 @@
 export { TirNotebookApiClient, type TirNotebookClient } from './client.js';
 export {
   computeNotFoundError,
+  diskResizeWarnings,
+  freeDiskForGpus,
+  freeDiskForItem,
   parseNotebookMountFlag,
   readCompute,
   TIR_COMMITTED_POLICIES,

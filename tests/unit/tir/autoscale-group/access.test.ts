@@ -492,11 +492,11 @@ describe('tir autoscale-group access', () => {
       ])
     ).rejects.toMatchObject({
       code: 'TIR_AUTOSCALE_GROUP_FAILED',
-      doneIds: [501]
+      doneIds: [12]
     });
   });
 
-  it('times out a VPC wait with the group id', async () => {
+  it('times out a VPC wait with the VPC id', async () => {
     const harness = await createHarness({
       client: {
         getGroup: vi
@@ -518,7 +518,7 @@ describe('tir autoscale-group access', () => {
         '--wait-timeout',
         '1s'
       ])
-    ).rejects.toMatchObject({ code: 'TIR_WAIT_TIMEOUT', doneIds: [501] });
+    ).rejects.toMatchObject({ code: 'TIR_WAIT_TIMEOUT', doneIds: [12] });
   });
 
   it('attaches alerts to a running group, skipping attached ones', async () => {

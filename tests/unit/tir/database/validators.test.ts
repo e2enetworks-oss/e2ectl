@@ -101,10 +101,18 @@ describe('tir database validators', () => {
     expect(() => normalizeCron('0 2 * * MON')).toThrow(/Cron field "MON"/);
   });
 
-  it('accepts a /0 CIDR as the whole IPv4 range', () => {
-    expect(normalizeAllowlist(['10.1.2.3/0'])).toEqual([
-      { cidr: '0.0.0.0/0', label: '' }
+  it('takes only 0.0.0.0/0 as the whole IPv4 range', () => {
+    expect(normalizeAllowlist(['0.0.0.0/0:test'])).toEqual([
+      { cidr: '0.0.0.0/0', label: 'test' }
     ]);
+    expect(() => normalizeAllowlist(['203.0.113.4/0:office'])).toThrow(
+      expect.objectContaining({
+        code: 'USAGE',
+        message: '203.0.113.4/0 would allow anyone.',
+        suggestion:
+          'Use 0.0.0.0/0 to allow anyone, or 203.0.113.4 for that one address.'
+      }) as Error
+    );
   });
 
   it('checks retention, replica names and metrics', () => {

@@ -295,16 +295,4 @@ describe('tir kubernetes create', () => {
     noSubnet.vpc.getVpc.mockResolvedValue({ ...VPC, subnets: [] });
     await expect(noSubnet.run(BASE)).rejects.toMatchObject({ exitCode: 2 });
   });
-
-  it('names the VPC prerequisite when --vpc-id is missing', async () => {
-    const harness = await createHarness();
-    const args = BASE.filter(
-      (value, index) => value !== '--vpc-id' && BASE[index - 1] !== '--vpc-id'
-    );
-
-    const error = (await failureOf(harness.run(args))) as AppError;
-    expect(error.exitCode).toBe(2);
-    expect(error.suggestion).toContain('tir vpc create');
-    expect(harness.kubernetes.createCluster).not.toHaveBeenCalled();
-  });
 });

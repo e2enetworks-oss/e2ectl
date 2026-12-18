@@ -1,5 +1,5 @@
-// Metrics and logs: the backend's shapes turned into the shared series and
-// line items. Nothing here calls the API.
+// Metrics and logs: the API's shapes turned into the shared series and line
+// items. Nothing here calls the API.
 import type {
   TirLoadBalancerApiMetricSummary,
   TirLoadBalancerApiSeries,
@@ -8,7 +8,7 @@ import type {
   TirLoadBalancerMetricPoint
 } from './types.js';
 
-// The windows this backend accepts.
+// The windows the API takes.
 export const METRIC_INTERVALS = ['5m', '15m', '30m', '1h', '3h', '6h', '12h'];
 
 // The web load balancer metrics and their units, in the console's order.
@@ -33,7 +33,7 @@ const IST_OFFSET_MS = (5 * 60 + 30) * 60 * 1000;
 const DAY_MS = 24 * 60 * 60 * 1000;
 // A clock a little ahead of ours still counts as today.
 const FUTURE_SLACK_MS = 5 * 60 * 1000;
-const LABEL = /^(\d{1,2}):(\d{2})(?::(\d{2}))?\s*([AP]M)$/i;
+const LABEL = /^(\d{1,2}):(\d{2})(?::(\d{2}))?:?\s*([AP]M)$/i;
 
 export function toMetricItems(
   summary: Record<string, TirLoadBalancerApiMetricSummary>
@@ -47,10 +47,10 @@ export function toMetricItems(
   }));
 }
 
-// One series. The backend gives IST wall-clock labels with no date, so each
-// time is rebuilt from its label and the request time: the last point is
-// today (or yesterday when it is still ahead of now), and walking back the
-// date rolls over whenever a label is later than the one after it.
+// One series. The API gives IST wall-clock labels with no date, so each time is
+// rebuilt from its label and the request time: the last point is today (or
+// yesterday when it is still ahead of now), and walking back the date rolls
+// over whenever a label is later than the one after it.
 export function toSeriesPoints(
   series: TirLoadBalancerApiSeries,
   requestedAt: Date
@@ -86,7 +86,8 @@ export function toSeriesPoints(
   }));
 }
 
-// Milliseconds since midnight for "05:30:15PM" or "05:30PM", else null.
+// Milliseconds since midnight for "05:30:15PM", "05:30PM" or "05:30:PM",
+// else null.
 function parseLabel(label: string): number | null {
   const match = LABEL.exec(label.trim());
   if (match === null) {

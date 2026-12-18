@@ -1,28 +1,22 @@
-// API quirks:
-// - The load balancer lives under /gateway/. A create without a plan id makes
-//   a legacy gateway, not a load balancer, and the create accepts any price
-//   id, so the CLI always sends a plan it has checked against the plan list.
+// API notes:
+// - A create always sends a plan from the plan list.
 // - Status casing is mixed; every status goes through toTirStatus.
-// - The list ignores name and status filters; the CLI filters locally.
+// - The CLI filters by name and status itself.
 // - A create answers the write shape, without status or address; re-read it.
-// - A plain update only changes the stored row; it is not pushed to a running
-//   load balancer unless it carries rules, so the CLI only renames.
+// - A plain update is used only to rename.
 // - The detail nests every backend group and rule, and has no custom domain.
 // - Backend groups are "target groups" on the wire; a missing one is a 412.
-//   Their writes answer success even when the push to the load balancer
-//   failed, and targets and the health check are replaced whole.
+//   Targets and the health check are replaced whole.
 // - A rule keeps its match, forward groups and priority inside its `rules`
 //   object; top-level copies are dropped.
-// - Certificates are project-wide, not per location. The private key is
-//   write-only and never comes back; the chain does, and is never read.
+// - Certificates are project-wide, not per location.
 // - The custom domain read is what starts a free certificate once DNS points
 //   here; nothing else moves a pending domain on.
 // - Metrics answer wall-clock times in IST with no date, and values as
 //   decimal strings. A failed monitoring query is a 412.
 // - Logs come back in several shapes, sometimes without the usual envelope.
-// - The security group bulk limit is 5, though its error says 10.
-// - The alert list and detach routes are not scoped to the project, so the
-//   service reads the load balancer first.
+// - At most 5 security groups per call.
+// - The alert commands read the load balancer first.
 import { asUpstreamFailure } from '../api.js';
 import type {
   ApiEnvelope,
@@ -44,8 +38,8 @@ import type {
 const BASE_PATH = '/gateway/';
 const CERTIFICATES_PATH = `${BASE_PATH}certificates/`;
 
-// Backend 4xx texts that mean an upstream call failed, not that the request
-// was refused: a read exits 5 and a write is uncertain.
+// 4xx texts that mean a temporary failure, not a refusal: a read exits 5 and a
+// write is uncertain.
 export const LOAD_BALANCER_UPSTREAM_PATTERNS: readonly RegExp[] = [
   /Monitoring data not available/i
 ];

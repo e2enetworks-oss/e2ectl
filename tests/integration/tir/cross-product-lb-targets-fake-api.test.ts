@@ -159,7 +159,7 @@ describe('load balancer backends from other products', () => {
       });
 
       const busy = await fixture.run(['--endpoint-id', '62']);
-      expect(busy.exitCode).toBe(2);
+      expect(busy.exitCode).toBe(1);
       expect(sent(fixture.server)).toHaveLength(1);
     } finally {
       await fixture.stop();
@@ -185,7 +185,7 @@ describe('load balancer backends from other products', () => {
 
       status = 'Stopped';
       const stopped = await fixture.run(['--autoscale-group-id', '21']);
-      expect(stopped.exitCode).toBe(2);
+      expect(stopped.exitCode).toBe(1);
       expect(sent(fixture.server)).toHaveLength(1);
     } finally {
       await fixture.stop();

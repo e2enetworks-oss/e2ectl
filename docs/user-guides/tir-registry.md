@@ -38,6 +38,9 @@ e2ectl tir registry tag list <registry-id> --repository trainer
 `<host>/<namespace>/<repo>@sha256:...`. That name pins the image by digest, so it does not change
 when the tag is pushed again.
 
+E2E lists only the newest images of a repository. When older ones are left out, the command says how
+many, and `--json` has `total_images` and `missing_images`.
+
 ### Delete Images
 
 ```bash
@@ -85,7 +88,7 @@ A registry item:
 `size_gb` is `null` when the registry cannot say. `repository list` items have `name`, `image`,
 `tag_count`, `pull_count` and `updated_at`, beside `registry_id`. `tag list` items have `tag`
 (`null` for an untagged image), `digest`, `image`, `size_mb` and `pushed_at`, beside
-`registry_id` and `repository`.
+`registry_id`, `repository`, `total_images` and `missing_images` (`null` when E2E gives no total).
 
 ## Errors And What To Do
 

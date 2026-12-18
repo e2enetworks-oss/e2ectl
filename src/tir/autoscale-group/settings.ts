@@ -6,7 +6,7 @@ import {
   normalizePositiveId,
   normalizeRequiredString
 } from '../../core/normalize.js';
-import { formatTirCommand } from '../api.js';
+import { formatAddedCost, formatTirCommand } from '../api.js';
 import { usageError } from './errors.js';
 import type {
   TirAutoscaleGroupApiItem,
@@ -98,16 +98,57 @@ export function toApiStatuses(values: string[]): string[] {
   });
 }
 
-// A cron is checked as five fields here; the API checks the rest.
+// Lowest and highest value of each cron field, and the names it takes
+// (0 and 7 are both Sunday).
+const CRON_FIELDS: readonly { low: number; high: number; names?: string[] }[] =
+  [
+    { low: 0, high: 59 },
+    { low: 0, high: 23 },
+    { low: 1, high: 31 },
+    {
+      low: 1,
+      high: 12,
+      names: 'jan feb mar apr may jun jul aug sep oct nov dec'.split(' ')
+    },
+    { low: 0, high: 7, names: 'sun mon tue wed thu fri sat'.split(' ') }
+  ];
+const MAX_CRON_LENGTH = 64;
+
+// Checked in full here, before anything is created.
 export function normalizeCron(value: string, flag: string): string {
-  const cron = value.trim().split(/\s+/);
-  if (cron.length !== 5 || cron.some((field) => field === '')) {
+  const fields = value.trim().split(/\s+/);
+  const cron = fields.join(' ');
+  const valid =
+    cron.length <= MAX_CRON_LENGTH &&
+    fields.length === CRON_FIELDS.length &&
+    fields.every((field, index) =>
+      field.split(',').every((term) => isCronTerm(term, CRON_FIELDS[index]!))
+    );
+  if (!valid) {
     throw usageError(
-      `"${value}" is not a five-field cron (minute hour day month weekday).`,
+      `"${value}" is not a five-field cron (minute hour day month weekday) of up to ${MAX_CRON_LENGTH} characters.`,
       `Pass ${flag} such as "0 9 * * 1-5". Times are UTC.`
     );
   }
-  return cron.join(' ');
+  return cron;
+}
+
+// A star, a value or a range, each with an optional step.
+function isCronTerm(
+  term: string,
+  { high, low, names = [] }: (typeof CRON_FIELDS)[number]
+): boolean {
+  const match = /^(?:\*|(\w+)(?:-(\w+))?)(?:\/(\d+))?$/.exec(term);
+  if (match === null || Number(match[3] ?? 1) < 1) {
+    return false;
+  }
+  const read = (text: string): number => {
+    const name = names.indexOf(text.toLowerCase());
+    return name === -1 ? (/^\d+$/.test(text) ? Number(text) : NaN) : name + low;
+  };
+  const from = match[1] === undefined ? low : read(match[1]);
+  const to = match[2] === undefined ? from : read(match[2]);
+  return from >= low && from <= to && to <= high;
 }
 
 const HOLD_PATTERN = /^(?:(\d+)d)?(?:(\d+)h)?(?:(\d+)m)?(?:(\d+)s)?$/;
@@ -143,7 +184,7 @@ export function parseCount(value: string, flag: string, max: number): number {
   if (max < 2) {
     throw usageError(
       `A schedule count must be below the group maximum of ${max}.`,
-      'Raise --max-replicas first.'
+      'Raise --max-vms first.'
     );
   }
   return parseInteger(value, 'Schedule count', flag, 1, max - 1);
@@ -459,29 +500,17 @@ function parseBand(
   defaults: { max: number; min: number }
 ): { max: number; min: number } {
   const min =
-    flags.minReplicas === undefined
+    flags.minVms === undefined
       ? defaults.min
-      : parseInteger(
-          flags.minReplicas,
-          'Minimum',
-          '--min-replicas',
-          1,
-          MAX_REPLICAS
-        );
+      : parseInteger(flags.minVms, 'Minimum', '--min-vms', 1, MAX_REPLICAS);
   const max =
-    flags.maxReplicas === undefined
+    flags.maxVms === undefined
       ? defaults.max
-      : parseInteger(
-          flags.maxReplicas,
-          'Maximum',
-          '--max-replicas',
-          1,
-          MAX_REPLICAS
-        );
+      : parseInteger(flags.maxVms, 'Maximum', '--max-vms', 1, MAX_REPLICAS);
   if (max <= min) {
     throw usageError(
       `The maximum (${max}) must be greater than the minimum (${min}).`,
-      'Raise --max-replicas or lower --min-replicas.'
+      'Raise --max-vms or lower --min-vms.'
     );
   }
   return { max, min };
@@ -646,9 +675,8 @@ export function updatePlan(
   if (mode === 'scheduled') {
     assertNoUsageFlags(flags);
     // policy_type and its thresholds are left as they are: scale_mode carries
-    // "scheduled", and the backend keeps policy_type as a stored label it never
-    // hands to the scaler while scheduled. Overwriting it with "scheduled" would
-    // drop the metric a later switch back to usage-based needs to restore.
+    // "scheduled". Overwriting it with "scheduled" would drop the metric a
+    // later switch back to usage-based needs to restore.
   } else {
     if (mode === 'elastic' && currentMode !== 'elastic') {
       questions.push(...removalQuestion(raw));
@@ -677,8 +705,8 @@ function modeOf(
   return flags.scaling === 'scheduled' ? 'scheduled' : 'elastic';
 }
 
-// The standing band an update writes, and the question a maximum below the
-// running VM count asks.
+// The standing band an update writes, and the questions asked by a maximum
+// below the running VM count and by a higher minimum.
 function bandChanges(
   raw: TirAutoscaleGroupApiItem,
   flags: TirAutoscaleGroupPolicyFlags
@@ -700,12 +728,18 @@ function bandChanges(
         : { base_max_replicas: max, base_min_replicas: min },
     max,
     maxChanged: max !== baseMax,
-    questions:
-      max < running
+    questions: [
+      ...(max < running
         ? [
             `"${raw.name}" is running ${running} VMs. Saving a maximum of ${max} terminates ${running - max} of them and deletes their disks. Continue?`
           ]
-        : [],
+        : []),
+      ...(min > baseMin
+        ? [
+            `Raise the minimum VMs of "${raw.name}" from ${baseMin} to ${min}? ${formatAddedCost({ added: min - baseMin, currency: raw.pricing?.currency, price: raw.pricing?.hourly_per_vm, unit: 'VM', upTo: true })} Continue?`
+          ]
+        : [])
+    ],
     raises: min > baseMin || max > baseMax
   };
 }
@@ -747,7 +781,7 @@ function scheduleChanges(
   if (tooBig !== undefined) {
     throw usageError(
       `Schedule ${tooBig.id} sets ${tooBig.target_min_replicas} VMs, so the maximum must be above ${tooBig.target_min_replicas}.`,
-      `Lower the schedule first with ${formatTirCommand(`autoscale-group schedule update ${raw.id} ${tooBig.id} --count <n>`)}.`
+      `Lower the schedule first with ${formatTirCommand(`autoscale-group schedule update ${raw.id} ${tooBig.id} --vms <n>`)}.`
     );
   }
   // Every rule's ceiling is the group maximum, so a new maximum is written
@@ -803,10 +837,10 @@ export function hasUpdateFlags(flags: TirAutoscaleGroupPolicyFlags): boolean {
     'healthCheckProtocol',
     'healthCheckTimeout',
     'healthyThreshold',
-    'maxReplicas',
+    'maxVms',
     'memoryThreshold',
     'metric',
-    'minReplicas',
+    'minVms',
     'name',
     'scaleInStabilization',
     'scaleOutStabilization',

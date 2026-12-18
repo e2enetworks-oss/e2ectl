@@ -16,7 +16,7 @@ import type {
   TirDatasetObjectDownloadOptions,
   TirDatasetObjectListOptions,
   TirDatasetObjectUploadOptions,
-  TirDatasetUpdateOptions
+  TirDatasetResizeOptions
 } from './types.js';
 
 interface GlobalOptions {
@@ -47,16 +47,16 @@ export function buildTirDatasetCommand(runtime: CliRuntime): Command {
     }
   });
   const command = new Command('dataset').description(
-    'Manage TIR datasets: object storage (eos) buckets and disks that containers and training clusters mount.'
+    'Manage TIR datasets: object storage (eos) buckets and disks that containers, VMs and training clusters mount.'
   );
   const write = (result: TirDatasetCommandResult, commandInstance: Command) => {
     const json = commandInstance.optsWithGlobals<GlobalOptions>().json ?? false;
-    if (result.action === 'update' && !result.changed) {
+    if (result.action === 'resize' && !result.changed) {
       runtime.stderr.write(
         `Dataset ${result.dataset_id} is already ${result.item.size_gb ?? '?'} GB; nothing changed.\n`
       );
     }
-    if (result.action === 'update' && !json) {
+    if (result.action === 'resize' && !json) {
       for (const warning of result.warnings ?? []) {
         runtime.stderr.write(`${warning}\n`);
       }
@@ -144,16 +144,16 @@ export function buildTirDatasetCommand(runtime: CliRuntime): Command {
 
   addTirContextOptions(
     command
-      .command('update <datasetId>')
+      .command('resize <datasetId>')
       .description('Grow a disk dataset. It stays online; it cannot shrink.')
       .requiredOption('--size <size>', 'New size in GB, above the current one.')
   ).action(
     async (
       datasetId: string,
-      options: TirDatasetUpdateOptions,
+      options: TirDatasetResizeOptions,
       commandInstance: Command
     ) => {
-      write(await service.update(datasetId, options), commandInstance);
+      write(await service.resize(datasetId, options), commandInstance);
     }
   );
 

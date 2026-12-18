@@ -9,10 +9,12 @@ import {
   formatTirCommand,
   rebuildError,
   tirApiText,
-  toTirStatus
+  toTirStatus,
+  withDeleteAtTerm
 } from '../api.js';
 import type { TirImageApiVersion, TirImageClient } from '../image/index.js';
 import {
+  freeDiskForGpus,
   TIR_COMMITTED_POLICIES,
   type TirNotebookApiItem,
   type TirNotebookPlanRequest,
@@ -30,8 +32,6 @@ const MAX_NAME_LENGTH = 50;
 export const VM_MIN_DISK_GB = 30;
 export const VM_MAX_DISK_GB = 2000;
 export const VM_MAX_COUNT = 10;
-const GPU_FREE_DISK_GB = 200;
-const CPU_FREE_DISK_GB = 30;
 const SPOT_SERIES = 'SPOT_INSTANCE';
 
 export const IMAGE_LIST_COMMAND = 'vm image list';
@@ -228,6 +228,19 @@ export function chargeQuestion(
   choice: CommittedChoice,
   count = 1
 ): string {
+  return withDeleteAtTerm(
+    baseChargeQuestion(plan, choice, count),
+    count === 1 ? 'VM' : 'VMs',
+    choice.postCommitBehavior,
+    count
+  );
+}
+
+function baseChargeQuestion(
+  plan: TirPlanItem,
+  choice: CommittedChoice,
+  count: number
+): string {
   if (choice.price === null || choice.days === null) {
     return `This charges committed plan ${choice.committedPlanId} of ${plan.name} now${count > 1 ? ` for ${count} VMs` : ''} and is not refunded. Continue?`;
   }
@@ -238,11 +251,6 @@ export function chargeQuestion(
 
 export function freeDiskFor(plan: TirPlanItem): number {
   return freeDiskForGpus(plan.series === 'MIG' ? 0 : (plan.gpu?.count ?? 0));
-}
-
-// The same for whole GPUs given directly, as on a private cluster.
-export function freeDiskForGpus(gpus: number): number {
-  return gpus > 0 ? GPU_FREE_DISK_GB : CPU_FREE_DISK_GB;
 }
 
 // The image version must be in the VM catalogue (app_name=vm).
@@ -259,10 +267,11 @@ export async function findVmImageVersion(
         candidate.is_internal !== true
     );
   if (version === undefined) {
-    throw usageError(
-      `Image version ${versionId} is not a VM image.`,
-      `Run \`${formatTirCommand(IMAGE_LIST_COMMAND)}\` and pick a listed version id.`
-    );
+    throw new CliError(`Image version ${versionId} is not a VM image.`, {
+      code: 'TIR_IMAGE_VERSION_NOT_FOUND',
+      exitCode: EXIT_CODES.usage,
+      suggestion: `Run \`${formatTirCommand(IMAGE_LIST_COMMAND)}\` and pick a listed version id.`
+    });
   }
   return version;
 }
@@ -344,6 +353,15 @@ interface WriteFailure {
 
 const WRITE_FAILURES: WriteFailure[] = [
   {
+    // E2E saves and bills the new size only after the disk has grown.
+    code: 'TIR_DISK_RESIZE_FAILED',
+    message:
+      'E2E could not change the disk size. The saved size and price stay the same.',
+    pattern: /disk size updation failed/i,
+    suggestion: () =>
+      'Wait a few minutes and try again. Contact E2E support if it keeps failing.'
+  },
+  {
     code: 'TIR_NO_CAPACITY',
     pattern: /inventory temporarily unavailable/i,
     suggestion: () =>
@@ -360,6 +378,13 @@ const WRITE_FAILURES: WriteFailure[] = [
       "The project's private network could not be set up. Nothing was launched; try again.",
     pattern: /could not set up the project's vpc/i,
     suggestion: () => 'Try the command again.'
+  },
+  {
+    code: 'TIR_VM_LAST_IP',
+    message: 'This is the only IP on the VM, so it cannot be detached.',
+    pattern: /at least one ip/i,
+    suggestion: (id) =>
+      `Attach another one first with \`${formatTirCommand(`vm reserved-ip attach ${id ?? '<vmId>'} --reserved-ip-id <id>`)}\`, or attach a VPC.`
   },
   {
     code: 'TIR_VM_ACTION_IN_PROGRESS',

@@ -1,5 +1,12 @@
 import { formatCliCommand } from '../app/metadata.js';
-import { AppError, EXIT_CODES, type ExitCode } from '../core/errors.js';
+import {
+  AppError,
+  CliError,
+  EXIT_CODES,
+  UNEXPECTED_ERROR_NEXT_STEP,
+  unexpectedMessage,
+  type ExitCode
+} from '../core/errors.js';
 import { waitForStatus } from '../core/waiter.js';
 import {
   HttpTransport,
@@ -18,7 +25,7 @@ const TIR_API_BASE_URL = 'https://api.e2enetworks.com/myaccount/api/v1/gpu';
 // Project calls carry the account (active_iam), project and location.
 const TIR_PROJECT_CONTEXT: TransportProjectContext = {
   accountParameter: 'active_iam',
-  missingContextSuggestion: `Run \`${formatTirCommand('project list')}\`, then \`${formatTirCommand('configure --account-id <id> --project-id <id> --location <Delhi|Chennai>')}\`.`
+  missingContextSuggestion: `Run \`${formatTirCommand('project list')}\`, then \`${formatTirCommand('configure --account-id <id> --project-id <id> --location <Delhi|Chennai|Chennai3>')}\`.`
 };
 
 // TIR answers 403 for an account or project the key cannot use, not only
@@ -137,10 +144,9 @@ export function mapTirError(
   return error;
 }
 
-// A backend 4xx that wraps a failed upstream call (an outage, a busy quota, a
-// key store that could not be read). On a read it must exit 5 so waitForStatus
-// retries it; on a write it is an uncertain write (the after-write rule). Any
-// other error passes through.
+// A 4xx that means a temporary failure, not a refusal. On a read it must exit 5
+// so waitForStatus retries it; on a write it is an uncertain write (the
+// after-write rule). Any other error passes through.
 export function asUpstreamFailure(
   error: unknown,
   method: HttpMethod,
@@ -184,15 +190,60 @@ export function asUpstreamFailure(
   });
 }
 
-// The API names some products by internal names; say what users know.
+// Use the product names users know.
 function toPublicNames(text: string): string {
   return text.replace(/slinky[\s_-]?cluster(s?)/gi, 'training cluster$1');
 }
 
+// Terms a CLI user cannot act on. A sentence carrying one is replaced whole by
+// a plain one. "cluster" is not here: some products use it. A hyphenated word
+// is a resource name a customer chose, like pod-train.
+const INTERNAL_NAME =
+  /(?<![\w-])(?:offsite|workflows?|namespaces?|pods?|pvcs?|data plane|returned non-\d{3})(?![\w-])/i;
+
+// More terms for products whose commands have no cluster or field names:
+// snake_case fields, and CamelCase or acronym-led identifiers.
+export const TIR_MACHINE_NAMES: readonly RegExp[] = [
+  /\b(?:clusters?|notebooks?|storage ?class(?:es)?)\b|\b[a-z0-9]+(?:_[a-z0-9]+)+\b/i,
+  /\b(?:[A-Z][a-z0-9]+(?:[A-Z][a-z0-9]+)+|[A-Z]{2,}[a-z]{2,}\w*)\b/
+];
+
+export function hasInternalName(
+  text: string,
+  alsoHidden: readonly RegExp[] = []
+): boolean {
+  return (
+    INTERNAL_NAME.test(text) || alsoHidden.some((pattern) => pattern.test(text))
+  );
+}
+
+// The API's sentence when it is safe to show, else the fallback.
+export function publicText(
+  text: string | null | undefined,
+  fallback: string | null,
+  alsoHidden: readonly RegExp[] = []
+): string | null {
+  if (text === null || text === undefined || text.trim() === '') {
+    return null;
+  }
+  return hasInternalName(text, alsoHidden) ? fallback : text;
+}
+
+// The transport's own detail lines name the public API path; keep them.
+export const TRANSPORT_LINE = /^(?:HTTP status|Path|Request URL):/;
+
 function withPublicNames(error: AppError): AppError {
-  const message = toPublicNames(error.message);
-  const details = error.details.map(toPublicNames);
+  const renamed = toPublicNames(error.message);
+  const message = hasInternalName(renamed)
+    ? (error.httpStatus ?? 500) >= 500
+      ? 'TIR could not finish the request.'
+      : 'TIR refused the request.'
+    : renamed;
+  const details = error.details
+    .map(toPublicNames)
+    .filter((line) => TRANSPORT_LINE.test(line) || !hasInternalName(line));
   return message === error.message &&
+    details.length === error.details.length &&
     details.every((line, index) => line === error.details[index])
     ? error
     : rebuildError(error, {
@@ -234,6 +285,17 @@ function mapTirForbidden(
       (apiText === '' ? error.message : `TIR API request failed: ${apiText}`),
     suggestion: rule.suggestion
   });
+}
+
+// A write that timed out, hit a server error or got no readable reply. Its text
+// proves nothing about what was saved, so no product may turn it into a definite
+// refusal such as "name taken".
+export function isOutcomeUnknown(error: AppError): boolean {
+  const status = error.httpStatus;
+  return (
+    error.code === 'TIR_WRITE_UNCERTAIN' &&
+    (status === undefined || status < 400 || status === 408 || status >= 500)
+  );
 }
 
 function isUncertainWrite(error: AppError): boolean {
@@ -284,11 +346,66 @@ export function rebuildError(
 // spaces and dashes as "_" ("Initializing Worker Nodes" ->
 // "initializing_worker_nodes", "OK" -> "ok"). Never remapped to other
 // words. For status fields only; Slurm job and node states pass through.
-export function toTirStatus(value: string): string {
-  return value
+// A row without a status is unknown, not a crash.
+export function toTirStatus(value: string | null | undefined): string {
+  return (value ?? 'unknown')
     .trim()
     .toLowerCase()
     .replace(/[\s-]+/g, '_');
+}
+
+// A plan the API returned without a price cannot be picked in the console, so
+// refuse it rather than ask about a charge of 0. A price of 0 is a real one.
+export function requirePlanPrice(
+  price: { unit_price?: number | null },
+  planId: number,
+  planListCommand: string
+): number {
+  if (price.unit_price === undefined || price.unit_price === null) {
+    throw new CliError(`The price of plan ${planId} is unavailable.`, {
+      code: 'TIR_PLAN_PRICE_UNAVAILABLE',
+      exitCode: EXIT_CODES.general,
+      suggestion: `Pick a plan with a price in \`${formatTirCommand(planListCommand)}\`, or try again later.`
+    });
+  }
+  return price.unit_price;
+}
+
+// One running price, worded the same in every question and warning.
+export function formatHourlyRate(
+  price: number | null | undefined,
+  currency: string | null | undefined,
+  unit: string
+): string {
+  return price === null || price === undefined
+    ? "the plan's hourly rate"
+    : `${formatMoney(price, currency)} per ${unit} per hour`;
+}
+
+// What a change adds to the hourly bill. Every TIR command that raises the
+// count something always runs at asks first and says this; --force skips it.
+export function formatAddedCost(charge: {
+  added: number;
+  currency: string | null | undefined;
+  price: number | null | undefined;
+  unit: string;
+  // The count may already be above the old minimum, so fewer may be added.
+  upTo?: boolean;
+}): string {
+  const { added, currency, price, unit } = charge;
+  const count = `${charge.upTo === true ? 'up to ' : ''}${added} ${unit}${added === 1 ? '' : 's'}`;
+  const rate = formatHourlyRate(price, currency, unit);
+  return price === null || price === undefined
+    ? `This adds ${count} at ${rate}.`
+    : `This adds ${count} at ${rate}, ${charge.upTo === true ? 'up to ' : ''}${formatMoney(price * added, currency)} per hour more.`;
+}
+
+// Four decimals keep a small hourly price readable and drop float noise.
+function formatMoney(
+  amount: number,
+  currency: string | null | undefined
+): string {
+  return `${Math.round(amount * 10_000) / 10_000} ${currency ?? ''}`.trim();
 }
 
 // The question every TIR command asks before an upfront, non-refundable
@@ -313,7 +430,36 @@ export function formatUpfrontChargeQuestion(
   return options.question === false ? body : `${body} Continue?`;
 }
 
+// A committed charge question, saying so when the resource deletes itself after.
+export function withDeleteAtTerm(
+  question: string,
+  noun: string,
+  behavior: string,
+  count = 1
+): string {
+  return behavior === 'delete'
+    ? question.replace(
+        / Continue\?$/,
+        ` At the end of the term the ${noun} ${count === 1 ? 'is' : 'are'} deleted. Continue?`
+      )
+    : question;
+}
+
+// What to ask before a committed resource is set to delete itself.
+export function formatDeleteAtTermQuestion(
+  subject: string,
+  endsAt: string | null | undefined
+): string {
+  const when =
+    endsAt === null || endsAt === undefined || endsAt === ''
+      ? 'when its committed term ends'
+      : `when its committed term ends at ${endsAt}`;
+  return `${subject} will be deleted ${when}. Continue?`;
+}
+
 export interface TirWaitTimeoutInput {
+  // false on a private cluster, whose plan covers it.
+  billed?: boolean;
   id: number;
   // A sentence added to the next step, such as why a VM can take hours.
   note?: string;
@@ -327,15 +473,18 @@ export interface TirWaitTimeoutInput {
 // to check it and how to delete it.
 export function tirWaitTimeoutError(input: TirWaitTimeoutInput): AppError {
   const { id, noun, product } = input;
-  return new AppError(`${noun} ${id} still exists and is billed.`, {
-    code: 'TIR_WAIT_TIMEOUT',
-    details: [`${noun} ID: ${id}`],
-    exitCode: EXIT_CODES.general,
-    suggestion: [
-      `Check \`${formatTirCommand(`${product} get ${id}`)}\`; delete it with \`${formatTirCommand(`${product} delete ${id}`)}\` if you do not need it.`,
-      ...(input.note === undefined ? [] : [input.note])
-    ].join(' ')
-  });
+  return new AppError(
+    `${noun} ${id} still exists${input.billed === false ? '' : ' and is billed'}.`,
+    {
+      code: 'TIR_WAIT_TIMEOUT',
+      details: [`${noun} ID: ${id}`],
+      exitCode: EXIT_CODES.general,
+      suggestion: [
+        `Check \`${formatTirCommand(`${product} get ${id}`)}\`; delete it with \`${formatTirCommand(`${product} delete ${id}`)}\` if you do not need it.`,
+        ...(input.note === undefined ? [] : [input.note])
+      ].join(' ')
+    }
+  );
 }
 
 interface TirWaitForDeletedOptions<TValue> {
@@ -418,6 +567,23 @@ export async function waitForDeleted<TValue = unknown>(
 }
 
 // Runs what follows a create's POST or an update's PUT that went through.
+// A failure of a command that writes, with the ids it had already changed.
+// Never exit 5: that means "safe to run again", which a half-done change is
+// not. Every multi-id command uses this one helper.
+export function withDoneIds(error: unknown, doneIds: number[]): unknown {
+  return error instanceof AppError
+    ? rebuildError(error, {
+        code: error.code,
+        doneIds,
+        exitCode:
+          error.exitCode === EXIT_CODES.network
+            ? EXIT_CODES.general
+            : error.exitCode,
+        suggestion: error.suggestion
+      })
+    : error;
+}
+
 // The resource exists, so a failure here must say which id it is and must
 // not exit 5, or a script retrying on 5 writes it again. Every failure is
 // rethrown as an AppError (anything else as UNEXPECTED_ERROR, with it as
@@ -435,12 +601,11 @@ export async function afterWrite<T>(
     const failure =
       error instanceof AppError
         ? error
-        : new AppError(
-            error instanceof Error
-              ? error.message
-              : 'an unknown failure occurred',
-            { cause: error, code: 'UNEXPECTED_ERROR' }
-          );
+        : new AppError(unexpectedMessage(error), {
+            cause: error,
+            code: 'UNEXPECTED_ERROR',
+            suggestion: UNEXPECTED_ERROR_NEXT_STEP
+          });
     const doneIds = [...(failure.doneIds ?? [])];
     for (const id of written) {
       if (!doneIds.includes(id)) {
@@ -448,15 +613,7 @@ export async function afterWrite<T>(
       }
     }
 
-    throw rebuildError(failure, {
-      code: failure.code,
-      doneIds,
-      exitCode:
-        failure.exitCode === EXIT_CODES.network
-          ? EXIT_CODES.general
-          : failure.exitCode,
-      suggestion: failure.suggestion
-    });
+    throw withDoneIds(failure, doneIds);
   }
 }
 
@@ -477,4 +634,22 @@ export function tirApiText(error: AppError): string {
   return value === undefined || value === null
     ? ''
     : toPublicNames(JSON.stringify(value));
+}
+
+// A plan sends "2000GB", a cluster the number 2000 or "2000 GB": one form.
+export function formatApiMemory(
+  value: number | string | null | undefined
+): string | null {
+  if (value === undefined || value === null) {
+    return null;
+  }
+  return typeof value === 'number' ? `${value}GB` : value.replace(/\s+/g, '');
+}
+
+// Counts arrive as strings or numbers, and null when 0.
+export function parseApiCount(
+  value: number | string | null | undefined
+): number | null {
+  const text = String(value ?? '').trim();
+  return /^\d+$/.test(text) ? Number(text) : null;
 }

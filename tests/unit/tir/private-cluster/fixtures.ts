@@ -2,6 +2,7 @@ import { createProgram } from '../../../../src/app/program.js';
 import { ConfigStore } from '../../../../src/config/store.js';
 import { AppError } from '../../../../src/core/errors.js';
 import type { TirPlanApiGroups } from '../../../../src/tir/plan/index.js';
+import type { TirPrivateClusterApiNode } from '../../../../src/tir/private-cluster/types.js';
 import type {
   TirPrivateClusterApiItem,
   TirPrivateClusterClient
@@ -39,12 +40,13 @@ export const CLUSTER = {
       sku_type: 'hourly',
       unit_price: 250
     },
+    // Numbers, as a real cluster reply sends; plans send text.
     specs: {
-      cpu: '30',
-      gpu: '8',
+      cpu: 30,
+      gpu: 8,
       gpu_card_type: 'H100',
-      gpu_memory: '640 GB',
-      memory: '1800 GB',
+      gpu_memory: 640,
+      memory: 1800,
       name: 'GDC3.8xH100-30.1800'
     }
   },
@@ -155,6 +157,9 @@ export function clientMocks() {
     ),
     listClusters: vi.fn((): Promise<TirPrivateClusterApiItem[]> =>
       Promise.resolve([CLUSTER])
+    ),
+    listNodes: vi.fn((): Promise<TirPrivateClusterApiNode[]> =>
+      Promise.resolve([])
     ),
     listProjectAllocations: vi.fn(() => Promise.resolve([])),
     setProjectNodes: vi.fn((): Promise<TirPrivateClusterApiItem> =>

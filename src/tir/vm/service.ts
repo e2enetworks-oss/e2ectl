@@ -14,14 +14,18 @@ import {
 import { parseWaitTimeout, sleep, waitForStatus } from '../../core/waiter.js';
 import {
   afterWrite,
+  formatDeleteAtTermQuestion,
+  formatHourlyRate,
   formatTirCommand,
-  rebuildError,
   tirApiText,
   tirWaitTimeoutError,
-  toTirStatus
+  toTirStatus,
+  publicText,
+  waitForDeleted
 } from '../api.js';
 import { toTirImageItems } from '../image/index.js';
 import {
+  diskResizeWarnings,
   readCompute,
   toTirNotebookItem,
   type ReadComputeOptions,
@@ -32,14 +36,18 @@ import {
   type TirNotebookItem
 } from '../notebook/index.js';
 import type { TirPlanItem } from '../plan/index.js';
+import { explainKeptIpRefusal, keptIpCharge } from '../reserved-ip/index.js';
 import { getVpc } from '../vpc/index.js';
 import {
   alertAttach,
   alertDetach,
+  alertList,
   datasetAttach,
   datasetDetach,
+  datasetList,
   pfsAttach,
   pfsDetach,
+  pfsList,
   publicIpDetach,
   reservedIpAttach,
   reservedIpDetach,
@@ -48,6 +56,7 @@ import {
   securityGroupList,
   sfsAttach,
   sfsDetach,
+  sfsList,
   sshKeyAttach,
   sshKeyDetach,
   startupScriptAttach,
@@ -74,7 +83,7 @@ import {
   type CommittedChoice,
   type NormalizedBilling
 } from './checks.js';
-import { prepareCreate } from './create.js';
+import { prepareCreate, readCreateFlags } from './create.js';
 import type {
   TirVmAlertOptions,
   TirVmBilling,
@@ -103,6 +112,7 @@ import type {
   TirVmSecurityGroupListCommandResult,
   TirVmSecurityGroupOptions,
   TirVmSideChangeCommandResult,
+  TirVmSideListCommandResult,
   TirVmSshKeyChangeCommandResult,
   TirVmSshKeyOptions,
   TirVmStartupScriptOptions,
@@ -132,6 +142,10 @@ const CAPACITY_NOTE = 'A VM waiting for capacity can take hours to start.';
 const RUNNING_STATUSES = ['ready', 'waiting', 'queuing', 'pending'];
 const STOPPED_STATUSES = ['stopped', 'terminating'];
 const NOT_RUNNING_STATUSES = ['stopped', 'terminating', 'expired'];
+const ALREADY_STATUSES: Partial<Record<string, string[]>> = {
+  start: RUNNING_STATUSES,
+  stop: STOPPED_STATUSES
+};
 
 export class TirVmService {
   constructor(private readonly runtime: TirVmRuntime) {}
@@ -188,8 +202,9 @@ export class TirVmService {
 
   async create(options: TirVmCreateOptions): Promise<TirVmCreateCommandResult> {
     const timeoutMs = readWaitTimeout(options, VM_DEFAULT_WAIT_TIMEOUT);
+    const flags = readCreateFlags(options);
     const credentials = await this.credentials(options);
-    const prepared = await prepareCreate(this.runtime, credentials, options);
+    const prepared = await prepareCreate(this.runtime, credentials, flags);
     const extras = {
       ...(prepared.billing === undefined ? {} : { billing: prepared.billing }),
       ...(prepared.securityGroupId === undefined
@@ -279,7 +294,11 @@ export class TirVmService {
       case 'name':
         return await rename(task, group.name);
       case 'post_commit_behavior':
-        return await changePostCommitBehavior(task, group.behavior);
+        return await changePostCommitBehavior(
+          task,
+          group.behavior,
+          options.force
+        );
       case 'billing':
         return await convertToCommitted(task, group.billing, options.force);
     }
@@ -321,13 +340,17 @@ export class TirVmService {
     }
     assertResizeDisk(current, size);
 
-    await context.client.resizeDisk(context.ref.id, size);
+    try {
+      await context.client.resizeDisk(context.ref.id, size);
+    } catch (error: unknown) {
+      throw explainWriteError(error, context.ref.id);
+    }
     return {
       ...base,
       changed: true,
       disk_size_gb: size,
       item: await reread(context),
-      warnings: ['The new size can take a few minutes to show inside the VM.']
+      warnings: diskResizeWarnings(context.raw, 'VM')
     };
   }
 
@@ -457,7 +480,7 @@ export class TirVmService {
     }
 
     const committed = raw.sku_details?.plan?.sku_type === 'committed';
-    const question = `Delete VM ${ref.id} (${raw.name}) and its disk? The disk cannot be recovered${committed ? ', and committed time is not refunded' : ''}. Its snapshots are kept and still billed; delete them with \`${formatTirCommand('vm snapshot delete')}\`.`;
+    const question = `Delete VM ${ref.id} (${raw.name}) and its disk? The disk cannot be recovered${committed ? ', and committed time is not refunded' : ''}. Its snapshots are kept and still billed; delete them with \`${formatTirCommand('vm snapshot delete')}\`.${keptIpCharge(reserve, publicIp)}`;
     const result = {
       action: 'delete' as const,
       vm_id: ref.id,
@@ -479,7 +502,9 @@ export class TirVmService {
       await context.client.deleteNotebook(ref.id, reserve);
     } catch (error: unknown) {
       if (isAlreadyDeleting(error)) {
-        this.runtime.stderr.write(`VM ${ref.id} is already being deleted.\n`);
+        this.runtime.stderr.write(
+          `VM ${ref.id} is already being deleted.${reserve ? ` This command did not keep its public IP ${publicIp}; check \`${formatTirCommand('reserved-ip list')}\` to see whether the first delete did.` : ''}\n`
+        );
         if (timeoutMs !== undefined) {
           await afterWrite(ref.id, () =>
             this.waitForGone(
@@ -491,17 +516,19 @@ export class TirVmService {
           return {
             ...result,
             cancelled: false,
-            reserved_public_ip: reserve ? publicIp : null,
+            reserved_public_ip: null,
             waited: true
           };
         }
         return {
           ...result,
           cancelled: false,
-          reserved_public_ip: reserve ? publicIp : null
+          reserved_public_ip: null
         };
       }
-      throw explainDeleteError(error, reserve);
+      throw reserve
+        ? explainKeptIpRefusal(error, `VM ${ref.id} was not deleted`)
+        : error;
     }
 
     if (timeoutMs !== undefined) {
@@ -661,66 +688,109 @@ export class TirVmService {
     vmId: string,
     options: TirVmSshKeyOptions
   ): Promise<TirVmSshKeyChangeCommandResult> {
-    const task = await this.task(vmId, options, undefined, {
-      allowRecoveryMode: true
-    });
-    return await sshKeyAttach(task, options);
+    return await sshKeyAttach(
+      () =>
+        this.task(vmId, options, undefined, {
+          allowRecoveryMode: true
+        }),
+      options
+    );
   }
 
   async sshKeyDetach(
     vmId: string,
     options: TirVmSshKeyOptions
   ): Promise<TirVmSshKeyChangeCommandResult> {
-    const task = await this.task(vmId, options, undefined, {
-      allowRecoveryMode: true
-    });
-    return await sshKeyDetach(task, options);
+    return await sshKeyDetach(
+      () =>
+        this.task(vmId, options, undefined, {
+          allowRecoveryMode: true
+        }),
+      options
+    );
   }
 
   async securityGroupList(
     vmId: string,
     options: TirVmContextOptions
   ): Promise<TirVmSecurityGroupListCommandResult> {
-    // A list is a read: it works on a locked, blocked or recovery-mode VM,
-    // where the backend keeps GETs open.
+    // A list is a read: it works on a locked, blocked or recovery-mode VM.
     const context = await this.read(vmId, options);
     return await securityGroupList(context);
+  }
+
+  async alertList(
+    vmId: string,
+    options: TirVmContextOptions
+  ): Promise<TirVmSideListCommandResult> {
+    return await alertList(await this.read(vmId, options));
+  }
+
+  async datasetList(
+    vmId: string,
+    options: TirVmContextOptions
+  ): Promise<TirVmSideListCommandResult> {
+    return await datasetList(await this.read(vmId, options));
+  }
+
+  async pfsList(
+    vmId: string,
+    options: TirVmContextOptions
+  ): Promise<TirVmSideListCommandResult> {
+    return await pfsList(await this.read(vmId, options));
+  }
+
+  async sfsList(
+    vmId: string,
+    options: TirVmContextOptions
+  ): Promise<TirVmSideListCommandResult> {
+    return await sfsList(await this.read(vmId, options));
   }
 
   async securityGroupAttach(
     vmId: string,
     options: TirVmSecurityGroupOptions
   ): Promise<TirVmSecurityGroupChangeCommandResult> {
-    const task = await this.task(vmId, options, undefined, {
-      allowRecoveryMode: true
-    });
-    return await securityGroupAttach(task, options);
+    return await securityGroupAttach(
+      () =>
+        this.task(vmId, options, undefined, {
+          allowRecoveryMode: true
+        }),
+      options
+    );
   }
 
   async securityGroupDetach(
     vmId: string,
     options: TirVmSecurityGroupOptions
   ): Promise<TirVmSecurityGroupChangeCommandResult> {
-    const task = await this.task(vmId, options, undefined, {
-      allowRecoveryMode: true
-    });
-    return await securityGroupDetach(task, options);
+    return await securityGroupDetach(
+      () =>
+        this.task(vmId, options, undefined, {
+          allowRecoveryMode: true
+        }),
+      options
+    );
   }
 
   async reservedIpAttach(
     vmId: string,
     options: TirVmReservedIpOptions
   ): Promise<TirVmReservedIpChangeCommandResult> {
-    const task = await this.task(vmId, options, undefined, {});
-    return await reservedIpAttach(task, options);
+    return await reservedIpAttach(
+      () => this.task(vmId, options, undefined, {}),
+      options
+    );
   }
 
   async reservedIpDetach(
     vmId: string,
     options: TirVmReservedIpOptions
   ): Promise<TirVmReservedIpChangeCommandResult> {
-    const task = await this.task(vmId, options, undefined, {});
-    return await reservedIpDetach(task, options);
+    return await reservedIpDetach(
+      () => this.task(vmId, options, undefined, {}),
+      options
+    );
   }
 
   async publicIpDetach(
@@ -735,80 +805,100 @@ export class TirVmService {
     vmId: string,
     options: TirVmDatasetOptions
   ): Promise<TirVmSideChangeCommandResult> {
-    const task = await this.task(vmId, options, undefined, {});
-    return await datasetAttach(task, options);
+    return await datasetAttach(
+      () => this.task(vmId, options, undefined, {}),
+      options
+    );
   }
 
   async datasetDetach(
     vmId: string,
     options: TirVmDatasetOptions
   ): Promise<TirVmSideChangeCommandResult> {
-    const task = await this.task(vmId, options, undefined, {});
-    return await datasetDetach(task, options);
+    return await datasetDetach(
+      () => this.task(vmId, options, undefined, {}),
+      options
+    );
   }
 
   async sfsAttach(
     vmId: string,
     options: TirVmMountOptions
   ): Promise<TirVmSideChangeCommandResult> {
-    const task = await this.task(vmId, options, undefined, {});
-    return await sfsAttach(task, options);
+    return await sfsAttach(
+      () => this.task(vmId, options, undefined, {}),
+      options
+    );
   }
 
   async sfsDetach(
     vmId: string,
     options: TirVmMountOptions
   ): Promise<TirVmSideChangeCommandResult> {
-    const task = await this.task(vmId, options, undefined, {});
-    return await sfsDetach(task, options);
+    return await sfsDetach(
+      () => this.task(vmId, options, undefined, {}),
+      options
+    );
   }
 
   async pfsAttach(
     vmId: string,
     options: TirVmMountOptions
   ): Promise<TirVmSideChangeCommandResult> {
-    const task = await this.task(vmId, options, undefined, {});
-    return await pfsAttach(task, options);
+    return await pfsAttach(
+      () => this.task(vmId, options, undefined, {}),
+      options
+    );
   }
 
   async pfsDetach(
     vmId: string,
     options: TirVmMountOptions
   ): Promise<TirVmSideChangeCommandResult> {
-    const task = await this.task(vmId, options, undefined, {});
-    return await pfsDetach(task, options);
+    return await pfsDetach(
+      () => this.task(vmId, options, undefined, {}),
+      options
+    );
   }
 
   async alertAttach(
     vmId: string,
     options: TirVmAlertOptions
   ): Promise<TirVmSideChangeCommandResult> {
-    const task = await this.task(vmId, options, undefined, {});
-    return await alertAttach(task, options);
+    return await alertAttach(
+      () => this.task(vmId, options, undefined, {}),
+      options
+    );
   }
 
   async alertDetach(
     vmId: string,
     options: TirVmAlertOptions
   ): Promise<TirVmSideChangeCommandResult> {
-    const task = await this.task(vmId, options, undefined, {});
-    return await alertDetach(task, options);
+    return await alertDetach(
+      () => this.task(vmId, options, undefined, {}),
+      options
+    );
   }
 
   async startupScriptAttach(
     vmId: string,
     options: TirVmStartupScriptOptions
   ): Promise<TirVmSideChangeCommandResult> {
-    const task = await this.task(vmId, options, undefined, {});
-    return await startupScriptAttach(task, options);
+    return await startupScriptAttach(
+      () => this.task(vmId, options, undefined, {}),
+      options
+    );
   }
 
   async startupScriptDetach(
     vmId: string,
     options: TirVmStartupScriptOptions
   ): Promise<TirVmSideChangeCommandResult> {
-    const task = await this.task(vmId, options, undefined, {});
-    return await startupScriptDetach(task, options);
+    return await startupScriptDetach(
+      () => this.task(vmId, options, undefined, {}),
+      options
+    );
   }
 
   // Polls the VM by id until it reaches the goal.
@@ -874,7 +964,7 @@ export class TirVmService {
     timeoutMs: number | undefined,
     warnings: string[]
   ): Promise<TirVmVpcChangeCommandResult> {
-    const item = await afterWrite(context.ref.id, async () =>
+    const item = await afterWrite(vpcId, async () =>
       timeoutMs === undefined
         ? toTirNotebookItem(await context.client.getNotebook(context.ref.id))
         : await this.waitForVpc(
@@ -946,42 +1036,18 @@ export class TirVmService {
     timeoutMs: number
   ): Promise<void> {
     const { id } = context.ref;
-    this.runtime.stderr.write(`VM ${id}: deleting\n`);
-    const deadline = Date.now() + timeoutMs;
-    let failedReads = 0;
-    for (;;) {
-      try {
-        await context.client.getNotebook(id);
-        failedReads = 0;
-      } catch (error: unknown) {
-        if (error instanceof AppError && error.httpStatus === 404) {
-          return;
-        }
-        if (
-          !(error instanceof AppError) ||
-          error.exitCode !== EXIT_CODES.network
-        ) {
-          throw error;
-        }
-        failedReads += 1;
-        if (failedReads > 3) {
-          throw error;
-        }
-        this.runtime.stderr.write(
-          `VM ${id}: check failed (${error.message}), trying again\n`
-        );
+    await waitForDeleted({
+      label: `VM ${id}`,
+      poll: { intervalMs, timeoutMs },
+      progress: (line) => {
+        this.runtime.stderr.write(line);
+      },
+      read: () => context.client.getNotebook(id),
+      timeout: {
+        message: `VM ${id} is still being deleted.`,
+        suggestion: `Billing stopped when the delete began. Check \`${formatTirCommand(`vm get ${id}`)}\`.`
       }
-      const remaining = deadline - Date.now();
-      if (remaining <= 0) {
-        throw new CliError(`VM ${id} is still being deleted.`, {
-          code: 'TIR_WAIT_TIMEOUT',
-          details: [`VM ID: ${id}`],
-          exitCode: EXIT_CODES.general,
-          suggestion: `Billing stopped when the delete began. Check \`${formatTirCommand(`vm get ${id}`)}\`.`
-        });
-      }
-      await sleep(Math.min(intervalMs, remaining));
-    }
+    });
   }
 
   private async runStateAction(
@@ -994,6 +1060,18 @@ export class TirVmService {
     try {
       await context.client.runAction(context.ref.id, action);
     } catch (error: unknown) {
+      // Another caller got there first: the API refuses with 412.
+      const already = ALREADY_STATUSES[action];
+      if (
+        already !== undefined &&
+        error instanceof AppError &&
+        error.httpStatus === 412
+      ) {
+        const now = await context.client.getNotebook(context.ref.id);
+        if (already.includes(toTirStatus(now.status))) {
+          return unchanged(action, now);
+        }
+      }
       throw explainWriteError(error, context.ref.id);
     }
     return {
@@ -1158,7 +1236,8 @@ async function rename(
 
 async function changePostCommitBehavior(
   task: TirVmTask,
-  behavior: 'auto-renew' | 'delete' | 'hourly'
+  behavior: 'auto-renew' | 'delete' | 'hourly',
+  force: boolean | undefined
 ): Promise<TirVmStateCommandResult> {
   const { id } = task.ref;
   const committedId = committedPriceId(task.raw);
@@ -1168,15 +1247,18 @@ async function changePostCommitBehavior(
       'Use --billing-type committed --committed-plan-id <id> to convert first.'
     );
   }
+  const item = toTirNotebookItem(task.raw);
+  if (item.committed?.post_commit_behavior === behavior) {
+    return updateResult(task, 'post_commit_behavior', false, item);
+  }
   if (
-    toTirNotebookItem(task.raw).committed?.post_commit_behavior === behavior
+    behavior === 'delete' &&
+    !(await task.confirm(
+      force,
+      formatDeleteAtTermQuestion(`VM ${id}`, item.committed?.ends_at)
+    ))
   ) {
-    return updateResult(
-      task,
-      'post_commit_behavior',
-      false,
-      toTirNotebookItem(task.raw)
-    );
+    return cancelled(task, 'update', 'post_commit_behavior');
   }
 
   const hourlyPlanId =
@@ -1276,7 +1358,11 @@ async function upgradePlan(
           billing.committedPlanId ?? 0,
           billing.postCommitBehavior
         );
-  const question = `VM ${id} moves to plan ${plan.name} and starts, billed on the new plan. ${choice === undefined ? 'Continue?' : chargeQuestion(plan, choice)}`;
+  const question = `VM ${id} moves to plan ${plan.name} and starts, ${
+    choice === undefined
+      ? `billed at ${formatHourlyRate(plan.hourly?.price, plan.currency, 'VM')}. Continue?`
+      : `billed on the new plan. ${chargeQuestion(plan, choice)}`
+  }`;
   if (!(await task.confirm(options.force, question))) {
     return cancelled(task, 'upgrade');
   }
@@ -1505,7 +1591,7 @@ function isRunning(raw: TirNotebookApiItem): boolean {
 // An all-failed batch answers 400 with errors.failed, not a created list.
 function batchFailures(
   error: unknown
-): { error: string; name: string }[] | undefined {
+): { error: unknown; name: string }[] | undefined {
   if (!(error instanceof AppError) || error.httpStatus !== 400) {
     return undefined;
   }
@@ -1524,12 +1610,12 @@ function batchFailures(
     }
     const failedName = (row as { name?: unknown }).name;
     const failedError = (row as { error?: unknown }).error;
-    return [{ error: apiText(failedError), name: apiText(failedName) }];
+    return [{ error: failedError, name: apiText(failedName) }];
   });
 }
 
-// A failed row's name and error are strings; stringify anything unexpected
-// rather than print "[object Object]".
+// A failed row's error can be an object of field errors; stringify it rather
+// than print "[object Object]".
 function apiText(value: unknown): string {
   if (typeof value === 'string') {
     return value;
@@ -1539,7 +1625,7 @@ function apiText(value: unknown): string {
 
 function partialCreateError(
   created: TirNotebookApiItem[],
-  failed: { error: string; name: string }[]
+  failed: { error: unknown; name: string }[]
 ): CliError {
   return new CliError(
     created.length === 0
@@ -1547,7 +1633,10 @@ function partialCreateError(
       : `Launched ${created.length} of ${created.length + failed.length} VMs.`,
     {
       code: 'TIR_VM_PARTIAL_CREATE',
-      details: failed.map((row) => `${row.name}: ${row.error}`),
+      details: failed.map(
+        (row) =>
+          `${row.name}: ${publicText(apiText(row.error), 'TIR could not create this VM.') ?? ''}`
+      ),
       doneIds: created.map((row) => row.id),
       exitCode: EXIT_CODES.general,
       suggestion: `Run \`${formatTirCommand('vm list')}\` to see what was created.`
@@ -1591,17 +1680,6 @@ function explainCreateError(error: unknown, name: string): unknown {
     }
   }
   return explainWriteError(error, undefined);
-}
-
-function explainDeleteError(error: unknown, reserve: boolean): unknown {
-  if (reserve && error instanceof AppError && error.httpStatus === 400) {
-    return rebuildError(error, {
-      code: error.code,
-      suggestion:
-        'The VM was not deleted. Run delete without --reserve-public-ip, or free a reserved IP first.'
-    });
-  }
-  return error;
 }
 
 function isAlreadyDeleting(error: unknown): boolean {

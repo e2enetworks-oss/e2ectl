@@ -7,6 +7,10 @@ import {
   toMetricSeries
 } from '../../../../src/tir/database/normalizers.js';
 import { TirParameterGroupApiClient } from '../../../../src/tir/parameter-group/client.js';
+import {
+  createStubTransport,
+  describeCall
+} from '../../../helpers/stub-transport.js';
 
 function envelope<T>(data: T): ApiEnvelope<T> {
   return { code: 200, data, errors: {}, message: 'OK' };
@@ -31,8 +35,9 @@ const DB = {
 };
 
 describe('TirDatabaseApiClient', () => {
-  it('calls every database endpoint and returns its data', async () => {
-    const client = new TirDatabaseApiClient(transport([DB]));
+  it('calls each database endpoint with its method, path and body', async () => {
+    const { calls, transport: stub } = createStubTransport([DB]);
+    const client = new TirDatabaseApiClient(stub);
 
     await client.listDatabases();
     await client.getDatabase(9101);
@@ -86,6 +91,49 @@ describe('TirDatabaseApiClient', () => {
     await client.detachAlert(9101, 77);
     await client.listEngineVersions('postgresql');
     await client.listExtensions('postgresql');
+
+    expect(calls.map(describeCall)).toMatchInlineSnapshot(`
+      [
+        "GET /dbaas/",
+        "GET /dbaas/9101/",
+        "POST /dbaas/ {"admin_password":"x","admin_username":"admin","engine":"postgresql","engine_version":"16","ip_allowlist":[],"name":"orders","pgvector_enabled":true,"sku_item_price_id":4102}",
+        "POST /dbaas/9101/update/ {"disk_size":250}",
+        "DELETE /dbaas/9101/",
+        "POST /dbaas/9101/start/ {}",
+        "POST /dbaas/9101/stop/ {}",
+        "POST /dbaas/9101/restart/ {}",
+        "POST /dbaas/9101/provisioning/ {}",
+        "GET /dbaas/9101/provisioning/",
+        "GET /dbaas/9101/configuration/",
+        "GET /dbaas/9101/connect/",
+        "POST /dbaas/9101/replica/ {}",
+        "DELETE /dbaas/9101/replica/ query={"instance_name":"pg-9101-r1"}",
+        "GET /dbaas/9101/allowlist/",
+        "PUT /dbaas/9101/allowlist/ {"ip_allowlist":[{"cidr":"203.0.113.42/32","label":""}]}",
+        "PUT /dbaas/9101/parameter-group/88/attach/ {}",
+        "PUT /dbaas/9101/parameter-group/detach/ {}",
+        "POST /dbaas/9101/update/ {"extensions":["pg_trgm"]}",
+        "POST /dbaas/9101/update/ {"vpc_id":12}",
+        "POST /dbaas/9101/update/ {"vpc_id":null}",
+        "GET /dbaas/9101/snapshots/",
+        "POST /dbaas/9101/snapshots/ {"name":"before-upgrade"}",
+        "DELETE /dbaas/9101/snapshots/5501/",
+        "POST /dbaas/9101/snapshots/5501/restore/ {"name":"orders-restored"}",
+        "GET /dbaas/9101/snapshots/schedule/",
+        "POST /dbaas/9101/snapshots/schedule/ {"cron_expression":"0 2 * * *","frequency":"custom_cron"}",
+        "DELETE /dbaas/9101/snapshots/schedule/",
+        "GET /dbaas/9101/users/",
+        "POST /dbaas/9101/users/admin/reset-password/ {"password":"Str0ng-Pass!x"}",
+        "GET /dbaas/9101/instances/",
+        "GET /dbaas/9101/metrics/ query={"node":"pg-9101","range":"24h"}",
+        "GET /dbaas/9101/events/ query={"page":"1","per_page":"50"}",
+        "GET /dbaas/9101/alerts/",
+        "POST /dbaas/9101/alerts/ {"alert_id":301}",
+        "DELETE /dbaas/9101/alerts/77/",
+        "GET /dbaas/versions/ query={"engine":"postgresql"}",
+        "GET /dbaas/extensions/ query={"engine":"postgresql"}",
+      ]
+    `);
   });
 
   it('sends edits as the console does: the changed field only, no action', async () => {
@@ -175,7 +223,8 @@ describe('TirDatabaseApiClient', () => {
   });
 
   it('calls every parameter-group endpoint', async () => {
-    const client = new TirParameterGroupApiClient(transport([]));
+    const { calls, transport: stub } = createStubTransport([]);
+    const client = new TirParameterGroupApiClient(stub);
     await client.listParameterGroups();
     await client.getParameterGroup(88);
     await client.createParameterGroup({ name: 'fast-pg', template_id: 7 });
@@ -183,6 +232,18 @@ describe('TirDatabaseApiClient', () => {
     await client.deleteParameterGroup(88);
     await client.listTemplates();
     await client.getTemplate(7);
+
+    expect(calls.map(describeCall)).toMatchInlineSnapshot(`
+      [
+        "GET /dbaas/parameter-group/",
+        "GET /dbaas/parameter-group/88/",
+        "POST /dbaas/parameter-group/ {"name":"fast-pg","template_id":7}",
+        "PUT /dbaas/parameter-group/88/ {"name":"fast-pg"}",
+        "DELETE /dbaas/parameter-group/88/",
+        "GET /dbaas/parameter-group/templates/",
+        "GET /dbaas/parameter-group/templates/7/",
+      ]
+    `);
   });
 });
 

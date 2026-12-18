@@ -105,6 +105,27 @@ describe('tir vm create', () => {
     expect(body).not.toHaveProperty('next_sku_item_price_id');
   });
 
+  it('says a committed VM is deleted at the end of the term', async () => {
+    const harness = await createHarness({ interactive: true });
+    await harness.run(
+      [
+        ...BASE,
+        '--billing-type',
+        'committed',
+        '--committed-plan-id',
+        '2699',
+        '--post-commit-behavior',
+        'delete'
+      ],
+      { json: false }
+    );
+    expect(harness.confirm).toHaveBeenCalledWith(
+      expect.stringContaining(
+        'is not refunded. At the end of the term the VM is deleted. Continue?'
+      )
+    );
+  });
+
   it('asks for a committed charge and multiplies it over a count', async () => {
     const harness = await createHarness();
 
@@ -161,7 +182,10 @@ describe('tir vm create', () => {
         '--ssh-key-id',
         '701'
       ])
-    ).rejects.toMatchObject({ code: 'USAGE', exitCode: 2 });
+    ).rejects.toMatchObject({
+      code: 'TIR_IMAGE_VERSION_NOT_FOUND',
+      exitCode: 2
+    });
 
     await expect(
       harness.run([...BASE, '--plan-id', '2699'])
@@ -277,6 +301,55 @@ describe('tir vm create', () => {
       exitCode: 1
     });
     expect(JSON.stringify(error)).toContain('web-2: no capacity');
+  });
+
+  it('hides an internal reason in a failed batch row and keeps the VM name', async () => {
+    const harness = await createHarness({
+      notebooks: {
+        createNotebook: vi.fn(() =>
+          Promise.resolve({
+            created: [{ ...VM, id: 4102 }],
+            failed: [{ error: 'pods "x" is forbidden', name: 'web-2' }]
+          })
+        )
+      }
+    });
+
+    const error = await failureOf(harness.run([...BASE, '--count', '2']));
+
+    expect(error).toMatchObject({
+      details: ['web-2: TIR could not create this VM.']
+    });
+  });
+
+  it('keeps the ids of a partial batch when a row fails with field errors', async () => {
+    const harness = await createHarness({
+      notebooks: {
+        createNotebook: vi.fn(() =>
+          Promise.resolve({
+            created: [{ ...VM, id: 4102 }],
+            failed: [
+              {
+                error: {
+                  name: ['A container or VM with the same name already exists.']
+                },
+                name: 'web-2'
+              }
+            ]
+          })
+        )
+      }
+    });
+
+    const error = await failureOf(harness.run([...BASE, '--count', '2']));
+
+    expect(error).toMatchObject({
+      code: 'TIR_VM_PARTIAL_CREATE',
+      details: [
+        'web-2: {"name":["A container or VM with the same name already exists."]}'
+      ],
+      doneIds: [4102]
+    });
   });
 
   it('maps a 400 all-failed batch to the partial-create error', async () => {

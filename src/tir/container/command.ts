@@ -77,7 +77,7 @@ function addImageOptions(command: Command): Command {
 function addBillingOptions(command: Command, billingDefault?: string): Command {
   const billingType = new Option(
     '--billing-type <billingType>',
-    'Billing type.'
+    'How the plan is billed.'
   ).choices(['hourly', 'committed']);
   return command
     .addOption(
@@ -227,7 +227,7 @@ export function buildTirContainerCommand(runtime: CliRuntime): Command {
     command
       .command('resize <containerId>')
       .description(
-        'Grow the workspace disk while the container runs. It never shrinks.'
+        "Grow the workspace disk while the container runs. It never shrinks, and storage above the plan's included size is billed per GB."
       )
       .requiredOption(
         '--disk <GB>',
@@ -345,7 +345,7 @@ function buildCreateCommand(command: Command): Command {
     )
     .requiredOption(
       '--name <name>',
-      'Name: starts with a letter; letters, digits, - and _; up to 50.'
+      'Name: starts with a letter, ends with a letter or digit; letters, digits, - and _; up to 50.'
     )
     .option('--plan-id <planId>', CREATE_PLAN_ID_HELP);
   addImageOptions(create);
@@ -800,7 +800,7 @@ function buildAttachCommands(
         )
         .requiredOption(
           '--vpc-ip-id <id>',
-          'VPC IP reserved from a MyAccount VPC in this project and location.'
+          `VPC IP id from \`${formatTirCommand('vpc-ip list')}\`.`
         ),
       'Wait until the VPC IP is connected.'
     )
@@ -1111,7 +1111,11 @@ function buildAttachCommands(
     alert
       .command('attach <containerId>')
       .description('Attach an alert rule; the container must be running.')
-      .requiredOption('--alert-id <id>', 'Alert id. Repeat for more.', collect)
+      .requiredOption(
+        '--alert-id <id>',
+        `Alert id from \`${formatTirCommand('alert list --resource-type container')}\`. Repeat for more.`,
+        collect
+      )
   ).action(
     async (
       containerId: string,

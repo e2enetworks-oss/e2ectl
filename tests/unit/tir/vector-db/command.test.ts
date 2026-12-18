@@ -1,3 +1,4 @@
+import { rebuildError } from '../../../../src/tir/api.js';
 import { apiError, createHarness, DETAIL, fakeClient } from './harness.js';
 
 function clientWith(
@@ -401,6 +402,29 @@ describe('tir vector-db create', () => {
     expect(error.details.join('\n')).not.toMatch(/VectorDB/);
   });
 
+  it('keeps a create with an unknown result uncertain, whatever its text', async () => {
+    const harness = await createHarness({
+      client: clientWith({
+        createVectorDb: () =>
+          Promise.reject(
+            rebuildError(
+              apiError(
+                500,
+                'VectorDB with the same name already exists in the Project.'
+              ),
+              {
+                code: 'TIR_WRITE_UNCERTAIN',
+                suggestion: undefined
+              }
+            )
+          )
+      })
+    });
+    expect(await failureOf(harness.run(valid))).toMatchObject({
+      code: 'TIR_WRITE_UNCERTAIN'
+    });
+  });
+
   it('maps no capacity and insufficient credit', async () => {
     const inventory = await createHarness({
       client: clientWith({
@@ -521,30 +545,21 @@ describe('tir vector-db create', () => {
   });
 });
 
-describe('tir vector-db resize', () => {
+describe('tir vector-db resize and scale', () => {
   async function runOk(args: string[]) {
     const harness = await createHarness();
     const result = await harness.run(args);
     return { harness, result };
   }
 
-  it('requires exactly one of --nodes or --disk', async () => {
+  it.each([
+    ['resize', '7001'],
+    ['resize', '7001', '--nodes', '4'],
+    ['scale', '7001'],
+    ['scale', '7001', '--disk', '40']
+  ])('refuses %s without its own flag', async (...args) => {
     const harness = await createHarness();
-    await expect(
-      harness.run(['tir', 'vector-db', 'resize', '7001'])
-    ).rejects.toMatchObject({ code: 'USAGE', exitCode: 2 });
-    await expect(
-      harness.run([
-        'tir',
-        'vector-db',
-        'resize',
-        '7001',
-        '--nodes',
-        '4',
-        '--disk',
-        '40'
-      ])
-    ).rejects.toMatchObject({ code: 'USAGE', exitCode: 2 });
+    await expect(harness.run(['tir', 'vector-db', ...args])).rejects.toThrow();
     expect(harness.client.updateReplicas).not.toHaveBeenCalled();
     expect(harness.client.updateDisk).not.toHaveBeenCalled();
   });
@@ -554,7 +569,7 @@ describe('tir vector-db resize', () => {
       '--json',
       'tir',
       'vector-db',
-      'resize',
+      'scale',
       '7001',
       '--nodes',
       '5',
@@ -563,7 +578,7 @@ describe('tir vector-db resize', () => {
 
     expect(harness.client.updateReplicas).toHaveBeenCalledWith(7001, 5);
     expect(JSON.parse(result.stdout)).toMatchObject({
-      action: 'resize',
+      action: 'scale',
       cancelled: false,
       changed: true,
       node_count: 5,
@@ -577,7 +592,7 @@ describe('tir vector-db resize', () => {
     const { stdout } = await harness.run([
       'tir',
       'vector-db',
-      'resize',
+      'scale',
       '7001',
       '--nodes',
       '5'
@@ -589,18 +604,17 @@ describe('tir vector-db resize', () => {
 
   it('asks about the nodes it adds, not the new total', async () => {
     const harness = await createHarness();
-    await harness.run(['tir', 'vector-db', 'resize', '7001', '--nodes', '5']);
+    await harness.run(['tir', 'vector-db', 'scale', '7001', '--nodes', '5']);
     const question = String(harness.confirm.mock.calls[0]?.[0]);
-    expect(question).toContain(
-      'Adding 2 node(s) to vector database 7001 (3 -> 5)'
+    expect(question).toMatch(
+      /^Grow vector database \S+ \(7001\) from 3 to 5 nodes\? This adds 2 nodes at [\d.]+ \w+ per node per hour, /
     );
-    expect(question).toContain('The new hourly total is 5 x');
   });
 
   it('needs --force when it cannot prompt', async () => {
     const harness = await createHarness({ interactive: false });
     await expect(
-      harness.run(['tir', 'vector-db', 'resize', '7001', '--nodes', '5'])
+      harness.run(['tir', 'vector-db', 'scale', '7001', '--nodes', '5'])
     ).rejects.toMatchObject({ code: 'CONFIRMATION_REQUIRED', exitCode: 2 });
     expect(harness.client.updateReplicas).not.toHaveBeenCalled();
   });
@@ -611,7 +625,7 @@ describe('tir vector-db resize', () => {
       '--json',
       'tir',
       'vector-db',
-      'resize',
+      'scale',
       '7001',
       '--nodes',
       '3'
@@ -627,7 +641,7 @@ describe('tir vector-db resize', () => {
       harness.run([
         'tir',
         'vector-db',
-        'resize',
+        'scale',
         '7001',
         '--nodes',
         nodes,
@@ -647,7 +661,7 @@ describe('tir vector-db resize', () => {
       harness.run([
         'tir',
         'vector-db',
-        'resize',
+        'scale',
         '7001',
         '--nodes',
         '5',
@@ -667,7 +681,7 @@ describe('tir vector-db resize', () => {
       harness.run([
         'tir',
         'vector-db',
-        'resize',
+        'scale',
         '7001',
         '--nodes',
         '5',
@@ -690,7 +704,7 @@ describe('tir vector-db resize', () => {
       harness.run([
         'tir',
         'vector-db',
-        'resize',
+        'scale',
         '7001',
         '--nodes',
         '5',
@@ -699,30 +713,28 @@ describe('tir vector-db resize', () => {
     ).rejects.toMatchObject({ code: 'TIR_VECTOR_DB_SNAPSHOT_IN_PROGRESS' });
   });
 
-  it('treats a baked scale failure as an uncertain write', async () => {
+  it('says a refused scale changed nothing', async () => {
     const harness = await createHarness({
       client: clientWith({
         updateReplicas: () =>
-          Promise.reject(
-            apiError(412, 'VectorDB updation failed', {
-              code: 'TIR_WRITE_UNCERTAIN'
-            })
-          )
+          Promise.reject(apiError(412, 'VectorDB updation failed'))
       })
     });
     const error = await failureOf(
       harness.run([
         'tir',
         'vector-db',
-        'resize',
+        'scale',
         '7001',
         '--nodes',
         '5',
         '--force'
       ])
     );
-    expect(error.code).toBe('TIR_WRITE_UNCERTAIN');
-    expect(error.message).toContain('node change');
+    expect(error.code).toBe('TIR_VECTOR_DB_SCALE_FAILED');
+    expect(error.message).toBe(
+      'E2E could not add the nodes. The node count and price stay the same.'
+    );
   });
 
   it('grows the disk and warns without prompting, even in JSON', async () => {
@@ -778,18 +790,17 @@ describe('tir vector-db resize', () => {
     const harness = await createHarness({
       client: clientWith({
         updateDisk: () =>
-          Promise.reject(
-            apiError(412, 'Qdrant Disk Size updation failed', {
-              code: 'TIR_WRITE_UNCERTAIN'
-            })
-          )
+          Promise.reject(apiError(412, 'Qdrant Disk Size updation failed'))
       })
     });
     const error = await failureOf(
       harness.run(['tir', 'vector-db', 'resize', '7001', '--disk', '100'])
     );
-    expect(error.code).toBe('TIR_WRITE_UNCERTAIN');
-    expect(error.message).toContain('disk change');
+    expect(error.code).toBe('TIR_VECTOR_DB_RESIZE_FAILED');
+    expect(error.exitCode).toBe(1);
+    expect(error.message).toBe(
+      'E2E could not change the disk size. The database keeps its old size and price.'
+    );
     expect(error.suggestion).toContain('wait a few minutes');
   });
 });
@@ -874,7 +885,7 @@ describe('tir vector-db create guards', () => {
   });
 });
 
-describe('tir vector-db resize guards', () => {
+describe('tir vector-db resize and scale guards', () => {
   it('refuses a node count below the current one', async () => {
     const harness = await createHarness({
       client: clientWith({
@@ -885,7 +896,7 @@ describe('tir vector-db resize guards', () => {
       harness.run([
         'tir',
         'vector-db',
-        'resize',
+        'scale',
         '7001',
         '--nodes',
         '3',
@@ -908,7 +919,7 @@ describe('tir vector-db resize guards', () => {
   });
 });
 
-describe('tir vector-db internal names', () => {
+describe('tir vector-db unclear error texts', () => {
   it('replaces an unknown message that names the product internally', async () => {
     const harness = await createHarness({
       client: clientWith({

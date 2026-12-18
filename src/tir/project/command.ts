@@ -132,7 +132,7 @@ export function buildTirProjectCommand(runtime: CliRuntime): Command {
     command
       .command('delete <projectId>')
       .description(
-        'Delete a project and every resource in it, in every location. The API does not refuse while resources exist: containers, VMs, endpoints, datasets, training clusters and the rest are deleted in the background, and members lose access. It cannot be undone.'
+        'Delete a project and every resource in it, in every location, even while resources exist: containers, VMs, endpoints, datasets, training clusters and the rest are deleted in the background, and members lose access. It cannot be undone.'
       )
       .option(
         '--force',
@@ -291,7 +291,7 @@ export function buildTirConfigureCommand(runtime: CliRuntime): Command {
       '--project-id <projectId>',
       'TIR project id (from tir project list).'
     )
-    .option('--location <location>', 'Delhi or Chennai.')
+    .option('--location <location>', 'Delhi, Chennai or Chennai3.')
     .addHelpText(
       'after',
       `\nExample:\n  ${formatTirCommand('configure --account-id 12 --project-id 34 --location Delhi')}\n`

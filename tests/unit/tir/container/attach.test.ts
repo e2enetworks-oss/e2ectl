@@ -1042,7 +1042,7 @@ describe('tir container startup scripts and alerts', () => {
   });
 
   it('fails when an attach id is not a script of this project', async () => {
-    // The API answers 200 and silently drops the id.
+    // The reply leaves the id out.
     const harness = await createHarness({
       notebooks: {
         attachStartupScripts: vi.fn(() => Promise.resolve()),
@@ -1060,7 +1060,11 @@ describe('tir container startup scripts and alerts', () => {
         '999999'
       ])
     );
-    expect(error).toMatchObject({ code: 'USAGE' });
+    expect(error).toMatchObject({
+      code: 'TIR_NOT_FOUND',
+      doneIds: [],
+      exitCode: 1
+    });
     expect((error as { message: string }).message).toContain(
       'not in this project'
     );

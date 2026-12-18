@@ -11,7 +11,7 @@ import {
   normalizePositiveId,
   normalizeRequiredString
 } from '../../core/normalize.js';
-import { rebuildError, tirApiText } from '../api.js';
+import { isOutcomeUnknown, rebuildError, tirApiText } from '../api.js';
 import {
   toApiIntegrationType,
   type TirExternalIntegrationClient
@@ -33,8 +33,7 @@ import {
   type TirExternalIntegrationUpdateOptions
 } from './types.js';
 
-// The API's name rule (a full match). The API takes 50 characters, but the
-// console allows 30 and cannot edit a longer name.
+// The API's name rule (a full match). The console allows 30 characters.
 const NAME_PATTERN = /^[a-z](?:[-a-z0-9]*[a-z0-9])?$/;
 const NAME_MAX_LENGTH = 30;
 
@@ -45,7 +44,7 @@ const TOKEN_LABELS: Record<string, string> = {
   'weights-biases': 'W&B key'
 };
 
-// The console edits only these; a GitHub update fails on the API side.
+// The console edits only these.
 const UPDATABLE_TYPES = new Set(['hugging-face', 'weights-biases']);
 
 export interface TirExternalIntegrationServiceDependencies {
@@ -156,7 +155,7 @@ export class TirExternalIntegrationService {
     const confirmed = await confirmByTypingUnlessForced(
       this.dependencies,
       options.force,
-      `Delete ${integrationTypeLabel(integration.type)} external integration ${integration.name}? E2E does not check whether an endpoint or job still uses it, and the name cannot be used again in this project.`,
+      `Delete ${integrationTypeLabel(integration.type)} external integration ${integration.name}? Check first that no endpoint or job still uses it. The name cannot be used again in this project.`,
       'integration name',
       integration.name
     );
@@ -265,7 +264,7 @@ export class TirExternalIntegrationService {
       }
     }
 
-    // The console refuses a token with spaces; a W&B key is not checked.
+    // The console refuses a token with spaces.
     if (type !== 'weights-biases' && /\s/.test(token)) {
       throw usage(
         `The ${label} contains spaces.`,
@@ -298,8 +297,7 @@ async function readIntegration(
   }
 }
 
-// Only the three fields the caller needs. created_by and
-// integration_details never reach output.
+// Only the three fields the caller needs.
 function toTirExternalIntegrationItem(
   row: TirExternalIntegrationApiItem
 ): TirExternalIntegrationItem {
@@ -396,6 +394,9 @@ function explainWriteError(
     return error;
   }
   const safe = withoutToken(error, input.token);
+  if (isOutcomeUnknown(safe)) {
+    return safe;
+  }
   if (input.id !== undefined && safe.httpStatus === 404) {
     return explainNotFound(safe, input.id);
   }

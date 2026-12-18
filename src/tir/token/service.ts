@@ -164,9 +164,8 @@ function mapCreateError(error: unknown): unknown {
     });
   }
 
-  // E2E made the key, could not give it access to the project's endpoints,
-  // and removed it again before answering, so nothing was created. The
-  // API's text names an internal step; it is replaced, details included.
+  // E2E made the key, could not give it access to the project's endpoints, and
+  // removed it again before answering, so nothing was created.
   if (error.httpStatus === 400 && SETUP_FAILED.test(apiText)) {
     return rebuildError(error, {
       code: 'TIR_TOKEN_SETUP_FAILED',
@@ -177,40 +176,34 @@ function mapCreateError(error: unknown): unknown {
     });
   }
 
-  return error;
-}
-
-// The token was in the list, so a refusal other than a missing token,
-// a 403, a server error, an auth failure, a timeout or a rate limit means
-// MyAccount would not revoke it.
-function mapDeleteError(error: unknown, tokenId: number): unknown {
-  if (
-    !isAppError(error) ||
-    error.httpStatus === undefined ||
-    error.code === 'TIR_WRITE_UNCERTAIN' ||
-    error.httpStatus === 401 ||
-    error.httpStatus === 429
-  ) {
-    return error;
-  }
-
-  if (error.httpStatus === 404) {
-    return notFoundError(tokenId);
-  }
-
-  if (
-    error.httpStatus >= 400 &&
-    error.httpStatus < 500 &&
-    error.httpStatus !== 403
-  ) {
+  if (error.code === 'TIR_WRITE_UNCERTAIN') {
     return rebuildError(error, {
-      code: 'TIR_TOKEN_STALE',
+      code: 'TIR_WRITE_UNCERTAIN',
       message:
-        'This token may already be revoked elsewhere. It stays in this list.',
-      suggestion: 'Check the API tokens in MyAccount.'
+        'The token may have been created, but its API key and auth token cannot be shown again.',
+      suggestion: `Run \`${formatTirCommand('token list')}\`, delete any token you did not receive with \`${formatTirCommand('token delete <tokenId>')}\`, then create another under a new name.`
     });
   }
 
+  return error;
+}
+
+// The token was in the list. Only a 404 means it is gone; after any other
+// refusal it may still work, so the API's own error stays.
+function mapDeleteError(error: unknown, tokenId: number): unknown {
+  if (!isAppError(error) || error.code === 'TIR_WRITE_UNCERTAIN') {
+    return error;
+  }
+  if (error.httpStatus === 404) {
+    return notFoundError(tokenId);
+  }
+  if (error.httpStatus === 400 || error.httpStatus === 412) {
+    return rebuildError(error, {
+      code: error.code,
+      suggestion:
+        'The token may still work. Check the API tokens in MyAccount, then try again.'
+    });
+  }
   return error;
 }
 

@@ -188,7 +188,7 @@ describe('HttpTransport', () => {
     });
     await expect(failWith(401).get('/plans/')).rejects.toMatchObject({
       suggestion:
-        'Verify the saved token and API key, then run the command again.'
+        'Check the API key and token this command used, then run it again. E2E_API_KEY and E2E_AUTH_TOKEN, when set, are used instead of a saved profile unless --profile is passed.'
     });
   });
 
@@ -304,6 +304,7 @@ describe('HttpTransport', () => {
       .catch((error: unknown) => error);
     expect(plain).toMatchObject({
       code: 'INVALID_API_RESPONSE',
+      exitCode: 1,
       suggestion: expect.stringContaining('Retrying will not help')
     });
     expect((plain as { suggestion: string }).suggestion).not.toMatch(retryText);
@@ -317,6 +318,7 @@ describe('HttpTransport', () => {
       .catch((error: unknown) => error);
     expect(parsed).toMatchObject({
       code: 'INVALID_API_RESPONSE',
+      exitCode: 1,
       suggestion: expect.stringContaining('Retrying will not help')
     });
   });
@@ -1582,7 +1584,7 @@ describe('HttpTransport', () => {
 
       expect(error.exitCode).toBe(3);
       expect(error.suggestion).toBe(
-        'Verify the saved token and API key, then run the command again.'
+        'Check the API key and token this command used, then run it again. E2E_API_KEY and E2E_AUTH_TOKEN, when set, are used instead of a saved profile unless --profile is passed.'
       );
     });
 

@@ -2,7 +2,10 @@ import {
   resolveStoredTirCredentials,
   type ResolvedTirCredentials
 } from '../../config/index.js';
-import { confirmUnlessForced } from '../../core/confirm.js';
+import {
+  confirmByTypingUnlessForced,
+  confirmUnlessForced
+} from '../../core/confirm.js';
 import { AppError, EXIT_CODES } from '../../core/errors.js';
 import {
   acquireKubeconfigLock,
@@ -25,6 +28,7 @@ import {
 import { parseWaitTimeout, waitForStatus } from '../../core/waiter.js';
 import {
   afterWrite,
+  formatAddedCost,
   formatTirCommand,
   formatUpfrontChargeQuestion,
   rebuildError,
@@ -54,12 +58,12 @@ import {
   normalizePoolName,
   parseLabels,
   parseTaints,
-  readResizePlan,
+  readScalePlan,
   usage,
   type CommittedChoice,
   type HourlyPlanChoice,
   type PoolBilling,
-  type ResizePlan
+  type ScalePlan
 } from './checks.js';
 import type { TirKubernetesClient } from './client.js';
 import {
@@ -95,7 +99,7 @@ import type {
   TirKubernetesNodePoolDeleteOptions,
   TirKubernetesNodePoolGetCommandResult,
   TirKubernetesNodePoolListCommandResult,
-  TirKubernetesNodePoolResizeCommandResult,
+  TirKubernetesNodePoolScaleCommandResult,
   TirKubernetesNodePoolSize,
   TirKubernetesNodePoolUpdateCommandResult,
   TirKubernetesNodePool,
@@ -104,7 +108,7 @@ import type {
   TirKubernetesReservedIpDetachCommandResult,
   TirKubernetesReservedIpListCommandResult,
   TirKubernetesReservedIpOptions,
-  TirKubernetesResizeOptions,
+  TirKubernetesScaleOptions,
   TirKubernetesRuntime,
   TirKubernetesUpdateOptions,
   TirKubernetesVersionListCommandResult
@@ -114,7 +118,7 @@ export const KUBERNETES_CREATE_WAIT_TIMEOUT = '60m';
 export const KUBERNETES_DELETE_WAIT_TIMEOUT = '40m';
 export const KUBERNETES_NODE_POOL_WAIT_TIMEOUT = '60m';
 export const KUBERNETES_NODE_POOL_DELETE_WAIT_TIMEOUT = '40m';
-export const KUBERNETES_RESIZE_WAIT_TIMEOUT = '30m';
+export const KUBERNETES_SCALE_WAIT_TIMEOUT = '30m';
 
 const CLUSTER_INTERVAL_MS = 20_000;
 const MIN_TEST_POLL_INTERVAL_MS = 1_000;
@@ -188,7 +192,7 @@ export class TirKubernetesService {
       'Version ID',
       '--version-id'
     );
-    const vpcId = requireVpcId(options.vpcId);
+    const vpcId = normalizePositiveId(options.vpcId, 'VPC ID', '--vpc-id');
     const controlNodes = normalizeControlPlaneNodes(options.controlPlaneNodes);
     const controlBilling = normalizePoolBilling(
       {
@@ -321,9 +325,23 @@ export class TirKubernetesService {
   ): Promise<TirKubernetesDeleteCommandResult> {
     const id = normalizePositiveId(clusterId, 'Cluster ID', '<clusterId>');
     const timeoutMs = readWaitTimeout(options, KUBERNETES_DELETE_WAIT_TIMEOUT);
-    const confirmed = await this.confirm(
+    const client = await this.client(options);
+    // Read first, so a wrong id fails here instead of deleting, and the
+    // question names the cluster to type, as the console does.
+    const cluster = await this.readCluster(client, id);
+    const committed = (cluster.node_pools ?? []).some(
+      (pool) => toTirKubernetesNodePool(pool).commitment !== null
+    );
+    const confirmed = await this.confirmTyped(
       options.force,
-      `Delete Kubernetes cluster ${id}? Its pools, nodes and volumes are removed.`
+      [
+        `Delete Kubernetes cluster ${cluster.name} (${id})? Its pools, nodes and volumes are removed.`,
+        ...(committed
+          ? ['Committed time left on its pools is not refunded.']
+          : [])
+      ].join(' '),
+      'cluster name',
+      cluster.name
     );
     if (!confirmed) {
       return {
@@ -334,7 +352,6 @@ export class TirKubernetesService {
       };
     }
 
-    const client = await this.client(options);
     try {
       await client.deleteCluster(id);
     } catch (error: unknown) {
@@ -575,11 +592,21 @@ export class TirKubernetesService {
       throw this.explain(error, { clusterId: id, command: 'node-pool-create' });
     }
 
-    const createdPoolId = (reply as { id?: number } | null)?.id;
+    // With --wait the newest pool is looked up when the reply has no id. The
+    // cluster id never stands in for the pool's.
+    const created = reply as TirKubernetesApiNodePool | null | undefined;
+    const createdPoolId = created?.id;
+    if (timeoutMs === undefined && createdPoolId === undefined) {
+      throw new AppError('TIR did not confirm the new node pool.', {
+        code: 'TIR_WRITE_UNCERTAIN',
+        exitCode: EXIT_CODES.general,
+        suggestion: `It may exist and be billed. Check \`${formatTirCommand(`kubernetes node-pool list ${id}`)}\` before you retry.`
+      });
+    }
     const pool =
       timeoutMs === undefined
-        ? toTirKubernetesNodePool(reply as TirKubernetesApiNodePool)
-        : await afterWrite(createdPoolId ?? id, async () =>
+        ? toTirKubernetesNodePool(created as TirKubernetesApiNodePool)
+        : await afterWrite(createdPoolId ?? [], async () =>
             toTirKubernetesNodePool(
               await this.waitForPoolReady(
                 client,
@@ -602,21 +629,21 @@ export class TirKubernetesService {
     };
   }
 
-  async nodePoolResize(
+  async nodePoolScale(
     clusterId: string,
     nodePoolId: string,
-    options: TirKubernetesResizeOptions
-  ): Promise<TirKubernetesNodePoolResizeCommandResult> {
+    options: TirKubernetesScaleOptions
+  ): Promise<TirKubernetesNodePoolScaleCommandResult> {
     const id = normalizePositiveId(clusterId, 'Cluster ID', '<clusterId>');
     const poolId = normalizePositiveId(
       nodePoolId,
       'Node pool ID',
       '<nodePoolId>'
     );
-    const plan = readResizePlan(options);
+    const plan = readScalePlan(options);
     const timeoutMs =
       plan.mode === 'fixed'
-        ? readWaitTimeout(options, KUBERNETES_RESIZE_WAIT_TIMEOUT)
+        ? readWaitTimeout(options, KUBERNETES_SCALE_WAIT_TIMEOUT)
         : undefined;
     if (plan.mode === 'autoscale' && options.wait === true) {
       throw usage(
@@ -630,10 +657,10 @@ export class TirKubernetesService {
     assertClusterSettled(cluster.status, id);
     const raw = findPool(cluster, id, poolId);
     const pool = toTirKubernetesNodePool(raw);
-    assertResizable(pool);
+    assertScalable(pool);
 
     if (plan.mode === 'fixed') {
-      return await this.resizeFixed(
+      return await this.scaleFixed(
         client,
         id,
         poolId,
@@ -643,7 +670,7 @@ export class TirKubernetesService {
         options.force
       );
     }
-    return await this.resizeAutoscale(client, id, poolId, plan);
+    return await this.scaleAutoscale(client, id, pool, plan, options.force);
   }
 
   async nodePoolUpdate(
@@ -717,9 +744,16 @@ export class TirKubernetesService {
         `Only worker pools can be deleted. To remove the whole cluster, run \`${formatTirCommand(`kubernetes delete ${id}`)}\`.`
       );
     }
-    const confirmed = await this.confirm(
+    const confirmed = await this.confirmTyped(
       options.force,
-      `Delete worker pool ${poolId} from cluster ${id}?`
+      [
+        `Delete worker pool ${pool.name} (${poolId}) from cluster ${cluster.name} (${id})? Its nodes are removed.`,
+        ...(toTirKubernetesNodePool(pool).commitment === null
+          ? []
+          : ['Committed time left on it is not refunded.'])
+      ].join(' '),
+      'node pool name',
+      pool.name
     );
     if (!confirmed) {
       return {
@@ -965,7 +999,7 @@ export class TirKubernetesService {
 
   // --- internals -----------------------------------------------------------
 
-  private async resizeFixed(
+  private async scaleFixed(
     client: TirKubernetesClient,
     clusterId: number,
     poolId: number,
@@ -973,7 +1007,7 @@ export class TirKubernetesService {
     nodes: number,
     timeoutMs: number | undefined,
     force: boolean | undefined
-  ): Promise<TirKubernetesNodePoolResizeCommandResult> {
+  ): Promise<TirKubernetesNodePoolScaleCommandResult> {
     if (pool.status !== 'ready') {
       throw kubernetesError(
         'TIR_KUBERNETES_POOL_BUSY',
@@ -988,7 +1022,7 @@ export class TirKubernetesService {
       pool.ready_nodes === nodes
     ) {
       return {
-        action: 'node-pool-resize',
+        action: 'node-pool-scale',
         cancelled: false,
         changed: false,
         cluster_id: clusterId,
@@ -999,23 +1033,9 @@ export class TirKubernetesService {
       };
     }
 
-    if (nodes < pool.nodes) {
-      const confirmed = await this.confirm(
-        force,
-        `Shrinking to ${nodes} nodes evicts pods running on the removed nodes. Continue?`
-      );
-      if (!confirmed) {
-        return {
-          action: 'node-pool-resize',
-          cancelled: true,
-          changed: false,
-          cluster_id: clusterId,
-          item: pool,
-          mode: 'fixed',
-          node_pool_id: poolId,
-          waited: false
-        };
-      }
+    const question = scaleQuestion(pool, nodes, 'fixed');
+    if (question !== undefined && !(await this.confirm(force, question))) {
+      return scaleCancelled(clusterId, pool, 'fixed');
     }
 
     // A shrink is a write that may have gone through even if the wait fails.
@@ -1028,7 +1048,7 @@ export class TirKubernetesService {
     } catch (error: unknown) {
       throw this.explain(error, {
         clusterId,
-        command: 'node-pool-resize',
+        command: 'node-pool-scale',
         nodePoolId: poolId
       });
     }
@@ -1044,7 +1064,7 @@ export class TirKubernetesService {
               timeoutMs
             );
       return {
-        action: 'node-pool-resize',
+        action: 'node-pool-scale',
         cancelled: false,
         changed: true,
         cluster_id: clusterId,
@@ -1056,12 +1076,18 @@ export class TirKubernetesService {
     });
   }
 
-  private async resizeAutoscale(
+  private async scaleAutoscale(
     client: TirKubernetesClient,
     clusterId: number,
-    poolId: number,
-    plan: ResizePlan
-  ): Promise<TirKubernetesNodePoolResizeCommandResult> {
+    pool: TirKubernetesNodePool,
+    plan: ScalePlan,
+    force: boolean | undefined
+  ): Promise<TirKubernetesNodePoolScaleCommandResult> {
+    const poolId = pool.id;
+    const question = scaleQuestion(pool, plan.minNodes!, 'autoscale');
+    if (question !== undefined && !(await this.confirm(force, question))) {
+      return scaleCancelled(clusterId, pool, 'autoscale');
+    }
     const triggers: { target_utilization_percent: number; type: string }[] = [];
     if (plan.cpuTarget !== undefined) {
       triggers.push({
@@ -1088,7 +1114,7 @@ export class TirKubernetesService {
     } catch (error: unknown) {
       throw this.explain(error, {
         clusterId,
-        command: 'node-pool-resize',
+        command: 'node-pool-scale',
         nodePoolId: poolId
       });
     }
@@ -1096,7 +1122,7 @@ export class TirKubernetesService {
     return await afterWrite(poolId, async () => {
       const raw = await this.readCluster(client, clusterId);
       return {
-        action: 'node-pool-resize',
+        action: 'node-pool-scale',
         cancelled: false,
         changed: true,
         cluster_id: clusterId,
@@ -1265,7 +1291,7 @@ export class TirKubernetesService {
       throw kubernetesError(
         'TIR_KUBERNETES_POOL_BUSY',
         `Node pool ${poolId} is autoscaled; give it a fixed size before moving it to a committed plan.`,
-        `Run \`${formatTirCommand(`kubernetes node-pool resize ${clusterId} ${poolId} --nodes <n>`)}\`.`
+        `Run \`${formatTirCommand(`kubernetes node-pool scale ${clusterId} ${poolId} --nodes <n>`)}\`.`
       );
     }
     if (pool.status !== 'ready') {
@@ -1716,6 +1742,25 @@ export class TirKubernetesService {
     );
   }
 
+  // The console's rule for deletes: type the name to confirm.
+  private async confirmTyped(
+    force: boolean | undefined,
+    question: string,
+    label: string,
+    expected: string
+  ): Promise<boolean> {
+    return await confirmByTypingUnlessForced(
+      {
+        isInteractive: this.runtime.isInteractive,
+        prompt: (message) => this.runtime.prompt(message)
+      },
+      force,
+      question,
+      label,
+      expected
+    );
+  }
+
   private async confirmConflict(
     force: boolean | undefined,
     conflict: KubeconfigConflict,
@@ -1763,16 +1808,6 @@ function readTestPollIntervalMs(): number | undefined {
   return Number.isInteger(value) && value > 0
     ? Math.max(value, MIN_TEST_POLL_INTERVAL_MS)
     : undefined;
-}
-
-function requireVpcId(value: string | undefined): number {
-  if (value === undefined) {
-    throw usage(
-      'A Kubernetes cluster needs a TIR VPC: pass --vpc-id <id>.',
-      VPC_PREREQUISITE
-    );
-  }
-  return normalizePositiveId(value, 'VPC ID', '--vpc-id');
 }
 
 function normalizeControlPlaneNodes(value: string | undefined): number {
@@ -2211,19 +2246,68 @@ function hasGpuOperator(raw: TirKubernetesApiCluster): boolean {
   );
 }
 
-function assertResizable(pool: TirKubernetesNodePool): void {
+function assertScalable(pool: TirKubernetesNodePool): void {
   if (pool.role !== 'worker') {
     throw usage(
       `Pool ${pool.id} is the control plane; its size cannot change.`,
-      'Only worker pools can be resized.'
+      'Only worker pools can be scaled.'
     );
   }
   if (pool.plan?.billing_type === 'committed' || pool.commitment !== null) {
     throw usage(
-      `Pool ${pool.id} is on a committed plan and cannot be resized until the commitment ends.`,
+      `Pool ${pool.id} is on a committed plan and cannot be scaled until the commitment ends.`,
       'Wait for the committed term to end.'
     );
   }
+}
+
+// A size that removes running nodes, or that raises the count the pool always
+// runs at, is asked about first.
+function scaleQuestion(
+  pool: TirKubernetesNodePool,
+  nodes: number,
+  mode: 'autoscale' | 'fixed'
+): string | undefined {
+  // A fixed size changes the nodes running now; an autoscale size raises the minimum.
+  const base =
+    mode === 'fixed' ? pool.nodes : (pool.autoscaling?.min_nodes ?? pool.nodes);
+  const target = `node pool ${pool.name} (${pool.id})`;
+  const parts: string[] = [];
+  if (nodes > base) {
+    const cost = formatAddedCost({
+      added: nodes - base,
+      currency: pool.plan?.currency,
+      price: pool.plan?.price,
+      unit: 'node',
+      upTo: mode === 'autoscale' && pool.autoscaling !== null
+    });
+    parts.push(
+      `${mode === 'fixed' ? `Set ${target} to ${nodes} nodes?` : `Raise the minimum of ${target} from ${base} to ${nodes} nodes?`} ${cost}`
+    );
+  }
+  if (mode === 'fixed' && nodes < pool.nodes) {
+    parts.push(
+      `Shrinking to ${nodes} nodes evicts pods running on the removed nodes.`
+    );
+  }
+  return parts.length === 0 ? undefined : `${parts.join(' ')} Continue?`;
+}
+
+function scaleCancelled(
+  clusterId: number,
+  pool: TirKubernetesNodePool,
+  mode: 'autoscale' | 'fixed'
+): TirKubernetesNodePoolScaleCommandResult {
+  return {
+    action: 'node-pool-scale',
+    cancelled: true,
+    changed: false,
+    cluster_id: clusterId,
+    item: pool,
+    mode,
+    node_pool_id: pool.id,
+    waited: false
+  };
 }
 
 function findPlanForPool(

@@ -1,7 +1,6 @@
 import { AppError } from '../../../../src/core/errors.js';
 import {
   rewriteTrainingError,
-  withDoneIds,
   type TrainingErrorContext
 } from '../../../../src/tir/training-cluster/errors.js';
 
@@ -29,14 +28,6 @@ describe('rewriteTrainingError', () => {
   it('returns anything that is not an AppError unchanged', () => {
     const plain = new Error('boom');
     expect(rewriteTrainingError(plain, CONTEXT)).toBe(plain);
-  });
-
-  it('rewrites a forbidden reply with the role and location text', () => {
-    const error = new AppError('refused', { code: 'TIR_FORBIDDEN' });
-    expect(rewriteTrainingError(error, CONTEXT)).toMatchObject({
-      code: 'TIR_FORBIDDEN',
-      message: expect.stringContaining('project 4242')
-    });
   });
 
   it('names the free limit when the reply gives a number and when it does not', () => {
@@ -78,6 +69,10 @@ describe('rewriteTrainingError', () => {
     ['Cluster SKUs not found', 'TIR_NO_CAPACITY'],
     ['sku_item_price_id is wrong', 'TIR_TRAINING_CLUSTER_PLAN_UNAVAILABLE'],
     ['Insufficient Credits', 'TIR_INSUFFICIENT_CREDIT'],
+    [
+      'sku_item_price_id: Insufficient Credits! Please buy additional 10 credits',
+      'TIR_INSUFFICIENT_CREDIT'
+    ],
     [
       'image_version_id: missing or invalid',
       'TIR_TRAINING_CLUSTER_IMAGE_UNAVAILABLE'
@@ -138,39 +133,22 @@ describe('rewriteTrainingError', () => {
   });
 });
 
-describe('withDoneIds', () => {
-  it('returns anything that is not an AppError unchanged', () => {
-    const plain = new Error('boom');
-    expect(withDoneIds(plain, [1])).toBe(plain);
-  });
-
-  it('keeps the ids changed before the failure and the error fields', () => {
-    const error = new AppError('failed', {
-      apiErrors: { detail: 'x' },
+describe('a training cluster write with an unknown outcome', () => {
+  it('is never called a refusal, and shows no API text', () => {
+    const error = new AppError('x with the same name already exists', {
+      apiErrors: 'x with the same name already exists',
       code: 'TIR_WRITE_UNCERTAIN',
-      details: ['one'],
-      exitCode: 3,
-      httpStatus: 500,
-      suggestion: 'retry'
+      httpStatus: 500
     });
-    expect(withDoneIds(error, [5, 6])).toMatchObject({
-      apiErrors: { detail: 'x' },
+    const context = { location: 'Delhi', projectId: '2' };
+    expect(rewriteTrainingError(error, context)).toMatchObject({
+      apiErrors: undefined,
       code: 'TIR_WRITE_UNCERTAIN',
-      details: ['one'],
-      doneIds: [5, 6],
-      exitCode: 3,
-      httpStatus: 500,
-      suggestion: 'retry'
+      message: 'TIR did not confirm the change. It may have gone through.',
+      suggestion: expect.stringContaining('training-cluster list') as string
     });
-  });
-
-  it('omits status and suggestion when the error has none', () => {
-    const rewritten = withDoneIds(
-      new AppError('failed', { code: 'API_REQUEST_FAILED' }),
-      [1]
-    ) as AppError;
-    expect(rewritten.doneIds).toEqual([1]);
-    expect(rewritten.httpStatus).toBeUndefined();
-    expect(rewritten.suggestion).toBeUndefined();
+    expect(rewriteTrainingError(error, { ...context, id: 7 })).toMatchObject({
+      suggestion: expect.stringContaining('training-cluster get 7') as string
+    });
   });
 });

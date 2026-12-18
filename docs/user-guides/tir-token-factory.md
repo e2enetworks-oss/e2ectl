@@ -12,7 +12,7 @@ Token Factory API keys are **not** Personal Access Tokens. Manage Personal Acces
 ## Before You Start
 
 - Choose the TIR account, project and location with `e2ectl tir configure`.
-- Token Factory is offered in Delhi and Chennai. The model list and analytics display names are
+- Token Factory is offered in Delhi, Chennai and Chennai3. The model list and analytics display names are
   always the Delhi catalogue, whatever location you choose.
 - Creating and revoking keys is free. Only the requests made with a key are billed.
 

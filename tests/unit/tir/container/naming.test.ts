@@ -72,7 +72,8 @@ function isAllowed(hit: Hit): boolean {
   // The console calls load balancer replicas instances.
   if (
     hit.file.startsWith('src/tir/load-balancer/') ||
-    hit.file === 'docs/user-guides/tir-load-balancer.md'
+    hit.file === 'docs/user-guides/tir-load-balancer.md' ||
+    hit.section === '## tir load-balancer'
   ) {
     return true;
   }

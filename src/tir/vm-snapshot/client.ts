@@ -1,4 +1,4 @@
-// API quirks:
+// API notes:
 // - There is no read by snapshot id: the lists are the reads, and every wait
 //   polls a list.
 // - The project list is read with the same filter the console sends.
@@ -25,9 +25,8 @@ import type {
 const PROJECT_SNAPSHOTS_PATH = '/notebooks/vm/snapshots/';
 const LOCAL_TIER = { tier: 'local' };
 
-// Backend 4xx texts that mean the platform failed to cut or delete the
-// snapshot, not that the request was refused: a read exits 5 and a write is
-// uncertain.
+// 4xx texts that mean a temporary failure, not a refusal: a read exits 5 and a
+// write is uncertain.
 export const VM_SNAPSHOT_UPSTREAM_PATTERNS: readonly RegExp[] = [
   /Failed to delete snapshot on /i,
   /Snapshot create failed/i

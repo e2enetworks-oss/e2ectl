@@ -1,19 +1,13 @@
-// API quirks the service and formatter absorb:
-// - Every list and detail read re-syncs the status from the platform; a
-//   platform outage answers 412 instead of data. Restoring and Restore Failed
-//   are never overwritten by a read.
+// API notes the service and formatter absorb:
+// - A read can answer 412 for a moment.
 // - A create answers "Creating"; the first list or get reports "Deploying",
-//   then "Running". The platform object exists before the reply, so a
-//   transient 412 on a wait read is covered by the shared waiter's retries.
+//   then "Running". The waiter retries a 412 on a read.
 // - The action endpoints answer a string in data; delete answers {} plus a
 //   message. Re-read for state.
-// - The detail read carries both API keys (from the key store); the list does
-//   not. A key-store failure turns a detail GET, and a create reply, into a 412.
 // - dashboard_url is "" before an endpoint exists; endpoint_url is a bare
 //   hostname.
 // - Snapshot rows have no size and no detail route; the list is the read.
-// - The gauge and the monitor series can fail upstream, wrapped as a 4xx; the
-//   CLI treats that as a retryable read.
+// - The CLI treats a 4xx from the metrics as a retryable read.
 // - Hardware metrics are one series per node-<n>; service metrics are one
 //   time_series/value_series pair. The interval "30d" is sent as "1mn".
 import type {
@@ -32,22 +26,20 @@ import type {
 
 const VECTOR_DB_PATH = '/vector_db/';
 
-// Backend 4xx replies that wrap an upstream call that failed. On a read they
-// exit 5 so a script retries and a wait can absorb one; on a write they are
-// TIR_WRITE_UNCERTAIN. Deterministic refusals (name taken, not running, no
-// capacity, no credit, snapshot in progress, a missing snapshot) are not here
-// and keep their own codes in the service.
+// 4xx replies that mean a temporary failure. On a read they exit 5 so a script
+// retries and a wait can absorb one; on a write they are TIR_WRITE_UNCERTAIN.
+// Deterministic refusals (name taken, not running, no capacity, no credit,
+// snapshot in progress, a missing snapshot) are not here and keep their own
+// codes in the service.
 export const TIR_VECTOR_DB_UPSTREAM_FAILURES: readonly RegExp[] = [
   /Error while fetching VectorDB details/i,
-  // The metrics backend could not be reached.
+  // The metrics could not be read.
   /server connection error/i,
   /couldn't complete your request right now/i,
   /VectorDB creation failed/i,
-  /VectorDB updation failed/i,
   /VectorDB deletion failed/i,
   /Failed to start Vector DB/i,
   /Failed to stop Vector DB/i,
-  /Qdrant Disk Size updation failed/i,
   /Snapshot Creation Failed/i,
   /Snapshot Restoration Failed/i
 ];
@@ -88,7 +80,7 @@ export interface TirVectorDbCreateBody {
   is_pvc_encrypted: boolean;
   name: string;
   replicas: number;
-  // The hourly plan; without it the API falls back to a custom plan.
+  // The hourly plan.
   sku_item_price_id: number;
   vectordb_type: 'Qdrant';
 }

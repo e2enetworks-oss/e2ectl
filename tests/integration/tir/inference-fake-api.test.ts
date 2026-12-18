@@ -1,3 +1,7 @@
+import { mkdtemp, readFile, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
 import { TIR_BASE_URL_ENV_VAR } from '../../../src/app/runtime.js';
 import {
   startTestHttpServer,
@@ -101,8 +105,8 @@ function ok(data: unknown, code = 200): ReturnType<HttpRouteHandler> {
   return { body: { code, data, errors: {}, message: 'OK' }, status: code };
 }
 
-// E2E parses detailed_info.args and .commands on every create: each must be
-// an empty string or a base64 list; a missing key fails the parse.
+// detailed_info.args and .commands are always sent: an empty string or a base64
+// list.
 function parsesArgsAndCommands(info: Record<string, unknown>): boolean {
   return [info.args, info.commands].every((value) => {
     if (value === '') {
@@ -141,10 +145,19 @@ function createEndpointRoute(
 }
 
 async function runAgainst(
-  handlers: Record<string, HttpRouteHandler>,
+  handlers:
+    | Record<string, HttpRouteHandler>
+    | ((baseUrl: string) => Record<string, HttpRouteHandler>),
   args: string[]
 ) {
-  const server = await startTestHttpServer(handlers);
+  // The routes are read at request time, so a storage link can name the
+  // server's own address.
+  const routes: Record<string, HttpRouteHandler> = {};
+  const server = await startTestHttpServer(routes);
+  Object.assign(
+    routes,
+    typeof handlers === 'function' ? handlers(server.baseUrl) : handlers
+  );
   const tempHome = await createTempHome();
   try {
     await tempHome.writeConfig({
@@ -301,7 +314,7 @@ describe('tir inference against a fake TIR API', () => {
       'log',
       'list',
       '5512',
-      '--worker',
+      '--worker-name',
       'is-5512-0'
     ]);
     expect(json.exitCode).toBe(0);
@@ -323,7 +336,7 @@ describe('tir inference against a fake TIR API', () => {
       'log',
       'list',
       '5512',
-      '--worker',
+      '--worker-name',
       'is-5512-0'
     ]);
     expect(human.stdout).toBe(
@@ -364,6 +377,99 @@ describe('tir inference against a fake TIR API', () => {
       (JSON.parse(result.stderr) as { error: { code: string } }).error.code
     ).toBe('TIR_ENDPOINT_COMMITTED');
   });
+
+  it('deletes an endpoint only with --force', async () => {
+    const handlers = {
+      'DELETE /gpu/serving/inference/5512/': () => ok(null),
+      'GET /gpu/serving/inference/5512/': () => ok(ENDPOINT)
+    };
+    const args = ['--json', 'tir', 'endpoint', 'delete', '5512'];
+
+    const asked = await runAgainst(handlers, args);
+    expect(asked.exitCode).toBe(2);
+    expect(asked.stderr).toContain('--force');
+    expect(asked.requests.map((request) => request.method)).toEqual(['GET']);
+
+    const deleted = await runAgainst(handlers, [...args, '--force']);
+    expect(deleted.exitCode).toBe(0);
+    expect(JSON.parse(deleted.stdout)).toEqual({
+      action: 'delete',
+      cancelled: false,
+      committed: false,
+      endpoint_id: 5512,
+      waited: false
+    });
+    expect(deleted.requests.map((request) => request.method)).toEqual([
+      'GET',
+      'DELETE'
+    ]);
+  });
+
+  it('uploads and downloads a model file through links it never prints', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'e2ectl-model-transfer-'));
+    const file = join(dir, 'config.json');
+    await writeFile(file, '{"layers":2}');
+    let stored = '';
+    const handlers = (baseUrl: string): Record<string, HttpRouteHandler> => ({
+      'GET /gpu/serving/model/77/': () => ok(MODEL),
+      'GET /gpu/serving/model/77/objects/': () =>
+        ok(`${baseUrl}/store/weights/config.json?X-Amz-Signature=LINK-SECRET`),
+      'GET /store/weights/config.json': () => ({ body: stored, status: 200 }),
+      'PUT /store/weights/config.json': (request) => {
+        stored = request.body;
+        return { body: '', status: 200 };
+      }
+    });
+    const object = ['tir', 'model', 'object'];
+
+    const upload = await runAgainst(handlers, [
+      '--json',
+      ...object,
+      'upload',
+      '77',
+      '--file',
+      file,
+      '--folder',
+      'weights'
+    ]);
+    expect(upload.exitCode).toBe(0);
+    expect(JSON.parse(upload.stdout)).toMatchObject({
+      action: 'object-upload',
+      model_id: 77,
+      object_name: 'weights/config.json',
+      size_bytes: 12
+    });
+    expect(stored).toBe('{"layers":2}');
+    expect(
+      upload.requests.find((request) => request.pathname.endsWith('/objects/'))
+        ?.query
+    ).toMatchObject({ action: 'upload', file_name: 'weights/config.json' });
+    // The storage host gets the link only, never the TIR credentials.
+    const put = upload.requests.find((request) => request.method === 'PUT');
+    expect(put?.headers.authorization).toBeUndefined();
+    expect(put?.query.apikey).toBeUndefined();
+
+    const copy = join(dir, 'copy.json');
+    const args = [
+      ...object,
+      'download',
+      '77',
+      '--object-name',
+      'weights/config.json',
+      '--destination',
+      copy
+    ];
+    const download = await runAgainst(handlers, args);
+    expect(download.exitCode).toBe(0);
+    expect(await readFile(copy, 'utf8')).toBe('{"layers":2}');
+
+    const again = await runAgainst(handlers, args);
+    expect(again.exitCode).toBe(2);
+    expect(again.stderr).toContain('--force');
+    for (const result of [upload, download, again]) {
+      expect(`${result.stdout}${result.stderr}`).not.toContain('LINK-SECRET');
+    }
+  }, 30_000);
 
   it('sends is_advanced_search and the raw status filter', async () => {
     const result = await runAgainst(
@@ -517,7 +623,7 @@ describe('tir inference against a fake TIR API', () => {
         'custom',
         '--framework-version-id',
         '90',
-        '--image',
+        '--public-image',
         'ghcr.io/acme/api:1',
         '--command',
         '["python3","serve.py"]',
@@ -534,7 +640,59 @@ describe('tir inference against a fake TIR API', () => {
     });
   });
 
-  it('names the field when the API cannot parse args and commands', async () => {
+  it('changes the async workers and keeps the dataset and queues', async () => {
+    const routes = [
+      { route_name: 'QUEUE_1', route_value: 'api/v1/completion' }
+    ];
+    let posted: Record<string, unknown> | undefined;
+    const result = await runAgainst(
+      {
+        'GET /gpu/serving/inference/5512/': () => ok(ENDPOINT),
+        'GET /gpu/serving/inference/5512/async_config/': () =>
+          ok({
+            async_concurrent_workers: posted?.async_concurrent_workers ?? 4,
+            async_dataset_id: 9,
+            async_enabled: true,
+            async_target_routes: routes
+          }),
+        'PUT /gpu/serving/inference/5512/': (request) => {
+          posted = JSON.parse(request.body) as Record<string, unknown>;
+          return ok({});
+        }
+      },
+      [
+        '--json',
+        'tir',
+        'endpoint',
+        'async',
+        'update',
+        '5512',
+        '--enabled',
+        'true',
+        '--concurrent-workers',
+        '8'
+      ]
+    );
+    expect(result.exitCode).toBe(0);
+    expect(posted).toEqual({
+      action: 'update_async_configuration',
+      async_concurrent_workers: 8,
+      async_dataset_id: 9,
+      async_destination_type: 'dataset',
+      async_enabled: true,
+      async_target_routes: routes,
+      framework: 'vllm'
+    });
+    expect(JSON.parse(result.stdout)).toMatchObject({
+      item: {
+        concurrent_workers: 8,
+        dataset_id: 9,
+        queues: ['QUEUE_1:api/v1/completion']
+      }
+    });
+  });
+
+  it('names the flags when the API cannot parse args and commands', async () => {
     const result = await runAgainst(
       {
         ...CREATE_READS,
@@ -567,7 +725,7 @@ describe('tir inference against a fake TIR API', () => {
         error: { message: string; next_step: string };
       }
     ).error;
-    expect(error.message).toContain('detailed_info.args');
+    expect(error.message).toBe('E2E could not read --command or --args.');
     expect(error.next_step).toContain('--command and --args');
   });
 

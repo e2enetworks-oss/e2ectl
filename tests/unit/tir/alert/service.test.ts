@@ -433,6 +433,19 @@ describe('TirAlertService groups', () => {
     expect(changed).toMatchObject({ changed: true });
   });
 
+  it('keeps an update done when the read after it fails', async () => {
+    const getGroup = vi
+      .fn(() => Promise.resolve(groupRow()))
+      .mockImplementationOnce(() => Promise.resolve(groupRow()))
+      .mockRejectedValueOnce(
+        new AppError('down', { code: 'API_REQUEST_FAILED', exitCode: 5 })
+      );
+    const service = await createService(client({ getGroup }));
+    await expect(
+      service.updateGroup('3', { name: 'renamed' })
+    ).rejects.toMatchObject({ doneIds: [3], exitCode: 1 });
+  });
+
   it('refuses updates that do not fit the group type', async () => {
     const webhook = await createService(
       client({

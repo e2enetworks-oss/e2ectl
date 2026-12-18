@@ -1,5 +1,5 @@
 // Turning the API's cluster, pool, node and metric replies into the objects
-// every command prints. Owner and internal fields are never read.
+// every command prints.
 import { toTirStatus } from '../api.js';
 import type { TirPostCommitBehavior } from '../notebook/index.js';
 import type {

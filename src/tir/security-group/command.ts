@@ -93,7 +93,7 @@ export function buildTirSecurityGroupCommand(runtime: CliRuntime): Command {
       .option('--description <text>', 'Description, up to 500 characters.')
       .requiredOption(
         '--rules-file <path>',
-        `${RULES_FILE_HELP} The platform allows single hosts only; a rule for a whole subnet is not possible yet. Use one rule per address, or network_type: any.`
+        `${RULES_FILE_HELP} Each rule takes one address. For several addresses add one rule each, or use network_type: any.`
       )
   ).action(
     async (
@@ -114,7 +114,7 @@ export function buildTirSecurityGroupCommand(runtime: CliRuntime): Command {
       .option('--description <text>', 'New description; "" clears it.')
       .option(
         '--rules-file <path>',
-        `Replaces every rule. ${RULES_FILE_HELP} The platform allows single hosts only; a rule for a whole subnet is not possible yet. Use one rule per address, or network_type: any.`
+        `Replaces every rule. ${RULES_FILE_HELP} Each rule takes one address. For several addresses add one rule each, or use network_type: any.`
       )
   ).action(
     async (

@@ -1,4 +1,4 @@
-// API quirks:
+// API notes:
 // - Accounts are IAM memberships; the id is what other calls take as
 //   active_iam.
 // - The list needs no account, project or location of its own.

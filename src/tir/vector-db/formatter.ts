@@ -23,7 +23,10 @@ export function renderTirVectorDbResult(
 
 type LifecycleResult = Extract<
   TirVectorDbCommandResult,
-  { action: 'create' | 'delete' | 'get' | 'list' | 'plan-list' | 'resize' }
+  {
+    action:
+      'create' | 'delete' | 'get' | 'list' | 'plan-list' | 'resize' | 'scale';
+  }
 >;
 
 function renderNonJson(result: TirVectorDbCommandResult): string {
@@ -37,7 +40,8 @@ function renderNonJson(result: TirVectorDbCommandResult): string {
     case 'create':
       return renderCreate(result.items[0], result.waited);
     case 'resize':
-      return renderResize(result);
+    case 'scale':
+      return renderGrowth(result);
     case 'delete':
       return result.cancelled
         ? 'Deletion cancelled.\n'
@@ -204,14 +208,13 @@ function renderCreate(
   return renderDetail(item);
 }
 
-function renderResize(result: TirVectorDbCommandResult): string {
-  if (result.action !== 'resize') {
-    return '';
-  }
-  if ('cancelled' in result && result.cancelled) {
-    return 'Cancelled; nothing changed.\n';
-  }
-  if ('node_count' in result) {
+function renderGrowth(
+  result: Extract<TirVectorDbCommandResult, { action: 'resize' | 'scale' }>
+): string {
+  if (result.action === 'scale') {
+    if (result.cancelled) {
+      return 'Cancelled; nothing changed.\n';
+    }
     const lead = result.changed
       ? `Vector database ${result.vector_db_id} now has ${result.node_count ?? ''} nodes.`
       : `Vector database ${result.vector_db_id} already has ${result.node_count ?? ''} nodes; nothing changed.`;

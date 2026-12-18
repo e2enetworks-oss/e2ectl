@@ -1,10 +1,10 @@
-// API quirks:
+// API notes:
 // - Create answers 200, not 201.
 // - disk_size in replies is rounded ("1 TB" for 1500 GB); size_in_gb
 //   ("1500 GB") is exact.
 // - "In use" on delete is a 404, and resize failures are 400 or 412, so
 //   the service reads the text, not the status.
-// - The id in the path is not checked: a non-number is a 500.
+// - The id in the path must be a number.
 import type { ApiEnvelope, ApiTransport } from '../../http/index.js';
 import type { TirSfsApiItem } from './types.js';
 

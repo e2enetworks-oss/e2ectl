@@ -1,3 +1,4 @@
+import { AppError } from '../../../../src/core/errors.js';
 import type {
   ConfigFile,
   ResolvedCredentials
@@ -243,6 +244,21 @@ describe('SecurityGroupService', () => {
     ).rejects.toMatchObject({
       code: 'SECURITY_GROUP_ID_LOOKUP_FAILED',
       // Exit 1, not the "safe to retry" 5: the group exists.
+      exitCode: 1
+    });
+
+    noMatches.listSecurityGroups.mockRejectedValue(
+      new AppError('down', { code: 'API_REQUEST_FAILED', exitCode: 5 })
+    );
+    await expect(
+      noMatches.service.createSecurityGroup({
+        profile: 'prod',
+        name: 'missing-id-sg',
+        rulesFile: '/tmp/rules.json'
+      })
+    ).rejects.toMatchObject({
+      code: 'SECURITY_GROUP_ID_LOOKUP_FAILED',
+      details: ['Reason: down'],
       exitCode: 1
     });
 

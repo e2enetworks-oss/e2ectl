@@ -26,8 +26,7 @@ export interface TirParameterGroupAttachment {
   name: string;
 }
 
-// A group as the API returns it. template_parameters is the merged view and is
-// never read; the overrides in `parameters` are the source of truth.
+// A group as the API returns it. The overrides are in `parameters`.
 export interface TirParameterGroupApiItem {
   apply_failed?: string[];
   attached_databases?: TirParameterGroupAttachment[];

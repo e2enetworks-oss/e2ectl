@@ -14,9 +14,13 @@ import {
   normalizeRequiredString
 } from '../../core/normalize.js';
 import {
+  formatApiMemory,
   formatTirCommand,
   formatUpfrontChargeQuestion,
+  isOutcomeUnknown,
+  parseApiCount,
   rebuildError,
+  requirePlanPrice,
   tirApiText,
   toTirStatus
 } from '../api.js';
@@ -32,6 +36,7 @@ import type {
   TirPrivateClusterAllocationCommandResult,
   TirPrivateClusterAllocationOptions,
   TirPrivateClusterApiItem,
+  TirPrivateClusterApiNode,
   TirPrivateClusterApiPrice,
   TirPrivateClusterApiSpecs,
   TirPrivateClusterContextOptions,
@@ -43,6 +48,8 @@ import type {
   TirPrivateClusterGetCommandResult,
   TirPrivateClusterItem,
   TirPrivateClusterListCommandResult,
+  TirPrivateClusterNodeItem,
+  TirPrivateClusterNodeListCommandResult,
   TirPrivateClusterPlanListCommandResult,
   TirPrivateClusterReference
 } from './types.js';
@@ -65,7 +72,7 @@ const POLICY_FROM_API: Record<string, TirPostCommitBehavior> = {
   convert_to_hourly_billing: 'hourly'
 };
 
-// The console's name limit; the API allows more.
+// The console's name limit.
 const NAME_MAX_LENGTH = 50;
 
 // The plan groups the console offers for a private cluster.
@@ -132,6 +139,27 @@ export class TirPrivateClusterService {
     };
   }
 
+  // The nodes the current project holds in the cluster.
+  async nodeList(
+    clusterId: string,
+    options: TirPrivateClusterContextOptions
+  ): Promise<TirPrivateClusterNodeListCommandResult> {
+    const id = assertClusterId(clusterId);
+    const { client, credentials } = await this.context(options);
+    const reference = await resolveTirPrivateClusterReference(client, id, {
+      location: credentials.location,
+      projectId: credentials.project_id
+    });
+    const nodes = await client.listNodes(reference.private_cloud_id);
+    return {
+      action: 'node-list',
+      items: nodes.map((node) =>
+        toTirPrivateClusterNodeItem(node, reference.has_local_storage)
+      ),
+      private_cluster_id: id
+    };
+  }
+
   async planList(
     options: TirPrivateClusterContextOptions
   ): Promise<TirPrivateClusterPlanListCommandResult> {
@@ -186,12 +214,13 @@ export class TirPrivateClusterService {
       body.committed_instance_policy = terms.policy;
       body.next_sku_item_price_id = terms.next;
       question = committedQuestion(
-        priceOf(sku, billing.committedPlanId),
+        sku,
+        billing.committedPlanId,
         nodes,
         billing.behavior
       );
     } else {
-      question = hourlyQuestion(sku, priceOf(sku, billing.planId), nodes);
+      question = hourlyQuestion(sku, billing.planId, nodes);
     }
 
     const result = {
@@ -342,12 +371,11 @@ export class TirPrivateClusterService {
   }
 }
 
-// ---- for container, VM and endpoint creates ----
+// ---- for container, VM, endpoint and training cluster creates ----
 
 // The current project's slice of a private cluster, by the cluster id that
 // private-cluster list shows. It fails unless the project holds nodes of
-// that cluster, so a create never sends a slice of another account or
-// project: the API checks only that the slice exists.
+// that cluster.
 export async function resolveTirPrivateClusterReference(
   client: TirPrivateClusterClient,
   privateClusterId: number,
@@ -368,7 +396,7 @@ export async function resolveTirPrivateClusterReference(
       `Private cluster ${privateClusterId} has no nodes in ${project} (${context.location ?? 'this location'}).`,
       {
         code: 'TIR_PRIVATE_CLUSTER_NOT_IN_PROJECT',
-        exitCode: EXIT_CODES.usage,
+        exitCode: EXIT_CODES.general,
         suggestion: `Run \`${formatTirCommand(`private-cluster get ${privateClusterId}`)}\` to see which projects hold its nodes, or have an Owner or Admin run \`${formatTirCommand(`private-cluster allocation add ${privateClusterId} --nodes <n>`)}\`.`
       }
     );
@@ -377,6 +405,7 @@ export async function resolveTirPrivateClusterReference(
   return {
     free_nodes: slice.free_nodes_count ?? null,
     gpu_type: blankToNull(slice.sku_details?.specs?.gpu_card_type),
+    has_local_storage: slice.is_local_pv_enabled === true,
     private_cloud_id: slice.id,
     private_cluster_id: privateClusterId,
     private_cluster_name: slice.private_cluster_name ?? null
@@ -384,6 +413,32 @@ export async function resolveTirPrivateClusterReference(
 }
 
 // ---- mapping ----
+
+export function toTirPrivateClusterNodeItem(
+  node: TirPrivateClusterApiNode,
+  hasLocalStorage: boolean
+): TirPrivateClusterNodeItem {
+  // A node has at most one; the console reads the first.
+  const storage = hasLocalStorage ? node.local_pv?.[0] : undefined;
+  return {
+    free: {
+      gpu: node.free_gpu ?? null,
+      memory_gb: node.free_memory ?? null,
+      vcpu: node.free_cpu ?? null
+    },
+    local_storage:
+      storage === undefined
+        ? null
+        : {
+            available: storage.is_local_pv_available === true,
+            id: storage.id,
+            name: storage.pv_display_name ?? null,
+            size_gb: storage.size ?? null,
+            usage: blankToNull(storage.local_pv_usage_info)
+          },
+    name: node.name
+  };
+}
 
 function toPrivateClusterItem(
   cluster: TirPrivateClusterApiItem
@@ -444,13 +499,13 @@ function toPlan(
       type === null
         ? null
         : {
-            count: parseCount(specs.gpu),
-            memory: specs.gpu_memory ?? null,
+            count: parseApiCount(specs.gpu),
+            memory: formatApiMemory(specs.gpu_memory),
             type
           },
-    memory: specs.memory ?? null,
+    memory: formatApiMemory(specs.memory),
     name: specs.name ?? null,
-    vcpu: parseCount(specs.cpu)
+    vcpu: parseApiCount(specs.cpu)
   };
 }
 
@@ -721,10 +776,11 @@ function priceOf(
 
 function hourlyQuestion(
   sku: TirPlanApiItem,
-  price: { currency?: string; unit_price?: number },
+  planId: number,
   nodes: number
 ): string {
-  const unit = price.unit_price ?? 0;
+  const price = priceOf(sku, planId);
+  const unit = requirePlanPrice(price, planId, 'private-cluster plan list');
   const total = Math.round(unit * nodes * 100) / 100;
   const amount = `${total} ${price.currency ?? ''}`.trim();
   return `This bills ${amount} per hour for ${nodes} ${sku.name} node${nodes === 1 ? '' : 's'}, from now until you delete the private cluster, whether or not anything runs on them. Continue?`;
@@ -737,16 +793,19 @@ const AFTER_TERM: Record<TirPostCommitBehavior, string> = {
 };
 
 function committedQuestion(
-  price: { committed_days?: number; currency?: string; unit_price?: number },
+  sku: TirPlanApiItem,
+  planId: number,
   nodes: number,
   behavior: TirPostCommitBehavior
 ): string {
+  const price = priceOf(sku, planId);
   const charge = formatUpfrontChargeQuestion(
     {
       currency: price.currency ?? null,
       days: price.committed_days ?? 0,
       nodes,
-      price: (price.unit_price ?? 0) * nodes
+      price:
+        requirePlanPrice(price, planId, 'private-cluster plan list') * nodes
     },
     { question: false }
   );
@@ -875,6 +934,16 @@ const ERROR_RULES: ErrorRule[] = [
     suggestion: () => 'Ask for fewer nodes or another plan, or try later.'
   },
   {
+    code: 'TIR_INSUFFICIENT_CREDIT',
+    message: (_context, match) =>
+      match[1] === undefined
+        ? 'The account does not have enough credit for this private cluster.'
+        : `The account needs ${match[1]} more credits to create this private cluster.`,
+    pattern:
+      /Insufficient Credits(?:! Please buy additional (\d+(?:\.\d+)?))?/i,
+    suggestion: () => 'Add credits in the TIR console, then retry.'
+  },
+  {
     code: 'TIR_PRIVATE_CLUSTER_NAME_TAKEN',
     message: (context) =>
       `A private cluster named "${context.name ?? ''}" already exists in this account.`,
@@ -904,7 +973,10 @@ function rewriteError(error: unknown, context: ErrorContext): unknown {
   const text = `${tirApiText(error)}\n${error.message}`;
   for (const rule of ERROR_RULES) {
     const match = rule.pattern.exec(text);
-    if (match !== null) {
+    if (
+      match !== null &&
+      (rule.code === 'TIR_WRITE_UNCERTAIN' || !isOutcomeUnknown(error))
+    ) {
       return rebuildError(error, {
         code: rule.code,
         ...(rule.message === undefined
@@ -925,13 +997,6 @@ function usageError(message: string, suggestion: string): CliError {
     exitCode: EXIT_CODES.usage,
     suggestion
   });
-}
-
-function parseCount(value: string | null | undefined): number | null {
-  if (value === undefined || value === null || !/^\d+$/.test(value.trim())) {
-    return null;
-  }
-  return Number(value);
 }
 
 function blankToNull(value: string | null | undefined): string | null {
