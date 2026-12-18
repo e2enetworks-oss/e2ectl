@@ -298,7 +298,7 @@ export class TirRegistryService {
         ? {}
         : {
             warnings: [
-              `Showing the newest ${listed} of ${total} images; E2E does not list the ${missing} older ${missing === 1 ? 'one' : 'ones'}.`
+              `Showing the newest ${listed} of ${total} images; ${missing} older ${missing === 1 ? 'one is' : 'ones are'} not listed.`
             ]
           })
     };

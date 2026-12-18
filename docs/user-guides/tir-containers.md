@@ -99,8 +99,8 @@ e2ectl tir container start 4821 --wait
 e2ectl tir container restart 4821 --wait
 ```
 
-- E2E can report a container as `ready` all through a restart, so `restart --wait` can return a little
-  early. Retry the first SSH connection if it is refused.
+- `restart --wait` can return a moment before SSH is ready; retry the first SSH connection if it is
+  refused.
 - Stopping ends plan billing; the workspace above the included size is still billed.
 - Containers with local NVMe storage at `/mnt/local` lose its contents on stop; `stop` asks first
   on those containers only.
@@ -326,8 +326,7 @@ e2ectl --json tir container create --name train-1 --image-version-id <image-vers
 
 A container item has the same shape as a VM item, so it also carries the
 VM-only keys `launch_flow`, `private_ip`, `progress`, `recovery_mode` and `vpc`; for a
-container they are usually `null` or `false`. One normalizer keeps container and VM scripts
-uniform, so ignore these keys on a container.
+container they are usually `null` or `false`. Ignore these keys on a container.
 
 State commands (`start`, `stop`, `restart`, `update`, `upgrade`, `resize`) return
 `{action, container_id, changed, waited, item}`; `changed: false` means nothing needed doing.

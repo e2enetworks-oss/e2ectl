@@ -82,15 +82,15 @@ e2ectl tir security-group update <securityGroupId> --name web-2 --description "w
 
 Rule fields:
 
-| Field           | Values                                                                                                                                                   |
-| --------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `rule_type`     | `inbound` or `outbound` (required)                                                                                                                       |
-| `protocol_type` | `SSH`, `CustomTCP`, `CustomUDP` or `AllTraffic` (not `AllTraffic` in)                                                                                    |
-| `ports`         | a list of 22, 80, 443 or 1024-65535; at least one port for `CustomTCP` and `CustomUDP`                                                                   |
-| `network_type`  | `any` (default) or `manual`                                                                                                                              |
-| `cidr_ip`       | one IPv4 address, required with `manual`                                                                                                                 |
-| `cidr_subnet`   | 32, or left out. The platform allows single hosts only; a rule for a whole subnet is not possible yet. Use one rule per address, or `network_type: any`. |
-| `description`   | text                                                                                                                                                     |
+| Field           | Values                                                                                              |
+| --------------- | --------------------------------------------------------------------------------------------------- |
+| `rule_type`     | `inbound` or `outbound` (required)                                                                  |
+| `protocol_type` | `SSH`, `CustomTCP`, `CustomUDP` or `AllTraffic` (not `AllTraffic` in)                               |
+| `ports`         | a list of 22, 80, 443 or 1024-65535; at least one port for `CustomTCP` and `CustomUDP`              |
+| `network_type`  | `any` (default) or `manual`                                                                         |
+| `cidr_ip`       | one IPv4 address, required with `manual`                                                            |
+| `cidr_subnet`   | 32 (one address), or left out. For several addresses add one rule each, or use `network_type: any`. |
+| `description`   | text                                                                                                |
 
 A group needs at least one inbound and one outbound rule. The CLI checks every rule before it
 sends anything and names the rule number of a mistake. Rules with `network_type: vpc` are made in
@@ -125,9 +125,9 @@ e2ectl tir reserved-ip delete <reservedIpId>
   `--container-id <id>`, `--vm-id <id>` and `--training-cluster-id <id>`, so the IP survives a stop
   or a delete. It counts toward your limit and is billed monthly, so it asks first; `--force` skips
   the question, and without `--force` a script gets exit 2 `CONFIRMATION_REQUIRED`. When you
-  decline, it prints "Reservation cancelled." `--json` names the flag you used:
-  `{"action": "reserve", "cancelled": false, "container_id": <id>, "item": {...}}` (or `vm_id`,
-  `training_cluster_id`).
+  decline in a terminal, it prints "Reservation cancelled." and exits 0. With `--force`, `--json`
+  returns `{"action": "reserve", "cancelled": false, "container_id": <id>, "item": {...}}`; the id
+  key follows the flag you used (`vm_id`, `training_cluster_id`).
 
 ## Reserve A VPC IP
 

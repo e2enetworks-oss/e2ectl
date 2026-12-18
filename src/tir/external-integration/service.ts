@@ -155,7 +155,7 @@ export class TirExternalIntegrationService {
     const confirmed = await confirmByTypingUnlessForced(
       this.dependencies,
       options.force,
-      `Delete ${integrationTypeLabel(integration.type)} external integration ${integration.name}? E2E does not check whether an endpoint or job still uses it, and the name cannot be used again in this project.`,
+      `Delete ${integrationTypeLabel(integration.type)} external integration ${integration.name}? Check first that no endpoint or job still uses it. The name cannot be used again in this project.`,
       'integration name',
       integration.name
     );

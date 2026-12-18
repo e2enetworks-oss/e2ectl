@@ -282,6 +282,8 @@ e2ectl tir training-cluster health-check schedule delete 501
 - `--frequency` is `daily` (the default), `weekly` or `monthly` (`--day-of-month` 1 to 28). `--hour`
   is a whole hour in IST. Nodes that are busy at that time are skipped.
 - `update` keeps what you leave out. `disable` pauses the schedule and `enable` turns it back on.
+- `schedule create`, `enable`, `delete` and an `update` of an enabled schedule ask first; add
+  `--force` in scripts.
 
 ## Logs
 
@@ -414,6 +416,7 @@ e2ectl tir training-cluster node reboot 501 --node-name e2e_node_1002
   disconnects SSH sessions.
 - `node reboot` is offered only for a node that reports GPU (XID) errors and is not already
   rebooting. Run `node list` to see when it is back.
+- `restart` and `node reboot` ask first; add `--force` in scripts.
 
 ## Terminate Or Delete
 
@@ -559,7 +562,7 @@ from `get`. A `get` item:
 | `TIR_TRAINING_CLUSTER_LOGIN_PARTIAL`         | Only part of the change was made. `done_ids` holds what was; check the list.                                            |
 | `TIR_TRAINING_CLUSTER_LOGIN_FAILED`          | E2E could not make the change. Check the lists, then try again.                                                         |
 | `TIR_TRAINING_CLUSTER_NODE_NOT_REBOOTABLE`   | The node has no GPU errors, or is already rebooting.                                                                    |
-| `TIR_TRAINING_CLUSTER_SCHEDULER_UNAVAILABLE` | Slurm did not answer. Check the cluster is Running, then retry.                                                         |
+| `TIR_TRAINING_CLUSTER_SCHEDULER_UNAVAILABLE` | Slurm did not answer, or shows no nodes to check. Check `get` and `node list`, then retry.                              |
 | `TIR_TRAINING_CLUSTER_RETIRED_VERSION`       | The cluster's Slurm version no longer accepts changes. Terminate it and create anew.                                    |
 | `TIR_TRAINING_CLUSTER_SLURM_CONFIG_FAILED`   | The cluster could not apply the Slurm configuration; the previous one was restored. Check the settings.                 |
 | `TIR_TRAINING_CLUSTER_LAST_IP`               | It is the only way to reach the login node. Attach another reserved IP first.                                           |

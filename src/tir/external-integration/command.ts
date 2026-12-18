@@ -147,7 +147,7 @@ export function buildTirExternalIntegrationCommand(
     command
       .command('delete <integrationId>')
       .description(
-        'Delete an external integration. E2E does not check whether an endpoint or job still uses it.'
+        'Delete an external integration. Check first that no endpoint or job still uses it.'
       )
       .option('--force', 'Skip the confirmation prompt.')
   ).action(

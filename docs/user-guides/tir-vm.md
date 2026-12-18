@@ -228,8 +228,8 @@ e2ectl tir vm startup-script detach <id> --startup-script-id 61 --force
 - Alerts attach only to a running VM. Detaching asks.
 - Startup scripts come from `e2ectl tir startup-script list`. A script attached to a running VM
   runs at its next start or restart; `e2ectl tir vm get <id>` lists the attached scripts.
-  Detaching asks. The API ignores a script id that is not in the project, so check `get`
-  after attaching.
+  Detaching asks. Use a script id from `e2ectl tir startup-script list` in this project; an id
+  from elsewhere is not attached, and the command says so.
 
 ## Delete
 

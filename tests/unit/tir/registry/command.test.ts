@@ -445,14 +445,14 @@ describe('tir registry', () => {
       missing_images: 3,
       total_images: 5,
       warnings: [
-        'Showing the newest 2 of 5 images; E2E does not list the 3 older ones.'
+        'Showing the newest 2 of 5 images; 3 older ones are not listed.'
       ]
     });
 
     const stderr = new MemoryWriter();
     await run([...list, 'trainer'], withCount(3), undefined, stderr);
     expect(stderr.buffer).toBe(
-      'Showing the newest 2 of 3 images; E2E does not list the 1 older one.\n'
+      'Showing the newest 2 of 3 images; 1 older one is not listed.\n'
     );
 
     const complete = JSON.parse(

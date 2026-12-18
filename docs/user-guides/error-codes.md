@@ -458,7 +458,7 @@ This page lists every code.
 | `TIR_TRAINING_CLUSTER_NO_WORKERS`            | 1    | The cluster has no workers to scale.                           |
 | `TIR_TRAINING_CLUSTER_PLAN_UNAVAILABLE`      | 1    | That plan is not available for this cluster.                   |
 | `TIR_TRAINING_CLUSTER_RETIRED_VERSION`       | 1    | The cluster's Slurm version takes no more changes.             |
-| `TIR_TRAINING_CLUSTER_SCHEDULER_UNAVAILABLE` | 1    | The scheduler did not answer.                                  |
+| `TIR_TRAINING_CLUSTER_SCHEDULER_UNAVAILABLE` | 1    | The scheduler did not answer, or shows no nodes to check.      |
 | `TIR_TRAINING_CLUSTER_SLURM_CONFIG_FAILED`   | 1    | The Slurm configuration failed; the previous one was restored. |
 | `TIR_TRAINING_CLUSTER_STORAGE_UNUSABLE`      | 1    | That storage cannot be mounted.                                |
 | `TIR_TRAINING_CLUSTER_UNAVAILABLE`           | 1    | Training clusters cannot be created here right now.            |

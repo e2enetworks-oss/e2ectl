@@ -125,7 +125,7 @@ e2ectl tir pfs resize <pfs-id> --size 3000 --wait
 Storage only grows, and stays online. Asking for the current size changes nothing and says so.
 Only disk datasets can grow. A block disk on a VM shows its new size only after you detach it and
 attach it again; unmount it inside the VM first. `pfs resize --wait` also checks that the new size
-applied, because the PFS service reports ok even when a resize failed.
+applied.
 
 ### Delete Safely
 

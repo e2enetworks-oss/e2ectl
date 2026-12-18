@@ -11,7 +11,7 @@ Every `e2ectl tir` command. Add `--help` to a command for its flags.
 - `e2ectl tir project list`: List the projects in a TIR account: the one passed with --account-id, set in E2E_TIR_ACCOUNT_ID, or saved by tir configure.
 - `e2ectl tir project create`: Create a project in a TIR account. It works in every location; the account Owner, its Admins and Team Leads are added to it, and so are you.
 - `e2ectl tir project update <projectId>`: Rename a project or change its description. A flag left out keeps the project's value.
-- `e2ectl tir project delete <projectId>`: Delete a project and every resource in it, in every location. The API does not refuse while resources exist: containers, VMs, endpoints, datasets, training clusters and the rest are deleted in the background, and members lose access. It cannot be undone.
+- `e2ectl tir project delete <projectId>`: Delete a project and every resource in it, in every location, even while resources exist: containers, VMs, endpoints, datasets, training clusters and the rest are deleted in the background, and members lose access. It cannot be undone.
 - `e2ectl tir project member list`: List the members of a TIR project, with their name, email and project role. Your own access is the row with your email.
 - `e2ectl tir project member get <memberId>`: Show one member's role and current policies (member id from member list).
 - `e2ectl tir project member add`: Give someone access to the project. A user already in the account is added now; any other email gets an invitation and joins once they accept it.
@@ -423,7 +423,7 @@ Every `e2ectl tir` command. Add `--help` to a command for its flags.
 - `e2ectl tir external-integration list`: List the project's external integrations of one type: id, name and type. The id of a Hugging Face one is what --hf-integration-id takes. The token is never shown.
 - `e2ectl tir external-integration create`: Create an external integration from your Hugging Face token, GitHub access token or W&B key.
 - `e2ectl tir external-integration update <integrationId>`: Rename a Hugging Face or Weights & Biases external integration, or replace its token.
-- `e2ectl tir external-integration delete <integrationId>`: Delete an external integration. E2E does not check whether an endpoint or job still uses it.
+- `e2ectl tir external-integration delete <integrationId>`: Delete an external integration. Check first that no endpoint or job still uses it.
 
 ## tir endpoint
 

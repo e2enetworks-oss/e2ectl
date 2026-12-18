@@ -132,7 +132,7 @@ export function buildTirProjectCommand(runtime: CliRuntime): Command {
     command
       .command('delete <projectId>')
       .description(
-        'Delete a project and every resource in it, in every location. The API does not refuse while resources exist: containers, VMs, endpoints, datasets, training clusters and the rest are deleted in the background, and members lose access. It cannot be undone.'
+        'Delete a project and every resource in it, in every location, even while resources exist: containers, VMs, endpoints, datasets, training clusters and the rest are deleted in the background, and members lose access. It cannot be undone.'
       )
       .option(
         '--force',
