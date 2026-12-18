@@ -597,10 +597,16 @@ export function keptIpCharge(keep: boolean, ip: string | null): string {
 // Keeping a public IP reserves and bills it first. A step that fails after that
 // leaves it billed, so every refusal that could be one of those says so.
 export function explainKeptIpRefusal(error: unknown, outcome: string): unknown {
-  if (
-    !(error instanceof AppError) ||
-    (error.httpStatus !== 400 && error.httpStatus !== 412)
-  ) {
+  if (!(error instanceof AppError)) {
+    return error;
+  }
+  if (error.code === 'TIR_WRITE_UNCERTAIN') {
+    return rebuild(error, {
+      code: 'TIR_WRITE_UNCERTAIN',
+      suggestion: `The change may have gone through, and the public IP may now be reserved and billed monthly. Check \`${formatTirCommand('reserved-ip list')}\` before you run the command again.`
+    });
+  }
+  if (error.httpStatus !== 400 && error.httpStatus !== 412) {
     return error;
   }
   const apiText = typeof error.apiErrors === 'string' ? error.apiErrors : '';
@@ -637,7 +643,7 @@ function explainNotebookReserveRefusal(
       suggestion: `Check \`${formatTirCommand(`${noun === 'VM' ? 'vm' : 'container'} get ${id}`)}\`.`
     });
   }
-  if (error.httpStatus === 412) {
+  if (error.httpStatus === 412 || error.code === 'TIR_WRITE_UNCERTAIN') {
     return explainKeptIpRefusal(error, `The request for ${noun} ${id} failed`);
   }
   return explainCreateRefusal(error, location);

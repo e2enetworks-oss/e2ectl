@@ -601,7 +601,9 @@ describe('startup scripts', () => {
         startupScriptId: ['9']
       })
     ).rejects.toMatchObject({
-      code: 'USAGE',
+      code: 'TIR_WRITE_UNCERTAIN',
+      doneIds: [],
+      exitCode: 1,
       message: 'Startup scripts 9 are still attached to container 4821.'
     });
     expect(notebooks.detachStartupScripts).toHaveBeenCalledWith(4821, [9]);

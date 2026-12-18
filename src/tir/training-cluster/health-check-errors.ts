@@ -154,7 +154,7 @@ export function unknownNodeError(id: number, names: string[]): CliError {
 export function savedNodesError(error: unknown, id: number): unknown {
   const names =
     error instanceof AppError
-      ? /not part of this cluster: (.+)/i.exec(tirApiText(error))?.[1]
+      ? /not part of this cluster: ([^"\]}]+)/i.exec(tirApiText(error))?.[1]
       : undefined;
   if (names === undefined) {
     return error;

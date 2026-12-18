@@ -161,7 +161,11 @@ describe('tir vm startup-script', () => {
         '999999'
       ])
     );
-    expect(error).toMatchObject({ code: 'USAGE' });
+    expect(error).toMatchObject({
+      code: 'TIR_NOT_FOUND',
+      doneIds: [],
+      exitCode: 1
+    });
     expect((error as { message: string }).message).toContain(
       'not in this project'
     );
@@ -215,7 +219,10 @@ describe('tir vm startup-script', () => {
         '--force'
       ])
     );
-    expect(error).toMatchObject({ code: 'USAGE' });
+    expect(error).toMatchObject({
+      code: 'TIR_WRITE_UNCERTAIN',
+      exitCode: 1
+    });
     expect((error as { message: string }).message).toContain('still attached');
   });
 

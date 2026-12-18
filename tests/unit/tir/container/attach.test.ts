@@ -1060,7 +1060,11 @@ describe('tir container startup scripts and alerts', () => {
         '999999'
       ])
     );
-    expect(error).toMatchObject({ code: 'USAGE' });
+    expect(error).toMatchObject({
+      code: 'TIR_NOT_FOUND',
+      doneIds: [],
+      exitCode: 1
+    });
     expect((error as { message: string }).message).toContain(
       'not in this project'
     );

@@ -536,6 +536,16 @@ export class TirTrainingClusterService {
           suggestion: `${onPrivateCluster(result.item) ? '' : 'Billing stopped when termination began. '}Check ${tcCommand(`get ${id}`)}.`
         });
       }
+      if (waited.failed) {
+        throw new CliError(
+          `Training cluster ${waited.value.name} (${id}) is Failed.`,
+          {
+            code: 'TIR_TRAINING_CLUSTER_FAILED',
+            exitCode: EXIT_CODES.general,
+            suggestion: `Check ${tcCommand(`get ${id}`)}, or contact support.`
+          }
+        );
+      }
 
       return {
         ...result,

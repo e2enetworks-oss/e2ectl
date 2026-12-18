@@ -782,16 +782,10 @@ export async function startupScriptAttach(
     readStartupScriptIds(context.client, context.ref.id)
   );
   const done = ids.filter((scriptId) => landed.includes(scriptId));
-  if (done.length === 0) {
-    throw usageError(
-      `Startup scripts ${ids.join(', ')} are not in this project, so none were attached to container ${context.ref.id}.`,
-      `Check the ids with \`${formatTirCommand('startup-script list')}\`.`
-    );
-  }
   const missing = ids.filter((scriptId) => !done.includes(scriptId));
   if (missing.length > 0) {
     throw new CliError(
-      `Startup scripts ${missing.join(', ')} are not in this project, so they were not attached to container ${context.ref.id}. The others were.`,
+      `Startup scripts ${missing.join(', ')} are not in this project, so they were not attached to container ${context.ref.id}.${done.length > 0 ? ' The others were.' : ''}`,
       {
         code: 'TIR_NOT_FOUND',
         doneIds: done,
@@ -853,9 +847,14 @@ export async function startupScriptDetach(
   );
   const done = ids.filter((scriptId) => !landed.includes(scriptId));
   if (done.length === 0) {
-    throw usageError(
+    throw new CliError(
       `Startup scripts ${ids.join(', ')} are still attached to container ${id}.`,
-      `Check the attached scripts with \`${formatTirCommand(`container get ${id}`)}\`.`
+      {
+        code: 'TIR_WRITE_UNCERTAIN',
+        doneIds: [],
+        exitCode: EXIT_CODES.general,
+        suggestion: `Check the attached scripts with \`${formatTirCommand(`container get ${id}`)}\`.`
+      }
     );
   }
   return {

@@ -368,6 +368,35 @@ describe('tir kubernetes node pool scale paths', () => {
     );
   });
 
+  it('prices a fixed size from the nodes running now', async () => {
+    const ask = async (nodes: string) => {
+      const harness = await createHarness({
+        interactive: true,
+        kubernetes: {
+          getCluster: vi.fn(() =>
+            Promise.resolve(clusterWith({ ready_replicas: 5, replicas: 5 }))
+          )
+        }
+      });
+      harness.confirm.mockResolvedValue(false);
+      await harness.run(
+        ['node-pool', 'scale', '103', '412', '--nodes', nodes],
+        {
+          json: false
+        }
+      );
+      return String(harness.confirm.mock.calls[0]?.[0]);
+    };
+    expect(await ask('4')).toBe(
+      'Shrinking to 4 nodes evicts pods running on the removed nodes. Continue?'
+    );
+    const grow = await ask('6');
+    expect(grow).toMatch(
+      /^Set node pool \S+ \(412\) to 6 nodes\? This adds 1 node at /
+    );
+    expect(grow).not.toContain('up to');
+  });
+
   it('scales a fixed pool and reports the parsed cluster', async () => {
     const getCluster = vi
       .fn()

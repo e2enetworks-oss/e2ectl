@@ -2268,19 +2268,21 @@ function scaleQuestion(
   nodes: number,
   mode: 'autoscale' | 'fixed'
 ): string | undefined {
-  const floor = pool.autoscaling?.min_nodes ?? pool.nodes;
+  // A fixed size changes the nodes running now; an autoscale size raises the minimum.
+  const base =
+    mode === 'fixed' ? pool.nodes : (pool.autoscaling?.min_nodes ?? pool.nodes);
   const target = `node pool ${pool.name} (${pool.id})`;
   const parts: string[] = [];
-  if (nodes > floor) {
+  if (nodes > base) {
     const cost = formatAddedCost({
-      added: nodes - floor,
+      added: nodes - base,
       currency: pool.plan?.currency,
       price: pool.plan?.price,
       unit: 'node',
-      upTo: pool.autoscaling !== null
+      upTo: mode === 'autoscale' && pool.autoscaling !== null
     });
     parts.push(
-      `${mode === 'fixed' ? `Set ${target} to ${nodes} nodes?` : `Raise the minimum of ${target} from ${floor} to ${nodes} nodes?`} ${cost}`
+      `${mode === 'fixed' ? `Set ${target} to ${nodes} nodes?` : `Raise the minimum of ${target} from ${base} to ${nodes} nodes?`} ${cost}`
     );
   }
   if (mode === 'fixed' && nodes < pool.nodes) {

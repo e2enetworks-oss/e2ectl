@@ -912,7 +912,11 @@ describe('training-cluster health-check schedule', () => {
     const mocks = withSchedule({ is_enabled: true });
     mocks.healthChecks.updateSchedule
       .mockRejectedValueOnce(
-        apiError(400, 'These nodes are not part of this cluster: e2e_node_9')
+        apiError(400, {
+          node_names: [
+            'These nodes are not part of this cluster: e2e_node_9, e2e_node_10'
+          ]
+        })
       )
       .mockRejectedValueOnce(apiError(400, 'Something else'));
     const disable = [...SCHEDULE, 'disable', '501'];
@@ -920,7 +924,7 @@ describe('training-cluster health-check schedule', () => {
       code: 'TIR_NOT_FOUND',
       exitCode: 1,
       message:
-        'The schedule names nodes that are no longer in training cluster 501: e2e_node_9.',
+        'The schedule names nodes that are no longer in training cluster 501: e2e_node_9, e2e_node_10.',
       suggestion: matching('schedule update 501 --node-name')
     });
     await expect(runCli(disable, mocks)).rejects.toMatchObject({

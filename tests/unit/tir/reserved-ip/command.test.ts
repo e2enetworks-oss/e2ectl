@@ -914,6 +914,34 @@ describe('tir reserved-ip reserve', () => {
     });
   });
 
+  it('says the IP can be billed when the outcome is unknown', async () => {
+    const client = fakeClient({
+      reserveNotebookIp: () =>
+        Promise.reject(
+          new AppError('Request failed', {
+            code: 'TIR_WRITE_UNCERTAIN',
+            exitCode: 1,
+            httpStatus: 500
+          })
+        )
+    });
+
+    await expect(
+      run(
+        client,
+        ['tir', 'reserved-ip', 'reserve', '--container-id', '5513', '--force'],
+        { createTirNotebookClient: () => notebookClient() as never }
+      )
+    ).rejects.toMatchObject({
+      code: 'TIR_WRITE_UNCERTAIN',
+      exitCode: 1,
+      message: 'Request failed',
+      suggestion: expect.stringContaining(
+        'public IP may now be reserved and billed monthly'
+      )
+    });
+  });
+
   it('passes a recovery mode refusal through: nothing was reserved', async () => {
     const client = fakeClient({
       reserveNotebookIp: () =>
