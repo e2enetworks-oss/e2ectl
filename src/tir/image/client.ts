@@ -1,4 +1,4 @@
-// API quirks:
+// API notes:
 // - not_app_name=vm gives the container images (pre-built and base OS),
 //   app_name=vm the VM images.
 // - is_advanced_search=true is needed for app_name and not_app_name to apply.

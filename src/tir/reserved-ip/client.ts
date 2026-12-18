@@ -1,4 +1,4 @@
-// API quirks:
+// API notes:
 // - GET /reserved_ips/ lists the public IPs only, with the limit and the
 //   free count beside them, and is whole unless page_no and per_page are
 //   sent.

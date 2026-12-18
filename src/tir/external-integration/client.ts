@@ -1,4 +1,4 @@
-// API quirks:
+// API notes:
 // - The list is paged; page_no and per_page fetch one page, and total_count
 //   rides beside data in the reply.
 // - Only id, name and integration_type are used. The token is never returned.

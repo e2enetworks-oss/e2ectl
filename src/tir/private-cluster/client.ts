@@ -1,4 +1,4 @@
-// API quirks:
+// API notes:
 // - A private cluster belongs to the account, not a project: these routes
 //   read only the location. A cluster that is not the account's, or not in
 //   this location, is a 400 "Private cluster not found", not a 404.

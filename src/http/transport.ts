@@ -433,7 +433,7 @@ interface FallbackApiErrorInput extends ParsedResponseBody {
   path: string;
   request_url: string;
   response: FetchLikeResponse;
-  // The key and token: never repeated in an error, even when the API does.
+  // The key and token: never repeated in an error.
   secrets: string[];
 }
 

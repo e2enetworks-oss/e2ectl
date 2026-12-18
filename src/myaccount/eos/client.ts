@@ -1,4 +1,4 @@
-// API quirks:
+// API notes:
 // - Every call takes project_id and location like other MyAccount calls.
 // - A bucket is created with POST to its own name; deleting it empties it
 //   first and finishes in the background.

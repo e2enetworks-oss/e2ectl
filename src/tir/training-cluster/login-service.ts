@@ -71,7 +71,7 @@ import type {
 } from './types.js';
 
 const POLL_INTERVAL_MS = 15_000;
-// E2E gives up on a new login server after about five minutes.
+// A new login server is ready within about five minutes.
 export const LOGIN_DEFAULT_WAIT_TIMEOUT = '10m';
 
 // E2E's rule for login names, and the console's for groups.

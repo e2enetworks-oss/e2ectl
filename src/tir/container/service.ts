@@ -953,8 +953,7 @@ export class TirContainerService {
   ): Promise<TirNotebookItem> {
     const intervalMs = this.pollIntervalMs();
     if (goal === 'restarted') {
-      // ponytail: a fixed pause. Wait on a restart time if the API ever returns
-      // one.
+      // Pause once before polling a restart.
       await sleep(intervalMs);
     }
 
@@ -1212,7 +1211,7 @@ function readWaitTimeout(options: TirContainerWaitOptions): number | undefined {
     : undefined;
 }
 
-// ponytail: a test-only env var, because the built CLI used by the integration
+// A test-only env var, because the built CLI used by the integration
 // tests cannot take a dependency. Unit tests inject runtime.pollIntervalMs
 // instead. Floored so a tiny value cannot turn a --wait into back-to-back
 // reads.

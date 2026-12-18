@@ -1,4 +1,4 @@
-// API quirks:
+// API notes:
 // - Resize, extensions and VPC changes go through `update/` as the console's
 //   edit page sends them: only the changed field. The reply is
 //   `{code,updated,results}` with no envelope; each field's own reply is under

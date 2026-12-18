@@ -1,4 +1,4 @@
-// API quirks:
+// API notes:
 // - Every change goes through one route, PUT /cluster/<id>/, with an action
 //   in the body. Its data is the cluster, a plain string or {}.
 // - Lists are whole unless page_no and per_page are sent, so none are sent.

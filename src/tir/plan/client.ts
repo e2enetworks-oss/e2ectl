@@ -1,4 +1,4 @@
-// API quirks:
+// API notes:
 // - service picks the product: notebook (containers), vm or
 //   kubernetes. kind=storage lists storage prices instead of machines.
 // - The reply is grouped by series, with yes/no flags mixed in; see

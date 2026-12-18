@@ -1,7 +1,6 @@
-// API quirks:
+// API notes:
 // - Create and version list send `kind` in the query.
-// - A cluster's detail GET also advances a lagging status server-side; list
-//   and get are the only cluster reads, and --wait polls get by id.
+// - list and get are the only cluster reads; --wait polls get by id.
 // - Node pool list comes from the cluster detail: there is no pool list
 //   route, only a POST on node-pools/.
 // - A cluster that is already deleting answers delete with data:{}; the

@@ -1,4 +1,4 @@
-// API quirks:
+// API notes:
 // - A project has one login server per location. Users and groups belong to
 //   it, so every cluster there shares them; only access is per cluster.
 // - A 200 reply can list ids it left out in errors or group_errors.

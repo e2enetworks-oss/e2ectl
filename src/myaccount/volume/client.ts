@@ -27,7 +27,7 @@ type VolumeListApiResponse = ApiResponse<
 const BLOCK_STORAGE_PATH = '/block_storage/';
 const BLOCK_STORAGE_PLANS_PATH = '/block_storage/plans/';
 
-// Snapshot quirks: the volume must be attached to a node; one snapshot is
+// Snapshot notes: the volume must be attached to a node; one snapshot is
 // addressed by its snapshot_id (not snapshot_uuid as for nodes), on a path
 // with no trailing slash; restore is a PUT that saves it as a new volume.
 export interface VolumeClient {

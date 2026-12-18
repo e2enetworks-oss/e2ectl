@@ -1,4 +1,4 @@
-// API quirks:
+// API notes:
 // - The catalogue list is whole; there is no server-side search. The
 //   console filters the loaded rows, so the service does the same.
 // - A detail 404 names an unknown slug.

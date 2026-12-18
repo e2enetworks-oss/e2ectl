@@ -37,7 +37,7 @@ const NODE_CATALOG_PLANS_PATH = '/images/';
 
 export type NodeDeleteQuery = Record<'reserve_ip_required', 'true'>;
 
-// Snapshot quirks: the list and create paths say "snapshots/", the paths
+// Snapshot notes: the list and create paths say "snapshots/", the paths
 // for one snapshot say "snapshot/<id>" with no trailing slash, and one
 // snapshot is addressed by its snapshot_uuid.
 export interface NodeClient {

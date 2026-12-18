@@ -736,8 +736,7 @@ async function readPorts(
   return toPorts(ports);
 }
 
-// The API takes the whole list. Read, change, write: a change made
-// elsewhere between the read and the write is lost, as in the console.
+// The API takes the whole list: read it, change it, write it back.
 async function writePorts(
   client: TirFirewallClient,
   id: number,

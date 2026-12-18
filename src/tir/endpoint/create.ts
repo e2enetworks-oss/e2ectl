@@ -38,7 +38,7 @@ const DEFAULT_DISK_GB = 100;
 const MIN_DISK_GB = 10;
 const MAX_DISK_GB = 2000;
 const MAX_WORKERS = 64;
-// The console allows more workers on a private cluster (deployment.ts).
+// A private-cluster endpoint takes up to 512 workers, as in the console.
 const MAX_PRIVATE_CLUSTER_WORKERS = 512;
 const DEFAULT_STABILITY_PERIOD = 60;
 const DEFAULT_INITIAL_COOLDOWN = 300;

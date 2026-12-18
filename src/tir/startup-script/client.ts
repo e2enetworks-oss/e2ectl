@@ -1,4 +1,4 @@
-// API quirks:
+// API notes:
 // - There is no get by id: <id>/ answers PUT and DELETE only, so get reads
 //   the list.
 // - The service checks that a new name is free.

@@ -1,11 +1,11 @@
 // The one client for /notebooks/, shared by containers and VMs.
-// API quirks:
+// API notes:
 // - A 404 says "Bad Request" in its message; services decide by status.
 // - errors is {} on success, and a string, list or dict on failure.
 // - Statuses are mixed case ("ready", "Saving Image"); see toTirStatus.
 // - kind filters the list only with is_advanced_search=true; without it
 //   containers and VMs both come back (the rename check wants that).
-// - The list is slow for a big project, so it is never polled.
+// - The list is never polled; waits read one notebook.
 // - committed_info is on get only. reserve_ip and vpc_ips are null, not [],
 //   when empty. e2e_registry_id is a string on get.
 // - Action replies carry no notebook ({}); re-read for state. Rename

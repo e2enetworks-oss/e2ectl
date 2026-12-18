@@ -1,4 +1,4 @@
-// API quirks:
+// API notes:
 // - Endpoint list filters (name/status/framework) need is_advanced_search=true,
 //   so the caller always sets it when filtering.
 // - A missing endpoint detail answers 401 "inference not found", not 404.

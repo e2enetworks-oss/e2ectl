@@ -1,4 +1,4 @@
-// API quirks:
+// API notes:
 // - Everything is below /token_factory/ and project-scoped.
 // - Some 412s are temporary: a read stays retryable (exit 5), and a write is
 //   uncertain unless the text says busy.

@@ -1,4 +1,4 @@
-// API quirks:
+// API notes:
 // - The list holds only the tokens the caller made in this project.
 // - If a delete fails, the token stays in this list.
 import type { ApiEnvelope, ApiTransport } from '../../http/index.js';

@@ -1,4 +1,4 @@
-// API quirks:
+// API notes:
 // - Only credential get reads the bucket credentials.
 // - The list can answer 412 for a moment.
 // - Create checks that the bucket name is free first.

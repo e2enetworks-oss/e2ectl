@@ -17,8 +17,8 @@ const DURATION = 'duration_seconds';
 const MULTI_NODE_MIN_NODES = 2;
 export const DEFAULT_PRESET = 'standard';
 
-// The console's presets, word for word. A check E2E does not offer here is
-// skipped, as the console skips it.
+// The console's presets, word for word. A check this cluster does not offer
+// is skipped, as in the console.
 const PRESETS: {
   checks: Record<string, number | null>;
   description: string;
@@ -62,7 +62,7 @@ const GROUPS: Record<string, string> = {
   nvlink_p2p: 'Interconnect'
 };
 
-// The console's estimates; E2E publishes none.
+// Typical durations in seconds, as the console shows them.
 const TYPICAL_SECONDS: Record<string, number> = {
   cuda_memtest: 420,
   dcgm_diag_r1: 300,

@@ -1,4 +1,4 @@
-// API quirks:
+// API notes:
 // - Create answers 200, not 201.
 // - disk_size in replies is rounded ("1 TB" for 1500 GB); size_in_gb
 //   ("1500 GB") is exact.

@@ -1,4 +1,4 @@
-// API quirks:
+// API notes:
 // - The list can still carry a Deleted firewall; the console hides it, and
 //   so does the service.
 // - published-ports and admin-access take the whole list: a PUT replaces it.

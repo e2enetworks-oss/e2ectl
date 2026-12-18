@@ -1,9 +1,9 @@
-// API quirks:
+// API notes:
 // - Runs and node lists are always paged, at most 100 nodes a page.
 // - Nodes are sent by the name node list shows (e2e_node_1001), not by their
 //   Slurm name.
-// - A cluster has at most one schedule. Reading it when there is none is a
-//   404, as for a cluster that does not exist; only the text tells them apart.
+// - A cluster has at most one schedule. Reading a missing schedule is a 404;
+//   the message says whether the cluster or the schedule is missing.
 // - Cancelling a run that has finished is a 409.
 import { AppError } from '../../core/errors.js';
 import type { ApiEnvelope, ApiTransport } from '../../http/index.js';

@@ -1,4 +1,4 @@
-// API quirks:
+// API notes:
 // - Keys belong to the signed-in user, not to a project or location, so no
 //   call sends the project context.
 // - Create answers 200 with no id; the service lists again to find it.

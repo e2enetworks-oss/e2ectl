@@ -1,8 +1,8 @@
-// API quirks:
+// API notes:
 // - Every call needs location in the query (the transport always sends it).
 // - The repository list puts total_count beside data, not in it.
 // - An empty repository or tag list comes back as data: {} (an object, not
-//   a list); a secret that could not be read comes back as data: {}.
+//   a list).
 // - Repository names arrive as "<namespace>/<repo>"; delete and tag calls take
 //   <repo> alone.
 import type { ApiEnvelope, ApiTransport } from '../../http/index.js';

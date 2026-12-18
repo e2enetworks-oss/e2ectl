@@ -1,4 +1,4 @@
-// API quirks:
+// API notes:
 // - There is no read by snapshot id: the lists are the reads, and every wait
 //   polls a list.
 // - The project list is read with the same filter the console sends.

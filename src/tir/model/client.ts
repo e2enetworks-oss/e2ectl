@@ -1,4 +1,4 @@
-// API quirks:
+// API notes:
 // - Only credential get reads the bucket credentials.
 // - Lists are paged; page_no and per_page fetch one page.
 // - A repository read can answer 412 for a moment.

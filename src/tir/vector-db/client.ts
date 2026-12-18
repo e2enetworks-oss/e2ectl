@@ -1,4 +1,4 @@
-// API quirks the service and formatter absorb:
+// API notes the service and formatter absorb:
 // - A read can answer 412 for a moment.
 // - A create answers "Creating"; the first list or get reports "Deploying",
 //   then "Running". The waiter retries a 412 on a read.

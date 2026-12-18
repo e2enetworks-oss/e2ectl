@@ -1,6 +1,6 @@
-// API quirks:
+// API notes:
 // - Lists are whole unless page_no and per_page are sent, so none are sent.
-// - get reconciles a Creating row, so --wait polls it.
+// - --wait polls get.
 // - create checks the CIDR on cidr/validate/ first; the free ranges come
 //   from cidr/available/ only when the check refuses.
 // - Attach and detach errors come without the usual envelope; the transport

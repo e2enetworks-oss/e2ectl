@@ -1,4 +1,4 @@
-// API quirks:
+// API notes:
 // - A create always sends a plan from the plan list.
 // - Status casing is mixed; every status goes through toTirStatus.
 // - The CLI filters by name and status itself.

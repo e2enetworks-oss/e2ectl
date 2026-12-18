@@ -1,4 +1,4 @@
-// API quirks:
+// API notes:
 // - The groups live under /notebooks/ but are top-level (not under a
 //   notebook id).
 // - A list is a bare array unless page and page_size are both sent; only
