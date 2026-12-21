@@ -8,9 +8,9 @@ import {
   explainParameterGroupError,
   explainScheduleError,
   explainSnapshotError,
-  explainUserError,
-  liveExtensions
-} from '../../../../src/tir/database/service.js';
+  explainUserError
+} from '../../../../src/tir/database/errors.js';
+import { liveExtensions } from '../../../../src/tir/database/context.js';
 
 function failed(
   message: string,
