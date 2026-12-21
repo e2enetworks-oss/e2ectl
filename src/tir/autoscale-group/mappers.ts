@@ -520,3 +520,50 @@ export function toLoadBalancerItem(
 function round2(value: number): number {
   return Math.round(value * 100) / 100;
 }
+
+export function describeStatus(item: TirAutoscaleGroupItem): string {
+  const progress = item.progress;
+  if (item.status !== 'creating' || progress === null) {
+    return item.status;
+  }
+  const parts = [
+    progress.message ?? item.status,
+    ...(progress.percent === null ? [] : [`${progress.percent}%`])
+  ];
+  return parts.join(' · ');
+}
+
+export function rateText(raw: TirAutoscaleGroupApiItem): string {
+  const pricing = raw.pricing;
+  if (
+    pricing === null ||
+    pricing === undefined ||
+    typeof pricing.hourly_per_vm !== 'number'
+  ) {
+    return '';
+  }
+  const currency =
+    pricing.currency === null || pricing.currency === undefined
+      ? ''
+      : ` ${pricing.currency}`;
+  return ` at ${roundMoney(pricing.hourly_per_vm)}${currency} per VM-hour`;
+}
+
+// The money line every action that can add VMs prints.
+export function billingWarning(raw: TirAutoscaleGroupApiItem): string {
+  const item = toAutoscaleGroupItem(raw);
+  const cost = item.cost;
+  if (
+    cost === null ||
+    cost.hourly_at_min === null ||
+    cost.hourly_at_max === null
+  ) {
+    return `Scaling out adds billed VMs${rateText(raw)}.`;
+  }
+  const currency = cost.currency === null ? '' : ` ${cost.currency}`;
+  return `Scaling out adds billed VMs${rateText(raw)}: ${cost.hourly_at_min} to ${cost.hourly_at_max}${currency} an hour at ${item.capacity.min} to ${item.capacity.max} VMs, an estimate at list prices.`;
+}
+
+function roundMoney(value: number): number {
+  return Math.round(value * 100) / 100;
+}

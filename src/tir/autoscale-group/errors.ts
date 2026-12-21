@@ -6,8 +6,12 @@ import {
   hasInternalName,
   rebuildError,
   TIR_MACHINE_NAMES,
-  tirApiText
+  tirApiText,
+  withDoneIds
 } from '../api.js';
+import { NOUN, PRODUCT } from './constants.js';
+import { failureText } from './mappers.js';
+import type { TirAutoscaleGroupItem } from './types.js';
 
 export interface ErrorContext {
   // The group the command acts on.
@@ -364,4 +368,51 @@ export function groupError(
     exitCode: EXIT_CODES.general,
     suggestion
   });
+}
+
+// A read whose failure is explained in the group's words.
+export async function read<T>(
+  call: () => Promise<T>,
+  context: ErrorContext
+): Promise<T> {
+  try {
+    return await call();
+  } catch (error: unknown) {
+    throw explainError(error, context);
+  }
+}
+
+// A write that may have run names the group it was for; a refusal does not.
+export function uncertainWrite(error: unknown, id: number): unknown {
+  return error instanceof AppError && error.code === 'TIR_WRITE_UNCERTAIN'
+    ? withDoneIds(error, [id])
+    : error;
+}
+
+export function launchFailure(item: TirAutoscaleGroupItem): AppError {
+  const kind = item.failure?.kind ?? null;
+  const reason =
+    item.failure?.reason ?? item.progress?.message ?? failureText(kind);
+  return groupError(
+    'TIR_AUTOSCALE_GROUP_FAILED',
+    `${NOUN} ${item.id} failed: ${reason}`,
+    nextStepFor(item.id, kind)
+  );
+}
+
+function nextStepFor(id: number, kind: string | null): string {
+  const relaunch = `\`${formatTirCommand(`${PRODUCT} relaunch ${id}`)}\``;
+  const remove = `\`${formatTirCommand(`${PRODUCT} delete ${id}`)}\``;
+  switch (kind) {
+    case 'credit':
+      return `Add credit in the console, then run ${relaunch}.`;
+    case 'inventory':
+      return `Try a smaller --min-vms or another plan, or wait and run ${relaunch}.`;
+    case 'config':
+      return `Check the settings with \`${formatTirCommand(`${PRODUCT} get ${id}`)}\`, fix them with update, then run ${relaunch}.`;
+    case 'quota':
+      return `Ask for less with update, then run ${relaunch}.`;
+    default:
+      return `Run ${relaunch}, or delete it with ${remove}.`;
+  }
 }

@@ -3,15 +3,17 @@ import { Command, Option } from 'commander';
 import { addTirContextOptions } from '../../app/context-options.js';
 import type { CliRuntime } from '../../app/runtime.js';
 import { formatTirCommand } from '../api.js';
-import { renderTirAutoscaleGroupResult } from './formatter.js';
+import { TirAutoscaleGroupAccessService } from './access-service.js';
 import {
   AUTOSCALE_GROUP_CREATE_WAIT_TIMEOUT,
   AUTOSCALE_GROUP_DELETE_WAIT_TIMEOUT,
   AUTOSCALE_GROUP_START_WAIT_TIMEOUT,
   AUTOSCALE_GROUP_STOP_WAIT_TIMEOUT,
-  AUTOSCALE_GROUP_VPC_WAIT_TIMEOUT,
-  TirAutoscaleGroupService
-} from './service.js';
+  AUTOSCALE_GROUP_VPC_WAIT_TIMEOUT
+} from './constants.js';
+import { renderTirAutoscaleGroupResult } from './formatter.js';
+import { TirAutoscaleGroupScheduleService } from './schedule-service.js';
+import { TirAutoscaleGroupService } from './service.js';
 import {
   HEALTH_PROTOCOLS,
   INTERVALS,
@@ -150,6 +152,8 @@ function addPolicyOptions(command: Command, create: boolean): Command {
 
 export function buildTirAutoscaleGroupCommand(runtime: CliRuntime): Command {
   const service = new TirAutoscaleGroupService(runtime);
+  const schedules = new TirAutoscaleGroupScheduleService(runtime);
+  const access = new TirAutoscaleGroupAccessService(runtime);
   const command = new Command(PRODUCT).description(
     'Manage TIR Auto Scaling Groups: groups of identical CPU VMs that add and remove VMs on usage or on a UTC schedule. Every running VM is billed by the hour.'
   );
@@ -402,11 +406,11 @@ export function buildTirAutoscaleGroupCommand(runtime: CliRuntime): Command {
   command.addCommand(buildVmCommand(service, write));
   command.addCommand(buildMetricCommand(service, write));
   command.addCommand(buildActivityCommand(service, write));
-  command.addCommand(buildScheduleCommand(service, write));
-  command.addCommand(buildSshKeyCommand(service, write));
-  command.addCommand(buildSecurityGroupCommand(service, write));
-  command.addCommand(buildVpcCommand(service, write));
-  command.addCommand(buildAlertCommand(service, write));
+  command.addCommand(buildScheduleCommand(schedules, write));
+  command.addCommand(buildSshKeyCommand(access, write));
+  command.addCommand(buildSecurityGroupCommand(access, write));
+  command.addCommand(buildVpcCommand(access, write));
+  command.addCommand(buildAlertCommand(access, write));
   command.addCommand(buildLoadBalancerCommand(service, write));
 
   command.action(() => {
@@ -525,7 +529,7 @@ function buildActivityCommand(
 }
 
 function buildScheduleCommand(
-  service: TirAutoscaleGroupService,
+  service: TirAutoscaleGroupScheduleService,
   write: Write
 ): Command {
   const schedule = group(
@@ -627,7 +631,7 @@ function buildScheduleCommand(
 }
 
 function buildSshKeyCommand(
-  service: TirAutoscaleGroupService,
+  service: TirAutoscaleGroupAccessService,
   write: Write
 ): Command {
   const sshKey = group('ssh-key', 'SSH keys on every VM in the group.');
@@ -685,7 +689,7 @@ function buildSshKeyCommand(
 }
 
 function buildSecurityGroupCommand(
-  service: TirAutoscaleGroupService,
+  service: TirAutoscaleGroupAccessService,
   write: Write
 ): Command {
   const securityGroup = group(
@@ -754,7 +758,7 @@ function buildSecurityGroupCommand(
 }
 
 function buildVpcCommand(
-  service: TirAutoscaleGroupService,
+  service: TirAutoscaleGroupAccessService,
   write: Write
 ): Command {
   const vpc = group('vpc', 'The TIR VPC the group runs in.');
@@ -822,7 +826,7 @@ function buildVpcCommand(
 }
 
 function buildAlertCommand(
-  service: TirAutoscaleGroupService,
+  service: TirAutoscaleGroupAccessService,
   write: Write
 ): Command {
   const alert = group('alert', 'Alert rules on the group.');
