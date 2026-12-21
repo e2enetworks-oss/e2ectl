@@ -294,6 +294,8 @@ export function withResolvedDefault(
 
 // Partitions Slurm shows that the saved configuration lacks are kept, as
 // the console's partition table keeps them, so a write never drops them.
+// One that names a node outside the cluster stays a read-only live row, as
+// in the console: saving it back would be refused.
 export function adoptLivePartitions(
   config: TirTrainingClusterSlurmConfig,
   live: TirTrainingClusterApiPartition[],
@@ -302,12 +304,16 @@ export function adoptLivePartitions(
   const adopted = live
     .filter((row) => !isPlatformPartition(row.partition_name))
     .filter((row) => findPartition(config, row.partition_name) === -1)
-    .map((row) => ({
+    .map((row) => ({ nodes: liveNodes(row, clusterNodes), row }))
+    .filter(({ nodes }) =>
+      nodes.every((node) => isClusterNode(node, clusterNodes))
+    )
+    .map(({ nodes, row }) => ({
       ...emptyPartition(),
       default_time: row.default_time ?? '',
       max_time: row.max_time ?? 'UNLIMITED',
       name: row.partition_name,
-      nodes: liveNodes(row, clusterNodes),
+      nodes,
       state: row.state ?? 'UP'
     }));
   return adopted.length === 0
@@ -417,6 +423,15 @@ export function assertPartitionName(
   }
 }
 
+// With no node list to check against, every node is taken as the cluster's.
+function isClusterNode(node: string, clusterNodes: string[]): boolean {
+  return (
+    node === ALL_NODES ||
+    clusterNodes.length === 0 ||
+    clusterNodes.includes(node)
+  );
+}
+
 export function assertNodes(nodes: string[], clusterNodes: string[]): void {
   if (nodes.length === 0) {
     throw usageError(
@@ -424,12 +439,7 @@ export function assertNodes(nodes: string[], clusterNodes: string[]): void {
       'Pass --node-name <name> (repeat for more), or --node-name ALL for every node.'
     );
   }
-  const unknown = nodes.find(
-    (node) =>
-      node !== ALL_NODES &&
-      clusterNodes.length > 0 &&
-      !clusterNodes.includes(node)
-  );
+  const unknown = nodes.find((node) => !isClusterNode(node, clusterNodes));
   if (unknown !== undefined) {
     throw usageError(
       `${unknown} is not a Slurm node of this cluster.`,
