@@ -5,8 +5,15 @@ import type { TirPlanApiItem } from './types.js';
 
 export type TirEndOfTerm = 'auto-renew' | 'delete' | 'hourly';
 
-export function cannotRenew(sku: TirPlanApiItem): boolean {
-  return sku.variant?.toLowerCase() === 'indiaai';
+// Plans come in families; only the standard one renews a committed term.
+const STANDARD_FAMILY = 'e2e';
+
+export function planFamily(plan: { variant?: string | null }): string {
+  return (plan.variant ?? STANDARD_FAMILY).toLowerCase();
+}
+
+export function cannotRenew(plan: { variant?: string | null }): boolean {
+  return planFamily(plan) !== STANDARD_FAMILY;
 }
 
 // The choice (the console's default when left out) and the plan that follows
@@ -16,7 +23,10 @@ export async function resolveEndOfTerm(
   sku: TirPlanApiItem,
   committedPlanId: number,
   behavior: TirEndOfTerm | undefined,
-  readStandardPlan: (skuId: number) => Promise<TirPlanApiItem | null>,
+  readStandardPlan: (
+    family: string,
+    skuId: number
+  ) => Promise<TirPlanApiItem | null>,
   noHourlyMessage: string
 ): Promise<{ behavior: TirEndOfTerm; next: number | null }> {
   const fixedTerm = cannotRenew(sku);
@@ -37,7 +47,7 @@ export async function resolveEndOfTerm(
     ? sku
     : sku.sku_id === undefined || sku.sku_id === null
       ? null
-      : await readStandardPlan(sku.sku_id);
+      : await readStandardPlan(planFamily(sku), sku.sku_id);
   const hourly = source?.plans?.find((plan) => plan.sku_type === 'hourly');
   if (hourly !== undefined) {
     return { behavior: 'hourly', next: hourly.sku_item_price_id };

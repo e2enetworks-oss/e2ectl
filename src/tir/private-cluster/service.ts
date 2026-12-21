@@ -27,6 +27,7 @@ import {
 } from '../api.js';
 import { TIR_COMMITTED_POLICIES } from '../notebook/index.js';
 import {
+  cannotRenew,
   resolveEndOfTerm,
   toTirPlanItem,
   type TirPlanApiGroups,
@@ -73,7 +74,7 @@ const POLICY_FROM_API: Record<string, TirPostCommitBehavior> = {
 const NAME_MAX_LENGTH = 50;
 
 // The plan groups the console offers for a private cluster.
-const PLAN_GROUPS = ['GPU', 'INDIAAI'];
+const GPU_GROUP = 'GPU';
 
 export interface TirPrivateClusterServiceDependencies {
   confirm(message: string): Promise<boolean>;
@@ -194,7 +195,8 @@ export class TirPrivateClusterService {
         sku,
         parsedBilling.committedPlanId,
         parsedBilling.behavior,
-        (skuId) => call(() => context.client.getStandardCounterpart(skuId), {}),
+        (family, skuId) =>
+          call(() => context.client.getStandardCounterpart(family, skuId), {}),
         'This plan has no hourly plan to switch to; use --post-commit-behavior delete.'
       );
       billing = { ...parsedBilling, behavior: terms.behavior };
@@ -510,12 +512,24 @@ function toPlan(
   };
 }
 
-// Paid GPU plans in the groups the console shows, each under its own series.
+// Paid plans in the groups the console shows: GPU, then each group of
+// another plan family. The group is the series, as the console's tabs show.
 function privateClusterPlans(groups: TirPlanApiGroups): TirPlanApiItem[] {
-  return PLAN_GROUPS.flatMap((group) => {
+  const families = Object.keys(groups).filter((group) => {
+    const plans = groups[group];
+    return (
+      group !== GPU_GROUP &&
+      Array.isArray(plans) &&
+      plans.length > 0 &&
+      plans.every((plan) => cannotRenew(plan))
+    );
+  });
+  return [GPU_GROUP, ...families].flatMap((group) => {
     const plans = groups[group];
     return Array.isArray(plans)
-      ? plans.filter((plan) => plan.is_free !== true)
+      ? plans
+          .filter((plan) => plan.is_free !== true)
+          .map((plan) => ({ ...plan, series: group }))
       : [];
   });
 }

@@ -50,7 +50,7 @@ describe('tir training-cluster discovery', () => {
           sku_id: 77,
           variant: 'e2e'
         }),
-        expect.objectContaining({ sku_id: 78, variant: 'indiaai' })
+        expect.objectContaining({ sku_id: 78, variant: 'partner' })
       ]
     });
     expect(JSON.stringify(output)).not.toContain('rack-internal');
@@ -480,7 +480,7 @@ describe('tir training-cluster create', () => {
     const mocks = clientMocks();
     mocks.getStandardCounterpart.mockResolvedValueOnce(SKU);
     await runCli(committed('hourly'), mocks);
-    expect(mocks.getStandardCounterpart).toHaveBeenCalledWith(78);
+    expect(mocks.getStandardCounterpart).toHaveBeenCalledWith('partner', 78);
     expect(mocks.createCluster.mock.calls[0]?.[0]).toMatchObject({
       committed_instance_policy: 'convert_to_hourly_billing',
       next_sku_item_price_id: 9001,
@@ -1027,7 +1027,7 @@ describe('tir training-cluster terminate, scale, restart, update', () => {
       ...CLUSTER,
       sku_details: {
         ...CLUSTER.sku_details,
-        specs: { ...CLUSTER.sku_details!.specs!, variant: 'indiaai' }
+        specs: { ...CLUSTER.sku_details!.specs!, variant: 'partner' }
       }
     });
     mocks.getUpgradePlans.mockResolvedValue({ ...SKU, variant: 'e2e' });

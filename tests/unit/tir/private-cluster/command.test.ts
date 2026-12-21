@@ -94,7 +94,7 @@ describe('tir private-cluster list, get and plan list', () => {
     ).rejects.toMatchObject({ code: 'INVALID_NUMERIC_ID' });
   });
 
-  it('lists only the paid GPU plans the console offers, each under its own series', async () => {
+  it('lists only the paid GPU and other-family plans the console offers', async () => {
     const plans = planMocks();
     const { stdout } = await run(
       ['--json', 'tir', 'private-cluster', 'plan', 'list'],
@@ -109,7 +109,7 @@ describe('tir private-cluster list, get and plan list', () => {
     expect(parsed.action).toBe('plan-list');
     expect(parsed.items.map((item) => [item.name, item.series])).toEqual([
       ['GDC3.8xH100-30.1800', 'GPU'],
-      ['8xH100-Commit', 'GPU']
+      ['8xH100-Commit', 'PARTNER']
     ]);
     expect(parsed.items[0]).toMatchObject({
       available_nodes: 6,
@@ -293,7 +293,7 @@ describe('tir private-cluster create', () => {
     // No --post-commit-behavior: the console derives hourly from the plan.
     await run(base, { client });
     expect(client.getStandardCounterpart).toHaveBeenCalledTimes(1);
-    expect(client.getStandardCounterpart).toHaveBeenCalledWith(91);
+    expect(client.getStandardCounterpart).toHaveBeenCalledWith('partner', 91);
     expect(client.createCluster).toHaveBeenCalledWith(
       expect.objectContaining({
         committed_instance_policy: 'convert_to_hourly_billing',
@@ -332,7 +332,7 @@ describe('tir private-cluster create', () => {
     ];
 
     await run([...base, '--post-commit-behavior', 'hourly'], { client });
-    expect(client.getStandardCounterpart).toHaveBeenCalledWith(91);
+    expect(client.getStandardCounterpart).toHaveBeenCalledWith('partner', 91);
     expect(client.createCluster).toHaveBeenCalledWith(
       expect.objectContaining({
         committed_instance_policy: 'convert_to_hourly_billing',

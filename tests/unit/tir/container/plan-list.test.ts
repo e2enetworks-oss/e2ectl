@@ -281,14 +281,14 @@ describe('toTirPlanItem', () => {
         ],
         series: 'GPU',
         sku_id: 77,
-        variant: 'indiaai'
+        variant: 'partner'
       })
     ).toMatchObject({
       available_nodes: 3,
       hourly: { plan_id: 901, price: 2400 },
       series: 'GPU',
       sku_id: 77,
-      variant: 'indiaai'
+      variant: 'partner'
     });
   });
 });

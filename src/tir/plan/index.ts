@@ -1,6 +1,7 @@
 export { TirPlanApiClient, type TirPlanClient } from './client.js';
 export {
   cannotRenew,
+  planFamily,
   resolveEndOfTerm,
   type TirEndOfTerm
 } from './end-of-term.js';

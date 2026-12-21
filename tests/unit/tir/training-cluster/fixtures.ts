@@ -126,7 +126,7 @@ export const COMMIT_ONLY_SKU = {
     }
   ],
   sku_id: 78,
-  variant: 'indiaai'
+  variant: 'partner'
 };
 
 export const CPU_SKU = {

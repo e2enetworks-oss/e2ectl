@@ -28,7 +28,7 @@ describe('TirTrainingClusterApiClient', () => {
     await client.listJobs(501);
     await client.listStorage(501, 'sfs', true);
     await client.listStorage(501, 'dataset', false);
-    await client.getStandardCounterpart(78);
+    await client.getStandardCounterpart('partner', 78);
     await client.rebootNode(501, 'e2e_node_1002');
     await client.deleteCluster(501);
     await client.listVpcIps(501);
@@ -89,7 +89,7 @@ describe('TirTrainingClusterApiClient', () => {
         options: {},
         path: '/distributed_jobs_v2/cluster/501/dataset/'
       },
-      { method: 'GET', options: undefined, path: '/indiaai/e2e_sku/78/' },
+      { method: 'GET', options: undefined, path: '/partner/e2e_sku/78/' },
       {
         method: 'POST',
         options: { body: {} },
@@ -154,14 +154,14 @@ describe('TirTrainingClusterApiClient', () => {
     expect(
       await new TirTrainingClusterApiClient(
         empty.transport
-      ).getStandardCounterpart(78)
+      ).getStandardCounterpart('partner', 78)
     ).toBeNull();
 
     const found = createStubTransport({ name: 'GPU', plans: [] });
     expect(
       await new TirTrainingClusterApiClient(
         found.transport
-      ).getStandardCounterpart(78)
+      ).getStandardCounterpart('partner', 78)
     ).toEqual({ name: 'GPU', plans: [] });
   });
 

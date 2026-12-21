@@ -1,4 +1,5 @@
 import { buildTable } from '../../core/table.js';
+import { cannotRenew, planFamily } from './end-of-term.js';
 import type { TirPlanItem } from './types.js';
 
 // The human table of a product's plan list. freeNodes adds the count the
@@ -46,8 +47,10 @@ export function renderTirPlanTable(
   return `${table.toString()}\nCommitted plan ids and prices are in --json.\n`;
 }
 
+// A plan of another family shows its family, as the console's tab does;
+// --json keeps the series as sent.
 function formatSeries(item: TirPlanItem): string {
-  return item.series;
+  return cannotRenew(item) ? planFamily(item).toUpperCase() : item.series;
 }
 
 function formatGpu(gpu: TirPlanItem['gpu']): string {

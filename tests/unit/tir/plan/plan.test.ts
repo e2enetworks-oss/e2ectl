@@ -95,15 +95,15 @@ describe('toTirPlanItem lb_capacity', () => {
 });
 
 describe('renderTirPlanTable series', () => {
-  it('shows each plan under the series it is sent with', () => {
+  it('shows a plan of another family under its family, leaving JSON as sent', () => {
     const items = flattenPlanGroups({
       GPU: [{ name: '1xH100', series: 'GPU', variant: 'e2e' }],
-      INDIAAI: [{ name: '8xH100-Commit', series: 'GPU', variant: 'indiaai' }]
+      PARTNER: [{ name: '8xH100-Commit', series: 'GPU', variant: 'partner' }]
     });
 
     expect(items.map((item) => item.series)).toEqual(['GPU', 'GPU']);
     const table = renderTirPlanTable(items);
-    expect(table).toMatch(/8xH100-Commit\s*│\s*GPU\s/u);
+    expect(table).toMatch(/8xH100-Commit\s*│\s*PARTNER\s/u);
     expect(table).toMatch(/1xH100\s*│\s*GPU\s/u);
   });
 });

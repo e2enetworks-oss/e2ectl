@@ -23,8 +23,11 @@ export interface TirPrivateClusterClient {
   ): Promise<TirPrivateClusterApiItem>;
   deleteCluster(id: number): Promise<void>;
   getCluster(id: number): Promise<TirPrivateClusterApiItem>;
-  // The standard plan behind a plan that cannot renew; null when there is none.
-  getStandardCounterpart(skuId: number): Promise<TirPlanApiItem | null>;
+  // The standard plan behind a plan of another family; null when there is none.
+  getStandardCounterpart(
+    family: string,
+    skuId: number
+  ): Promise<TirPlanApiItem | null>;
   listClusters(): Promise<TirPrivateClusterApiItem[]>;
   // The nodes of one slice, by the slice's id.
   listNodes(privateCloudId: number): Promise<TirPrivateClusterApiNode[]>;
@@ -61,10 +64,13 @@ export class TirPrivateClusterApiClient implements TirPrivateClusterClient {
     return response.data;
   }
 
-  async getStandardCounterpart(skuId: number): Promise<TirPlanApiItem | null> {
+  async getStandardCounterpart(
+    family: string,
+    skuId: number
+  ): Promise<TirPlanApiItem | null> {
     const response = await this.transport.get<
       ApiEnvelope<Partial<TirPlanApiItem>>
-    >(`/indiaai/e2e_sku/${skuId}/`);
+    >(`/${encodeURIComponent(family)}/e2e_sku/${skuId}/`);
     return response.data.plans === undefined
       ? null
       : (response.data as TirPlanApiItem);

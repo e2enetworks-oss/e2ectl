@@ -116,7 +116,7 @@ export const COMMIT_ONLY_H100 = {
   ],
   series: 'GPU',
   sku_id: 91,
-  variant: 'indiaai'
+  variant: 'partner'
 };
 
 export const PLAN_GROUPS: TirPlanApiGroups = {
@@ -135,7 +135,7 @@ export const PLAN_GROUPS: TirPlanApiGroups = {
     H100,
     { ...H100, is_free: true, name: 'free-trial', sku_id: 78, plans: [] }
   ],
-  INDIAAI: [COMMIT_ONLY_H100]
+  PARTNER: [COMMIT_ONLY_H100]
 };
 
 export function clientMocks() {

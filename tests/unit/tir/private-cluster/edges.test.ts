@@ -33,7 +33,7 @@ describe('tir private-cluster create edges', () => {
     const { sku_id: _skuId, ...noSku } = COMMIT_ONLY_H100;
     plans.listPlans.mockResolvedValueOnce({
       ...PLAN_GROUPS,
-      INDIAAI: [noSku]
+      PARTNER: [noSku]
     });
 
     await run(COMMITTED_COMMIT_ONLY, { client, plans });
