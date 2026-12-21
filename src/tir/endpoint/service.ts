@@ -27,7 +27,7 @@ import {
   tirApiText,
   tirWaitTimeoutError,
   toTirStatus,
-  withDeleteAtTerm
+  withAfterTerm
 } from '../api.js';
 import type { TirPlanItem } from '../plan/index.js';
 import type { TirDatasetClient } from '../dataset/index.js';
@@ -531,20 +531,20 @@ export class TirEndpointService {
         `Start it with \`e2ectl tir endpoint start ${id}\`, then upgrade.`
       );
     }
-    if (
-      (committed !== undefined &&
-        !(await this.ask(committed.question, options.force))) ||
-      !(await this.ask(
-        upgradeQuestion(
-          read.raw.name,
-          committed === undefined
-            ? formatHourlyRate(target.hourly?.price, target.currency, 'worker')
-            : undefined,
-          stopped
-        ),
-        options.force
-      ))
-    ) {
+    // One question: a committed move names its charge, an hourly one its rate.
+    // A committed move is never on a stopped endpoint, so its workers restart.
+    const question =
+      committed === undefined
+        ? upgradeQuestion(
+            read.raw.name,
+            formatHourlyRate(target.hourly?.price, target.currency, 'worker'),
+            stopped
+          )
+        : committed.question.replace(
+            / Continue\?$/,
+            ' Its workers restart. Continue?'
+          );
+    if (!(await this.ask(question, options.force))) {
       return this.declined('upgrade', id, read.raw, read.credentials);
     }
 
@@ -2401,7 +2401,6 @@ function explainVpcDetachError(
   return error;
 }
 
-// A committed move has asked about its charge already, so it names no rate.
 function upgradeQuestion(
   name: string,
   rate: string | undefined,
@@ -2493,7 +2492,7 @@ function readUpgradeBilling(
       policy,
       sku_item_price_id: committedPlanId
     },
-    question: withDeleteAtTerm(
+    question: withAfterTerm(
       `This charges ${total ?? '?'} ${plan.currency ?? ''} for ${workers} worker${workers === 1 ? '' : 's'} for ${committed.days ?? '?'} days now and is not refunded. Continue?`.trim(),
       'endpoint',
       behavior

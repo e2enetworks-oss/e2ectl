@@ -10,7 +10,7 @@ import {
   rebuildError,
   tirApiText,
   toTirStatus,
-  withDeleteAtTerm
+  withAfterTerm
 } from '../api.js';
 import type { TirImageClient } from '../image/index.js';
 import {
@@ -407,7 +407,7 @@ export function chargeQuestion(
   plan: TirPlanItem,
   choice: CommittedChoice
 ): string {
-  return withDeleteAtTerm(
+  return withAfterTerm(
     baseChargeQuestion(plan, choice),
     'container',
     choice.postCommitBehavior

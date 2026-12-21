@@ -461,7 +461,7 @@ describe('tir container create', () => {
     ).rejects.toMatchObject({
       code: 'CONFIRMATION_REQUIRED',
       details: [
-        'This charges 52000 INR for 30 days now and is not refunded. Continue?'
+        'This charges 52000 INR for 30 days now and is not refunded. At the end of the term it renews and charges again. Continue?'
       ],
       exitCode: 2
     });

@@ -446,7 +446,7 @@ describe('tir load-balancer create', () => {
     const result = await harness.run([...args, '--force']);
 
     expect(harness.confirm).toHaveBeenCalledWith(
-      'This charges 3000 INR for 30 days for 2 instance(s) when the load balancer first starts serving, and is not refunded. Continue?'
+      'This charges 3000 INR for 30 days for 2 instance(s) when the load balancer first starts serving, and is not refunded. At the end of the term it moves to hourly billing. Continue?'
     );
     expect(bodyOf(harness.client.createLoadBalancer)).toMatchObject({
       committed_instance_policy: 'convert_to_hourly_billing',

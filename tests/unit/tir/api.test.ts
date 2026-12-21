@@ -16,7 +16,7 @@ import {
   tirWaitTimeoutError,
   toTirStatus,
   waitForDeleted,
-  withDeleteAtTerm,
+  withAfterTerm,
   withDoneIds
 } from '../../../src/tir/api.js';
 
@@ -494,16 +494,22 @@ describe('hasInternalName', () => {
   });
 });
 
-describe('withDeleteAtTerm', () => {
-  it('says the resource is deleted only for the delete behavior', () => {
+describe('withAfterTerm', () => {
+  it('says what happens at the end of the term for each behavior', () => {
     const question = 'This charges 9 INR now. Continue?';
-    expect(withDeleteAtTerm(question, 'VM', 'delete')).toBe(
+    expect(withAfterTerm(question, 'VM', 'delete')).toBe(
       'This charges 9 INR now. At the end of the term the VM is deleted. Continue?'
     );
-    expect(withDeleteAtTerm(question, 'VMs', 'delete', 3)).toContain(
+    expect(withAfterTerm(question, 'VMs', 'delete', 3)).toContain(
       'the VMs are deleted.'
     );
-    expect(withDeleteAtTerm(question, 'VM', 'hourly')).toBe(question);
+    expect(withAfterTerm(question, 'VM', 'hourly')).toBe(
+      'This charges 9 INR now. At the end of the term it moves to hourly billing. Continue?'
+    );
+    expect(withAfterTerm(question, 'VMs', 'auto-renew', 3)).toBe(
+      'This charges 9 INR now. At the end of the term they renew and charge again. Continue?'
+    );
+    expect(withAfterTerm(question, 'VM', 'unknown')).toBe(question);
   });
 });
 

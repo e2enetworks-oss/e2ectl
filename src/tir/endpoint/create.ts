@@ -7,7 +7,7 @@ import {
   normalizeRequiredString
 } from '../../core/normalize.js';
 import { readTextInput } from '../../core/text-input.js';
-import { formatTirCommand, withDeleteAtTerm } from '../api.js';
+import { formatTirCommand, withAfterTerm } from '../api.js';
 import { formatTirExternalIntegrationCommand } from '../external-integration/index.js';
 import { listTirPlans, type TirPlanItem } from '../plan/index.js';
 import {
@@ -483,7 +483,7 @@ function readBilling(
       ? `the committed plan`
       : `${total} ${plan.currency ?? ''}`.trim();
   return {
-    question: withDeleteAtTerm(
+    question: withAfterTerm(
       `This charges ${priceText} for ${workers.min} worker${workers.min === 1 ? '' : 's'} for ${committed.days ?? '?'} days when the endpoint first becomes ready, and is not refunded. Workers above ${workers.min} bill hourly. Continue?`,
       'endpoint',
       behavior

@@ -23,7 +23,7 @@ import {
   requirePlanPrice,
   tirWaitTimeoutError,
   toTirStatus,
-  withDeleteAtTerm,
+  withAfterTerm,
   withDoneIds
 } from '../api.js';
 import { getTirDatasetName, type TirDatasetClient } from '../dataset/index.js';
@@ -3064,7 +3064,7 @@ function chargeQuestion(
     nodes,
     price: requirePlanPrice(price, planId, 'training-cluster plan list') * nodes
   });
-  return withDeleteAtTerm(question, 'training cluster', behavior);
+  return withAfterTerm(question, 'training cluster', behavior);
 }
 
 function createBilling(

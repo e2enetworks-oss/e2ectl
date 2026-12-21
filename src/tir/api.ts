@@ -430,19 +430,26 @@ export function formatUpfrontChargeQuestion(
   return options.question === false ? body : `${body} Continue?`;
 }
 
-// A committed charge question, saying so when the resource deletes itself after.
-export function withDeleteAtTerm(
+// A committed charge question, saying what happens when the term ends.
+export function withAfterTerm(
   question: string,
   noun: string,
   behavior: string,
   count = 1
 ): string {
-  return behavior === 'delete'
-    ? question.replace(
+  const one = count === 1;
+  const after: Record<string, string> = {
+    'auto-renew': `${one ? 'it renews and charges' : 'they renew and charge'} again`,
+    delete: `the ${noun} ${one ? 'is' : 'are'} deleted`,
+    hourly: `${one ? 'it moves' : 'they move'} to hourly billing`
+  };
+  const text = after[behavior];
+  return text === undefined
+    ? question
+    : question.replace(
         / Continue\?$/,
-        ` At the end of the term the ${noun} ${count === 1 ? 'is' : 'are'} deleted. Continue?`
-      )
-    : question;
+        ` At the end of the term ${text}. Continue?`
+      );
 }
 
 // What to ask before a committed resource is set to delete itself.

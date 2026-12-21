@@ -231,7 +231,7 @@ describe('tir container update', () => {
       { json: false }
     );
     expect(harness.confirm).toHaveBeenCalledWith(
-      'Container 4821 is stopped; converting it also starts it. This charges 52000 INR for 30 days now and is not refunded. Continue?'
+      'Container 4821 is stopped; converting it also starts it. This charges 52000 INR for 30 days now and is not refunded. At the end of the term it renews and charges again. Continue?'
     );
     expect(harness.stderr.buffer).toContain('Container 4821: ready');
   });
@@ -261,7 +261,7 @@ describe('tir container update', () => {
       { json: false }
     );
     expect(harness.confirm).toHaveBeenCalledWith(
-      'Container 4821 is stopping; converting it also starts it. This charges 52000 INR for 30 days now and is not refunded. Continue?'
+      'Container 4821 is stopping; converting it also starts it. This charges 52000 INR for 30 days now and is not refunded. At the end of the term it renews and charges again. Continue?'
     );
     expect(harness.stderr.buffer).toContain('Container 4821: ready');
   });
@@ -291,7 +291,7 @@ describe('tir container update', () => {
       { json: false }
     );
     expect(harness.confirm).toHaveBeenCalledWith(
-      'Container 4821 has failed; converting it also starts it. This charges 52000 INR for 30 days now and is not refunded. Continue?'
+      'Container 4821 has failed; converting it also starts it. This charges 52000 INR for 30 days now and is not refunded. At the end of the term it renews and charges again. Continue?'
     );
     expect(harness.stderr.buffer).toContain('Container 4821: ready');
   });
@@ -528,7 +528,7 @@ describe('tir container upgrade', () => {
     );
     expect(error).toMatchObject({ code: 'CONFIRMATION_REQUIRED' });
     expect((error as { details: string[] }).details[0]).toContain(
-      'This charges 3000 INR for 30 days now and is not refunded. Continue?'
+      'This charges 3000 INR for 30 days now and is not refunded. At the end of the term it renews and charges again. Continue?'
     );
   });
 

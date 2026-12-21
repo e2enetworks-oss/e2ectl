@@ -22,7 +22,8 @@ import {
   rebuildError,
   requirePlanPrice,
   tirApiText,
-  toTirStatus
+  toTirStatus,
+  withAfterTerm
 } from '../api.js';
 import {
   toTirPlanItem,
@@ -786,12 +787,6 @@ function hourlyQuestion(
   return `This bills ${amount} per hour for ${nodes} ${sku.name} node${nodes === 1 ? '' : 's'}, from now until you delete the private cluster, whether or not anything runs on them. Continue?`;
 }
 
-const AFTER_TERM: Record<TirPostCommitBehavior, string> = {
-  'auto-renew': 'At the end of the term it renews and charges again.',
-  delete: 'At the end of the term the private cluster is deleted.',
-  hourly: 'At the end of the term it moves to hourly billing.'
-};
-
 function committedQuestion(
   sku: TirPlanApiItem,
   planId: number,
@@ -799,17 +794,13 @@ function committedQuestion(
   behavior: TirPostCommitBehavior
 ): string {
   const price = priceOf(sku, planId);
-  const charge = formatUpfrontChargeQuestion(
-    {
-      currency: price.currency ?? null,
-      days: price.committed_days ?? 0,
-      nodes,
-      price:
-        requirePlanPrice(price, planId, 'private-cluster plan list') * nodes
-    },
-    { question: false }
-  );
-  return `${charge} ${AFTER_TERM[behavior]} Continue?`;
+  const charge = formatUpfrontChargeQuestion({
+    currency: price.currency ?? null,
+    days: price.committed_days ?? 0,
+    nodes,
+    price: requirePlanPrice(price, planId, 'private-cluster plan list') * nodes
+  });
+  return withAfterTerm(charge, 'private cluster', behavior);
 }
 
 async function confirmCharge(

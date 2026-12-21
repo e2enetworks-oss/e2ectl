@@ -25,7 +25,7 @@ import {
   rebuildError,
   toTirStatus,
   waitForDeleted,
-  withDeleteAtTerm,
+  withAfterTerm,
   withDoneIds
 } from '../api.js';
 import { getAutoscaleGroupPoolRef } from '../autoscale-group/index.js';
@@ -352,7 +352,7 @@ export class TirLoadBalancerService {
           : `${Math.round(upfront * 100) / 100} ${plan.currency ?? ''}`.trim();
       const term =
         committedRow.days === null ? 'its term' : `${committedRow.days} days`;
-      const question = withDeleteAtTerm(
+      const question = withAfterTerm(
         `This charges ${amount} for ${term} for ${instances} instance(s) when the load balancer first starts serving, and is not refunded. Continue?`,
         'load balancer',
         postCommit

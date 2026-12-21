@@ -475,7 +475,7 @@ describe('tir training-cluster create', () => {
     await expect(runCli(committed, mocks)).rejects.toMatchObject({
       code: 'CONFIRMATION_REQUIRED',
       details: [
-        'This charges 2000000 INR for 30 days now for 2 nodes and is not refunded. Continue?'
+        'This charges 2000000 INR for 30 days now for 2 nodes and is not refunded. At the end of the term it renews and charges again. Continue?'
       ],
       exitCode: 2,
       message:
