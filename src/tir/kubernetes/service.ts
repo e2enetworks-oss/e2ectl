@@ -592,11 +592,11 @@ export class TirKubernetesService {
       throw this.explain(error, { clusterId: id, command: 'node-pool-create' });
     }
 
-    // With --wait the newest pool is looked up when the reply has no id. The
-    // cluster id never stands in for the pool's.
+    // Without the new pool's id the CLI cannot tell it from the others, so
+    // it neither guesses nor waits. The cluster id never stands in for it.
     const created = reply as TirKubernetesApiNodePool | null | undefined;
     const createdPoolId = created?.id;
-    if (timeoutMs === undefined && createdPoolId === undefined) {
+    if (createdPoolId === undefined) {
       throw new AppError('TIR did not confirm the new node pool.', {
         code: 'TIR_WRITE_UNCERTAIN',
         exitCode: EXIT_CODES.general,
@@ -606,7 +606,7 @@ export class TirKubernetesService {
     const pool =
       timeoutMs === undefined
         ? toTirKubernetesNodePool(created as TirKubernetesApiNodePool)
-        : await afterWrite(createdPoolId ?? [], async () =>
+        : await afterWrite(createdPoolId, async () =>
             toTirKubernetesNodePool(
               await this.waitForPoolReady(
                 client,
@@ -1480,11 +1480,10 @@ export class TirKubernetesService {
   private async waitForPoolReady(
     client: TirKubernetesClient,
     clusterId: number,
-    poolId: number | undefined,
+    poolId: number,
     nodes: number,
     timeoutMs: number
   ): Promise<TirKubernetesApiNodePool> {
-    let resolvedId = poolId;
     const result = await waitForStatus({
       describe: (value) => toTirStatus(value.pool?.status ?? value.status),
       isDone: (value) =>
@@ -1495,28 +1494,24 @@ export class TirKubernetesService {
         toTirStatus(value.status) === 'failed' ||
         (value.pool !== undefined &&
           toTirStatus(value.pool.status ?? '') === 'failed'),
-      label: `Node pool ${poolId ?? ''}`.trim(),
+      label: `Node pool ${poolId}`,
       poll: { intervalMs: this.intervalMs(), timeoutMs },
       progress: (line) => {
         this.runtime.stderr.write(line);
       },
       read: async () => {
         const cluster = await client.getCluster(clusterId);
-        const pool =
-          resolvedId === undefined
-            ? newestWorkerPool(cluster)
-            : (cluster.node_pools ?? []).find(
-                (candidate) => candidate.id === resolvedId
-              );
-        resolvedId = pool?.id ?? resolvedId;
+        const pool = (cluster.node_pools ?? []).find(
+          (candidate) => candidate.id === poolId
+        );
         return { pool, status: cluster.status };
       }
     });
     if (result === undefined) {
-      throw poolTimeoutError(clusterId, resolvedId);
+      throw poolTimeoutError(clusterId, poolId);
     }
     if (result.failed || result.value.pool === undefined) {
-      throw poolFailure(clusterId, result.value.pool, resolvedId);
+      throw poolFailure(clusterId, result.value.pool, poolId);
     }
     return result.value.pool;
   }
@@ -2232,12 +2227,6 @@ function findPool(
     );
   }
   return pool;
-}
-
-function newestWorkerPool(
-  raw: TirKubernetesApiCluster
-): TirKubernetesApiNodePool | undefined {
-  return workerPools(raw).at(-1);
 }
 
 function hasGpuOperator(raw: TirKubernetesApiCluster): boolean {
