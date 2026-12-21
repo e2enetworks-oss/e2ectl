@@ -197,16 +197,10 @@ export async function hourlyPlanFor(
   return hourly.plan_id;
 }
 
-function upgradeQuestion(
-  name: string,
-  rate: string | undefined,
-  stopped: boolean
-): string {
+function upgradeQuestion(name: string, rate: string, stopped: boolean): string {
   return [
     `Move model endpoint ${name} to the new plan?`,
-    ...(rate === undefined
-      ? []
-      : [`It is billed at ${rate}${stopped ? ' once it starts' : ''}.`]),
+    `It is billed at ${rate}${stopped ? ' once it starts' : ''}.`,
     ...(stopped ? [] : ['Its workers restart.']),
     'Continue?'
   ].join(' ');

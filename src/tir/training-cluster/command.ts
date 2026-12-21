@@ -27,17 +27,13 @@ import { addSlurmCommands } from './slurm-command.js';
 import { TirTrainingClusterSlurmService } from './slurm-service.js';
 import type { TirTrainingClusterCommandResult } from './types.js';
 import { TRAINING_CLUSTER_DEFAULT_WAIT_TIMEOUT } from './wait.js';
+import { collect, FORCE_HELP } from './command-flags.js';
 
 interface GlobalOptions {
   json?: boolean;
 }
 
 const WAIT_TIMEOUT_HELP = 'How long --wait waits, like 30s, 10m or 1h30m.';
-const FORCE_HELP = 'Skip the confirmation prompt.';
-
-function collect(value: string, previous: string[] = []): string[] {
-  return [...previous, value];
-}
 
 export function buildTirTrainingClusterCommand(runtime: CliRuntime): Command {
   const dependencies: TirTrainingClusterServiceDependencies = {

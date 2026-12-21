@@ -127,7 +127,11 @@ export async function prepareCreate(
       choosePlacement(dependencies, context, input.billing, input.nodes),
       client.listImages(),
       client.listClusters(),
-      securityGroup(dependencies, credentials, input.securityGroupId),
+      // The console pre-selects the project's SSH group once keys are added.
+      chooseSshSecurityGroup(
+        dependencies.createTirSecurityGroupClient(credentials),
+        input.securityGroupId
+      ),
       mountBodies(dependencies, credentials, input.mounts),
       assertOwnKeys(
         dependencies.createTirSshKeyClient(credentials),
@@ -261,19 +265,6 @@ async function nameFailedRecord(
   } catch {
     return error;
   }
-}
-
-async function securityGroup(
-  dependencies: TirTrainingClusterServiceDependencies,
-  credentials: ResolvedTirCredentials,
-  id: number | undefined
-): Promise<{ id: number; warning?: string }> {
-  // The console pre-selects the project's SSH group once keys are added.
-  const { warning, ...group } = await chooseSshSecurityGroup(
-    dependencies.createTirSecurityGroupClient(credentials),
-    id
-  );
-  return warning === undefined ? group : { ...group, warning };
 }
 
 // The API needs each mount's real storage name.

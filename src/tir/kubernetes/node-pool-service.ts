@@ -194,17 +194,17 @@ export class TirKubernetesNodePoolService extends TirKubernetesServiceBase {
     // Without the new pool's id the CLI cannot tell it from the others, so
     // it neither guesses nor waits. The cluster id never stands in for it.
     const created = reply as TirKubernetesApiNodePool | null | undefined;
-    const createdPoolId = created?.id;
-    if (createdPoolId === undefined) {
+    if (created?.id === undefined) {
       throw new AppError('TIR did not confirm the new node pool.', {
         code: 'TIR_WRITE_UNCERTAIN',
         exitCode: EXIT_CODES.general,
         suggestion: `It may exist and be billed. Check \`${formatTirCommand(`kubernetes node-pool list ${id}`)}\` before you retry.`
       });
     }
+    const createdPoolId = created.id;
     const pool =
       timeoutMs === undefined
-        ? toTirKubernetesNodePool(created as TirKubernetesApiNodePool)
+        ? toTirKubernetesNodePool(created)
         : await afterWrite(createdPoolId, async () =>
             toTirKubernetesNodePool(
               await waitForPoolReady(

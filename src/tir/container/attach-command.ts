@@ -6,27 +6,13 @@ import { Command } from 'commander';
 import { addTirContextOptions } from '../../app/context-options.js';
 import { formatTirCommand } from '../api.js';
 import type { TirContainerAttachService } from './attach-service.js';
-import { CONTAINER_DEFAULT_WAIT_TIMEOUT } from './service.js';
+import { addWaitOptions, collect } from './command-flags.js';
 import type { TirContainerCommandResult } from './types.js';
 
 type Write = (
   result: TirContainerCommandResult,
   commandInstance: Command
 ) => void;
-
-function collect(value: string, previous: string[] = []): string[] {
-  return [...previous, value];
-}
-
-function addWaitOptions(command: Command, help: string): Command {
-  return command
-    .option('--wait', help)
-    .option(
-      '--wait-timeout <duration>',
-      'How long --wait waits, like 30s, 10m or 1h30m.',
-      CONTAINER_DEFAULT_WAIT_TIMEOUT
-    );
-}
 
 export function buildAttachCommands(
   service: TirContainerAttachService,

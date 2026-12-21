@@ -6,12 +6,10 @@ import { formatTirCommand } from '../api.js';
 import { tirNotebookStatusLabel } from '../notebook/index.js';
 import { addTirPrivateClusterLaunchOptions } from '../private-cluster/index.js';
 import { buildAttachCommands } from './attach-command.js';
+import { addWaitOptions, collect } from './command-flags.js';
 import { TirContainerAttachService } from './attach-service.js';
 import { renderTirContainerResult } from './formatter.js';
-import {
-  CONTAINER_DEFAULT_WAIT_TIMEOUT,
-  TirContainerService
-} from './service.js';
+import { TirContainerService } from './service.js';
 import type {
   TirContainerCommandResult,
   TirContainerContextOptions,
@@ -33,27 +31,11 @@ interface GlobalOptions {
   json?: boolean;
 }
 
-const WAIT_HELP =
-  'Wait until the container is running (status ready). SSH may take another minute.';
 const POST_COMMIT_CHOICES = ['auto-renew', 'hourly', 'delete'];
 const POST_COMMIT_HELP =
   'What happens at the end of the committed term (default: auto-renew). delete: the container is deleted at the end of the term.';
 const PLAN_ID_HELP = `Hourly plan id from \`${formatTirCommand('container plan list')}\`.`;
 const CREATE_PLAN_ID_HELP = `${PLAN_ID_HELP} Required unless --private-cluster-id.`;
-
-function collect(value: string, previous: string[] = []): string[] {
-  return [...previous, value];
-}
-
-function addWaitOptions(command: Command, help = WAIT_HELP): Command {
-  return command
-    .option('--wait', help)
-    .option(
-      '--wait-timeout <duration>',
-      'How long --wait waits, like 30s, 10m or 1h30m.',
-      CONTAINER_DEFAULT_WAIT_TIMEOUT
-    );
-}
 
 function addImageOptions(command: Command): Command {
   return command

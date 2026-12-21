@@ -4,12 +4,7 @@ import { Command } from 'commander';
 import { addTirContextOptions } from '../../app/context-options.js';
 import type { Run } from './command.js';
 import { TirTrainingClusterSlurmService } from './slurm-service.js';
-
-const FORCE_HELP = 'Skip the confirmation prompt.';
-
-function collect(value: string, previous: string[] = []): string[] {
-  return [...previous, value];
-}
+import { collect, FORCE_HELP } from './command-flags.js';
 
 export function addSlurmCommands(
   command: Command,

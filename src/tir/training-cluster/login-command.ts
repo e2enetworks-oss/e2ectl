@@ -10,8 +10,8 @@ import {
 } from './login-service.js';
 import type { TirLoginCommandResult } from './login-types.js';
 import type { TirTrainingClusterServiceDependencies } from './service.js';
+import { collect, FORCE_HELP } from './command-flags.js';
 
-const FORCE_HELP = 'Skip the confirmation prompt.';
 const GROUP_ID_HELP = 'Login group id (login group list).';
 const USER_ID_HELP = 'Login user id (login user list).';
 
@@ -20,10 +20,6 @@ type Handler<TOptions> = (
   clusterId: string,
   options: TOptions
 ) => Promise<TirLoginCommandResult>;
-
-function collect(value: string, previous: string[] = []): string[] {
-  return [...previous, value];
-}
 
 export function buildLoginCommand(
   runtime: CliRuntime,

@@ -260,7 +260,7 @@ export function mergedEnv(
   return [...merged.values()];
 }
 
-export function envEntries(current: unknown): EnvVar[] {
+function envEntries(current: unknown): EnvVar[] {
   return (Array.isArray(current) ? current : []).filter(
     (entry): entry is EnvVar =>
       typeof entry === 'object' &&

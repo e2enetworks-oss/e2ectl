@@ -141,7 +141,7 @@ export async function waitForPoolReady(
     throw poolTimeoutError(clusterId, poolId);
   }
   if (result.failed || result.value.pool === undefined) {
-    throw poolFailure(clusterId, result.value.pool, poolId);
+    throw poolFailure(clusterId, poolId);
   }
   return result.value.pool;
 }
@@ -193,10 +193,7 @@ export async function waitForPoolFixed(
     throw poolTimeoutError(clusterId, poolId);
   }
   if (result.failed) {
-    const pool = (result.value.node_pools ?? []).find(
-      (candidate) => candidate.id === poolId
-    );
-    throw poolFailure(clusterId, pool, poolId);
+    throw poolFailure(clusterId, poolId);
   }
   return result.value;
 }
@@ -302,11 +299,7 @@ function clusterFailure(
   );
 }
 
-export function poolTimeoutError(
-  clusterId: number,
-  poolId: number | undefined
-): AppError {
-  const id = poolId === undefined ? '<nodePoolId>' : String(poolId);
+function poolTimeoutError(clusterId: number, id: number): AppError {
   return new AppError(
     `Node pool ${id} on cluster ${clusterId} still exists and is billed.`,
     {
@@ -318,15 +311,10 @@ export function poolTimeoutError(
   );
 }
 
-function poolFailure(
-  clusterId: number,
-  pool: TirKubernetesApiNodePool | undefined,
-  poolId: number | undefined
-): AppError {
-  const id = pool?.id ?? poolId;
+function poolFailure(clusterId: number, id: number): AppError {
   return kubernetesError(
     'TIR_KUBERNETES_FAILED',
-    `Node pool ${id === undefined ? '<nodePoolId>' : id} on cluster ${clusterId} failed. The cluster and its other pools are running and billed.`,
+    `Node pool ${id} on cluster ${clusterId} failed. The cluster and its other pools are running and billed.`,
     `Add a replacement with \`${formatTirCommand(`kubernetes node-pool create ${clusterId} --name <name> --plan-id <id>`)}\`, then delete the failed pool, or delete the cluster with \`${formatTirCommand(`kubernetes delete ${clusterId} --force`)}\`.`
   );
 }

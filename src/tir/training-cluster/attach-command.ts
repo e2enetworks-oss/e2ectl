@@ -9,12 +9,7 @@ import type {
   TirTrainingClusterStorageType,
   TirTrainingClusterVpcOptions
 } from './types.js';
-
-const FORCE_HELP = 'Skip the confirmation prompt.';
-
-function collect(value: string, previous: string[] = []): string[] {
-  return [...previous, value];
-}
+import { collect, FORCE_HELP } from './command-flags.js';
 
 export function addSshKeyCommands(
   command: Command,

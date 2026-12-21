@@ -5,12 +5,7 @@ import { addTirContextOptions } from '../../app/context-options.js';
 import type { Run } from './command.js';
 import { TirTrainingClusterNodeService } from './node-service.js';
 import { METRIC_INTERVALS, METRIC_KEYS } from './observe.js';
-
-const FORCE_HELP = 'Skip the confirmation prompt.';
-
-function collect(value: string, previous: string[] = []): string[] {
-  return [...previous, value];
-}
+import { collect, FORCE_HELP } from './command-flags.js';
 
 export function addNodeAndJobCommands(
   command: Command,
