@@ -287,6 +287,17 @@ describe('endpoint API client reads', () => {
     expect(get).toHaveBeenCalledTimes(2);
   });
 
+  it('stops reading async statuses once it has more rows than asked for', async () => {
+    const page = Array.from({ length: 100 }, (_, index) => ({ id: index + 1 }));
+    const get = vi.fn(() => Promise.resolve(ok(page, { total_count: 900 })));
+    const client = new TirEndpointApiClient(transport({ get }));
+    await client.listAsyncStatus(1, {}, 50);
+    expect(get).toHaveBeenCalledTimes(1);
+    // Exactly one full page: one more read tells whether the list was cut.
+    await client.listAsyncStatus(1, {}, 100);
+    expect(get).toHaveBeenCalledTimes(3);
+  });
+
   it('reads a non-array or empty reply as nothing', async () => {
     const get = vi.fn(() => Promise.resolve(ok({ unexpected: true })));
     const client = new TirEndpointApiClient(transport({ get }));

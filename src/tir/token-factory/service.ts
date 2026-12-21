@@ -354,8 +354,7 @@ export class TirTokenFactoryService {
     return this.dependencies.createTirTokenFactoryClient(credentials);
   }
 
-  // Active models only, internal ones removed: the console hides them from
-  // every non-internal user, and the CLI has no flag to show them.
+  // Only the active models the console lists.
   private async visibleModels(
     client: TirTokenFactoryClient
   ): Promise<TirTokenFactoryModel[]> {
@@ -740,7 +739,7 @@ function rewritePrecondition(
       suggestion: 'Try again later.'
     });
   }
-  // A write's busy upstream refused before acting, so this is a plain refusal.
+  // A busy reply to a write is a plain refusal.
   if (/Token Factory is busy right now/i.test(text)) {
     return rebuildError(error, {
       code: 'TIR_TOKEN_FACTORY_BUSY',

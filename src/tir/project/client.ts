@@ -1,4 +1,4 @@
-// API quirks:
+// API notes:
 // - The list is per account (active_iam); projects are not tied to a
 //   location, so the list needs no project or location.
 // - Create, get, update and delete are per account too. Create also takes

@@ -1,8 +1,8 @@
 // SSH-key safeguards and the add/remove steps shared by the container and VM
 // attach/detach commands.
 import type { ResolvedTirCredentials } from '../../config/index.js';
-import { AppError, CliError, EXIT_CODES } from '../../core/errors.js';
-import { afterWrite, formatTirCommand, rebuildError } from '../api.js';
+import { CliError, EXIT_CODES } from '../../core/errors.js';
+import { afterWrite, formatTirCommand, withDoneIds } from '../api.js';
 import {
   resolveSshKeys,
   type TirSshKeyClient,
@@ -38,8 +38,7 @@ export function droppedSshKeys(
   return before.filter((id) => !asked.has(id) && !after.has(id));
 }
 
-// A key that disappears unasked belongs to someone else: the API's rollback
-// re-adds the caller's own keys, and the CLI can attach only those.
+// A key that is missing afterwards was not the caller's.
 export function sshKeysDroppedError(
   computeId: number,
   noun: string,
@@ -77,9 +76,8 @@ export interface AddSshKeysOptions {
   explain?: (error: unknown) => unknown;
 }
 
-// Add keys and check that each landed. The API ignores keys it cannot match,
-// and the update replaces the whole set, so a key that was there before and
-// was not removed must still be there.
+// Add keys and check that each landed. The update replaces the whole set, so a
+// key that was there before and was not removed must still be there.
 export async function addSshKeys(
   context: SshKeyContext,
   ids: number[],
@@ -217,15 +215,4 @@ function explainError(
   explain: ((error: unknown) => unknown) | undefined
 ): unknown {
   return explain === undefined ? error : explain(error);
-}
-
-function withDoneIds(error: unknown, doneIds: number[]): unknown {
-  if (!(error instanceof AppError)) {
-    return error;
-  }
-  return rebuildError(error, {
-    code: error.code,
-    doneIds,
-    suggestion: error.suggestion
-  });
 }

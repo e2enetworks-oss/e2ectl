@@ -88,7 +88,7 @@ const RENDERERS: Renderers = {
       : result.waited
         ? `Deleted load balancer ${result.load_balancer_id}.\n`
         : `Deleting load balancer ${result.load_balancer_id}. It keeps billing until deletion finishes; check with ${formatTirCommand(`${PRODUCT} get ${result.load_balancer_id}`)}.\n`,
-  'domain-attach': (result) => {
+  'domain-add': (result) => {
     if (result.cancelled) {
       return 'Cancelled.\n';
     }
@@ -96,9 +96,9 @@ const RENDERERS: Renderers = {
       result.item?.status === 'pending_dns'
         ? `Next: ${formatTirCommand(`${PRODUCT} domain get ${result.load_balancer_id} --wait`)}\n`
         : '';
-    return `Attached ${result.item?.domain ?? 'the domain'} to load balancer ${result.load_balancer_id}.\n${renderDomain(result.item)}${next}`;
+    return `Added ${result.item?.domain ?? 'the domain'} to load balancer ${result.load_balancer_id}.\n${renderDomain(result.item)}${next}`;
   },
-  'domain-delete': (result) =>
+  'domain-remove': (result) =>
     result.cancelled
       ? 'Cancelled.\n'
       : `Removed the custom domain from load balancer ${result.load_balancer_id}.\n`,

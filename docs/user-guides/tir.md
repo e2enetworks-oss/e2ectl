@@ -12,7 +12,8 @@ command uses them.
 - Run `e2ectl configure` to save your key and token in a profile and choose TIR. `tir configure`
   needs a saved profile; in scripts without one, set `E2E_API_KEY`, `E2E_AUTH_TOKEN` and the
   `E2E_TIR_*` variables instead.
-- TIR runs in Delhi and Chennai.
+- TIR runs in Delhi, Chennai and Chennai3 (the console calls it Chennai-3). Chennai3 does not have
+  every product; see [What Chennai3 Offers](#what-chennai3-offers).
 
 ## Common Tasks
 
@@ -34,7 +35,7 @@ instead; it saves the profile and the TIR context in one go.
   to, with your role and whether TIR is turned on.
 - `tir project list` shows the projects in one account.
 - `tir configure` checks that the account exists for your key and has TIR, that the project is in
-  that account, and that the location is Delhi or Chennai. It saves nothing if a check fails.
+  that account, and that the location is Delhi, Chennai or Chennai3. It saves nothing if a check fails.
   `myaccount configure` works the same way for the MyAccount project and location.
 
 `e2ectl configure` runs the same steps when you choose TIR there. `tir configure` asks for each
@@ -143,7 +144,7 @@ Each `tir project member list --json` item looks like this:
 ```
 
 A project id you cannot use and a role that cannot read members both exit 1 with `TIR_FORBIDDEN`;
-the API does not tell them apart.
+check the project id and your role.
 
 ### Manage Projects
 
@@ -163,7 +164,7 @@ e2ectl tir project delete <project-id>
   project's value, and `--description ""` clears it. Nothing is sent when the values are already
   set (`"changed": false`).
 - `tir project delete` deletes the project and **every resource in it, in every location**:
-  containers, VMs, endpoints, datasets, training clusters and the rest. It does not refuse while
+  containers, VMs, endpoints, datasets, training clusters and the rest, even while
   resources exist; they are deleted in the background after the command returns, and members lose
   access at once. In a terminal you type the project name to confirm, as in the console; anything
   else cancels. Scripts and `--json` pass `--force`. If your TIR context points at the deleted
@@ -255,6 +256,20 @@ e2ectl --json tir project member list
 `{"action":"configure","profile":"work","platforms":[{"platform":"tir", ...the same keys...}]}`,
 one entry per platform set up.
 
+## What Chennai3 Offers
+
+Use `--location Chennai3`, `E2E_TIR_LOCATION=Chennai3` or `tir configure --location Chennai3`. Any
+letter case works.
+
+| In Chennai3 | Products                                                                                                                                                                                                    |
+| ----------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Offered     | containers, training clusters, private clusters, SFS, datasets, container registry, models, model endpoints, Token Factory, security groups, reserved IPs, API tokens, SSH keys, startup scripts, alerts    |
+| Not offered | VMs and their snapshots, Kubernetes, databases and parameter groups, load balancers, Auto Scaling Groups, TIR VPC, MyAccount VPC IPs (`vpc-ip`), firewalls, Vector Database, PFS, object storage encryption |
+
+A command for a product that is not offered stops before it sends anything, with exit code 2 and the
+locations that have it. In Chennai3 an alert rule can watch a container, a training cluster or a
+model endpoint, and `reserved-ip reserve` cannot take the address of a VM.
+
 ## Errors And What To Do
 
 | Message                                                          | What to do                                                                                                    |
@@ -266,7 +281,9 @@ one entry per platform set up.
 | `TIR account <id> is not one your key can use.`                  | Pick an id from `e2ectl tir account list`.                                                                    |
 | `TIR is not turned on for account <id>.`                         | Pick another account, or ask its owner to turn TIR on.                                                        |
 | `TIR project <id> was not found in account <id>.`                | Pick an id from `e2ectl tir project list --account-id <id>`.                                                  |
-| `Unsupported location`                                           | Use Delhi or Chennai (any case).                                                                              |
+| `<Product> offered in Delhi and Chennai only. ...`               | Add `--location Delhi` or `--location Chennai`. Nothing was sent.                                             |
+| `TIR could not set the project up in <location> ...`             | No project was created. In Delhi, try again later; elsewhere, set `E2E_TIR_LOCATION=Delhi` and run it again.  |
+| `Unsupported location`                                           | Use Delhi, Chennai or Chennai3 (any case).                                                                    |
 | `TIR does not know image version <id>.`                          | Pick a version id from `e2ectl tir container image list`.                                                     |
 | `Project with the same name already exists.`                     | Pick another `--name`; names are unique in an account.                                                        |
 | `<email> is already a member of TIR project <id> ...`            | Change their access with `e2ectl tir project member update <member-id>`.                                      |
@@ -280,6 +297,7 @@ one entry per platform set up.
 
 ## Related Guides
 
+- [TIR command reference](./tir-commands.md): every `tir` command in one page
 - [TIR containers](./tir-containers.md)
 - [TIR VMs](./tir-vm.md)
 - [TIR Kubernetes](./tir-kubernetes.md)

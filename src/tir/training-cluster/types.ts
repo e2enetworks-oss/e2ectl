@@ -1,5 +1,6 @@
 import type { TirContextOptions } from '../../app/context-options.js';
 import type { TirPlanItem } from '../plan/index.js';
+import type { TirHealthChecksBody } from './health-check-types.js';
 
 // ---- API shapes (only the fields the CLI reads) ----
 
@@ -13,11 +14,12 @@ export interface TirTrainingClusterApiPrice {
 }
 
 export interface TirTrainingClusterApiSpecs {
-  cpu?: string | null;
-  gpu?: string | null;
+  // Text on a plan, numbers on a cluster.
+  cpu?: number | string | null;
+  gpu?: number | string | null;
   gpu_card_type?: string | null;
-  gpu_memory?: string | null;
-  memory?: string | null;
+  gpu_memory?: number | string | null;
+  memory?: number | string | null;
   name?: string | null;
   series?: string | null;
   sku_id?: number | null;
@@ -25,8 +27,7 @@ export interface TirTrainingClusterApiSpecs {
   variant?: string | null;
 }
 
-// One cluster from list or get. created_by and the internal fields are
-// never read.
+// One cluster from list or get.
 export interface TirTrainingClusterApiItem {
   committed_info?: {
     end_date?: string | null;
@@ -41,10 +42,20 @@ export interface TirTrainingClusterApiItem {
   } | null;
   name: string;
   no_of_nodes?: number | null;
-  // Only on get. The controller restarts on a Slurm configuration change
-  // on chart 1.0.2.
+  // Only while login users are on.
+  ldap_details?: {
+    id?: number | null;
+    mount_path?: string | null;
+  } | null;
+  // True as soon as login users are asked for.
+  persistent_login_enabled?: boolean | null;
+  // Only on get. Some versions restart the controller on a Slurm configuration
+  // change.
   chart_version?: string | null;
+  // The project's slice of a private cluster; null on a plan.
   private_cloud_id?: number | null;
+  // The private cluster's own name.
+  private_cloud_name?: string | null;
   reserve_ip?: { id?: number; ip_address?: string | null }[] | null;
   sku_details?: {
     plan?: TirTrainingClusterApiPrice | null;
@@ -56,6 +67,8 @@ export interface TirTrainingClusterApiItem {
   slurm_config_nodes?: string[] | null;
   // Only on get. Empty or missing while the login service has no address.
   ssh_public_ip?: string | null;
+  // Only on get: the login node's address on the cluster's TIR VPC.
+  tir_vpc_ip?: string | null;
   ssh_keys?: { label?: string | null; pk: number }[] | null;
   // Title Case with spaces: "Initializing Worker Nodes".
   status: string;
@@ -76,7 +89,6 @@ export interface TirTrainingClusterApiImage {
 }
 
 export interface TirTrainingClusterApiNode {
-  available_gpu?: number | null;
   // The alias, e2e_node_<n>: what scale-down and reboot take.
   node_name: string;
   slurm_node_name?: string | null;
@@ -107,6 +119,60 @@ export interface TirTrainingClusterApiMonitoring {
   node_status?: { nodes?: TirTrainingClusterApiNode[] | null } | null;
 }
 
+// Values are text with two decimals, like "87.50".
+export type TirTrainingClusterApiGpuMetric =
+  | 'DCGM_FI_DEV_FB_USED'
+  | 'DCGM_FI_DEV_GPU_TEMP'
+  | 'DCGM_FI_DEV_GPU_UTIL'
+  | 'DCGM_FI_DEV_POWER_USAGE';
+
+export type TirTrainingClusterApiGpuValues = Partial<
+  Record<TirTrainingClusterApiGpuMetric, string | null>
+>;
+
+// Times are clock times in India, without a date.
+export interface TirTrainingClusterApiSeries {
+  time_series: string[];
+  value_series: (string | null)[];
+}
+
+// One series per metric for each node, the average of its GPUs.
+export type TirTrainingClusterApiGpuSeries = Record<
+  string,
+  Record<TirTrainingClusterApiGpuMetric, TirTrainingClusterApiSeries>
+>;
+
+export type TirTrainingClusterApiJobSeries = Record<
+  TirTrainingClusterApiJobMetric,
+  TirTrainingClusterApiSeries
+>;
+
+// The monitoring route with the jobs.
+export interface TirTrainingClusterApiOverview {
+  // {} when the cluster has no nodes.
+  gpu_current_metrics: {
+    // Over every GPU of the cluster; {} when none reports.
+    avg_metrics?: TirTrainingClusterApiGpuValues;
+    nodes?: Record<
+      string,
+      {
+        gpus: Record<string, TirTrainingClusterApiGpuValues>;
+        // GB on each GPU; 0 when unknown.
+        per_gpu_memory: number;
+      }
+    >;
+  };
+  node_status: {
+    // Nodes per Slurm state; {} when Slurm did not answer.
+    nodes_status_count: Partial<Record<string, number>>;
+  };
+  // {} when Slurm did not answer.
+  slurm_jobs: {
+    job_graphs?: TirTrainingClusterApiJobSeries;
+    job_status_count?: Partial<Record<string, number>>;
+  };
+}
+
 export interface TirTrainingClusterApiJob {
   gpus?: number | string | null;
   job_id: number;
@@ -119,6 +185,9 @@ export interface TirTrainingClusterApiJob {
   time_limit?: string | null;
   user?: string | null;
 }
+
+export type TirTrainingClusterApiJobMetric =
+  'slurm_jobs_cpus_alloc' | 'slurm_jobs_pending' | 'slurm_jobs_running';
 
 export interface TirTrainingClusterApiJobs {
   job_status_count?: Record<string, number> | null;
@@ -181,30 +250,40 @@ export interface TirTrainingClusterMountBody {
   name: string;
 }
 
-export interface TirTrainingClusterCreateBody {
-  committed_instance_policy: string;
+// Where the nodes come from: a plan, or a private cluster.
+export type TirTrainingClusterPlacement =
+  | {
+      committed_instance_policy: string;
+      next_sku_item_price_id: number | null;
+      sku_id: number;
+      sku_item_price_id: number;
+    }
+  | { local_storage_ids?: number[]; private_cloud_id: number };
+
+export type TirTrainingClusterCreateBody = TirTrainingClusterPlacement & {
   dataset_mount_list: TirTrainingClusterMountBody[];
+  // Only when checks are asked for.
+  health_checks?: TirHealthChecksBody;
   image_version_id: number;
   lifecycle_script: string;
   name: string;
-  next_sku_item_price_id: number | null;
   no_of_nodes: number;
   pfs_mount_list: TirTrainingClusterMountBody[];
   script_added: boolean;
   security_group_id: number;
   sfs_mount_list: TirTrainingClusterMountBody[];
-  sku_id: number;
-  sku_item_price_id: number;
   // Only when --slurm-config-file is given.
   slurm_config?: Partial<TirTrainingClusterSlurmConfig>;
   ssh_key_ids: number[];
-}
+};
 
 // ---- Output ----
 
 export type TirPostCommitBehavior = 'auto-renew' | 'delete' | 'hourly';
 
 export interface TirTrainingClusterItem {
+  // On a private cluster the type is private-cluster and the rest is null:
+  // the private cluster is what is billed.
   billing: {
     billing_type: string | null;
     committed_days: number | null;
@@ -229,11 +308,15 @@ export interface TirTrainingClusterItem {
     name: string | null;
     vcpu: number | null;
   };
+  // null on a plan.
+  private_cluster_name: string | null;
   // get and create --wait only.
   ssh?: {
     commands: string[];
     public_ip: string | null;
     reserved_ips: string[];
+    // On the TIR VPC; reachable only from it.
+    vpc_ip: string | null;
   };
   ssh_keys?: TirTrainingClusterSshKey[];
   status: string;
@@ -256,7 +339,7 @@ export interface TirTrainingClusterImageItem {
 }
 
 export interface TirTrainingClusterNodeItem {
-  gpu: { available: number | null; total: number | null };
+  gpu: { total: number | null };
   name: string;
   slurm_name: string | null;
   state: string | null;
@@ -329,19 +412,23 @@ export interface TirTrainingClusterBillingOptions {
 export interface TirTrainingClusterCreateOptions
   extends TirTrainingClusterWaitOptions, TirTrainingClusterBillingOptions {
   datasetId: string[];
+  healthCheck?: string[];
+  healthCheckPreset?: string;
   imageVersionId: string;
   lifecycleScriptFile?: string;
+  localStorageId?: string[];
   name: string;
   nodes: string;
   pfsId: string[];
   planId?: string;
+  privateClusterId?: string;
   securityGroupId?: string;
   sfsId: string[];
   slurmConfigFile?: string;
   sshKeyId: string[];
 }
 
-export interface TirTrainingClusterResizeOptions extends TirTrainingClusterWaitOptions {
+export interface TirTrainingClusterScaleOptions extends TirTrainingClusterWaitOptions {
   nodes: string;
   removeNodeName: string[];
 }
@@ -382,12 +469,24 @@ export interface TirTrainingClusterPartitionOptions extends TirTrainingClusterFo
   extraConfig?: string;
   maxTime?: string;
   name: string;
-  node?: string[];
+  nodeName?: string[];
   state?: string;
 }
 
 export interface TirTrainingClusterLogOptions extends TirContextOptions {
-  pod?: string;
+  // A number, or all.
+  lines?: string;
+  replicaName?: string;
+  seconds?: string;
+}
+
+export interface TirTrainingClusterMetricOptions extends TirContextOptions {
+  nodeName?: string[];
+}
+
+export interface TirTrainingClusterMetricGetOptions extends TirTrainingClusterMetricOptions {
+  interval: string;
+  metric: string;
 }
 
 export interface TirTrainingClusterSecurityGroupOptions extends TirTrainingClusterForceOptions {
@@ -396,6 +495,43 @@ export interface TirTrainingClusterSecurityGroupOptions extends TirTrainingClust
 
 export interface TirTrainingClusterReservedIpOptions extends TirTrainingClusterForceOptions {
   reservedIpId: string;
+}
+
+export interface TirTrainingClusterVpcIpOptions extends TirTrainingClusterForceOptions {
+  vpcIpId: string;
+}
+
+export interface TirTrainingClusterVpcOptions extends TirTrainingClusterForceOptions {
+  vpcId: string;
+}
+
+// The TIR VPC the login node is on.
+export interface TirTrainingClusterApiVpc {
+  // null until the login node holds it.
+  login_ip_address: string | null;
+  status: string;
+  subnet_cidr?: string | null;
+  vpc_id: number;
+  vpc_name: string;
+}
+
+export interface TirTrainingClusterAlertOptions extends TirTrainingClusterForceOptions {
+  alertId: string[];
+}
+
+// An alert rule attached to a cluster.
+export interface TirTrainingClusterApiAlert {
+  alert: {
+    id: number;
+    metric_type: string;
+    metric_type_unit: string | null;
+    name: string;
+    operator: string;
+    severity: string;
+    threshold_value: number | null;
+  };
+  // The attachment's id.
+  id: number;
 }
 
 // ---- Results ----
@@ -425,7 +561,7 @@ export interface TirTrainingClusterGetResult {
 export interface TirTrainingClusterCreateResult {
   action: 'create';
   billing: {
-    billing_type: 'committed' | 'hourly';
+    billing_type: 'committed' | 'hourly' | 'private-cluster';
     committed_plan_id?: number;
     post_commit_behavior?: TirPostCommitBehavior;
   };
@@ -456,8 +592,8 @@ export interface TirTrainingClusterTerminateResult extends StateResult {
   action: 'terminate';
 }
 
-export interface TirTrainingClusterResizeResult extends StateResult {
-  action: 'resize';
+export interface TirTrainingClusterScaleResult extends StateResult {
+  action: 'scale';
   nodes: { after: number; before: number };
   removed_node_names: string[];
 }
@@ -561,8 +697,8 @@ export interface TirTrainingClusterPartitionChangeResult {
   warnings?: string[];
 }
 
-export interface TirTrainingClusterPartitionDeleteResult {
-  action: 'partition-delete';
+export interface TirTrainingClusterPartitionRemoveResult {
+  action: 'partition-remove';
   cancelled: boolean;
   name: string;
   training_cluster_id: number;
@@ -572,10 +708,45 @@ export interface TirTrainingClusterPartitionDeleteResult {
 export interface TirTrainingClusterLogListResult {
   action: 'log-list';
   lines: string[];
-  // The pod shown, null when the cluster reports none.
-  pod: string | null;
-  pods: string[];
+  // The replica shown, null when the cluster reports none.
+  replica: string | null;
+  replicas: string[];
   training_cluster_id: number;
+}
+
+export interface TirTrainingClusterMetricItem {
+  // null for a figure of the whole node or cluster.
+  gpu: string | null;
+  label: string;
+  metric: string;
+  // null for a figure of the whole cluster.
+  node: string | null;
+  unit: string;
+  value: number | null;
+}
+
+export interface TirTrainingClusterMetricListResult {
+  action: 'metric-list';
+  interval: string;
+  items: TirTrainingClusterMetricItem[];
+  training_cluster_id: number;
+  warnings?: string[];
+}
+
+export interface TirTrainingClusterMetricPoint {
+  label: string;
+  time: string | null;
+  value: number | null;
+}
+
+export interface TirTrainingClusterMetricGetResult {
+  action: 'metric-get';
+  interval: string;
+  // One series per node; a job metric has one, with node null.
+  items: { node: string | null; points: TirTrainingClusterMetricPoint[] }[];
+  metric: string;
+  training_cluster_id: number;
+  unit: string;
 }
 
 export interface TirTrainingClusterSecurityGroupListResult {
@@ -603,7 +774,87 @@ export interface TirTrainingClusterReservedIpChangeResult {
   training_cluster_id: number;
 }
 
+export interface TirTrainingClusterVpcIpItem {
+  // idle, connecting, connected or connection_failed.
+  connection_status: string | null;
+  // The address the cluster's outgoing traffic to the VPC comes from.
+  egress_ip: string | null;
+  id: number;
+  ip_address: string;
+  vpc_name: string | null;
+}
+
+export interface TirTrainingClusterVpcIpListResult {
+  action: 'vpc-ip-list';
+  items: TirTrainingClusterVpcIpItem[];
+  training_cluster_id: number;
+}
+
+export interface TirTrainingClusterVpcIpChangeResult {
+  action: 'vpc-ip-detach';
+  cancelled: boolean;
+  done_ids: number[];
+  training_cluster_id: number;
+  vpc_ip_ids: number[];
+}
+
+export interface TirTrainingClusterVpcItem {
+  id: number;
+  name: string;
+  // The login node's fixed address on the VPC.
+  private_ip: string | null;
+  status: string;
+  subnet_cidr: string | null;
+}
+
+export interface TirTrainingClusterVpcGetResult {
+  action: 'vpc-get';
+  item: TirTrainingClusterVpcItem | null;
+  training_cluster_id: number;
+}
+
+export interface TirTrainingClusterVpcChangeResult {
+  action: 'vpc-attach' | 'vpc-detach';
+  cancelled: boolean;
+  done_ids: number[];
+  private_ip: string | null;
+  training_cluster_id: number;
+  vpc_ids: number[];
+}
+
+export interface TirTrainingClusterAlertItem {
+  // The alert rule's id, as in tir alert list.
+  id: number;
+  metric: string;
+  name: string;
+  operator: string;
+  severity: string;
+  threshold: number | null;
+  unit: string | null;
+}
+
+export interface TirTrainingClusterAlertListResult {
+  action: 'alert-list';
+  items: TirTrainingClusterAlertItem[];
+  training_cluster_id: number;
+}
+
+export interface TirTrainingClusterAlertChangeResult {
+  action: 'alert-attach' | 'alert-detach';
+  alert_ids: number[];
+  // Detach only: it can prompt.
+  cancelled?: boolean;
+  done_ids: number[];
+  training_cluster_id: number;
+}
+
 export type TirTrainingClusterCommandResult =
+  | TirTrainingClusterAlertChangeResult
+  | TirTrainingClusterAlertListResult
+  | TirTrainingClusterVpcIpChangeResult
+  | TirTrainingClusterVpcIpListResult
+  | TirTrainingClusterVpcChangeResult
+  | TirTrainingClusterVpcGetResult
   | TirTrainingClusterCreateResult
   | TirTrainingClusterDeleteResult
   | TirTrainingClusterGetResult
@@ -612,14 +863,16 @@ export type TirTrainingClusterCommandResult =
   | TirTrainingClusterListResult
   | TirTrainingClusterNodeListResult
   | TirTrainingClusterLogListResult
+  | TirTrainingClusterMetricGetResult
+  | TirTrainingClusterMetricListResult
   | TirTrainingClusterNodeRebootResult
   | TirTrainingClusterPartitionChangeResult
-  | TirTrainingClusterPartitionDeleteResult
+  | TirTrainingClusterPartitionRemoveResult
   | TirTrainingClusterPartitionListResult
   | TirTrainingClusterPlanListResult
   | TirTrainingClusterReconfigureResult
   | TirTrainingClusterReservedIpChangeResult
-  | TirTrainingClusterResizeResult
+  | TirTrainingClusterScaleResult
   | TirTrainingClusterRestartResult
   | TirTrainingClusterSecurityGroupChangeResult
   | TirTrainingClusterSecurityGroupListResult

@@ -1,9 +1,15 @@
 // The API's known load balancer failures as public codes and next steps.
-// Control flow never depends on these texts: they only pick a clearer
-// message. A sentence that names an internal part of the platform is
-// replaced whole.
+// Control flow never depends on these texts: they only pick a clearer message.
+// A sentence that does not help the user is replaced whole.
 import { AppError, CliError, EXIT_CODES } from '../../core/errors.js';
-import { formatTirCommand, rebuildError, tirApiText } from '../api.js';
+import {
+  formatTirCommand,
+  hasInternalName,
+  publicText as tirPublicText,
+  rebuildError,
+  tirApiText,
+  TRANSPORT_LINE
+} from '../api.js';
 
 export interface ErrorContext {
   // The load balancer the command acts on.
@@ -19,7 +25,6 @@ export interface ErrorContext {
 
 interface Rule {
   code: string;
-  exitCode?: 1 | 2;
   message?: (context: ErrorContext, text: string) => string;
   pattern: RegExp;
   status?: number;
@@ -28,30 +33,19 @@ interface Rule {
 
 const PRODUCT = 'load-balancer';
 
-// Backend words a customer never sees: the load balancer's API object names,
-// generic words for the platform's own machinery, and a raw upstream status
-// ("returned non-200").
-const INTERNAL_NAME =
-  /gateway|target[ _-]?group|data plane|workflows?|clusters?|namespace|\bpods?\b|returned non-\d{3}/i;
-// The upper-case object name the API puts in a few sentences.
-const INTERNAL_CODE = /\bCERTIFICATE\b/;
-
-// The transport's own detail lines name the public API path; keep them.
-const TRANSPORT_LINE = /^(?:HTTP status|Path|Request URL):/;
-
-export function hasInternalName(text: string): boolean {
-  return INTERNAL_NAME.test(text) || INTERNAL_CODE.test(text);
-}
+// Besides the shared names, the load balancer API's own object names, one of
+// them in upper case in a few sentences.
+const LOAD_BALANCER_NAMES = [
+  /gateway|target[ _-]?group|clusters?/i,
+  /\bCERTIFICATE\b/
+];
 
 // The API's sentence when it is safe to show, else the fallback.
 export function publicText(
   text: string | null | undefined,
   fallback: string
 ): string {
-  if (text === null || text === undefined || text.trim() === '') {
-    return '';
-  }
-  return hasInternalName(text) ? fallback : text.trim();
+  return (tirPublicText(text, fallback, LOAD_BALANCER_NAMES) ?? '').trim();
 }
 
 export function cmd(text: string): string {
@@ -114,7 +108,6 @@ const RULES: Rule[] = [
   },
   {
     code: 'TIR_LOAD_BALANCER_PLAN_NOT_OFFERED',
-    exitCode: 2,
     message: (context) =>
       `${context.planId === undefined ? 'The plan' : `Plan ${context.planId}`} is not a web load balancer plan in ${context.location ?? 'this location'}.`,
     pattern:
@@ -144,21 +137,18 @@ const RULES: Rule[] = [
   },
   {
     code: 'TIR_LOAD_BALANCER_NOT_SUPPORTED',
-    exitCode: 2,
     message: (context) => notSupportedMessage(lbId(context)),
     pattern: /Only load balancers can be resized/i,
     suggestion: (context) => `Check it with ${cmd(`get ${lbId(context)}`)}.`
   },
   {
-    code: 'USAGE',
-    exitCode: 2,
+    code: 'TIR_LOAD_BALANCER_INVALID',
     message: () => 'Plan and instance count are unchanged.',
     pattern: /Choose a different plan or HA setting/i,
     suggestion: () => 'Pass a different --plan-id, or --ha / --no-ha.'
   },
   {
-    code: 'USAGE',
-    exitCode: 2,
+    code: 'TIR_LOAD_BALANCER_INVALID',
     message: () => 'The committed plan and end-of-term choice do not match.',
     pattern: /committed term ends|next_sku_item_price_id must be/i,
     suggestion: () => `Check ${cmd('plan list --json')}.`
@@ -246,8 +236,7 @@ const RULES: Rule[] = [
     suggestion: () => 'Remove it there first, or use another domain.'
   },
   {
-    code: 'USAGE',
-    exitCode: 2,
+    code: 'TIR_LOAD_BALANCER_INVALID',
     message: (context) =>
       `The certificate does not cover ${context.name ?? 'this domain'}.`,
     pattern: /does not cover/i,
@@ -275,15 +264,14 @@ const RULES: Rule[] = [
       `Remove the custom domain that uses it first; see ${cmd('certificate list')}.`
   },
   {
-    code: 'USAGE',
-    exitCode: 2,
+    code: 'TIR_LOAD_BALANCER_INVALID',
     pattern: /is not a valid domain name|Use your own domain|cert_mode/i,
     suggestion: () => 'Pass a domain you own, such as api.example.com.'
   }
 ];
 
-// The product's failures named, and every internal name removed. A 401, a
-// 403 and a retryable read pass through as the shared mapping made them.
+// The product's failures, in the words the commands use. A 401, a 403 and a
+// retryable read pass through as the shared mapping made them.
 export function explainError(
   error: unknown,
   context: ErrorContext = {}
@@ -300,9 +288,10 @@ export function explainError(
       (candidate.status === undefined || candidate.status === status)
   );
   const details = error.details.filter(
-    (line) => TRANSPORT_LINE.test(line) || !hasInternalName(line)
+    (line) =>
+      TRANSPORT_LINE.test(line) || !hasInternalName(line, LOAD_BALANCER_NAMES)
   );
-  const safeMessage = hasInternalName(error.message)
+  const safeMessage = hasInternalName(error.message, LOAD_BALANCER_NAMES)
     ? 'The load balancer API refused the request.'
     : error.message;
 
@@ -321,11 +310,6 @@ export function explainError(
   return rebuildError(error, {
     code: rule.code,
     details,
-    ...(rule.exitCode === undefined
-      ? {}
-      : {
-          exitCode: rule.exitCode === 2 ? EXIT_CODES.usage : EXIT_CODES.general
-        }),
     message: rule.message?.(context, text) ?? safeMessage,
     suggestion: rule.suggestion?.(context) ?? error.suggestion
   });
@@ -358,27 +342,11 @@ export function usageError(message: string, suggestion: string): CliError {
 export function lbError(
   code: string,
   message: string,
-  suggestion: string,
-  exitCode: 1 | 2 = 1
+  suggestion: string
 ): CliError {
   return new CliError(message, {
     code,
-    exitCode: exitCode === 2 ? EXIT_CODES.usage : EXIT_CODES.general,
+    exitCode: EXIT_CODES.general,
     suggestion
   });
-}
-
-// The error with the given done ids, for a multi-id change that stopped.
-export function withDoneIds(error: unknown, doneIds: number[]): unknown {
-  return error instanceof AppError
-    ? rebuildError(error, {
-        code: error.code,
-        doneIds,
-        exitCode:
-          error.exitCode === EXIT_CODES.network
-            ? EXIT_CODES.general
-            : error.exitCode,
-        suggestion: error.suggestion
-      })
-    : error;
 }

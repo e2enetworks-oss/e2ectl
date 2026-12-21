@@ -8,7 +8,8 @@ load balancers, Auto Scaling Groups and databases, and
 members, or a Slack channel through a Slack incoming webhook or a Slack bot token.
 
 A rule watches one metric, such as GPU temperature, and tells its groups when the condition holds
-for the given duration. A rule watches nothing until it is attached to a running resource. Attach
+for the given duration. A rule is for one resource type, so a container rule cannot be attached to a
+VM. A rule watches nothing until it is attached to a running resource. Attach
 it from the resource, for example
 `e2ectl tir container alert attach 5512 --alert-id 14`; detach it with
 `e2ectl tir container alert detach 5512 --alert-id 14`.

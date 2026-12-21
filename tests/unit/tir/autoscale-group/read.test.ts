@@ -220,7 +220,7 @@ describe('tir autoscale-group reads', () => {
       }
     });
 
-    const listed = await harness.run(['node', 'list', '501']);
+    const listed = await harness.run(['vm', 'list', '501']);
     expect(listed).toMatchObject({
       items: [{ name: 'web-pool-7f3a9c-0', vpc_ip: '192.168.1.10' }]
     });
@@ -248,14 +248,14 @@ describe('tir autoscale-group reads', () => {
       }
     });
 
-    expect(await harness.run(['node', 'list', '501'])).toMatchObject({
-      action: 'node-list',
+    expect(await harness.run(['vm', 'list', '501'])).toMatchObject({
+      action: 'vm-list',
       autoscale_group_id: 501,
       items: [{ metrics: null, name: 'web-pool-7f3a9c-0', status: 'starting' }],
       terminated: false
     });
     expect(
-      await harness.run(['node', 'list', '501', '--terminated'])
+      await harness.run(['vm', 'list', '501', '--terminated'])
     ).toMatchObject({
       items: [
         {
@@ -273,13 +273,13 @@ describe('tir autoscale-group reads', () => {
     const harness = await createHarness();
 
     const result = await harness.run([
-      'node',
+      'vm',
       'metric',
       'list',
       '501',
       '--interval',
       '1d',
-      '--node-name',
+      '--vm-name',
       'web-pool-7f3a9c-0'
     ]);
 
@@ -290,7 +290,7 @@ describe('tir autoscale-group reads', () => {
     );
     expect(JSON.stringify(result)).not.toContain('private_ip');
     expect(result).toMatchObject({
-      action: 'node-metric-list',
+      action: 'vm-metric-list',
       autoscale_group_id: 501,
       interval: '1d',
       item: {
@@ -571,7 +571,7 @@ describe('tir autoscale-group reads', () => {
       }
     });
 
-    await expect(harness.run(['node', 'list', '501'])).rejects.toMatchObject({
+    await expect(harness.run(['vm', 'list', '501'])).rejects.toMatchObject({
       exitCode: 5
     });
   });
@@ -588,10 +588,10 @@ describe('tir autoscale-group reads', () => {
     });
 
     const error = await failureOf(
-      harness.run(['node', 'metric', 'list', '501', '--node-name', 'web-9'])
+      harness.run(['vm', 'metric', 'list', '501', '--vm-name', 'web-9'])
     );
 
     expect(error.code).toBe('TIR_NOT_FOUND');
-    expect(error.suggestion).toContain('node list 501');
+    expect(error.suggestion).toContain('vm list 501');
   });
 });

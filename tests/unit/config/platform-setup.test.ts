@@ -238,17 +238,17 @@ describe('configurePlatform', () => {
     [
       {},
       'No TIR account, project and location given.',
-      'Add --account-id <id> (see `e2ectl fake account list`), --project-id <id> (see `e2ectl fake project list`), --location Delhi|Chennai.'
+      'Add --account-id <id> (see `e2ectl fake account list`), --project-id <id> (see `e2ectl fake project list`), --location Delhi|Chennai|Chennai3.'
     ],
     [
       { account: '11' },
       'No TIR project and location given.',
-      'Add --project-id <id> (see `e2ectl fake project list`), --location Delhi|Chennai.'
+      'Add --project-id <id> (see `e2ectl fake project list`), --location Delhi|Chennai|Chennai3.'
     ],
     [
       { account: '11', project: '33' },
       'No TIR location given.',
-      'Add --location Delhi|Chennai.'
+      'Add --location Delhi|Chennai|Chennai3.'
     ]
   ])(
     'without a terminal, lists every flag to add when %o is given',
@@ -266,7 +266,7 @@ describe('configurePlatform', () => {
     );
 
     expect(error.suggestion).toContain('--tir-project-id <id>');
-    expect(error.suggestion).toContain('--tir-location Delhi|Chennai');
+    expect(error.suggestion).toContain('--tir-location Delhi|Chennai|Chennai3');
   });
 
   it('treats an empty answer with no default as missing', async () => {

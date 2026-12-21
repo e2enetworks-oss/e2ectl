@@ -89,6 +89,7 @@ describe('toClusterItem', () => {
         name: 'GDC.H100',
         vcpu: 32
       },
+      private_cluster_name: null,
       status: 'ready',
       workers: { ready: 2, total: 2 }
     });
@@ -163,6 +164,31 @@ describe('toClusterItem', () => {
     expect(cluster.plan.gpu).toBeNull();
   });
 
+  it('reads the numbers a real cluster reply carries', () => {
+    const cluster = toClusterItem(
+      apiItem({
+        sku_details: {
+          plan: null,
+          specs: {
+            cpu: 224,
+            gpu: 8,
+            gpu_card_type: 'H200',
+            gpu_memory: 1128,
+            memory: 3000,
+            name: 'GDC.8xH200'
+          }
+        }
+      })
+    );
+
+    expect(cluster.plan).toEqual({
+      gpu: { count: 8, memory: '1128GB', type: 'H200' },
+      memory: '3000GB',
+      name: 'GDC.8xH200',
+      vcpu: 224
+    });
+  });
+
   it('handles a specs block with a gpu card but no count and odd memory', () => {
     const cluster = toClusterItem(
       apiItem({
@@ -191,7 +217,8 @@ describe('toClusterDetailItem', () => {
     expect(detail.ssh).toEqual({
       commands: ['ssh root@203.0.113.10', 'ssh root@203.0.113.9'],
       public_ip: '203.0.113.10',
-      reserved_ips: ['203.0.113.9']
+      reserved_ips: ['203.0.113.9'],
+      vpc_ip: null
     });
     expect(detail.ssh_keys).toEqual([
       { id: 1, label: 'laptop' },
@@ -207,7 +234,8 @@ describe('toClusterDetailItem', () => {
     expect(detail.ssh).toEqual({
       commands: [],
       public_ip: null,
-      reserved_ips: []
+      reserved_ips: [],
+      vpc_ip: null
     });
     expect(detail.ssh_keys).toEqual([]);
   });
@@ -278,7 +306,6 @@ describe('node and job normalizers', () => {
       node_status: {
         nodes: [
           {
-            available_gpu: 2,
             node_name: 'e2e_node_1',
             slurm_node_name: ' c1 ',
             state: 'idle',
@@ -286,7 +313,6 @@ describe('node and job normalizers', () => {
             total_gpu: 8
           },
           {
-            available_gpu: null,
             node_name: 'e2e_node_2',
             slurm_node_name: null,
             state: null,
@@ -300,14 +326,14 @@ describe('node and job normalizers', () => {
     const nodes = toNodeItems(monitoring);
 
     expect(nodes[0]).toMatchObject({
-      gpu: { available: 2, total: 8 },
+      gpu: { total: 8 },
       name: 'e2e_node_1',
       slurm_name: 'c1',
       status: 'ready',
       xid_errors: [{ code: 79, gpu: '0', message: 'xid' }]
     });
     expect(nodes[1]).toMatchObject({
-      gpu: { available: null, total: null },
+      gpu: { total: null },
       slurm_name: null,
       status: null,
       xid_errors: []

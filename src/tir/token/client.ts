@@ -1,7 +1,6 @@
-// API quirks:
+// API notes:
 // - The list holds only the tokens the caller made in this project.
-// - Delete revokes the key on the MyAccount side first; if that fails the
-//   token stays in this list.
+// - If a delete fails, the token stays in this list.
 import type { ApiEnvelope, ApiTransport } from '../../http/index.js';
 import type { TirTokenApiItem } from './types.js';
 

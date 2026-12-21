@@ -112,6 +112,7 @@ describe('tir kubernetes delete', () => {
   it('waits until the cluster is gone', async () => {
     const getCluster = vi
       .fn()
+      .mockResolvedValueOnce(PROD)
       .mockResolvedValueOnce({ ...PROD, status: 'deleting' })
       .mockRejectedValue(apiError(404, 'Tenant cluster not found.'));
     const harness = await createHarness({ kubernetes: { getCluster } });
@@ -130,12 +131,67 @@ describe('tir kubernetes delete', () => {
     expect(harness.stderr.buffer).toContain('Cluster 103: deleted');
   });
 
-  it('returns cancelled when the user declines', async () => {
+  it('cancels unless the cluster name is typed, as the console asks', async () => {
     const harness = await createHarness({ interactive: true });
-    harness.confirm.mockResolvedValue(false);
+    harness.prompt.mockResolvedValue('103');
 
     const output = await harness.run(['delete', '103'], { json: false });
     expect(output).toContain('Deletion cancelled');
+    expect(harness.kubernetes.deleteCluster).not.toHaveBeenCalled();
+    expect(harness.prompt).toHaveBeenCalledWith(
+      'Delete Kubernetes cluster prod (103)? Its pools, nodes and volumes are removed.\nType the cluster name to confirm (prod): '
+    );
+  });
+
+  it('deletes once the cluster name is typed', async () => {
+    const harness = await createHarness({ interactive: true });
+    harness.prompt.mockResolvedValue('prod');
+
+    await harness.run(['delete', '103'], { json: false });
+    expect(harness.kubernetes.deleteCluster).toHaveBeenCalledWith(103);
+  });
+
+  it('says committed time is not refunded when a pool is committed', async () => {
+    const committed = {
+      ...PROD,
+      node_pools: (PROD.node_pools ?? []).map((pool, index) =>
+        index === 0
+          ? {
+              ...pool,
+              sku_details: {
+                ...pool.sku_details,
+                plan: { ...pool.sku_details?.plan, sku_type: 'committed' }
+              }
+            }
+          : pool
+      )
+    };
+    const harness = await createHarness({
+      interactive: true,
+      kubernetes: { getCluster: vi.fn(() => Promise.resolve(committed)) }
+    });
+    harness.prompt.mockResolvedValue('prod');
+
+    await harness.run(['delete', '103'], { json: false });
+    expect(harness.prompt).toHaveBeenCalledWith(
+      expect.stringContaining(
+        'Committed time left on its pools is not refunded.'
+      )
+    );
+  });
+
+  it('fails on a missing cluster before deleting, even with --force', async () => {
+    const harness = await createHarness({
+      kubernetes: {
+        getCluster: vi.fn(() =>
+          Promise.reject(apiError(404, 'Tenant cluster not found.'))
+        )
+      }
+    });
+
+    await expect(
+      harness.run(['delete', '130', '--force'])
+    ).rejects.toMatchObject({ code: 'TIR_NOT_FOUND' });
     expect(harness.kubernetes.deleteCluster).not.toHaveBeenCalled();
   });
 });
@@ -238,12 +294,12 @@ describe('tir kubernetes node pools', () => {
     expect(harness.kubernetes.createNodePool).not.toHaveBeenCalled();
   });
 
-  it('returns changed:false for a fixed resize that matches', async () => {
+  it('returns changed:false for a fixed size change that matches', async () => {
     const harness = await createHarness();
 
     const result = await harness.run([
       'node-pool',
-      'resize',
+      'scale',
       '103',
       '412',
       '--nodes',
@@ -251,7 +307,7 @@ describe('tir kubernetes node pools', () => {
     ]);
 
     expect(result).toMatchObject({
-      action: 'node-pool-resize',
+      action: 'node-pool-scale',
       changed: false,
       mode: 'fixed',
       waited: false
@@ -262,13 +318,13 @@ describe('tir kubernetes node pools', () => {
   it('asks before shrinking and sends a fixed size when forced', async () => {
     const harness = await createHarness();
     const error = (await failureOf(
-      harness.run(['node-pool', 'resize', '103', '412', '--nodes', '2'])
+      harness.run(['node-pool', 'scale', '103', '412', '--nodes', '2'])
     )) as AppError;
     expect(error.code).toBe('CONFIRMATION_REQUIRED');
 
     await harness.run([
       'node-pool',
-      'resize',
+      'scale',
       '103',
       '412',
       '--nodes',
@@ -287,7 +343,7 @@ describe('tir kubernetes node pools', () => {
 
     await harness.run([
       'node-pool',
-      'resize',
+      'scale',
       '103',
       '412',
       '--min-nodes',
@@ -312,10 +368,10 @@ describe('tir kubernetes node pools', () => {
     );
   });
 
-  it('refuses resizing the control plane and a committed pool', async () => {
+  it('refuses scaling the control plane and a committed pool', async () => {
     const control = await createHarness();
     await expect(
-      control.run(['node-pool', 'resize', '103', '411', '--nodes', '5'])
+      control.run(['node-pool', 'scale', '103', '411', '--nodes', '5'])
     ).rejects.toMatchObject({ exitCode: 2 });
 
     const committed = await createHarness({
@@ -324,7 +380,7 @@ describe('tir kubernetes node pools', () => {
       }
     });
     await expect(
-      committed.run(['node-pool', 'resize', '103', '412', '--nodes', '5'])
+      committed.run(['node-pool', 'scale', '103', '412', '--nodes', '5'])
     ).rejects.toMatchObject({ exitCode: 2 });
   });
 

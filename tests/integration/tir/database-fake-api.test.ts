@@ -435,7 +435,7 @@ describe('tir database against a fake TIR API', () => {
         '--force'
       ]);
       expect(add.exitCode).toBe(0);
-      expect(add.stderr).toContain('storage is billed separately');
+      expect(add.stderr).toContain('Storage is billed separately');
 
       const remove = await fixture.run([
         'tir',
@@ -443,7 +443,7 @@ describe('tir database against a fake TIR API', () => {
         'replica',
         'remove',
         '9101',
-        '--replica',
+        '--node-name',
         'pg-9101-r1',
         '--force'
       ]);

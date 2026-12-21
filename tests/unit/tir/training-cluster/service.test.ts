@@ -26,11 +26,13 @@ async function createService(mocks: ClientMocks) {
     confirm: () => Promise.resolve(true),
     createTirDatasetClient: OTHER_CLIENTS.createTirDatasetClient!,
     createTirPfsClient: OTHER_CLIENTS.createTirPfsClient!,
+    createTirPrivateClusterClient: OTHER_CLIENTS.createTirPrivateClusterClient!,
     createTirReservedIpClient: OTHER_CLIENTS.createTirReservedIpClient!,
     createTirSecurityGroupClient: OTHER_CLIENTS.createTirSecurityGroupClient!,
     createTirSfsClient: OTHER_CLIENTS.createTirSfsClient!,
     createTirSshKeyClient: OTHER_CLIENTS.createTirSshKeyClient!,
     createTirTrainingClusterClient: () => mocks,
+    createTirVpcClient: OTHER_CLIENTS.createTirVpcClient!,
     isInteractive: false,
     pollIntervalMs: 1,
     progress: (line) => progress.push(line),
@@ -135,7 +137,23 @@ describe('training cluster waits', () => {
     expect((error as Error).message).not.toContain('billed');
   }, 10_000);
 
-  it('resize --wait waits until every worker of the new size is ready', async () => {
+  it('terminate --wait fails when the cluster ends Failed', async () => {
+    const mocks = clientMocks();
+    mocks.getCluster
+      .mockResolvedValueOnce(CLUSTER)
+      .mockResolvedValue(cluster('Failed', 0));
+    const { service } = await createService(mocks);
+
+    await expect(
+      service.terminate('501', { force: true, wait: true, waitTimeout: '30m' })
+    ).rejects.toMatchObject({
+      code: 'TIR_TRAINING_CLUSTER_FAILED',
+      exitCode: 1,
+      suggestion: expect.stringContaining('training-cluster get 501')
+    });
+  });
+
+  it('scale --wait waits until every worker of the new size is ready', async () => {
     const mocks = clientMocks();
     const four = (ready: number) => ({
       ...CLUSTER,
@@ -149,7 +167,8 @@ describe('training cluster waits', () => {
       .mockResolvedValueOnce(four(4));
     const { progress, service } = await createService(mocks);
 
-    const result = await service.resize('501', {
+    const result = await service.scale('501', {
+      force: true,
       nodes: '4',
       removeNodeName: [],
       wait: true,

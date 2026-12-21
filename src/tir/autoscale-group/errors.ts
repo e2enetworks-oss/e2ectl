@@ -1,8 +1,13 @@
-// The API's known Auto Scaling Group failures as public codes and next steps.
-// A sentence that names an internal part of the platform is replaced whole.
+// The API's known Auto Scaling Group failures as public codes and next steps. A
+// sentence that does not help the user is replaced whole.
 import { AppError, CliError, EXIT_CODES } from '../../core/errors.js';
-import { formatTirCommand, rebuildError, tirApiText } from '../api.js';
-import { hasInternalName } from './mappers.js';
+import {
+  formatTirCommand,
+  hasInternalName,
+  rebuildError,
+  TIR_MACHINE_NAMES,
+  tirApiText
+} from '../api.js';
 
 export interface ErrorContext {
   // The group the command acts on.
@@ -63,7 +68,7 @@ const RULES: Rule[] = [
     code: 'TIR_NOT_FOUND',
     pattern: /is not a node in this autoscale group/i,
     suggestion: (context) =>
-      `Pass a current VM name from ${cmd(`${GROUP} node list ${idOr(context)}`)}.`
+      `Pass a current VM name from ${cmd(`${GROUP} vm list ${idOr(context)}`)}.`
   },
   {
     code: 'TIR_NOT_FOUND',
@@ -173,7 +178,7 @@ const RULES: Rule[] = [
     code: 'TIR_AUTOSCALE_GROUP_VPC',
     pattern: /no free IP address|has room for|room for \d+ replica/i,
     suggestion: () =>
-      'Lower --max-replicas, or choose a VPC with a free IP for every VM the group can grow to.'
+      'Lower --max-vms, or choose a VPC with a free IP for every VM the group can grow to.'
   },
   {
     code: 'TIR_AUTOSCALE_GROUP_VPC',
@@ -252,15 +257,14 @@ const RULES: Rule[] = [
       `Check with ${cmd(`${GROUP} security-group list ${idOr(context)}`)}, then try again.`
   },
   {
-    code: 'USAGE',
+    code: 'TIR_AUTOSCALE_GROUP_INVALID',
     pattern:
       /must be between|must be a positive integer|must be an integer|must be one of|must be greater than|cannot exceed the platform limit|is required|No SSH keys provided|maximum of \d+ security groups/i,
     suggestion: () => 'Check the values against the command help.'
   }
 ];
 
-// The status's public sentence, for a reply whose text names an internal
-// part of the platform.
+// The status's public sentence, for a reply whose text does not help the user.
 function publicSentence(error: AppError): string {
   if (error.code === 'TIR_WRITE_UNCERTAIN') {
     return 'TIR could not finish the request; the change may or may not have gone through.';
@@ -290,8 +294,10 @@ export function explainError(
       candidate.pattern.test(text) &&
       (status < 500 || candidate.serverError === true)
   );
-  const details = error.details.filter((line) => !hasInternalName(line));
-  const safeMessage = hasInternalName(error.message)
+  const details = error.details.filter(
+    (line) => !hasInternalName(line, TIR_MACHINE_NAMES)
+  );
+  const safeMessage = hasInternalName(error.message, TIR_MACHINE_NAMES)
     ? publicSentence(error)
     : error.message;
 
@@ -311,7 +317,6 @@ export function explainError(
   return rebuildError(error, {
     code,
     details,
-    ...(code === 'USAGE' ? { exitCode: EXIT_CODES.usage } : {}),
     message: rule.message?.(context, text) ?? safeMessage,
     suggestion: rule.suggestion?.(context) ?? error.suggestion
   });
@@ -359,19 +364,4 @@ export function groupError(
     exitCode: EXIT_CODES.general,
     suggestion
   });
-}
-
-// The error with the given done ids, for a multi-id change that stopped.
-export function withDoneIds(error: unknown, doneIds: number[]): unknown {
-  return error instanceof AppError
-    ? rebuildError(error, {
-        code: error.code,
-        doneIds,
-        exitCode:
-          error.exitCode === EXIT_CODES.network
-            ? EXIT_CODES.general
-            : error.exitCode,
-        suggestion: error.suggestion
-      })
-    : error;
 }

@@ -418,7 +418,7 @@ export interface TirKubernetesNodePoolCreateOptions
   taint?: string[];
 }
 
-export interface TirKubernetesResizeOptions extends TirContextOptions {
+export interface TirKubernetesScaleOptions extends TirContextOptions {
   cpuTarget?: string;
   force?: boolean;
   maxNodes?: string;
@@ -573,8 +573,8 @@ export interface TirKubernetesNodePoolCreateCommandResult {
   warnings?: string[];
 }
 
-export interface TirKubernetesNodePoolResizeCommandResult {
-  action: 'node-pool-resize';
+export interface TirKubernetesNodePoolScaleCommandResult {
+  action: 'node-pool-scale';
   cancelled: boolean;
   changed: boolean;
   cluster_id: number;
@@ -658,7 +658,7 @@ export type TirKubernetesCommandResult =
   | TirKubernetesNodePoolDeleteCommandResult
   | TirKubernetesNodePoolGetCommandResult
   | TirKubernetesNodePoolListCommandResult
-  | TirKubernetesNodePoolResizeCommandResult
+  | TirKubernetesNodePoolScaleCommandResult
   | TirKubernetesNodePoolUpdateCommandResult
   | TirKubernetesPlanListCommandResult
   | TirKubernetesReservedIpAttachCommandResult
@@ -675,6 +675,7 @@ export type TirKubernetesRuntime = Pick<
   | 'createTirReservedIpClient'
   | 'createTirVpcClient'
   | 'isInteractive'
+  | 'prompt'
   | 'stderr'
   | 'store'
 > & {

@@ -64,6 +64,11 @@ export function isCliError(error: unknown): error is AppError {
   return isAppError(error);
 }
 
+// For a failure nobody planned for: it can come after a write that went
+// through, so it warns before a second run.
+export const UNEXPECTED_ERROR_NEXT_STEP =
+  'This is a fault in e2ectl or an API reply it could not read. If the command creates, changes or deletes something, check with the matching get or list command before running it again. Report it at https://github.com/e2enetworks-oss/e2ectl/issues with the command and the output of `e2ectl --version`.';
+
 export function formatError(error: unknown): string {
   if (isAppError(error)) {
     const lines = [`Error: ${error.message}`];
@@ -88,11 +93,11 @@ export function formatError(error: unknown): string {
     return `${lines.join('\n')}\n`;
   }
 
-  if (error instanceof Error) {
-    return `Unexpected error: ${error.message}\n`;
-  }
+  return `Unexpected error: ${unexpectedMessage(error)}\n\nNext step: ${UNEXPECTED_ERROR_NEXT_STEP}\n`;
+}
 
-  return 'Unexpected error: an unknown failure occurred.\n';
+export function unexpectedMessage(error: unknown): string {
+  return error instanceof Error ? error.message : 'an unknown failure occurred';
 }
 
 // The --json form of an error, for scripts and agents: the same facts as
@@ -111,11 +116,8 @@ export function formatErrorJson(error: unknown): string {
         code: 'UNEXPECTED_ERROR',
         details: [],
         exit_code: EXIT_CODES.general,
-        message:
-          error instanceof Error
-            ? error.message
-            : 'an unknown failure occurred',
-        next_step: null
+        message: unexpectedMessage(error),
+        next_step: UNEXPECTED_ERROR_NEXT_STEP
       };
 
   return `${JSON.stringify({ error: body }, null, 2)}\n`;

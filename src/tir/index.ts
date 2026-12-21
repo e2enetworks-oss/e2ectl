@@ -14,12 +14,17 @@ import { buildTirDatasetCommand } from './dataset/index.js';
 import { buildTirRegistryCommand } from './registry/index.js';
 import { buildTirSshKeyCommand } from './ssh-key/index.js';
 import { buildTirSecurityGroupCommand } from './security-group/index.js';
-import { buildTirReservedIpCommand } from './reserved-ip/index.js';
+import {
+  buildTirReservedIpCommand,
+  buildTirVpcIpCommand
+} from './reserved-ip/index.js';
 import { buildTirVpcCommand } from './vpc/index.js';
 import { buildTirStartupScriptCommand } from './startup-script/index.js';
 import { buildTirTrainingClusterCommand } from './training-cluster/index.js';
 import { buildTirAlertCommand } from './alert/index.js';
 import { buildTirTokenCommand } from './token/index.js';
+import { describeIdSources } from './id-sources.js';
+import { limitLocations } from './locations.js';
 import { buildTirKubernetesCommand } from './kubernetes/index.js';
 import { buildTirTokenFactoryCommand } from './token-factory/index.js';
 import { buildTirVectorDbCommand } from './vector-db/index.js';
@@ -53,6 +58,7 @@ export function buildTirCommand(runtime: CliRuntime): Command {
   command.addCommand(buildTirSshKeyCommand(runtime));
   command.addCommand(buildTirSecurityGroupCommand(runtime));
   command.addCommand(buildTirReservedIpCommand(runtime));
+  command.addCommand(buildTirVpcIpCommand(runtime));
   command.addCommand(buildTirVpcCommand(runtime));
   command.addCommand(buildTirStartupScriptCommand(runtime));
   command.addCommand(buildTirTrainingClusterCommand(runtime));
@@ -71,6 +77,9 @@ export function buildTirCommand(runtime: CliRuntime): Command {
   command.addCommand(buildTirLoadBalancerCommand(runtime));
   command.addCommand(buildTirFirewallCommand(runtime));
   command.addCommand(buildTirPrivateClusterCommand(runtime));
+
+  describeIdSources(command);
+  limitLocations(command, runtime.store);
 
   command.action(() => {
     command.outputHelp();

@@ -107,6 +107,48 @@ describe('tir vpc create extras', () => {
     ).rejects.toThrow('boom');
   });
 
+  it('keeps a create with an unknown result uncertain, whatever its text', async () => {
+    const harness = await createHarness({
+      vpc: {
+        createVpc: vi.fn(() =>
+          Promise.reject(
+            new AppError('failed', {
+              apiErrors: 'VPC with this name already exists',
+              code: 'TIR_WRITE_UNCERTAIN',
+              httpStatus: 500
+            })
+          )
+        )
+      }
+    });
+    await expect(
+      harness.run(['create', '--name', 'backend', '--cidr', '172.16.0.0/24'])
+    ).rejects.toMatchObject({ code: 'TIR_WRITE_UNCERTAIN' });
+  });
+
+  it('says a project is not ready for a VPC', async () => {
+    const harness = await createHarness({
+      vpc: {
+        createVpc: vi.fn(() =>
+          Promise.reject(
+            new AppError('TIR refused the request.', {
+              apiErrors:
+                'This project has no namespace yet, so a VPC cannot be created in it.',
+              code: 'API_REQUEST_FAILED',
+              httpStatus: 412
+            })
+          )
+        )
+      }
+    });
+    await expect(
+      harness.run(['create', '--name', 'backend', '--cidr', '172.16.0.0/24'])
+    ).rejects.toMatchObject({
+      code: 'TIR_VPC_PROJECT_NOT_READY',
+      message: 'This project is not ready for a VPC yet.'
+    });
+  });
+
   it('maps the create region, limit, name and CIDR errors', async () => {
     const cases: [string, number, string][] = [
       ['TIR_VPC_REGION', 400, 'VPC is not available in this region'],

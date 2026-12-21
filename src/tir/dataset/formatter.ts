@@ -27,7 +27,7 @@ export function renderTirDatasetResult(
       return renderTable([result.item]);
     case 'create':
       return `Created dataset.\n${renderTable(result.items)}`;
-    case 'update':
+    case 'resize':
       return result.changed
         ? `Resized dataset ${result.dataset_id}.\n${renderTable([result.item])}`
         : renderTable([result.item]);

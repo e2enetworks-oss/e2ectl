@@ -10,6 +10,22 @@ export interface RecordedCall {
   path?: string;
 }
 
+// One line per call for a snapshot: method, path, query and body.
+export function describeCall({ method, options, path }: RecordedCall): string {
+  const {
+    body,
+    method: verb,
+    path: target,
+    query
+  } = (options ?? {}) as Partial<ApiRequestOptions<unknown>>;
+  return [
+    verb ?? method,
+    path ?? target,
+    ...(query === undefined ? [] : [`query=${JSON.stringify(query)}`]),
+    ...(body === undefined ? [] : [JSON.stringify(body)])
+  ].join(' ');
+}
+
 // A transport that answers every call with the same envelope and records
 // what each call sent, so client tests can check paths, queries and bodies.
 export function createStubTransport(data: unknown = []): {

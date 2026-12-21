@@ -1,8 +1,7 @@
-// API quirks:
-// - Every repository row, and the detail, carries the bucket secret key.
-//   Only the service's credential get reads it.
+// API notes:
+// - Only credential get reads the bucket credentials.
 // - Lists are paged; page_no and per_page fetch one page.
-// - A repository read can wrap a failed status sync in a 412.
+// - A repository read can answer 412 for a moment.
 // - objects/ answers with a presigned link (a credential) as data.
 import { AppError, EXIT_CODES } from '../../core/errors.js';
 import type { ApiEnvelope, ApiTransport } from '../../http/index.js';

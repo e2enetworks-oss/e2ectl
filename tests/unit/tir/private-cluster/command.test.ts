@@ -1,3 +1,4 @@
+import { rebuildError } from '../../../../src/tir/api.js';
 import { resolveTirPrivateClusterReference } from '../../../../src/tir/private-cluster/index.js';
 import {
   apiError,
@@ -33,8 +34,8 @@ const ITEM = {
   name: 'gpu-pool',
   nodes: { allocated: 3, total: 4, unallocated: 1 },
   plan: {
-    gpu: { count: 8, memory: '640 GB', type: 'H100' },
-    memory: '1800 GB',
+    gpu: { count: 8, memory: '640GB', type: 'H100' },
+    memory: '1800GB',
     name: 'GDC3.8xH100-30.1800',
     vcpu: 30
   },
@@ -394,6 +395,21 @@ describe('tir private-cluster create', () => {
     expect(client.createCluster).not.toHaveBeenCalled();
   });
 
+  it('keeps a create with an unknown result uncertain, whatever its text', async () => {
+    const client = clientMocks();
+    client.createCluster.mockRejectedValueOnce(
+      rebuildError(apiError(500, 'Private cluster name is already in use.'), {
+        code: 'TIR_WRITE_UNCERTAIN',
+        suggestion: undefined
+      })
+    );
+    await expect(run([...HOURLY, '--force'], { client })).rejects.toMatchObject(
+      {
+        code: 'TIR_WRITE_UNCERTAIN'
+      }
+    );
+  });
+
   it('refuses more nodes than the plan has free', async () => {
     await expect(
       run([...HOURLY.slice(0, -1), '7', '--force'])
@@ -413,6 +429,16 @@ describe('tir private-cluster create', () => {
       'Inventory temporarily unavailable. Please try again after some time.',
       'TIR_NO_CAPACITY',
       undefined
+    ],
+    [
+      'sku_item_price_id: Insufficient Credits! Please buy additional 65698.82 credits to launch the resource',
+      'TIR_INSUFFICIENT_CREDIT',
+      'The account needs 65698.82 more credits to create this private cluster.'
+    ],
+    [
+      'Insufficient Credits',
+      'TIR_INSUFFICIENT_CREDIT',
+      'The account does not have enough credit for this private cluster.'
     ],
     ['Failed to create private cluster', 'TIR_WRITE_UNCERTAIN', undefined]
   ])('explains a refused create: %s', async (text, code, message) => {
@@ -734,6 +760,7 @@ describe('resolveTirPrivateClusterReference', () => {
     ).resolves.toEqual({
       free_nodes: 1,
       gpu_type: 'H100',
+      has_local_storage: false,
       private_cloud_id: 401,
       private_cluster_id: 31,
       private_cluster_name: 'gpu-pool'

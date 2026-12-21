@@ -9,10 +9,12 @@ import {
   formatUpfrontChargeQuestion,
   rebuildError,
   tirApiText,
-  toTirStatus
+  toTirStatus,
+  withDeleteAtTerm
 } from '../api.js';
 import type { TirImageClient } from '../image/index.js';
 import {
+  freeDiskForGpus,
   TIR_COMMITTED_POLICIES,
   type TirNotebookApiItem,
   type TirNotebookClient,
@@ -39,10 +41,6 @@ const NAME_PATTERN = /^[A-Za-z]([A-Za-z0-9_-]*[A-Za-z0-9])?$/;
 const MAX_NAME_LENGTH = 50;
 export const MIN_DISK_GB = 30;
 export const MAX_DISK_GB = 15_000;
-// Workspace included in the plan price: whole GPUs get 200 GB, CPU and MIG
-// plans 30 GB. Also the default size.
-const GPU_FREE_DISK_GB = 200;
-const CPU_FREE_DISK_GB = 30;
 const ADD_ONS = ['gradio', 'tensorboard'];
 
 export const IMAGE_LIST_COMMAND = 'container image list';
@@ -409,6 +407,17 @@ export function chargeQuestion(
   plan: TirPlanItem,
   choice: CommittedChoice
 ): string {
+  return withDeleteAtTerm(
+    baseChargeQuestion(plan, choice),
+    'container',
+    choice.postCommitBehavior
+  );
+}
+
+function baseChargeQuestion(
+  plan: TirPlanItem,
+  choice: CommittedChoice
+): string {
   if (choice.price === null || choice.days === null) {
     return `This charges committed plan ${choice.committedPlanId} of ${plan.name} now and is not refunded. Continue?`;
   }
@@ -430,29 +439,6 @@ export function spotPlanWarning(plan: TirPlanItem): string | undefined {
 // The workspace included in a plan, which is also the default disk.
 export function freeDiskFor(plan: TirPlanItem): number {
   return freeDiskForGpus(plan.series === 'MIG' ? 0 : (plan.gpu?.count ?? 0));
-}
-
-// The same for whole GPUs given directly, as on a private cluster.
-export function freeDiskForGpus(gpus: number): number {
-  return gpus > 0 ? GPU_FREE_DISK_GB : CPU_FREE_DISK_GB;
-}
-
-// The included workspace for a container read from the API. The reply
-// normally carries free_disk_size_in_gb; older replies are derived from the
-// plan specs the same way freeDiskFor() does.
-export function freeDiskForItem(raw: TirNotebookApiItem): number | undefined {
-  const free = raw.free_disk_size_in_gb;
-  if (free !== null && free !== undefined) {
-    return free;
-  }
-  const specs = raw.sku_details?.specs;
-  if (specs === null || specs === undefined) {
-    return undefined;
-  }
-  const gpus = specs.gpu ?? 0;
-  return gpus > 0 && specs.series !== 'MIG'
-    ? GPU_FREE_DISK_GB
-    : CPU_FREE_DISK_GB;
 }
 
 // The account's largest disk; a role that cannot read datasets gets the
@@ -535,6 +521,15 @@ interface WriteFailure {
 // Domain refusals of create, start and plan changes, told apart by the
 // API's text only to give a better next step.
 const WRITE_FAILURES: WriteFailure[] = [
+  {
+    // E2E saves and bills the new size only after the disk has grown.
+    code: 'TIR_DISK_RESIZE_FAILED',
+    message:
+      'E2E could not change the disk size. The saved size and price stay the same.',
+    pattern: /disk size updation failed/i,
+    suggestion: () =>
+      'Wait a few minutes and try again. Contact E2E support if it keeps failing.'
+  },
   {
     code: 'TIR_NO_CAPACITY',
     pattern: /inventory temporarily unavailable/i,

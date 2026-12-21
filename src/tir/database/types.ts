@@ -448,7 +448,7 @@ export interface TirDatabaseReplicaAddOptions
 export interface TirDatabaseReplicaRemoveOptions
   extends TirDatabaseContextOptions, TirDatabaseWaitOptions {
   force?: boolean;
-  replica: string;
+  nodeName: string;
 }
 
 export interface TirDatabaseAllowlistUpdateOptions extends TirDatabaseContextOptions {
@@ -513,7 +513,7 @@ export interface TirDatabaseUserResetPasswordOptions extends TirDatabaseContextO
 
 export interface TirDatabaseMetricOptions extends TirDatabaseContextOptions {
   interval?: string;
-  node?: string;
+  nodeName?: string;
 }
 
 export interface TirDatabaseMetricGetOptions extends TirDatabaseMetricOptions {

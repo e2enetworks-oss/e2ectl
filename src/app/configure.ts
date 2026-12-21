@@ -79,7 +79,10 @@ export function buildConfigureCommand(runtime: CliRuntime): Command {
     )
     .option('--tir-account-id <id>', 'TIR account id.')
     .option('--tir-project-id <id>', 'TIR project id.')
-    .option('--tir-location <location>', 'TIR location: Delhi or Chennai.')
+    .option(
+      '--tir-location <location>',
+      'TIR location: Delhi, Chennai or Chennai3.'
+    )
     .option('--myaccount-project-id <id>', 'MyAccount project id.')
     .option(
       '--myaccount-location <location>',

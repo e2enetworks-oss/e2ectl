@@ -132,7 +132,7 @@ export class TirStartupScriptService {
 
     const change: TirStartupScriptWriteRequest = {};
     if (name !== undefined && name !== current.name) {
-      // A rename does not check the name, so check it here.
+      // Check the new name here.
       if (scripts.some((other) => other.id !== id && other.name === name)) {
         throw nameTakenError(name);
       }

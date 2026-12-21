@@ -393,6 +393,7 @@ describe('tir vm lifecycle extras', () => {
         getNotebook: vi
           .fn()
           .mockResolvedValueOnce(VM)
+          .mockResolvedValueOnce(VM)
           .mockRejectedValue(apiError('gone', 404))
       }
     });
@@ -407,6 +408,52 @@ describe('tir vm lifecycle extras', () => {
     expect(harness.stderr.buffer).toContain('VM 4102: deleting');
   });
 
+  it.each([
+    ['start', 'stopped', 'ready', 'VM is already started'],
+    ['stop', 'ready', 'stopped', 'VM is already stopped']
+  ])(
+    'reports unchanged when another caller won the %s',
+    async (action, before, after, text) => {
+      const refuse = (): Promise<never> => Promise.reject(apiError(text, 412));
+      const raced = await createHarness({
+        notebooks: {
+          getNotebook: readsOf({ status: before }, { status: after }),
+          runAction: vi.fn(refuse)
+        }
+      });
+      expect(await raced.run([action, '4102'])).toMatchObject({
+        action,
+        changed: false
+      });
+
+      // The same 412 for another reason stays an error.
+      const refused = await createHarness({
+        notebooks: {
+          getNotebook: readsOf({ status: before }, { status: before }),
+          runAction: vi.fn(refuse)
+        }
+      });
+      await expect(refused.run([action, '4102'])).rejects.toThrow();
+    }
+  );
+
+  it('never reports a refused restart as done, though the VM is ready', async () => {
+    const harness = await createHarness({
+      notebooks: {
+        getNotebook: readsOf({ status: 'ready' }),
+        runAction: vi.fn(() =>
+          Promise.reject(
+            apiError('Another start, stop or restart is still in progress', 412)
+          )
+        )
+      }
+    });
+    await expect(harness.run(['restart', '4102'])).rejects.toMatchObject({
+      code: 'TIR_VM_ACTION_IN_PROGRESS',
+      exitCode: 1
+    });
+  });
+
   it('handles an already-deleting VM with and without a wait', async () => {
     const noWait = await createHarness({
       notebooks: {
@@ -417,7 +464,10 @@ describe('tir vm lifecycle extras', () => {
     });
     expect(
       await noWait.run(['delete', '4102', '--force', '--reserve-public-ip'])
-    ).toMatchObject({ cancelled: false, reserved_public_ip: '203.0.113.24' });
+    ).toMatchObject({ cancelled: false, reserved_public_ip: null });
+    expect(noWait.stderr.buffer).toContain(
+      'did not keep its public IP 203.0.113.24'
+    );
 
     const waiting = await createHarness({
       notebooks: {
@@ -442,7 +492,7 @@ describe('tir vm lifecycle extras', () => {
       ])
     ).toMatchObject({
       cancelled: false,
-      reserved_public_ip: '203.0.113.24',
+      reserved_public_ip: null,
       waited: true
     });
   });
@@ -451,14 +501,19 @@ describe('tir vm lifecycle extras', () => {
     const reserving = await createHarness({
       notebooks: {
         deleteNotebook: vi.fn(() =>
-          Promise.reject(apiError('no capacity to keep it', 400))
+          Promise.reject(
+            apiError(
+              'You have reached the maximum limit for reserving IPs.',
+              400
+            )
+          )
         )
       }
     });
     const error = await failureOf(
       reserving.run(['delete', '4102', '--force', '--reserve-public-ip'])
     );
-    expect(error).toMatchObject({ code: 'API_REQUEST_FAILED' });
+    expect(error).toMatchObject({ code: 'TIR_RESERVED_IP_LIMIT' });
     expect(JSON.stringify(error)).toContain('without --reserve-public-ip');
 
     const plain = await createHarness({
@@ -495,7 +550,11 @@ describe('tir vm lifecycle extras', () => {
         '--wait-timeout',
         '2s'
       ])
-    ).rejects.toMatchObject({ code: 'NETWORK' });
+    ).rejects.toMatchObject({
+      code: 'WAIT_CHECK_FAILED',
+      doneIds: [4102],
+      exitCode: 1
+    });
     expect(harness.stderr.buffer).toContain('check failed (network down)');
   });
 

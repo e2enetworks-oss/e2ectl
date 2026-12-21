@@ -163,6 +163,22 @@ describe('tir vm lifecycle', () => {
     });
   });
 
+  it('names the charge of keeping the public IP', async () => {
+    const harness = await createHarness();
+
+    await expect(
+      harness.run(['delete', '4102', '--reserve-public-ip'])
+    ).rejects.toMatchObject({
+      code: 'CONFIRMATION_REQUIRED',
+      details: [
+        expect.stringContaining(
+          'Keeping its public IP 203.0.113.24 charges one month now and is billed monthly until you release it.'
+        )
+      ]
+    });
+    expect(harness.notebooks.deleteNotebook).not.toHaveBeenCalled();
+  });
+
   it('deletes with the public IP kept, waiting until the VM is gone', async () => {
     let reads = 0;
     const harness = await createHarness({
@@ -258,6 +274,9 @@ describe('tir vm plan and billing changes', () => {
     );
     expect(refused).toMatchObject({
       code: 'CONFIRMATION_REQUIRED',
+      details: [
+        expect.stringContaining('billed at 210 INR per VM per hour. Continue?')
+      ],
       exitCode: 2
     });
 
@@ -330,7 +349,25 @@ describe('tir vm plan and billing changes', () => {
       notebooks: { getNotebook: readsOf(COMMITTED) }
     });
 
-    await harness.run(['update', '4102', '--post-commit-behavior', 'delete']);
+    // Only a move to delete asks first.
+    const change = ['update', '4102', '--post-commit-behavior', 'delete'];
+    await expect(harness.run(change)).rejects.toMatchObject({
+      code: 'CONFIRMATION_REQUIRED'
+    });
+    const asked = await createHarness({
+      interactive: true,
+      notebooks: { getNotebook: readsOf(COMMITTED) }
+    });
+    asked.confirm.mockResolvedValue(false);
+    expect(await asked.run(change, { json: false })).toContain('ancelled');
+    expect(asked.confirm).toHaveBeenCalledWith(
+      expect.stringMatching(
+        /^VM 4102 will be deleted when its committed term ends.*Continue\?$/
+      )
+    );
+    expect(asked.notebooks.updatePlan).not.toHaveBeenCalled();
+
+    await harness.run([...change, '--force']);
 
     expect(harness.notebooks.updatePlan).toHaveBeenCalledWith(4102, {
       committed_instance_policy: 'auto_terminate',
@@ -356,6 +393,26 @@ describe('tir vm plan and billing changes', () => {
     ).rejects.toMatchObject({ code: 'USAGE', exitCode: 2 });
   });
 
+  it('says a refused disk resize changed nothing', async () => {
+    const harness = await createHarness();
+    harness.notebooks.resizeDisk.mockRejectedValueOnce(
+      new AppError('Precondition Failed', {
+        apiErrors: 'VM Disk Size updation failed',
+        code: 'API_REQUEST_FAILED',
+        exitCode: 1,
+        httpStatus: 412
+      })
+    );
+    await expect(
+      harness.run(['resize', '4102', '--disk', '500'])
+    ).rejects.toMatchObject({
+      code: 'TIR_DISK_RESIZE_FAILED',
+      exitCode: 1,
+      message:
+        'E2E could not change the disk size. The saved size and price stay the same.'
+    });
+  });
+
   it('grows the disk and refuses a smaller one', async () => {
     const harness = await createHarness();
 
@@ -364,7 +421,11 @@ describe('tir vm plan and billing changes', () => {
     expect(result).toMatchObject({
       action: 'resize',
       changed: true,
-      disk_size_gb: 100
+      disk_size_gb: 100,
+      warnings: [
+        'The new size can take a few minutes to show inside the VM.',
+        'Storage above the 30 GB included with this plan is billed per GB per 720-hour month.'
+      ]
     });
 
     expect(await harness.run(['resize', '4102', '--disk', '30'])).toMatchObject(

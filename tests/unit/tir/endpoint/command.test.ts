@@ -340,7 +340,7 @@ describe('tir endpoint commands', () => {
     });
   });
 
-  it('requires the project-scoped pre-read before a replica restart', async () => {
+  it('requires the project-scoped pre-read before a worker restart', async () => {
     let preRead = 0;
     let deleted = 0;
     const client = baseClient({
@@ -364,7 +364,7 @@ describe('tir endpoint commands', () => {
         [
           'tir',
           'endpoint',
-          'replica',
+          'worker',
           'restart',
           '5512',
           'is-5512-a',
@@ -402,7 +402,8 @@ describe('tir endpoint commands', () => {
         'update',
         '5512',
         '--post-commit-behavior',
-        'delete'
+        'delete',
+        '--force'
       ],
       client
     );
@@ -437,13 +438,13 @@ describe('endpoint command wiring', () => {
       ['tir', 'endpoint', 'framework', 'list'],
       ['tir', 'endpoint', 'list'],
       ['tir', 'endpoint', 'get', '5512'],
-      ['tir', 'endpoint', 'replica', 'list', '5512'],
-      ['tir', 'endpoint', 'replica', 'get', '5512', 'w'],
+      ['tir', 'endpoint', 'worker', 'list', '5512'],
+      ['tir', 'endpoint', 'worker', 'get', '5512', 'w'],
       ['tir', 'endpoint', 'alert', 'list', '5512'],
       ['tir', 'endpoint', 'security-group', 'list', '5512'],
       ['tir', 'endpoint', 'access-log', 'list', '5512'],
       ['tir', 'endpoint', 'access-log', 'get', '5512', '--file', 'f'],
-      ['tir', 'endpoint', 'log', 'list', '5512', '--worker', 'w'],
+      ['tir', 'endpoint', 'log', 'list', '5512', '--worker-name', 'w'],
       ['tir', 'endpoint', 'metric', 'list', '5512'],
       ['tir', 'endpoint', 'async', 'get', '5512'],
       ['tir', 'endpoint', 'async', 'request', 'list', '5512']
@@ -459,7 +460,7 @@ describe('endpoint command wiring', () => {
     });
     expect(
       await run(
-        ['tir', 'endpoint', 'vpc', 'attach', '5512', '--vpc-id', '4'],
+        ['tir', 'endpoint', 'vpc-ip', 'attach', '5512', '--vpc-ip-id', '4'],
         attachable
       )
     ).toContain('VPC IP 4 attach scheduled');
@@ -471,10 +472,10 @@ describe('endpoint command wiring', () => {
         [
           'tir',
           'endpoint',
-          'vpc',
+          'vpc-ip',
           'detach',
           '5512',
-          '--vpc-id',
+          '--vpc-ip-id',
           '4',
           '--force'
         ],
@@ -797,11 +798,11 @@ describe('endpoint command groups and prompts', () => {
       ['tir', 'endpoint', 'autoscale'],
       ['tir', 'endpoint', 'log'],
       ['tir', 'endpoint', 'access-log'],
-      ['tir', 'endpoint', 'replica'],
+      ['tir', 'endpoint', 'worker'],
       ['tir', 'endpoint', 'metric'],
       ['tir', 'endpoint', 'alert'],
       ['tir', 'endpoint', 'security-group'],
-      ['tir', 'endpoint', 'vpc'],
+      ['tir', 'endpoint', 'vpc-ip'],
       ['tir', 'endpoint', 'async'],
       ['tir', 'endpoint', 'async', 'request']
     ]) {
@@ -850,7 +851,7 @@ describe('endpoint command groups and prompts', () => {
       }
     });
     const output = await run(
-      ['tir', 'endpoint', 'replica', 'restart', '5512', 'is-5512-a'],
+      ['tir', 'endpoint', 'worker', 'restart', '5512', 'is-5512-a'],
       client,
       undefined,
       undefined,

@@ -7,7 +7,7 @@ export interface TirVpcApiSubnet {
   name?: string | null;
 }
 
-// One VPC as the API returns it. created_by is never read.
+// One VPC as the API returns it.
 export interface TirVpcApiItem {
   assignable_ips?: number | null;
   attached_resources?: number | null;

@@ -167,36 +167,36 @@ describe('endpoint formatter', () => {
         endpoint_id: 1
       })
     ).toContain('Deleted');
-    expect(render({ action: 'replica-restart', cancelled: true })).toContain(
+    expect(render({ action: 'worker-restart', cancelled: true })).toContain(
       'Cancelled'
     );
     expect(
       render({
-        action: 'replica-restart',
+        action: 'worker-restart',
         cancelled: false,
         item: { pod_name: 'p' }
       })
     ).toContain('p');
     expect(
-      render({ action: 'replica-list', endpoint_id: 1, items: [] })
+      render({ action: 'worker-list', endpoint_id: 1, items: [] })
     ).toContain('No workers');
     expect(
       render({
-        action: 'replica-list',
+        action: 'worker-list',
         endpoint_id: 1,
         items: [{ name: 'w', node: 'n', status: 'ready' }]
       })
     ).toMatch(/Node[\s\S]*w.*ready.*n/);
     expect(
       render({
-        action: 'replica-list',
+        action: 'worker-list',
         endpoint_id: 1,
         items: [{ name: 'is-1-0', node: null, status: 'ready' }]
       })
     ).not.toContain('Node');
     expect(
       render({
-        action: 'replica-get',
+        action: 'worker-get',
         endpoint_id: 1,
         item: {
           events: [
@@ -225,7 +225,7 @@ describe('endpoint formatter', () => {
     );
     expect(
       render({
-        action: 'replica-get',
+        action: 'worker-get',
         endpoint_id: 1,
         item: {
           events: [],
@@ -442,7 +442,7 @@ describe('endpoint VPC output', () => {
   it('prints VPC attach and detach outcomes', () => {
     expect(
       render({
-        action: 'vpc-attach',
+        action: 'vpc-ip-attach',
         connection_status: null,
         done_ids: [4],
         endpoint_id: 1,
@@ -451,7 +451,7 @@ describe('endpoint VPC output', () => {
     ).toContain('VPC IP 4 attach scheduled');
     expect(
       render({
-        action: 'vpc-attach',
+        action: 'vpc-ip-attach',
         connection_status: 'Connected',
         done_ids: [4],
         endpoint_id: 1,
@@ -460,7 +460,7 @@ describe('endpoint VPC output', () => {
     ).toContain('(Connected)');
     expect(
       render({
-        action: 'vpc-detach',
+        action: 'vpc-ip-detach',
         cancelled: true,
         changed: false,
         done_ids: [],
@@ -470,7 +470,7 @@ describe('endpoint VPC output', () => {
     ).toContain('Cancelled');
     expect(
       render({
-        action: 'vpc-detach',
+        action: 'vpc-ip-detach',
         cancelled: false,
         changed: true,
         done_ids: [4],
@@ -531,7 +531,7 @@ describe('endpoint formatter blanks', () => {
 
   it('leaves a missing worker status, node and group name blank', () => {
     const workers = render({
-      action: 'replica-list',
+      action: 'worker-list',
       endpoint_id: 1,
       items: [
         { name: 'is-1-0', node: 'n', status: null },

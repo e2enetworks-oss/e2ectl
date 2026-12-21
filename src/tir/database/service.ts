@@ -15,7 +15,9 @@ import {
 import { parseWaitTimeout, waitForStatus } from '../../core/waiter.js';
 import {
   afterWrite,
+  formatAddedCost,
   formatTirCommand,
+  isOutcomeUnknown,
   tirApiText,
   tirWaitTimeoutError,
   toTirStatus,
@@ -278,7 +280,7 @@ export class TirDatabaseService {
     if (version === '') {
       throw usageError(
         'Give --db-version.',
-        'Run `database engine list` and pass a listed version.'
+        `Run \`${formatTirCommand('database engine list')}\` and pass a listed version.`
       );
     }
     const planId = normalizePositiveId(options.planId, 'Plan ID', '--plan-id');
@@ -718,11 +720,7 @@ export class TirDatabaseService {
       options.wait === true
         ? parseWaitTimeout(options.waitTimeout ?? DATABASE_RESIZE_WAIT_TIMEOUT)
         : undefined;
-    const warning =
-      current.plan?.unit_price === null ||
-      current.plan?.unit_price === undefined
-        ? 'It adds another node to the bill.'
-        : `Adds about ${current.plan.unit_price} ${current.plan.currency ?? ''}/hr; storage is billed separately.`.trim();
+    const warning = `${formatAddedCost({ added: 1, currency: current.plan?.currency, price: current.plan?.unit_price, unit: 'node' })} Storage is billed separately.`;
     // The console asks before adding a billed node.
     const confirmed = await confirmUnlessForced(
       this.dependencies,
@@ -756,13 +754,16 @@ export class TirDatabaseService {
             noun: 'Database'
           })
     );
+    const warnings = [warning];
     let nodes: string[] = [];
     try {
       nodes = (await client.listNodes(id))
         .map((node) => node.name ?? '')
         .filter((name) => name !== '');
     } catch {
-      nodes = [];
+      warnings.push(
+        `The replica was added, but its nodes could not be read. Check \`${formatTirCommand(`database node list ${id}`)}\`.`
+      );
     }
     return {
       action: 'replica-add',
@@ -772,7 +773,7 @@ export class TirDatabaseService {
       nodes,
       replica_count_after: item.replicas,
       waited: timeoutMs !== undefined,
-      warnings: [warning]
+      warnings
     };
   }
 
@@ -781,7 +782,7 @@ export class TirDatabaseService {
     options: TirDatabaseReplicaRemoveOptions
   ): Promise<TirDatabaseReplicaRemoveCommandResult> {
     const id = normalizeDatabaseId(databaseId);
-    const replica = normalizeReplicaName(options.replica);
+    const replica = normalizeReplicaName(options.nodeName);
     const { client } = await this.createClient(options);
     const current = await this.readItem(client, id);
     if (current.status !== 'running' && current.status !== 'degraded') {
@@ -989,7 +990,7 @@ export class TirDatabaseService {
         : [
             `Some settings take effect only after \`${formatTirCommand(`database restart ${id}`)}\`.`
           ];
-    const item = await afterWrite(id, async () => {
+    const item = await afterWrite(parameterGroupId, async () => {
       if (options.restart === true) {
         await client.restartDatabase(id);
         if (timeoutMs !== undefined) {
@@ -1006,7 +1007,7 @@ export class TirDatabaseService {
       action: 'parameter-group-attach',
       cancelled: false,
       database_id: id,
-      done_ids: [id],
+      done_ids: [parameterGroupId],
       item,
       parameter_group_ids: [parameterGroupId],
       ...(warnings === undefined ? {} : { warnings })
@@ -1033,6 +1034,7 @@ export class TirDatabaseService {
         parameter_group_ids: []
       };
     }
+    const parameterGroupId = current.parameter_group_id;
     const timeoutMs =
       options.wait === true
         ? parseWaitTimeout(options.waitTimeout ?? DATABASE_CREATE_WAIT_TIMEOUT)
@@ -1065,7 +1067,7 @@ export class TirDatabaseService {
         : [
             `The database keeps its current settings until another group is attached. Some changes take effect only after \`${formatTirCommand(`database restart ${id}`)}\`.`
           ];
-    const item = await afterWrite(id, async () => {
+    const item = await afterWrite(parameterGroupId, async () => {
       if (options.restart === true) {
         await client.restartDatabase(id);
         if (timeoutMs !== undefined) {
@@ -1082,7 +1084,7 @@ export class TirDatabaseService {
       action: 'parameter-group-detach',
       cancelled: false,
       database_id: id,
-      done_ids: [id],
+      done_ids: [parameterGroupId],
       item,
       parameter_group_ids: [],
       ...(warnings === undefined ? {} : { warnings })
@@ -1121,28 +1123,32 @@ export class TirDatabaseService {
     } catch (error: unknown) {
       throw explainExtensionError(error, id);
     }
-    const build = (): TirDatabaseExtensionAddCommandResult => {
-      const failed = result.failed ?? {};
-      if (Object.keys(failed).length > 0) {
-        throw new CliError(`Some extensions were not installed.`, {
-          code: 'TIR_DATABASE_EXTENSION_FAILED',
-          details: Object.entries(failed).map(
+    const failed = result.failed ?? {};
+    const installed = result.installed ?? [];
+    if (Object.keys(failed).length > 0) {
+      throw new CliError(`Some extensions were not installed.`, {
+        code: 'TIR_DATABASE_EXTENSION_FAILED',
+        details: [
+          ...(installed.length > 0
+            ? [`Installed: ${installed.join(', ')}`]
+            : []),
+          ...Object.entries(failed).map(
             ([name, reason]) => `${name}: ${reason}`
-          ),
-          exitCode: EXIT_CODES.general,
-          suggestion: `Run \`${formatTirCommand(`database get ${id}`)}\` to see the installed set.`
-        });
-      }
-      return {
-        action: 'extension-add',
-        already_installed: result.already_installed ?? [],
-        database_id: id,
-        extensions: names,
-        failed,
-        installed: result.installed ?? []
-      };
+          )
+        ],
+        ...(installed.length > 0 ? { doneIds: [id] } : {}),
+        exitCode: EXIT_CODES.general,
+        suggestion: `Run \`${formatTirCommand(`database get ${id}`)}\` to see the installed set.`
+      });
+    }
+    return {
+      action: 'extension-add',
+      already_installed: result.already_installed ?? [],
+      database_id: id,
+      extensions: names,
+      failed,
+      installed
     };
-    return afterWrite(id, () => Promise.resolve(build()));
   }
 
   async vpcAttach(
@@ -1199,7 +1205,7 @@ export class TirDatabaseService {
     } catch (error: unknown) {
       throw explainDatabaseError(error, id, 'vpc');
     }
-    const item = await afterWrite(id, () =>
+    const item = await afterWrite(vpcId, () =>
       timeoutMs === undefined
         ? this.readItem(client, id)
         : this.waitForVpc(client, id, timeoutMs, 'attached')
@@ -1208,7 +1214,7 @@ export class TirDatabaseService {
       action: 'vpc-attach',
       cancelled: false,
       database_id: id,
-      done_ids: [id],
+      done_ids: [vpcId],
       item,
       private_ip: item.vpc_private_ip,
       vpc_ids: [vpcId]
@@ -1270,7 +1276,7 @@ export class TirDatabaseService {
     } catch (error: unknown) {
       throw explainDatabaseError(error, id, 'vpc');
     }
-    const item = await afterWrite(id, () =>
+    const item = await afterWrite(vpcId, () =>
       timeoutMs === undefined
         ? this.readItem(client, id)
         : this.waitForVpc(client, id, timeoutMs, 'detached')
@@ -1279,7 +1285,7 @@ export class TirDatabaseService {
       action: 'vpc-detach',
       cancelled: false,
       database_id: id,
-      done_ids: [id],
+      done_ids: [vpcId],
       item,
       vpc_ids: []
     };
@@ -1470,6 +1476,22 @@ export class TirDatabaseService {
     options: TirDatabaseScheduleUpdateOptions
   ): Promise<TirDatabaseScheduleUpdateCommandResult> {
     const id = normalizeDatabaseId(databaseId);
+    if (
+      options.disable !== true &&
+      options.cron === undefined &&
+      options.retention === undefined
+    ) {
+      throw usageError(
+        'Give --cron, --retention or --disable.',
+        'Pass a five-field --cron and/or --retention, or --disable to turn it off.'
+      );
+    }
+    const cron =
+      options.cron === undefined ? undefined : normalizeCron(options.cron);
+    const retention =
+      options.retention === undefined
+        ? undefined
+        : normalizeRetention(options.retention);
     const { client } = await this.createClient(options);
     const current = await this.readItem(client, id);
     if (current.status === 'terminating' || current.status === 'failed') {
@@ -1496,18 +1518,6 @@ export class TirDatabaseService {
         item: null
       };
     }
-    if (options.cron === undefined && options.retention === undefined) {
-      throw usageError(
-        'Give --cron, --retention or --disable.',
-        'Pass a five-field --cron and/or --retention, or --disable to turn it off.'
-      );
-    }
-    const cron =
-      options.cron === undefined ? undefined : normalizeCron(options.cron);
-    const retention =
-      options.retention === undefined
-        ? undefined
-        : normalizeRetention(options.retention);
     let currentSchedule;
     try {
       currentSchedule = toScheduleItem(await client.getSchedule(id));
@@ -1622,7 +1632,7 @@ export class TirDatabaseService {
       .filter((user): user is { username: string } => user !== null);
     if (!users.some((user) => user.username === login)) {
       throw new CliError(`"${login}" is not a login on database ${id}.`, {
-        code: 'TIR_DATABASE_USER_PROTECTED',
+        code: 'TIR_DATABASE_USER_NOT_FOUND',
         exitCode: EXIT_CODES.general,
         suggestion: `Run \`${formatTirCommand(`database user list ${id}`)}\` to see the logins.`
       });
@@ -1695,7 +1705,7 @@ export class TirDatabaseService {
     }
     let metrics;
     try {
-      metrics = await client.getMetrics(id, interval.api, options.node);
+      metrics = await client.getMetrics(id, interval.api, options.nodeName);
     } catch (error: unknown) {
       throw explainDatabaseError(error, id, 'metric');
     }
@@ -1721,7 +1731,7 @@ export class TirDatabaseService {
     }
     let metrics;
     try {
-      metrics = await client.getMetrics(id, interval.api, options.node);
+      metrics = await client.getMetrics(id, interval.api, options.nodeName);
     } catch (error: unknown) {
       throw explainDatabaseError(error, id, 'metric');
     }
@@ -1735,7 +1745,7 @@ export class TirDatabaseService {
     const { items, unit } = toMetricSeriesItems(
       metrics,
       metric,
-      options.node ?? null
+      options.nodeName ?? null
     );
     return {
       action: 'metric-get',
@@ -1846,7 +1856,7 @@ export class TirDatabaseService {
       alert_ids: [alertId],
       cancelled: false,
       database_id: id,
-      done_ids: [id]
+      done_ids: [alertId]
     };
   }
 
@@ -1896,7 +1906,7 @@ export class TirDatabaseService {
       alert_ids: [alertId],
       cancelled: false,
       database_id: id,
-      done_ids: [id]
+      done_ids: [alertId]
     };
   }
 
@@ -2238,7 +2248,7 @@ export function explainParameterGroupError(
 }
 
 export function explainAlertError(error: unknown, id: number): unknown {
-  if (!(error instanceof AppError)) {
+  if (!(error instanceof AppError) || isOutcomeUnknown(error)) {
     return error;
   }
   const text = `${error.message}\n${tirApiText(error)}`.toLowerCase();
@@ -2293,7 +2303,7 @@ export function explainAlertError(error: unknown, id: number): unknown {
 }
 
 export function explainExtensionError(error: unknown, id: number): unknown {
-  if (!(error instanceof AppError)) {
+  if (!(error instanceof AppError) || isOutcomeUnknown(error)) {
     return error;
   }
   const text = `${error.message}\n${tirApiText(error)}`.toLowerCase();
@@ -2321,7 +2331,7 @@ export function explainExtensionError(error: unknown, id: number): unknown {
 }
 
 export function explainSnapshotError(error: unknown, id: number): unknown {
-  if (!(error instanceof AppError)) {
+  if (!(error instanceof AppError) || isOutcomeUnknown(error)) {
     return error;
   }
   const text = `${error.message}\n${tirApiText(error)}`.toLowerCase();
@@ -2331,6 +2341,14 @@ export function explainSnapshotError(error: unknown, id: number): unknown {
       code: 'TIR_DATABASE_SNAPSHOT_NOT_FOUND',
       exitCode: EXIT_CODES.general,
       suggestion: `Run \`${formatTirCommand(`database snapshot list ${id}`)}\`.`
+    });
+  }
+  if (text.includes('database with the same name')) {
+    return new CliError('A database with that name already exists.', {
+      cause: error,
+      code: 'TIR_DATABASE_NAME_TAKEN',
+      exitCode: EXIT_CODES.general,
+      suggestion: 'Pick another --name.'
     });
   }
   if (text.includes('already exists')) {
@@ -2392,7 +2410,7 @@ export function explainScheduleError(error: unknown, id: number): unknown {
 }
 
 export function explainUserError(error: unknown, id: number): unknown {
-  if (!(error instanceof AppError)) {
+  if (!(error instanceof AppError) || isOutcomeUnknown(error)) {
     return error;
   }
   const text = `${error.message}\n${tirApiText(error)}`.toLowerCase();
@@ -2418,7 +2436,9 @@ export function explainUserError(error: unknown, id: number): unknown {
 }
 
 export function explainCreateError(error: unknown): unknown {
-  if (!(error instanceof AppError)) {
+  // After a timeout or a server error the database may exist and be billed, so
+  // its text must never turn it into "nothing was kept".
+  if (!(error instanceof AppError) || error.code === 'TIR_WRITE_UNCERTAIN') {
     return error;
   }
   const text = `${error.message}\n${tirApiText(error)}`.toLowerCase();
@@ -2436,23 +2456,23 @@ export function explainCreateError(error: unknown): unknown {
     [
       /not an available version|versions\//u,
       'TIR_DATABASE_VERSION_NOT_AVAILABLE',
-      'Run `database engine list` and pass a listed --db-version.'
+      `Run \`${formatTirCommand('database engine list')}\` and pass a listed --db-version.`
     ],
     [
       /sku_item_price/u,
       'TIR_DATABASE_PLAN_INVALID',
-      'Run `database plan list` and pass an hourly --plan-id.'
+      `Run \`${formatTirCommand('database plan list')}\` and pass an hourly --plan-id.`
     ],
     [/disk size/u, 'TIR_DATABASE_DISK_NOT_ALLOWED', 'Use 30-2000 GB.'],
     [
       /vpc/u,
       'TIR_DATABASE_VPC_INVALID',
-      'Run `tir vpc list` and pass an Active VPC from this project.'
+      `Run \`${formatTirCommand('vpc list')}\` and pass an Active VPC from this project.`
     ],
     [
       /parameter group/u,
       'TIR_DATABASE_PARAMETER_GROUP_INVALID',
-      'Run `parameter-group list` and pick a group for this engine and version.'
+      `Run \`${formatTirCommand('parameter-group list')}\` and pick a group for this engine and version.`
     ],
     [
       /allowlist|ipv4|cidr/u,
@@ -2462,7 +2482,7 @@ export function explainCreateError(error: unknown): unknown {
     [
       /extension/u,
       'TIR_DATABASE_EXTENSION_INVALID',
-      'Run `database extension list`.'
+      `Run \`${formatTirCommand('database extension list')}\`.`
     ],
     [
       /password/u,
@@ -2518,9 +2538,6 @@ export function explainCreateError(error: unknown): unknown {
       }
     );
   }
-  if (error.httpStatus === 403) {
-    return error;
-  }
   return error;
 }
 
@@ -2545,7 +2562,7 @@ export function explainDatabaseError(
     | 'stop'
     | 'vpc'
 ): unknown {
-  if (!(error instanceof AppError)) {
+  if (!(error instanceof AppError) || isOutcomeUnknown(error)) {
     return error;
   }
   const text = `${error.message}\n${tirApiText(error)}`.toLowerCase();

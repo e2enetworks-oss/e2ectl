@@ -390,8 +390,7 @@ function normalizeLoadBalancerListJson(
   };
 }
 
-// Only named fields: the API detail object also carries secrets such as
-// context[0].encryption_passphrase, so it must never be printed as-is.
+// Only named fields; never print the raw API object.
 function normalizeLoadBalancerGetJson(
   result: LoadBalancerGetCommandResult
 ): JsonValue {

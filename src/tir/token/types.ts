@@ -1,7 +1,6 @@
 import type { TirContextOptions } from '../../app/context-options.js';
 
-// What the API returns. created_at is text such as "3 Days ago", so it is
-// not read.
+// What the API returns.
 export interface TirTokenApiItem {
   api_key: string;
   auth_token: string;

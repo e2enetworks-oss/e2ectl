@@ -3,16 +3,22 @@ import { Command, Option } from 'commander';
 import { addTirContextOptions } from '../../app/context-options.js';
 import type { CliRuntime } from '../../app/runtime.js';
 import { formatTirCommand } from '../api.js';
+import { buildHealthCheckCommand } from './health-check-command.js';
+import { PRESET_NAMES } from './health-check-selection.js';
+import { buildLoginCommand } from './login-command.js';
 import { noChangeNote, renderTirTrainingClusterResult } from './formatter.js';
+import { METRIC_INTERVALS, METRIC_KEYS } from './observe.js';
 import {
   POST_COMMIT_BEHAVIORS,
   RESTART_SCOPES,
   TirTrainingClusterService,
+  type TirTrainingClusterServiceDependencies,
   TRAINING_CLUSTER_DEFAULT_WAIT_TIMEOUT
 } from './service.js';
 import type {
   TirTrainingClusterCommandResult,
-  TirTrainingClusterStorageType
+  TirTrainingClusterStorageType,
+  TirTrainingClusterVpcOptions
 } from './types.js';
 
 interface GlobalOptions {
@@ -27,14 +33,18 @@ function collect(value: string, previous: string[] = []): string[] {
 }
 
 export function buildTirTrainingClusterCommand(runtime: CliRuntime): Command {
-  const service = new TirTrainingClusterService({
+  const dependencies: TirTrainingClusterServiceDependencies = {
     confirm: (message) => runtime.confirm(message),
     createTirDatasetClient: (credentials) =>
       runtime.createTirDatasetClient(credentials),
     createTirPfsClient: (credentials) =>
       runtime.createTirPfsClient(credentials),
+    createTirPrivateClusterClient: (credentials) =>
+      runtime.createTirPrivateClusterClient(credentials),
     createTirReservedIpClient: (credentials) =>
       runtime.createTirReservedIpClient(credentials),
+    createTirVpcClient: (credentials) =>
+      runtime.createTirVpcClient(credentials),
     createTirSecurityGroupClient: (credentials) =>
       runtime.createTirSecurityGroupClient(credentials),
     createTirSfsClient: (credentials) =>
@@ -52,7 +62,8 @@ export function buildTirTrainingClusterCommand(runtime: CliRuntime): Command {
     },
     prompt: (message) => runtime.prompt(message),
     store: runtime.store
-  });
+  };
+  const service = new TirTrainingClusterService(dependencies);
   const command = new Command('training-cluster').description(
     'Manage TIR training clusters: GPU nodes with a managed Slurm scheduler. You SSH to the login node as root and submit jobs with sbatch.'
   );
@@ -127,7 +138,13 @@ export function buildTirTrainingClusterCommand(runtime: CliRuntime): Command {
     addStorageCommands(command, service, run, type);
   }
   addSlurmCommands(command, service, run);
+  addMetricCommands(command, service, run);
   addNetworkCommands(command, service, run);
+  addVpcCommands(command, service, run);
+  addVpcIpCommands(command, service, run);
+  addAlertCommands(command, service, run);
+  command.addCommand(buildLoginCommand(runtime, dependencies));
+  command.addCommand(buildHealthCheckCommand(runtime, dependencies));
 
   command.action(() => {
     command.outputHelp();
@@ -157,27 +174,36 @@ function addCreateCommand(
       )
       .option(
         '--plan-id <id>',
-        'Hourly Plan ID from training-cluster plan list (hourly billing).'
+        `Hourly plan id from \`${formatTirCommand('training-cluster plan list')}\`, for hourly billing.`
       )
       .addOption(
         new Option(
           '--billing-type <type>',
-          'Billing (default hourly).'
+          'How the plan is billed (default: hourly).'
         ).choices(['hourly', 'committed'])
       )
       .option(
         '--committed-plan-id <id>',
-        'Committed plan id from training-cluster plan list (committed billing).'
+        `Committed plan id from \`${formatTirCommand('training-cluster plan list')}\`.`
       )
       .addOption(
         new Option(
           '--post-commit-behavior <behavior>',
-          'At the end of a committed term (default auto-renew). delete: the cluster is deleted at the end of the term.'
+          'What happens at the end of the committed term (default: auto-renew). delete: the cluster is deleted at the end of the term.'
         ).choices(POST_COMMIT_BEHAVIORS)
       )
       .option(
+        '--private-cluster-id <privateClusterId>',
+        `Run on this private cluster from \`${formatTirCommand('private-cluster list')}\` instead of a plan; the current project must hold nodes of it. Its plan covers the compute.`
+      )
+      .option(
+        '--local-storage-id <id>',
+        `Local storage of a private cluster node, from \`${formatTirCommand('private-cluster node list')}\`. Repeat once per node.`,
+        collect
+      )
+      .option(
         '--nodes <n>',
-        "Number of nodes, up to the plan's Free Nodes.",
+        "Number of nodes, up to the plan's Free Nodes or the private cluster's free nodes.",
         '1'
       )
       .requiredOption(
@@ -219,6 +245,17 @@ function addCreateCommand(
         '--slurm-config-file <path>',
         'Slurm configuration as JSON (extra slurm.conf, prolog and epilog scripts), like the item of slurm-config get --json without partitions; - reads stdin.'
       )
+      .addOption(
+        new Option(
+          '--health-check-preset <preset>',
+          'Check every node with this group of checks before the cluster is Running (training-cluster health-check list). Default: no checks.'
+        ).choices(PRESET_NAMES)
+      )
+      .option(
+        '--health-check <check>',
+        'Check every node with this check before the cluster is Running, as <check> or <check>:<duration>, with a name and duration from training-cluster health-check list. Repeat for more.',
+        collect
+      )
       .option('--wait', 'Wait until every worker has joined (status running).')
       .option(
         '--wait-timeout <duration>',
@@ -231,7 +268,7 @@ function addCreateCommand(
       )
       .addHelpText(
         'after',
-        `\nExample:\n  ${formatTirCommand('training-cluster create --name llm-train-a --plan-id <plan-id> --nodes 2 --image-version-id <image-version-id> --ssh-key-id <ssh-key-id> --sfs-id <sfs-id>:/shared --wait')}\nFind <plan-id> with ${formatTirCommand('training-cluster plan list')}, <image-version-id> with ${formatTirCommand('training-cluster image list')}, <ssh-key-id> with ${formatTirCommand('ssh-key list')} and <sfs-id> with ${formatTirCommand('sfs list')}.\n`
+        `\nExamples:\n  ${formatTirCommand('training-cluster create --name llm-train-a --plan-id <plan-id> --nodes 2 --image-version-id <image-version-id> --ssh-key-id <ssh-key-id> --sfs-id <sfs-id>:/shared --wait')}\n  ${formatTirCommand('training-cluster create --name llm-train-b --private-cluster-id <private-cluster-id> --nodes 2 --image-version-id <image-version-id> --ssh-key-id <ssh-key-id> --sfs-id <sfs-id>:/shared --wait')}\nFind <plan-id> with ${formatTirCommand('training-cluster plan list')}, <image-version-id> with ${formatTirCommand('training-cluster image list')}, <ssh-key-id> with ${formatTirCommand('ssh-key list')} and <sfs-id> with ${formatTirCommand('sfs list')}.\n`
       )
   ).action(
     run((options: Parameters<TirTrainingClusterService['create']>[0]) =>
@@ -262,7 +299,7 @@ function addLifecycleCommands(
     command
       .command('terminate <clusterId>')
       .description(
-        'Stop a training cluster for good: nodes are released and billing stops. The record stays until you delete it.'
+        'Stop a training cluster for good: nodes are released and billing stops (a private cluster stays billed). The record stays until you delete it.'
       )
       .option('--force', FORCE_HELP)
       .option('--wait', 'Wait until it is terminated.')
@@ -282,9 +319,9 @@ function addLifecycleCommands(
 
   addTirContextOptions(
     command
-      .command('resize <clusterId>')
+      .command('scale <clusterId>')
       .description(
-        'Change the node count of a running hourly cluster. Going down needs the nodes to remove (from node list).'
+        'Change the node count of a running cluster on hourly billing or a private cluster. Always asks first; going up shows the price. Going down needs the nodes to remove (from node list).'
       )
       .requiredOption('--nodes <n>', 'The new total number of nodes.')
       .option(
@@ -304,8 +341,8 @@ function addLifecycleCommands(
     run(
       (
         clusterId: string,
-        options: Parameters<TirTrainingClusterService['resize']>[1]
-      ) => service.resize(clusterId, options)
+        options: Parameters<TirTrainingClusterService['scale']>[1]
+      ) => service.scale(clusterId, options)
     )
   );
 
@@ -361,12 +398,12 @@ function addLifecycleCommands(
       )
       .option(
         '--committed-plan-id <id>',
-        'Committed plan id from training-cluster plan list.'
+        `Committed plan id from \`${formatTirCommand('training-cluster plan list')}\`.`
       )
       .addOption(
         new Option(
           '--post-commit-behavior <behavior>',
-          'At the end of the term (default auto-renew); only with --billing-type committed.'
+          'What happens at the end of the committed term (default: auto-renew).'
         ).choices(POST_COMMIT_BEHAVIORS)
       )
       .option('--force', FORCE_HELP)
@@ -578,15 +615,19 @@ function addSlurmCommands(
       .description(
         verb === 'add'
           ? 'Add a partition (up to 20).'
-          : 'Change a partition. A partition is renamed by deleting it and adding it again.'
+          : 'Change a partition. A partition is renamed by removing it and adding it again.'
       )
       .requiredOption('--name <name>', 'Partition name.');
     const nodeHelp =
       'Slurm node, like slinky-0 or slinky-[0-3]; ALL for every node. Repeat for more.';
     if (verb === 'add') {
-      sub.requiredOption('--node <name>', nodeHelp, collect);
+      sub.requiredOption('--node-name <name>', nodeHelp, collect);
     } else {
-      sub.option('--node <name>', `${nodeHelp} Replaces the list.`, collect);
+      sub.option(
+        '--node-name <name>',
+        `${nodeHelp} Replaces the list.`,
+        collect
+      );
     }
     sub
       .option(
@@ -626,9 +667,9 @@ function addSlurmCommands(
   }
   addTirContextOptions(
     partition
-      .command('delete <clusterId>')
+      .command('remove <clusterId>')
       .description(
-        'Delete a partition. Queued jobs that name it will not be scheduled.'
+        'Remove a partition. Queued jobs that name it will not be scheduled.'
       )
       .requiredOption('--name <name>', 'Partition name.')
       .option('--force', FORCE_HELP)
@@ -636,20 +677,30 @@ function addSlurmCommands(
     run(
       (
         clusterId: string,
-        options: Parameters<TirTrainingClusterService['partitionDelete']>[1]
-      ) => service.partitionDelete(clusterId, options)
+        options: Parameters<TirTrainingClusterService['partitionRemove']>[1]
+      ) => service.partitionRemove(clusterId, options)
     )
   );
   command.addCommand(partition);
 
   const log = new Command('log').description(
-    "Training cluster logs: the login and worker pods' output."
+    'Training cluster logs: the output of its login and worker replicas.'
   );
   addTirContextOptions(
     log
       .command('list <clusterId>')
-      .description("Print one pod's log, the first pod unless --pod names one.")
-      .option('--pod <name>', 'Pod, like slurm-login or worker-0.')
+      .description(
+        "Print one replica's log, the first unless --replica-name names one."
+      )
+      .option(
+        '--replica-name <name>',
+        'Login or worker replica, like slurm-login or worker-0.'
+      )
+      .option(
+        '--lines <n|all>',
+        'The last n lines, or all of them (default 1000).'
+      )
+      .option('--seconds <n>', 'The lines from the last n seconds, instead.')
   ).action(
     run(
       (
@@ -659,6 +710,63 @@ function addSlurmCommands(
     )
   );
   command.addCommand(log);
+}
+
+function addMetricCommands(
+  command: Command,
+  service: TirTrainingClusterService,
+  run: Run
+): void {
+  const metric = new Command('metric').description(
+    'GPU use, memory, temperature and power of the nodes, and job counts.'
+  );
+  const nodeHelp =
+    'Only this node, from node list. Repeat for several (default: every node).';
+  addTirContextOptions(
+    metric
+      .command('list <clusterId>')
+      .description(
+        'Show every figure of a cluster and its nodes. GPU figures are averages over the last 5 minutes; job and node counts are current.'
+      )
+      .option(
+        '--node-name <name>',
+        `${nodeHelp} Also shows each of its GPUs.`,
+        collect
+      )
+  ).action(
+    run(
+      (
+        clusterId: string,
+        options: Parameters<TirTrainingClusterService['metricList']>[1]
+      ) => service.metricList(clusterId, options)
+    )
+  );
+  addTirContextOptions(
+    metric
+      .command('get <clusterId>')
+      .description(
+        'Show the latest value of one metric; --json has the series. A GPU metric has one series per node, the average of its GPUs.'
+      )
+      .addOption(
+        new Option('--metric <key>', 'The metric to read.')
+          .choices(METRIC_KEYS)
+          .makeOptionMandatory()
+      )
+      .addOption(
+        new Option('--interval <interval>', 'The window to read.')
+          .choices(METRIC_INTERVALS)
+          .default('5m')
+      )
+      .option('--node-name <name>', `${nodeHelp} GPU metrics only.`, collect)
+  ).action(
+    run(
+      (
+        clusterId: string,
+        options: Parameters<TirTrainingClusterService['metricGet']>[1]
+      ) => service.metricGet(clusterId, options)
+    )
+  );
+  command.addCommand(metric);
 }
 
 function addNetworkCommands(
@@ -744,7 +852,10 @@ function addNetworkCommands(
       .description(
         'Detach a reserved IP; it stays reserved and billed. The cluster must keep one public IP.'
       )
-      .requiredOption('--reserved-ip-id <id>', 'Attached reserved IP id.')
+      .requiredOption(
+        '--reserved-ip-id <id>',
+        `Attached reserved IP id from \`${formatTirCommand('reserved-ip list')}\`.`
+      )
       .option('--force', FORCE_HELP)
   ).action(
     run(
@@ -755,4 +866,146 @@ function addNetworkCommands(
     )
   );
   command.addCommand(reservedIp);
+}
+
+function addVpcCommands(
+  command: Command,
+  service: TirTrainingClusterService,
+  run: Run
+): void {
+  const vpc = new Command('vpc').description(
+    "Put the cluster's login node on a TIR VPC, or take it off."
+  );
+  addTirContextOptions(
+    vpc
+      .command('get <clusterId>')
+      .description("Show the cluster's VPC and the login node's address on it.")
+  ).action(
+    run((clusterId: string, options: object) =>
+      service.vpcGet(clusterId, options)
+    )
+  );
+  addTirContextOptions(
+    vpc
+      .command('attach <clusterId>')
+      .description(
+        'Put the login node on a VPC, replacing the one it is on. Asks first: the login node restarts.'
+      )
+      .requiredOption(
+        '--vpc-id <id>',
+        `VPC from \`${formatTirCommand('vpc list')}\`.`
+      )
+      .option('--force', FORCE_HELP)
+  ).action(
+    run((clusterId: string, options: TirTrainingClusterVpcOptions) =>
+      service.vpcAttach(clusterId, options)
+    )
+  );
+  addTirContextOptions(
+    vpc
+      .command('detach <clusterId>')
+      .description(
+        'Take the login node off its VPC. Asks first: the login node restarts.'
+      )
+      .requiredOption('--vpc-id <id>', 'VPC the cluster is on.')
+      .option('--force', FORCE_HELP)
+  ).action(
+    run((clusterId: string, options: TirTrainingClusterVpcOptions) =>
+      service.vpcDetach(clusterId, options)
+    )
+  );
+  command.addCommand(vpc);
+}
+
+function addVpcIpCommands(
+  command: Command,
+  service: TirTrainingClusterService,
+  run: Run
+): void {
+  const vpcIp = new Command('vpc-ip').description(
+    'A VPC IP attached to the cluster earlier. New connections use training-cluster vpc.'
+  );
+  addTirContextOptions(
+    vpcIp
+      .command('list <clusterId>')
+      .description('Show the VPC IP attached to a cluster and its connection.')
+  ).action(
+    run((clusterId: string, options: object) =>
+      service.vpcIpList(clusterId, options)
+    )
+  );
+  addTirContextOptions(
+    vpcIp
+      .command('detach <clusterId>')
+      .description(
+        'Detach the VPC IP; the cluster loses its VPC connection and the IP stays reserved.'
+      )
+      .requiredOption('--vpc-ip-id <id>', 'Attached VPC IP id.')
+      .option('--force', FORCE_HELP)
+  ).action(
+    run(
+      (
+        clusterId: string,
+        options: Parameters<TirTrainingClusterService['vpcIpDetach']>[1]
+      ) => service.vpcIpDetach(clusterId, options)
+    )
+  );
+  command.addCommand(vpcIp);
+}
+
+function addAlertCommands(
+  command: Command,
+  service: TirTrainingClusterService,
+  run: Run
+): void {
+  const alert = new Command('alert').description(
+    'Alert rules on a running cluster. Create one with tir alert create.'
+  );
+  addTirContextOptions(
+    alert
+      .command('list <clusterId>')
+      .description('List the alert rules attached to a cluster.')
+  ).action(
+    run((clusterId: string, options: object) =>
+      service.alertList(clusterId, options)
+    )
+  );
+  addTirContextOptions(
+    alert
+      .command('attach <clusterId>')
+      .description(
+        'Attach alert rules. After a failure, reports which were attached.'
+      )
+      .requiredOption(
+        '--alert-id <id>',
+        `Alert rule from \`${formatTirCommand('alert list --resource-type training-cluster')}\`. Repeat for several.`,
+        collect
+      )
+  ).action(
+    run(
+      (
+        clusterId: string,
+        options: Parameters<TirTrainingClusterService['alertAttach']>[1]
+      ) => service.alertAttach(clusterId, options)
+    )
+  );
+  addTirContextOptions(
+    alert
+      .command('detach <clusterId>')
+      .description('Detach alert rules from a cluster; the rules are kept.')
+      .requiredOption(
+        '--alert-id <id>',
+        'Attached alert rule id. Repeat for several.',
+        collect
+      )
+      .option('--force', FORCE_HELP)
+  ).action(
+    run(
+      (
+        clusterId: string,
+        options: Parameters<TirTrainingClusterService['alertDetach']>[1]
+      ) => service.alertDetach(clusterId, options)
+    )
+  );
+  command.addCommand(alert);
 }

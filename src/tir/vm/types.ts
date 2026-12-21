@@ -19,6 +19,7 @@ export type TirVmContextOptions = TirContextOptions;
 export type TirVmRuntime = Pick<
   CliRuntime,
   | 'confirm'
+  | 'createTirAlertClient'
   | 'createTirDatasetClient'
   | 'createTirImageClient'
   | 'createTirNotebookClient'
@@ -247,6 +248,36 @@ export interface TirVmSecurityGroupListCommandResult {
   vm_id: number;
 }
 
+export interface TirVmDatasetItem {
+  // A Block dataset is a raw disk: it has a serial and no mount path.
+  disk_serial: string | null;
+  id: number;
+  mount_path: string | null;
+  name: string;
+}
+
+export interface TirVmSfsItem {
+  id: number;
+  mount_path: string | null;
+  name: string;
+}
+
+export interface TirVmPfsItem extends TirVmSfsItem {
+  read_only: boolean;
+}
+
+export interface TirVmAlertItem {
+  alert_id: number;
+  attachment_id: number;
+  name: string;
+}
+
+export type TirVmSideListCommandResult =
+  | { action: 'alert-list'; items: TirVmAlertItem[]; vm_id: number }
+  | { action: 'dataset-list'; items: TirVmDatasetItem[]; vm_id: number }
+  | { action: 'pfs-list'; items: TirVmPfsItem[]; vm_id: number }
+  | { action: 'sfs-list'; items: TirVmSfsItem[]; vm_id: number };
+
 export interface TirVmSshKeyChangeCommandResult {
   action: 'ssh-key-attach' | 'ssh-key-detach';
   cancelled?: boolean;
@@ -331,6 +362,7 @@ export type TirVmCommandResult =
   | TirVmSecurityGroupChangeCommandResult
   | TirVmSecurityGroupListCommandResult
   | TirVmSideChangeCommandResult
+  | TirVmSideListCommandResult
   | TirVmSshKeyChangeCommandResult
   | TirVmStateCommandResult
   | TirVmVpcChangeCommandResult;

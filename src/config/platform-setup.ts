@@ -1,11 +1,11 @@
 import { CliError, EXIT_CODES } from '../core/errors.js';
 import { stableStringify, type JsonValue } from '../core/json.js';
 import { normalizeRequiredNumericId } from '../core/normalize.js';
-import { findLocation, normalizeLocation } from './checks.js';
+import { joinWords, normalizeLocation } from './checks.js';
 import { chosenProfileName } from './resolver.js';
 import { findProfile } from './store.js';
 import type { ConfigFile, ProfileConfig } from './types.js';
-import { VALID_LOCATIONS } from './types.js';
+import { LOCATIONS } from './types.js';
 import { pickValue } from './value-order.js';
 
 export type SetupPlatform = 'myaccount' | 'tir';
@@ -332,7 +332,7 @@ function checkWithoutApi(
 
 function checkFormat(run: SetupRun, field: SetupField, value: string): void {
   if (field === 'location') {
-    normalizeLocation(value);
+    normalizeLocation(value, run.steps.platform);
     return;
   }
 
@@ -436,11 +436,11 @@ async function chooseLocation(
   known: SetupValues
 ): Promise<string> {
   const raw = await readValue(run, 'location', flags, known, {
-    choices: [...VALID_LOCATIONS],
+    choices: [...LOCATIONS[run.steps.platform]],
     onlyChoice: undefined
   });
 
-  return findLocation(raw) ?? normalizeLocation(raw);
+  return normalizeLocation(raw, run.steps.platform);
 }
 
 // A flag is used as it is. Otherwise the environment variable or the saved
@@ -490,7 +490,7 @@ function missingValuesError(run: SetupRun, fields: SetupField[]): CliError {
     const listCommand =
       field === 'location' ? undefined : run.steps.listCommands[field];
     return listCommand === undefined
-      ? `${flag} Delhi|Chennai`
+      ? `${flag} ${LOCATIONS[run.steps.platform].join('|')}`
       : `${flag} <id> (see \`${listCommand}\`)`;
   });
 
@@ -504,11 +504,4 @@ function missingValuesError(run: SetupRun, fields: SetupField[]): CliError {
 
 function flagName(run: SetupRun, field: SetupField): string {
   return `--${run.flagPrefix}${FLAG_NAMES[field]}`;
-}
-
-// ['a', 'b', 'c'] -> "a, b and c".
-function joinWords(words: string[]): string {
-  return words.length <= 1
-    ? words.join('')
-    : `${words.slice(0, -1).join(', ')} and ${words.at(-1) ?? ''}`;
 }

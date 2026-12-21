@@ -13,7 +13,12 @@ import {
   normalizePositiveId,
   normalizeRequiredString
 } from '../../core/normalize.js';
-import { formatTirCommand, tirApiText, toTirStatus } from '../api.js';
+import {
+  formatTirCommand,
+  isOutcomeUnknown,
+  tirApiText,
+  toTirStatus
+} from '../api.js';
 import {
   downloadFromUrl,
   expectObjectGone,
@@ -555,7 +560,7 @@ function explainReadError(error: unknown, context: { id?: number }): unknown {
 }
 
 function explainCreateError(error: unknown, name: string): unknown {
-  if (!(error instanceof AppError)) {
+  if (!(error instanceof AppError) || isOutcomeUnknown(error)) {
     return error;
   }
   const text = tirApiText(error);
@@ -564,7 +569,7 @@ function explainCreateError(error: unknown, name: string): unknown {
       `A model repository named "${name}" already exists here.`,
       {
         cause: error,
-        code: 'API_REQUEST_FAILED',
+        code: 'TIR_MODEL_NAME_TAKEN',
         exitCode: EXIT_CODES.general,
         suggestion:
           'Choose another --name. A deleted repository keeps its name, so it cannot be reused.'
@@ -575,7 +580,7 @@ function explainCreateError(error: unknown, name: string): unknown {
 }
 
 function explainDeleteError(error: unknown, id: number): unknown {
-  if (!(error instanceof AppError)) {
+  if (!(error instanceof AppError) || isOutcomeUnknown(error)) {
     return error;
   }
   const text = tirApiText(error);

@@ -15,13 +15,13 @@ import { parseWaitTimeout, sleep, waitForStatus } from '../../core/waiter.js';
 import {
   afterWrite,
   formatTirCommand,
-  rebuildError,
   tirApiText,
   tirWaitTimeoutError,
   toTirStatus
 } from '../api.js';
 import { toTirImageItems } from '../image/index.js';
 import {
+  diskResizeWarnings,
   readCompute,
   toTirNotebookItem,
   type ReadComputeOptions,
@@ -31,13 +31,13 @@ import {
   type TirNotebookItem,
   type TirSavedImageApiItem
 } from '../notebook/index.js';
+import { explainKeptIpRefusal, keptIpCharge } from '../reserved-ip/index.js';
 import {
   assertNotSavingImage,
   describeTirStatus,
   explainSavedImageDelete,
   explainWriteError,
   containerError,
-  freeDiskForItem,
   listContainerPlans,
   nameTakenError,
   readDiskLimit,
@@ -70,7 +70,7 @@ import {
   vpcIpDetach,
   type AttachContext
 } from './attach.js';
-import { prepareCreate } from './create.js';
+import { prepareCreate, readCreateFlags } from './create.js';
 import { toMetricItems, toLogLines } from './observe.js';
 import {
   changeAddOns,
@@ -153,18 +153,6 @@ const SAVED_IMAGE_NAME_PATTERN = /^[a-z0-9]+([._-]{1,2}[a-z0-9]+)*$/;
 const SAVED_IMAGE_TAG_PATTERN = /^(?![.-])[A-Za-z0-9._-]*$/;
 const SAVED_IMAGE_MAX_LENGTH = 128;
 const RESTART_WARNING = 'This restarts the container.';
-const RESIZE_WARNING =
-  'The new size can take a few minutes to show inside the container.';
-
-function resizeWarnings(raw: TirNotebookApiItem): string[] {
-  const free = freeDiskForItem(raw);
-  return [
-    RESIZE_WARNING,
-    free === undefined
-      ? "Storage above the plan's included size is billed per GB per 720-hour month."
-      : `Storage above the ${free} GB included with this plan is billed per GB per 720-hour month.`
-  ];
-}
 // The API sends 30 days as 1mn.
 const METRIC_INTERVALS: Record<string, string> = {
   '1d': '1d',
@@ -236,7 +224,7 @@ export class TirContainerService {
     options: TirContainerSshKeyOptions
   ): Promise<TirContainerSshKeyAttachResult> {
     return await sshKeyAttach(
-      await this.writeContext(containerId, options),
+      () => this.writeContext(containerId, options),
       options
     );
   }
@@ -246,7 +234,7 @@ export class TirContainerService {
     options: TirContainerSshKeyOptions
   ): Promise<TirContainerSshKeyAttachResult> {
     return await sshKeyDetach(
-      await this.writeContext(containerId, options),
+      () => this.writeContext(containerId, options),
       options
     );
   }
@@ -263,7 +251,7 @@ export class TirContainerService {
     options: TirContainerSecurityGroupIdsOptions
   ): Promise<TirContainerSecurityGroupAttachResult> {
     return await securityGroupAttach(
-      await this.writeContext(containerId, options),
+      () => this.writeContext(containerId, options),
       options
     );
   }
@@ -273,7 +261,7 @@ export class TirContainerService {
     options: TirContainerSecurityGroupIdsOptions
   ): Promise<TirContainerSecurityGroupAttachResult> {
     return await securityGroupDetach(
-      await this.writeContext(containerId, options),
+      () => this.writeContext(containerId, options),
       options
     );
   }
@@ -283,7 +271,7 @@ export class TirContainerService {
     options: TirContainerReservedIpIdsOptions
   ): Promise<TirContainerReservedIpAttachResult> {
     return await reservedIpAttach(
-      await this.writeContext(containerId, options),
+      () => this.writeContext(containerId, options),
       options
     );
   }
@@ -293,7 +281,7 @@ export class TirContainerService {
     options: TirContainerReservedIpIdsOptions
   ): Promise<TirContainerReservedIpAttachResult> {
     return await reservedIpDetach(
-      await this.writeContext(containerId, options),
+      () => this.writeContext(containerId, options),
       options
     );
   }
@@ -320,7 +308,7 @@ export class TirContainerService {
     options: TirContainerDatasetIdsOptions
   ): Promise<TirContainerDatasetAttachResult> {
     return await datasetAttach(
-      await this.writeContext(containerId, options),
+      () => this.writeContext(containerId, options),
       options
     );
   }
@@ -330,7 +318,7 @@ export class TirContainerService {
     options: TirContainerDatasetIdsOptions
   ): Promise<TirContainerDatasetAttachResult> {
     return await datasetDetach(
-      await this.writeContext(containerId, options),
+      () => this.writeContext(containerId, options),
       options
     );
   }
@@ -347,7 +335,7 @@ export class TirContainerService {
     options: TirContainerSfsIdsOptions
   ): Promise<TirContainerSfsAttachResult> {
     return await sfsAttach(
-      await this.writeContext(containerId, options),
+      () => this.writeContext(containerId, options),
       options
     );
   }
@@ -357,7 +345,7 @@ export class TirContainerService {
     options: TirContainerSfsIdsOptions
   ): Promise<TirContainerSfsAttachResult> {
     return await sfsDetach(
-      await this.writeContext(containerId, options),
+      () => this.writeContext(containerId, options),
       options
     );
   }
@@ -374,7 +362,7 @@ export class TirContainerService {
     options: TirContainerPfsIdsOptions
   ): Promise<TirContainerPfsAttachResult> {
     return await pfsAttach(
-      await this.writeContext(containerId, options),
+      () => this.writeContext(containerId, options),
       options
     );
   }
@@ -384,7 +372,7 @@ export class TirContainerService {
     options: TirContainerPfsIdsOptions
   ): Promise<TirContainerPfsAttachResult> {
     return await pfsDetach(
-      await this.writeContext(containerId, options),
+      () => this.writeContext(containerId, options),
       options
     );
   }
@@ -394,7 +382,7 @@ export class TirContainerService {
     options: TirContainerVpcIpAttachOptions
   ): Promise<TirContainerVpcIpAttachResult> {
     return await vpcIpAttach(
-      await this.writeContext(containerId, options),
+      () => this.writeContext(containerId, options),
       options,
       this.pollIntervalMs()
     );
@@ -405,7 +393,7 @@ export class TirContainerService {
     options: TirContainerVpcIpDetachOptions
   ): Promise<TirContainerVpcIpAttachResult> {
     return await vpcIpDetach(
-      await this.writeContext(containerId, options),
+      () => this.writeContext(containerId, options),
       options
     );
   }
@@ -415,7 +403,7 @@ export class TirContainerService {
     options: TirContainerStartupScriptIdsOptions
   ): Promise<TirContainerStartupScriptAttachResult> {
     return await startupScriptAttach(
-      await this.writeContext(containerId, options),
+      () => this.writeContext(containerId, options),
       options
     );
   }
@@ -425,7 +413,7 @@ export class TirContainerService {
     options: TirContainerStartupScriptIdsOptions
   ): Promise<TirContainerStartupScriptAttachResult> {
     return await startupScriptDetach(
-      await this.writeContext(containerId, options),
+      () => this.writeContext(containerId, options),
       options
     );
   }
@@ -442,7 +430,7 @@ export class TirContainerService {
     options: TirContainerAlertIdsOptions
   ): Promise<TirContainerAlertAttachResult> {
     return await alertAttach(
-      await this.writeContext(containerId, options),
+      () => this.writeContext(containerId, options),
       options
     );
   }
@@ -452,7 +440,7 @@ export class TirContainerService {
     options: TirContainerAlertIdsOptions
   ): Promise<TirContainerAlertAttachResult> {
     return await alertDetach(
-      await this.writeContext(containerId, options),
+      () => this.writeContext(containerId, options),
       options
     );
   }
@@ -462,8 +450,9 @@ export class TirContainerService {
     json = false
   ): Promise<TirContainerCreateCommandResult> {
     const timeoutMs = readWaitTimeout(options);
+    const flags = readCreateFlags(options);
     const credentials = await this.credentials(options);
-    const prepared = await prepareCreate(this.runtime, credentials, options);
+    const prepared = await prepareCreate(this.runtime, credentials, flags);
     if (prepared.spotWarning !== undefined) {
       this.runtime.stderr.write(`${prepared.spotWarning}\n`);
     }
@@ -535,7 +524,11 @@ export class TirContainerService {
       case 'add_ons':
         return await changeAddOns(task, group.addOns);
       case 'post_commit_behavior':
-        return await changePostCommitBehavior(task, group.behavior);
+        return await changePostCommitBehavior(
+          task,
+          group.behavior,
+          options.force
+        );
       case 'billing':
         return await convertToCommitted(task, group.billing, options.force);
       case 'image':
@@ -587,13 +580,17 @@ export class TirContainerService {
         'A workspace can only grow.'
       );
     }
-    await context.client.resizeDisk(context.ref.id, size);
+    try {
+      await context.client.resizeDisk(context.ref.id, size);
+    } catch (error: unknown) {
+      throw explainWriteError(error, context.ref.id);
+    }
     return {
       ...base,
       changed: true,
       disk_size_gb: size,
       item: await this.settle(context, 'running', undefined),
-      warnings: resizeWarnings(context.raw)
+      warnings: diskResizeWarnings(context.raw, 'container')
     };
   }
 
@@ -699,7 +696,7 @@ export class TirContainerService {
     }
 
     const committed = raw.sku_details?.plan?.sku_type === 'committed';
-    const question = `Delete container ${ref.id} (${raw.name}) and its workspace? The workspace cannot be recovered${committed ? ', and committed time is not refunded' : ''}.`;
+    const question = `Delete container ${ref.id} (${raw.name}) and its workspace? The workspace cannot be recovered${committed ? ', and committed time is not refunded' : ''}.${keptIpCharge(reserve, publicIp)}`;
     const result = {
       action: 'delete' as const,
       container_id: ref.id,
@@ -720,7 +717,9 @@ export class TirContainerService {
     try {
       await context.client.deleteNotebook(ref.id, reserve);
     } catch (error: unknown) {
-      throw explainDeleteError(error, reserve);
+      throw reserve
+        ? explainKeptIpRefusal(error, `Container ${ref.id} was not deleted`)
+        : error;
     }
     return {
       ...result,
@@ -954,9 +953,7 @@ export class TirContainerService {
   ): Promise<TirNotebookItem> {
     const intervalMs = this.pollIntervalMs();
     if (goal === 'restarted') {
-      // ponytail: a fixed pause before the first read, because the status
-      // can still say ready for a moment after a restart is accepted.
-      // Switch to "saw not ready, then ready" if live use shows a race.
+      // Pause once before polling a restart.
       await sleep(intervalMs);
     }
 
@@ -1214,10 +1211,10 @@ function readWaitTimeout(options: TirContainerWaitOptions): number | undefined {
     : undefined;
 }
 
-// ponytail: a test-only env var, because the built CLI used by the
-// integration tests cannot take a dependency. Unit tests inject
-// runtime.pollIntervalMs instead. Floored so a tiny value cannot turn a
-// --wait into back-to-back reads; the backend reads the cluster on each poll.
+// A test-only env var, because the built CLI used by the integration
+// tests cannot take a dependency. Unit tests inject runtime.pollIntervalMs
+// instead. Floored so a tiny value cannot turn a --wait into back-to-back
+// reads.
 function readTestPollIntervalMs(): number {
   const value = Number(process.env[POLL_INTERVAL_ENV_VAR]);
   return Number.isInteger(value) && value > 0
@@ -1282,17 +1279,6 @@ function explainCreateError(error: unknown, name: string): unknown {
     return nameTakenError(name, error);
   }
   return explainWriteError(error, undefined);
-}
-
-function explainDeleteError(error: unknown, reserve: boolean): unknown {
-  if (reserve && error instanceof AppError && error.httpStatus === 400) {
-    return rebuildError(error, {
-      code: error.code,
-      suggestion:
-        'The container was not deleted. Run delete without --reserve-public-ip, or free a reserved IP first.'
-    });
-  }
-  return error;
 }
 
 function normalizeSavedImageId(value: string): number {

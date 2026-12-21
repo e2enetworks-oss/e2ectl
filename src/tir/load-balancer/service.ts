@@ -20,10 +20,13 @@ import {
 } from '../../core/waiter.js';
 import {
   afterWrite,
+  formatHourlyRate,
   formatTirCommand,
   rebuildError,
   toTirStatus,
-  waitForDeleted
+  waitForDeleted,
+  withDeleteAtTerm,
+  withDoneIds
 } from '../api.js';
 import { getAutoscaleGroupPoolRef } from '../autoscale-group/index.js';
 import { getEndpointRef } from '../endpoint/index.js';
@@ -37,7 +40,6 @@ import {
   notSupportedMessage,
   publicText,
   usageError,
-  withDoneIds,
   type ErrorContext
 } from './errors.js';
 import {
@@ -95,9 +97,9 @@ import type {
   TirLoadBalancerCreateOptions,
   TirLoadBalancerDeleteCommandResult,
   TirLoadBalancerDeleteOptions,
-  TirLoadBalancerDomainAttachCommandResult,
-  TirLoadBalancerDomainAttachOptions,
-  TirLoadBalancerDomainDeleteCommandResult,
+  TirLoadBalancerDomainAddCommandResult,
+  TirLoadBalancerDomainAddOptions,
+  TirLoadBalancerDomainRemoveCommandResult,
   TirLoadBalancerDomainGetCommandResult,
   TirLoadBalancerDomainGetOptions,
   TirLoadBalancerDomainItem,
@@ -197,7 +199,7 @@ export class TirLoadBalancerService {
     const descending = options.order === 'desc';
     const name = options.name?.trim().toLowerCase() ?? '';
     const context = await this.context(options);
-    // The API ignores name and status filters, so both are applied here.
+    // The name and status filters are applied here.
     const rows = await read(
       () => context.client.listLoadBalancers(),
       errorContext(context)
@@ -322,11 +324,9 @@ export class TirLoadBalancerService {
         ? undefined
         : plan.committed.find((row) => row.plan_id === committedPlanId);
     if (committedPlanId !== undefined && committedRow === undefined) {
-      throw lbError(
-        'TIR_LOAD_BALANCER_PLAN_NOT_OFFERED',
+      throw usageError(
         `Price ${committedPlanId} is not a committed price of plan ${plan.name}.`,
-        `Pick a committed price of plan ${planId} from ${cmd('plan list --json')}.`,
-        2
+        `Pick a committed price of plan ${planId} from ${cmd('plan list --json')}.`
       );
     }
     const listenerPorts = protocols.map((protocol) =>
@@ -352,7 +352,11 @@ export class TirLoadBalancerService {
           : `${Math.round(upfront * 100) / 100} ${plan.currency ?? ''}`.trim();
       const term =
         committedRow.days === null ? 'its term' : `${committedRow.days} days`;
-      const question = `This charges ${amount} for ${term} for ${instances} instance(s) when the load balancer first starts serving, and is not refunded. Continue?`;
+      const question = withDeleteAtTerm(
+        `This charges ${amount} for ${term} for ${instances} instance(s) when the load balancer first starts serving, and is not refunded. Continue?`,
+        'load balancer',
+        postCommit
+      );
       if (!(await this.confirm(options.force, question))) {
         return {
           action: 'create',
@@ -549,24 +553,19 @@ export class TirLoadBalancerService {
         warnings: ['Plan and instance count are unchanged.']
       };
     }
-    const rate =
-      target?.hourly?.price === null || target?.hourly?.price === undefined
-        ? `the hourly rate of plan ${target?.name ?? raw.plan ?? planId ?? ''}`.trimEnd()
-        : `${target.hourly.price} ${target.currency ?? ''}`.trimEnd();
-    if (nodesChange) {
-      const capacity =
-        target === undefined
-          ? (raw.plan ?? 'the current plan')
-          : `${target.name}${target.lb_capacity?.requests === undefined ? '' : ` (${target.lb_capacity.requests} requests/sec)`}`;
-      const question = `Change load balancer ${id} to ${nodes} instance(s) on ${capacity}? It is billed at ${rate} per instance per hour from now; the time so far is billed at the old rate, and traffic moves as instances change. Continue?`;
-      if (!(await this.confirm(options.force, question))) {
-        return {
-          ...result,
-          cancelled: true,
-          changed: false,
-          item: toLoadBalancerItem(raw, { detail: false })
-        };
-      }
+    const rate = formatHourlyRate(
+      target?.hourly?.price,
+      target?.currency,
+      'instance'
+    );
+    const question = `Change load balancer ${id} to ${nodes} instance${nodes === 1 ? '' : 's'} on ${capacityText(target, raw)}? It is billed at ${rate} from now; the time so far is billed at the old rate.${nodesChange ? ' Traffic moves as instances change.' : ''} Continue?`;
+    if (!(await this.confirm(options.force, question))) {
+      return {
+        ...result,
+        cancelled: true,
+        changed: false,
+        item: toLoadBalancerItem(raw, { detail: false })
+      };
     }
     const body: Record<string, unknown> = {
       ...(planChanges ? { sku_item_price_id: planId } : {}),
@@ -589,7 +588,7 @@ export class TirLoadBalancerService {
       ...(planChanges && !nodesChange
         ? {
             warnings: [
-              `Load balancer ${id} is now billed at ${rate} per instance per hour from now; the time so far is billed at the old rate.`
+              `Load balancer ${id} is billed at ${rate} from now; the time so far is billed at the old rate.`
             ]
           }
         : {})
@@ -1228,10 +1227,10 @@ export class TirLoadBalancerService {
   }
 
   // eslint-disable-next-line eslint/complexity
-  async domainAttach(
+  async domainAdd(
     loadBalancerId: string,
-    options: TirLoadBalancerDomainAttachOptions
-  ): Promise<TirLoadBalancerDomainAttachCommandResult> {
+    options: TirLoadBalancerDomainAddOptions
+  ): Promise<TirLoadBalancerDomainAddCommandResult> {
     const domain = normalizeDomain(options.domain);
     const certificateId =
       options.certificateId === undefined
@@ -1314,7 +1313,7 @@ export class TirLoadBalancerService {
       );
     }
     const result = {
-      action: 'domain-attach' as const,
+      action: 'domain-add' as const,
       load_balancer_id: balancer.id,
       waited: false as const
     };
@@ -1356,10 +1355,10 @@ export class TirLoadBalancerService {
     };
   }
 
-  async domainDelete(
+  async domainRemove(
     loadBalancerId: string,
     options: TirLoadBalancerForceOptions
-  ): Promise<TirLoadBalancerDomainDeleteCommandResult> {
+  ): Promise<TirLoadBalancerDomainRemoveCommandResult> {
     const balancer = await this.balancer(loadBalancerId, options);
     assertWritable(balancer);
     assertBeenReady(balancer, 'changed');
@@ -1375,7 +1374,7 @@ export class TirLoadBalancerService {
       );
     }
     const result = {
-      action: 'domain-delete' as const,
+      action: 'domain-remove' as const,
       load_balancer_id: balancer.id,
       waited: false as const
     };
@@ -1469,7 +1468,7 @@ export class TirLoadBalancerService {
       throw lbError(
         'TIR_LOAD_BALANCER_CERT_IN_USE',
         `Certificate ${id} is used by load balancer ${users.join(', ')}.`,
-        `Remove the custom domain that uses it first: ${cmd(`domain delete ${users[0] ?? ''}`)}.`
+        `Remove the custom domain that uses it first: ${cmd(`domain remove ${users[0] ?? ''}`)}.`
       );
     }
     const result = {
@@ -1921,7 +1920,6 @@ export class TirLoadBalancerService {
             error.code === 'TIR_ENDPOINT_NOT_READY'
             ? rebuildError(error, {
                 code: error.code,
-                exitCode: EXIT_CODES.usage,
                 suggestion: `Wait until it is ready; see \`${formatTirCommand('endpoint list')}\`.`
               })
             : error;
@@ -2156,8 +2154,7 @@ function assertWritable(balancer: Balancer): void {
     throw lbError(
       'TIR_LOAD_BALANCER_NOT_SUPPORTED',
       notSupportedMessage(balancer.id),
-      `Check it with ${cmd(`get ${balancer.id}`)}.`,
-      2
+      `Check it with ${cmd(`get ${balancer.id}`)}.`
     );
   }
 }
@@ -2205,10 +2202,9 @@ function notReadyError(
   product: string
 ): CliError {
   return lbError(
-    'USAGE',
+    'TIR_NOT_RUNNING',
     `${what}; only a ${wanted} one can be a backend.`,
-    `Pick a ${wanted} one from \`${formatTirCommand(`${product} list`)}\`.`,
-    2
+    `Pick a ${wanted} one from \`${formatTirCommand(`${product} list`)}\`.`
   );
 }
 
@@ -2278,6 +2274,19 @@ function sortKeys(value: unknown): unknown {
   return value;
 }
 
+function capacityText(
+  plan: TirPlanItem | undefined,
+  raw: TirLoadBalancerApiItem
+): string {
+  if (plan === undefined) {
+    return raw.plan ?? 'the current plan';
+  }
+  const requests = plan.lb_capacity?.requests;
+  return requests === undefined
+    ? plan.name
+    : `${plan.name} (${requests} requests/sec)`;
+}
+
 // create names the committed price with its own flags; upgrade has none.
 function findHourlyPlan(
   plans: TirPlanItem[],
@@ -2292,15 +2301,13 @@ function findHourlyPlan(
   const committed = plans.find((row) =>
     row.committed.some((price) => price.plan_id === planId)
   );
-  throw lbError(
-    'TIR_LOAD_BALANCER_PLAN_NOT_OFFERED',
+  throw usageError(
     committed === undefined
       ? `Plan ${planId} is not a web load balancer plan in ${credentials.location ?? 'this location'}.`
       : `Plan ${planId} is a committed price; --plan-id takes the plan's hourly price id.`,
     committed === undefined
       ? `Pick a plan id from ${cmd('plan list')}.`
-      : `Pass --plan-id ${committed.hourly?.plan_id ?? '<hourly id>'}${committed.hourly === null || !billingFlags ? '' : ` with --billing-type committed --committed-plan-id ${planId}`}.`,
-    2
+      : `Pass --plan-id ${committed.hourly?.plan_id ?? '<hourly id>'}${committed.hourly === null || !billingFlags ? '' : ` with --billing-type committed --committed-plan-id ${planId}`}.`
   );
 }
 
@@ -2381,7 +2388,7 @@ function isDomainDone(item: TirLoadBalancerDomainItem, id: number): boolean {
     throw lbError(
       'TIR_LOAD_BALANCER_DOMAIN_FAILED',
       `The certificate for ${item.domain} could not be issued${item.reason === '' ? '' : `: ${item.reason}`}`,
-      `Check the CNAME, then attach the domain again with ${cmd(`domain attach ${id} --domain ${item.domain}`)}.`
+      `Check the CNAME, then add the domain again with ${cmd(`domain add ${id} --domain ${item.domain}`)}.`
     );
   }
   return item.status === 'active';

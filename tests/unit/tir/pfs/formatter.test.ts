@@ -41,7 +41,7 @@ describe('renderTirPfsResult', () => {
     );
     expect(
       render({
-        action: 'update',
+        action: 'resize',
         changed: true,
         item: PFS,
         pfs_id: 31,
@@ -50,7 +50,7 @@ describe('renderTirPfsResult', () => {
     ).toContain('Resized PFS 31');
     expect(
       render({
-        action: 'update',
+        action: 'resize',
         changed: false,
         item: PFS,
         pfs_id: 31,

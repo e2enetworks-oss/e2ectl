@@ -84,11 +84,11 @@ Prepaid accounts need about one hour of credit to start.
 ## Grow the cluster
 
 ```bash
-e2ectl tir vector-db resize 7001 --nodes 5
+e2ectl tir vector-db scale 7001 --nodes 5
 ```
 
 Adding nodes bills them from now and cannot be undone; the CLI asks first. New nodes start empty:
-existing data is not rebalanced onto them. The command takes exactly one of `--nodes` or `--disk`.
+existing data is not rebalanced onto them.
 
 ## Grow the disk
 
@@ -183,9 +183,10 @@ stderr and nothing on stdout. The write shapes are:
 - `{"action":"create","items":[{...}],"waited":true}`
 - `{"action":"start","vector_db_id":7001,"changed":true,"waited":true,"item":{...}}`, and the same
   for `stop`
-- `{"action":"resize","vector_db_id":7001,"changed":true,"cancelled":false,"node_count":5,
-"waited":false,"item":{...}}` for nodes; a disk resize has `disk_size_gb` in place of `node_count`
-  and no `cancelled`
+- `{"action":"scale","vector_db_id":7001,"changed":true,"cancelled":false,"node_count":5,
+"waited":false,"item":{...}}`
+- `{"action":"resize","vector_db_id":7001,"changed":true,"disk_size_gb":100,"waited":false,
+"item":{...}}`
 - `{"action":"delete","vector_db_id":7001,"cancelled":false,"waited":false}`
 - `{"action":"snapshot-create","vector_db_id":7001,"items":[{...}],"waited":true}`
 - `{"action":"snapshot-restore","vector_db_id":7001,"snapshot_id":31,"changed":true,

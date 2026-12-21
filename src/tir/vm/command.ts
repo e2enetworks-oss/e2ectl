@@ -66,7 +66,7 @@ function addWaitOptions(
 function addBillingOptions(command: Command, billingDefault?: string): Command {
   const billingType = new Option(
     '--billing-type <billingType>',
-    'Billing type.'
+    'How the plan is billed.'
   ).choices(['hourly', 'committed']);
   return command
     .addOption(
@@ -199,7 +199,7 @@ export function buildTirVmCommand(runtime: CliRuntime): Command {
     command
       .command('resize <vmId>')
       .description(
-        'Grow the VM disk; then grow the partition inside the guest.'
+        "Grow the VM disk; it never shrinks, and storage above the plan's included size is billed per GB. Then grow the partition inside the guest."
       )
       .requiredOption(
         '--disk <GB>',
@@ -338,7 +338,7 @@ function buildCreateCommand(command: Command): Command {
     )
     .requiredOption(
       '--name <name>',
-      'Name: starts with a letter; letters, digits, - and _; up to 50.'
+      'Name: starts with a letter, ends with a letter or digit; letters, digits, - and _; up to 50.'
     )
     .option(
       '--image-version-id <imageVersionId>',
@@ -600,6 +600,13 @@ function buildStorageCommand(
 ): Command {
   const group = new Command(side).description(`${label} attached to a VM.`);
   const flag = `--${side}-id`;
+  addTirContextOptions(
+    group.command('list <vmId>').description(`List the ${label} of a VM.`)
+  ).action(
+    async (vmId: string, options: TirVmContextOptions, context: Command) => {
+      write(await service[`${side}List`](vmId, options), context);
+    }
+  );
   const attach = group
     .command('attach <vmId>')
     .description(`Attach ${label}. A running VM asks before a restart.`)
@@ -686,12 +693,19 @@ async function detachStorage(
 function buildAlertCommand(service: TirVmService, write: Write): Command {
   const alert = new Command('alert').description('Alerts attached to a VM.');
   addTirContextOptions(
+    alert.command('list <vmId>').description('List the alerts of a VM.')
+  ).action(
+    async (vmId: string, options: TirVmContextOptions, context: Command) => {
+      write(await service.alertList(vmId, options), context);
+    }
+  );
+  addTirContextOptions(
     alert
       .command('attach <vmId>')
       .description('Attach alert rules to a running VM.')
       .requiredOption(
         '--alert-id <alertId>',
-        `Alert from \`${formatTirCommand('alert list')}\`. Repeat for more.`,
+        `Alert id from \`${formatTirCommand('alert list --resource-type vm')}\`. Repeat for more.`,
         collect
       )
   ).action(

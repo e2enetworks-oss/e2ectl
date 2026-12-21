@@ -691,7 +691,7 @@ describe('tir kubernetes against a fake TIR API', () => {
     }
   });
 
-  it('resizes: asks on shrink, no-ops the same size, and sends autoscaling', async () => {
+  it('scales: asks on shrink, no-ops the same size, and sends autoscaling', async () => {
     const fixture = await start({
       'PUT /gpu/tenant_clusters/103/node-pools/412/autoscaling/': () => ok({})
     });
@@ -701,7 +701,7 @@ describe('tir kubernetes against a fake TIR API', () => {
         'tir',
         'kubernetes',
         'node-pool',
-        'resize',
+        'scale',
         '103',
         '412',
         '--nodes',
@@ -715,7 +715,7 @@ describe('tir kubernetes against a fake TIR API', () => {
         'tir',
         'kubernetes',
         'node-pool',
-        'resize',
+        'scale',
         '103',
         '412',
         '--nodes',
@@ -729,7 +729,7 @@ describe('tir kubernetes against a fake TIR API', () => {
         'tir',
         'kubernetes',
         'node-pool',
-        'resize',
+        'scale',
         '103',
         '412',
         '--nodes',

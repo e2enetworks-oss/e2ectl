@@ -152,10 +152,24 @@ describe('tir sfs', () => {
     });
   });
 
+  it('keeps a create with an unknown result uncertain, whatever its text', async () => {
+    const mocks = sfsMocks();
+    mocks.createSfs.mockRejectedValueOnce(
+      new AppError('failed', {
+        apiErrors: { name: ['SfsDetail with the same name already exists.'] },
+        code: 'TIR_WRITE_UNCERTAIN',
+        httpStatus: 500
+      })
+    );
+    await expect(
+      run(['tir', 'sfs', 'create', '--name', 'shared', '--size', '500'], mocks)
+    ).rejects.toMatchObject({ code: 'TIR_WRITE_UNCERTAIN' });
+  });
+
   it('does not call E2E when the size is unchanged', async () => {
     const mocks = sfsMocks();
     const { stderr, stdout } = await run(
-      ['--json', 'tir', 'sfs', 'update', '9', '--size', '1500'],
+      ['--json', 'tir', 'sfs', 'resize', '9', '--size', '1500'],
       mocks
     );
 
@@ -168,7 +182,7 @@ describe('tir sfs', () => {
     const mocks = sfsMocks();
 
     await expect(
-      run(['tir', 'sfs', 'update', '9', '--size', '1000'], mocks)
+      run(['tir', 'sfs', 'resize', '9', '--size', '1000'], mocks)
     ).rejects.toMatchObject({
       code: 'USAGE',
       message: '--size must be larger than 1500 GB.'
@@ -179,13 +193,13 @@ describe('tir sfs', () => {
   it('grows an SFS and returns the new item', async () => {
     const mocks = sfsMocks();
     const { stdout } = await run(
-      ['--json', 'tir', 'sfs', 'update', '9', '--size', '2000'],
+      ['--json', 'tir', 'sfs', 'resize', '9', '--size', '2000'],
       mocks
     );
 
     expect(mocks.updateSfs).toHaveBeenCalledWith(9, 2000);
     expect(JSON.parse(stdout)).toEqual({
-      action: 'update',
+      action: 'resize',
       changed: true,
       item: expect.objectContaining({ size_gb: 2000 }) as unknown,
       sfs_id: 9,
@@ -198,7 +212,7 @@ describe('tir sfs', () => {
     mocks.updateSfs.mockRejectedValueOnce(apiError(412, 'SFS updation failed'));
 
     await expect(
-      run(['tir', 'sfs', 'update', '9', '--size', '2000'], mocks)
+      run(['tir', 'sfs', 'resize', '9', '--size', '2000'], mocks)
     ).rejects.toMatchObject({ code: 'TIR_WRITE_UNCERTAIN', exitCode: 1 });
   });
 

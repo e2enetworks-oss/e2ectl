@@ -353,6 +353,22 @@ describe('tir container delete', () => {
     });
   });
 
+  it('names the charge of keeping the public IP', async () => {
+    const harness = await createHarness();
+
+    await expect(
+      harness.run(['delete', '4821', '--reserve-public-ip'])
+    ).rejects.toMatchObject({
+      code: 'CONFIRMATION_REQUIRED',
+      details: [
+        expect.stringContaining(
+          'Keeping its public IP 203.0.113.10 charges one month now and is billed monthly until you release it.'
+        )
+      ]
+    });
+    expect(harness.notebooks.deleteNotebook).not.toHaveBeenCalled();
+  });
+
   it('keeps the public IP when asked', async () => {
     const harness = await createHarness();
 
@@ -415,6 +431,26 @@ describe('tir container delete', () => {
 });
 
 describe('tir container resize', () => {
+  it('says a refused disk resize changed nothing', async () => {
+    const harness = await createHarness();
+    harness.notebooks.resizeDisk.mockRejectedValueOnce(
+      new AppError('Precondition Failed', {
+        apiErrors: 'Container Disk Size updation failed',
+        code: 'API_REQUEST_FAILED',
+        exitCode: 1,
+        httpStatus: 412
+      })
+    );
+    await expect(
+      harness.run(['resize', '4821', '--disk', '500'])
+    ).rejects.toMatchObject({
+      code: 'TIR_DISK_RESIZE_FAILED',
+      exitCode: 1,
+      message:
+        'E2E could not change the disk size. The saved size and price stay the same.'
+    });
+  });
+
   it('grows the workspace and warns it takes a while to show', async () => {
     const harness = await createHarness();
 
@@ -555,23 +591,54 @@ describe('tir container stop and delete edge paths', () => {
     expect(harness.notebooks.runAction).not.toHaveBeenCalled();
   });
 
-  it('explains a delete failure when reserving the IP', async () => {
-    const harness = await createHarness();
-    harness.notebooks.deleteNotebook.mockRejectedValue(
-      new AppError('TIR API request failed', {
-        apiErrors: 'nope',
-        code: 'API_REQUEST_FAILED',
-        httpStatus: 400
-      })
-    );
+  it.each([
+    [
+      400,
+      'You have reached the maximum limit for reserving IPs.',
+      'TIR_RESERVED_IP_LIMIT',
+      'no IP was reserved'
+    ],
+    [
+      400,
+      'VPC IP Attach is currently in progress. Please wait for it to complete.',
+      'TIR_WRITE_UNCERTAIN',
+      'e2ectl tir reserved-ip list'
+    ],
+    [
+      412,
+      'Container deletion failed',
+      'TIR_WRITE_UNCERTAIN',
+      'e2ectl tir reserved-ip list'
+    ],
+    [
+      400,
+      'Save Image operation is currently in progress. Please wait for it to complete.',
+      'API_REQUEST_FAILED',
+      undefined
+    ]
+  ])(
+    'says whether the IP can be billed when a delete fails: %i %s',
+    async (httpStatus, apiErrors, code, hint) => {
+      const harness = await createHarness();
+      harness.notebooks.deleteNotebook.mockRejectedValue(
+        new AppError('TIR API request failed', {
+          apiErrors,
+          code: 'API_REQUEST_FAILED',
+          httpStatus
+        })
+      );
 
-    await expect(
-      harness.run(['delete', '4821', '--reserve-public-ip', '--force'])
-    ).rejects.toMatchObject({
-      code: 'API_REQUEST_FAILED',
-      suggestion: expect.stringContaining('reserve') as unknown
-    });
-  });
+      await expect(
+        harness.run(['delete', '4821', '--reserve-public-ip', '--force'])
+      ).rejects.toMatchObject({
+        code,
+        suggestion:
+          hint === undefined
+            ? undefined
+            : (expect.stringContaining(hint) as unknown)
+      });
+    }
+  );
 
   it('passes a plain delete failure through', async () => {
     const harness = await createHarness();

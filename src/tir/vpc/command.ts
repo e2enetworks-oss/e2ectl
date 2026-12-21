@@ -79,7 +79,7 @@ export function buildTirVpcCommand(runtime: CliRuntime): Command {
       )
       .requiredOption(
         '--name <name>',
-        'Name: starts with a letter; letters, digits, - and _; up to 50.'
+        'Name: starts with a letter, ends with a letter or digit; letters, digits, - and _; up to 50. Not "default".'
       )
       .requiredOption(
         '--cidr <cidr>',

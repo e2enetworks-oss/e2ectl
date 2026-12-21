@@ -65,7 +65,7 @@ docs/
 - `service.ts` owns validation, defaults, prompts, and orchestration.
 - `client.ts` owns reusable API paths and response parsing.
 - `formatter.ts` owns human-readable output and deterministic `--json` output.
-- `types/` owns interfaces and type aliases only.
+- `types.ts` owns interfaces and type aliases only.
 - Shared transport and API failure handling stay in `src/http/`.
 - A product is a folder such as `src/myaccount/node/`. Other code uses it only through its `index.ts`; the lint step enforces this.
 - Start a new product with `make new-domain <platform>/<product>`, for example `make new-domain myaccount/eos`. It creates the files above with one `list` command and a test, and registers the product.
@@ -83,20 +83,32 @@ Keep the service readable as orchestration:
 normalize input -> call client -> map response -> return command result
 ```
 
-Type-only files should live under a domain `types/` folder so coverage tools can exclude them consistently.
+Keep a product's interfaces and type aliases in its `types.ts`, so coverage tools can exclude them consistently.
+
+### TIR names
+
+`tests/unit/app/tir-grammar.test.ts` checks most of these.
+
+- `resize` changes a storage size in GB (`--disk` on compute, `--size` on storage). `scale` changes how many members run. `upgrade` changes the plan. `update` changes settings.
+- Each product has one word for its members: `worker` on endpoints, `vm` on Auto Scaling Groups, `node` elsewhere. `replica` is only a database read replica, the training cluster log picker and the vector database replication factor.
+- A count is the plural noun (`--nodes`, `--vms`, `--workers`, also with `--min-` and `--max-`). One member is `--<noun>-name`, and an id is `--<noun>-id`. `--count` is only for making several copies of a resource.
+- Undo a verb with its pair: `create`/`delete` for a resource, `attach`/`detach` for a link to something that exists on its own, `add`/`remove` for an entry inside the parent.
+- The same thing has the same flag on every product, for example `--public-image`.
 
 ### Shared TIR helpers
 
 Every `tir` product uses these instead of its own copy:
 
 - `toTirStatus()` (`src/tir/api.ts`): every `status` in output and every `--wait` check is the API value lower-cased, spaces and dashes as `_`, never renamed. Slurm `state` values pass through.
-- TIR failures arrive already sorted: 403s carry `TIR_FORBIDDEN`, `TIR_FREE_LIMIT`, `TIR_BLOCKED`, `TIR_LOCKED` or `TIR_ACCOUNT_STATE`, and a write with an unknown outcome `TIR_WRITE_UNCERTAIN`. Decide from `httpStatus` and your own pre-read, and read the API's raw `errors` from `AppError.apiErrors`, never from the message text. A multi-id command that fails part way sets `doneIds`.
+- TIR failures arrive already sorted: 403s carry `TIR_FORBIDDEN`, `TIR_FREE_LIMIT`, `TIR_BLOCKED`, `TIR_LOCKED` or `TIR_ACCOUNT_STATE`, and a write with an unknown outcome `TIR_WRITE_UNCERTAIN`. Decide from `httpStatus` and your own pre-read, and read the API's raw `errors` from `AppError.apiErrors`, never from the message text. A multi-id command that fails part way throws `withDoneIds(error, ids)` with the ids from its id flag, never the parent's id.
 - `waitForStatus()` and `parseWaitTimeout()` (`src/core/waiter.ts`) for `--wait` and `--wait-timeout`: pass `poll: { intervalMs, timeoutMs: parseWaitTimeout(flag) }`; the timeout is a deadline, not a count of reads, checked between reads (a read in flight finishes). A wait whose reads keep failing throws exit 1 `WAIT_CHECK_FAILED` with the read error as `cause`; add the resource id to `details` if you catch it. `tirWaitTimeoutError()` for the timeout.
 - `afterWrite(id, run)` (`src/tir/api.ts`) wraps everything after a create's POST or an update's PUT has succeeded: the `--wait` and the re-read that fills `item`. Every failure from `run` is rethrown as an `AppError` (anything else becomes `UNEXPECTED_ERROR`, with the original as `cause`) whose `doneIds` hold the written id, added to any ids it already had (`done_ids` in `--json`, `Done: <id>` in human output), with exit 5 turned into 1 and the code and message kept. The command prints no success envelope then, so stdout stays empty. Never set `doneIds` by hand for this.
+- Exit codes: 2 when the CLI refused the command itself and sent no change, 1 when E2E refused it or the resource is in the wrong state, with a named code. A code always means the same thing. Every code is listed in `docs/user-guides/error-codes.md`; a test fails until a new one is added there.
 - `normalizePositiveId()` / `normalizePositiveIds()` (`src/core/normalize.ts`) for ids; `parseMountFlag()` and `assertUniqueMountPaths()` (`src/tir/mount.ts`) for mounts.
 - `confirmUnlessForced()` with `formatUpfrontChargeQuestion()` before an upfront committed charge.
 - `tirApiText()` gives the API's `errors` as one string to match domain texts; `rebuildError()` gives a failure a new code, message or next step and keeps its exit code unless told otherwise. `normalizeMinimumInteger()` (`src/core/normalize.ts`) for sizes.
 - Storage and registry helpers for compute products, through each product's `index.ts`: `assertPfsLocation()` (`src/tir/pfs`) for every `--pfs-id`; `getTirSfsName()`, `getTirPfsName()`, `getTirDatasetName()` for training mounts; `buildImageRef()` (`src/tir/registry`) for `--registry-image <repo>:<tag>`, pinned by digest.
+- `src/tir/locations.ts` is the one place that knows which TIR products a location lacks. Add a command path to its list when the console does not offer the product in Chennai3; use `assertOfferedIn()` for an option with its own locations.
 - For compute creates: `resolveSshKeys()` (`src/tir/ssh-key`) turns key ids into the caller's saved key text, `findSshGroup()` (`src/tir/security-group`) finds the project's default SSH group, and `assertUsableReservedIp()` (`src/tir/reserved-ip`) checks a `--reserved-ip-id` is free here. Import them through each product's `index.ts`.
 - `readTextInput()` (`src/core/text-input.ts`) reads a file flag, or stdin when the value is `-`.
 - Containers and VMs share `src/tir/notebook` (through its `index.ts`): the one `/notebooks/` client, `readCompute()` (the guard every command runs first: not found, the other kind, `TIR_LOCKED`, `TIR_BLOCKED` with `allowBlocked` for stop, VM recovery mode), `toTirNotebookItem()` (the container/VM object), `parseNotebookMountFlag()` (the notebook-only mount paths) and `tirNotebookStatusLabel()` for tables.

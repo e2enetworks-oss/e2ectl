@@ -6,8 +6,7 @@ export interface EosBucketApiItem {
   versioning_status?: string | null;
 }
 
-// E2E returns secret_key in key lists and bucket access lists; the CLI
-// never reads it from there. A secret is shown only by key create.
+// A secret is shown only by key create.
 export interface EosKeyApiItem {
   access_key: string;
   disabled?: boolean;

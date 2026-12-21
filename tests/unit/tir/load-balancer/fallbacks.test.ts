@@ -1,9 +1,5 @@
 // Sparse API replies, rarer refusals and the paths they take.
-import { AppError } from '../../../../src/core/errors.js';
-import {
-  explainError,
-  withDoneIds
-} from '../../../../src/tir/load-balancer/errors.js';
+import { explainError } from '../../../../src/tir/load-balancer/errors.js';
 import { toLoadBalancerItem } from '../../../../src/tir/load-balancer/mappers.js';
 import { toSeriesPoints } from '../../../../src/tir/load-balancer/observe.js';
 import {
@@ -470,7 +466,7 @@ describe('tir load-balancer create and upgrade edge cases', () => {
     await harness.run(['upgrade', '9001', '--ha'], { json: false });
 
     expect(harness.confirm).toHaveBeenCalledWith(
-      'Change load balancer 9001 to 2 instance(s) on Web 50K (50000 requests/sec)? It is billed at 2.5 INR per instance per hour from now; the time so far is billed at the old rate, and traffic moves as instances change. Continue?'
+      'Change load balancer 9001 to 2 instances on Web 50K (50000 requests/sec)? It is billed at 2.5 INR per instance per hour from now; the time so far is billed at the old rate. Traffic moves as instances change. Continue?'
     );
   });
 
@@ -491,7 +487,7 @@ describe('tir load-balancer create and upgrade edge cases', () => {
     await unpriced.run(['upgrade', '9001', '--no-ha'], { json: false });
     expect(unpriced.confirm).toHaveBeenCalledWith(
       expect.stringContaining(
-        'on Web 50K (50000 requests/sec)? It is billed at the hourly rate of plan Web 50K per instance'
+        "on Web 50K (50000 requests/sec)? It is billed at the plan's hourly rate from now"
       )
     );
 
@@ -507,7 +503,7 @@ describe('tir load-balancer create and upgrade edge cases', () => {
     await retired.run(['upgrade', '9001', '--no-ha'], { json: false });
     expect(retired.confirm).toHaveBeenCalledWith(
       expect.stringContaining(
-        'to 1 instance(s) on Web 20K? It is billed at the hourly rate of plan Web 20K per instance'
+        "to 1 instance on Web 20K? It is billed at the plan's hourly rate from now"
       )
     );
   });
@@ -754,7 +750,7 @@ describe('tir load-balancer domains, certificates and security groups', () => {
     const error = await failureOf(
       harness.run([
         'domain',
-        'attach',
+        'add',
         '9001',
         '--domain',
         'api.example.com',
@@ -783,7 +779,7 @@ describe('tir load-balancer domains, certificates and security groups', () => {
       await harness.run(
         [
           'domain',
-          'attach',
+          'add',
           '9001',
           '--domain',
           'api.example.com',
@@ -793,7 +789,7 @@ describe('tir load-balancer domains, certificates and security groups', () => {
         ],
         { json: false }
       )
-    ).toBe('Attached the domain to load balancer 9001.\nNo custom domain.\n');
+    ).toBe('Added the domain to load balancer 9001.\nNo custom domain.\n');
   });
 
   it('deletes a certificate whose users are not listed', async () => {
@@ -910,13 +906,5 @@ describe('tir load-balancer helpers', () => {
         text
       ).toMatchObject({ message });
     }
-  });
-
-  it('passes a non-CLI error through untouched', () => {
-    const error = new Error('boom');
-    expect(withDoneIds(error, [9001])).toBe(error);
-    expect(withDoneIds(new AppError('x', { code: 'X' }), [9001])).toMatchObject(
-      { doneIds: [9001] }
-    );
   });
 });

@@ -11,7 +11,9 @@ The guides are split into two paths:
 
 - [Quickstart](./quickstart.md) for the safest first path from install to a working profile
 - [Create your first node](./workflows/first-node.md) for the first complete operator journey
+- [TIR containers](./tir-containers.md) to create your first TIR container
 - [Automation cookbook](./automation.md) if you are scripting from day one
+- [Error codes](./error-codes.md) for every `code` and exit code the CLI can return
 
 ## Common Tasks
 
@@ -35,6 +37,7 @@ The guides are split into two paths:
 - [SSH key](./ssh-key.md)
 - [Support ticket](./support-ticket.md)
 - [TIR](./tir.md)
+- [TIR command reference](./tir-commands.md)
 - [TIR containers](./tir-containers.md)
 - [TIR VMs](./tir-vm.md)
 - [TIR Kubernetes](./tir-kubernetes.md)

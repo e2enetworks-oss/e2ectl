@@ -17,6 +17,7 @@ describe('TirPrivateClusterApiClient', () => {
     await client.setProjectNodes(31, 501, 3);
     await client.deleteCluster(31);
     await client.listProjectAllocations();
+    await client.listNodes(401);
 
     expect(calls).toEqual([
       { method: 'GET', options: undefined, path: '/private-cluster/' },
@@ -43,7 +44,12 @@ describe('TirPrivateClusterApiClient', () => {
         }
       },
       { method: 'DELETE', options: undefined, path: '/private-cluster/31/' },
-      { method: 'GET', options: undefined, path: '/node-allocations/' }
+      { method: 'GET', options: undefined, path: '/node-allocations/' },
+      {
+        method: 'GET',
+        options: undefined,
+        path: '/node-allocations/401/nodes-info/'
+      }
     ]);
   });
 

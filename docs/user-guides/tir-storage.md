@@ -6,7 +6,7 @@ Three kinds of TIR storage, each in the current TIR project and location:
 
 - `e2ectl tir dataset`: object storage (`--type eos`, a new bucket) or a disk (`--type disk`), and
   the files in object storage (`tir dataset object`).
-- `e2ectl tir sfs`: a shared file system that containers and training clusters mount.
+- `e2ectl tir sfs`: a shared file system that containers, VMs and training clusters mount.
 - `e2ectl tir pfs`: a parallel file system for heavy I/O, offered in Delhi only.
 
 ## Before You Start
@@ -18,13 +18,13 @@ Three kinds of TIR storage, each in the current TIR project and location:
 
 ## Which Storage Do I Need?
 
-| Storage                    | Sizes               | Who can mount it                                  | Where          |
-| -------------------------- | ------------------- | ------------------------------------------------- | -------------- |
-| Dataset, object storage    | grows as you upload | containers, VMs (after create), training clusters | Delhi, Chennai |
-| Dataset, disk (filesystem) | 10 GB and up        | one container at a time                           | Delhi, Chennai |
-| Dataset, disk (block)      | 10 GB and up        | one VM at a time, as a raw disk                   | Delhi, Chennai |
-| SFS                        | 250 GB and up       | containers and training clusters, many at once    | Delhi, Chennai |
-| PFS                        | 1000 GB and up      | containers and training clusters                  | Delhi only     |
+| Storage                    | Sizes               | Who can mount it                                    | Where                                       |
+| -------------------------- | ------------------- | --------------------------------------------------- | ------------------------------------------- |
+| Dataset, object storage    | grows as you upload | containers, VMs (after create), training clusters   | Delhi, Chennai, Chennai3                    |
+| Dataset, disk (filesystem) | 10 GB and up        | one container at a time                             | Delhi, Chennai, Chennai3                    |
+| Dataset, disk (block)      | 10 GB and up        | one VM at a time, as a raw disk                     | Delhi, Chennai, Chennai3 (which has no VMs) |
+| SFS                        | 250 GB and up       | containers, VMs and training clusters, many at once | Delhi, Chennai, Chennai3                    |
+| PFS                        | 1000 GB and up      | containers, VMs and training clusters               | Delhi only                                  |
 
 A training cluster needs at least one of them. SFS is ready at once; PFS and datasets take a
 moment to set up, so their `create` takes `--wait`.
@@ -117,15 +117,15 @@ follow the same rule, up to 50 characters. Every `tir pfs` command outside Delhi
 ### Grow Storage
 
 ```bash
-e2ectl tir dataset update <dataset-id> --size 200
-e2ectl tir sfs update <sfs-id> --size 1000
-e2ectl tir pfs update <pfs-id> --size 3000 --wait
+e2ectl tir dataset resize <dataset-id> --size 200
+e2ectl tir sfs resize <sfs-id> --size 1000
+e2ectl tir pfs resize <pfs-id> --size 3000 --wait
 ```
 
 Storage only grows, and stays online. Asking for the current size changes nothing and says so.
 Only disk datasets can grow. A block disk on a VM shows its new size only after you detach it and
-attach it again; unmount it inside the VM first. `pfs update --wait` also checks that the new size
-applied, because the PFS service reports ok even when a resize failed.
+attach it again; unmount it inside the VM first. `pfs resize --wait` also checks that the new size
+applied.
 
 ### Delete Safely
 
@@ -144,7 +144,7 @@ reused in the same project.
 
 ## Waiting
 
-`dataset create`, `pfs create` and `pfs update` take `--wait` and `--wait-timeout` (`30s`, `10m`,
+`dataset create`, `pfs create` and `pfs resize` take `--wait` and `--wait-timeout` (`30s`, `10m`,
 `1h30m`). Defaults: 10 minutes for datasets, 30 minutes for PFS. Progress goes to stderr, so
 stdout stays one JSON document under `--json`. If time runs out the command exits 1 with
 `TIR_WAIT_TIMEOUT`; the storage still exists and is billed.
@@ -153,7 +153,7 @@ Once a create or resize has gone through, a failure after it (the wait running o
 ending in `error`, or reads of it failing) never exits 5 and prints nothing on stdout. The command
 exits 1, and the error carries the id: `done_ids: [<id>]` under `--json`, `Done: <id>` under
 Details otherwise. Check that id with `get` before running `create` again. The same holds for the
-read that follows `dataset update` and `pfs update`.
+read that follows `dataset resize` and `pfs resize`.
 
 ## JSON
 
@@ -189,8 +189,8 @@ File commands return `{"action": "object-list", "dataset_id": 31, "items": [{"na
 "object-delete", ..., "cancelled": false, "waited": false}`. `empty` returns `{"action": "empty",
 "dataset_id": 31, "cancelled": false, "waited": false}`.
 
-Creates return `{"action": "create", "items": [...], "waited": ...}`; updates return
-`{"action": "update", "<noun>_id": ..., "changed": ..., "waited": ..., "item": {...}}`; deletes
+Creates return `{"action": "create", "items": [...], "waited": ...}`; resizes return
+`{"action": "resize", "<noun>_id": ..., "changed": ..., "waited": ..., "item": {...}}`; deletes
 return `{"action": "delete", "<noun>_id": ..., "cancelled": ..., "waited": false}`.
 
 ## Errors And What To Do

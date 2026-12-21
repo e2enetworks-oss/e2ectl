@@ -6,7 +6,7 @@ import {
   type ResolvedCredentials
 } from '../../config/index.js';
 import { formatMyAccountCommand } from '../api.js';
-import { CliError, EXIT_CODES } from '../../core/errors.js';
+import { CliError, EXIT_CODES, unexpectedMessage } from '../../core/errors.js';
 import { normalizeRequiredNumericId } from '../../core/normalize.js';
 import { pollUntilFound } from '../../core/waiter.js';
 import {
@@ -151,6 +151,8 @@ const RESERVED_IP_POLL_INTERVAL_MS = readPositiveIntegerEnv(
   1_500
 );
 
+const RESERVED_IP_CREATED_HINT = `The reserved IP was created. Check with ${formatMyAccountCommand('reserved-ip list')} before creating another.`;
+
 export class ReservedIpService {
   constructor(private readonly dependencies: ReservedIpServiceDependencies) {}
 
@@ -190,7 +192,20 @@ export class ReservedIpService {
         attempts: RESERVED_IP_POLL_ATTEMPTS,
         intervalMs: RESERVED_IP_POLL_INTERVAL_MS
       }
-    );
+    ).catch((error: unknown) => {
+      // The address is reserved and billed, so this must name it and never
+      // exit 5: a retry reserves a second one.
+      throw new CliError(
+        `Reserved IP ${createdReservedIp.ip_address} was created, but reading it back failed.`,
+        {
+          cause: error,
+          code: 'RESERVED_IP_READ_FAILED',
+          details: [`Reason: ${unexpectedMessage(error)}`],
+          exitCode: EXIT_CODES.general,
+          suggestion: RESERVED_IP_CREATED_HINT
+        }
+      );
+    });
 
     if (reservedIp === undefined) {
       throw new CliError(
@@ -198,7 +213,7 @@ export class ReservedIpService {
         {
           code: 'RESERVED_IP_INVENTORY_TIMEOUT',
           exitCode: EXIT_CODES.general,
-          suggestion: `The reserved IP was created. Check with ${formatMyAccountCommand('reserved-ip list')} before creating another.`
+          suggestion: RESERVED_IP_CREATED_HINT
         }
       );
     }

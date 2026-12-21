@@ -373,7 +373,7 @@ describe('tir load-balancer create', () => {
       const error = await failureOf(
         harness.run(['create', '--name', 'web', '--plan-id', planId])
       );
-      expect(error.code).toBe('TIR_LOAD_BALANCER_PLAN_NOT_OFFERED');
+      expect(error.code).toBe('USAGE');
       expect(error.exitCode).toBe(2);
       expect(error.message).toContain(text);
       if (planId === '4103') {
@@ -399,6 +399,31 @@ describe('tir load-balancer create', () => {
       'is not a committed price of plan Web 100K'
     );
     expect(harness.client.createLoadBalancer).not.toHaveBeenCalled();
+  });
+
+  it('says a committed load balancer is deleted at the end of the term', async () => {
+    const harness = await createHarness({ interactive: true });
+    await harness.run(
+      [
+        'create',
+        '--name',
+        'web',
+        '--plan-id',
+        '4102',
+        '--billing-type',
+        'committed',
+        '--committed-plan-id',
+        '4103',
+        '--post-commit-behavior',
+        'delete'
+      ],
+      { json: false }
+    );
+    expect(harness.confirm).toHaveBeenCalledWith(
+      expect.stringContaining(
+        'At the end of the term the load balancer is deleted. Continue?'
+      )
+    );
   });
 
   it('asks before a committed charge and sends the end-of-term plan', async () => {
@@ -769,7 +794,7 @@ describe('tir load-balancer update', () => {
       legacy.run(['update', '9001', '--name', 'shop'])
     );
     expect(legacyError.code).toBe('TIR_LOAD_BALANCER_NOT_SUPPORTED');
-    expect(legacyError.exitCode).toBe(2);
+    expect(legacyError.exitCode).toBe(1);
 
     const starting = await createHarness({
       client: {
@@ -785,12 +810,17 @@ describe('tir load-balancer update', () => {
 });
 
 describe('tir load-balancer upgrade', () => {
-  it('warns with the new rate for a plan-only change and does not ask', async () => {
+  it('asks with the new rate before a plan-only change', async () => {
     const harness = await createHarness({ interactive: true });
 
-    const result = await harness.run(['upgrade', '9001', '--plan-id', '4105']);
+    const result = await harness.run([
+      'upgrade',
+      '9001',
+      '--plan-id',
+      '4105',
+      '--force'
+    ]);
 
-    expect(harness.confirm).not.toHaveBeenCalled();
     expect(harness.client.resizeLoadBalancer).toHaveBeenCalledWith(9001, {
       sku_item_price_id: 4105
     });
@@ -799,10 +829,21 @@ describe('tir load-balancer upgrade', () => {
       changed: true,
       item: { billing: { plan_id: 4105 } },
       warnings: [
-        'Load balancer 9001 is now billed at 4.5 INR per instance per hour from now; the time so far is billed at the old rate.'
+        'Load balancer 9001 is billed at 4.5 INR per instance per hour from now; the time so far is billed at the old rate.'
       ]
     });
     expect(result).not.toHaveProperty('billing');
+
+    const declined = await createHarness({ confirm: false, interactive: true });
+    expect(
+      await declined.run(['upgrade', '9001', '--plan-id', '4105'], {
+        json: false
+      })
+    ).toBe('Cancelled.\n');
+    expect(String(declined.confirm.mock.calls[0]?.[0])).toMatch(
+      /^Change load balancer 9001 to 2 instances on .*\? It is billed at 4\.5 INR per instance per hour from now; the time so far is billed at the old rate\. Continue\?$/
+    );
+    expect(declined.client.resizeLoadBalancer).not.toHaveBeenCalled();
   });
 
   it('asks before an HA change and sends only ha', async () => {
@@ -811,7 +852,7 @@ describe('tir load-balancer upgrade', () => {
     await harness.run(['upgrade', '9001', '--no-ha'], { json: false });
 
     expect(harness.confirm).toHaveBeenCalledWith(
-      'Change load balancer 9001 to 1 instance(s) on Web 50K (50000 requests/sec)? It is billed at 2.5 INR per instance per hour from now; the time so far is billed at the old rate, and traffic moves as instances change. Continue?'
+      'Change load balancer 9001 to 1 instance on Web 50K (50000 requests/sec)? It is billed at 2.5 INR per instance per hour from now; the time so far is billed at the old rate. Traffic moves as instances change. Continue?'
     );
     expect(harness.client.resizeLoadBalancer).toHaveBeenCalledWith(9001, {
       ha: false
@@ -845,7 +886,7 @@ describe('tir load-balancer upgrade', () => {
     const committedTarget = await failureOf(
       harness.run(['upgrade', '9001', '--plan-id', '4103'])
     );
-    expect(committedTarget.code).toBe('TIR_LOAD_BALANCER_PLAN_NOT_OFFERED');
+    expect(committedTarget.code).toBe('USAGE');
     expect(committedTarget.exitCode).toBe(2);
     expect(committedTarget.suggestion).toBe('Pass --plan-id 4102.');
 
@@ -896,7 +937,7 @@ describe('tir load-balancer upgrade', () => {
         'The plan and HA of a committed load balancer cannot change until its term ends (07 Jan 2027).',
         'TIR_LOAD_BALANCER_COMMITTED'
       ],
-      ['Choose a different plan or HA setting.', 'USAGE']
+      ['Choose a different plan or HA setting.', 'TIR_LOAD_BALANCER_INVALID']
     ] as const) {
       const harness = await createHarness({
         client: {
@@ -904,7 +945,7 @@ describe('tir load-balancer upgrade', () => {
         }
       });
       const error = await failureOf(
-        harness.run(['upgrade', '9001', '--plan-id', '4105'])
+        harness.run(['upgrade', '9001', '--plan-id', '4105', '--force'])
       );
       expect(error.code, text).toBe(code);
     }

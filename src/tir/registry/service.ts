@@ -9,7 +9,13 @@ import {
   normalizePositiveId,
   normalizeRequiredString
 } from '../../core/normalize.js';
-import { formatTirCommand, rebuildError, tirApiText } from '../api.js';
+import {
+  formatTirCommand,
+  hasInternalName,
+  isOutcomeUnknown,
+  rebuildError,
+  tirApiText
+} from '../api.js';
 import type { TirRegistryClient } from './client.js';
 import type {
   BuiltRegistryImageRef,
@@ -220,7 +226,7 @@ export class TirRegistryService {
     const context = await this.createContext(options);
     const registry = await readRegistry(context, id);
     const repository = toRepositoryName(registry, options.repository);
-    // E2E reports a delete of a missing repository as done, so check first.
+    // Check that the repository exists first.
     const rows = await readAllRepositories(context, id);
     if (
       !rows.some((row) => toRepositoryName(registry, row.name) === repository)
@@ -270,11 +276,31 @@ export class TirRegistryService {
     const registry = await readRegistry(context, id);
     const repository = toRepositoryName(registry, options.repository);
 
+    const items = await readTags(context, registry, repository);
+    // The API lists only the newest images, but counts all of them. The tags
+    // are still worth showing when that count cannot be read.
+    const repositories = await readAllRepositories(context, id).catch(() => []);
+    const total =
+      repositories.find(
+        (row) => toRepositoryName(registry, row.name) === repository
+      )?.artifact_count ?? null;
+    const listed = new Set(items.map((item) => item.digest)).size;
+    const missing = total === null ? null : Math.max(0, total - listed);
+
     return {
       action: 'tag-list',
-      items: await readTags(context, registry, repository),
+      items,
+      missing_images: missing,
       registry_id: id,
-      repository
+      repository,
+      total_images: total,
+      ...(missing === null || missing === 0
+        ? {}
+        : {
+            warnings: [
+              `Showing the newest ${listed} of ${total} images; ${missing} older ${missing === 1 ? 'one is' : 'ones are'} not listed.`
+            ]
+          })
     };
   }
 
@@ -295,15 +321,13 @@ export class TirRegistryService {
       .filter(
         (row) => row.digest === digest && row.tag !== null && row.tag !== tag
       )
-      .map((row) => row.tag);
+      .map((row) => row.tag ?? '');
     const confirmed = await confirmByTypingUnlessForced(
       this.dependencies,
       options.force,
       [
         `Delete image ${repository}@${digest}?`,
-        ...(siblings.length === 0
-          ? []
-          : [`Its other tags go too: ${siblings.join(', ')}.`]),
+        siblingsText(siblings),
         `Containers started from ${repository}:${tag} by tag cannot restart after this. This cannot be undone.`
       ].join(' '),
       'tag',
@@ -330,9 +354,7 @@ export class TirRegistryService {
     return {
       ...result,
       cancelled: false,
-      ...(siblings.length === 0
-        ? {}
-        : { warnings: [`Its other tags go too: ${siblings.join(', ')}.`] })
+      ...(siblings.length === 0 ? {} : { warnings: [siblingsText(siblings)] })
     };
   }
 
@@ -468,7 +490,7 @@ async function resolveDigestImage(
       {
         code: 'TIR_NOT_FOUND',
         exitCode: EXIT_CODES.general,
-        suggestion: `Run \`${formatTirCommand(`registry tag list ${registryId} --repository ${repository}`)}\`.`
+        suggestion: `Run \`${formatTirCommand(`registry tag list ${registryId} --repository ${repository}`)}\`. It shows only the newest tags, so an older one can exist without being listed.`
       }
     );
   }
@@ -581,7 +603,7 @@ function findTag(
     throw new CliError(`Tag ${tag} was not found in ${repository}.`, {
       code: 'TIR_NOT_FOUND',
       exitCode: EXIT_CODES.general,
-      suggestion: `Run \`${formatTirCommand(`registry tag list ${registryId} --repository ${repository}`)}\`.`
+      suggestion: `Run \`${formatTirCommand(`registry tag list ${registryId} --repository ${repository}`)}\`. It shows only the newest tags, so an older one can exist without being listed.`
     });
   }
 
@@ -688,10 +710,12 @@ function rewriteRegistryError(
     ]
   ];
 
-  return (
+  const rewritten =
     rules.find(([pattern]) => pattern.test(text))?.[1]() ??
-    rewriteRegistryHostError(error)
-  );
+    rewriteRegistryHostError(error);
+  return isOutcomeUnknown(error) && rewritten.code !== 'TIR_WRITE_UNCERTAIN'
+    ? error
+    : rewritten;
 }
 
 // Registry host errors arrive as {code, message} in errors.
@@ -701,7 +725,8 @@ function rewriteRegistryHostError(error: AppError): AppError {
     typeof value === 'object' &&
     value !== null &&
     'message' in value &&
-    typeof value.message === 'string'
+    typeof value.message === 'string' &&
+    !hasInternalName(value.message)
   ) {
     return rebuildError(error, {
       code: error.code,
@@ -736,4 +761,11 @@ function toRepositoryItem(
     tag_count: row.artifact_count ?? null,
     updated_at: row.update_time ?? null
   };
+}
+
+// The API lists only a repository's newest tags, so never call this complete.
+function siblingsText(siblings: string[]): string {
+  return siblings.length === 0
+    ? 'Any other tag on the same image goes too, including older tags that tag list does not show.'
+    : `Its other tags go too: ${siblings.join(', ')}, and any older tag that tag list does not show.`;
 }

@@ -145,7 +145,7 @@ describe('tir vm startup-script', () => {
   });
 
   it('fails when an attach id is not a script of this project', async () => {
-    // The API answers 200 and silently drops the id.
+    // The reply leaves the id out.
     const harness = await createHarness({
       notebooks: {
         attachStartupScripts: vi.fn(() => Promise.resolve()),
@@ -161,32 +161,85 @@ describe('tir vm startup-script', () => {
         '999999'
       ])
     );
-    expect(error).toMatchObject({ code: 'USAGE' });
+    expect(error).toMatchObject({
+      code: 'TIR_NOT_FOUND',
+      doneIds: [],
+      exitCode: 1
+    });
     expect((error as { message: string }).message).toContain(
       'not in this project'
     );
   });
 
-  it('reports only the ids that landed', async () => {
+  it('fails and names the ids that did not land', async () => {
     const harness = await createHarness({
       notebooks: {
-        // Only 61 is the project's; 999999 is dropped, as the API does.
+        // Only 61 is the project's; 999999 is left out.
         attachStartupScripts: vi.fn(() => Promise.resolve()),
         getNotebook: vi.fn(() =>
           Promise.resolve({ ...VM, init_scripts: [{ id: 61, name: 'setup' }] })
         )
       }
     });
-    const result = await harness.run([
-      'startup-script',
-      'attach',
-      '4102',
-      '--startup-script-id',
-      '61',
-      '--startup-script-id',
-      '999999'
-    ]);
-    expect(result).toMatchObject({ done_ids: [61], startup_script_ids: [61] });
+    const error = await failureOf(
+      harness.run([
+        'startup-script',
+        'attach',
+        '4102',
+        '--startup-script-id',
+        '61',
+        '--startup-script-id',
+        '999999'
+      ])
+    );
+    expect(error).toMatchObject({
+      code: 'TIR_NOT_FOUND',
+      doneIds: [61],
+      exitCode: 1,
+      message: expect.stringContaining('Startup scripts 999999 are not in')
+    });
+  });
+
+  it('names the scripts still attached after a partial detach', async () => {
+    let detached = false;
+    const harness = await createHarness({
+      notebooks: {
+        detachStartupScripts: vi.fn(() => {
+          detached = true;
+          return Promise.resolve();
+        }),
+        getNotebook: vi.fn(() =>
+          Promise.resolve({
+            ...VM,
+            init_scripts: detached
+              ? [{ id: 62, name: 'warm' }]
+              : [
+                  { id: 61, name: 'setup' },
+                  { id: 62, name: 'warm' }
+                ]
+          })
+        )
+      }
+    });
+    const error = await failureOf(
+      harness.run([
+        'startup-script',
+        'detach',
+        '4102',
+        '--startup-script-id',
+        '61',
+        '--startup-script-id',
+        '62',
+        '--force'
+      ])
+    );
+    expect(error).toMatchObject({
+      code: 'TIR_WRITE_UNCERTAIN',
+      doneIds: [61],
+      exitCode: 1,
+      message:
+        'Startup scripts 62 are still attached to VM 4102. The others were detached.'
+    });
   });
 
   it('fails a detach when the script is still attached', async () => {
@@ -208,7 +261,10 @@ describe('tir vm startup-script', () => {
         '--force'
       ])
     );
-    expect(error).toMatchObject({ code: 'USAGE' });
+    expect(error).toMatchObject({
+      code: 'TIR_WRITE_UNCERTAIN',
+      exitCode: 1
+    });
     expect((error as { message: string }).message).toContain('still attached');
   });
 

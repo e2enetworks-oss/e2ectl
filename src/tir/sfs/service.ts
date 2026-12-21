@@ -10,7 +10,12 @@ import {
   normalizePositiveId,
   normalizeRequiredString
 } from '../../core/normalize.js';
-import { formatTirCommand, rebuildError, tirApiText } from '../api.js';
+import {
+  formatTirCommand,
+  isOutcomeUnknown,
+  rebuildError,
+  tirApiText
+} from '../api.js';
 import type { TirSfsClient } from './client.js';
 import type {
   TirSfsApiItem,
@@ -22,8 +27,8 @@ import type {
   TirSfsGetCommandResult,
   TirSfsItem,
   TirSfsListCommandResult,
-  TirSfsUpdateCommandResult,
-  TirSfsUpdateOptions
+  TirSfsResizeCommandResult,
+  TirSfsResizeOptions
 } from './types.js';
 
 // The console's SFS rules: a lowercase letter first, then lowercase
@@ -77,10 +82,10 @@ export class TirSfsService {
     }
   }
 
-  async update(
+  async resize(
     sfsId: string,
-    options: TirSfsUpdateOptions
-  ): Promise<TirSfsUpdateCommandResult> {
+    options: TirSfsResizeOptions
+  ): Promise<TirSfsResizeCommandResult> {
     const id = assertSfsId(sfsId);
     const size = normalizeMinimumInteger(
       options.size,
@@ -107,7 +112,7 @@ export class TirSfsService {
     try {
       const updated = await client.updateSfs(id, size);
       return {
-        action: 'update',
+        action: 'resize',
         changed: true,
         item: toSfsItem(updated),
         sfs_id: id,
@@ -181,9 +186,9 @@ async function readSfs(
   }
 }
 
-function unchanged(id: number, item: TirSfsItem): TirSfsUpdateCommandResult {
+function unchanged(id: number, item: TirSfsItem): TirSfsResizeCommandResult {
   return {
-    action: 'update',
+    action: 'resize',
     changed: false,
     item,
     sfs_id: id,
@@ -223,6 +228,22 @@ function rewriteSfsError(
   }
 
   const text = tirApiText(error);
+  if (/SFS (creation|updation|deletion) failed/i.test(text)) {
+    return rebuildError(error, {
+      code: 'TIR_WRITE_UNCERTAIN',
+      suggestion: `Check \`${formatTirCommand(context.id === undefined ? 'sfs list' : `sfs get ${context.id}`)}\` before running it again.`
+    });
+  }
+  return isOutcomeUnknown(error)
+    ? error
+    : rewriteSfsRefusal(error, text, context);
+}
+
+function rewriteSfsRefusal(
+  error: AppError,
+  text: string,
+  context: { id?: number; name?: string }
+): AppError {
   const inUse = /The following services are using SFS\s*:\s*(.*)$/s.exec(text);
   if (inUse !== null) {
     return rebuildError(error, {
@@ -260,13 +281,6 @@ function rewriteSfsError(
     return rebuildError(error, {
       code: 'TIR_INSUFFICIENT_CREDIT',
       suggestion: 'Add credits in the console.'
-    });
-  }
-
-  if (/SFS (creation|updation|deletion) failed/i.test(text)) {
-    return rebuildError(error, {
-      code: 'TIR_WRITE_UNCERTAIN',
-      suggestion: `Check \`${formatTirCommand(context.id === undefined ? 'sfs list' : `sfs get ${context.id}`)}\` before running it again.`
     });
   }
 

@@ -17,11 +17,13 @@ import { parseWaitTimeout, waitForStatus } from '../../core/waiter.js';
 import {
   afterWrite,
   formatTirCommand,
+  isOutcomeUnknown,
   rebuildError,
   tirApiText,
   tirWaitTimeoutError,
   toTirStatus
 } from '../api.js';
+import { assertOfferedIn } from '../locations.js';
 import {
   downloadFromUrl,
   expectObjectGone,
@@ -57,8 +59,8 @@ import type {
   TirDatasetObjectListOptions,
   TirDatasetObjectUploadCommandResult,
   TirDatasetObjectUploadOptions,
-  TirDatasetUpdateCommandResult,
-  TirDatasetUpdateOptions
+  TirDatasetResizeCommandResult,
+  TirDatasetResizeOptions
 } from './types.js';
 
 // Lowercase letters, digits and dashes, starting and ending with a letter
@@ -163,10 +165,10 @@ export class TirDatasetService {
     return { action: 'create', items: [ready], waited: true };
   }
 
-  async update(
+  async resize(
     datasetId: string,
-    options: TirDatasetUpdateOptions
-  ): Promise<TirDatasetUpdateCommandResult> {
+    options: TirDatasetResizeOptions
+  ): Promise<TirDatasetResizeCommandResult> {
     const id = assertDatasetId(datasetId);
     const size = normalizeMinimumInteger(
       options.size,
@@ -180,7 +182,7 @@ export class TirDatasetService {
 
     if (current.size_gb === size) {
       return {
-        action: 'update',
+        action: 'resize',
         changed: false,
         dataset_id: id,
         item: current,
@@ -198,7 +200,7 @@ export class TirDatasetService {
       toDatasetItem(await readDataset(client, id))
     );
     return {
-      action: 'update',
+      action: 'resize',
       changed: true,
       dataset_id: id,
       item,
@@ -540,7 +542,7 @@ async function readDataset(
     throw new CliError(`Dataset ${id} is a PFS.`, {
       code: 'TIR_NOT_FOUND',
       exitCode: EXIT_CODES.general,
-      suggestion: `Use \`${formatTirCommand(`pfs get ${id}`)}\`.`
+      suggestion: `Find it with \`${formatTirCommand('pfs list')}\`; its PFS ID is not the dataset ID.`
     });
   }
 
@@ -619,7 +621,7 @@ function rewriteEmptyError(error: unknown, id: number): unknown {
     return error;
   }
   const inUse = /being used by (.+)$/is.exec(tirApiText(error));
-  if (inUse !== null) {
+  if (inUse !== null && !isOutcomeUnknown(error)) {
     return rebuildError(error, {
       code: 'TIR_DATASET_IN_USE',
       message: `Dataset ${id} cannot be emptied while it is used by ${inUse[1]?.trim() ?? ''}.`,
@@ -697,8 +699,7 @@ function buildDiskBody(
   }
 
   return {
-    // The API encrypts disks unless told not to, and fails where it cannot,
-    // so this is always sent.
+    // This is always sent.
     encryption_enable: options.encryption === 'sse-kms',
     ...(options.encryption === 'sse-kms' ? { encryption_type: 'sse-kms' } : {}),
     name,
@@ -720,9 +721,11 @@ function assertEncryptionLocation(
   encryption: string,
   location: string | undefined
 ): void {
-  if (encryption !== 'none' && location?.trim().toLowerCase() !== 'delhi') {
-    throw usage(
-      'Object storage encryption is offered in Delhi only.',
+  if (encryption !== 'none') {
+    assertOfferedIn(
+      'Object storage encryption is',
+      ['Delhi'],
+      location,
       'Drop --encryption, or pass --location Delhi.'
     );
   }
@@ -821,6 +824,7 @@ function rewriteDatasetError(
       () =>
         rebuildError(error, {
           code: 'TIR_DATASET_IN_USE',
+          message: text,
           suggestion: 'Detach it from those first, then delete it.'
         })
     ],
@@ -870,11 +874,14 @@ function rewriteDatasetError(
     ]
   ];
 
-  return rules.find(([pattern]) => pattern.test(text))?.[1]() ?? error;
+  const rewritten =
+    rules.find(([pattern]) => pattern.test(text))?.[1]() ?? error;
+  return isOutcomeUnknown(error) && rewritten.code !== 'TIR_WRITE_UNCERTAIN'
+    ? error
+    : rewritten;
 }
 
-// Never reads access_key or created_by: list and get output carry no
-// secret and no person.
+// List and get output carry no secret.
 export function toDatasetItem(dataset: TirDatasetApiItem): TirDatasetItem {
   const volumeMode = readVolumeMode(dataset);
   const bucket = dataset.bucket ?? null;

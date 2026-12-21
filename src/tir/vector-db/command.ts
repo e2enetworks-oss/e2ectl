@@ -19,6 +19,7 @@ import type {
   TirVectorDbDeleteOptions,
   TirVectorDbMetricGetOptions,
   TirVectorDbResizeOptions,
+  TirVectorDbScaleOptions,
   TirVectorDbSnapshotDeleteOptions,
   TirVectorDbSnapshotRestoreOptions,
   TirVectorDbStateOptions
@@ -189,17 +190,12 @@ export function buildTirVectorDbCommand(runtime: CliRuntime): Command {
     command
       .command('resize <vectorDbId>')
       .description(
-        'Grow a vector database: exactly one of --nodes or --disk. Added nodes bill now and cannot be removed; a larger disk bills per GB-month on every node and cannot shrink.'
+        'Grow the disk of every node. A larger disk bills per GB-month on every node and cannot shrink.'
       )
-      .option(
-        '--nodes <nodes>',
-        'New node count, 3 to 10 and above the current count. New nodes bill now and cannot be removed. Asks first.'
-      )
-      .option(
+      .requiredOption(
         '--disk <GB>',
         'New disk size in GB per node, at least the current size and up to 1000. Bills per GB-month, stopped or not.'
       )
-      .option('--force', 'Skip the --nodes confirmation prompt.')
   ).action(
     async (
       vectorDbId: string,
@@ -207,6 +203,27 @@ export function buildTirVectorDbCommand(runtime: CliRuntime): Command {
       commandInstance: Command
     ) => {
       write(await service.resize(vectorDbId, options), commandInstance);
+    }
+  );
+
+  addTirContextOptions(
+    command
+      .command('scale <vectorDbId>')
+      .description(
+        'Add nodes. They bill now and cannot be removed. Asks first and shows the price.'
+      )
+      .requiredOption(
+        '--nodes <nodes>',
+        'New node count, 3 to 10 and above the current count.'
+      )
+      .option('--force', 'Skip the confirmation prompt.')
+  ).action(
+    async (
+      vectorDbId: string,
+      options: TirVectorDbScaleOptions,
+      commandInstance: Command
+    ) => {
+      write(await service.scale(vectorDbId, options), commandInstance);
     }
   );
 
@@ -381,7 +398,7 @@ export function buildTirVectorDbCommand(runtime: CliRuntime): Command {
           .makeOptionMandatory()
       )
       .addOption(
-        new Option('--interval <interval>', 'Window (default: 5m).')
+        new Option('--interval <interval>', 'Window.')
           .choices([...TIR_VECTOR_DB_INTERVALS])
           .default('5m')
       )

@@ -2,14 +2,14 @@
 // the console does. The URL is a credential: it is never printed, and
 // neither is a storage error body (it can echo the signing key). Files are
 // streamed, never read into memory.
-import { createReadStream, createWriteStream } from 'node:fs';
-import { rename, rm, stat } from 'node:fs/promises';
-import { basename, join, posix, resolve } from 'node:path';
+import { constants, createReadStream, createWriteStream } from 'node:fs';
+import { access, rename, rm, stat } from 'node:fs/promises';
+import { basename, join, posix, resolve, win32 } from 'node:path';
 import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import type { ReadableStream as WebReadableStream } from 'node:stream/web';
 
-import { CliError, EXIT_CODES } from '../core/errors.js';
+import { CliError, EXIT_CODES, unexpectedMessage } from '../core/errors.js';
 import { pollUntilFound, type PollOptions } from '../core/waiter.js';
 
 // One PUT holds at most 5 GiB; the console sends bigger files to S3 tools.
@@ -35,6 +35,7 @@ export async function readUploadFile(
     if (!info.isFile()) {
       throw new Error('not a file');
     }
+    await access(path, constants.R_OK);
     size = info.size;
   } catch (error: unknown) {
     throw new CliError(`Cannot read --file ${path}.`, {
@@ -89,7 +90,18 @@ export async function expectObjectGone(
   const gone = await pollUntilFound(
     async () => ((await isListed()) ? undefined : true),
     DELETE_RECHECK
-  );
+  ).catch((error: unknown) => {
+    throw new CliError(
+      `E2E accepted the delete of ${objectName}, but checking that it is gone failed.`,
+      {
+        cause: error,
+        code: 'WAIT_CHECK_FAILED',
+        details: [`Reason: ${unexpectedMessage(error)}`],
+        exitCode: EXIT_CODES.general,
+        suggestion: `Check with \`${listHint}\`.`
+      }
+    );
+  });
   if (gone === undefined) {
     throw objectNotDeleted(objectName, listHint);
   }
@@ -106,6 +118,22 @@ function objectNotDeleted(objectName: string, listHint: string): CliError {
   );
 }
 
+// The object's own name as a file name here, or undefined when it has none
+// that is safe. Keys come from whoever filled the bucket, and Windows also
+// splits on \, so a key such as x\..\..\a.bat must not leave the folder.
+export function localFileName(
+  objectName: string,
+  windows = process.platform === 'win32'
+): string | undefined {
+  const name = (windows ? win32 : posix).basename(objectName);
+  // Windows drops trailing dots and spaces, reads a colon as a drive or a
+  // hidden stream, and keeps device names such as NUL.
+  const unsafe = windows
+    ? /^$|[. ]$|:|^(con|prn|aux|nul|com[1-9]|lpt[1-9]|conin\$|conout\$)(\..*)?$/i
+    : /^\.{0,2}$/;
+  return unsafe.test(name) ? undefined : name;
+}
+
 // Where a download lands: --destination (a file, or a folder to put it in), or
 // the object's own name here. An existing file is kept unless force.
 export async function resolveDownloadPath(
@@ -113,8 +141,7 @@ export async function resolveDownloadPath(
   destination: string | undefined,
   force: boolean
 ): Promise<string> {
-  const name = posix.basename(objectName);
-  if (name === '' || objectName.endsWith('/')) {
+  if (objectName === '' || objectName.endsWith('/')) {
     throw new CliError(`${objectName} is a folder.`, {
       code: 'USAGE',
       exitCode: EXIT_CODES.usage,
@@ -125,7 +152,7 @@ export async function resolveDownloadPath(
   // A trailing separator means "put it in this folder", even when the folder
   // is missing; resolving would drop the slash and turn it into a file name.
   const folderIntent = destination !== undefined && /[/\\]$/.test(destination);
-  let target = resolve(destination ?? name);
+  let target = resolve(destination ?? '.');
   const destinationKind = await kindOf(target);
   if (folderIntent && destinationKind !== 'directory') {
     throw new CliError(
@@ -143,6 +170,17 @@ export async function resolveDownloadPath(
     );
   }
   if (destinationKind === 'directory') {
+    const name = localFileName(objectName);
+    if (name === undefined) {
+      throw new CliError(
+        `${objectName} cannot be saved here under its own name.`,
+        {
+          code: 'USAGE',
+          exitCode: EXIT_CODES.usage,
+          suggestion: 'Pass --destination with a file path.'
+        }
+      );
+    }
     target = join(target, name);
   }
 
@@ -354,7 +392,10 @@ function storageError(
     `E2E Object Storage refused the ${direction} of ${objectName} (HTTP ${status}).`,
     {
       code: 'TIR_TRANSFER_FAILED',
-      exitCode: status >= 500 ? EXIT_CODES.network : EXIT_CODES.general,
+      exitCode:
+        direction === 'download' && status >= 500
+          ? EXIT_CODES.network
+          : EXIT_CODES.general,
       suggestion:
         status >= 500
           ? 'Try again in a minute.'

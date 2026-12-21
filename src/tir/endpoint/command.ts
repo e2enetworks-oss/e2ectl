@@ -26,7 +26,7 @@ import type {
   TirEndpointLogListOptions,
   TirEndpointMetricOptions,
   TirEndpointPlanListOptions,
-  TirEndpointReplicaRestartOptions,
+  TirEndpointWorkerRestartOptions,
   TirEndpointSecurityGroupAttachOptions,
   TirEndpointSecurityGroupDetachOptions,
   TirEndpointStateOptions,
@@ -62,7 +62,7 @@ function addWaitOptions(
     .option('--wait', WAIT_HELP[key] ?? 'Wait until the change settles.')
     .option(
       '--wait-timeout <duration>',
-      `How long --wait waits (default ${defaultTimeout}), like 30s, 10m or 1h30m.`,
+      'How long --wait waits, like 30s, 10m or 1h30m.',
       defaultTimeout
     );
 }
@@ -72,7 +72,7 @@ const POST_COMMIT_CHOICES = ['auto-renew', 'hourly', 'delete'];
 function addBillingOptions(command: Command): Command {
   return command
     .addOption(
-      new Option('--billing-type <billingType>', 'Billing type.')
+      new Option('--billing-type <billingType>', 'How the plan is billed.')
         .choices(['hourly', 'committed'])
         .default('hourly')
     )
@@ -243,7 +243,7 @@ export function buildTirEndpointCommand(runtime: CliRuntime): Command {
             )
             .addHelpText(
               'after',
-              `\nExamples:\n  ${formatTirCommand('endpoint create --name qwen-chat --framework vllm --framework-version-id <framework-version-id> --hugging-face-id Qwen/Qwen3-8B --hf-integration-id <integration-id> --plan-id <plan-id> --min-workers 1 --max-workers 1 --wait')}\n  ${formatTirCommand('endpoint create --name reranker --framework custom --framework-version-id <framework-version-id> --image ghcr.io/acme/reranker:1.2 --plan-id <plan-id> --wait')}\n  ${formatTirCommand('endpoint create --name qwen-private --framework vllm --framework-version-id <framework-version-id> --hugging-face-id Qwen/Qwen3-8B --hf-integration-id <integration-id> --private-cluster-id <private-cluster-id> --cpu 26 --memory 250 --gpu 1')}\nFind <framework-version-id> with ${formatTirCommand('endpoint framework list')}, <plan-id> with ${formatTirCommand('endpoint plan list --framework vllm')}, <private-cluster-id> with ${formatTirCommand('private-cluster list')} and <integration-id> with ${formatTirExternalIntegrationCommand('list --type hugging-face')}; if there is none, create a Hugging Face external integration with ${formatTirExternalIntegrationCommand('create --type hugging-face --name <name> --token-file <path>')}.\n`
+              `\nExamples:\n  ${formatTirCommand('endpoint create --name qwen-chat --framework vllm --framework-version-id <framework-version-id> --hugging-face-id Qwen/Qwen3-8B --hf-integration-id <integration-id> --plan-id <plan-id> --min-workers 1 --max-workers 1 --wait')}\n  ${formatTirCommand('endpoint create --name reranker --framework custom --framework-version-id <framework-version-id> --public-image ghcr.io/acme/reranker:1.2 --plan-id <plan-id> --wait')}\n  ${formatTirCommand('endpoint create --name qwen-private --framework vllm --framework-version-id <framework-version-id> --hugging-face-id Qwen/Qwen3-8B --hf-integration-id <integration-id> --private-cluster-id <private-cluster-id> --cpu 26 --memory 250 --gpu 1')}\nFind <framework-version-id> with ${formatTirCommand('endpoint framework list')}, <plan-id> with ${formatTirCommand('endpoint plan list --framework vllm')}, <private-cluster-id> with ${formatTirCommand('private-cluster list')} and <integration-id> with ${formatTirExternalIntegrationCommand('list --type hugging-face')}; if there is none, create a Hugging Face external integration with ${formatTirExternalIntegrationCommand('create --type hugging-face --name <name> --token-file <path>')}.\n`
             )
             .requiredOption(
               '--name <name>',
@@ -278,9 +278,9 @@ export function buildTirEndpointCommand(runtime: CliRuntime): Command {
             .option('--hugging-face-id <org/name>', 'Hugging Face model id.')
             .option(
               '--hf-integration-id <id>',
-              'Hugging Face external integration id; required with --hugging-face-id.'
+              `Integration id from \`${formatTirCommand('external-integration list --type hugging-face')}\`; required with --hugging-face-id.`
             )
-            .option('--image <ref>', 'Public image reference; custom only.')
+            .option('--public-image <name:tag>', 'Public image; custom only.')
             .option(
               '--command <cmd>',
               'Container command as a JSON list; custom only.'
@@ -309,10 +309,10 @@ export function buildTirEndpointCommand(runtime: CliRuntime): Command {
             )
             .option(
               '--min-workers <n>',
-              'Minimum workers (default 1; 0 means scale to zero).',
+              'Minimum workers (0 means scale to zero).',
               '1'
             )
-            .option('--max-workers <n>', 'Maximum workers (default 1).', '1')
+            .option('--max-workers <n>', 'Maximum workers.', '1')
             .addOption(
               new Option(
                 '--metric <metric>',
@@ -431,7 +431,7 @@ export function buildTirEndpointCommand(runtime: CliRuntime): Command {
         command
           .command('upgrade <endpointId>')
           .description(
-            'Change the plan. Refused on a committed endpoint. A running endpoint asks because the workers restart.'
+            "Change the plan of an hourly endpoint. Refused on a committed endpoint. Always asks first and shows the price; a running endpoint's workers restart."
           )
           .requiredOption(
             '--plan-id <planId>',
@@ -457,28 +457,33 @@ export function buildTirEndpointCommand(runtime: CliRuntime): Command {
       command
         .command('update <endpointId>')
         .description(
-          'Rename, change env vars, or change the custom container. A running endpoint asks because it restarts.'
+          'Rename, change env vars, or change the custom container. Asks when the endpoint is running, because it restarts, and for --post-commit-behavior delete.'
         )
         .option(
           '--name <name>',
           'New name; on a custom endpoint, not with container or env changes.'
         )
-        .option('--image <ref>', 'New image; custom only.')
+        .option('--public-image <name:tag>', 'New public image; custom only.')
         .option('--command <cmd>', 'New command as a JSON list; custom only.')
         .option('--args <text>', 'New args as a JSON list; custom only.')
         .option(
           '--env <KEY=VALUE>',
-          'Replace the env set. Repeat for more.',
+          'Add a variable or change its value; the others stay. Repeat for more.',
           collect
         )
         .option(
           '--env-file <path>',
           'Read KEY=VALUE lines from a file, or - for stdin.'
         )
+        .option(
+          '--remove-env <KEY>',
+          'Remove a variable. Repeat for more.',
+          collect
+        )
         .addOption(
           new Option(
             '--post-commit-behavior <behavior>',
-            'Change only the end-of-term policy of a committed endpoint.'
+            'What happens at the end of the committed term. delete asks first.'
           ).choices(POST_COMMIT_CHOICES)
         )
         .option('--force', 'Skip the confirmation prompt.')
@@ -503,7 +508,7 @@ export function buildTirEndpointCommand(runtime: CliRuntime): Command {
     autoscale
       .command('update <endpointId>')
       .description(
-        'Set the autoscaling worker policy. Raising the minimum may add billing.'
+        'Set the autoscaling worker policy. Raising the minimum asks first and shows the price.'
       )
       .requiredOption('--min-workers <n>', 'Minimum workers.')
       .requiredOption('--max-workers <n>', 'Maximum workers.')
@@ -524,6 +529,7 @@ export function buildTirEndpointCommand(runtime: CliRuntime): Command {
       )
       .option('--stability-period <seconds>', 'Stability period (default 60).')
       .option('--initial-cooldown <seconds>', 'Initial cooldown (default 300).')
+      .option('--force', 'Skip the confirmation prompt.')
   ).action(
     async (
       endpointId: string,
@@ -568,8 +574,8 @@ export function buildTirEndpointCommand(runtime: CliRuntime): Command {
       .command('list <endpointId>')
       .description("One worker's log lines.")
       .requiredOption(
-        '--worker <name>',
-        'Worker name, from `endpoint replica list`.'
+        '--worker-name <name>',
+        'Worker name, from `endpoint worker list`.'
       )
       .option('--lines <n>', 'Number of lines (1 or more).')
       .option('--seconds <n>', 'Lines from the last seconds (1 or more).')
@@ -625,11 +631,11 @@ export function buildTirEndpointCommand(runtime: CliRuntime): Command {
   });
   command.addCommand(accessLog);
 
-  const replica = new Command('replica').description(
+  const worker = new Command('worker').description(
     'The workers of a model endpoint.'
   );
   addTirContextOptions(
-    replica
+    worker
       .command('list <endpointId>')
       .description('List the workers with status and node.')
   ).action(
@@ -638,11 +644,11 @@ export function buildTirEndpointCommand(runtime: CliRuntime): Command {
       options: TirEndpointContextOptions,
       commandInstance: Command
     ) => {
-      write(await service.replicaList(endpointId, options), commandInstance);
+      write(await service.workerList(endpointId, options), commandInstance);
     }
   );
   addTirContextOptions(
-    replica
+    worker
       .command('get <endpointId> <workerName>')
       .description('Show one worker, including its events.')
   ).action(
@@ -653,13 +659,13 @@ export function buildTirEndpointCommand(runtime: CliRuntime): Command {
       commandInstance: Command
     ) => {
       write(
-        await service.replicaGet(endpointId, workerName, options),
+        await service.workerGet(endpointId, workerName, options),
         commandInstance
       );
     }
   );
   addTirContextOptions(
-    replica
+    worker
       .command('restart <endpointId> <workerName>')
       .description(
         'Remove one worker so a new one takes its place. Always asks first.'
@@ -669,26 +675,26 @@ export function buildTirEndpointCommand(runtime: CliRuntime): Command {
     async (
       endpointId: string,
       workerName: string,
-      options: TirEndpointReplicaRestartOptions,
+      options: TirEndpointWorkerRestartOptions,
       commandInstance: Command
     ) => {
       write(
-        await service.replicaRestart(endpointId, workerName, options),
+        await service.workerRestart(endpointId, workerName, options),
         commandInstance
       );
     }
   );
-  replica.action(() => {
-    replica.outputHelp();
+  worker.action(() => {
+    worker.outputHelp();
   });
-  command.addCommand(replica);
+  command.addCommand(worker);
 
   const metric = new Command('metric').description('Monitoring metrics.');
   addTirContextOptions(
     metric
       .command('list <endpointId>')
       .description(
-        'Current or summary value of every metric. Use --json for the series.'
+        'Current or summary value of every metric. For the series, run metric get.'
       )
       .addOption(
         new Option('--section <section>', 'Dashboard section.')
@@ -700,7 +706,7 @@ export function buildTirEndpointCommand(runtime: CliRuntime): Command {
           .choices([...METRIC_INTERVALS])
           .default('5m')
       )
-      .option('--replica <name|all>', 'One worker, or all.')
+      .option('--worker-name <name|all>', 'One worker, or all.')
   ).action(
     async (
       endpointId: string,
@@ -728,7 +734,7 @@ export function buildTirEndpointCommand(runtime: CliRuntime): Command {
           .choices([...METRIC_INTERVALS])
           .default('5m')
       )
-      .option('--replica <name|all>', 'One worker, or all.')
+      .option('--worker-name <name|all>', 'One worker, or all.')
   ).action(
     async (
       endpointId: string,
@@ -863,7 +869,7 @@ export function buildTirEndpointCommand(runtime: CliRuntime): Command {
   });
   command.addCommand(securityGroup);
 
-  const vpc = new Command('vpc').description(
+  const vpc = new Command('vpc-ip').description(
     'The VPC IP attached to a model endpoint.'
   );
   addTirContextOptions(
@@ -873,8 +879,8 @@ export function buildTirEndpointCommand(runtime: CliRuntime): Command {
         'Connect a reserved VPC IP so the endpoint is reachable on your VPC.'
       )
       .requiredOption(
-        '--vpc-id <id>',
-        'VPC IP id to connect, from the VPC settings of the endpoint or your reserved VPC IPs.'
+        '--vpc-ip-id <id>',
+        `VPC IP id from \`${formatTirCommand('vpc-ip list')}\`.`
       )
   ).action(
     async (
@@ -889,7 +895,7 @@ export function buildTirEndpointCommand(runtime: CliRuntime): Command {
     vpc
       .command('detach <endpointId>')
       .description('Disconnect the VPC IP. Always asks first.')
-      .requiredOption('--vpc-id <id>', 'VPC IP id to disconnect.')
+      .requiredOption('--vpc-ip-id <id>', 'VPC IP id to disconnect.')
       .option('--force', 'Skip the confirmation prompt.')
   ).action(
     async (
@@ -924,22 +930,22 @@ export function buildTirEndpointCommand(runtime: CliRuntime): Command {
     asyncCommand
       .command('update <endpointId>')
       .description(
-        'Enable or disable async queues and their dataset destination.'
+        'Enable or disable async queues and their dataset destination. While async stays enabled, settings you do not pass are kept; disabling clears them.'
       )
       .requiredOption('--enabled <true|false>', 'Whether async is enabled.')
       .option(
         '--dataset-id <id>',
-        'Dataset destination, required when enabled.'
+        'Dataset destination. Required when no dataset is set yet.'
       )
       .option(
         '--queue <route>',
-        'Queue target route, such as api/v1/completion. Repeat for more; they are named QUEUE_1, QUEUE_2 and so on in order.',
+        'Queue target route, such as api/v1/completion. Repeat for more; they are named QUEUE_1, QUEUE_2 and so on in order, and replace the current ones.',
         collect
       )
       .addOption(
         new Option(
           '--concurrent-workers <n>',
-          'Concurrent async workers.'
+          'Concurrent async workers (4 when async is first enabled).'
         ).choices([...ASYNC_WORKER_CHOICES])
       )
   ).action(
@@ -964,7 +970,7 @@ export function buildTirEndpointCommand(runtime: CliRuntime): Command {
           .choices(['1h', '1d', '7d', '30d'])
           .default('1h')
       )
-      .option('--limit <n>', 'Rows to return (default 50; 0 means all).', '50')
+      .option('--limit <n>', 'Rows to return (0 means all).', '50')
   ).action(
     async (
       endpointId: string,

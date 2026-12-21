@@ -1,8 +1,6 @@
 import type { TirContextOptions } from '../../app/context-options.js';
 
-// One dataset as the API returns it. access_key (with its secret) and
-// created_by arrive on every object storage row; only credential get reads
-// access_key, and nothing reads created_by.
+// One dataset as the API returns it. Only credential get reads access_key.
 export interface TirDatasetApiItem {
   access_key?: {
     access_key?: string | null;
@@ -46,7 +44,7 @@ export interface TirDatasetItem {
   encryption: string;
   endpoint: string | null;
   id: number;
-  // null where the API does not say (get).
+  // null on get.
   mounted: boolean | null;
   mount_path: string | null;
   name: string;
@@ -86,7 +84,7 @@ export interface TirDatasetCreateOptions extends TirContextOptions {
   waitTimeout: string;
 }
 
-export interface TirDatasetUpdateOptions extends TirContextOptions {
+export interface TirDatasetResizeOptions extends TirContextOptions {
   size: string;
 }
 
@@ -134,8 +132,8 @@ export interface TirDatasetCreateCommandResult {
   waited: boolean;
 }
 
-export interface TirDatasetUpdateCommandResult {
-  action: 'update';
+export interface TirDatasetResizeCommandResult {
+  action: 'resize';
   changed: boolean;
   dataset_id: number;
   item: TirDatasetItem;
@@ -207,4 +205,4 @@ export type TirDatasetCommandResult =
   | TirDatasetGetCommandResult
   | TirDatasetListCommandResult
   | TirDatasetObjectCommandResult
-  | TirDatasetUpdateCommandResult;
+  | TirDatasetResizeCommandResult;

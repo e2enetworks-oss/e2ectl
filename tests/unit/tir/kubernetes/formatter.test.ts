@@ -486,10 +486,10 @@ describe('tir kubernetes formatter node pools', () => {
     ).toContain('Creation cancelled');
   });
 
-  it('prints resize states', () => {
+  it('prints scale states', () => {
     expect(
       render({
-        action: 'node-pool-resize',
+        action: 'node-pool-scale',
         cancelled: true,
         changed: false,
         cluster_id: 103,
@@ -498,10 +498,10 @@ describe('tir kubernetes formatter node pools', () => {
         node_pool_id: 411,
         waited: false
       })
-    ).toContain('Resize cancelled');
+    ).toContain('Scaling cancelled');
     expect(
       render({
-        action: 'node-pool-resize',
+        action: 'node-pool-scale',
         cancelled: false,
         changed: false,
         cluster_id: 103,
@@ -513,7 +513,7 @@ describe('tir kubernetes formatter node pools', () => {
     ).toContain('already has that size');
     expect(
       render({
-        action: 'node-pool-resize',
+        action: 'node-pool-scale',
         cancelled: false,
         changed: true,
         cluster_id: 103,
@@ -525,7 +525,7 @@ describe('tir kubernetes formatter node pools', () => {
     ).toContain('is set to 3 nodes.');
     expect(
       render({
-        action: 'node-pool-resize',
+        action: 'node-pool-scale',
         cancelled: false,
         changed: true,
         cluster_id: 103,

@@ -1,4 +1,4 @@
-// A public reserved IP as the API returns it. reserved_by is never read.
+// A public reserved IP as the API returns it.
 export interface TirReservedIpApiItem {
   created_at: string;
   id: number;
@@ -16,6 +16,15 @@ export interface TirReservedIpApiItem {
 export interface TirVpcIpApiItem extends TirReservedIpApiItem {
   // Idle, Connecting, Connected or Connection Failed.
   connection_status?: string | null;
+  // The address outgoing traffic to the VPC comes from.
+  egress_ip?: string | null;
+  vpc_details?: { name?: string | null } | null;
+}
+
+export interface TirVpcIpCreateBody {
+  my_account_location: string;
+  my_account_project_id: number;
+  network_id: number;
 }
 
 export interface TirReservedIpApiList {
@@ -100,6 +109,40 @@ export type TirReservedIpReserveCommandResult = TirReservedIpReserveTarget & {
   cancelled: boolean;
   item: TirReservedIpItem | null;
 };
+
+export interface TirVpcIpItem extends TirReservedIpItem {
+  // idle, connecting, connected or connection_failed.
+  connection_status: string | null;
+  vpc_name: string | null;
+}
+
+export interface TirVpcIpCreateOptions extends TirReservedIpContextOptions {
+  myaccountProjectId: string;
+  myaccountVpcId: string;
+}
+
+export interface TirVpcIpListCommandResult {
+  action: 'list';
+  items: TirVpcIpItem[];
+}
+
+export interface TirVpcIpCreateCommandResult {
+  action: 'create';
+  items: TirVpcIpItem[];
+  waited: false;
+}
+
+export interface TirVpcIpDeleteCommandResult {
+  action: 'delete';
+  cancelled: boolean;
+  vpc_ip_id: number;
+  waited: false;
+}
+
+export type TirVpcIpCommandResult =
+  | TirVpcIpCreateCommandResult
+  | TirVpcIpDeleteCommandResult
+  | TirVpcIpListCommandResult;
 
 export type TirReservedIpCommandResult =
   | TirReservedIpCreateCommandResult

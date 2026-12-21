@@ -1,6 +1,6 @@
 import type { TirContextOptions } from '../../app/context-options.js';
 
-// One SFS as the API returns it. created_by is never read.
+// One SFS as the API returns it.
 export interface TirSfsApiItem {
   created_at?: string | null;
   // Lossy ("1 TB" for 1500 GB); size_in_gb is the exact size.
@@ -27,7 +27,7 @@ export interface TirSfsCreateOptions extends TirContextOptions {
   size: string;
 }
 
-export interface TirSfsUpdateOptions extends TirContextOptions {
+export interface TirSfsResizeOptions extends TirContextOptions {
   size: string;
 }
 
@@ -51,8 +51,8 @@ export interface TirSfsCreateCommandResult {
   waited: false;
 }
 
-export interface TirSfsUpdateCommandResult {
-  action: 'update';
+export interface TirSfsResizeCommandResult {
+  action: 'resize';
   changed: boolean;
   item: TirSfsItem;
   sfs_id: number;
@@ -71,4 +71,4 @@ export type TirSfsCommandResult =
   | TirSfsDeleteCommandResult
   | TirSfsGetCommandResult
   | TirSfsListCommandResult
-  | TirSfsUpdateCommandResult;
+  | TirSfsResizeCommandResult;

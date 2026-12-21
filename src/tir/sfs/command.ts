@@ -10,7 +10,7 @@ import type {
   TirSfsContextOptions,
   TirSfsCreateOptions,
   TirSfsDeleteOptions,
-  TirSfsUpdateOptions
+  TirSfsResizeOptions
 } from './types.js';
 
 interface GlobalOptions {
@@ -30,10 +30,10 @@ export function buildTirSfsCommand(runtime: CliRuntime): Command {
     store: runtime.store
   });
   const command = new Command('sfs').description(
-    'Manage TIR shared file systems (SFS): storage that containers and training clusters mount.'
+    'Manage TIR shared file systems (SFS): storage that containers, VMs and training clusters mount.'
   );
   const write = (result: TirSfsCommandResult, commandInstance: Command) => {
-    if (result.action === 'update' && !result.changed) {
+    if (result.action === 'resize' && !result.changed) {
       runtime.stderr.write(
         `SFS ${result.sfs_id} is already ${result.item.size_gb ?? '?'} GB; nothing changed.\n`
       );
@@ -87,7 +87,7 @@ export function buildTirSfsCommand(runtime: CliRuntime): Command {
 
   addTirContextOptions(
     command
-      .command('update <sfsId>')
+      .command('resize <sfsId>')
       .description(
         'Grow an SFS. It stays mounted and online; it cannot shrink.'
       )
@@ -95,10 +95,10 @@ export function buildTirSfsCommand(runtime: CliRuntime): Command {
   ).action(
     async (
       sfsId: string,
-      options: TirSfsUpdateOptions,
+      options: TirSfsResizeOptions,
       commandInstance: Command
     ) => {
-      write(await service.update(sfsId, options), commandInstance);
+      write(await service.resize(sfsId, options), commandInstance);
     }
   );
 

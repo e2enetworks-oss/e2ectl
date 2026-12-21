@@ -1,12 +1,11 @@
-// API quirks:
+// API notes:
 // - Every call takes project_id and location like other MyAccount calls.
 // - A bucket is created with POST to its own name; deleting it empties it
 //   first and finishes in the background.
 // - Access keys live under /storage/core/; one is deleted by access key in
 //   the query, not by id in the path.
-// - Bucket access takes the key's internal id and the role's display name,
-//   and only adds: granting one key never removes another.
-// - Key lists and access lists include each key's secret_key.
+// - Bucket access takes the key's numeric id and the role's display name, and
+//   only adds: granting one key never removes another.
 // - Deleting a key answers with errors as text ("") instead of an object,
 //   so that reply is read directly rather than as the usual envelope.
 import { isRecord } from '../../core/guards.js';

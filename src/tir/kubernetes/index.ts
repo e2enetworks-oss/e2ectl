@@ -5,7 +5,7 @@ export {
   KUBERNETES_DELETE_WAIT_TIMEOUT,
   KUBERNETES_NODE_POOL_DELETE_WAIT_TIMEOUT,
   KUBERNETES_NODE_POOL_WAIT_TIMEOUT,
-  KUBERNETES_RESIZE_WAIT_TIMEOUT,
+  KUBERNETES_SCALE_WAIT_TIMEOUT,
   TirKubernetesService
 } from './service.js';
 export type {
@@ -23,7 +23,7 @@ export type {
   TirKubernetesNodePoolCreateOptions,
   TirKubernetesNodePoolDeleteOptions,
   TirKubernetesReservedIpOptions,
-  TirKubernetesResizeOptions,
+  TirKubernetesScaleOptions,
   TirKubernetesUpdateOptions,
   TirKubernetesVersionItem
 } from './types.js';

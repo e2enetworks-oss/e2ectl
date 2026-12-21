@@ -1,9 +1,15 @@
 // VM attach and detach commands that do not wait: SSH keys, security
 // groups, reserved and floating IPs, storage, alerts and startup scripts. VPC attach is in
 // the service because it waits for the restart.
-import { AppError } from '../../core/errors.js';
+import { CliError, EXIT_CODES } from '../../core/errors.js';
 import { normalizePositiveIds } from '../../core/normalize.js';
-import { formatTirCommand, rebuildError, toTirStatus } from '../api.js';
+import {
+  afterWrite,
+  formatTirCommand,
+  toTirStatus,
+  withDoneIds
+} from '../api.js';
+import { assertAlertsFor } from '../alert/index.js';
 import type { TirDatasetApiItem } from '../dataset/index.js';
 import {
   addSshKeys,
@@ -24,6 +30,7 @@ import type {
   TirVmSecurityGroupListCommandResult,
   TirVmSecurityGroupOptions,
   TirVmSideChangeCommandResult,
+  TirVmSideListCommandResult,
   TirVmSideAction,
   TirVmSshKeyChangeCommandResult,
   TirVmSshKeyOptions,
@@ -32,14 +39,15 @@ import type {
 } from './types.js';
 
 const RESTART_WARNING = 'This restarts the VM.';
-const MAX_SECURITY_GROUPS_PER_CALL = 5;
+const MAX_SECURITY_GROUPS = 5;
 
 export async function sshKeyAttach(
-  task: TirVmTask,
+  load: () => Promise<TirVmTask>,
   options: TirVmSshKeyOptions
 ): Promise<TirVmSshKeyChangeCommandResult> {
-  const id = task.ref.id;
   const ids = normalizeIds(options.sshKeyId, 'SSH key ID', '--ssh-key-id');
+  const task = await load();
+  const id = task.ref.id;
   assertSshKeyStatus(task);
   const groups = await task.client.listSecurityGroups(id);
   if (groups.length === 0) {
@@ -64,11 +72,12 @@ export async function sshKeyAttach(
 }
 
 export async function sshKeyDetach(
-  task: TirVmTask,
+  load: () => Promise<TirVmTask>,
   options: TirVmSshKeyOptions
 ): Promise<TirVmSshKeyChangeCommandResult> {
-  const id = task.ref.id;
   const ids = normalizeIds(options.sshKeyId, 'SSH key ID', '--ssh-key-id');
+  const task = await load();
+  const id = task.ref.id;
   assertSshKeyStatus(task);
   // Resolving the caller's keys and asking come first, so an unknown id is
   // reported as such without asking to detach it.
@@ -114,29 +123,30 @@ export async function securityGroupList(
 }
 
 export async function securityGroupAttach(
-  task: TirVmTask,
+  load: () => Promise<TirVmTask>,
   options: TirVmSecurityGroupOptions
 ): Promise<TirVmSecurityGroupChangeCommandResult> {
-  const id = task.ref.id;
   const ids = normalizeIds(
     options.securityGroupId,
     'Security group ID',
     '--security-group-id'
   );
+  if (ids.length > MAX_SECURITY_GROUPS) {
+    throw usageError(
+      `Attach at most ${MAX_SECURITY_GROUPS} security groups in one call.`,
+      'Pass five ids or fewer and run the command again for the rest.'
+    );
+  }
+  const task = await load();
+  const id = task.ref.id;
   // Groups already on the VM need no call; they are left out of done_ids.
   const attached = new Set(
     (await task.client.listSecurityGroups(id)).map((group) => group.id)
   );
   const toAttach = ids.filter((groupId) => !attached.has(groupId));
-  const done: number[] = [];
-  for (
-    let index = 0;
-    index < toAttach.length;
-    index += MAX_SECURITY_GROUPS_PER_CALL
-  ) {
-    const chunk = toAttach.slice(index, index + MAX_SECURITY_GROUPS_PER_CALL);
+  if (toAttach.length > 0) {
     try {
-      await task.client.attachSecurityGroups(id, chunk);
+      await task.client.attachSecurityGroups(id, toAttach);
     } catch (error: unknown) {
       // The call is not atomic, so say what landed.
       throw withDoneIds(
@@ -144,26 +154,26 @@ export async function securityGroupAttach(
         await landedSecurityGroups(task.client, id, toAttach)
       );
     }
-    done.push(...chunk);
   }
   return {
     action: 'security-group-attach',
-    done_ids: done,
+    done_ids: toAttach,
     security_group_ids: ids,
     vm_id: id
   };
 }
 
 export async function securityGroupDetach(
-  task: TirVmTask,
+  load: () => Promise<TirVmTask>,
   options: TirVmSecurityGroupOptions
 ): Promise<TirVmSecurityGroupChangeCommandResult> {
-  const id = task.ref.id;
   const ids = normalizeIds(
     options.securityGroupId,
     'Security group ID',
     '--security-group-id'
   );
+  const task = await load();
+  const id = task.ref.id;
   const result = {
     action: 'security-group-detach' as const,
     cancelled: false,
@@ -192,15 +202,16 @@ export async function securityGroupDetach(
 }
 
 export async function reservedIpAttach(
-  task: TirVmTask,
+  load: () => Promise<TirVmTask>,
   options: TirVmReservedIpOptions
 ): Promise<TirVmReservedIpChangeCommandResult> {
-  const id = task.ref.id;
   const reservedIpId = normalizeId(
     options.reservedIpId,
     'Reserved IP ID',
     '--reserved-ip-id'
   );
+  const task = await load();
+  const id = task.ref.id;
   await assertUsableReservedIp(
     task.runtime.createTirReservedIpClient(task.credentials),
     reservedIpId
@@ -221,18 +232,28 @@ export async function reservedIpAttach(
 }
 
 export async function reservedIpDetach(
-  task: TirVmTask,
+  load: () => Promise<TirVmTask>,
   options: TirVmReservedIpOptions
 ): Promise<TirVmReservedIpChangeCommandResult> {
-  const id = task.ref.id;
   const reservedIpId = normalizeId(
     options.reservedIpId,
     'Reserved IP ID',
     '--reserved-ip-id'
   );
+  const task = await load();
+  const id = task.ref.id;
+  if (
+    !(task.raw.reserve_ip ?? []).some((address) => address.id === reservedIpId)
+  ) {
+    throw vmError(
+      'TIR_RESERVED_IP_NOT_ATTACHED',
+      `Reserved IP ${reservedIpId} is not attached to VM ${id}.`,
+      `Check \`${formatTirCommand(`vm get ${id}`)}\`.`
+    );
+  }
   const confirmed = await task.confirm(
     options.force,
-    `Detach reserved IP ${reservedIpId} from VM ${id}?`
+    `Detach reserved IP ${reservedIpId} from VM ${id}? The IP stays reserved and billed.`
   );
   if (!confirmed) {
     return {
@@ -244,7 +265,7 @@ export async function reservedIpDetach(
     };
   }
   try {
-    // ip_type is always sent: without it the backend forwards None.
+    // ip_type is always sent.
     await task.client.runAction(id, 'detach_reserve_ip', {
       ip_type: 'reserved',
       reserved_ip_id: reservedIpId
@@ -287,17 +308,86 @@ export async function publicIpDetach(
   return { action: 'public-ip-detach', cancelled: false, vm_id: id };
 }
 
+type SideReader = Pick<TirVmTask, 'client' | 'credentials' | 'ref'>;
+
+export async function datasetList(
+  vm: SideReader
+): Promise<TirVmSideListCommandResult> {
+  const rows = await vm.client.listMountedDatasets(vm.ref.id);
+  return {
+    action: 'dataset-list',
+    items: rows.map((row) => {
+      const block = row.volume_mode?.toLowerCase() === 'block';
+      return {
+        disk_serial: block ? `tirds-${row.id}` : null,
+        id: row.id,
+        mount_path: block ? null : `/datasets/${row.name}`,
+        name: row.name
+      };
+    }),
+    vm_id: vm.ref.id
+  };
+}
+
+export async function sfsList(
+  vm: SideReader
+): Promise<TirVmSideListCommandResult> {
+  const rows = await vm.client.listMountedSfs(vm.ref.id);
+  return {
+    action: 'sfs-list',
+    items: rows.map((row) => ({
+      id: row.id,
+      mount_path: row.sfs_path ?? null,
+      name: row.name
+    })),
+    vm_id: vm.ref.id
+  };
+}
+
+export async function pfsList(
+  vm: SideReader
+): Promise<TirVmSideListCommandResult> {
+  assertPfsLocation(vm.credentials.location);
+  const rows = await vm.client.listMountedPfs(vm.ref.id);
+  return {
+    action: 'pfs-list',
+    items: rows.map((row) => ({
+      id: row.id,
+      mount_path: row.pfs_path ?? null,
+      name: row.name,
+      read_only: row.read_only === true
+    })),
+    vm_id: vm.ref.id
+  };
+}
+
+export async function alertList(
+  vm: SideReader
+): Promise<TirVmSideListCommandResult> {
+  const rows = await vm.client.listAttachedAlerts(vm.ref.id);
+  return {
+    action: 'alert-list',
+    items: rows.map((row) => ({
+      alert_id: row.alert?.id ?? 0,
+      attachment_id: row.id,
+      name: row.alert?.name ?? row.alert_name ?? ''
+    })),
+    vm_id: vm.ref.id
+  };
+}
+
 interface DatasetGroups {
   block: number[];
   eos: number[];
 }
 
 export async function datasetAttach(
-  task: TirVmTask,
+  load: () => Promise<TirVmTask>,
   options: TirVmDatasetOptions
 ): Promise<TirVmSideChangeCommandResult> {
-  const id = task.ref.id;
   const ids = normalizeIds(options.datasetId, 'Dataset ID', '--dataset-id');
+  const task = await load();
+  const id = task.ref.id;
   const groups = await classifyDatasets(task, ids);
   const running = isRunning(task);
   const restart = groups.eos.length > 0 && running;
@@ -327,11 +417,12 @@ export async function datasetAttach(
 }
 
 export async function datasetDetach(
-  task: TirVmTask,
+  load: () => Promise<TirVmTask>,
   options: TirVmDatasetOptions
 ): Promise<TirVmSideChangeCommandResult> {
-  const id = task.ref.id;
   const ids = normalizeIds(options.datasetId, 'Dataset ID', '--dataset-id');
+  const task = await load();
+  const id = task.ref.id;
   const groups = await classifyDatasets(task, ids);
   const running = isRunning(task);
   const restart = groups.eos.length > 0 && running;
@@ -402,10 +493,9 @@ function isEos(dataset: TirDatasetApiItem): boolean {
 }
 
 export async function sfsAttach(
-  task: TirVmTask,
+  load: () => Promise<TirVmTask>,
   options: TirVmMountOptions
 ): Promise<TirVmSideChangeCommandResult> {
-  const id = task.ref.id;
   const mount = parseNotebookMountFlag(
     requireMount(options.sfsId, '--sfs-id'),
     {
@@ -413,6 +503,8 @@ export async function sfsAttach(
       noun: 'SFS'
     }
   );
+  const task = await load();
+  const id = task.ref.id;
   const running = isRunning(task);
   if (running) {
     const confirmed = await task.confirm(
@@ -448,10 +540,9 @@ export async function sfsAttach(
 }
 
 export async function sfsDetach(
-  task: TirVmTask,
+  load: () => Promise<TirVmTask>,
   options: TirVmMountOptions
 ): Promise<TirVmSideChangeCommandResult> {
-  const id = task.ref.id;
   const mount = parseNotebookMountFlag(
     requireMount(options.sfsId, '--sfs-id'),
     {
@@ -459,6 +550,8 @@ export async function sfsDetach(
       noun: 'SFS'
     }
   );
+  const task = await load();
+  const id = task.ref.id;
   const running = isRunning(task);
   const confirmed = await task.confirm(
     options.force,
@@ -492,11 +585,9 @@ export async function sfsDetach(
 }
 
 export async function pfsAttach(
-  task: TirVmTask,
+  load: () => Promise<TirVmTask>,
   options: TirVmMountOptions
 ): Promise<TirVmSideChangeCommandResult> {
-  assertPfsLocation(task.credentials.location);
-  const id = task.ref.id;
   const mount = parseNotebookMountFlag(
     requireMount(options.pfsId, '--pfs-id'),
     {
@@ -504,6 +595,9 @@ export async function pfsAttach(
       noun: 'PFS'
     }
   );
+  const task = await load();
+  const id = task.ref.id;
+  assertPfsLocation(task.credentials.location);
   const running = isRunning(task);
   if (running) {
     const confirmed = await task.confirm(
@@ -539,11 +633,9 @@ export async function pfsAttach(
 }
 
 export async function pfsDetach(
-  task: TirVmTask,
+  load: () => Promise<TirVmTask>,
   options: TirVmMountOptions
 ): Promise<TirVmSideChangeCommandResult> {
-  assertPfsLocation(task.credentials.location);
-  const id = task.ref.id;
   const mount = parseNotebookMountFlag(
     requireMount(options.pfsId, '--pfs-id'),
     {
@@ -551,6 +643,9 @@ export async function pfsDetach(
       noun: 'PFS'
     }
   );
+  const task = await load();
+  const id = task.ref.id;
+  assertPfsLocation(task.credentials.location);
   const running = isRunning(task);
   const confirmed = await task.confirm(
     options.force,
@@ -584,11 +679,17 @@ export async function pfsDetach(
 }
 
 export async function alertAttach(
-  task: TirVmTask,
+  load: () => Promise<TirVmTask>,
   options: TirVmAlertOptions
 ): Promise<TirVmSideChangeCommandResult> {
-  const id = task.ref.id;
   const ids = normalizeIds(options.alertId, 'Alert ID', '--alert-id');
+  const task = await load();
+  const id = task.ref.id;
+  await assertAlertsFor(
+    'vm',
+    task.runtime.createTirAlertClient(task.credentials),
+    ids
+  );
   if (!isRunning(task)) {
     throw vmError(
       'TIR_NOT_RUNNING',
@@ -614,11 +715,12 @@ export async function alertAttach(
 }
 
 export async function alertDetach(
-  task: TirVmTask,
+  load: () => Promise<TirVmTask>,
   options: TirVmAlertOptions
 ): Promise<TirVmSideChangeCommandResult> {
-  const id = task.ref.id;
   const ids = normalizeIds(options.alertId, 'Alert ID', '--alert-id');
+  const task = await load();
+  const id = task.ref.id;
   const attachments = await task.client.listAttachedAlerts(id);
   const attached = ids
     .map((alertId) => ({
@@ -661,29 +763,37 @@ export async function alertDetach(
   return { ...result, done_ids: done };
 }
 
-// The API skips an id that is not in the project and still answers 200, so a
-// re-read decides which ids actually landed.
+// A re-read decides which ids were attached.
 export async function startupScriptAttach(
-  task: TirVmTask,
+  load: () => Promise<TirVmTask>,
   options: TirVmStartupScriptOptions
 ): Promise<TirVmSideChangeCommandResult> {
-  const id = task.ref.id;
   const ids = normalizeIds(
     options.startupScriptId,
     'Startup script ID',
     '--startup-script-id'
   );
+  const task = await load();
+  const id = task.ref.id;
   try {
     await task.client.attachStartupScripts(id, ids);
   } catch (error: unknown) {
     throw withDoneIds(explainWriteError(error, id), []);
   }
-  const landed = await readStartupScriptIds(task.client, id);
+  const landed = await afterWrite(ids, () =>
+    readStartupScriptIds(task.client, id)
+  );
   const done = ids.filter((scriptId) => landed.includes(scriptId));
-  if (done.length === 0) {
-    throw usageError(
-      `Startup scripts ${ids.join(', ')} are not in this project, so none were attached to VM ${id}.`,
-      `Check the ids with \`${formatTirCommand('startup-script list')}\`.`
+  const missing = ids.filter((scriptId) => !done.includes(scriptId));
+  if (missing.length > 0) {
+    throw new CliError(
+      `Startup scripts ${missing.join(', ')} are not in this project, so they were not attached to VM ${id}.${done.length > 0 ? ' The others were.' : ''}`,
+      {
+        code: 'TIR_NOT_FOUND',
+        doneIds: done,
+        exitCode: EXIT_CODES.general,
+        suggestion: `Check the ids with \`${formatTirCommand('startup-script list')}\`.`
+      }
     );
   }
   return {
@@ -695,15 +805,16 @@ export async function startupScriptAttach(
 }
 
 export async function startupScriptDetach(
-  task: TirVmTask,
+  load: () => Promise<TirVmTask>,
   options: TirVmStartupScriptOptions
 ): Promise<TirVmSideChangeCommandResult> {
-  const id = task.ref.id;
   const ids = normalizeIds(
     options.startupScriptId,
     'Startup script ID',
     '--startup-script-id'
   );
+  const task = await load();
+  const id = task.ref.id;
   const result = {
     action: 'startup-script-detach' as const,
     cancelled: false,
@@ -733,12 +844,20 @@ export async function startupScriptDetach(
   } catch (error: unknown) {
     throw withDoneIds(explainWriteError(error, id), []);
   }
-  const landed = await readStartupScriptIds(task.client, id);
+  const landed = await afterWrite(ids, () =>
+    readStartupScriptIds(task.client, id)
+  );
   const done = ids.filter((scriptId) => !landed.includes(scriptId));
-  if (done.length === 0) {
-    throw usageError(
-      `Startup scripts ${ids.join(', ')} are still attached to VM ${id}.`,
-      `Check the attached scripts with \`${formatTirCommand(`vm get ${id}`)}\`.`
+  const stillAttached = ids.filter((scriptId) => landed.includes(scriptId));
+  if (stillAttached.length > 0) {
+    throw new CliError(
+      `Startup scripts ${stillAttached.join(', ')} are still attached to VM ${id}.${done.length > 0 ? ' The others were detached.' : ''}`,
+      {
+        code: 'TIR_WRITE_UNCERTAIN',
+        doneIds: done,
+        exitCode: EXIT_CODES.general,
+        suggestion: `Check the attached scripts with \`${formatTirCommand(`vm get ${id}`)}\`.`
+      }
     );
   }
   return { ...result, done_ids: done, startup_script_ids: done };
@@ -832,17 +951,4 @@ function normalizeIds(values: string[], label: string, flag: string): number[] {
 
 function normalizeId(value: string, label: string, flag: string): number {
   return normalizeIds([value], label, flag)[0] as number;
-}
-
-// A failed multi-id attach/detach keeps the failing call's error and adds
-// the ids already done.
-function withDoneIds(error: unknown, doneIds: number[]): unknown {
-  if (!(error instanceof AppError)) {
-    return error;
-  }
-  return rebuildError(error, {
-    code: error.code,
-    doneIds,
-    suggestion: error.suggestion
-  });
 }

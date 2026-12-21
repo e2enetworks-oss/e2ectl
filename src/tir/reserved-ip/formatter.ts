@@ -1,7 +1,11 @@
 import { stableStringify, type JsonValue } from '../../core/json.js';
 import { buildTable } from '../../core/table.js';
 import { formatTirCommand } from '../api.js';
-import type { TirReservedIpCommandResult, TirReservedIpItem } from './types.js';
+import type {
+  TirReservedIpCommandResult,
+  TirReservedIpItem,
+  TirVpcIpCommandResult
+} from './types.js';
 
 export function renderTirReservedIpResult(
   result: TirReservedIpCommandResult,
@@ -53,11 +57,48 @@ function formatTable(items: TirReservedIpItem[]): string {
       String(item.id),
       item.ip_address,
       item.status,
-      item.attached_to === null
-        ? ''
-        : `${item.attached_to.type} ${item.attached_to.id} (${item.attached_to.name})`,
+      formatHolder(item),
       item.created_at
     ]);
   }
   return table.toString();
+}
+
+function formatHolder({ attached_to: holder }: TirReservedIpItem): string {
+  return holder === null ? '' : `${holder.type} ${holder.id} (${holder.name})`;
+}
+
+export function renderTirVpcIpResult(
+  result: TirVpcIpCommandResult,
+  json: boolean
+): string {
+  if (json) {
+    return `${stableStringify(result as unknown as JsonValue)}\n`;
+  }
+  if (result.action === 'create') {
+    const [item] = result.items;
+    return `Reserved VPC IP ${item!.id}: ${item!.ip_address} from ${item!.vpc_name ?? 'the VPC'}.\n`;
+  }
+  if (result.action === 'delete') {
+    return result.cancelled
+      ? 'Deletion cancelled.\n'
+      : `Released VPC IP ${result.vpc_ip_id}.\n`;
+  }
+  if (result.items.length === 0) {
+    return `No VPC IPs. Reserve one with \`${formatTirCommand('vpc-ip create')}\`.\n`;
+  }
+  const table = buildTable({
+    head: ['ID', 'IP', 'VPC', 'Status', 'Connection', 'Attached To']
+  });
+  for (const item of result.items) {
+    table.push([
+      String(item.id),
+      item.ip_address,
+      item.vpc_name ?? '',
+      item.status,
+      item.connection_status ?? '',
+      formatHolder(item)
+    ]);
+  }
+  return `${table.toString()}\n`;
 }
