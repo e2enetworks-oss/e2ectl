@@ -254,6 +254,16 @@ describe('tir database error explanations', () => {
     }
   });
 
+  it('keeps a schedule write with an unknown outcome uncertain at any status', () => {
+    for (const httpStatus of [400, 412]) {
+      const uncertain = new AppError('Error occurred at backend!', {
+        code: 'TIR_WRITE_UNCERTAIN',
+        httpStatus
+      });
+      expect(explainScheduleError(uncertain, 1)).toBe(uncertain);
+    }
+  });
+
   it('tells a taken database name from a taken snapshot name on restore', () => {
     const refused = (text: string): unknown =>
       explainSnapshotError(

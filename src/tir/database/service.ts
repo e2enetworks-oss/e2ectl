@@ -1486,6 +1486,15 @@ export class TirDatabaseService {
         'Pass a five-field --cron and/or --retention, or --disable to turn it off.'
       );
     }
+    if (
+      options.disable === true &&
+      (options.cron !== undefined || options.retention !== undefined)
+    ) {
+      throw usageError(
+        '--disable cannot be combined with --cron or --retention.',
+        'Pass --disable alone to turn the schedule off, or --cron and/or --retention to change it.'
+      );
+    }
     const cron =
       options.cron === undefined ? undefined : normalizeCron(options.cron);
     const retention =
@@ -2382,7 +2391,7 @@ export function explainSnapshotError(error: unknown, id: number): unknown {
 }
 
 export function explainScheduleError(error: unknown, id: number): unknown {
-  if (!(error instanceof AppError)) {
+  if (!(error instanceof AppError) || error.code === 'TIR_WRITE_UNCERTAIN') {
     return error;
   }
   if (error.httpStatus === 400) {

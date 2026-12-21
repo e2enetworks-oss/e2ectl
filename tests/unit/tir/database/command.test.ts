@@ -2875,6 +2875,21 @@ describe('tir database edge inputs', () => {
       code: 'USAGE',
       message: 'Give --cron, --retention or --disable.'
     });
+    await expect(
+      fixture({ client }).run([
+        'snapshot',
+        'schedule',
+        'update',
+        '9101',
+        '--disable',
+        '--cron',
+        '0 2 * * *'
+      ])
+    ).rejects.toMatchObject({
+      code: 'USAGE',
+      message: '--disable cannot be combined with --cron or --retention.'
+    });
+    expect(client.deleteSchedule).not.toHaveBeenCalled();
 
     const unreadable = fakeClient({
       getSchedule: vi.fn(async () => {
