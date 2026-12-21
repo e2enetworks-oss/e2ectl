@@ -10,8 +10,6 @@
 // - A rule keeps its match, forward groups and priority inside its `rules`
 //   object; top-level copies are dropped.
 // - Certificates are project-wide, not per location.
-// - Reading a custom domain also moves its pending certificate on once DNS
-//   points here.
 // - Metrics answer wall-clock times in IST with no date, and values as
 //   decimal strings.
 // - Logs come back in several shapes, sometimes without the usual envelope.

@@ -282,9 +282,8 @@ function explainSecurityGroupDetach(error: unknown): unknown {
   return error;
 }
 
-// The cluster answers a 412 "SSH updation failed" when it cannot push the key
-// change to a running container. Say what happened and that stopping it first
-// is the reliable way through.
+// When the SSH key change cannot reach a running container, say so and that
+// stopping it first is the reliable way through.
 function explainSshKeyUpdate(error: unknown, id: number): unknown {
   if (
     error instanceof AppError &&

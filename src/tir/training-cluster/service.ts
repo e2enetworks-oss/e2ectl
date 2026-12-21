@@ -152,7 +152,7 @@ export class TirTrainingClusterService {
     try {
       plans = await context.client.listPlans();
     } catch (error: unknown) {
-      // A set that turns out empty after the inventory check answers 412.
+      // A 412 counts as no plans.
       if (!(error instanceof AppError && error.httpStatus === 412)) {
         throw rewrite(error, context);
       }

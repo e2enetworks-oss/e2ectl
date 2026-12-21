@@ -23,9 +23,9 @@ const RETRYABLE_GET_STATUS_CODES = new Set([500, 502, 503, 504]);
 
 export type HttpMethod = NonNullable<ApiRequestOptions['method']>;
 
-// Bare HTTP reason phrases ("Bad Request", "Forbidden", ...), plus the one
-// the TIR API uses for 401. A message that is only one of these says
-// nothing; the reply's errors field says what went wrong.
+// Bare HTTP reason phrases ("Bad Request", "Forbidden", ...). A message that
+// is only one of these says nothing; the reply's errors field says what went
+// wrong.
 const REASON_PHRASES = new Set(
   [...Object.values(STATUS_CODES), 'Unauthorized Request'].flatMap((phrase) =>
     phrase === undefined ? [] : [phrase.toLowerCase()]
@@ -547,7 +547,7 @@ function buildFallbackApiError(
   });
 }
 
-// 3 for a key or token E2E refuses (it answers an unknown key with 404),
+// 3 for a key or token E2E refuses,
 // 5 for failures worth retrying (timeouts, rate limits, server errors), and
 // 1 for anything else E2E refused, such as a bad id: retrying will not help.
 // On a platform that sets forbiddenSuggestion, a 403 means an account or
@@ -618,8 +618,7 @@ function retrySuggestion(method: HttpMethod, getSuggestion: string): string {
 }
 
 // The API's message, unless it is missing or only a reason phrase such as
-// "Bad Request" (TIR answers a missing resource with a 404 that says "Bad
-// Request"); then the errors field, flattened, says what went wrong.
+// "Bad Request"; then the errors field, flattened, says what went wrong.
 function chooseFallbackApiMessage(
   payload: unknown,
   statusText: string

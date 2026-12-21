@@ -68,7 +68,7 @@ export function uploadObjectName(
   return prefix === '' ? name : `${prefix}/${name}`;
 }
 
-// Look again before calling a delete failed, in case the listing is behind.
+// Look again up to three times before calling a delete failed.
 const DELETE_RECHECK: PollOptions = { attempts: 3, intervalMs: 1000 };
 
 // Delete never fails for a name that is not there, so the delete commands

@@ -5,7 +5,7 @@
 //   message. Re-read for state.
 // - dashboard_url is "" before an endpoint exists; endpoint_url is a bare
 //   hostname.
-// - Snapshot rows have no size and no detail route; the list is the read.
+// - Snapshot rows have no size; the list is the read.
 // - The CLI treats a 4xx from the metrics as a retryable read.
 // - Hardware metrics are one series per node-<n>; service metrics are one
 //   time_series/value_series pair. The interval "30d" is sent as "1mn".

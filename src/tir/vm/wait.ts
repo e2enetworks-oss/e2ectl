@@ -152,9 +152,8 @@ function describeVmWait(item: TirNotebookItem): string {
     : `${item.status} (${stage} ${percent}%)`;
 }
 
-// A plan change never writes "waiting", and a get can still read the old
-// "stopped" right after, so stopped fails a start-like wait only after the
-// VM was seen running or waiting, or after the third read.
+// Stopped fails a start-like wait only after the VM was seen running or
+// waiting, or after the third read.
 function isFailedStatus(
   goal: TirVmGoal,
   status: string,

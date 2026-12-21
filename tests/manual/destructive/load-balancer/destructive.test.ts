@@ -442,9 +442,8 @@ async function cleanupOwnVpc(
   return vpcDeleteError;
 }
 
-// E2E refuses to delete a VPC for a while after a load balancer leaves it,
-// so busy refusals are retried. A VPC that is already gone counts as
-// deleted.
+// Busy refusals while deleting the VPC are retried. A VPC that is already
+// gone counts as deleted.
 async function deleteOwnVpc(
   context: LbTestContext,
   vpcId: string

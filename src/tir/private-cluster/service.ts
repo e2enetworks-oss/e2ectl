@@ -832,9 +832,8 @@ function clusterRef(context: ErrorContext): string {
   return context.id === undefined ? '' : ` ${context.id}`;
 }
 
-// The private cluster texts worth a clearer message. The API answers "not
-// found" with a 400 and most refusals with 400 or 412, so the text decides,
-// not the status. The first match wins.
+// The private cluster texts worth a clearer message. The text decides, not
+// the status. The first match wins.
 const ERROR_RULES: ErrorRule[] = [
   {
     code: 'TIR_NOT_FOUND',

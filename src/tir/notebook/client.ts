@@ -86,8 +86,6 @@ export interface TirNotebookClient {
   updatePlan(id: number, body: TirNotebookPlanRequest): Promise<void>;
 
   // ---- Attach/detach child routes ----
-  // One block at the end so parallel VM work can add its own routes
-  // without touching the methods above.
   attachAlert(id: number, alertId: number): Promise<void>;
   attachDatasets(id: number, datasetIds: number[]): Promise<void>;
   attachSecurityGroups(id: number, groupIds: number[]): Promise<void>;

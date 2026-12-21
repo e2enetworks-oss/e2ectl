@@ -342,7 +342,7 @@ describe('tir training-cluster against a fake TIR API', () => {
       'TIR_TRAINING_CLUSTER_UNAVAILABLE'
     ]
   ])(
-    'hides the internal Slurm guard text in a 412',
+    'hides the API guard text in a 412',
     async (text, code) => {
       await withFixture(
         {
@@ -357,7 +357,7 @@ describe('tir training-cluster against a fake TIR API', () => {
           expect(result.exitCode).toBe(1);
           expect(JSON.parse(result.stderr)).toMatchObject({ error: { code } });
           expect(`${result.stdout}${result.stderr}`).not.toMatch(
-            /Chart|operator|SlurmLocationConfig|admin/
+            /Chart|operator|Slurm configuration|admin/
           );
         }
       );

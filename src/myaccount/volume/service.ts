@@ -307,8 +307,7 @@ export class VolumeService {
   ): Promise<VolumeSnapshotCommandResult> {
     const normalizedVolumeId = assertVolumeId(volumeId);
     const client = await this.createClient(options);
-    // The list answers empty for a volume that does not exist, so look the
-    // volume up too, to report a wrong id.
+    // Look the volume up too, so a wrong id is reported.
     const [, items] = await Promise.all([
       client.getVolume(normalizedVolumeId),
       client.listSnapshots(normalizedVolumeId)

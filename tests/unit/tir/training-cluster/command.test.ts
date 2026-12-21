@@ -1150,7 +1150,7 @@ describe('tir training-cluster terminate, scale, restart, update', () => {
       "No active Slurm configuration exists for location 'Delhi'.",
       'TIR_TRAINING_CLUSTER_UNAVAILABLE'
     ]
-  ])('hides the internal Slurm guard text in "%s"', async (text, code) => {
+  ])('hides the API guard text in "%s"', async (text, code) => {
     const mocks = clientMocks();
     mocks.runAction.mockRejectedValueOnce(apiError(412, text));
     const error = await runCli(
@@ -1165,7 +1165,7 @@ describe('tir training-cluster terminate, scale, restart, update', () => {
       ...failure.details,
       failure.suggestion ?? ''
     ].join('\n');
-    expect(shown).not.toMatch(/Chart|operator|SlurmLocationConfig|admin/);
+    expect(shown).not.toMatch(/Chart|operator|Slurm configuration|admin/);
   });
 });
 
