@@ -6,7 +6,7 @@ import {
   confirmByTypingUnlessForced,
   confirmUnlessForced
 } from '../../core/confirm.js';
-import { AppError, CliError, EXIT_CODES } from '../../core/errors.js';
+import { AppError } from '../../core/errors.js';
 import {
   normalizeMinimumInteger,
   normalizePositiveId
@@ -28,8 +28,7 @@ import {
   type TirComputeRef,
   type TirNotebookAction,
   type TirNotebookApiItem,
-  type TirNotebookItem,
-  type TirSavedImageApiItem
+  type TirNotebookItem
 } from '../notebook/index.js';
 import { explainKeptIpRefusal, keptIpCharge } from '../reserved-ip/index.js';
 import {
@@ -43,35 +42,22 @@ import {
   readDiskLimit,
   usageError
 } from './checks.js';
-import {
-  alertAttach,
-  alertDetach,
-  alertList,
-  datasetAttach,
-  datasetDetach,
-  datasetList,
-  pfsAttach,
-  pfsDetach,
-  pfsList,
-  publicIpDetach,
-  reservedIpAttach,
-  reservedIpDetach,
-  securityGroupAttach,
-  securityGroupDetach,
-  securityGroupList,
-  sfsAttach,
-  sfsDetach,
-  sfsList,
-  sshKeyAttach,
-  sshKeyDetach,
-  startupScriptAttach,
-  startupScriptDetach,
-  vpcIpAttach,
-  vpcIpDetach,
-  type AttachContext
-} from './attach.js';
 import { prepareCreate, readCreateFlags } from './create.js';
-import { toMetricItems, toLogLines } from './observe.js';
+import {
+  METRIC_INTERVALS,
+  readLogQuery,
+  toLogLines,
+  toMetricItems
+} from './observe.js';
+import {
+  checkSavedImageText,
+  findSavedImage,
+  normalizeSavedImageId,
+  SAVED_IMAGE_NAME_PATTERN,
+  SAVED_IMAGE_TAG_PATTERN,
+  toSavedImageItem,
+  waitForSavedImage
+} from './saved-image.js';
 import {
   changeAddOns,
   changeImage,
@@ -86,15 +72,9 @@ import type {
   ContainerGoal,
   ContainerTask,
   TirContainerRuntime,
-  TirContainerAlertAttachResult,
-  TirContainerAlertIdsOptions,
-  TirContainerAlertListResult,
   TirContainerContextOptions,
   TirContainerCreateCommandResult,
   TirContainerCreateOptions,
-  TirContainerDatasetAttachResult,
-  TirContainerDatasetIdsOptions,
-  TirContainerDatasetListResult,
   TirContainerDeleteCommandResult,
   TirContainerDeleteOptions,
   TirContainerEventListCommandResult,
@@ -105,39 +85,18 @@ import type {
   TirContainerLogOptions,
   TirContainerMetricListCommandResult,
   TirContainerMetricOptions,
-  TirContainerPfsAttachResult,
-  TirContainerPfsIdsOptions,
-  TirContainerPfsListResult,
   TirContainerPlanListCommandResult,
   TirContainerPlanListOptions,
-  TirContainerPublicIpDetachOptions,
-  TirContainerPublicIpDetachResult,
-  TirContainerReservedIpAttachResult,
-  TirContainerReservedIpIdsOptions,
   TirContainerResizeOptions,
-  TirContainerSecurityGroupAttachResult,
-  TirContainerSecurityGroupIdsOptions,
-  TirContainerSecurityGroupListResult,
-  TirContainerSfsAttachResult,
-  TirContainerSfsIdsOptions,
-  TirContainerSfsListResult,
-  TirContainerSshKeyAttachResult,
-  TirContainerSshKeyOptions,
   TirContainerStateCommandResult,
   TirContainerStateOptions,
-  TirContainerStartupScriptAttachResult,
-  TirContainerStartupScriptIdsOptions,
   TirContainerUpdateOptions,
   TirContainerUpgradeOptions,
-  TirContainerVpcIpAttachOptions,
-  TirContainerVpcIpAttachResult,
-  TirContainerVpcIpDetachOptions,
   TirContainerWaitOptions,
   TirSavedImageCreateCommandResult,
   TirSavedImageCreateOptions,
   TirSavedImageDeleteCommandResult,
   TirSavedImageDeleteOptions,
-  TirSavedImageItem,
   TirSavedImageListCommandResult,
   TirSavedImageRestoreCommandResult,
   TirSavedImageRestoreOptions
@@ -148,19 +107,7 @@ const CONTAINER_POLL_INTERVAL_MS = 10_000;
 const MIN_TEST_POLL_INTERVAL_MS = 1_000;
 // Test hook: the fake-API tests poll faster than a real container needs.
 const POLL_INTERVAL_ENV_VAR = 'E2ECTL_TEST_TIR_POLL_INTERVAL_MS';
-const DEFAULT_LOG_LINES = 1000;
-const SAVED_IMAGE_NAME_PATTERN = /^[a-z0-9]+([._-]{1,2}[a-z0-9]+)*$/;
-const SAVED_IMAGE_TAG_PATTERN = /^(?![.-])[A-Za-z0-9._-]*$/;
-const SAVED_IMAGE_MAX_LENGTH = 128;
 const RESTART_WARNING = 'This restarts the container.';
-// The API sends 30 days as 1mn.
-const METRIC_INTERVALS: Record<string, string> = {
-  '1d': '1d',
-  '1h': '1h',
-  '30d': '1mn',
-  '5m': '5m',
-  '7d': '7d'
-};
 const RUNNING_STATUSES = ['ready', 'waiting', 'queuing', 'pending'];
 const STOPPED_STATUSES = ['stopped', 'terminating'];
 const NOT_RUNNING_STATUSES = ['stopped', 'terminating', 'expired'];
@@ -172,7 +119,7 @@ export class TirContainerService {
   async listImages(
     options: TirContainerContextOptions
   ): Promise<TirContainerImageListCommandResult> {
-    const credentials = await this.credentials(options);
+    const credentials = await containerCredentials(this.runtime, options);
     const images = await this.runtime
       .createTirImageClient(credentials)
       .listImages({ notAppName: 'vm' });
@@ -190,7 +137,7 @@ export class TirContainerService {
             'Image version ID',
             '--image-version-id'
           );
-    const credentials = await this.credentials(options);
+    const credentials = await containerCredentials(this.runtime, options);
     return {
       action: 'plan-list',
       image_version_id: imageVersionId ?? null,
@@ -204,7 +151,7 @@ export class TirContainerService {
   async list(
     options: TirContainerContextOptions
   ): Promise<TirContainerListCommandResult> {
-    const credentials = await this.credentials(options);
+    const credentials = await containerCredentials(this.runtime, options);
     const notebooks = await this.runtime
       .createTirNotebookClient(credentials)
       .listNotebooks('container');
@@ -215,234 +162,8 @@ export class TirContainerService {
     containerId: string,
     options: TirContainerContextOptions
   ): Promise<TirContainerGetCommandResult> {
-    const { raw } = await this.read(containerId, options);
+    const { raw } = await readContainer(this.runtime, containerId, options);
     return { action: 'get', item: toTirNotebookItem(raw) };
-  }
-
-  async sshKeyAttach(
-    containerId: string,
-    options: TirContainerSshKeyOptions
-  ): Promise<TirContainerSshKeyAttachResult> {
-    return await sshKeyAttach(
-      () => this.writeContext(containerId, options),
-      options
-    );
-  }
-
-  async sshKeyDetach(
-    containerId: string,
-    options: TirContainerSshKeyOptions
-  ): Promise<TirContainerSshKeyAttachResult> {
-    return await sshKeyDetach(
-      () => this.writeContext(containerId, options),
-      options
-    );
-  }
-
-  async securityGroupList(
-    containerId: string,
-    options: TirContainerContextOptions
-  ): Promise<TirContainerSecurityGroupListResult> {
-    return await securityGroupList(await this.read(containerId, options));
-  }
-
-  async securityGroupAttach(
-    containerId: string,
-    options: TirContainerSecurityGroupIdsOptions
-  ): Promise<TirContainerSecurityGroupAttachResult> {
-    return await securityGroupAttach(
-      () => this.writeContext(containerId, options),
-      options
-    );
-  }
-
-  async securityGroupDetach(
-    containerId: string,
-    options: TirContainerSecurityGroupIdsOptions
-  ): Promise<TirContainerSecurityGroupAttachResult> {
-    return await securityGroupDetach(
-      () => this.writeContext(containerId, options),
-      options
-    );
-  }
-
-  async reservedIpAttach(
-    containerId: string,
-    options: TirContainerReservedIpIdsOptions
-  ): Promise<TirContainerReservedIpAttachResult> {
-    return await reservedIpAttach(
-      () => this.writeContext(containerId, options),
-      options
-    );
-  }
-
-  async reservedIpDetach(
-    containerId: string,
-    options: TirContainerReservedIpIdsOptions
-  ): Promise<TirContainerReservedIpAttachResult> {
-    return await reservedIpDetach(
-      () => this.writeContext(containerId, options),
-      options
-    );
-  }
-
-  async publicIpDetach(
-    containerId: string,
-    options: TirContainerPublicIpDetachOptions
-  ): Promise<TirContainerPublicIpDetachResult> {
-    return await publicIpDetach(
-      await this.writeContext(containerId, options),
-      options
-    );
-  }
-
-  async datasetList(
-    containerId: string,
-    options: TirContainerContextOptions
-  ): Promise<TirContainerDatasetListResult> {
-    return await datasetList(await this.read(containerId, options));
-  }
-
-  async datasetAttach(
-    containerId: string,
-    options: TirContainerDatasetIdsOptions
-  ): Promise<TirContainerDatasetAttachResult> {
-    return await datasetAttach(
-      () => this.writeContext(containerId, options),
-      options
-    );
-  }
-
-  async datasetDetach(
-    containerId: string,
-    options: TirContainerDatasetIdsOptions
-  ): Promise<TirContainerDatasetAttachResult> {
-    return await datasetDetach(
-      () => this.writeContext(containerId, options),
-      options
-    );
-  }
-
-  async sfsList(
-    containerId: string,
-    options: TirContainerContextOptions
-  ): Promise<TirContainerSfsListResult> {
-    return await sfsList(await this.read(containerId, options));
-  }
-
-  async sfsAttach(
-    containerId: string,
-    options: TirContainerSfsIdsOptions
-  ): Promise<TirContainerSfsAttachResult> {
-    return await sfsAttach(
-      () => this.writeContext(containerId, options),
-      options
-    );
-  }
-
-  async sfsDetach(
-    containerId: string,
-    options: TirContainerSfsIdsOptions
-  ): Promise<TirContainerSfsAttachResult> {
-    return await sfsDetach(
-      () => this.writeContext(containerId, options),
-      options
-    );
-  }
-
-  async pfsList(
-    containerId: string,
-    options: TirContainerContextOptions
-  ): Promise<TirContainerPfsListResult> {
-    return await pfsList(await this.read(containerId, options));
-  }
-
-  async pfsAttach(
-    containerId: string,
-    options: TirContainerPfsIdsOptions
-  ): Promise<TirContainerPfsAttachResult> {
-    return await pfsAttach(
-      () => this.writeContext(containerId, options),
-      options
-    );
-  }
-
-  async pfsDetach(
-    containerId: string,
-    options: TirContainerPfsIdsOptions
-  ): Promise<TirContainerPfsAttachResult> {
-    return await pfsDetach(
-      () => this.writeContext(containerId, options),
-      options
-    );
-  }
-
-  async vpcIpAttach(
-    containerId: string,
-    options: TirContainerVpcIpAttachOptions
-  ): Promise<TirContainerVpcIpAttachResult> {
-    return await vpcIpAttach(
-      () => this.writeContext(containerId, options),
-      options,
-      this.pollIntervalMs()
-    );
-  }
-
-  async vpcIpDetach(
-    containerId: string,
-    options: TirContainerVpcIpDetachOptions
-  ): Promise<TirContainerVpcIpAttachResult> {
-    return await vpcIpDetach(
-      () => this.writeContext(containerId, options),
-      options
-    );
-  }
-
-  async startupScriptAttach(
-    containerId: string,
-    options: TirContainerStartupScriptIdsOptions
-  ): Promise<TirContainerStartupScriptAttachResult> {
-    return await startupScriptAttach(
-      () => this.writeContext(containerId, options),
-      options
-    );
-  }
-
-  async startupScriptDetach(
-    containerId: string,
-    options: TirContainerStartupScriptIdsOptions
-  ): Promise<TirContainerStartupScriptAttachResult> {
-    return await startupScriptDetach(
-      () => this.writeContext(containerId, options),
-      options
-    );
-  }
-
-  async alertList(
-    containerId: string,
-    options: TirContainerContextOptions
-  ): Promise<TirContainerAlertListResult> {
-    return await alertList(await this.read(containerId, options));
-  }
-
-  async alertAttach(
-    containerId: string,
-    options: TirContainerAlertIdsOptions
-  ): Promise<TirContainerAlertAttachResult> {
-    return await alertAttach(
-      () => this.writeContext(containerId, options),
-      options
-    );
-  }
-
-  async alertDetach(
-    containerId: string,
-    options: TirContainerAlertIdsOptions
-  ): Promise<TirContainerAlertAttachResult> {
-    return await alertDetach(
-      () => this.writeContext(containerId, options),
-      options
-    );
   }
 
   async create(
@@ -451,7 +172,7 @@ export class TirContainerService {
   ): Promise<TirContainerCreateCommandResult> {
     const timeoutMs = readWaitTimeout(options);
     const flags = readCreateFlags(options);
-    const credentials = await this.credentials(options);
+    const credentials = await containerCredentials(this.runtime, options);
     const prepared = await prepareCreate(this.runtime, credentials, flags);
     if (prepared.spotWarning !== undefined) {
       this.runtime.stderr.write(`${prepared.spotWarning}\n`);
@@ -556,7 +277,9 @@ export class TirContainerService {
       '--disk',
       1
     );
-    const context = await this.read(containerId, options, { write: true });
+    const context = await readContainer(this.runtime, containerId, options, {
+      write: true
+    });
     assertNotSavingImage(context.raw, context.ref.id);
     const current = context.raw.disk_size_in_gb ?? 0;
     const base = {
@@ -599,7 +322,9 @@ export class TirContainerService {
     options: TirContainerStateOptions
   ): Promise<TirContainerStateCommandResult> {
     const timeoutMs = readWaitTimeout(options);
-    const context = await this.read(containerId, options, { write: true });
+    const context = await readContainer(this.runtime, containerId, options, {
+      write: true
+    });
     const isAlready = (status: string) => RUNNING_STATUSES.includes(status);
     const status = toTirStatus(context.raw.status);
     if (isAlready(status)) {
@@ -622,7 +347,7 @@ export class TirContainerService {
     options: TirContainerStateOptions
   ): Promise<TirContainerStateCommandResult> {
     const timeoutMs = readWaitTimeout(options);
-    const context = await this.read(containerId, options, {
+    const context = await readContainer(this.runtime, containerId, options, {
       allowBlocked: true,
       write: true
     });
@@ -655,7 +380,9 @@ export class TirContainerService {
     options: TirContainerStateOptions
   ): Promise<TirContainerStateCommandResult> {
     const timeoutMs = readWaitTimeout(options);
-    const context = await this.read(containerId, options, { write: true });
+    const context = await readContainer(this.runtime, containerId, options, {
+      write: true
+    });
     if (NOT_RUNNING_STATUSES.includes(toTirStatus(context.raw.status))) {
       throw containerError(
         'TIR_NOT_RUNNING',
@@ -683,7 +410,9 @@ export class TirContainerService {
     containerId: string,
     options: TirContainerDeleteOptions
   ): Promise<TirContainerDeleteCommandResult> {
-    const context = await this.read(containerId, options, { write: true });
+    const context = await readContainer(this.runtime, containerId, options, {
+      write: true
+    });
     const { raw, ref } = context;
     assertNotSavingImage(raw, ref.id);
     const reserve = options.reservePublicIp === true;
@@ -733,7 +462,7 @@ export class TirContainerService {
     options: TirContainerLogOptions
   ): Promise<TirContainerLogListCommandResult> {
     const query = readLogQuery(options);
-    const context = await this.read(containerId, options);
+    const context = await readContainer(this.runtime, containerId, options);
     assertRunning(
       context.raw,
       'Logs are available only while the container is running.'
@@ -750,7 +479,7 @@ export class TirContainerService {
     containerId: string,
     options: TirContainerContextOptions
   ): Promise<TirContainerEventListCommandResult> {
-    const context = await this.read(containerId, options);
+    const context = await readContainer(this.runtime, containerId, options);
     const events = await context.client.getEvents(context.ref.id);
     return {
       action: 'event-list',
@@ -778,7 +507,7 @@ export class TirContainerService {
         'Pass --interval 5m, 1h, 1d, 7d or 30d.'
       );
     }
-    const context = await this.read(containerId, options);
+    const context = await readContainer(this.runtime, containerId, options);
     assertRunning(
       context.raw,
       'Metrics are available only while the container is running.'
@@ -797,7 +526,7 @@ export class TirContainerService {
     containerId: string,
     options: TirContainerContextOptions
   ): Promise<TirSavedImageListCommandResult> {
-    const context = await this.read(containerId, options);
+    const context = await readContainer(this.runtime, containerId, options);
     return {
       action: 'saved-image-list',
       container_id: context.ref.id,
@@ -829,7 +558,9 @@ export class TirContainerService {
       )
     };
     const timeoutMs = readWaitTimeout(options);
-    const context = await this.read(containerId, options, { write: true });
+    const context = await readContainer(this.runtime, containerId, options, {
+      write: true
+    });
     assertRunning(context.raw, `Container ${context.ref.id} must be running.`);
 
     const created = await context.client.createSavedImage(context.ref.id, body);
@@ -837,7 +568,13 @@ export class TirContainerService {
       timeoutMs === undefined
         ? toSavedImageItem(created)
         : await afterWrite(created.id, () =>
-            this.waitForSavedImage(context, created.id, timeoutMs)
+            waitForSavedImage(
+              this.runtime,
+              containerPollIntervalMs(this.runtime),
+              context,
+              created.id,
+              timeoutMs
+            )
           );
     return {
       action: 'saved-image-create',
@@ -854,7 +591,9 @@ export class TirContainerService {
   ): Promise<TirSavedImageRestoreCommandResult> {
     const sid = normalizeSavedImageId(savedImageId);
     const timeoutMs = readWaitTimeout(options);
-    const context = await this.read(containerId, options, { write: true });
+    const context = await readContainer(this.runtime, containerId, options, {
+      write: true
+    });
     assertNotSavingImage(context.raw, context.ref.id);
     const image = await findSavedImage(context, sid);
     const status = toTirStatus(image.status);
@@ -912,7 +651,9 @@ export class TirContainerService {
     options: TirSavedImageDeleteOptions
   ): Promise<TirSavedImageDeleteCommandResult> {
     const sid = normalizeSavedImageId(savedImageId);
-    const context = await this.read(containerId, options, { write: true });
+    const context = await readContainer(this.runtime, containerId, options, {
+      write: true
+    });
     const image = await findSavedImage(context, sid);
     const status = toTirStatus(image.status);
     if (status === 'building' || status === 'pushing') {
@@ -951,7 +692,7 @@ export class TirContainerService {
     goal: ContainerGoal,
     timeoutMs: number
   ): Promise<TirNotebookItem> {
-    const intervalMs = this.pollIntervalMs();
+    const intervalMs = containerPollIntervalMs(this.runtime);
     if (goal === 'restarted') {
       // Pause once before polling a restart.
       await sleep(intervalMs);
@@ -998,50 +739,6 @@ export class TirContainerService {
     return result.value;
   }
 
-  private async waitForSavedImage(
-    context: ContainerContext,
-    sid: number,
-    timeoutMs: number
-  ): Promise<TirSavedImageItem> {
-    const { id } = context.ref;
-    // There is no get for one saved image, so read the container's list.
-    const result = await waitForStatus({
-      describe: (item: TirSavedImageItem) => item.status,
-      isDone: (item) => item.status === 'succeeded',
-      isFailed: (item) => ['failed', 'not_found'].includes(item.status),
-      label: `Saved image ${sid}`,
-      poll: { intervalMs: this.pollIntervalMs(), timeoutMs },
-      progress: (line) => {
-        this.runtime.stderr.write(line);
-      },
-      read: async () => {
-        const row = (await context.client.listSavedImages(id)).find(
-          (candidate) => candidate.id === sid
-        );
-        return row === undefined
-          ? missingSavedImage(sid)
-          : toSavedImageItem(row);
-      }
-    });
-
-    const listHint = `Check \`${formatTirCommand(`container saved-image list ${id}`)}\`.`;
-    if (result === undefined) {
-      throw new CliError(`Saved image ${sid} is still being saved.`, {
-        code: 'TIR_WAIT_TIMEOUT',
-        exitCode: EXIT_CODES.general,
-        suggestion: listHint
-      });
-    }
-    if (result.failed) {
-      throw containerError(
-        'TIR_CONTAINER_SAVED_IMAGE_FAILED',
-        `Saving image ${sid} from container ${id} ${result.value.status === 'failed' ? 'failed' : 'stopped: the image is gone'}.`,
-        `${listHint} Try again with a running container.`
-      );
-    }
-    return result.value;
-  }
-
   private async runStateAction(
     context: ContainerContext,
     action: Extract<TirNotebookAction, 'restart' | 'start' | 'stop'>,
@@ -1076,25 +773,14 @@ export class TirContainerService {
     };
   }
 
-  // The pre-read for a write, plus what the attach functions need.
-  private async writeContext(
-    containerId: string,
-    options: TirContainerContextOptions
-  ): Promise<AttachContext> {
-    const context = await this.read(containerId, options, { write: true });
-    return {
-      ...context,
-      confirm: (force, question) => this.confirm(force, question),
-      runtime: this.runtime
-    };
-  }
-
   private async task(
     containerId: string,
     options: TirContainerContextOptions,
     timeoutMs: number | undefined
   ): Promise<ContainerTask> {
-    const context = await this.read(containerId, options, { write: true });
+    const context = await readContainer(this.runtime, containerId, options, {
+      write: true
+    });
     return {
       ...context,
       confirm: (force, question) => this.confirm(force, question),
@@ -1105,23 +791,6 @@ export class TirContainerService {
           this.waitFor(context, goal, timeoutMs ?? Number.POSITIVE_INFINITY)
         )
     };
-  }
-
-  private async read(
-    containerId: string,
-    options: TirContainerContextOptions,
-    readOptions: ReadComputeOptions = {}
-  ): Promise<ContainerContext & { raw: TirNotebookApiItem }> {
-    const id = normalizePositiveId(
-      containerId,
-      'Container ID',
-      '<containerId>'
-    );
-    const credentials = await this.credentials(options);
-    const client = this.runtime.createTirNotebookClient(credentials);
-    const ref = toRef(credentials, id);
-    const raw = await readCompute(client, ref, readOptions);
-    return { client, credentials, raw, ref };
   }
 
   // After a write went through: wait for the goal, or read the container
@@ -1138,28 +807,41 @@ export class TirContainerService {
     );
   }
 
-  // How often a --wait polls. Unit tests inject this; the built CLI can
-  // only take the test env var.
-  private pollIntervalMs(): number {
-    return this.runtime.pollIntervalMs ?? readTestPollIntervalMs();
-  }
-
   private async confirm(
     force: boolean | undefined,
     question: string
   ): Promise<boolean> {
     return await confirmUnlessForced(this.runtime, force, question);
   }
+}
 
-  private async credentials(
-    options: TirContainerContextOptions
-  ): Promise<ResolvedTirCredentials> {
-    return await resolveStoredTirCredentials(
-      this.runtime.store,
-      options,
-      'project'
-    );
-  }
+// The pre-read every container command starts from: the container, its
+// client and the credentials it was read with.
+export async function readContainer(
+  runtime: TirContainerRuntime,
+  containerId: string,
+  options: TirContainerContextOptions,
+  readOptions: ReadComputeOptions = {}
+): Promise<ContainerContext & { raw: TirNotebookApiItem }> {
+  const id = normalizePositiveId(containerId, 'Container ID', '<containerId>');
+  const credentials = await containerCredentials(runtime, options);
+  const client = runtime.createTirNotebookClient(credentials);
+  const ref = toRef(credentials, id);
+  const raw = await readCompute(client, ref, readOptions);
+  return { client, credentials, raw, ref };
+}
+
+// How often a --wait polls. Unit tests inject this; the built CLI can
+// only take the test env var.
+export function containerPollIntervalMs(runtime: TirContainerRuntime): number {
+  return runtime.pollIntervalMs ?? readTestPollIntervalMs();
+}
+
+async function containerCredentials(
+  runtime: TirContainerRuntime,
+  options: TirContainerContextOptions
+): Promise<ResolvedTirCredentials> {
+  return await resolveStoredTirCredentials(runtime.store, options, 'project');
 }
 
 function toRef(credentials: ResolvedTirCredentials, id: number): TirComputeRef {
@@ -1242,34 +924,6 @@ function assertRunning(raw: TirNotebookApiItem, message: string): void {
   }
 }
 
-function readLogQuery(options: TirContainerLogOptions): {
-  lines?: number;
-  seconds?: number;
-} {
-  if (options.lines !== undefined && options.seconds !== undefined) {
-    throw usageError(
-      'Pass --lines or --seconds, not both.',
-      'Pick one of --lines <n> and --seconds <n>.'
-    );
-  }
-  if (options.seconds !== undefined) {
-    return {
-      seconds: normalizeMinimumInteger(
-        options.seconds,
-        'Seconds',
-        '--seconds',
-        1
-      )
-    };
-  }
-  return {
-    lines:
-      options.lines === undefined
-        ? DEFAULT_LOG_LINES
-        : normalizeMinimumInteger(options.lines, 'Lines', '--lines', 1)
-  };
-}
-
 function explainCreateError(error: unknown, name: string): unknown {
   if (
     error instanceof AppError &&
@@ -1279,81 +933,4 @@ function explainCreateError(error: unknown, name: string): unknown {
     return nameTakenError(name, error);
   }
   return explainWriteError(error, undefined);
-}
-
-function normalizeSavedImageId(value: string): number {
-  return normalizePositiveId(value, 'Saved image ID', '<savedImageId>');
-}
-
-function checkSavedImageText(
-  value: string,
-  pattern: RegExp,
-  flag: '--name' | '--tag'
-): string {
-  const text = value.trim();
-  if (text.length === 0 && flag === '--tag') {
-    return 'latest';
-  }
-  if (
-    text.length === 0 ||
-    text.length > SAVED_IMAGE_MAX_LENGTH ||
-    !pattern.test(text)
-  ) {
-    throw usageError(
-      flag === '--name'
-        ? 'Saved image names use lowercase letters and digits, with . _ or - between them (up to 128).'
-        : 'Tags use letters, digits, . _ and -, and do not start with . or - (up to 128).',
-      flag === '--name'
-        ? 'Pass a --name such as torch-env.'
-        : 'Pass a --tag such as v1.'
-    );
-  }
-  return text;
-}
-
-async function findSavedImage(
-  context: ContainerContext,
-  sid: number
-): Promise<TirSavedImageApiItem> {
-  const image = (await context.client.listSavedImages(context.ref.id)).find(
-    (candidate) => candidate.id === sid
-  );
-  if (image === undefined) {
-    throw savedImageNotFound(context.ref.id, sid);
-  }
-  return image;
-}
-
-function savedImageNotFound(id: number, sid: number): CliError {
-  return containerError(
-    'TIR_NOT_FOUND',
-    `Saved image ${sid} was not saved from container ${id}.`,
-    'To use it on another container, run create or update with --registry-id and --registry-image.'
-  );
-}
-
-function toSavedImageItem(row: TirSavedImageApiItem): TirSavedImageItem {
-  return {
-    created_at: row.created_at ?? null,
-    id: row.id,
-    name: row.image_name,
-    registry_id: row.e2e_registry_id ?? null,
-    registry_namespace: row.e2e_registry_name ?? null,
-    size_mb: row.size ?? null,
-    status: toTirStatus(row.status),
-    tag: row.image_tag ?? null
-  };
-}
-
-function missingSavedImage(sid: number): TirSavedImageItem {
-  return {
-    created_at: null,
-    id: sid,
-    name: '',
-    registry_id: null,
-    registry_namespace: null,
-    size_mb: null,
-    status: 'not_found',
-    tag: null
-  };
 }
