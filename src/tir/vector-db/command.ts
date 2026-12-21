@@ -6,7 +6,9 @@ import { formatTirCommand } from '../api.js';
 import { renderTirVectorDbResult } from './formatter.js';
 import {
   TIR_VECTOR_DB_INTERVALS,
-  TIR_VECTOR_DB_METRIC_NAMES,
+  TIR_VECTOR_DB_METRIC_NAMES
+} from './metrics.js';
+import {
   TirVectorDbService,
   VECTOR_DB_DEFAULT_WAIT_TIMEOUT,
   VECTOR_DB_SNAPSHOT_CREATE_WAIT_TIMEOUT,
