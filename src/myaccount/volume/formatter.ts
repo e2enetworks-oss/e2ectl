@@ -12,7 +12,7 @@ import type {
   VolumePlansCommandResult,
   VolumeResizeCommandResult,
   VolumeSnapshotCommandResult
-} from './service.js';
+} from './types.js';
 
 export function renderVolumeSnapshotResult(
   result: VolumeSnapshotCommandResult,
