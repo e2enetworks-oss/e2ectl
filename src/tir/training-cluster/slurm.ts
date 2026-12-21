@@ -2,6 +2,7 @@
 // file, partitions, and the checks the API would make, so a mistake is named
 // before anything is sent. The API stays the authority on slurm.conf keys
 // and values.
+import { readTextInput } from '../../core/text-input.js';
 import { usageError } from './errors.js';
 import type {
   TirTrainingClusterApiPartition,
@@ -477,4 +478,13 @@ export function toLogLines(data: unknown): string[] {
 
 function isObject(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+export async function readSlurmConfig(
+  path: string
+): Promise<Partial<TirTrainingClusterSlurmConfig>> {
+  return parseSlurmConfigFile(
+    await readTextInput(path, '--slurm-config-file'),
+    '--slurm-config-file'
+  );
 }
