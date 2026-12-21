@@ -390,7 +390,7 @@ export class TirKubernetesNodePoolService extends TirKubernetesServiceBase {
     };
   }
 
-  // --- internals -----------------------------------------------------------
+  // --- helpers ---
 
   private async scaleFixed(
     client: TirKubernetesClient,

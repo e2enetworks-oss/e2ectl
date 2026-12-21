@@ -310,7 +310,7 @@ export class TirTrainingClusterAttachService {
     );
   }
 
-  // ---- internals ----
+  // ---- helpers ----
 
   private async detach(
     context: Context,

@@ -15,7 +15,7 @@ import type {
 const INFERENCE_PATH = '/serving/inference/';
 const PAGE_SIZE = 100;
 
-// A call that can fail for a moment. A read is retried by the waiter, so it
+// Failures worth trying again. A read is retried by the waiter, so it
 // exits 5 rather than looking like a refusal. A write is TIR_WRITE_UNCERTAIN.
 const UPSTREAM_PATTERNS = [
   /updation_failed/i,

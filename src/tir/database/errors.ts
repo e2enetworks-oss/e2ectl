@@ -4,8 +4,8 @@ import { AppError, CliError, EXIT_CODES } from '../../core/errors.js';
 import { formatTirCommand, isOutcomeUnknown, tirApiText } from '../api.js';
 
 export function notRunningError(id: number, status: string): CliError {
-  // A race after the pre-read answers 412 without naming the state; the
-  // call sites that read a state pass it through.
+  // Call sites that read a state pass it through; otherwise the message
+  // says only that the database is not running.
   const known = status !== 'not running';
   return new CliError(
     known
@@ -384,8 +384,8 @@ export function explainDatabaseError(
     return error;
   }
   const text = `${error.message}\n${tirApiText(error)}`.toLowerCase();
-  // A VPC write answers 404 for a VPC or subnet it cannot find; the database
-  // itself was already read.
+  // The database itself was already read, so a not-found here names the VPC
+  // or subnet.
   const vpcOrSubnetMissing =
     text.includes('vpc not found') || text.includes('subnet not found');
   if (error.httpStatus === 404 && !(kind === 'vpc' && vpcOrSubnetMissing)) {

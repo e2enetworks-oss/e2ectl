@@ -28,8 +28,8 @@ const TIR_PROJECT_CONTEXT: TransportProjectContext = {
   missingContextSuggestion: `Run \`${formatTirCommand('project list')}\`, then \`${formatTirCommand('configure --account-id <id> --project-id <id> --location <Delhi|Chennai|Chennai3>')}\`.`
 };
 
-// TIR answers 403 for an account or project the key cannot use, not only
-// for a bad key.
+// A 403 can mean an account or project the key cannot use, not only a bad
+// key, so the suggestion names both.
 const TIR_FORBIDDEN_SUGGESTION = `Check the TIR account and project: run \`${formatTirCommand('account list')}\` and \`${formatTirCommand('project list')}\`, then \`${formatTirCommand('configure')}\` with ones you can use.`;
 
 export function createTirTransport(

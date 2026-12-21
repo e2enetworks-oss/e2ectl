@@ -256,7 +256,7 @@ describe('tir database error explanations', () => {
 
   it('keeps a schedule write with an unknown outcome uncertain at any status', () => {
     for (const httpStatus of [400, 412]) {
-      const uncertain = new AppError('Error occurred at backend!', {
+      const uncertain = new AppError('Request failed', {
         code: 'TIR_WRITE_UNCERTAIN',
         httpStatus
       });

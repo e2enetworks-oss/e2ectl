@@ -22,8 +22,7 @@ import type {
 export class TirLoadBalancerAlertService {
   constructor(private readonly runtime: TirLoadBalancerRuntime) {}
 
-  // The alert routes do not check the project themselves, so every alert
-  // command reads the load balancer first.
+  // Every alert command reads the load balancer in its project first.
   async alertList(
     loadBalancerId: string,
     options: TirLoadBalancerContextOptions

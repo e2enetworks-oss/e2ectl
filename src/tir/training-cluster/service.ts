@@ -611,7 +611,7 @@ export class TirTrainingClusterService {
         security_groups_ids: added
       });
     } catch (error: unknown) {
-      // Groups are added one by one and not rolled back: say which landed.
+      // After a failed attach, read which groups are attached and say so.
       const after = await this.attachedGroups(context, id).catch(() => []);
       throw withDoneIds(
         error,
@@ -795,7 +795,7 @@ export class TirTrainingClusterService {
     return result;
   }
 
-  // ---- internals ----
+  // ---- helpers ----
 
   private async attachedGroups(
     context: Context,

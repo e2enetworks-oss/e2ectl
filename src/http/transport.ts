@@ -550,8 +550,8 @@ function buildFallbackApiError(
 // 3 for a key or token E2E refuses (it answers an unknown key with 404),
 // 5 for failures worth retrying (timeouts, rate limits, server errors), and
 // 1 for anything else E2E refused, such as a bad id: retrying will not help.
-// A platform that sets forbiddenSuggestion answers 403 for an account or
-// project the key cannot use, so that 403 is 1, not 3.
+// On a platform that sets forbiddenSuggestion, a 403 means an account or
+// project the key cannot use, so it exits 1, not 3.
 function chooseFailureExitCode(
   input: FallbackApiErrorInput,
   message: string

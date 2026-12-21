@@ -75,7 +75,7 @@ export async function waitForSavedImage(
   timeoutMs: number
 ): Promise<TirSavedImageItem> {
   const { id } = context.ref;
-  // There is no get for one saved image, so read the container's list.
+  // Waits read the container's saved image list.
   const result = await waitForStatus({
     describe: (item: TirSavedImageItem) => item.status,
     isDone: (item) => item.status === 'succeeded',

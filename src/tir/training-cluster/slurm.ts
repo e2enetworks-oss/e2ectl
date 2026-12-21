@@ -187,8 +187,7 @@ function parsePartition(
 }
 
 // Partitions select nodes, so a new cluster cannot have any yet; without
-// partitions the create serializer accepts only the built-in "all" partition
-// as the default.
+// partitions, create takes only the built-in "all" partition as the default.
 const BUILT_IN_PARTITION = 'all';
 
 export function assertCreatable(

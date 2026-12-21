@@ -328,7 +328,7 @@ export class TirTrainingClusterSlurmService {
     return { ...result, lines: toLogLines(data), replica: pod.alias };
   }
 
-  // ---- internals ----
+  // ---- helpers ----
 
   // The saved configuration with the partitions Slurm shows, and the node
   // names a partition may select. Partitions exist only while Running.

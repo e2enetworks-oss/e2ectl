@@ -88,7 +88,7 @@ export class TirLoadBalancerSecurityGroupService {
       try {
         await balancer.client.attachSecurityGroups(balancer.id, chunk);
       } catch (error: unknown) {
-        // A failed bulk attach is not rolled back: see what landed.
+        // After a failed attach, read which groups are attached and say so.
         const landed = await balancer.client
           .listSecurityGroups(balancer.id)
           .then((rows) =>

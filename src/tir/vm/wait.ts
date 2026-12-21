@@ -153,7 +153,7 @@ function describeVmWait(item: TirNotebookItem): string {
 }
 
 // A plan change never writes "waiting", and a get can still read the old
-// "stopped" for a moment, so stopped fails a start-like wait only after the
+// "stopped" right after, so stopped fails a start-like wait only after the
 // VM was seen running or waiting, or after the third read.
 function isFailedStatus(
   goal: TirVmGoal,

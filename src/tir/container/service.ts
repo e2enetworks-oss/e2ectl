@@ -854,7 +854,7 @@ function toRef(credentials: ResolvedTirCredentials, id: number): TirComputeRef {
 }
 
 // The grace rule: a plan change never writes "waiting", and a get can
-// still read the old "stopped" for a moment, so stopped fails a start-like
+// still read the old "stopped" right after, so stopped fails a start-like
 // wait only after the container was seen running or waiting, or after the
 // third read.
 function isFailedStatus(
