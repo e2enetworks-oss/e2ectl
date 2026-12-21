@@ -76,7 +76,7 @@ import {
   waitForPoolFixed,
   waitForPoolGone,
   waitForPoolReady
-} from './waits.js';
+} from './wait.js';
 
 export class TirKubernetesNodePoolService extends TirKubernetesServiceBase {
   async nodePoolList(

@@ -1,5 +1,6 @@
 import { stableStringify, type JsonValue } from '../../core/json.js';
 import { buildTable } from '../../core/table.js';
+import { afterTermLine } from '../api.js';
 import { tcCommand } from './errors.js';
 import { statusLabel } from './normalizers.js';
 import { renderMetricGet, renderMetricList } from './observe-formatter.js';
@@ -343,9 +344,10 @@ function renderCreate(
     return 'Create cancelled.\n';
   }
 
-  return result.waited
+  const status = result.waited
     ? renderDetail(item)
     : `Training cluster ${item.name} (${item.id}) is ${statusLabel(item.status)}.\nWatch it with ${tcCommand(`get ${item.id}`)}, or pass --wait next time.\n`;
+  return `${status}${afterTermLine(result.billing, 'training cluster')}`;
 }
 
 function renderDetail(item: TirTrainingClusterItem): string {

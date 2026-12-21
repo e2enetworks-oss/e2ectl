@@ -86,7 +86,7 @@ import {
   readWaitTimeout,
   waitForClusterGone,
   waitForClusterReady
-} from './waits.js';
+} from './wait.js';
 
 export class TirKubernetesService extends TirKubernetesServiceBase {
   async listVersions(

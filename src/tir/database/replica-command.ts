@@ -2,7 +2,7 @@
 import { Command } from 'commander';
 
 import { addTirContextOptions } from '../../app/context-options.js';
-import { withWait, type Write } from './command.js';
+import { withWait, type Write } from './command-flags.js';
 import type { TirDatabaseReplicaService } from './replica-service.js';
 import type {
   TirDatabaseReplicaAddOptions,

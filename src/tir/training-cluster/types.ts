@@ -23,7 +23,7 @@ export interface TirTrainingClusterApiSpecs {
   name?: string | null;
   series?: string | null;
   sku_id?: number | null;
-  // The plan family; one family cannot renew a committed term.
+  // The plan family; only the standard one, e2e, renews a committed term.
   variant?: string | null;
 }
 

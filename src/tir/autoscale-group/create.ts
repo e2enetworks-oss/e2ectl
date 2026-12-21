@@ -6,7 +6,6 @@ import { normalizeIdList, normalizePositiveId } from '../../core/normalize.js';
 import { parseWaitTimeout } from '../../core/waiter.js';
 import { formatTirCommand, rebuildError } from '../api.js';
 import { listTirPlans } from '../plan/index.js';
-import { findSshGroup } from '../security-group/index.js';
 import { getVpc } from '../vpc/index.js';
 import type { TirAutoscaleGroupClient } from './client.js';
 import { NOUN, PRODUCT } from './constants.js';
@@ -89,24 +88,6 @@ export async function listGroupPlans(
         plan.gpu === null && plan.hourly !== null && !/spot/i.test(plan.series)
     )
     .map((plan) => ({ ...plan, committed: [] }));
-}
-
-export async function defaultSecurityGroup(
-  runtime: TirAutoscaleGroupRuntime,
-  credentials: ResolvedTirCredentials,
-  warnings: string[]
-): Promise<number> {
-  const group = await findSshGroup(
-    runtime.createTirSecurityGroupClient(credentials)
-  );
-  if (group === undefined) {
-    throw usageError(
-      'The project has no SSH security group, and SSH keys need one.',
-      `Pass --security-group-id with a group from \`${formatTirCommand('security-group list')}\` that opens port 22.`
-    );
-  }
-  warnings.push(`Using security group ${group.id} (the project's SSH group).`);
-  return group.id;
 }
 
 // The VPC fields of a create or attach: an Active VPC with a free IP for

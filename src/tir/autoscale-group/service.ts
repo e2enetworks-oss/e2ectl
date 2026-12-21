@@ -31,7 +31,6 @@ import {
   type GroupContext
 } from './context.js';
 import {
-  defaultSecurityGroup,
   explainCreateError,
   listGroupPlans,
   parseCreate,
@@ -101,6 +100,7 @@ import type {
   TirAutoscaleGroupUpdateOptions,
   TirAutoscaleGroupWaitOptions
 } from './types.js';
+import { chooseSshSecurityGroup } from '../security-group/index.js';
 
 const MAX_ACTIVITY_LIMIT = 200;
 const STOP_WARNING =
@@ -185,9 +185,14 @@ export class TirAutoscaleGroupService {
       sshKeyIds
     );
     const warnings: string[] = [];
-    const sshGroupId =
-      securityGroupId ??
-      (await defaultSecurityGroup(this.runtime, credentials, warnings));
+    const group = await chooseSshSecurityGroup(
+      this.runtime.createTirSecurityGroupClient(credentials),
+      securityGroupId
+    );
+    if (group.warning !== undefined) {
+      warnings.push(group.warning);
+    }
+    const sshGroupId = group.id;
     const vpc =
       vpcId === undefined
         ? {}

@@ -4,7 +4,7 @@ import { Command } from 'commander';
 
 import { addTirContextOptions } from '../../app/context-options.js';
 import { formatTirCommand } from '../api.js';
-import { withWait, type Write } from './command.js';
+import { withWait, type Write } from './command-flags.js';
 import type { TirDatabaseSnapshotService } from './snapshot-service.js';
 import type {
   TirDatabaseContextOptions,

@@ -6,6 +6,7 @@ import { readTextInput } from '../../core/text-input.js';
 import { formatTirCommand } from '../api.js';
 import { TirDatabaseAccessService } from './access-service.js';
 import { buildAllowlistCommand, buildUserCommand } from './access-command.js';
+import { collectValues, withWait, type Write } from './command-flags.js';
 import { TirDatabaseAttachService } from './attach-service.js';
 import {
   buildAlertCommand,
@@ -47,11 +48,6 @@ import type {
 interface GlobalOptions {
   json?: boolean;
 }
-
-export type Write = (
-  result: TirDatabaseCommandResult,
-  commandInstance: Command
-) => void;
 
 export function buildTirDatabaseCommand(runtime: CliRuntime): Command {
   const pollIntervalMs = (runtime as CliRuntime & { pollIntervalMs?: number })
@@ -507,29 +503,12 @@ function buildActivityCommand(
   return command;
 }
 
-export function withWait(command: Command, defaultTimeout: string): Command {
-  return command
-    .option('--wait', 'Wait until the change settles.')
-    .option(
-      '--wait-timeout <duration>',
-      'How long --wait waits, like 30s, 10m or 1h30m.',
-      defaultTimeout
-    );
-}
-
 function addInterval(command: Command): Command {
   return command.addOption(
     new Option('--interval <interval>', 'Window to read, such as 1h or 1d.')
       .choices([...DATABASE_INTERVALS])
       .default('1h')
   );
-}
-
-export function collectValues(
-  value: string,
-  previous: string[] = []
-): string[] {
-  return [...previous, value];
 }
 
 function warningsOf(result: TirDatabaseCommandResult): readonly string[] {

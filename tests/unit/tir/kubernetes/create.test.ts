@@ -131,7 +131,7 @@ describe('tir kubernetes create', () => {
     );
     expect(question).not.toContain('for - days');
     expect(question).toContain(
-      'At the end of the term they renew and charge again.'
+      'At the end of the term the control plane and the node pool renew and charge again.'
     );
     expect(question.match(/Continue\?/g)).toHaveLength(1);
 

@@ -196,8 +196,7 @@ export class TirPrivateClusterService {
         parsedBilling.committedPlanId,
         parsedBilling.behavior,
         (family, skuId) =>
-          call(() => context.client.getStandardCounterpart(family, skuId), {}),
-        'This plan has no hourly plan to switch to; use --post-commit-behavior delete.'
+          call(() => context.client.getStandardCounterpart(family, skuId), {})
       );
       billing = { ...parsedBilling, behavior: terms.behavior };
       next = terms.next;

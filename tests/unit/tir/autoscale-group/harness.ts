@@ -356,6 +356,17 @@ export async function createHarness(
     listSshKeys: vi.fn(() => Promise.resolve(SSH_KEYS))
   } as unknown as TirSshKeyClient;
   const securityGroups = {
+    getSecurityGroup: vi.fn((id: number) =>
+      Promise.resolve(
+        (options.securityGroups as { id: number }[] | undefined)?.find(
+          (group) => group.id === id
+        ) ?? {
+          id,
+          is_ssh_port_enabled: true,
+          name: 'given'
+        }
+      )
+    ),
     listSecurityGroups: vi.fn(() =>
       Promise.resolve(
         options.securityGroups ?? [

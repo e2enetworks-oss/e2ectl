@@ -91,10 +91,7 @@ export async function upgrade(
           formatHourlyRate(target.hourly?.price, target.currency, 'worker'),
           stopped
         )
-      : committed.question.replace(
-          / Continue\?$/,
-          ' Its workers restart. Continue?'
-        );
+      : `Move model endpoint ${read.raw.name} to the new plan? Its workers restart. ${committed.question}`;
   if (!(await ask(dependencies, question, options.force))) {
     return declined('upgrade', id, read.raw, read.credentials);
   }

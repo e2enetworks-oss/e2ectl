@@ -56,8 +56,8 @@ describe('tir private-cluster create edges', () => {
     ).rejects.toMatchObject({
       code: 'USAGE',
       exitCode: 2,
-      message:
-        'This plan cannot renew automatically; use --post-commit-behavior hourly or delete.'
+      message: 'Plan 8xH100-Commit cannot renew automatically.',
+      suggestion: 'Pass --post-commit-behavior hourly or delete.'
     });
     expect(client.createCluster).not.toHaveBeenCalled();
   });

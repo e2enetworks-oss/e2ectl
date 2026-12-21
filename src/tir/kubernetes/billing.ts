@@ -1,10 +1,6 @@
 // Committed plan prices, the upfront-charge questions, the billing summary
 // each command prints, and the renewal rules for a committed node pool.
-import {
-  endOfTermSentence,
-  formatTirCommand,
-  formatUpfrontChargeQuestion
-} from '../api.js';
+import { formatTirCommand, formatUpfrontChargeQuestion } from '../api.js';
 import type { TirPostCommitBehavior } from '../notebook/index.js';
 import type { TirPlanItem } from '../plan/index.js';
 import {
@@ -66,6 +62,12 @@ const AFTER_TERM: Record<TirPostCommitBehavior, string> = {
   hourly: 'moves to hourly billing'
 };
 
+const AFTER_TERM_PLURAL: Record<TirPostCommitBehavior, string> = {
+  'auto-renew': 'renew and charge again',
+  delete: 'are deleted',
+  hourly: 'move to hourly billing'
+};
+
 // The charge, then what happens to each committed pool when its term ends.
 export function chargeBody(
   pools: {
@@ -83,20 +85,19 @@ export function chargeBody(
   return `${priceBody(charged)} ${afterTerm(charged)}`;
 }
 
+// Names each committed part; parts that end the same way share one clause.
 function afterTerm(charged: ChargedPool[]): string {
+  const labels = charged.map((pool) => pool.label ?? 'the node pool');
   const behaviors = new Set(
     charged.map((pool) => pool.choice.postCommitBehavior)
   );
-  if (behaviors.size === 1) {
-    return endOfTermSentence(
-      'node pool',
-      charged[0]!.choice.postCommitBehavior,
-      charged.length
-    )!;
+  if (charged.length > 1 && behaviors.size === 1) {
+    const behavior = charged[0]!.choice.postCommitBehavior;
+    return `At the end of the term ${labels.join(' and ')} ${AFTER_TERM_PLURAL[behavior]}.`;
   }
   const parts = charged.map(
-    (pool) =>
-      `${pool.label ?? 'the node pool'} ${AFTER_TERM[pool.choice.postCommitBehavior]}`
+    (pool, index) =>
+      `${labels[index]} ${AFTER_TERM[pool.choice.postCommitBehavior]}`
   );
   return `At the end of the term ${parts.join(', and ')}.`;
 }

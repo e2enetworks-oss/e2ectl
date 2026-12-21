@@ -186,8 +186,7 @@ export async function committedTerms(
     billing.committedPlanId,
     billing.behavior,
     (family, skuId) =>
-      call(context, (c) => c.getStandardCounterpart(family, skuId)),
-    'This plan has no hourly fallback; use --post-commit-behavior delete.'
+      call(context, (c) => c.getStandardCounterpart(family, skuId))
   );
   return { ...terms, policy: TIR_COMMITTED_POLICIES[terms.behavior] };
 }

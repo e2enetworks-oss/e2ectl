@@ -2589,7 +2589,7 @@ describe('endpoint service writes', () => {
     });
     expect(declined.cancelled).toBe(true);
     expect(asked[0]).toBe(
-      'This charges ? USD for 1 worker for 30 days now and is not refunded. At the end of the term the endpoint is deleted. Its workers restart. Continue?'
+      'Move model endpoint llama-chat to the new plan? Its workers restart. This charges ? USD for 1 worker for 30 days now and is not refunded. At the end of the term the endpoint is deleted. Continue?'
     );
 
     // A yes to the charge is the only question; the move goes ahead.

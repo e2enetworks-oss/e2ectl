@@ -1,6 +1,6 @@
 import { stableStringify, type JsonValue } from '../../core/json.js';
 import { buildTable } from '../../core/table.js';
-import { formatTirCommand } from '../api.js';
+import { afterTermLine, formatTirCommand } from '../api.js';
 import { renderTirPlanTable } from '../plan/index.js';
 import type {
   TirPrivateClusterCommandResult,
@@ -48,7 +48,7 @@ function renderCreate(
   if (result.cancelled || item === undefined) {
     return 'Create cancelled.\n';
   }
-  return `Created private cluster ${item.name} (${item.id}) with ${item.nodes.total ?? '?'} nodes.\nAllocate nodes to a project with \`${formatTirCommand(`private-cluster allocation add ${item.id} --nodes <n>`)}\`.\n`;
+  return `Created private cluster ${item.name} (${item.id}) with ${item.nodes.total ?? '?'} nodes.\n${afterTermLine(result.billing, 'private cluster')}Allocate nodes to a project with \`${formatTirCommand(`private-cluster allocation add ${item.id} --nodes <n>`)}\`.\n`;
 }
 
 function renderList(items: TirPrivateClusterItem[]): string {

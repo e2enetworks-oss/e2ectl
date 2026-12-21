@@ -4,7 +4,7 @@ import { Command } from 'commander';
 
 import { addTirContextOptions } from '../../app/context-options.js';
 import type { TirDatabaseAccessService } from './access-service.js';
-import { collectValues, type Write } from './command.js';
+import { collectValues, type Write } from './command-flags.js';
 import type {
   TirDatabaseAllowlistUpdateOptions,
   TirDatabaseContextOptions,

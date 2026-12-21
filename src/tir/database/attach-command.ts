@@ -5,7 +5,7 @@ import { Command } from 'commander';
 import { addTirContextOptions } from '../../app/context-options.js';
 import { formatTirCommand } from '../api.js';
 import type { TirDatabaseAttachService } from './attach-service.js';
-import { withWait, type Write } from './command.js';
+import { withWait, type Write } from './command-flags.js';
 import type {
   TirDatabaseAlertAttachOptions,
   TirDatabaseAlertDetachOptions,

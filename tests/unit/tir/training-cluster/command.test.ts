@@ -465,16 +465,16 @@ describe('tir training-cluster create', () => {
       runCli(committed('auto-renew'), clientMocks())
     ).rejects.toMatchObject({
       exitCode: 2,
-      message:
-        'This plan cannot renew automatically; use --post-commit-behavior hourly or delete.'
+      message: 'Plan GPU-8xH100-Commit cannot renew automatically.',
+      suggestion: 'Pass --post-commit-behavior delete.'
     });
 
     await expect(
       runCli(committed('hourly'), clientMocks())
     ).rejects.toMatchObject({
       exitCode: 2,
-      message:
-        'This plan has no hourly fallback; use --post-commit-behavior delete.'
+      message: 'Plan GPU-8xH100-Commit has no hourly plan to switch to.',
+      suggestion: 'Pass --post-commit-behavior delete.'
     });
 
     const mocks = clientMocks();
@@ -500,11 +500,14 @@ describe('tir training-cluster create', () => {
 
     // No standard counterpart with an hourly plan: deleted at the end.
     const alone = clientMocks();
-    await runCli(committed, alone);
+    const shown = await runCli(committed, alone);
     expect(alone.createCluster.mock.calls[0]?.[0]).toMatchObject({
       committed_instance_policy: 'auto_terminate',
       next_sku_item_price_id: null
     });
+    expect(shown.stdout).toContain(
+      'At the end of the term the training cluster is deleted.'
+    );
 
     // A counterpart with an hourly plan: moves to hourly billing.
     const paired = clientMocks();

@@ -446,6 +446,18 @@ export function endOfTermSentence(
   return text === undefined ? undefined : `At the end of the term ${text}.`;
 }
 
+// The end-of-term line a create prints for a committed plan; empty otherwise.
+export function afterTermLine(
+  billing: { post_commit_behavior?: string | undefined },
+  noun: string
+): string {
+  const sentence =
+    billing.post_commit_behavior === undefined
+      ? undefined
+      : endOfTermSentence(noun, billing.post_commit_behavior);
+  return sentence === undefined ? '' : `${sentence}\n`;
+}
+
 export function withAfterTerm(
   question: string,
   noun: string,

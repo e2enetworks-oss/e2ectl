@@ -61,8 +61,9 @@ e2ectl tir training-cluster create --name llm-train-b --billing-type committed \
 ```
 
 At the end of the term the cluster renews (`auto-renew`, the default), switches to hourly billing
-(`hourly`) or is deleted (`delete`). Some plans cannot renew automatically; left out, they move
-to hourly billing when a matching hourly plan exists, else they are deleted.
+(`hourly`) or is deleted (`delete`). Some plans cannot renew automatically (their `variant` in
+`plan list --json` is not `e2e`); left out, they move to hourly billing when a matching hourly
+plan exists, else they are deleted. A committed create prints what happens at the end of the term.
 
 ## Create A Cluster On Your Private Cluster
 

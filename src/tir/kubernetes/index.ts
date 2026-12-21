@@ -7,7 +7,7 @@ export {
   KUBERNETES_NODE_POOL_DELETE_WAIT_TIMEOUT,
   KUBERNETES_NODE_POOL_WAIT_TIMEOUT,
   KUBERNETES_SCALE_WAIT_TIMEOUT
-} from './waits.js';
+} from './wait.js';
 export type {
   TirKubernetesApiCluster,
   TirKubernetesApiNodePool,
