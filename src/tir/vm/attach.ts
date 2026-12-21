@@ -147,7 +147,7 @@ export async function securityGroupAttach(
     try {
       await task.client.attachSecurityGroups(id, toAttach);
     } catch (error: unknown) {
-      // The call is not atomic, so say what landed.
+      // Say which groups were attached before the failure.
       throw withDoneIds(
         explainWriteError(error, id),
         await landedSecurityGroups(task.client, id, toAttach)

@@ -152,7 +152,7 @@ export const IMAGES = [
         version: 'slurm-24.05-ubuntu22.04'
       },
       {
-        description: 'staff build',
+        description: 'hidden build',
         image_version_id: 15,
         is_internal: true,
         version: 'slurm-next'
@@ -162,7 +162,7 @@ export const IMAGES = [
   {
     image_id: 13,
     is_internal: true,
-    name: 'Staff Image',
+    name: 'Hidden Image',
     versions: [{ image_version_id: 14, version: 'x' }]
   }
 ];
@@ -424,7 +424,7 @@ export const HEALTH_CHECKS: TirHealthCheckApiCheck[] = [
     ...checkRow('nccl_allreduce_multi', 'NCCL all-reduce (all nodes)'),
     scope: 'multi_node'
   },
-  { ...checkRow('staff_probe', 'Staff probe'), is_internal: true }
+  { ...checkRow('hidden_probe', 'Hidden probe'), is_internal: true }
 ];
 
 function checkRow(
