@@ -138,7 +138,7 @@ e2ectl tir container update 4821 --post-commit-behavior delete
 ```
 
 - Converting charges the term up front and is not refunded, so the CLI asks first and names the
-  amount: `This charges 52000 INR for 30 days now and is not refunded. Continue?`. `--force`
+  amount: `This charges 52000 INR for 30 days now and is not refunded. At the end of the term it renews and charges again. Continue?`. `--force`
   skips the question; without a terminal (or with `--json`) the command stops and asks for
   `--force`.
 - A stopped container is started when you convert it.
