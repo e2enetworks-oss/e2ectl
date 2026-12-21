@@ -685,6 +685,18 @@ describe('tir dataset empty', () => {
         "Dataset 31 cannot be emptied while it is used by Containers or VMs: 'train-1'."
     });
 
+    const uncertain = new AppError('Request failed', {
+      apiErrors: 'It is being used by Containers or VMs',
+      code: 'TIR_WRITE_UNCERTAIN',
+      httpStatus: 500
+    });
+    await expect(
+      run(
+        ['tir', 'dataset', 'empty', '31', '--force'],
+        client({ emptyDataset: () => Promise.reject(uncertain) })
+      )
+    ).rejects.toMatchObject({ code: 'TIR_WRITE_UNCERTAIN' });
+
     const other = new AppError('Insufficient Credits', {
       apiErrors: 'Insufficient Credits',
       code: 'API_REQUEST_FAILED',

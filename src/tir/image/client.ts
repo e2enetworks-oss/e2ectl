@@ -1,6 +1,6 @@
-// API quirks:
+// API notes:
 // - not_app_name=vm gives the container images (pre-built and base OS),
-//   app_name=vm the VM images. The API ignores a category.
+//   app_name=vm the VM images.
 // - is_advanced_search=true is needed for app_name and not_app_name to apply.
 import type { ApiEnvelope, ApiTransport } from '../../http/index.js';
 import type { TirImageApiItem, TirImageQuery } from './types.js';

@@ -256,7 +256,14 @@ describe('tir registry formatter', () => {
     ).toContain('r2');
     expect(
       renderTirRegistryResult(
-        { action: 'tag-list', items: [], registry_id: 1, repository: 'r' },
+        {
+          action: 'tag-list',
+          missing_images: null,
+          total_images: null,
+          items: [],
+          registry_id: 1,
+          repository: 'r'
+        },
         false
       )
     ).toContain('No tags');
@@ -264,6 +271,8 @@ describe('tir registry formatter', () => {
       renderTirRegistryResult(
         {
           action: 'tag-list',
+          missing_images: null,
+          total_images: null,
           registry_id: 1,
           repository: 'r',
           items: [

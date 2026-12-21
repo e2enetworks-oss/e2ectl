@@ -47,8 +47,7 @@ export function asString(value: unknown): string | undefined {
   return typeof value === 'string' ? value : undefined;
 }
 
-// The model list and get print the same object; internal and inactive
-// models are removed before this runs.
+// The model list and get print the same object; only active models get here.
 export function toModel(value: TirTokenFactoryApiModel): TirTokenFactoryModel {
   return {
     additional_info: toModelInfo(value.additional_info),

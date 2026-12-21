@@ -16,10 +16,12 @@ import { parseWaitTimeout, waitForStatus } from '../../core/waiter.js';
 import {
   afterWrite,
   asUpstreamFailure,
+  formatAddedCost,
   formatTirCommand,
   rebuildError,
   tirWaitTimeoutError,
-  waitForDeleted
+  waitForDeleted,
+  withDoneIds
 } from '../api.js';
 import { listTirPlans } from '../plan/index.js';
 import { findSshGroup } from '../security-group/index.js';
@@ -34,7 +36,6 @@ import {
   explainForbidden,
   groupError,
   usageError,
-  withDoneIds,
   type ErrorContext
 } from './errors.js';
 import {
@@ -94,14 +95,14 @@ import type {
   TirAutoscaleGroupLoadBalancerListCommandResult,
   TirAutoscaleGroupMetricListCommandResult,
   TirAutoscaleGroupMetricOptions,
-  TirAutoscaleGroupNodeListCommandResult,
-  TirAutoscaleGroupNodeListOptions,
-  TirAutoscaleGroupNodeMetricListCommandResult,
-  TirAutoscaleGroupNodeMetricOptions,
+  TirAutoscaleGroupVmListCommandResult,
+  TirAutoscaleGroupVmListOptions,
+  TirAutoscaleGroupVmMetricListCommandResult,
+  TirAutoscaleGroupVmMetricOptions,
   TirAutoscaleGroupPlanListCommandResult,
   TirAutoscaleGroupPoolRef,
-  TirAutoscaleGroupResizeCommandResult,
-  TirAutoscaleGroupResizeOptions,
+  TirAutoscaleGroupScaleCommandResult,
+  TirAutoscaleGroupScaleOptions,
   TirAutoscaleGroupRuntime,
   TirAutoscaleGroupScheduleCreateCommandResult,
   TirAutoscaleGroupScheduleDeleteCommandResult,
@@ -472,8 +473,7 @@ export class TirAutoscaleGroupService {
   ): Promise<TirAutoscaleGroupStateCommandResult> {
     const timeoutMs = readTimeout(options, AUTOSCALE_GROUP_CREATE_WAIT_TIMEOUT);
     const group = await this.group(groupId, options);
-    // The platform relaunches a stuck launch that is still Creating as well as
-    // a Failed one, but only while the group never ran.
+    // A relaunch needs a Creating or Failed group that never ran.
     const stuckOrFailed =
       group.item.status === 'failed' || group.item.status === 'creating';
     if (
@@ -498,30 +498,45 @@ export class TirAutoscaleGroupService {
     );
   }
 
-  async resize(
+  async scale(
     groupId: string,
-    options: TirAutoscaleGroupResizeOptions
-  ): Promise<TirAutoscaleGroupResizeCommandResult> {
+    options: TirAutoscaleGroupScaleOptions
+  ): Promise<TirAutoscaleGroupScaleCommandResult> {
     const id = normalizeGroupId(groupId);
-    const nodes = parseInteger(options.nodes, 'VM count', '--nodes', 1);
+    const nodes = parseInteger(options.vms, 'VM count', '--vms', 1);
     const group = await this.group(String(id), options);
-    assertStatus(group, ['running'], 'resized');
+    assertStatus(group, ['running'], 'scaled');
     const { min, max } = group.item.capacity;
     if (nodes < min || nodes > max) {
       throw usageError(
-        `--nodes must be from ${min} to ${max}, the group's current band.`,
-        `To go outside it, change the band with \`${formatTirCommand(`${PRODUCT} update ${id} --min-replicas <n> --max-replicas <n>`)}\`.`
+        `--vms must be from ${min} to ${max}, the group's current band.`,
+        `To go outside it, change the band with \`${formatTirCommand(`${PRODUCT} update ${id} --min-vms <n> --max-vms <n>`)}\`.`
       );
     }
     const current = group.item.capacity.desired ?? group.item.capacity.current;
     if (current === nodes) {
       return {
-        action: 'resize',
+        action: 'scale',
         autoscale_group_id: id,
         changed: false,
         item: group.item,
         waited: false,
         warnings: [`${NOUN} ${id} is already at ${nodes} VMs.`]
+      };
+    }
+
+    const question = holdQuestion(group.raw, nodes, current);
+    if (
+      question !== undefined &&
+      !(await this.confirm(options.force, question))
+    ) {
+      return {
+        action: 'scale',
+        autoscale_group_id: id,
+        changed: false,
+        item: group.item,
+        waited: false,
+        warnings: ['Scaling cancelled; nothing changed.']
       };
     }
 
@@ -532,13 +547,13 @@ export class TirAutoscaleGroupService {
       throw uncertainWrite(explainError(error, { id }), id);
     }
     const warnings = [
-      `This holds ${nodes} VMs for a few minutes, then the group scales on its own again. To keep ${nodes}, run \`${formatTirCommand(`${PRODUCT} update ${id} --min-replicas ${nodes}`)}\`.`
+      `This holds ${nodes} VMs for a few minutes, then the group scales on its own again. To keep ${nodes}, run \`${formatTirCommand(`${PRODUCT} update ${id} --min-vms ${nodes}`)}\`.`
     ];
     if (current === null || nodes > current) {
       warnings.push(billingWarning(resized));
     }
     return {
-      action: 'resize',
+      action: 'scale',
       autoscale_group_id: id,
       changed: true,
       item: toAutoscaleGroupItem(resized),
@@ -559,17 +574,17 @@ export class TirAutoscaleGroupService {
     };
   }
 
-  async nodeList(
+  async vmList(
     groupId: string,
-    options: TirAutoscaleGroupNodeListOptions
-  ): Promise<TirAutoscaleGroupNodeListCommandResult> {
+    options: TirAutoscaleGroupVmListOptions
+  ): Promise<TirAutoscaleGroupVmListCommandResult> {
     const id = normalizeGroupId(groupId);
     const terminated = options.terminated === true;
     const { client } = await this.context(options);
     if (terminated) {
       const rows = await read(() => client.listNodes(id, true), { id });
       return {
-        action: 'node-list',
+        action: 'vm-list',
         autoscale_group_id: id,
         items: (rows as TirAutoscaleGroupApiTerminatedNode[]).map(
           toTerminatedNode
@@ -587,7 +602,7 @@ export class TirAutoscaleGroupService {
       (group.replicas ?? []).map((replica) => [replica.name, replica.vpc_ip])
     );
     return {
-      action: 'node-list',
+      action: 'vm-list',
       autoscale_group_id: id,
       items: (rows as TirAutoscaleGroupApiReplica[]).map((row) =>
         toNode({ ...row, vpc_ip: row.vpc_ip || vpcIps.get(row.name) || null })
@@ -596,22 +611,22 @@ export class TirAutoscaleGroupService {
     };
   }
 
-  async nodeMetricList(
+  async vmMetricList(
     groupId: string,
-    options: TirAutoscaleGroupNodeMetricOptions
-  ): Promise<TirAutoscaleGroupNodeMetricListCommandResult> {
+    options: TirAutoscaleGroupVmMetricOptions
+  ): Promise<TirAutoscaleGroupVmMetricListCommandResult> {
     const id = normalizeGroupId(groupId);
     const node =
-      options.nodeName === undefined
+      options.vmName === undefined
         ? undefined
-        : options.nodeName.trim() || undefined;
+        : options.vmName.trim() || undefined;
     const { client } = await this.context(options);
     const raw = await read(
       () => client.getMonitoring(id, toApiRange(options.interval), node),
       { id }
     );
     return {
-      action: 'node-metric-list',
+      action: 'vm-metric-list',
       autoscale_group_id: id,
       interval: options.interval,
       item: toNodeMetrics(raw, options.interval)
@@ -697,7 +712,7 @@ export class TirAutoscaleGroupService {
       );
     }
     const max = group.item.capacity.base_max;
-    const count = parseCount(options.count ?? '', '--count', max);
+    const count = parseCount(options.vms ?? '', '--vms', max);
     const name =
       options.name === undefined
         ? nextScheduleName(schedules)
@@ -1059,7 +1074,7 @@ export class TirAutoscaleGroupService {
     await this.changeVpc(group, vpcId, 'attach', fields.subnet_id ?? null);
     return {
       ...result,
-      ...(await this.afterVpcChange(group, vpcId, running, timeoutMs)),
+      ...(await this.afterVpcChange(group, vpcId, vpcId, running, timeoutMs)),
       cancelled: false,
       done_ids: [vpcId]
     };
@@ -1104,7 +1119,7 @@ export class TirAutoscaleGroupService {
     const running = group.item.status === 'running';
     return {
       ...result,
-      ...(await this.afterVpcChange(group, null, running, timeoutMs)),
+      ...(await this.afterVpcChange(group, vpcId, null, running, timeoutMs)),
       cancelled: false,
       done_ids: [vpcId]
     };
@@ -1337,7 +1352,7 @@ export class TirAutoscaleGroupService {
         'Your role cannot change VPCs in this project.',
         `Ask a project Owner or Admin for VPC access, or check with \`${formatTirCommand('vpc list')}\`.`
       );
-      // A refusal moved nothing; an upstream failure may have moved the pool.
+      // A refusal moved nothing; a temporary failure may have moved the pool.
       throw uncertainWrite(
         withDoneIds(explainError(mapped, { id: group.id }), []),
         vpcId
@@ -1347,6 +1362,7 @@ export class TirAutoscaleGroupService {
 
   private async afterVpcChange(
     group: GroupContext,
+    changedVpcId: number,
     vpcId: number | null,
     running: boolean,
     timeoutMs: number | undefined
@@ -1356,7 +1372,7 @@ export class TirAutoscaleGroupService {
     warnings: string[];
   }> {
     const { client, id } = group;
-    return await afterWrite(id, async () => {
+    return await afterWrite(changedVpcId, async () => {
       if (timeoutMs !== undefined) {
         const result = await waitForStatus<TirAutoscaleGroupItem>({
           describe: describeStatus,
@@ -1448,7 +1464,7 @@ export class TirAutoscaleGroupService {
       throw groupError(
         'TIR_AUTOSCALE_GROUP_VPC',
         `VPC ${vpcId} has ${vpc.item.available_ips} free IPs, and the group can grow to ${peak} VMs.`,
-        'Lower --max-replicas, or choose a VPC with more free IPs.'
+        'Lower --max-vms, or choose a VPC with more free IPs.'
       );
     }
     return {
@@ -1610,12 +1626,6 @@ function parseCreate(options: TirAutoscaleGroupCreateOptions): CreateInput {
             '--snapshot-id'
           )
         };
-  if ((options.sshKeyId ?? []).length === 0) {
-    throw usageError(
-      'An Auto Scaling Group needs an SSH key: pass --ssh-key-id <id>.',
-      `Add one with \`${formatTirCommand('ssh-key create --name <name> --public-key-file <path>')}\` if \`${formatTirCommand('ssh-key list')}\` is empty.`
-    );
-  }
   return {
     disk: optional(options.disk, (value) =>
       parseInteger(value, 'Disk', '--disk', 1, MAX_DISK_GB)
@@ -1626,11 +1636,7 @@ function parseCreate(options: TirAutoscaleGroupCreateOptions): CreateInput {
     ),
     settings: createSettings(options),
     source,
-    sshKeyIds: normalizeIdList(
-      options.sshKeyId ?? [],
-      'SSH key ID',
-      '--ssh-key-id'
-    ),
+    sshKeyIds: normalizeIdList(options.sshKeyId, 'SSH key ID', '--ssh-key-id'),
     timeoutMs:
       options.wait === true ? parseWaitTimeout(options.waitTimeout) : undefined,
     vpcId: optional(options.vpcId, (value) =>
@@ -1693,8 +1699,8 @@ function assertSshStatus(group: GroupContext): void {
   assertStatus(group, ['running', 'stopped'], 'given SSH key changes');
 }
 
-// Any schedule the API could not save is a failure, even when the group write
-// itself went through: the group exists and bills but will not scale as asked.
+// Any schedule that was not saved is a failure: the group exists and bills but
+// will not scale as asked.
 function assertSchedulesSaved(
   id: number,
   results: TirAutoscaleGroupApiScheduleResult[] | undefined,
@@ -1731,13 +1737,13 @@ function parseScheduleEdit(
 ): ScheduleEdit {
   if (
     options.cron === undefined &&
-    options.count === undefined &&
+    options.vms === undefined &&
     options.hold === undefined &&
     options.name === undefined
   ) {
     throw usageError(
       'Nothing to change.',
-      'Pass at least one of --cron, --count, --hold and --name.'
+      'Pass at least one of --cron, --vms, --hold and --name.'
     );
   }
   return {
@@ -1762,9 +1768,9 @@ function applyScheduleEdit(
         ? (target.name ?? '')
         : normalizeScheduleName(options.name, schedules, target.id),
     target_min_replicas:
-      options.count === undefined
+      options.vms === undefined
         ? target.target_min_replicas
-        : parseCount(options.count, '--count', target.target_max_replicas)
+        : parseCount(options.vms, '--vms', target.target_max_replicas)
   };
 }
 
@@ -1828,6 +1834,8 @@ function findSchedule(
   return schedule;
 }
 
+const MAX_SCHEDULE_NAME_LENGTH = 128;
+
 // A rule name no other rule uses: a save matches an unnamed new rule to an
 // existing one by name.
 function normalizeScheduleName(
@@ -1838,6 +1846,12 @@ function normalizeScheduleName(
   const name = value.trim();
   if (name === '') {
     throw usageError('A schedule name cannot be empty.', 'Pass a --name.');
+  }
+  if (name.length > MAX_SCHEDULE_NAME_LENGTH) {
+    throw usageError(
+      `A schedule name can have up to ${MAX_SCHEDULE_NAME_LENGTH} characters.`,
+      'Pass a shorter --name.'
+    );
   }
   if (
     schedules.some(
@@ -1940,7 +1954,7 @@ function nextStepFor(id: number, kind: string | null): string {
     case 'credit':
       return `Add credit in the console, then run ${relaunch}.`;
     case 'inventory':
-      return `Try a smaller --min-replicas or another plan, or wait and run ${relaunch}.`;
+      return `Try a smaller --min-vms or another plan, or wait and run ${relaunch}.`;
     case 'config':
       return `Check the settings with \`${formatTirCommand(`${PRODUCT} get ${id}`)}\`, fix them with update, then run ${relaunch}.`;
     case 'quota':
@@ -1948,6 +1962,25 @@ function nextStepFor(id: number, kind: string | null): string {
     default:
       return `Run ${relaunch}, or delete it with ${remove}.`;
   }
+}
+
+// A hold above the current count adds billed VMs, so it asks first.
+function holdQuestion(
+  raw: TirAutoscaleGroupApiItem,
+  nodes: number,
+  current: number | null
+): string | undefined {
+  if (current !== null && nodes <= current) {
+    return undefined;
+  }
+  const cost = formatAddedCost({
+    added: nodes - (current ?? 0),
+    currency: raw.pricing?.currency,
+    price: raw.pricing?.hourly_per_vm,
+    unit: 'VM',
+    upTo: current === null
+  });
+  return `Hold "${raw.name}" at ${nodes} VMs for a few minutes? ${cost} Continue?`;
 }
 
 function rateText(raw: TirAutoscaleGroupApiItem): string {

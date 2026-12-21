@@ -1,8 +1,13 @@
 // Training cluster failures: the API texts worth a clearer message, and the
-// errors the service raises itself. Internal texts (model names, chart
-// versions, node names, infrastructure replies) are replaced, never shown.
+// errors the service raises itself. A text that does not help the user is
+// replaced.
 import { AppError, CliError, EXIT_CODES } from '../../core/errors.js';
-import { formatTirCommand, rebuildError, tirApiText } from '../api.js';
+import {
+  formatTirCommand,
+  isOutcomeUnknown,
+  rebuildError,
+  tirApiText
+} from '../api.js';
 import { statusLabel } from './normalizers.js';
 
 export interface TrainingErrorContext {
@@ -14,8 +19,7 @@ export interface TrainingErrorContext {
 
 interface Rule {
   build(error: AppError, context: TrainingErrorContext): AppError;
-  // The API text is internal (a model name, chart or infrastructure
-  // detail): drop it from the details too.
+  // The API text does not help the user: drop it from the details too.
   internal?: boolean;
   pattern: RegExp;
 }
@@ -94,6 +98,15 @@ const RULES: Rule[] = [
       }),
     pattern: /Inventory not available|Cluster SKUs not found/i
   },
+  // Before the plan rule: a credit refusal can arrive under the plan field.
+  {
+    build: (error) =>
+      rebuildError(error, {
+        code: 'TIR_INSUFFICIENT_CREDIT',
+        suggestion: 'Add credits in the TIR console, then retry.'
+      }),
+    pattern: /Insufficient Credits/i
+  },
   {
     build: (error) =>
       rebuildError(error, {
@@ -102,14 +115,6 @@ const RULES: Rule[] = [
         suggestion: `Run ${tcCommand('plan list')}.`
       }),
     pattern: /sku_item_price_id|sku_id is either|Cluster plan not available/i
-  },
-  {
-    build: (error) =>
-      rebuildError(error, {
-        code: 'TIR_INSUFFICIENT_CREDIT',
-        suggestion: 'Add credits in the TIR console, then retry.'
-      }),
-    pattern: /Insufficient Credits/i
   },
   {
     build: (error) =>
@@ -150,11 +155,48 @@ const RULES: Rule[] = [
   {
     build: (error) =>
       rebuildError(error, {
+        code: 'TIR_TRAINING_CLUSTER_ALERT_UNUSABLE',
+        message:
+          'That alert is not a training cluster alert in this project and location.',
+        suggestion: `Run \`${formatTirCommand('alert list --resource-type training-cluster')}\`.`
+      }),
+    pattern: /Alert is invalid for this training cluster/i
+  },
+  {
+    build: (error) =>
+      rebuildError(error, {
+        code: 'TIR_TRAINING_CLUSTER_ALERT_UNUSABLE',
+        message: 'A GPU alert can be attached only to a GPU training cluster.',
+        suggestion: 'Choose an alert on another metric.'
+      }),
+    pattern: /GPU metrics can only be attached to GPU training clusters/i
+  },
+  {
+    build: (error) =>
+      rebuildError(error, {
         code: 'TIR_TRAINING_CLUSTER_LOGS_UNAVAILABLE',
         message: "TIR could not read the cluster's logs right now.",
         suggestion: 'Retry in a minute.'
       }),
     pattern: /Failed to fetch (cluster pods|pod logs)/i
+  },
+  {
+    build: (error) =>
+      rebuildError(error, {
+        code: 'TIR_TRAINING_CLUSTER_METRICS_UNAVAILABLE',
+        message: "TIR could not read the cluster's GPU metrics right now.",
+        suggestion: 'Retry in a minute.'
+      }),
+    pattern: /Failed to retrieve GPU monitoring data/i
+  },
+  {
+    build: (error, context) =>
+      rebuildError(error, {
+        code: 'TIR_NOT_FOUND',
+        message: `Training cluster ${context.id!} reports no nodes yet.`,
+        suggestion: `Check ${tcCommand(`node list ${context.id!}`)}.`
+      }),
+    pattern: /No nodes found for this cluster/i
   },
   {
     build: (error, context) =>
@@ -214,11 +256,11 @@ const RULES: Rule[] = [
     pattern: /Storage is not currently mounted/i
   },
   {
-    build: (error) =>
+    build: (error, context) =>
       rebuildError(error, {
         code: 'TIR_TRAINING_CLUSTER_LOGIN_HOME_VOLUME',
         message: "This volume holds the login users' home directories.",
-        suggestion: 'Turn off Login User Management in the TIR console first.'
+        suggestion: `Turn off Login User Management first with ${tcCommand(`login disable ${context.id ?? '<id>'}`)}.`
       }),
     pattern: /used for persistent login/i
   },
@@ -244,14 +286,6 @@ export function rewriteTrainingError(
     return error;
   }
 
-  if (error.code === 'TIR_FORBIDDEN') {
-    return rebuildError(error, {
-      code: error.code,
-      message: `TIR refused this request: your role in project ${context.projectId} cannot do this with training clusters, or ${context.location} is not enabled for this account.`,
-      suggestion: 'Ask a project admin.'
-    });
-  }
-
   if (error.code === 'TIR_FREE_LIMIT') {
     // Training clusters do not count toward the free-credit limit; say what
     // does, so the next step is the right resource.
@@ -273,10 +307,22 @@ export function rewriteTrainingError(
   }
 
   const rewritten = rule.build(error, context);
+  if (isOutcomeUnknown(error) && rewritten.code !== 'TIR_WRITE_UNCERTAIN') {
+    return withoutApiText(
+      rebuildError(error, {
+        code: error.code,
+        message: 'TIR did not confirm the change. It may have gone through.',
+        suggestion:
+          context.id === undefined
+            ? `Check ${tcCommand('list')} before you retry.`
+            : CHECK_BEFORE_RETRY(context)
+      })
+    );
+  }
   return rule.internal === true ? withoutApiText(rewritten) : rewritten;
 }
 
-function withoutApiText(error: AppError): AppError {
+export function withoutApiText(error: AppError): AppError {
   return new AppError(error.message, {
     cause: error,
     code: error.code,
@@ -305,8 +351,7 @@ export function usageError(message: string, suggestion: string): CliError {
   });
 }
 
-// A client-side status gate: the API would accept the change in any
-// status, the console offers it only in some.
+// The console offers the change only in some statuses.
 export function notRunningError(
   cluster: { id: number; name: string; status: string },
   allowed: string[],
@@ -341,24 +386,5 @@ export function slurmWriteError(error: unknown, id: number): unknown {
     message: `Training cluster ${id} could not apply the Slurm configuration; the previous configuration was restored.`,
     suggestion:
       'Check the settings against the slurm.conf reference, then retry, or contact support.'
-  });
-}
-
-// A failed multi-id detach: the failing call's error, unchanged, with the
-// ids already detached.
-export function withDoneIds(error: unknown, doneIds: number[]): unknown {
-  if (!(error instanceof AppError)) {
-    return error;
-  }
-
-  return new AppError(error.message, {
-    apiErrors: error.apiErrors,
-    cause: error,
-    code: error.code,
-    details: error.details,
-    doneIds,
-    exitCode: error.exitCode,
-    ...(error.httpStatus === undefined ? {} : { httpStatus: error.httpStatus }),
-    ...(error.suggestion === undefined ? {} : { suggestion: error.suggestion })
   });
 }

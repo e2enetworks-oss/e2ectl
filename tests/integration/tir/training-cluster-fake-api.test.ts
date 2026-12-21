@@ -177,6 +177,13 @@ function puts(fixture: Fixture): unknown[] {
     .map((request) => JSON.parse(request.body) as unknown);
 }
 
+// The query of every request whose path ends like this.
+function queries(fixture: Fixture, ending: string): Record<string, string>[] {
+  return fixture.server.requests
+    .filter((request) => request.pathname.endsWith(ending))
+    .map((request) => request.query);
+}
+
 describe('tir training-cluster against a fake TIR API', () => {
   it('creates with --wait: one JSON document on stdout, progress on stderr', async () => {
     const reads = [
@@ -427,10 +434,11 @@ describe('tir training-cluster against a fake TIR API', () => {
             '--json',
             'tir',
             'training-cluster',
-            'resize',
+            'scale',
             '501',
             '--nodes',
-            '4'
+            '4',
+            '--force'
           ],
           { env: fixture.env }
         );
@@ -442,6 +450,103 @@ describe('tir training-cluster against a fake TIR API', () => {
       }
     );
   }, 30_000);
+
+  it('creates on a private cluster with local storage, then scales it without a price', async () => {
+    const onPrivate = {
+      ...CLUSTER,
+      private_cloud_id: 401,
+      private_cloud_name: 'gpu-pool'
+    };
+    const planQueries: (string | undefined)[] = [];
+    await withFixture(
+      {
+        ...CREATE_READS,
+        [`GET ${TC}501/`]: () => ok(onPrivate),
+        [`GET ${TC}501/upgrade-plans/`]: () =>
+          ok({ ...SKU, available_inventory_count: 1, plans: [] }),
+        [`GET ${TC}plans/`]: (request) => {
+          planQueries.push(request.query.private_cloud_id);
+          return ok([{ ...SKU, available_inventory_count: 1, plans: [] }]);
+        },
+        'GET /gpu/node-allocations/': () =>
+          ok([
+            {
+              id: 401,
+              is_local_pv_enabled: true,
+              nodes_count: 2,
+              parent_private_cluster_id: 31,
+              private_cluster_name: 'gpu-pool'
+            }
+          ]),
+        'GET /gpu/node-allocations/401/nodes-info/': () =>
+          ok([
+            {
+              local_pv: [{ id: 91, is_local_pv_available: true, size: 7000 }],
+              name: 'e2e_node_1001'
+            }
+          ]),
+        [`POST ${TC}`]: () => ok({ ...onPrivate, status: 'Creating' }, 201),
+        [`PUT ${TC}501/`]: () => ok({ ...onPrivate, no_of_nodes: 3 })
+      },
+      async (fixture) => {
+        const created = await runBuiltCli(
+          [
+            '--json',
+            'tir',
+            'training-cluster',
+            'create',
+            '--name',
+            'llm-train-b',
+            '--private-cluster-id',
+            '31',
+            '--local-storage-id',
+            '91',
+            '--image-version-id',
+            '12',
+            '--ssh-key-id',
+            '301',
+            '--sfs-id',
+            '77:/shared'
+          ],
+          { env: fixture.env }
+        );
+        expect(created.stderr).toBe('');
+        expect(created.exitCode).toBe(0);
+        expect(JSON.parse(created.stdout)).toMatchObject({
+          billing: { billing_type: 'private-cluster' },
+          items: [{ private_cluster_name: 'gpu-pool' }]
+        });
+        const post = fixture.server.requests.find((r) => r.method === 'POST');
+        const body = JSON.parse(post?.body ?? '{}') as Record<string, unknown>;
+        expect(body).toMatchObject({
+          local_storage_ids: [91],
+          no_of_nodes: 1,
+          private_cloud_id: 401
+        });
+        expect(body).not.toHaveProperty('sku_id');
+        expect(body).not.toHaveProperty('sku_item_price_id');
+        expect(planQueries).toEqual(['401']);
+
+        const scaled = await runBuiltCli(
+          [
+            '--json',
+            'tir',
+            'training-cluster',
+            'scale',
+            '501',
+            '--nodes',
+            '3',
+            '--force'
+          ],
+          { env: fixture.env }
+        );
+        expect(scaled.exitCode).toBe(0);
+        expect(puts(fixture)).toEqual([
+          { action: 'scale_cluster', additional_nodes: 1 }
+        ]);
+      }
+    );
+  }, 60_000);
 
   it('scales down by node name', async () => {
     await withFixture(
@@ -463,7 +568,7 @@ describe('tir training-cluster against a fake TIR API', () => {
           [
             'tir',
             'training-cluster',
-            'resize',
+            'scale',
             '501',
             '--nodes',
             '1',
@@ -503,10 +608,11 @@ describe('tir training-cluster against a fake TIR API', () => {
             '--json',
             'tir',
             'training-cluster',
-            'resize',
+            'scale',
             '501',
             '--nodes',
-            '3'
+            '3',
+            '--force'
           ],
           { env: fixture.env }
         );
@@ -847,7 +953,8 @@ describe('tir training-cluster against a fake TIR API', () => {
         expect(JSON.parse(forbidden.stderr)).toMatchObject({
           error: {
             code: 'TIR_FORBIDDEN',
-            message: expect.stringContaining('training clusters')
+            message:
+              'Your TIR role or policy does not allow this in project 4242 (Delhi).'
           }
         });
 
@@ -973,7 +1080,7 @@ describe('tir training-cluster against a fake TIR API', () => {
           '501',
           '--name',
           'debug',
-          '--node',
+          '--node-name',
           'slinky-1'
         ];
         const added = await runBuiltCli(args, { env: fixture.env });
@@ -1009,7 +1116,7 @@ describe('tir training-cluster against a fake TIR API', () => {
         ]);
 
         const refusedRun = await runBuiltCli(
-          [...args.slice(0, -4), '--name', 'long', '--node', 'ALL'],
+          [...args.slice(0, -4), '--name', 'long', '--node-name', 'ALL'],
           { env: fixture.env }
         );
         expect(refusedRun.exitCode).toBe(1);
@@ -1041,4 +1148,404 @@ describe('tir training-cluster against a fake TIR API', () => {
       }
     );
   }, 30_000);
+
+  it('filters a pod log by lines or seconds', async () => {
+    await withFixture(
+      {
+        [`GET ${TC}501/`]: () => ok(CLUSTER),
+        [`GET ${TC}501/pods/`]: () =>
+          ok({ pods: [{ alias: 'slurm-login', name: 'tc-501-login-0' }] }),
+        [`GET ${TC}501/pods/tc-501-login-0/logs/`]: () => ok(['ready'])
+      },
+      async (fixture) => {
+        const args = ['tir', 'training-cluster', 'log', 'list', '501'];
+        for (const flags of [
+          [],
+          ['--lines', '20'],
+          ['--lines', 'all'],
+          ['--seconds', '60']
+        ]) {
+          const result = await runBuiltCli([...args, ...flags], {
+            env: fixture.env
+          });
+          expect(result.exitCode).toBe(0);
+        }
+        expect(
+          queries(fixture, '/logs/').map(({ last_n_lines, last_n_seconds }) => [
+            last_n_lines,
+            last_n_seconds
+          ])
+        ).toEqual([
+          ['1000', undefined],
+          ['20', undefined],
+          [undefined, undefined],
+          [undefined, '60']
+        ]);
+      }
+    );
+  }, 30_000);
+
+  it('reads the metrics of one interval, and refuses other intervals', async () => {
+    const graph = { time_series: ['05:30PM'], value_series: ['85.00'] };
+    await withFixture(
+      {
+        [`GET ${TC}501/`]: () => ok(CLUSTER),
+        [`GET ${TC}501/gpu-metrics/graph/`]: () =>
+          ok({ e2e_node_1001: { DCGM_FI_DEV_GPU_UTIL: graph } }),
+        [`GET ${TC}501/monitoring/`]: () =>
+          ok({
+            gpu_current_metrics: {
+              avg_metrics: { DCGM_FI_DEV_GPU_UTIL: '85.00' },
+              nodes: {
+                e2e_node_1001: {
+                  gpus: { 'gpu-0': { DCGM_FI_DEV_GPU_UTIL: '85.00' } },
+                  per_gpu_memory: 80
+                }
+              }
+            },
+            node_status: { nodes: [], nodes_status_count: { IDLE: 1 } },
+            slurm_jobs: { job_status_count: { RUNNING: 0 }, jobs: [] }
+          })
+      },
+      async (fixture) => {
+        const metric = ['--json', 'tir', 'training-cluster', 'metric'];
+        const get = [...metric, 'get', '501', '--metric', 'gpu_utilization'];
+        const series = await runBuiltCli([...get, '--interval', '1h'], {
+          env: fixture.env
+        });
+        expect(series.exitCode).toBe(0);
+        expect(JSON.parse(series.stdout)).toMatchObject({
+          action: 'metric-get',
+          items: [{ node: 'e2e_node_1001', points: [{ value: 85 }] }],
+          unit: '%'
+        });
+        expect(queries(fixture, '/graph/')).toMatchObject([{ interval: '1h' }]);
+
+        const list = await runBuiltCli([...metric, 'list', '501'], {
+          env: fixture.env
+        });
+        expect(list.exitCode).toBe(0);
+        expect(list.stdout).not.toContain('DCGM');
+        expect(queries(fixture, '/monitoring/')).toMatchObject([
+          {
+            interval: '5m',
+            sections: 'gpu_current_metrics,node_status,slurm_jobs'
+          }
+        ]);
+
+        const refused = await runBuiltCli([...get, '--interval', '7d'], {
+          env: fixture.env
+        });
+        expect(refused.exitCode).toBe(2);
+        expect(refused.stderr).toContain('5m, 15m, 1h, 6h, 1d');
+
+        // The console has no range for these figures.
+        const ranged = await runBuiltCli(
+          [...metric, 'list', '501', '--interval', '1h'],
+          { env: fixture.env }
+        );
+        expect(ranged.exitCode).toBe(2);
+      }
+    );
+  }, 30_000);
+
+  it('turns login users on, then adds and deletes a user', async () => {
+    const server = '/gpu/persistent_login/9/';
+    const on = {
+      ...CLUSTER,
+      ldap_details: { id: 9, mount_path: '/shared', volume_name: 'shared-a' },
+      persistent_login_enabled: true
+    };
+    const user = {
+      clusters: [],
+      id: 21,
+      login_name: 'asha',
+      ssh_keys: [
+        { id: 301, label: 'laptop', ssh_key: 'ssh-ed25519 AAAAsecret' }
+      ]
+    };
+    let current: object = CLUSTER;
+    await withFixture(
+      {
+        'GET /gpu/persistent_login/': () => ok([{ id: 9, status: 'Enabled' }]),
+        [`GET ${TC}501/`]: () => ok(current),
+        [`GET ${TC}501/sfs/`]: () =>
+          ok([{ id: 77, is_mounted: true, name: 'shared-a' }]),
+        'GET /gpu/ssh_keys/': CREATE_READS['GET /gpu/ssh_keys/']!,
+        [`GET ${server}identity/`]: () => ok([user]),
+        'POST /gpu/persistent_login/cluster/501/': () => {
+          current = on;
+          return ok({ status: 'In Progress' });
+        },
+        [`POST ${server}identity/`]: () => ok(user),
+        [`DELETE ${server}identity/`]: () => ok({ deleted: [] })
+      },
+      async (fixture) => {
+        const login = async (...args: string[]) => {
+          const result = await runBuiltCli(
+            ['--json', 'tir', 'training-cluster', 'login', ...args],
+            { env: fixture.env }
+          );
+          expect(result.exitCode).toBe(0);
+          expect(result.stdout).not.toMatch(/ldap|AAAA/);
+          return JSON.parse(result.stdout) as unknown;
+        };
+        expect(
+          await login('enable', '501', '--sfs-id', '77', '--wait', '--force')
+        ).toMatchObject({ changed: true, item: { status: 'enabled' } });
+        expect(
+          // prettier-ignore
+          await login('user', 'create', '501', '--name', 'asha', '--ssh-key-id', '301')
+        ).toMatchObject({ items: [{ id: 21, name: 'asha' }] });
+        await login('user', 'delete', '501', '--user-id', '21', '--force');
+
+        expect(
+          fixture.server.requests
+            .filter((request) => request.method !== 'GET')
+            .map((request) => JSON.parse(request.body) as unknown)
+        ).toEqual([
+          { sfs_id: 77 },
+          {
+            allow_ssh: true,
+            identity_group_ids: [],
+            login_name: 'asha',
+            ssh_keys: [301]
+          },
+          { identity_ids: [21] }
+        ]);
+      }
+    );
+  }, 30_000);
+
+  it('detaches an old VPC IP, moves to a VPC and attaches an alert rule', async () => {
+    const ip = {
+      connection_status: 'Connected',
+      created_at: '2026-12-01',
+      egress_ip: '10.20.0.9',
+      id: 812,
+      ip_address: '10.20.0.8',
+      location: 'Delhi',
+      service_id: 501,
+      service_name: 'llm-train-a',
+      service_type: 'distributed_jobs_v2',
+      status: 'Unavailable',
+      vpc_details: { name: 'office-vpc' }
+    };
+    const rule = {
+      alert: {
+        id: 71,
+        metric_type: 'CPU Utilization',
+        metric_type_unit: '%',
+        name: 'cpu-high',
+        operator: 'Greater Than',
+        severity: 'Warning',
+        threshold_value: 90
+      },
+      id: 9,
+      monitoring_rule_id: 'rule-not-printed'
+    };
+    let ips: object[] = [ip];
+    let vpc: object | null = null;
+    let rules: object[] = [];
+    await withFixture(
+      {
+        [`GET ${TC}501/`]: () => ok(CLUSTER),
+        [`GET ${TC}501/vpc-ips/`]: () => ok(ips),
+        [`GET ${TC}501/alerts/`]: () => ok(rules),
+        'GET /gpu/vpc/22/': () =>
+          ok({
+            cidr: '10.0.2.0/24',
+            id: 22,
+            name: 'data-vpc',
+            status: 'Active',
+            subnets: [{ id: 32 }]
+          }),
+        [`GET ${TC}501/tir-vpc/`]: () => ok(vpc),
+        [`PUT ${TC}501/tir-vpc/`]: () => {
+          vpc = {
+            login_ip_address: '10.0.2.250',
+            status: 'Attached',
+            subnet_cidr: '10.0.2.0/24',
+            vpc_id: 22,
+            vpc_name: 'data-vpc'
+          };
+          return ok(vpc);
+        },
+        [`DELETE ${TC}501/tir-vpc/`]: () => ok({}),
+        [`PUT ${TC}501/`]: () => {
+          ips = [];
+          return ok('VPC IP action scheduled successfully.');
+        },
+        [`POST ${TC}501/alerts/`]: () => {
+          rules = [rule];
+          return ok(rule);
+        },
+        [`DELETE ${TC}501/alerts/9/`]: () => ok({})
+      },
+      async (fixture) => {
+        const run = async (...args: string[]) => {
+          const result = await runBuiltCli(
+            ['--json', 'tir', 'training-cluster', ...args],
+            { env: fixture.env }
+          );
+          expect(result.exitCode).toBe(0);
+          expect(result.stdout).not.toContain('rule-not-printed');
+          return JSON.parse(result.stdout) as unknown;
+        };
+        expect(await run('vpc-ip', 'list', '501')).toMatchObject({
+          items: [{ id: 812, vpc_name: 'office-vpc' }]
+        });
+        await run('vpc-ip', 'detach', '501', '--vpc-ip-id', '812', '--force');
+
+        expect(
+          await run('vpc', 'attach', '501', '--vpc-id', '22', '--force')
+        ).toMatchObject({ done_ids: [22], private_ip: '10.0.2.250' });
+        expect(await run('vpc', 'get', '501')).toMatchObject({
+          item: { id: 22, status: 'attached' }
+        });
+        await run('vpc', 'detach', '501', '--vpc-id', '22', '--force');
+
+        await run('alert', 'attach', '501', '--alert-id', '71');
+        expect(await run('alert', 'list', '501')).toMatchObject({
+          items: [{ id: 71, operator: '>' }]
+        });
+        await run('alert', 'detach', '501', '--alert-id', '71', '--force');
+
+        expect(
+          fixture.server.requests
+            .filter((request) => request.method !== 'GET')
+            .map((request) => `${request.method} ${request.body}`.trim())
+        ).toEqual([
+          'PUT {"action":"detach_vpc_ip","private_vpc_ip_id":812}',
+          'PUT {"vpc_id":22,"subnet_id":32}',
+          'DELETE',
+          'POST {"alert_id":71}',
+          'DELETE'
+        ]);
+      }
+    );
+  }, 30_000);
+
+  it('starts health checks, shows the results and a schedule', async () => {
+    const checks = `${TC}501/health-checks/`;
+    const run = {
+      created_at: '2026-12-11T10:00:00+05:30',
+      id: 7,
+      node_count: 2,
+      nodes: ['e2e_node_1001', 'e2e_node_1002'].map((alias, index) => ({
+        alias,
+        job_id: 40 + index,
+        results: [
+          {
+            display_name: 'NVLink peer-to-peer',
+            finished_at: null,
+            output: { error_code: null, message: 'All links at full speed' },
+            started_at: null,
+            status: 'completed',
+            test_key: 'nvlink_p2p'
+          }
+        ],
+        slurm_node_name: `slinky-${index}`,
+        status: 'completed'
+      })),
+      status: 'completed',
+      test_keys: ['nvlink_p2p'],
+      trigger: 'manual'
+    };
+    const paged = (data: unknown, extra = {}) => ({
+      body: {
+        active_runs: [],
+        code: 200,
+        data,
+        errors: {},
+        message: 'Success',
+        total_count: 2,
+        total_page_number: 1,
+        ...extra
+      },
+      status: 200
+    });
+    await withFixture(
+      {
+        [`GET ${TC}501/`]: () => cluster('Running', 2),
+        [`GET ${checks}7/`]: () => paged(run),
+        [`GET ${checks}nodes/`]: () =>
+          paged(
+            run.nodes.map(({ alias }) => ({
+              alias,
+              job_id: null,
+              last_run: null,
+              slurm_node_name: null,
+              status: null
+            }))
+          ),
+        [`GET ${TC}501/monitoring/`]: () =>
+          ok({
+            node_status: {
+              nodes: run.nodes.map(({ alias, slurm_node_name: slurmName }) => ({
+                node_name: alias,
+                slurm_node_name: slurmName
+              }))
+            }
+          }),
+        [`GET ${checks}schedule/`]: () =>
+          refused(404, 'This cluster has no health check schedule'),
+        'GET /gpu/node-history/checks/': () =>
+          ok([
+            {
+              description: 'Link speed between the GPUs of a node.',
+              display_name: 'NVLink peer-to-peer',
+              is_internal: false,
+              parameter_schema: {},
+              scope: 'single_node',
+              test_key: 'nvlink_p2p'
+            }
+          ]),
+        [`POST ${checks}`]: () => ok({ id: 7, status: 'pending' })
+      },
+      async (fixture) => {
+        const command = ['tir', 'training-cluster', 'health-check'];
+        const start = [
+          ...command,
+          'run',
+          'start',
+          '501',
+          '--node-name',
+          'slinky-[0-1]',
+          '--check',
+          'nvlink_p2p',
+          '--wait'
+        ];
+        const asked = await runBuiltCli(start, { env: fixture.env });
+        expect(asked.exitCode).toBe(2);
+        expect(asked.stderr).toContain('--force');
+
+        const result = await runBuiltCli(['--json', ...start, '--force'], {
+          env: fixture.env
+        });
+        expect(result.exitCode).toBe(0);
+        expect(JSON.parse(result.stdout)).toMatchObject({
+          action: 'health-check-run-start',
+          item: { checks_finished: 2, id: 7, status: 'passed' },
+          waited: true
+        });
+        const posts = fixture.server.requests.filter(
+          (request) => request.method === 'POST'
+        );
+        expect(posts.map((post) => JSON.parse(post.body) as unknown)).toEqual([
+          {
+            node_names: ['e2e_node_1001', 'e2e_node_1002'],
+            test_keys: ['nvlink_p2p']
+          }
+        ]);
+
+        const schedule = await runBuiltCli(
+          [...command, 'schedule', 'get', '501'],
+          { env: fixture.env }
+        );
+        expect(schedule.exitCode).toBe(0);
+        expect(schedule.stdout).toContain('Not scheduled');
+      }
+    );
+  }, 60_000);
 });

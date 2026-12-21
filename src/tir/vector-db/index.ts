@@ -30,6 +30,7 @@ export type {
   TirVectorDbListItem,
   TirVectorDbMetricGetOptions,
   TirVectorDbResizeOptions,
+  TirVectorDbScaleOptions,
   TirVectorDbSnapshotItem,
   TirVectorDbStateOptions
 } from './types.js';

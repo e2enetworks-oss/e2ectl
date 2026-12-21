@@ -567,7 +567,7 @@ describe('tir load-balancer against a fake TIR API', () => {
     try {
       const attached = await fixture.run([
         'domain',
-        'attach',
+        'add',
         '9001',
         '--domain',
         'api.example.com',
@@ -595,7 +595,7 @@ describe('tir load-balancer against a fake TIR API', () => {
 
       const delhi = await fixture.run([
         'domain',
-        'attach',
+        'add',
         '9001',
         '--domain',
         'api.example.com',
@@ -633,7 +633,7 @@ describe('tir load-balancer against a fake TIR API', () => {
 
       const pushed = await fixture.run([
         'domain',
-        'attach',
+        'add',
         '9001',
         '--domain',
         'api.example.com',

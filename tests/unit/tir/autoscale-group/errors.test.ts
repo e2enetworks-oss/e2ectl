@@ -71,12 +71,15 @@ describe('tir autoscale-group errors and mapping', () => {
     ],
     ['VPC is not available in this region.', 'TIR_AUTOSCALE_GROUP_VPC'],
     ['Security group already exists', 'TIR_AUTOSCALE_GROUP_SG'],
-    ['cardinality must be between 1 and 5.', 'USAGE'],
-    ['No SSH keys provided. Please add at least one key.', 'USAGE']
+    ['cardinality must be between 1 and 5.', 'TIR_AUTOSCALE_GROUP_INVALID'],
+    [
+      'No SSH keys provided. Please add at least one key.',
+      'TIR_AUTOSCALE_GROUP_INVALID'
+    ]
   ])('maps "%s" to %s', (text, code) => {
     const mapped = explainError(apiError(400, text), { id: 501 }) as AppError;
     expect(mapped.code).toBe(code);
-    expect(mapped.exitCode).toBe(code === 'USAGE' ? 2 : 1);
+    expect(mapped.exitCode).toBe(1);
     expect(mapped.suggestion).toBeTruthy();
   });
 

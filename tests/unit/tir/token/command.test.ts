@@ -228,7 +228,7 @@ describe('tir token', () => {
     expect(client.deleteToken).not.toHaveBeenCalled();
   });
 
-  it('reports a token MyAccount would not revoke as stale', async () => {
+  it('keeps the API error when a token may still work', async () => {
     const refused = new AppError('TIR API request failed: refused', {
       code: 'API_REQUEST_FAILED',
       httpStatus: 412
@@ -242,10 +242,11 @@ describe('tir token', () => {
         '--force'
       ])
     ).rejects.toMatchObject({
-      code: 'TIR_TOKEN_STALE',
+      code: 'API_REQUEST_FAILED',
       exitCode: 1,
-      message:
-        'This token may already be revoked elsewhere. It stays in this list.'
+      message: 'TIR API request failed: refused',
+      suggestion:
+        'The token may still work. Check the API tokens in MyAccount, then try again.'
     });
   });
 

@@ -103,8 +103,7 @@ describe('TirTokenService', () => {
       code: 'TIR_TOKEN_NAME_TAKEN'
     });
 
-    // E2E removes the new key before answering: a definite failure, and the
-    // API's internal wording reaches neither the message nor the details.
+    // A definite failure: nothing was created.
     const setup = await createService(
       client({
         createToken: vi.fn(() =>
@@ -151,6 +150,29 @@ describe('TirTokenService', () => {
     await expect(quiet.create({ name: 'main' })).rejects.toBe(plain);
   });
 
+  it('says the secret is lost when a create may have gone through', async () => {
+    const service = await createService(
+      client({
+        createToken: vi.fn(() =>
+          Promise.reject(
+            new AppError('TIR API request failed: Internal server error', {
+              code: 'TIR_WRITE_UNCERTAIN',
+              exitCode: 1
+            })
+          )
+        )
+      })
+    );
+    await expect(service.create({ name: 'main' })).rejects.toMatchObject({
+      code: 'TIR_WRITE_UNCERTAIN',
+      exitCode: 1,
+      message:
+        'The token may have been created, but its API key and auth token cannot be shown again.',
+      suggestion:
+        'Run `e2ectl tir token list`, delete any token you did not receive with `e2ectl tir token delete <tokenId>`, then create another under a new name.'
+    });
+  });
+
   it('leaves create refusals it cannot improve unchanged', async () => {
     const service = await createService(
       client({
@@ -170,14 +192,7 @@ describe('TirTokenService', () => {
       code: 'TIR_NOT_FOUND'
     });
 
-    const stale = await createService(
-      client({ deleteToken: vi.fn(() => Promise.reject(error(409))) })
-    );
-    await expect(stale.delete('1', { force: true })).rejects.toMatchObject({
-      code: 'TIR_TOKEN_STALE'
-    });
-
-    for (const status of [undefined, 401, 403, 429, 500]) {
+    for (const status of [undefined, 400, 401, 403, 409, 412, 429, 500]) {
       const service = await createService(
         client({ deleteToken: vi.fn(() => Promise.reject(error(status))) })
       );

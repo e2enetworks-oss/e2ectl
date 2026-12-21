@@ -1,4 +1,4 @@
-// API quirks:
+// API notes:
 // - Groups are per-user, not per-project: list/get/update/delete return only
 //   the caller's own groups, and a teammate's group answers 404.
 // - `parameters` on update is a full replace, so the service composes the

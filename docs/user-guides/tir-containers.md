@@ -99,6 +99,8 @@ e2ectl tir container start 4821 --wait
 e2ectl tir container restart 4821 --wait
 ```
 
+- `restart --wait` can return a moment before SSH is ready; retry the first SSH connection if it is
+  refused.
 - Stopping ends plan billing; the workspace above the included size is still billed.
 - Containers with local NVMe storage at `/mnt/local` lose its contents on stop; `stop` asks first
   on those containers only.
@@ -141,7 +143,8 @@ e2ectl tir container update 4821 --post-commit-behavior delete
   `--force`.
 - A stopped container is started when you convert it.
 - `--post-commit-behavior` chooses what happens at the end of the term: `auto-renew` (default),
-  `hourly`, or `delete` (the container is deleted at the end of the term).
+  `hourly`, or `delete` (the container is deleted at the end of the term). `update` asks before it
+  changes to `delete`.
 - `create` and `upgrade` take the same `--billing-type committed --committed-plan-id` pair.
 
 ### Save And Reuse Your Environment
@@ -208,10 +211,11 @@ e2ectl tir container alert detach 4821 --alert-id 14
 - `reserved-ip attach` needs an available IP from this project and location; `reserved-ip detach`
   needs an IP the container already has. To keep the floating IP the container has now, run
   `e2ectl tir reserved-ip reserve --container-id 4821`.
-- A VPC IP connects the container to one of your MyAccount VPCs; a container takes one. Reserve
-  it from a VPC in the TIR console (Reserved IPs, Reserve IP, Reserve from VPC); it must be in
-  this project and location. The console does not show its id: an attach with an unknown id exits
-  1 with `TIR_NOT_FOUND` and lists the VPC IPs there are, as `<id> (<address>, <status>)`.
+- A VPC IP connects the container to one of your MyAccount VPCs. A container takes one; detach it
+  before you attach another. Reserve
+  it with `e2ectl tir vpc-ip create` (see [Reserve a VPC IP](./tir-access.md#reserve-a-vpc-ip)); it
+  must be in this project and location. `e2ectl tir vpc-ip list` shows each one's id, address, VPC and what
+  holds it; an attach with an unknown id exits 1 with `TIR_NOT_FOUND`.
   `vpc-ip attach` returns once the connection is scheduled, with
   `connection_status` (`connecting`, then `connected`); `--wait` waits until it is `connected` and
   exits 1 with `TIR_CONTAINER_VPC_IP_FAILED` if it fails. Running the same attach again only
@@ -240,9 +244,12 @@ e2ectl tir container delete 4821 --reserve-public-ip --force
 ```
 
 Delete is permanent and always asks first: type the container name, as the console does; any other
-answer cancels. The workspace cannot be recovered and committed time is not refunded. `--reserve-public-ip` keeps the public IP as a reserved IP (the container needs
-one, and it counts against your reserved-IP limit). Saved images, datasets and file systems are
-kept.
+answer cancels. The workspace cannot be recovered and committed time is not refunded.
+`--reserve-public-ip` keeps the public IP as a reserved IP (the container needs one, and it counts
+against your reserved-IP limit). That charges one month now and is billed monthly until you release
+it. If the delete fails, check `tir reserved-ip list`: the IP can already be reserved. Detach it before you
+release it. Saved images,
+datasets and file systems are kept.
 
 ### Locked Or Blocked Containers
 
@@ -319,8 +326,7 @@ e2ectl --json tir container create --name train-1 --image-version-id <image-vers
 
 A container item has the same shape as a VM item, so it also carries the
 VM-only keys `launch_flow`, `private_ip`, `progress`, `recovery_mode` and `vpc`; for a
-container they are usually `null` or `false`. One normalizer keeps container and VM scripts
-uniform, so ignore these keys on a container.
+container they are usually `null` or `false`. Ignore these keys on a container.
 
 State commands (`start`, `stop`, `restart`, `update`, `upgrade`, `resize`) return
 `{action, container_id, changed, waited, item}`; `changed: false` means nothing needed doing.
@@ -363,10 +369,11 @@ Under `--json`, a failure's `code` is part of the machine contract. The containe
 `TIR_NOT_FOUND`, `TIR_IS_VM`, `TIR_IS_CONTAINER`, `TIR_LOCKED`, `TIR_BLOCKED`, `TIR_FREE_LIMIT`,
 `TIR_FORBIDDEN`, `TIR_ACCOUNT_STATE`, `TIR_NOT_RUNNING`,
 `TIR_CONTAINER_COMMITTED`, `TIR_CONTAINER_SAVING_IMAGE`, `TIR_CONTAINER_STOPPING`,
-`TIR_CONTAINER_NAME_TAKEN`, `TIR_CONTAINER_SSH_IMAGE`, `TIR_SSH_KEY_DROPPED`,
+`TIR_CONTAINER_NAME_TAKEN`, `TIR_CONTAINER_SSH_IMAGE`, `TIR_DISK_RESIZE_FAILED`, `TIR_SSH_KEY_DROPPED`,
 `TIR_SSH_KEY_NOT_APPLIED`, `TIR_CONTAINER_NOT_STOPPED`,
 `TIR_CONTAINER_SPOT_PREEMPTED`, `TIR_CONTAINER_NOT_CONVERTIBLE`, `TIR_CONTAINER_PLAN_NOT_OFFERED`,
 `TIR_CONTAINER_FAILED`, `TIR_CONTAINER_SAVED_IMAGE_NOT_READY`, `TIR_CONTAINER_SAVED_IMAGE_FAILED`,
+`TIR_CONTAINER_SAVED_IMAGE_IN_USE`, `TIR_CONTAINER_NO_PUBLIC_IP`, `TIR_CONTAINER_SSH_UPDATE_FAILED`,
 `TIR_IMAGE_VERSION_NOT_FOUND`, `TIR_NO_CAPACITY`, `TIR_INSUFFICIENT_CREDIT`, `TIR_WAIT_TIMEOUT`,
 `TIR_WRITE_UNCERTAIN`, `CONFIRMATION_REQUIRED`, `USAGE` and `UNKNOWN_COMMAND`.
 
@@ -387,6 +394,6 @@ The renamed values a 0.8.0 script may match on:
 ## Related Guides
 
 - [TIR](./tir.md)
-- [TIR access](./tir-access.md): SSH keys, security groups, reserved IPs, startup scripts
+- [TIR access](./tir-access.md): SSH keys, security groups, reserved IPs, VPC IPs, startup scripts
 - [TIR storage](./tir-storage.md): datasets, SFS and PFS
 - [TIR registry](./tir-registry.md): private images

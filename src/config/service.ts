@@ -4,7 +4,7 @@ import type { ApiAuthCredentials } from '../http/index.js';
 import { readImportedProfiles } from './import-file.js';
 import { findProfile } from './store.js';
 import type { ConfigFile, MyAccountContext, ProfileConfig } from './types.js';
-import { VALID_LOCATIONS } from './types.js';
+import { LOCATIONS } from './types.js';
 import { normalizeRequiredString } from '../core/normalize.js';
 
 export interface ImportProfilesInput {
@@ -376,7 +376,7 @@ export class ConfigService {
       (canPrompt
         ? normalizeOptionalString(
             await this.dependencies.prompt(
-              `Default location for imported profiles (${VALID_LOCATIONS.join('/')}, press Enter to skip): `
+              `Default location for imported profiles (${LOCATIONS.myaccount.join('/')}, press Enter to skip): `
             )
           )
         : undefined);
@@ -471,15 +471,13 @@ function validateOptionalContextDefaults(
   const normalizedLocation = normalizeOptionalString(myaccountLocation);
   if (
     normalizedLocation !== undefined &&
-    !VALID_LOCATIONS.includes(
-      normalizedLocation as (typeof VALID_LOCATIONS)[number]
-    )
+    !LOCATIONS.myaccount.some((location) => location === normalizedLocation)
   ) {
     throw new CliError(
       `Unsupported default location "${normalizedLocation}".`,
       {
         code: 'INVALID_LOCATION',
-        details: [`Expected one of: ${VALID_LOCATIONS.join(', ')}`],
+        details: [`Expected one of: ${LOCATIONS.myaccount.join(', ')}`],
         exitCode: EXIT_CODES.usage,
         suggestion:
           'Pass a supported location with --myaccount-location or leave it unset.'

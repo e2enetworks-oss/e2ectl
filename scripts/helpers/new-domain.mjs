@@ -206,7 +206,7 @@ export interface ${baseName}ListCommandResult {
 
 export type ${baseName}CommandResult = ${baseName}ListCommandResult;
 `,
-    [`${directory}/client.ts`]: `// API quirks: none known yet. List each one here as you find it.
+    [`${directory}/client.ts`]: `// API notes: none yet. List request and reply shapes here as you find them.
 import type { ApiEnvelope, ApiTransport } from '../../http/index.js';
 import type { ${baseName}Item } from './types.js';
 

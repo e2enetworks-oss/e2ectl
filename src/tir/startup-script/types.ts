@@ -1,4 +1,4 @@
-// A script as the API returns it. created_by is never read.
+// A script as the API returns it.
 export interface TirStartupScriptApiItem {
   id: number;
   init_script: string;

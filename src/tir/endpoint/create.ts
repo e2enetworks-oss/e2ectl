@@ -7,7 +7,7 @@ import {
   normalizeRequiredString
 } from '../../core/normalize.js';
 import { readTextInput } from '../../core/text-input.js';
-import { formatTirCommand } from '../api.js';
+import { formatTirCommand, withDeleteAtTerm } from '../api.js';
 import { formatTirExternalIntegrationCommand } from '../external-integration/index.js';
 import { listTirPlans, type TirPlanItem } from '../plan/index.js';
 import {
@@ -38,7 +38,7 @@ const DEFAULT_DISK_GB = 100;
 const MIN_DISK_GB = 10;
 const MAX_DISK_GB = 2000;
 const MAX_WORKERS = 64;
-// The console allows more workers on a private cluster (deployment.ts).
+// A private-cluster endpoint takes up to 512 workers, as in the console.
 const MAX_PRIVATE_CLUSTER_WORKERS = 512;
 const DEFAULT_STABILITY_PERIOD = 60;
 const DEFAULT_INITIAL_COOLDOWN = 300;
@@ -56,6 +56,7 @@ export type TirEndpointCreateRuntime = Pick<
 export interface PreparedCreate {
   billing: TirEndpointBilling | undefined;
   body: Record<string, unknown>;
+  credentials: ResolvedTirCredentials;
   // The committed charge question, when it is a committed create.
   question: string | undefined;
   // An hourly create's rate comes first.
@@ -64,7 +65,7 @@ export interface PreparedCreate {
 
 export async function prepareCreate(
   runtime: TirEndpointCreateRuntime,
-  credentials: ResolvedTirCredentials,
+  loadCredentials: () => Promise<ResolvedTirCredentials>,
   options: TirEndpointCreateOptions
 ): Promise<PreparedCreate> {
   const frameworkName = normalizeRequiredString(
@@ -86,7 +87,10 @@ export async function prepareCreate(
   );
   const source = readSource(frameworkName, options);
   const autoscale = readAutoscale(options, workers);
+  const disk = readDisk(options.disk);
+  const env = await readEnv(options, disk);
 
+  const credentials = await loadCredentials();
   const endpointClient = runtime.createTirEndpointClient(credentials);
   const frameworks = toVisibleFrameworks(await endpointClient.listFrameworks());
   const { version } = findFrameworkVersion(
@@ -119,8 +123,6 @@ export async function prepareCreate(
 
   const billing =
     plan === undefined ? undefined : readBilling(options, plan, workers);
-  const disk = readDisk(options.disk);
-  const env = await readEnv(options, disk);
   const image = resolveImage(
     frameworkName,
     version,
@@ -154,6 +156,7 @@ export async function prepareCreate(
     return {
       billing: undefined,
       body,
+      credentials,
       question: undefined,
       warnings: [describeTirPrivateClusterBilling(launch, 'The endpoint')]
     };
@@ -166,6 +169,7 @@ export async function prepareCreate(
   return {
     billing: billing?.summary,
     body,
+    credentials,
     question: billing === undefined ? undefined : billing.question,
     warnings: [
       ...(rate === undefined ? [] : [rate]),
@@ -312,7 +316,7 @@ function readSource(
       if (huggingFaceId !== undefined) {
         throw usage(
           'custom does not take --hugging-face-id.',
-          'Pass --image, or use vllm or sglang for a Hugging Face model.'
+          'Pass --public-image, or use vllm or sglang for a Hugging Face model.'
         );
       }
       if (integrationId !== undefined) {
@@ -320,7 +324,7 @@ function readSource(
       }
       return {
         huggingFaceId: undefined,
-        image: optionalText(options.image),
+        image: optionalText(options.publicImage),
         integrationId,
         modelId,
         modelPath,
@@ -333,10 +337,10 @@ function readSource(
           'Pass --model-id from `e2ectl tir model list`.'
         );
       }
-      if (options.image !== undefined) {
+      if (options.publicImage !== undefined) {
         throw usage(
-          `--image is only for the custom framework.`,
-          'Drop --image.'
+          `--public-image is only for the custom framework.`,
+          'Drop --public-image.'
         );
       }
       if (modelId === undefined) {
@@ -404,8 +408,7 @@ function readLlmSource(input: {
       'Pass --model-serve-type full for a complete model.'
     );
   }
-  // E2E downloads a Hugging Face model only with an integration's token;
-  // without one the server starts with no model and never becomes ready.
+  // A Hugging Face model needs an integration's token.
   if (input.huggingFaceId !== undefined && input.integrationId === undefined) {
     throw usage(
       'A Hugging Face model needs --hf-integration-id: E2E downloads the model with that external integration.',
@@ -480,7 +483,11 @@ function readBilling(
       ? `the committed plan`
       : `${total} ${plan.currency ?? ''}`.trim();
   return {
-    question: `This charges ${priceText} for ${workers.min} worker${workers.min === 1 ? '' : 's'} for ${committed.days ?? '?'} days when the endpoint first becomes ready, and is not refunded. Workers above ${workers.min} bill hourly. Continue?`,
+    question: withDeleteAtTerm(
+      `This charges ${priceText} for ${workers.min} worker${workers.min === 1 ? '' : 's'} for ${committed.days ?? '?'} days when the endpoint first becomes ready, and is not refunded. Workers above ${workers.min} bill hourly. Continue?`,
+      'endpoint',
+      behavior
+    ),
     summary: {
       billing_type: 'committed',
       committed_days: committed.days,
@@ -708,18 +715,18 @@ function resolveImage(
   options: TirEndpointCreateOptions
 ): string {
   if (framework === 'custom') {
-    const image = optionalText(options.image);
+    const image = optionalText(options.publicImage);
     if (image === undefined) {
       throw usage(
-        'custom needs --image.',
+        'custom needs --public-image.',
         'Pass a public image reference such as ghcr.io/acme/reranker:1.2.'
       );
     }
     return image;
   }
-  if (options.image !== undefined) {
+  if (options.publicImage !== undefined) {
     throw usage(
-      '--image is only for the custom framework.',
+      '--public-image is only for the custom framework.',
       'The framework image is set from --framework-version-id.'
     );
   }

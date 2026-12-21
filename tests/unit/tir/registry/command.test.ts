@@ -238,6 +238,45 @@ describe('tir registry', () => {
     ).rejects.toMatchObject({ code: 'TIR_REGISTRY_NAME_TAKEN', exitCode: 1 });
   });
 
+  it('keeps a create with an unknown result uncertain, whatever its text', async () => {
+    const mocks = registryMocks();
+    mocks.createRegistry.mockRejectedValueOnce(
+      new AppError('failed', {
+        apiErrors: 'Namespace name already exist. Use different namespace.',
+        code: 'TIR_WRITE_UNCERTAIN',
+        httpStatus: 500
+      })
+    );
+    await expect(
+      run(
+        [
+          'tir',
+          'registry',
+          'create',
+          '--name',
+          'teamimages1',
+          '--username',
+          'ci'
+        ],
+        mocks
+      )
+    ).rejects.toMatchObject({ code: 'TIR_WRITE_UNCERTAIN' });
+  });
+
+  it('hides an internal name in a registry host error', async () => {
+    const mocks = registryMocks();
+    mocks.getRegistry.mockRejectedValueOnce(
+      new AppError('TIR refused the request.', {
+        apiErrors: { code: 'X', message: 'namespace quota reached' },
+        code: 'API_REQUEST_FAILED',
+        httpStatus: 400
+      })
+    );
+    await expect(
+      run(['tir', 'registry', 'get', '12'], mocks)
+    ).rejects.toMatchObject({ message: 'TIR refused the request.' });
+  });
+
   it('says a registry is not in this location', async () => {
     const mocks = registryMocks();
     mocks.getRegistry.mockRejectedValueOnce(
@@ -382,9 +421,51 @@ describe('tir registry', () => {
           tag: null
         }
       ],
+      missing_images: null,
       registry_id: 12,
-      repository: 'trainer'
+      repository: 'trainer',
+      total_images: null
     });
+  });
+
+  it('says how many images the tag list leaves out', async () => {
+    const list = ['tir', 'registry', 'tag', 'list', '12', '--repository'];
+    const withCount = (count: number) => {
+      const mocks = registryMocks();
+      mocks.listRepositories.mockResolvedValue({
+        repositories: [{ artifact_count: count, name: 'teamimages1/trainer' }],
+        totalCount: 1
+      });
+      return mocks;
+    };
+
+    expect(
+      JSON.parse(await run(['--json', ...list, 'trainer'], withCount(5)))
+    ).toMatchObject({
+      missing_images: 3,
+      total_images: 5,
+      warnings: [
+        'Showing the newest 2 of 5 images; 3 older ones are not listed.'
+      ]
+    });
+
+    const stderr = new MemoryWriter();
+    await run([...list, 'trainer'], withCount(3), undefined, stderr);
+    expect(stderr.buffer).toBe(
+      'Showing the newest 2 of 3 images; 1 older one is not listed.\n'
+    );
+
+    const complete = JSON.parse(
+      await run(['--json', ...list, 'trainer'], withCount(2))
+    ) as object;
+    expect(complete).toMatchObject({ missing_images: 0, total_images: 2 });
+    expect(complete).not.toHaveProperty('warnings');
+
+    const uncounted = registryMocks();
+    uncounted.listRepositories.mockRejectedValue(new Error('no answer'));
+    expect(
+      JSON.parse(await run(['--json', ...list, 'trainer'], uncounted))
+    ).toMatchObject({ missing_images: null, total_images: null });
   });
 
   it('names the sibling tags and tag-pinned containers before deleting a tag', async () => {
@@ -421,7 +502,9 @@ describe('tir registry', () => {
     );
 
     expect(questions[0]).toContain('Type the tag to confirm (1.4)');
-    expect(questions[0]).toContain('Its other tags go too: latest.');
+    expect(questions[0]).toContain(
+      'Its other tags go too: latest, and any older tag that tag list does not show.'
+    );
     expect(questions[0]).toContain(
       'Containers started from trainer:1.4 by tag cannot restart after this.'
     );
@@ -455,7 +538,9 @@ describe('tir registry', () => {
     );
 
     expect(output).toBe('Deleted trainer:1.4 and its image.\n');
-    expect(stderr.buffer).toBe('Its other tags go too: latest.\n');
+    expect(stderr.buffer).toBe(
+      'Its other tags go too: latest, and any older tag that tag list does not show.\n'
+    );
   });
 
   it('records the digest and the sibling tags in the tag-delete result', async () => {
@@ -480,7 +565,9 @@ describe('tir registry', () => {
       repository: 'trainer',
       tag: '1.4',
       waited: false,
-      warnings: ['Its other tags go too: latest.']
+      warnings: [
+        'Its other tags go too: latest, and any older tag that tag list does not show.'
+      ]
     });
 
     const single = registryMocks();

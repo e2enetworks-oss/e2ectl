@@ -1,10 +1,7 @@
-// API quirks:
-// - Every object storage row in the list, and the detail, carries the
-//   bucket's secret key. The service never reads it outside credential get.
-// - The list syncs every dataset's status first; one failed lookup fails
-//   the whole list with a 412.
-// - Bucket names are shared by every E2E Object Storage customer, so create
-//   checks the name first.
+// API notes:
+// - Only credential get reads the bucket credentials.
+// - The list can answer 412 for a moment.
+// - Create checks that the bucket name is free first.
 // - Object lists are paged; page_no and per_page fetch one page.
 // - objects/urls/ answers with a presigned link (a credential) as data.
 // - Emptying a bucket is queued; the reply only acknowledges it.

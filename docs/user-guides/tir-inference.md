@@ -1,7 +1,7 @@
 # TIR inference
 
 Manage TIR inference: browse the public model catalogue, import your own model, and
-deploy and run model endpoints. TIR is available in Delhi and Chennai.
+deploy and run model endpoints. Offered in Delhi, Chennai and Chennai3.
 
 Run `e2ectl tir configure` first, or pass `--account-id`, `--project-id` and
 `--location` on each command.
@@ -24,8 +24,8 @@ e2ectl tir model-library get llama-3-1-8b-instruct
 window and smallest GPU memory footprint. `get` prints the Hugging Face id
 (`hf_model_id`), whether the model needs a Hugging Face external integration, and the GPU sizes
 it fits; its `--json` `hardware` lists only GPU plans. It also prints the two discovery steps,
-`tir endpoint framework list` and `tir endpoint plan list --framework vllm`; recipe
-mode is not part of this release, so there is no copy-paste deploy command.
+`tir endpoint framework list` and `tir endpoint plan list --framework vllm`; there is no
+copy-paste deploy command.
 
 ## Import your own model
 
@@ -99,8 +99,8 @@ needed again because E2E checks it on every update. Only Hugging Face and
 Weights & Biases external integrations can be updated: for GitHub, create a new one and
 delete the old one. `delete` asks you to type the integration name, as the console does; any
 other answer cancels (`--force` skips the question and is
-required with `--json` or `--no-input`). E2E does not check whether an endpoint
-or job still uses the external integration, so check before you delete it.
+required with `--json` or `--no-input`). Check that no endpoint or job still uses the external
+integration before you delete it.
 
 ## Deploy an open-source model
 
@@ -147,7 +147,7 @@ e2ectl tir endpoint create --name support-bot --framework vllm \
   --plan-id <plan-id> --wait
 
 e2ectl tir endpoint create --name reranker --framework custom \
-  --framework-version-id <framework-version-id> --image ghcr.io/acme/reranker:1.2 \
+  --framework-version-id <framework-version-id> --public-image ghcr.io/acme/reranker:1.2 \
   --plan-id <plan-id> --wait
 ```
 
@@ -164,7 +164,10 @@ setting. KEY is a field name from the version's `engine_args` in
 to the default is left out.
 
 `--env KEY=VALUE` (repeatable) and `--env-file` work on every framework. Use
-`--env-file` for tokens so they stay out of shell history.
+`--env-file` for tokens so they stay out of shell history. On `endpoint update` they add a
+variable or change its value and leave the others as they are; `--remove-env KEY`
+(repeatable) removes one. `HF_HOME` cannot be removed. A running endpoint restarts, so the
+command asks first and names what it removes.
 
 `--disk` sets each worker's disk, where the model is downloaded: 10 to 2000 GB, 100 by
 default.
@@ -175,27 +178,26 @@ default.
 e2ectl tir endpoint upgrade 5512 --plan-id <plan-id> --wait
 ```
 
-`upgrade` is refused on a committed endpoint. An hourly change warns the new rate and
-does not ask; a committed change asks; a running endpoint asks because its workers
-restart. A change across CPU and GPU series is refused while the endpoint is stopped,
+`upgrade` is refused on a committed endpoint. It asks first and shows the new
+rate, or the charge of a committed plan; a running endpoint's workers restart. A change across CPU and GPU series is refused while the endpoint is stopped,
 because it would start and bill it.
 
 ## Check status and logs
 
 ```bash
 e2ectl tir endpoint get 5512
-e2ectl tir endpoint replica list 5512
-e2ectl tir endpoint replica get 5512 is-5512-abcde
-e2ectl tir endpoint log list 5512 --worker is-5512-abcde --lines 300
+e2ectl tir endpoint worker list 5512
+e2ectl tir endpoint worker get 5512 is-5512-abcde
+e2ectl tir endpoint log list 5512 --worker-name is-5512-abcde --lines 300
 e2ectl tir endpoint access-log list 5512
 e2ectl tir endpoint metric list 5512 --section overview --interval 1h
 e2ectl tir endpoint metric get 5512 --section overview --metric requests_per_sec --interval 1h
 ```
 
-`replica get` shows a worker's status, the reason it gives (such as a restart
+`worker get` shows a worker's status, the reason it gives (such as a restart
 back-off) and its recent events. `log list` prints each container's lines under its name; `--json` returns them as
 `containers[]`, each with `container_name` and `lines`. Take the worker name from
-`replica list`. The monitoring window is capped at one week by the platform.
+`worker list`. The monitoring window is capped at one week by the platform.
 
 ## Workers and cost
 
@@ -212,6 +214,9 @@ stopped or scaled to zero. Committed endpoints are charged up front for their te
 workers, cannot be stopped, and are not refunded. Workers above the committed count
 bill hourly.
 
+`autoscale update` asks before it raises the minimum, and `autoscale disable` always asks; both
+show what the added workers cost per hour. Add `--force` in scripts.
+
 ## Committed plans
 
 ```bash
@@ -225,6 +230,7 @@ e2ectl tir endpoint create --name prod-llm --framework vllm \
 The committed create asks before charging, with the amount, the workers and the term,
 and says the charge is not refunded. `--post-commit-behavior` chooses what happens at
 the end of the term; change it later with `tir endpoint update --post-commit-behavior`.
+Changing it to `delete` asks first; add `--force` in scripts.
 
 ## Alerts, security groups and async queues
 
@@ -233,28 +239,36 @@ e2ectl tir endpoint alert list 5512
 e2ectl tir endpoint alert attach 5512 --alert-id 42
 e2ectl tir endpoint security-group list 5512
 e2ectl tir endpoint async get 5512
+e2ectl tir endpoint async update 5512 --enabled true --dataset-id 9 --queue api/v1/completion
+e2ectl tir endpoint async update 5512 --enabled true --concurrent-workers 8
 e2ectl tir endpoint async request list 5512 --interval 1d
 ```
 
 An alert can be attached only while the endpoint is `ready`. Async invocations use one
 small CPU worker that bills only while a queue is non-empty.
 
-Attach a reserved VPC IP to reach the endpoint from your VPC. The endpoint needs a
+While async stays enabled, `async update` keeps the dataset, queues and workers you do not
+pass. The first enable needs `--dataset-id`, starts with 4 workers, and needs `--queue` when
+the framework has no default route. `--queue` replaces all current queues, and
+`--enabled false` clears every async setting.
+
+Attach a VPC IP, reserved with `e2ectl tir vpc-ip create`
+([how](./tir-access.md#reserve-a-vpc-ip)), to reach the endpoint from your VPC. The endpoint needs a
 security group first; attach one with `endpoint security-group attach`, then connect the
-VPC IP whose id the console's VPC settings show. `endpoint get` lists the attached VPC
+VPC IP by its id from `e2ectl tir vpc-ip list`. `endpoint get` lists the attached VPC
 IP, its VPC name and its connection status.
 
 ```bash
-e2ectl tir endpoint vpc attach 5512 --vpc-id <vpc-ip-id>
-e2ectl tir endpoint vpc detach 5512 --vpc-id <vpc-ip-id>
+e2ectl tir endpoint vpc-ip attach 5512 --vpc-ip-id <vpc-ip-id>
+e2ectl tir endpoint vpc-ip detach 5512 --vpc-ip-id <vpc-ip-id>
 ```
 
 ## Troubleshooting
 
 - `--wait` keeps reading through `error`: a worker that stops is restarted and the
   endpoint goes back to `deploying`, so only `--wait-timeout` ends the wait. If the
-  status keeps returning to `error`, `tir endpoint replica list` names the worker and
-  `tir endpoint log list <endpoint-id> --worker <worker>` shows why it stops.
+  status keeps returning to `error`, `tir endpoint worker list` names the worker and
+  `tir endpoint log list <endpoint-id> --worker-name <worker>` shows why it stops.
 
 - A model repository cannot be deleted while a model endpoint uses it. Delete the
   endpoint first.

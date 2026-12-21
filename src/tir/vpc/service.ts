@@ -13,6 +13,7 @@ import { parseWaitTimeout, waitForStatus } from '../../core/waiter.js';
 import {
   afterWrite,
   formatTirCommand,
+  isOutcomeUnknown,
   rebuildError,
   tirApiText,
   tirWaitTimeoutError,
@@ -179,8 +180,7 @@ export class TirVpcService {
     const result = await waitForStatus({
       describe: (item: TirVpcItem) => item.status,
       isDone: (item) => item.status === 'active',
-      // The platform defines a Failed status but never writes it, so a
-      // create that cannot settle times out instead.
+      // A create that cannot settle times out.
       isFailed: () => false,
       label: `VPC ${id}`,
       poll: { intervalMs: this.pollIntervalMs(), timeoutMs },
@@ -353,7 +353,7 @@ function inUseError(id: number): CliError {
 }
 
 function explainVpcError(error: unknown): unknown {
-  if (!(error instanceof AppError)) {
+  if (!(error instanceof AppError) || isOutcomeUnknown(error)) {
     return error;
   }
   const text = `${tirApiText(error)} ${error.message}`;
@@ -383,6 +383,14 @@ function explainVpcError(error: unknown): unknown {
       'TIR_VPC_NAME_TAKEN',
       undefined,
       'Pick another --name.'
+    );
+  }
+  if (/so a VPC cannot be created in it/i.test(text)) {
+    return rebuild(
+      error,
+      'TIR_VPC_PROJECT_NOT_READY',
+      'This project is not ready for a VPC yet.',
+      'Try again in a few minutes; if it persists, contact support.'
     );
   }
   if (/CIDR .* is not available|overlaps VPC/i.test(text)) {

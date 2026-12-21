@@ -9,7 +9,7 @@ import {
   KUBERNETES_DELETE_WAIT_TIMEOUT,
   KUBERNETES_NODE_POOL_DELETE_WAIT_TIMEOUT,
   KUBERNETES_NODE_POOL_WAIT_TIMEOUT,
-  KUBERNETES_RESIZE_WAIT_TIMEOUT,
+  KUBERNETES_SCALE_WAIT_TIMEOUT,
   TirKubernetesService
 } from './service.js';
 import type {
@@ -23,7 +23,7 @@ import type {
   TirKubernetesNodePoolCreateOptions,
   TirKubernetesNodePoolDeleteOptions,
   TirKubernetesReservedIpOptions,
-  TirKubernetesResizeOptions,
+  TirKubernetesScaleOptions,
   TirKubernetesUpdateOptions
 } from './types.js';
 
@@ -70,6 +70,7 @@ export function buildTirKubernetesCommand(runtime: CliRuntime): Command {
     get isInteractive() {
       return runtime.isInteractive;
     },
+    prompt: (message) => runtime.prompt(message),
     ...(pollIntervalMs === undefined ? {} : { pollIntervalMs }),
     stderr: runtime.stderr,
     store: runtime.store
@@ -223,13 +224,13 @@ function buildCreateCommand(command: Command): Command {
         '--version-id <id>',
         'Kubernetes version from `e2ectl tir kubernetes version list`.'
       )
-      .option(
+      .requiredOption(
         '--vpc-id <id>',
-        'Active TIR VPC from `e2ectl tir vpc list`; its first subnet is used.'
+        'Active TIR VPC from `e2ectl tir vpc list`; its first subnet is used. Create one with `e2ectl tir vpc create` (billed).'
       )
       .requiredOption(
         '--control-plane-plan-id <id>',
-        'Hourly CPU plan id for the control plane.'
+        `Hourly CPU plan id for the control plane, from \`${formatTirCommand('kubernetes plan list')}\`.`
       )
       .addOption(
         new Option(
@@ -261,7 +262,7 @@ function buildCreateCommand(command: Command): Command {
       )
       .requiredOption(
         '--node-pool-plan-id <id>',
-        'Hourly CPU or GPU plan id for the worker pool.'
+        `Hourly CPU or GPU plan id for the worker pool, from \`${formatTirCommand('kubernetes plan list')}\`.`
       )
       .addOption(
         new Option(
@@ -293,6 +294,9 @@ function buildCreateCommand(command: Command): Command {
       .option('--force', 'Skip the confirmation prompt.'),
     KUBERNETES_CREATE_WAIT_TIMEOUT,
     'Wait until the cluster and its worker pool are ready.'
+  ).addHelpText(
+    'after',
+    `\nExample:\n  ${formatTirCommand('kubernetes create --name prod --version-id <version-id> --vpc-id <vpc-id> --control-plane-plan-id <plan-id> --node-pool-plan-id <plan-id> --node-pool-nodes 2 --wait')}\n`
   );
 }
 
@@ -406,11 +410,15 @@ function buildNodePoolCommands(
           'Add a worker pool. Asks first on a committed plan, and before a GPU pool on a cluster without the GPU operator.'
         )
         .requiredOption('--name <name>', 'Worker pool name.')
-        .requiredOption('--plan-id <id>', 'Hourly CPU or GPU plan id.')
+        .requiredOption(
+          '--plan-id <id>',
+          `Hourly CPU or GPU plan id from \`${formatTirCommand('kubernetes plan list')}\`.`
+        )
         .addOption(
-          new Option('--billing-type <type>', 'Billing type.').choices(
-            BILLING_CHOICES
-          )
+          new Option(
+            '--billing-type <type>',
+            'How the plan is billed.'
+          ).choices(BILLING_CHOICES)
         )
         .option(
           '--committed-plan-id <id>',
@@ -419,7 +427,7 @@ function buildNodePoolCommands(
         .addOption(
           new Option(
             '--post-commit-behavior <behavior>',
-            'What happens at the end of the commitment (default: auto-renew).'
+            'What happens at the end of the committed term (default: auto-renew).'
           ).choices(POST_COMMIT_CHOICES)
         )
         .option('--nodes <n>', 'Worker nodes, 1 to 25 (default: 1).')
@@ -432,6 +440,9 @@ function buildNodePoolCommands(
         .option('--force', 'Skip the confirmation prompt.'),
       KUBERNETES_NODE_POOL_WAIT_TIMEOUT,
       'Wait until the pool is ready.'
+    ).addHelpText(
+      'after',
+      `\nExample:\n  ${formatTirCommand('kubernetes node-pool create 103 --name workers-2 --plan-id <plan-id> --nodes 2 --wait')}\n`
     )
   ).action(
     async (
@@ -446,9 +457,9 @@ function buildNodePoolCommands(
   addTirContextOptions(
     addWaitOptions(
       pool
-        .command('resize <clusterId> <nodePoolId>')
+        .command('scale <clusterId> <nodePoolId>')
         .description(
-          'Set a fixed size with --nodes, or autoscale with --min-nodes/--max-nodes and a target. Worker pools only.'
+          'Set a fixed size with --nodes, or autoscale with --min-nodes/--max-nodes and a target. Worker pools only. Adding or removing nodes asks first.'
         )
         .option('--nodes <n>', 'Fixed worker nodes, 1 to 25.')
         .option('--min-nodes <n>', 'Autoscaling minimum, 1 to 25.')
@@ -467,19 +478,19 @@ function buildNodePoolCommands(
           '--scale-down-window <seconds>',
           'Scale-down window, 0 to 3600.'
         )
-        .option('--force', 'Skip the shrink confirmation.'),
-      KUBERNETES_RESIZE_WAIT_TIMEOUT,
-      'Wait until a fixed resize settles.'
+        .option('--force', 'Skip the confirmation prompt.'),
+      KUBERNETES_SCALE_WAIT_TIMEOUT,
+      'Wait until a fixed size settles.'
     )
   ).action(
     async (
       clusterId: string,
       nodePoolId: string,
-      options: TirKubernetesResizeOptions,
+      options: TirKubernetesScaleOptions,
       commandInstance: Command
     ) => {
       write(
-        await service.nodePoolResize(clusterId, nodePoolId, options),
+        await service.nodePoolScale(clusterId, nodePoolId, options),
         commandInstance
       );
     }
@@ -504,7 +515,7 @@ function buildNodePoolCommands(
       .option('--clear-labels', 'Remove all labels.')
       .option('--clear-taints', 'Remove all taints.')
       .addOption(
-        new Option('--billing-type <type>', 'Billing type.').choices(
+        new Option('--billing-type <type>', 'How the plan is billed.').choices(
           BILLING_CHOICES
         )
       )
@@ -515,7 +526,7 @@ function buildNodePoolCommands(
       .addOption(
         new Option(
           '--post-commit-behavior <behavior>',
-          'Renewal preference, or the policy after a convert (default: auto-renew).'
+          'What happens at the end of the committed term. A pool moved to committed starts as auto-renew.'
         ).choices(POST_COMMIT_CHOICES)
       )
       .option('--force', 'Skip the committed-charge confirmation.')
@@ -639,7 +650,7 @@ function buildMetricCommands(
       .command('list <clusterId>')
       .description('Show cluster health and one row per node.')
       .addOption(
-        new Option('--interval <interval>', 'Metric window (default: 5m).')
+        new Option('--interval <interval>', 'Metric window.')
           .choices(INTERVAL_CHOICES)
           .default('5m')
       )

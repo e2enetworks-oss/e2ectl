@@ -25,7 +25,7 @@ export interface TirSecurityGroupApiRule {
   rule_type: string;
 }
 
-// A list row; get adds rules. created_by is never read.
+// A list row; get adds rules.
 export interface TirSecurityGroupApiItem {
   attached_services?: TirSecurityGroupApiAttachedServices;
   created_at: string;

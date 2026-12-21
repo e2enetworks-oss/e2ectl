@@ -166,6 +166,15 @@ export function normalizeAllowlist(
         'Pass an IPv4 address such as 203.0.113.42 or a range such as 198.51.100.0/24.'
       );
     }
+    // Any address with /0 is the whole internet, so a slip for /32 or /30 must
+    // not open the database to it; only the plain spelling does.
+    const address = rawCidr.split('/')[0];
+    if (cidr === '0.0.0.0/0' && address !== '0.0.0.0') {
+      throw usageError(
+        `${rawCidr} would allow anyone.`,
+        `Use 0.0.0.0/0 to allow anyone, or ${address} for that one address.`
+      );
+    }
     if (seen.has(cidr)) {
       continue;
     }
@@ -235,7 +244,7 @@ export function normalizeRetention(value: string): number {
 }
 
 export function normalizeReplicaName(value: string): string {
-  const name = normalizeRequiredString(value, 'Replica name', '--replica');
+  const name = normalizeRequiredString(value, 'Node name', '--node-name');
   if (!/-r\d+$/u.test(name)) {
     throw usageError(
       `"${name}" is not a read replica name.`,

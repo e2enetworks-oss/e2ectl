@@ -365,7 +365,7 @@ describe('e2ectl configure without a terminal', () => {
 
     expect(error.message).toBe('No TIR project and location given.');
     expect(error.suggestion).toContain('--tir-project-id <id>');
-    expect(error.suggestion).toContain('--tir-location Delhi|Chennai');
+    expect(error.suggestion).toContain('--tir-location Delhi|Chennai|Chennai3');
   });
 
   it.each([['gcp'], ['1'], ['toString']])(

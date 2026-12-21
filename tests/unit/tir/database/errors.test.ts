@@ -222,6 +222,56 @@ describe('tir database error explanations', () => {
     expect(explainCreateError('plain')).toBe('plain');
   });
 
+  it('never rewords a create whose outcome is unknown', () => {
+    for (const text of [
+      'Managed Database creation failed',
+      'CONFIG_SAVE_FAILED: boom',
+      'vpc attach timed out',
+      'Inventory temporarily unavailable.'
+    ]) {
+      const uncertain = new AppError(text, {
+        code: 'TIR_WRITE_UNCERTAIN',
+        httpStatus: 500
+      });
+      expect(explainCreateError(uncertain)).toBe(uncertain);
+    }
+  });
+
+  it('never turns any write with an unknown outcome into a refusal', () => {
+    const uncertain = new AppError(
+      'already exists, already attached, already installed, deletion failed, password',
+      { code: 'TIR_WRITE_UNCERTAIN', httpStatus: 500 }
+    );
+    for (const explained of [
+      explainAlertError(uncertain, 1),
+      explainDatabaseError(uncertain, 1, 'delete'),
+      explainExtensionError(uncertain, 1),
+      explainScheduleError(uncertain, 1),
+      explainSnapshotError(uncertain, 1),
+      explainUserError(uncertain, 1)
+    ]) {
+      expect(explained).toBe(uncertain);
+    }
+  });
+
+  it('tells a taken database name from a taken snapshot name on restore', () => {
+    const refused = (text: string): unknown =>
+      explainSnapshotError(
+        new AppError('Bad Request', {
+          apiErrors: { name: text },
+          code: 'API_REQUEST_FAILED',
+          httpStatus: 400
+        }),
+        1
+      );
+    expect(
+      refused('A database with the same name already exists in the Project.')
+    ).toMatchObject({ code: 'TIR_DATABASE_NAME_TAKEN' });
+    expect(refused('A snapshot with this name already exists.')).toMatchObject({
+      code: 'TIR_DATABASE_SNAPSHOT_NAME_TAKEN'
+    });
+  });
+
   it('explains database errors', () => {
     const cases: [string, number, string][] = [
       ['Invalid request! Database Not Found', 404, 'TIR_NOT_FOUND'],

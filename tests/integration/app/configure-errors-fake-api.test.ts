@@ -188,7 +188,7 @@ describe('e2ectl configure failures against fake APIs', () => {
       expect(error.details).toEqual([
         expect.stringMatching(/^Add --tir-account-id <id> \(see `.+`\)$/),
         expect.stringMatching(/^Add --tir-project-id <id> \(see `.+`\)$/),
-        'Add --tir-location Delhi|Chennai'
+        'Add --tir-location Delhi|Chennai|Chennai3'
       ]);
     });
   });

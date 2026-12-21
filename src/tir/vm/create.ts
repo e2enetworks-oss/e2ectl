@@ -8,7 +8,10 @@ import {
 } from '../../core/normalize.js';
 import { formatTirCommand, toTirStatus } from '../api.js';
 import type { TirDatasetApiItem, TirDatasetClient } from '../dataset/index.js';
-import type { TirNotebookCreateRequest } from '../notebook/index.js';
+import {
+  freeDiskForGpus,
+  type TirNotebookCreateRequest
+} from '../notebook/index.js';
 import type { TirPlanItem } from '../plan/index.js';
 import {
   assertNoPlanOnPrivateCluster,
@@ -38,7 +41,6 @@ import {
   findHourlyPlan,
   findVmImageVersion,
   freeDiskFor,
-  freeDiskForGpus,
   listVmPlans,
   normalizeBilling,
   normalizeVmCount,
@@ -103,9 +105,8 @@ interface CreateLookups {
 export async function prepareCreate(
   runtime: TirVmRuntime,
   credentials: ResolvedTirCredentials,
-  options: TirVmCreateOptions
+  flags: CreateFlags
 ): Promise<PreparedVmCreate> {
-  const flags = readCreateFlags(options);
   const lookups = await lookUp(runtime, credentials, flags);
   if (lookups.cluster !== undefined) {
     return prepareClusterCreate(flags, lookups, lookups.cluster);
@@ -179,7 +180,7 @@ function prepareClusterCreate(
   };
 }
 
-function readCreateFlags(options: TirVmCreateOptions): CreateFlags {
+export function readCreateFlags(options: TirVmCreateOptions): CreateFlags {
   const count = normalizeVmCount(options.count);
   const datasetIds = normalizePositiveIds(
     options.datasetId ?? [],
@@ -373,7 +374,11 @@ async function findLaunchImage(
   try {
     return await findVmImageVersion(client, versionId);
   } catch (error: unknown) {
-    if (fromSnapshot && error instanceof AppError && error.code === 'USAGE') {
+    if (
+      fromSnapshot &&
+      error instanceof AppError &&
+      error.code === 'TIR_IMAGE_VERSION_NOT_FOUND'
+    ) {
       throw vmError(
         'TIR_VM_SNAPSHOT_NO_IMAGE',
         "This snapshot's image version is no longer available, so it can't be launched.",

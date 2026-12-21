@@ -19,15 +19,21 @@ import { readTextInput } from '../../core/text-input.js';
 import { parseWaitTimeout, waitForStatus } from '../../core/waiter.js';
 import {
   afterWrite,
+  formatAddedCost,
+  formatDeleteAtTermQuestion,
+  formatHourlyRate,
   formatTirCommand,
+  isOutcomeUnknown,
   tirApiText,
   tirWaitTimeoutError,
-  toTirStatus
+  toTirStatus,
+  withDeleteAtTerm
 } from '../api.js';
 import type { TirPlanItem } from '../plan/index.js';
 import type { TirDatasetClient } from '../dataset/index.js';
 import type { TirModelClient } from '../model/index.js';
 import {
+  assertUsableVpcIp,
   type TirReservedIpClient,
   type TirVpcIpApiItem
 } from '../reserved-ip/index.js';
@@ -46,6 +52,8 @@ import {
   buildFullReplaceBody,
   buildPolicyBody,
   buildUpgradeBody,
+  envEntries,
+  type EnvChange,
   type UpdateOverride
 } from './update.js';
 import {
@@ -104,10 +112,10 @@ import type {
   TirEndpointPlanListOptions,
   TirEndpointReplica,
   TirEndpointReplicaEvent,
-  TirEndpointReplicaGetCommandResult,
-  TirEndpointReplicaListCommandResult,
-  TirEndpointReplicaRestartCommandResult,
-  TirEndpointReplicaRestartOptions,
+  TirEndpointWorkerGetCommandResult,
+  TirEndpointWorkerListCommandResult,
+  TirEndpointWorkerRestartCommandResult,
+  TirEndpointWorkerRestartOptions,
   TirEndpointSecurityGroup,
   TirEndpointSecurityGroupAttachOptions,
   TirEndpointSecurityGroupDetachOptions,
@@ -244,9 +252,13 @@ export class TirEndpointService {
   async create(
     options: TirEndpointCreateOptions
   ): Promise<TirEndpointCreateCommandResult> {
-    const credentials = await this.credentials(options);
-    const prepared = await prepareCreate(this.runtime(), credentials, options);
-    // The backend saves an unknown model id as no model at all.
+    const prepared = await prepareCreate(
+      this.runtime(),
+      () => this.credentials(options),
+      options
+    );
+    const { credentials } = prepared;
+    // Check the model id before it is sent.
     if (typeof prepared.body.model_id === 'number') {
       await this.assertModel(credentials, prepared.body.model_id);
     }
@@ -322,27 +334,22 @@ export class TirEndpointService {
     const id = assertEndpointId(endpointId);
     const read = await this.preRead(id, options);
     const stopped = normalizedStatus(read.raw) === 'stopped';
+    const env = await readEnvChange(read.raw, options);
     const override: UpdateOverride = {
       ...(options.name === undefined
         ? {}
         : { name: normalizeEndpointName(options.name) }),
-      ...(options.image === undefined ? {} : { image: options.image }),
+      ...(options.publicImage === undefined
+        ? {}
+        : { image: options.publicImage }),
       ...(options.command === undefined ? {} : { command: options.command }),
       ...(options.args === undefined ? {} : { args: options.args }),
-      ...(options.env === undefined && options.envFile === undefined
-        ? {}
-        : { env: parseEnvFlags(options.env ?? []) })
+      ...(env === undefined ? {} : { env })
     };
-    if (override.env !== undefined && options.envFile !== undefined) {
-      override.env = [
-        ...override.env,
-        ...parseEnvLines(await readTextInput(options.envFile, '--env-file'))
-      ];
-    }
 
     const customContainerChange =
       read.raw.framework === 'custom' &&
-      (options.image !== undefined ||
+      (options.publicImage !== undefined ||
         options.command !== undefined ||
         options.args !== undefined ||
         override.env !== undefined);
@@ -350,7 +357,7 @@ export class TirEndpointService {
     if (options.postCommitBehavior !== undefined) {
       if (
         options.name !== undefined ||
-        options.image !== undefined ||
+        options.publicImage !== undefined ||
         options.command !== undefined ||
         options.args !== undefined ||
         override.env !== undefined
@@ -360,13 +367,25 @@ export class TirEndpointService {
           'Run it on its own.'
         );
       }
-      // The backend reads the endpoint's committed term without checking
-      // that one exists.
+      // Only a committed endpoint has a term to change.
       if (!isCommitted(read.raw)) {
         throw usage(
           '--post-commit-behavior is only for a committed endpoint.',
           'Use `e2ectl tir endpoint upgrade --billing-type committed` to start a committed term.'
         );
+      }
+      if (
+        options.postCommitBehavior === 'delete' &&
+        toCommitted(read.raw)?.renewal !== 'delete' &&
+        !(await this.ask(
+          formatDeleteAtTermQuestion(
+            `Endpoint ${id}`,
+            toCommitted(read.raw)?.end_up_to
+          ),
+          options.force
+        ))
+      ) {
+        return this.declined('update', id, read.raw, read.credentials);
       }
       const hourlyPlanId =
         options.postCommitBehavior === 'hourly'
@@ -376,11 +395,14 @@ export class TirEndpointService {
         id,
         buildPolicyBody(read.raw, options.postCommitBehavior, hourlyPlanId)
       );
+      const item = await afterWrite(id, async () =>
+        this.toItem(await read.client.getEndpoint(id), read.credentials, true)
+      );
       return {
         action: 'update',
         changed: true,
         endpoint_id: id,
-        item: this.toItem(read.raw, read.credentials, true),
+        item,
         waited: false,
         warnings: [
           'Saved the end-of-term policy; the endpoint was not restarted.'
@@ -392,7 +414,7 @@ export class TirEndpointService {
     // dropped silently.
     if (customContainerChange && options.name !== undefined) {
       throw usage(
-        '--name cannot be combined with --image, --command, --args or --env on a custom endpoint.',
+        '--name cannot be combined with --public-image, --command, --args, --env or --remove-env on a custom endpoint.',
         'Rename it in a separate update.'
       );
     }
@@ -421,7 +443,7 @@ export class TirEndpointService {
 
     if (
       !stopped &&
-      !(await this.ask('This restarts the endpoint.', options.force))
+      !(await this.ask(restartQuestion(override.env), options.force))
     ) {
       return this.declined('update', id, read.raw, read.credentials);
     }
@@ -512,11 +534,16 @@ export class TirEndpointService {
     if (
       (committed !== undefined &&
         !(await this.ask(committed.question, options.force))) ||
-      (!stopped &&
-        !(await this.ask(
-          `This restarts model endpoint ${read.raw.name} on the new plan at ${target.hourly?.price ?? '?'} ${target.currency ?? ''}/hour per worker.`,
-          options.force
-        )))
+      !(await this.ask(
+        upgradeQuestion(
+          read.raw.name,
+          committed === undefined
+            ? formatHourlyRate(target.hourly?.price, target.currency, 'worker')
+            : undefined,
+          stopped
+        ),
+        options.force
+      ))
     ) {
       return this.declined('upgrade', id, read.raw, read.credentials);
     }
@@ -562,7 +589,7 @@ export class TirEndpointService {
       ...(committed === undefined && target.hourly?.price != null
         ? {
             warnings: [
-              `The new rate is ${target.hourly?.price} ${target.currency ?? ''}/hour per worker.`.trim()
+              `The new rate is ${formatHourlyRate(target.hourly.price, target.currency, 'worker')}.`
             ]
           }
         : {})
@@ -793,6 +820,16 @@ export class TirEndpointService {
         )
       }
     };
+    const before = currentMin(read.raw);
+    if (
+      min > before &&
+      !(await this.ask(
+        `Raise the minimum workers of model endpoint ${read.raw.name} from ${before} to ${min}? ${await this.addedWorkers(read, min - before)} Continue?`,
+        options.force
+      ))
+    ) {
+      return this.declined('autoscale-update', id, read.raw, read.credentials);
+    }
     await read.client.endpointAction(id, body);
     const item = await afterWrite(id, async () => {
       return this.toItem(
@@ -809,7 +846,7 @@ export class TirEndpointService {
       item,
       waited: false,
       warnings:
-        min > currentMin(read.raw)
+        min > before
           ? ['Raising the minimum reserves capacity and may add billing.']
           : []
     };
@@ -827,20 +864,15 @@ export class TirEndpointService {
       '--workers',
       1
     );
-    const confirmed = await confirmUnlessForced(
-      this.dependencies,
-      options.force,
-      `Set the active worker count to ${workers} and turn autoscaling off? Workers bill hourly.`
-    );
-    if (!confirmed) {
-      return {
-        action: 'autoscale-disable',
-        auto_scale: { enabled: false, max: workers, min: workers },
-        changed: false,
-        endpoint_id: id,
-        item: null,
-        waited: false
-      };
+    const added = workers - currentMin(read.raw);
+    const cost = added > 0 ? ` ${await this.addedWorkers(read, added)}` : '';
+    if (
+      !(await this.ask(
+        `Set model endpoint ${read.raw.name} to ${workers} worker${workers === 1 ? '' : 's'} and turn autoscaling off?${cost} Continue?`,
+        options.force
+      ))
+    ) {
+      return this.declined('autoscale-disable', id, read.raw, read.credentials);
     }
     await read.client.endpointAction(id, {
       action: 'disable_auto_scale',
@@ -870,9 +902,9 @@ export class TirEndpointService {
     const id = assertEndpointId(endpointId);
     const read = await this.preRead(id, options);
     const pod = normalizeRequiredString(
-      options.worker,
+      options.workerName,
       'Worker name',
-      '--worker'
+      '--worker-name'
     );
     if (options.lines !== undefined && options.seconds !== undefined) {
       throw usage('Pass --lines or --seconds, not both.', 'Drop one.');
@@ -932,25 +964,25 @@ export class TirEndpointService {
     };
   }
 
-  async replicaList(
+  async workerList(
     endpointId: string,
     options: TirEndpointContextOptions
-  ): Promise<TirEndpointReplicaListCommandResult> {
+  ): Promise<TirEndpointWorkerListCommandResult> {
     const id = assertEndpointId(endpointId);
     const read = await this.preRead(id, options);
     const rows = await read.client.listReplicas(id);
     return {
-      action: 'replica-list',
+      action: 'worker-list',
       endpoint_id: id,
       items: rows.map(toReplica)
     };
   }
 
-  async replicaGet(
+  async workerGet(
     endpointId: string,
     workerName: string,
     options: TirEndpointContextOptions
-  ): Promise<TirEndpointReplicaGetCommandResult> {
+  ): Promise<TirEndpointWorkerGetCommandResult> {
     const id = assertEndpointId(endpointId);
     const pod = normalizeRequiredString(
       workerName,
@@ -969,12 +1001,12 @@ export class TirEndpointService {
       throw new CliError(`Model endpoint ${id} has no worker ${pod}.`, {
         code: 'TIR_NOT_FOUND',
         exitCode: EXIT_CODES.general,
-        suggestion: `Run \`${formatTirCommand(`endpoint replica list ${id}`)}\` for its workers.`
+        suggestion: `Run \`${formatTirCommand(`endpoint worker list ${id}`)}\` for its workers.`
       });
     }
     const status = row.status;
     return {
-      action: 'replica-get',
+      action: 'worker-get',
       endpoint_id: id,
       item: {
         ...toReplica(row),
@@ -987,18 +1019,18 @@ export class TirEndpointService {
     };
   }
 
-  async replicaRestart(
+  async workerRestart(
     endpointId: string,
     workerName: string,
-    options: TirEndpointReplicaRestartOptions
-  ): Promise<TirEndpointReplicaRestartCommandResult> {
+    options: TirEndpointWorkerRestartOptions
+  ): Promise<TirEndpointWorkerRestartCommandResult> {
     const id = assertEndpointId(endpointId);
     const pod = normalizeRequiredString(
       workerName,
       'Worker name',
       '<workerName>'
     );
-    // The project-scoped pre-read is mandatory, especially before this DELETE.
+    // Read the endpoint in its project first.
     const read = await this.preRead(id, options);
     const confirmed = await confirmUnlessForced(
       this.dependencies,
@@ -1007,7 +1039,7 @@ export class TirEndpointService {
     );
     if (!confirmed) {
       return {
-        action: 'replica-restart',
+        action: 'worker-restart',
         cancelled: true,
         changed: false,
         endpoint_id: id,
@@ -1016,7 +1048,7 @@ export class TirEndpointService {
     }
     await read.client.deleteReplica(id, pod);
     return {
-      action: 'replica-restart',
+      action: 'worker-restart',
       cancelled: false,
       changed: true,
       endpoint_id: id,
@@ -1032,10 +1064,12 @@ export class TirEndpointService {
     const read = await this.preRead(id, options);
     assertMetricsAvailable(id, read.raw);
     const interval = assertInterval(options.interval);
-    assertReplica(options.replica, id);
+    assertWorkerName(options.workerName, id);
     const data = await read.client.getMonitoring(id, options.section, {
       interval,
-      ...(options.replica === undefined ? {} : { replica: options.replica })
+      ...(options.workerName === undefined
+        ? {}
+        : { replica: options.workerName })
     });
     // Summary cards are { metric: number }; a card that shares a chart's key
     // replaces that chart's last value.
@@ -1071,17 +1105,21 @@ export class TirEndpointService {
     const read = await this.preRead(id, options);
     assertMetricsAvailable(id, read.raw);
     const interval = assertInterval(options.interval);
-    assertReplica(options.replica, id);
+    assertWorkerName(options.workerName, id);
     const data = await read.client.getMonitoring(id, options.section, {
       interval,
-      ...(options.replica === undefined ? {} : { replica: options.replica })
+      ...(options.workerName === undefined
+        ? {}
+        : { replica: options.workerName })
     });
     const charts = parseCharts(data);
     const series = charts.get(metric);
     if (series === undefined) {
       throw usage(
         `Unknown metric "${metric}".`,
-        `Run \`${formatTirCommand(`endpoint metric list ${id} --json`)}\` to see the metric keys.`
+        charts.size === 0
+          ? 'No metric has a series in this section.'
+          : `Metrics with a series: ${[...charts.keys()].join(', ')}.`
       );
     }
     return {
@@ -1157,26 +1195,29 @@ export class TirEndpointService {
     const attachments = (await read.client.listAlertAttachments(id)).map(
       toAlertAttachment
     );
-    const done: number[] = [];
-    for (const alertId of ids) {
+    const found = ids.map((alertId) => {
       const attachment = attachments.find((row) => row.alert_id === alertId);
       if (attachment === undefined) {
         throw new CliError(
           `Alert ${alertId} is not attached to endpoint ${id}.`,
           {
             code: 'TIR_ENDPOINT_ALERT_NOT_ATTACHED',
-            doneIds: done,
+            doneIds: [],
             exitCode: EXIT_CODES.general,
             suggestion: `Run \`${formatTirCommand(`endpoint alert list ${id}`)}\`.`
           }
         );
       }
+      return attachment;
+    });
+    const done: number[] = [];
+    for (const attachment of found) {
       try {
         await read.client.detachAlert(id, attachment.attachment_id);
       } catch (error: unknown) {
         throw attachFailure('alert-detach', id, ids, done, error);
       }
-      done.push(alertId);
+      done.push(attachment.alert_id);
     }
     return {
       action: 'alert-detach',
@@ -1264,15 +1305,19 @@ export class TirEndpointService {
     options: TirEndpointVpcAttachOptions
   ): Promise<TirEndpointVpcAttachCommandResult> {
     const id = assertEndpointId(endpointId);
-    const vpcIpId = normalizePositiveId(options.vpcId, 'VPC IP ID', '--vpc-id');
+    const vpcIpId = normalizePositiveId(
+      options.vpcIpId,
+      'VPC IP ID',
+      '--vpc-ip-id'
+    );
     const read = await this.preRead(id, options);
     const attached = readVpcIps(read.raw);
     const existing = attached.find((row) => row.id === vpcIpId);
     if (existing !== undefined) {
       return {
-        action: 'vpc-attach',
+        action: 'vpc-ip-attach',
         connection_status: existing.connection_status,
-        done_ids: [vpcIpId],
+        done_ids: [],
         endpoint_id: id,
         vpc_ip_ids: [vpcIpId]
       };
@@ -1283,7 +1328,7 @@ export class TirEndpointService {
         {
           code: 'TIR_ENDPOINT_VPC_ALREADY_ATTACHED',
           exitCode: EXIT_CODES.general,
-          suggestion: `Detach VPC IP ${attached[0]!.id} first with \`${formatTirCommand(`endpoint vpc detach ${id} --vpc-id ${attached[0]!.id}`)}\`.`
+          suggestion: `Detach VPC IP ${attached[0]!.id} first with \`${formatTirCommand(`endpoint vpc-ip detach ${id} --vpc-ip-id ${attached[0]!.id}`)}\`.`
         }
       );
     }
@@ -1298,21 +1343,10 @@ export class TirEndpointService {
         }
       );
     }
-    const vpcIps = await this.reservedIps(read.credentials);
-    const target = vpcIps.find((row) => row.id === vpcIpId);
-    if (target === undefined) {
-      throw new CliError(
-        `VPC IP ${vpcIpId} was not found in this project and location.`,
-        {
-          code: 'TIR_NOT_FOUND',
-          exitCode: EXIT_CODES.general,
-          suggestion:
-            vpcIps.length === 0
-              ? 'Reserve a VPC IP from one of your MyAccount VPCs in the TIR console (Reserved IPs, Reserve IP, Reserve from VPC), then run this again with its id.'
-              : `VPC IPs here: ${vpcIps.map((row) => `${row.id} (${row.ip_address ?? '-'}, ${row.status})`).join(', ')}.`
-        }
-      );
-    }
+    await assertUsableVpcIp(
+      this.dependencies.createTirReservedIpClient(read.credentials),
+      vpcIpId
+    );
     try {
       await read.client.attachVpcIp(id, vpcIpId);
     } catch (error: unknown) {
@@ -1320,10 +1354,11 @@ export class TirEndpointService {
     }
     const status = await afterWrite(vpcIpId, async () => {
       const rows = await this.reservedIps(read.credentials);
-      return rows.find((row) => row.id === vpcIpId)?.connection_status ?? null;
+      const row = rows.find((candidate) => candidate.id === vpcIpId);
+      return toTirStatus(row?.connection_status ?? '') || null;
     });
     return {
-      action: 'vpc-attach',
+      action: 'vpc-ip-attach',
       connection_status: status,
       done_ids: [vpcIpId],
       endpoint_id: id,
@@ -1336,7 +1371,11 @@ export class TirEndpointService {
     options: TirEndpointVpcDetachOptions
   ): Promise<TirEndpointVpcDetachCommandResult> {
     const id = assertEndpointId(endpointId);
-    const vpcIpId = normalizePositiveId(options.vpcId, 'VPC IP ID', '--vpc-id');
+    const vpcIpId = normalizePositiveId(
+      options.vpcIpId,
+      'VPC IP ID',
+      '--vpc-ip-id'
+    );
     const read = await this.preRead(id, options);
     const address = readVpcIps(read.raw).find((row) => row.id === vpcIpId);
     if (address === undefined) {
@@ -1356,7 +1395,7 @@ export class TirEndpointService {
     );
     if (!confirmed) {
       return {
-        action: 'vpc-detach',
+        action: 'vpc-ip-detach',
         cancelled: true,
         changed: false,
         done_ids: [],
@@ -1370,7 +1409,7 @@ export class TirEndpointService {
       throw explainVpcDetachError(error, id, vpcIpId);
     }
     return {
-      action: 'vpc-detach',
+      action: 'vpc-ip-detach',
       cancelled: false,
       changed: true,
       done_ids: [vpcIpId],
@@ -1397,35 +1436,30 @@ export class TirEndpointService {
     options: TirEndpointAsyncUpdateOptions
   ): Promise<TirEndpointAsyncUpdateCommandResult> {
     const id = assertEndpointId(endpointId);
+    const flags = readAsyncFlags(options);
     const read = await this.preRead(id, options);
-    const enabled = readBoolean(options.enabled);
-    const datasetId =
-      options.datasetId === undefined
-        ? undefined
-        : normalizePositiveId(options.datasetId, 'Dataset ID', '--dataset-id');
-    if (enabled && datasetId === undefined) {
-      throw usage('Enabling async needs --dataset-id.', 'Pass a dataset id.');
+    // The API replaces every async setting on each update, so what was not
+    // passed is sent back as it is now, as the console's form does. A disable
+    // clears them all, so it needs no read.
+    const settings = flags.enabled
+      ? keepAsyncSettings(flags, await read.client.getAsyncConfig(id))
+      : flags;
+    if (flags.datasetId !== undefined) {
+      await this.assertDataset(read.credentials, flags.datasetId);
     }
-    if (datasetId !== undefined) {
-      await this.assertDataset(read.credentials, datasetId);
+    try {
+      await read.client.endpointAction(id, {
+        action: 'update_async_configuration',
+        async_concurrent_workers: settings.workers,
+        async_dataset_id: settings.datasetId ?? null,
+        async_destination_type: 'dataset',
+        async_enabled: settings.enabled,
+        async_target_routes: settings.queues ?? [],
+        framework: read.raw.framework
+      });
+    } catch (error: unknown) {
+      throw explainMissingQueue(error, settings);
     }
-    const queues = (options.queue ?? []).map((route, index) => ({
-      route_name: `QUEUE_${index + 1}`,
-      route_value: parseRoute(route)
-    }));
-    const body = {
-      action: 'update_async_configuration',
-      async_concurrent_workers:
-        options.concurrentWorkers === undefined
-          ? undefined
-          : normalizeWorkers(options.concurrentWorkers),
-      async_dataset_id: datasetId ?? null,
-      async_destination_type: 'dataset',
-      async_enabled: enabled,
-      async_target_routes: queues,
-      framework: read.raw.framework
-    };
-    await read.client.endpointAction(id, body);
     const item = await afterWrite(id, async () =>
       toAsyncConfig(await read.client.getAsyncConfig(id))
     );
@@ -1443,8 +1477,8 @@ export class TirEndpointService {
     options: TirEndpointAsyncRequestListOptions
   ): Promise<TirEndpointAsyncRequestListCommandResult> {
     const id = assertEndpointId(endpointId);
-    const read = await this.preRead(id, options);
     const limit = normalizeMinimumInteger(options.limit, 'Limit', '--limit', 0);
+    const read = await this.preRead(id, options);
     const filter = ASYNC_DATE_FILTERS[options.interval] ?? 'last_hour';
     const query: Record<string, string> = { date_filter: filter };
     if (options.requestId !== undefined && options.requestId.trim() !== '') {
@@ -1456,7 +1490,11 @@ export class TirEndpointService {
       query.start_date = formatDdMmYyyy(start);
       query.end_date = formatDdMmYyyy(today);
     }
-    const { rows } = await read.client.listAsyncStatus(id, query);
+    const { rows } = await read.client.listAsyncStatus(
+      id,
+      query,
+      limit === 0 ? undefined : limit
+    );
     const truncated = limit !== 0 && rows.length > limit;
     return {
       action: 'async-request-list',
@@ -1666,7 +1704,7 @@ export class TirEndpointService {
       throw new CliError(
         `A model endpoint named "${name}" already exists here.`,
         {
-          code: 'API_REQUEST_FAILED',
+          code: 'TIR_ENDPOINT_NAME_TAKEN',
           exitCode: EXIT_CODES.general,
           suggestion:
             'Pick another --name. Endpoint names are unique per region.'
@@ -1675,22 +1713,47 @@ export class TirEndpointService {
     }
   }
 
-  // The hourly plan of the endpoint's own SKU, which the backend requires
-  // for a term that ends on hourly billing.
-  private async hourlyPlanFor(
+  // What added workers cost. Workers above the committed count are billed by
+  // the hour, so a committed endpoint takes the rate of its hourly plan.
+  private async addedWorkers(
+    read: { credentials: ResolvedTirCredentials; raw: TirEndpointApiItem },
+    added: number
+  ): Promise<string> {
+    const plan = isCommitted(read.raw)
+      ? await this.ownPlan(read.raw, read.credentials)
+      : undefined;
+    const own = toPlan(read.raw);
+    return formatAddedCost({
+      added,
+      currency: plan?.currency ?? own.currency,
+      price: isCommitted(read.raw) ? plan?.hourly?.price : own.price_per_hour,
+      unit: 'worker',
+      upTo: true
+    });
+  }
+
+  private async ownPlan(
     raw: TirEndpointApiItem,
     credentials: ResolvedTirCredentials
-  ): Promise<number> {
+  ): Promise<TirPlanItem | undefined> {
     const skuId = raw.sku_details?.specs?.sku_id;
     const plans = await listTirPlans(
       this.dependencies.createTirPlanClient(credentials),
       { framework: raw.framework ?? undefined, service: 'inference_service' },
       'endpoint framework list'
     );
-    const hourly =
-      typeof skuId === 'number'
-        ? plans.find((plan) => plan.sku_id === skuId)?.hourly
-        : undefined;
+    return typeof skuId === 'number'
+      ? plans.find((plan) => plan.sku_id === skuId)
+      : undefined;
+  }
+
+  // The hourly plan of the endpoint's own SKU, needed for a term that ends on
+  // hourly billing.
+  private async hourlyPlanFor(
+    raw: TirEndpointApiItem,
+    credentials: ResolvedTirCredentials
+  ): Promise<number> {
+    const hourly = (await this.ownPlan(raw, credentials))?.hourly;
     if (hourly === undefined || hourly === null) {
       throw usage(
         "This endpoint's plan has no hourly plan to continue on.",
@@ -1706,7 +1769,12 @@ export class TirEndpointService {
 
   // A declined question sends nothing and reports the endpoint as it is.
   private declined(
-    action: 'restart' | 'update' | 'upgrade',
+    action:
+      | 'autoscale-disable'
+      | 'autoscale-update'
+      | 'restart'
+      | 'update'
+      | 'upgrade',
     id: number,
     raw: TirEndpointApiItem,
     credentials: ResolvedTirCredentials
@@ -1738,9 +1806,7 @@ export class TirEndpointService {
             item.status === 'ready' ||
             item.status === 'running' ||
             (idleWhenZero && item.status === 'idle'),
-      // E2E works out error again on every worker change, and a worker that
-      // restarts turns the endpoint back to deploying, so error is not final:
-      // only the timeout ends the wait.
+      // An endpoint can leave error again, so only the timeout ends the wait.
       isFailed: (item) =>
         item.status === 'failed' || item.status === 'unavailable',
       label: `Model endpoint ${id}`,
@@ -1758,7 +1824,7 @@ export class TirEndpointService {
       throw tirWaitTimeoutError({
         id,
         noun: 'Model endpoint',
-        note: `A large model can take many minutes to download and load; \`endpoint get\` shows its status. A worker that keeps stopping turns the endpoint to error and back to deploying: \`${formatTirCommand(`endpoint log list ${id} --worker <worker>`)}\` shows why.`,
+        note: `A large model can take many minutes to download and load; \`endpoint get\` shows its status. A worker that keeps stopping turns the endpoint to error and back to deploying: \`${formatTirCommand(`endpoint log list ${id} --worker-name <worker>`)}\` shows why.`,
         product: 'endpoint'
       });
     }
@@ -1768,7 +1834,7 @@ export class TirEndpointService {
         {
           code: 'TIR_ENDPOINT_FAILED',
           exitCode: EXIT_CODES.general,
-          suggestion: `Run \`${formatTirCommand(`endpoint log list ${id} --worker <worker>`)}\` to see why.`
+          suggestion: `Run \`${formatTirCommand(`endpoint log list ${id} --worker-name <worker>`)}\` to see why.`
         }
       );
     }
@@ -2043,6 +2109,88 @@ function replicaPhase(row: Record<string, unknown>): string | null {
   return phase === '' ? null : toTirStatus(phase);
 }
 
+// The console's starting worker count when async is first enabled.
+const DEFAULT_ASYNC_WORKERS = 4;
+
+interface AsyncSettings {
+  datasetId?: number | undefined;
+  enabled: boolean;
+  queues?: { route_name: string; route_value: string }[] | undefined;
+  workers?: number | undefined;
+}
+
+function readAsyncFlags(options: TirEndpointAsyncUpdateOptions): AsyncSettings {
+  return {
+    datasetId:
+      options.datasetId === undefined
+        ? undefined
+        : normalizePositiveId(options.datasetId, 'Dataset ID', '--dataset-id'),
+    enabled: readBoolean(options.enabled),
+    queues: options.queue?.map((route, index) => ({
+      route_name: `QUEUE_${index + 1}`,
+      route_value: parseRoute(route)
+    })),
+    workers:
+      options.concurrentWorkers === undefined
+        ? undefined
+        : normalizeWorkers(options.concurrentWorkers)
+  };
+}
+
+function keepAsyncSettings(
+  flags: AsyncSettings,
+  current: Record<string, unknown>
+): AsyncSettings {
+  const datasetId = flags.datasetId ?? numberOr(current.async_dataset_id);
+  if (datasetId === undefined) {
+    throw usage(
+      'Enabling async needs --dataset-id.',
+      `Pass a dataset id from \`${formatTirCommand('dataset list')}\`.`
+    );
+  }
+  // A disabled endpoint reads back 0 workers, which an enable refuses.
+  const workers = numberOr(current.async_concurrent_workers) ?? 0;
+  return {
+    datasetId,
+    enabled: true,
+    queues: flags.queues ?? currentQueues(current),
+    workers: flags.workers ?? (workers > 0 ? workers : DEFAULT_ASYNC_WORKERS)
+  };
+}
+
+function currentQueues(
+  config: Record<string, unknown>
+): { route_name: string; route_value: string }[] {
+  return Array.isArray(config.async_target_routes)
+    ? (config.async_target_routes as Record<string, unknown>[]).map(
+        (route) => ({
+          route_name: stringField(route.route_name),
+          route_value: stringField(route.route_value)
+        })
+      )
+    : [];
+}
+
+// Some frameworks have default routes and the rest must be told theirs; the
+// API knows which, so its refusal only gains the flag to pass.
+function explainMissingQueue(error: unknown, settings: AsyncSettings): unknown {
+  if (
+    !(error instanceof AppError) ||
+    !settings.enabled ||
+    (settings.queues ?? []).length > 0 ||
+    error.httpStatus !== 400 ||
+    !tirApiText(error).includes('async_target_routes')
+  ) {
+    return error;
+  }
+  return new CliError('This endpoint has no default queue route.', {
+    cause: error,
+    code: error.code,
+    exitCode: error.exitCode,
+    suggestion: 'Pass --queue with a route, such as api/v1/completion.'
+  });
+}
+
 function toAsyncConfig(row: Record<string, unknown>): TirEndpointAsyncConfig {
   const routes = Array.isArray(row.async_target_routes)
     ? (row.async_target_routes as Record<string, unknown>[]).map(
@@ -2167,7 +2315,8 @@ function readVpcIps(raw: TirEndpointApiItem): TirEndpointVpcIp[] {
     const row = asRecord(value);
     const details = asRecord(row.vpc_details);
     return {
-      connection_status: stringField(row.connection_status) || null,
+      connection_status:
+        toTirStatus(stringField(row.connection_status)) || null,
       egress_ip: stringField(row.egress_ip) || null,
       id: numberOr(row.id) ?? 0,
       ip_address: stringField(row.ip_address) || null,
@@ -2181,7 +2330,7 @@ function explainVpcAttachError(
   id: number,
   vpcIpId: number
 ): unknown {
-  if (!(error instanceof AppError)) {
+  if (!(error instanceof AppError) || isOutcomeUnknown(error)) {
     return error;
   }
   const text = `${error.message} ${tirApiText(error)}`;
@@ -2223,7 +2372,7 @@ function explainVpcDetachError(
   id: number,
   vpcIpId: number
 ): unknown {
-  if (!(error instanceof AppError)) {
+  if (!(error instanceof AppError) || isOutcomeUnknown(error)) {
     return error;
   }
   const text = `${error.message} ${tirApiText(error)}`;
@@ -2250,6 +2399,22 @@ function explainVpcDetachError(
     );
   }
   return error;
+}
+
+// A committed move has asked about its charge already, so it names no rate.
+function upgradeQuestion(
+  name: string,
+  rate: string | undefined,
+  stopped: boolean
+): string {
+  return [
+    `Move model endpoint ${name} to the new plan?`,
+    ...(rate === undefined
+      ? []
+      : [`It is billed at ${rate}${stopped ? ' once it starts' : ''}.`]),
+    ...(stopped ? [] : ['Its workers restart.']),
+    'Continue?'
+  ].join(' ');
 }
 
 function currentMin(raw: TirEndpointApiItem): number {
@@ -2328,8 +2493,11 @@ function readUpgradeBilling(
       policy,
       sku_item_price_id: committedPlanId
     },
-    question:
+    question: withDeleteAtTerm(
       `This charges ${total ?? '?'} ${plan.currency ?? ''} for ${workers} worker${workers === 1 ? '' : 's'} for ${committed.days ?? '?'} days now and is not refunded. Continue?`.trim(),
+      'endpoint',
+      behavior
+    ),
     summary: {
       billing_type: 'committed',
       committed_days: committed.days,
@@ -2408,14 +2576,14 @@ function assertInterval(value: string): string {
   return value;
 }
 
-function assertReplica(replica: string | undefined, id: number): void {
+function assertWorkerName(replica: string | undefined, id: number): void {
   if (replica === undefined || replica === 'all') {
     return;
   }
   if (!replica.startsWith(`is-${id}-`)) {
     throw usage(
-      `--replica ${replica} does not belong to endpoint ${id}.`,
-      `Pass --replica is-${id}-... or leave it out for all workers.`
+      `--worker-name ${replica} does not belong to endpoint ${id}.`,
+      `Pass --worker-name is-${id}-... or leave it out for all workers.`
     );
   }
 }
@@ -2474,6 +2642,58 @@ function formatDdMmYyyy(date: Date): string {
   return `${day}-${month}-${date.getUTCFullYear()}`;
 }
 
+function restartQuestion(env: EnvChange | undefined): string {
+  const removed = env?.remove ?? [];
+  return removed.length === 0
+    ? 'This restarts the endpoint.'
+    : `This removes ${removed.join(', ')} and restarts the endpoint.`;
+}
+
+// --env and --env-file set or add variables; only --remove-env takes one away.
+async function readEnvChange(
+  raw: TirEndpointApiItem,
+  options: TirEndpointUpdateOptions
+): Promise<EnvChange | undefined> {
+  const { env, envFile, removeEnv } = options;
+  if (env === undefined && envFile === undefined && removeEnv === undefined) {
+    return undefined;
+  }
+  const set = [
+    ...parseEnvFlags(env ?? []),
+    ...(envFile === undefined
+      ? []
+      : parseEnvLines(await readTextInput(envFile, '--env-file')))
+  ];
+  const remove = [...new Set((removeEnv ?? []).map((key) => key.trim()))];
+  const current = new Set(
+    envEntries(
+      asRecord(asRecord(raw.custom_endpoint_details).resource_details)
+        .env_variables
+    ).map((entry) => entry.key)
+  );
+  for (const key of remove) {
+    if (key === 'HF_HOME' || key.startsWith('E2E_TIR_')) {
+      throw usage(
+        `${key} is set by the platform and cannot be removed.`,
+        'Drop it from --remove-env.'
+      );
+    }
+    if (set.some((entry) => entry.key === key)) {
+      throw usage(
+        `${key} is in both --remove-env and the variables to set.`,
+        'Pass it once.'
+      );
+    }
+    if (!current.has(key)) {
+      throw usage(
+        `The endpoint has no variable named ${key}.`,
+        'Pass --remove-env with a name from `e2ectl tir endpoint get <endpointId>`.'
+      );
+    }
+  }
+  return { remove, set };
+}
+
 function sameUpdateBody(
   raw: TirEndpointApiItem,
   override: UpdateOverride,
@@ -2494,13 +2714,13 @@ function assertNoForbiddenUpdate(
   options: TirEndpointUpdateOptions
 ): void {
   if (
-    (options.image !== undefined ||
+    (options.publicImage !== undefined ||
       options.command !== undefined ||
       options.args !== undefined) &&
     raw.framework !== 'custom'
   ) {
     throw usage(
-      '--image, --command and --args are only for the custom framework.',
+      '--public-image, --command and --args are only for the custom framework.',
       'Drop them.'
     );
   }
@@ -2535,7 +2755,8 @@ function explainReadError(error: unknown, id: number): unknown {
 }
 
 function explainCreateError(error: unknown): unknown {
-  if (!(error instanceof AppError)) {
+  // After a timeout or a server error the endpoint may exist and be billed.
+  if (!(error instanceof AppError) || error.code === 'TIR_WRITE_UNCERTAIN') {
     return error;
   }
   const text = tirApiText(error);
@@ -2544,7 +2765,7 @@ function explainCreateError(error: unknown): unknown {
       'A model endpoint with that name already exists in this region.',
       {
         cause: error,
-        code: 'API_REQUEST_FAILED',
+        code: 'TIR_ENDPOINT_NAME_TAKEN',
         exitCode: EXIT_CODES.general,
         suggestion:
           'Pick another --name. Names are unique per region, across all TIR accounts.'
@@ -2552,16 +2773,13 @@ function explainCreateError(error: unknown): unknown {
     );
   }
   if (/format of args and commands/i.test(text)) {
-    return new CliError(
-      'E2E could not read the container command or args (detailed_info.commands, detailed_info.args).',
-      {
-        cause: error,
-        code: 'API_REQUEST_FAILED',
-        exitCode: EXIT_CODES.general,
-        suggestion:
-          'On a custom endpoint pass --command and --args as JSON lists, for example --args \'["--port","8080"]\'. Other frameworks take neither: if you passed neither, update e2ectl and retry.'
-      }
-    );
+    return new CliError('E2E could not read --command or --args.', {
+      cause: error,
+      code: 'TIR_ENDPOINT_ARGS_INVALID',
+      exitCode: EXIT_CODES.general,
+      suggestion:
+        'On a custom endpoint pass --command and --args as JSON lists, for example --args \'["--port","8080"]\'. Other frameworks take neither: if you passed neither, update e2ectl and retry.'
+    });
   }
   if (/inventory|capacity/i.test(text) && error.httpStatus === 412) {
     return new CliError('There is no capacity for this plan right now.', {

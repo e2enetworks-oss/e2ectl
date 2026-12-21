@@ -338,10 +338,10 @@ describe('vm status and image checks', () => {
     expect((await findVmImageVersion(client, 98)).image_version_id).toBe(98);
     expect((await findVmImageVersion(client, 101)).image_version_id).toBe(101);
     await expect(findVmImageVersion(client, 99)).rejects.toMatchObject({
-      code: 'USAGE'
+      code: 'TIR_IMAGE_VERSION_NOT_FOUND'
     });
     await expect(findVmImageVersion(client, 100)).rejects.toMatchObject({
-      code: 'USAGE'
+      code: 'TIR_IMAGE_VERSION_NOT_FOUND'
     });
   });
 });

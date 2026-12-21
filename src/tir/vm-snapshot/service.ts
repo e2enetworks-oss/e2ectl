@@ -76,8 +76,7 @@ export const VM_SNAPSHOT_TYPES = ['manual', 'scheduled'];
 // The console offers a snapshot only of a running or stopped VM.
 const SNAPSHOT_VM_STATUSES = ['ready', 'stopped'];
 
-// Snapshot writes are not blocked by an abuse flag; recovery mode and the
-// E2E lock still refuse them.
+// Recovery mode and the E2E lock refuse snapshot writes.
 const WRITE: ReadComputeOptions = { allowBlocked: true, write: true };
 
 // The VM detail carries whether its plan can be snapshotted.
@@ -640,8 +639,7 @@ async function findSnapshot(
   return toSnapshotItem(raw);
 }
 
-// Plan first, then the console's status gate: the API takes a snapshot of a
-// VM in any state, and one still launching or deleting fails later.
+// Plan first, then the console's status gate.
 function assertCanSnapshot(vm: SnapshotVm, vmId: number): void {
   if (vm.is_snapshot_allowed === false) {
     throw snapshotError(
@@ -689,7 +687,7 @@ async function readSchedule(
   }
 }
 
-// Every field is sent: the API resets any it is not given.
+// Every field is sent.
 async function saveSchedule(
   client: TirVmSnapshotClient,
   vmId: number,

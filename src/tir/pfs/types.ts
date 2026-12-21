@@ -1,6 +1,6 @@
 import type { TirContextOptions } from '../../app/context-options.js';
 
-// One PFS as the API returns it. created_by is never read.
+// One PFS as the API returns it.
 export interface TirPfsApiItem {
   created_at?: string | null;
   // Whole GB.
@@ -36,7 +36,7 @@ export interface TirPfsCreateOptions
   size: string;
 }
 
-export interface TirPfsUpdateOptions
+export interface TirPfsResizeOptions
   extends TirContextOptions, TirPfsWaitOptions {
   size: string;
 }
@@ -61,8 +61,8 @@ export interface TirPfsCreateCommandResult {
   waited: boolean;
 }
 
-export interface TirPfsUpdateCommandResult {
-  action: 'update';
+export interface TirPfsResizeCommandResult {
+  action: 'resize';
   changed: boolean;
   item: TirPfsItem;
   pfs_id: number;
@@ -81,4 +81,4 @@ export type TirPfsCommandResult =
   | TirPfsDeleteCommandResult
   | TirPfsGetCommandResult
   | TirPfsListCommandResult
-  | TirPfsUpdateCommandResult;
+  | TirPfsResizeCommandResult;

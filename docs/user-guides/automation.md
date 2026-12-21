@@ -56,15 +56,18 @@ the `E2E_PROFILE` profile's key and token (see [Which value wins](./config.md#wh
   error text instead; field errors read `field: message; field2: message`.
 - `--json` and `--no-input` never ask a question, even inside a terminal. A command that would ask
   fails instead and names the flag to add, for example `--force` for a delete.
+- Every TIR command that raises the hourly cost of something you already have (more workers, nodes
+  or VMs that always run, or another plan) asks first and shows the price. A create, start or disk
+  resize does not ask about its hourly or storage price. Add `--force` in scripts.
 - A command whose stdout is piped still asks on stderr when stdin and stderr are a terminal; use
   `--no-input` or `--json` in scripts.
-- Exit codes:
+- Exit codes (every `code` is listed in [Error codes](./error-codes.md)):
 
 | Code | Meaning                                                                                      | Retry?     |
 | ---- | -------------------------------------------------------------------------------------------- | ---------- |
 | 0    | Success                                                                                      | -          |
-| 1    | E2E refused the request (for example a bad id), or a change may have run                     | No, check  |
-| 2    | Usage: a missing or wrong flag or argument                                                   | No, fix it |
+| 1    | E2E refused it, the resource is in the wrong state, or a change may have run                 | No, check  |
+| 2    | The command is wrong; the CLI stopped before changing anything                               | No, fix it |
 | 3    | The key or token was refused or not given (no profile and no `E2E_API_KEY`/`E2E_AUTH_TOKEN`) | No         |
 | 4    | Config: the named or default profile is missing, or no account, project or location chosen   | No, set up |
 | 5    | Network: a list or get call timed out, was rate limited or failed                            | Yes        |
@@ -75,7 +78,8 @@ before running it again. The same goes for `myaccount node create --wait` when t
 node exists and is billed, and its id is in the error's `details` as `Node ID: <id>`.
 For TIR, once a create or update has gone through, a `--wait` or re-read that fails exits 1 and
 the error JSON carries `done_ids: [<id>]` (human output: a `Done: <id>` line). stdout stays empty.
-Do not run the change again; check that id with the matching `get`.
+Do not run the change again; check that id with the matching `get`. When a command that takes
+several ids stops part way, `done_ids` holds the ones it finished, and it never exits 5.
 
 Answers that retrying cannot change also exit 1, even on a read: something was not found, the API
 returned an unexpected shape (for example a node without a VM id), or a list was longer than the
@@ -86,6 +90,8 @@ says why: `TIR_FORBIDDEN` (your role, policy or location), `TIR_FREE_LIMIT`, `TI
 `TIR_LOCKED` or `TIR_ACCOUNT_STATE` (email, KYC or account status), each with its own next step.
 A TIR create, update or delete whose outcome is unknown (a server error, a reply that is not JSON,
 a timeout) has the code `TIR_WRITE_UNCERTAIN`.
+
+`--wait-timeout` without `--wait` is an error (exit 2), because the command would not wait.
 
 ## Recipe: Import A Profile Without Prompts
 
@@ -227,7 +233,7 @@ e2ectl myaccount lb delete "$LB_ID" --force
 
 The `--json` flag on `lb list` returns an object with `action` and `items`. Each item contains `id`, `appliance_name`, `status`, `lb_mode`, `lb_type`, `public_ip`, `public_ip_reserved`, and `private_ip`.
 
-The `--json` flag on `lb get` returns an object with `action` and `item`. The item has the `lb list` fields plus `lb_port`, `plan_name`, `billing_type`, `price`, `created_at`, `reserved_ip`, `ssl_certificate_id`, `redirect_to_https`, `vpcs` and `backend_groups`. Fields with no value are `null`. `lb_port` and `price` are strings, as the API sends them. It never includes the raw API object or secrets such as the encryption passphrase.
+The `--json` flag on `lb get` returns an object with `action` and `item`. The item has the `lb list` fields plus `lb_port`, `plan_name`, `billing_type`, `price`, `created_at`, `reserved_ip`, `ssl_certificate_id`, `redirect_to_https`, `vpcs` and `backend_groups`. Fields with no value are `null`. `lb_port` and `price` are strings, as the API sends them. It never includes the raw API object or secret values.
 
 ```json
 {
@@ -274,6 +280,45 @@ The `--json` flag on `lb get` returns an object with `action` and `item`. The it
 
 Each entry in `backend_groups`, and in the `items` of `lb backend group list`, has the same keys: `name`, `protocol` (`HTTP`, `HTTPS` or `TCP`), `balance`, `servers` (each with `backend_name`, `backend_ip` and `backend_port`), `port` (TCP groups only), and `http_check`, `check_url` and `domain_name` (HTTP and HTTPS groups only). A key that does not apply to the group's protocol is `null`.
 
+## Recipe: Run A TIR Container, Use It And Delete It
+
+A container is billed while it exists, so set up the cleanup as soon as the id is known:
+
+```bash
+#!/usr/bin/env bash
+set -euo pipefail
+
+# Pick these once with `tir container image list`, `tir container plan list
+# --image-version-id <id>` and `tir ssh-key list`.
+: "${IMAGE_VERSION_ID:?}" "${PLAN_ID:?}" "${SSH_KEY_ID:?}"
+
+# 1. Create it and keep the id
+CONTAINER_ID=$(e2ectl --json tir container create --name ci-train \
+  --image-version-id "$IMAGE_VERSION_ID" --plan-id "$PLAN_ID" \
+  --ssh-key-id "$SSH_KEY_ID" | jq -r '.items[0].id')
+
+# 2. Delete it when the script ends, also after a failure
+trap 'e2ectl tir container delete "$CONTAINER_ID" --force' EXIT
+
+# 3. Wait up to 20 minutes until it is ready
+STATUS=
+for _ in $(seq 80); do
+  CONTAINER=$(e2ectl --json tir container get "$CONTAINER_ID")
+  STATUS=$(jq -r '.item.status' <<<"$CONTAINER")
+  [ "$STATUS" = ready ] && break
+  sleep 15
+done
+if [ "$STATUS" != ready ]; then
+  echo "Container $CONTAINER_ID is $STATUS after 20 minutes, not ready." >&2
+  exit 1
+fi
+
+# 4. Use it. nvidia-smi needs a GPU plan.
+ssh "root@$(jq -er '.item.ssh.host' <<<"$CONTAINER")" nvidia-smi
+```
+
+`create --wait` waits in one step, but then the script learns the id only after the wait.
+
 ## Recipe: Keep Cleanup Explicit
 
 Destructive commands should stay obvious and targeted:
@@ -300,4 +345,5 @@ Prefer recording the ids you create so teardown steps know exactly what to delet
 - [Config](./config.md)
 - [Node](./node.md)
 - [Load Balancer](./load-balancer.md)
+- [TIR containers](./tir-containers.md)
 - [Troubleshooting](./troubleshooting.md)

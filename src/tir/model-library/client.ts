@@ -1,4 +1,4 @@
-// API quirks:
+// API notes:
 // - The catalogue list is whole; there is no server-side search. The
 //   console filters the loaded rows, so the service does the same.
 // - A detail 404 names an unknown slug.
@@ -10,8 +10,8 @@ import type { TirModelLibraryApiItem } from './types.js';
 
 const MODEL_LIBRARY_PATH = '/serving/inference/model-library/';
 
-// A catalogue read whose backend wraps a failed upstream call. A read is
-// retried by the waiter, so it exits 5 rather than looking like a refusal.
+// A catalogue read that can fail for a moment. A read is retried by the waiter,
+// so it exits 5 rather than looking like a refusal.
 const UPSTREAM_PATTERNS = [
   /model library is not configured/i,
   /updation_failed/i,

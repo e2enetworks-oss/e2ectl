@@ -80,7 +80,7 @@ describe('tir project create', () => {
     });
     expect(stdout).toContain('Created TIR project 44 (research-team).');
     expect(stdout).toContain(
-      'tir configure --account-id 11 --project-id 44 --location <Delhi|Chennai>'
+      'tir configure --account-id 11 --project-id 44 --location <Delhi|Chennai|Chennai3>'
     );
   });
 

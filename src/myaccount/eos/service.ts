@@ -127,7 +127,7 @@ export class EosService {
   ): Promise<EosCommandResult> {
     const key = normalizeRequiredString(accessKey, 'Access key', '<accessKey>');
     const client = await this.createClient(options);
-    // E2E reports success for a key that does not exist, so check first.
+    // Check that the key exists first.
     await findKey(client, key);
     const confirmed = await confirmUnlessForced(
       this.dependencies,

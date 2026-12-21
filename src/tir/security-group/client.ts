@@ -1,8 +1,8 @@
-// API quirks:
+// API notes:
 // - Lists are whole unless page_no and per_page are sent, so none are sent.
 // - Rules are replaced on their own route with a bare JSON array, and the
 //   attached resources pick them up in the background.
-// - A rename does not check that the name is free; the service does.
+// - The service checks that a new name is free.
 import type { ApiEnvelope, ApiTransport } from '../../http/index.js';
 import type {
   TirSecurityGroupApiItem,

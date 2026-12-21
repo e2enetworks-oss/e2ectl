@@ -239,8 +239,8 @@ export class TirSecurityGroupService {
   }
 }
 
-// The name and description fields that differ from the group now. A rename
-// does not check the name on the platform side, so it is checked here.
+// The name and description fields that differ from the group now. A new name is
+// checked here.
 async function nameAndDescriptionChange(
   client: TirSecurityGroupClient,
   current: TirSecurityGroupDetailItem,

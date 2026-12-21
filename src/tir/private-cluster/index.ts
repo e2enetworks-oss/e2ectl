@@ -15,7 +15,10 @@ export {
   type TirPrivateClusterLaunchFlags,
   type TirPrivateClusterLaunchOptions
 } from './launch.js';
-export { resolveTirPrivateClusterReference } from './service.js';
+export {
+  resolveTirPrivateClusterReference,
+  toTirPrivateClusterNodeItem
+} from './service.js';
 export type {
   TirPrivateClusterApiItem,
   TirPrivateClusterCommandResult,

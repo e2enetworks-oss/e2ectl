@@ -6,8 +6,7 @@ export interface TirModelBucketApi {
   endpoint?: string | null;
 }
 
-// A repository as the API returns it. access_key (with its secret) arrives
-// on list/get/create; only credential get reads it.
+// A repository as the API returns it. Only credential get reads access_key.
 export interface TirModelApiItem {
   access_key?: {
     access_key?: string | null;

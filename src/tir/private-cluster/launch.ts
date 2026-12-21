@@ -84,12 +84,15 @@ export function readTirPrivateClusterLaunchFlags(
 }
 
 // Plan and billing flags do not apply on a private cluster.
-export function assertNoPlanOnPrivateCluster(options: {
-  billingType?: string | undefined;
-  committedPlanId?: string | undefined;
-  planId?: string | undefined;
-  postCommitBehavior?: string | undefined;
-}): void {
+export function assertNoPlanOnPrivateCluster(
+  options: {
+    billingType?: string | undefined;
+    committedPlanId?: string | undefined;
+    planId?: string | undefined;
+    postCommitBehavior?: string | undefined;
+  },
+  suggestion = 'Give the resources with --cpu, --memory and --gpu instead.'
+): void {
   const flag =
     options.planId !== undefined
       ? '--plan-id'
@@ -103,7 +106,7 @@ export function assertNoPlanOnPrivateCluster(options: {
   if (flag !== undefined) {
     throw usage(
       `${flag} does not go with --private-cluster-id: the cluster's plan covers the compute.`,
-      'Give the resources with --cpu, --memory and --gpu instead.'
+      suggestion
     );
   }
 }
@@ -144,7 +147,7 @@ export async function resolveTirPrivateClusterLaunch(
 // What is and is not billed, for the create's warnings. disk names a disk
 // that is still billed past its free size.
 export function describeTirPrivateClusterBilling(
-  launch: TirPrivateClusterLaunch,
+  launch: Pick<TirPrivateClusterLaunch, 'reference'>,
   what: string,
   disk?: { label: string; freeGb: number }
 ): string {
@@ -179,7 +182,7 @@ function assertFits(
     `Private cluster ${flags.privateClusterId} has room for at most ${cpu ?? '?'} CPU cores, ${gpu ?? '?'} GPUs and ${memory ?? '?'} GB of memory in one workload in this project right now.`,
     {
       code: 'TIR_PRIVATE_CLUSTER_FULL',
-      exitCode: EXIT_CODES.usage,
+      exitCode: EXIT_CODES.general,
       suggestion: `Ask for less with --cpu, --gpu and --memory, free capacity on the cluster, or check \`${formatTirCommand(`private-cluster get ${flags.privateClusterId}`)}\`.`
     }
   );

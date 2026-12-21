@@ -39,7 +39,7 @@ export interface TirNotebookApiProgress {
   stage?: string | null;
 }
 
-// A VM's TIR VPC attachment; null on the hidden project default.
+// A VM's TIR VPC attachment; null when it is on none of your VPCs.
 export interface TirNotebookApiVpc {
   ip_address?: string | null;
   status?: string | null;
@@ -53,8 +53,7 @@ export interface TirNotebookApiAddress {
   ip_address: string;
 }
 
-// One notebook as get and list return it. created_by is never read.
-// committed_info is on get only.
+// One notebook as get and list return it. committed_info is on get only.
 export interface TirNotebookApiItem {
   // {name: url}.
   add_ons?: Record<string, string> | null;
@@ -107,10 +106,10 @@ export interface TirNotebookApiItem {
   sku_details?: TirNotebookApiSku | null;
   ssh_keys?: { label: string; pk: number; ssh_key: string }[] | null;
   status: string;
-  // The TIR VPC attachment, null on the hidden project default.
+  // The TIR VPC attachment; null when it is on none of your VPCs.
   tir_vpc?: TirNotebookApiVpc | null;
   updated_at?: string | null;
-  // The IP on any TIR VPC, the hidden default included.
+  // The private IP on any VPC, the project's default one included.
   vpc_private_ip?: string | null;
   vpc_ips?: TirNotebookApiAddress[] | null;
 }
@@ -118,7 +117,8 @@ export interface TirNotebookApiItem {
 // A batch create answers {created, failed} instead of one notebook.
 export interface TirNotebookBatchCreateApiItem {
   created: TirNotebookApiItem[];
-  failed: { error: string; name: string }[];
+  // error is a sentence, or an object of field errors such as a taken name.
+  failed: { error: unknown; name: string }[];
 }
 
 export interface TirNotebookCreateRequest {
@@ -203,7 +203,7 @@ export type TirNotebookApiMetrics = Record<
   TirNotebookApiMetricGroup | null
 >;
 
-// A saved image as the list returns it. created_by is never read.
+// A saved image as the list returns it.
 export interface TirSavedImageApiItem {
   created_at?: string | null;
   e2e_registry_id?: number | null;
@@ -219,7 +219,7 @@ export interface TirSavedImageApiItem {
 
 export interface TirSavedImageCreateRequest {
   image_name: string;
-  // Always sent: the API fails without it.
+  // Always sent.
   image_tag: string;
   registry_namespace_id: number;
 }
@@ -318,6 +318,8 @@ export interface TirNotebookApiMountedDataset {
   id: number;
   is_mounted?: boolean | null;
   name: string;
+  // Filesystem or Block for a disk dataset, null for object storage.
+  volume_mode?: string | null;
 }
 
 export interface TirNotebookApiMountedSfs {

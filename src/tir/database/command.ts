@@ -150,7 +150,7 @@ export function buildTirDatabaseCommand(runtime: CliRuntime): Command {
       )
       .requiredOption(
         '--name <name>',
-        'Name: 3-50 lowercase letters, digits and hyphens; starts with a letter.'
+        'Name: 3-50 lowercase letters, digits and hyphens; starts with a letter, ends with a letter or digit.'
       )
       .option('--engine <engine>', 'Engine. Only postgresql.', 'postgresql')
       .requiredOption(
@@ -159,12 +159,12 @@ export function buildTirDatabaseCommand(runtime: CliRuntime): Command {
       )
       .requiredOption(
         '--plan-id <id>',
-        `Hourly plan id (from \`${formatTirCommand('database plan list')}\`).`
+        `Hourly plan id from \`${formatTirCommand('database plan list')}\`.`
       )
       .option('--disk <GB>', 'Disk size in GB, 30-2000. Grows only.', '100')
-      .option(
+      .requiredOption(
         '--cidr <cidr[:label]>',
-        'IPv4 address or CIDR allowed to connect. Repeat for more. Required.',
+        'IPv4 address or CIDR allowed to connect. Repeat for more.',
         collectValues
       )
       .option(
@@ -414,7 +414,7 @@ function buildExtensionCommand(
       .description(
         'Install extensions on a running database. Additions only; it does not restart.'
       )
-      .option(
+      .requiredOption(
         '--extension <name>',
         'Extension to install. Repeat for more.',
         collectValues
@@ -466,7 +466,7 @@ function buildReplicaCommand(
         .command('remove <databaseId>')
         .description('Remove a named read replica. Always asks first.')
         .requiredOption(
-          '--replica <name>',
+          '--node-name <name>',
           'Replica node name from `tir database node list` or the `replica add` output.'
         )
         .option('--force', 'Skip the confirmation prompt.'),
@@ -511,7 +511,7 @@ function buildAllowlistCommand(
       .description(
         'Replace the whole allowlist with the given ranges. Entries left out lose access and the command asks first.'
       )
-      .option(
+      .requiredOption(
         '--cidr <cidr[:label]>',
         'IPv4 address or CIDR to allow. Repeat for more.',
         collectValues
@@ -723,7 +723,7 @@ function buildSnapshotCommand(
         )
         .requiredOption(
           '--name <name>',
-          'Name for the new database: 3-50 lowercase letters, digits and hyphens.'
+          'Name for the new database: 3-50 lowercase letters, digits and hyphens; starts with a letter, ends with a letter or digit.'
         ),
       DATABASE_CREATE_WAIT_TIMEOUT
     )
@@ -865,7 +865,7 @@ function buildMetricCommand(
         .description(
           'Show current, average, peak and minimum for every metric.'
         )
-        .option('--node <name>', 'Node to read. Default is the primary.')
+        .option('--node-name <name>', 'Node to read. Default is the primary.')
     )
   ).action(
     async (
@@ -885,7 +885,7 @@ function buildMetricCommand(
           '--metric <key>',
           'Metric key, such as cpu_utilization.'
         )
-        .option('--node <name>', 'Node to read. Default is the primary.')
+        .option('--node-name <name>', 'Node to read. Default is the primary.')
     )
   ).action(
     async (

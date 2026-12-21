@@ -17,9 +17,11 @@ const VERBS = new Set([
   'relaunch',
   'upgrade',
   'resize',
+  'scale',
   'terminate',
   'reboot',
   'restore',
+  'enable',
   'disable',
   'attach',
   'detach',
@@ -64,7 +66,10 @@ const REFERENCE_ID_FLAGS = new Set([
   '--hf-integration-id',
   '--hugging-face-id',
   '--image-version-id',
+  '--local-storage-id',
   '--model-id',
+  '--myaccount-project-id',
+  '--myaccount-vpc-id',
   '--node-pool-committed-plan-id',
   '--node-pool-plan-id',
   '--parameter-group-id',
@@ -75,6 +80,7 @@ const REFERENCE_ID_FLAGS = new Set([
   '--registry-id',
   '--request-id',
   '--reserved-ip-id',
+  '--run-id',
   '--security-group-id',
   '--sfs-id',
   '--snapshot-id',
@@ -83,6 +89,7 @@ const REFERENCE_ID_FLAGS = new Set([
   '--subnet-id',
   '--template-id',
   '--training-cluster-id',
+  '--user-id',
   '--vector-db-id',
   '--version-id',
   '--vm-id',
@@ -120,11 +127,21 @@ const INTERVAL_CHOICES = new Set([
 ]);
 
 // --count is a batch quantity here, never a node count.
-const COUNT_ALLOWED_PATHS = new Set([
-  'tir vm create',
-  'tir autoscale-group schedule create',
-  'tir autoscale-group schedule update'
-]);
+const COUNT_ALLOWED_PATHS = new Set(['tir vm create']);
+
+const SIZE_FLAGS = ['--disk', '--size'];
+const MEMBER_COUNT_FLAGS = ['--nodes', '--vms', '--workers'];
+// One letter from a count flag; a member is named with --<noun>-name.
+const BARE_MEMBER_FLAGS = ['--node', '--pod', '--replica', '--vm', '--worker'];
+const REPLICA_FLAG_PATHS = [
+  'tir training-cluster log list --replica-name',
+  'tir vector-db create --replication-factor'
+];
+const VERB_PAIRS = [
+  ['create', 'delete'],
+  ['add', 'remove'],
+  ['attach', 'detach']
+] as const;
 
 const POST_COMMIT_BASE = ['auto-renew', 'hourly'];
 const DELETE_POST_COMMIT_PRODUCTS = new Set([
@@ -372,6 +389,59 @@ describe('tir command-tree grammar', () => {
       for (const long of optionLongNames(command)) {
         if (BANNED_FLAGS.has(long)) {
           bad.push(`${pathText(path)} ${long}`);
+        }
+      }
+    }
+    expect(bad).toEqual([]);
+  });
+
+  it('resizes storage in GB, and scales how many members run', () => {
+    const has = (command: Command, flags: string[]) =>
+      flags.some((flag) => findOption(command, flag) !== undefined);
+    const bad = nodes
+      .filter(({ command }) => isLeaf(command))
+      .filter(
+        ({ command }) =>
+          (command.name() === 'resize' &&
+            (!has(command, SIZE_FLAGS) || has(command, MEMBER_COUNT_FLAGS))) ||
+          (command.name() === 'scale' &&
+            (!has(command, MEMBER_COUNT_FLAGS) || has(command, SIZE_FLAGS)))
+      )
+      .map(({ path }) => pathText(path));
+    expect(bad).toEqual([]);
+  });
+
+  it('names one member with --<noun>-name and keeps replica for two flags', () => {
+    const flags = nodes.flatMap(({ command, path }) =>
+      optionLongNames(command).map((long) => ({
+        long,
+        text: `${pathText(path)} ${long}`
+      }))
+    );
+    expect(
+      flags
+        .filter(({ long }) => BARE_MEMBER_FLAGS.includes(long))
+        .map(({ text }) => text)
+    ).toEqual([]);
+    expect(
+      flags
+        .filter(({ long }) => /replica/u.test(long))
+        .map(({ text }) => text)
+        .sort()
+    ).toEqual(REPLICA_FLAG_PATHS);
+  });
+
+  it('undoes a verb with its own pair', () => {
+    const bad: string[] = [];
+    for (const { command, path } of nodes) {
+      const verbs = new Set(command.commands.map((child) => child.name()));
+      for (const [open, undo] of VERB_PAIRS) {
+        if (
+          verbs.has(undo) &&
+          !verbs.has(open) &&
+          VERB_PAIRS.some(([other]) => verbs.has(other))
+        ) {
+          bad.push(`${pathText(path)} has ${undo} without ${open}`);
         }
       }
     }

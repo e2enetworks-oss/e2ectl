@@ -19,7 +19,7 @@ import {
   normalizePoolName,
   parseLabels,
   parseTaints,
-  readResizePlan,
+  readScalePlan,
   usage
 } from '../../../../src/tir/kubernetes/checks.js';
 import type {
@@ -403,41 +403,41 @@ describe('labels and taints', () => {
   });
 });
 
-describe('readResizePlan', () => {
+describe('readScalePlan', () => {
   it('reads a fixed size', () => {
-    expect(readResizePlan({ nodes: '3' })).toMatchObject({
+    expect(readScalePlan({ nodes: '3' })).toMatchObject({
       mode: 'fixed',
       nodes: 3
     });
   });
 
   it('refuses mixing --nodes with autoscaling flags', () => {
-    expect(() => readResizePlan({ nodes: '3', minNodes: '2' })).toThrow(
+    expect(() => readScalePlan({ nodes: '3', minNodes: '2' })).toThrow(
       /either --nodes or the autoscaling flags/
     );
   });
 
   it('requires both bounds', () => {
-    expect(() => readResizePlan({ minNodes: '2' })).toThrow(
+    expect(() => readScalePlan({ minNodes: '2' })).toThrow(
       /--min-nodes and --max-nodes/
     );
   });
 
   it('refuses bounds that are not increasing', () => {
     expect(() =>
-      readResizePlan({ cpuTarget: '70', maxNodes: '3', minNodes: '3' })
+      readScalePlan({ cpuTarget: '70', maxNodes: '3', minNodes: '3' })
     ).toThrow(/below --max-nodes/);
   });
 
   it('requires a target', () => {
-    expect(() => readResizePlan({ maxNodes: '8', minNodes: '2' })).toThrow(
+    expect(() => readScalePlan({ maxNodes: '8', minNodes: '2' })).toThrow(
       /needs a --cpu-target or a --memory-target/
     );
   });
 
   it('reads autoscaling with timing', () => {
     expect(
-      readResizePlan({
+      readScalePlan({
         cpuTarget: '70',
         maxNodes: '8',
         memoryTarget: '60',
@@ -461,7 +461,7 @@ describe('readResizePlan', () => {
 
   it('reads autoscaling with only a CPU target', () => {
     expect(
-      readResizePlan({ cpuTarget: '70', maxNodes: '8', minNodes: '2' })
+      readScalePlan({ cpuTarget: '70', maxNodes: '8', minNodes: '2' })
     ).toMatchObject({
       cpuTarget: 70,
       memoryTarget: undefined

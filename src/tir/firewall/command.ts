@@ -28,7 +28,6 @@ interface GlobalOptions {
 type Write = (result: TirFirewallCommandResult, command: Command) => void;
 
 const ID = '<firewallId>';
-const ID_HELP = 'Firewall id from list.';
 const BILLING_NOTE =
   'A firewall is billed by the hour while it runs: from when it first runs until you stop or delete it. Its reserved IP is billed on its own.';
 
@@ -130,7 +129,7 @@ export function buildTirFirewallCommand(runtime: CliRuntime): Command {
       .description(
         'Show a firewall: status, plan, public and egress IPs, the FortiGate UI address and who may open it, and the published ports. Never the password.'
       )
-      .argument(ID, ID_HELP)
+      .argument(ID)
   ).action(
     async (
       id: string,
@@ -159,7 +158,7 @@ export function buildTirFirewallCommand(runtime: CliRuntime): Command {
           )
           .requiredOption(
             '--plan-id <id>',
-            `The plan id from ${formatTirCommand('firewall plan list')}.`
+            `Hourly plan id from \`${formatTirCommand('firewall plan list')}\`.`
           )
           .requiredOption(
             '--reserved-ip-id <id>',
@@ -188,7 +187,7 @@ export function buildTirFirewallCommand(runtime: CliRuntime): Command {
         .description(
           'Replace who may open the FortiGate UI. Closing it to everyone (--no-admin-source) asks first.'
         )
-        .argument(ID, ID_HELP)
+        .argument(ID)
         .option('--force', 'Skip the confirmation.'),
       'An IPv4 address or CIDR that may open the FortiGate UI. Repeat for more, up to 10; the list replaces the current one. 0.0.0.0/0 allows anyone.'
     ).addHelpText(
@@ -214,7 +213,7 @@ export function buildTirFirewallCommand(runtime: CliRuntime): Command {
         .description(
           'Start a stopped firewall with its FortiGate configuration as you left it. Billing by the hour starts again.'
         )
-        .argument(ID, ID_HELP),
+        .argument(ID),
       FIREWALL_POWER_WAIT_TIMEOUT,
       'Wait until the firewall is running.'
     )
@@ -235,7 +234,7 @@ export function buildTirFirewallCommand(runtime: CliRuntime): Command {
         .description(
           "Stop a running firewall. Everything that passes through it (the VPC's internet access, port forwards, VPN) stops until you start it; the configuration is kept and billing stops. Asks first."
         )
-        .argument(ID, ID_HELP)
+        .argument(ID)
         .option('--force', 'Skip the confirmation.'),
       FIREWALL_POWER_WAIT_TIMEOUT,
       'Wait until the firewall is stopped.'
@@ -257,7 +256,7 @@ export function buildTirFirewallCommand(runtime: CliRuntime): Command {
         .description(
           'Reset a running or failed firewall to factory settings: its FortiGate configuration is erased and a new one-time admin password is made. Traffic stops for a few minutes. Asks first.'
         )
-        .argument(ID, ID_HELP)
+        .argument(ID)
         .option('--force', 'Skip the confirmation.'),
       FIREWALL_REBUILD_WAIT_TIMEOUT,
       'Wait until the firewall is running again.'
@@ -279,7 +278,7 @@ export function buildTirFirewallCommand(runtime: CliRuntime): Command {
         .description(
           'Delete a firewall and its FortiGate configuration; VMs in the VPC reach the internet directly again. It is billed until the delete finishes; the reserved IP is kept. Always asks.'
         )
-        .argument(ID, ID_HELP)
+        .argument(ID)
         .option(
           '--force',
           'Skip typing the firewall name to confirm. Needed with --json or without a terminal.'
@@ -309,7 +308,7 @@ export function buildTirFirewallCommand(runtime: CliRuntime): Command {
 
 function addPortOptions(command: Command): Command {
   return command
-    .argument(ID, ID_HELP)
+    .argument(ID)
     .requiredOption(
       '--port <port>',
       'Port from 1 to 65535; 10443 and 10022 are the FortiGate admin ports.'
@@ -383,7 +382,7 @@ function buildCredentialCommand(
       .description(
         'Show the FortiGate UI address, username and admin password of a running firewall, once: TIR deletes its copy as it answers, so save it. After a rebuild a new password can be shown once. Always asks.'
       )
-      .argument(ID, ID_HELP)
+      .argument(ID)
       .option('--force', 'Skip the confirmation.')
   ).action(
     async (

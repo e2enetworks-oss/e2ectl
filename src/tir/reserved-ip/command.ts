@@ -2,22 +2,27 @@ import { Command } from 'commander';
 
 import { addTirContextOptions } from '../../app/context-options.js';
 import type { CliRuntime } from '../../app/runtime.js';
-import { renderTirReservedIpResult } from './formatter.js';
+import {
+  renderTirReservedIpResult,
+  renderTirVpcIpResult
+} from './formatter.js';
 import { TirReservedIpService } from './service.js';
 import type {
   TirReservedIpCommandResult,
   TirReservedIpContextOptions,
   TirReservedIpCreateOptions,
   TirReservedIpDeleteOptions,
-  TirReservedIpReserveOptions
+  TirReservedIpReserveOptions,
+  TirVpcIpCommandResult,
+  TirVpcIpCreateOptions
 } from './types.js';
 
 interface GlobalOptions {
   json?: boolean;
 }
 
-export function buildTirReservedIpCommand(runtime: CliRuntime): Command {
-  const service = new TirReservedIpService({
+function createService(runtime: CliRuntime): TirReservedIpService {
+  return new TirReservedIpService({
     confirm: (message) => runtime.confirm(message),
     prompt: (message) => runtime.prompt(message),
     createTirNotebookClient: (credentials) =>
@@ -30,6 +35,10 @@ export function buildTirReservedIpCommand(runtime: CliRuntime): Command {
     },
     store: runtime.store
   });
+}
+
+export function buildTirReservedIpCommand(runtime: CliRuntime): Command {
+  const service = createService(runtime);
   const command = new Command('reserved-ip').description(
     'Manage public reserved IPs of a TIR project and location. Attach one from the resource, for example tir container reserved-ip attach.'
   );
@@ -113,5 +122,67 @@ export function buildTirReservedIpCommand(runtime: CliRuntime): Command {
     command.outputHelp();
   });
 
+  return command;
+}
+
+export function buildTirVpcIpCommand(runtime: CliRuntime): Command {
+  const service = createService(runtime);
+  const command = new Command('vpc-ip').description(
+    'VPC IPs reserved from your MyAccount VPCs. Attach one from the resource, for example tir container vpc-ip attach.'
+  );
+  command.helpCommand('help [command]', 'Show help for a tir vpc-ip command');
+  const write = (result: TirVpcIpCommandResult, commandInstance: Command) => {
+    runtime.stdout.write(
+      renderTirVpcIpResult(
+        result,
+        commandInstance.optsWithGlobals<GlobalOptions>().json ?? false
+      )
+    );
+  };
+  addTirContextOptions(
+    command
+      .command('list')
+      .description(
+        'List the VPC IPs of the project and location, with their ids.'
+      )
+  ).action(
+    async (options: TirReservedIpContextOptions, commandInstance: Command) => {
+      write(await service.listVpcIps(options), commandInstance);
+    }
+  );
+  addTirContextOptions(
+    command
+      .command('create')
+      .description(
+        'Reserve a VPC IP from an active MyAccount VPC that has an E2E address range and is in the same location.'
+      )
+      .requiredOption(
+        '--myaccount-vpc-id <id>',
+        "VPC in the MyAccount account of the TIR project's owner, not a TIR VPC: the VPC ID from `e2ectl myaccount vpc list`."
+      )
+      .requiredOption(
+        '--myaccount-project-id <id>',
+        'MyAccount project of that VPC, from `e2ectl myaccount project list`.'
+      )
+  ).action(async (options: TirVpcIpCreateOptions, commandInstance: Command) => {
+    write(await service.createVpcIp(options), commandInstance);
+  });
+  addTirContextOptions(
+    command
+      .command('delete <vpcIpId>')
+      .description('Release a VPC IP that is not attached to anything.')
+      .option('--force', 'Skip the confirmation prompt.')
+  ).action(
+    async (
+      vpcIpId: string,
+      options: TirReservedIpDeleteOptions,
+      commandInstance: Command
+    ) => {
+      write(await service.deleteVpcIp(vpcIpId, options), commandInstance);
+    }
+  );
+  command.action(() => {
+    command.outputHelp();
+  });
   return command;
 }

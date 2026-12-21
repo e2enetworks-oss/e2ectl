@@ -383,6 +383,48 @@ describe('tir parameter-group validation and failures', () => {
     ).rejects.toMatchObject({ code: 'USAGE' });
   });
 
+  it.each([
+    ['real', '0-1', '0.9', true],
+    ['real', '0-1', '1.5', false],
+    ['real', '-1-2147483647', '-1', true],
+    ['integer', '-1-100', '-1', true],
+    ['integer', '-1-100', '-2', false],
+    ['integer', '0-100', '0.5', false],
+    ['integer', '0-100', 'ten', false],
+    ['integer', null, 'ten', false],
+    ['enum', '"read committed",serializable', 'read committed', true],
+    ['enum', '"read committed",serializable', 'other', false],
+    ['string', 'a,b', 'anything', true],
+    ['integer', '1-200', '100.0', true],
+    ['integer', '1-200', '1e2', true],
+    ['integer', '1-200', '100.5', false],
+    ['integer', '', 'abc', false],
+    ['integer', '', '', false]
+  ])(
+    'checks a %s value against %s: %s',
+    async (dataType, allowedValues, value, accepted) => {
+      const client = template([
+        { allowedValues, dataType, parameterName: 'p', parameterValue: '1' }
+      ]);
+      const created = fixture(client).run([
+        'create',
+        '--name',
+        'fast-pg',
+        '--template-id',
+        '7',
+        '--parameter',
+        `p=${value}`
+      ]);
+      if (accepted) {
+        await created;
+        expect(client.createParameterGroup).toHaveBeenCalled();
+      } else {
+        await expect(created).rejects.toMatchObject({ code: 'USAGE' });
+        expect(client.createParameterGroup).not.toHaveBeenCalled();
+      }
+    }
+  );
+
   it('rejects a malformed assignment and a clear with values', async () => {
     const { run } = fixture(fakeClient());
     await expect(

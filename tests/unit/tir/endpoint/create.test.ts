@@ -158,15 +158,15 @@ function options(overrides: Overrides = {}): TirEndpointCreateOptions {
 }
 
 async function build(overrides: Overrides = {}, rt: CliRuntime = runtime()) {
-  return await prepareCreate(rt, credentials, options(overrides));
+  return await prepareCreate(
+    rt,
+    () => Promise.resolve(credentials),
+    options(overrides)
+  );
 }
 
 describe('endpoint create payload', () => {
-  // The console's Create Endpoint body for vLLM with a Hugging Face model,
-  // less the keys E2E ignores for vLLM: E2E starts vLLM with --model set to
-  // the Hugging Face id only when model_load_integration_id is sent (else to
-  // the empty model disk), and adds the readiness probe only when
-  // advance_config is present.
+  // The console's Create Endpoint body for vLLM with a Hugging Face model.
   it('sends the console body for a vLLM Hugging Face deploy', async () => {
     const prepared = await build({
       huggingFaceId: 'Qwen/Qwen2.5-0.5B-Instruct',
@@ -353,7 +353,9 @@ describe('endpoint create payload', () => {
       committed_plan_id: 9100,
       upfront_amount: 1500
     });
-    expect(prepared.question).toContain('Continue?');
+    expect(prepared.question).toContain(
+      'At the end of the term the endpoint is deleted. Continue?'
+    );
   });
 
   it('sends typed engine args by field name and drops defaults', async () => {
@@ -409,7 +411,10 @@ describe('endpoint create payload', () => {
     [{ modelId: '77' }, 'exactly one'],
     [{ huggingFaceId: '', modelId: '77' }, 'model-serve-type'],
     [{ modelServeType: 'peft' }, 'PEFT'],
-    [{ framework: 'custom', huggingFaceId: 'x', image: 'i' }, 'does not take'],
+    [
+      { framework: 'custom', huggingFaceId: 'x', publicImage: 'i' },
+      'does not take'
+    ],
     [
       {
         framework: 'triton',
@@ -461,7 +466,7 @@ describe('endpoint create extras', () => {
       frameworkVersionId: '90',
       hfIntegrationId: undefined,
       huggingFaceId: '',
-      image: 'ghcr.io/acme/x:1'
+      publicImage: 'ghcr.io/acme/x:1'
     });
     const ced = prepared.body.custom_endpoint_details as {
       container: { container_name: string; container_type: string };
@@ -609,7 +614,7 @@ describe('endpoint create extras', () => {
         frameworkVersionId: '90',
         hfIntegrationId: undefined,
         huggingFaceId: '',
-        image: 'i'
+        publicImage: 'i'
       },
       '--args must be a JSON list'
     ],
@@ -620,7 +625,7 @@ describe('endpoint create extras', () => {
         frameworkVersionId: '90',
         hfIntegrationId: undefined,
         huggingFaceId: '',
-        image: 'i'
+        publicImage: 'i'
       },
       '--command must be a JSON list'
     ],
@@ -785,12 +790,12 @@ describe('endpoint create input checks', () => {
   it.each([
     [{ modelPath: 'weights/' }, '--model-path needs --model-id.'],
     [
-      { ...custom, hfIntegrationId: '5', image: 'i' },
+      { ...custom, hfIntegrationId: '5', publicImage: 'i' },
       'custom does not take --hf-integration-id.'
     ],
     [
-      { ...triton, image: 'i', modelId: '77' },
-      '--image is only for the custom framework.'
+      { ...triton, publicImage: 'i', modelId: '77' },
+      '--public-image is only for the custom framework.'
     ],
     [triton, 'triton needs a model repository.'],
     [{ modelServeType: 'half' }, '--model-serve-type is full or peft.'],
@@ -834,10 +839,10 @@ describe('endpoint create input checks', () => {
       '--threshold can be at most 100000.'
     ],
     [{ disk: '2001' }, '--disk can be at most 2000 GB.'],
-    [custom, 'custom needs --image.'],
+    [custom, 'custom needs --public-image.'],
     [
-      { image: 'ghcr.io/acme/x:1' },
-      '--image is only for the custom framework.'
+      { publicImage: 'ghcr.io/acme/x:1' },
+      '--public-image is only for the custom framework.'
     ],
     [
       { ...triton, engineArg: ['a=1'], modelId: '77' },

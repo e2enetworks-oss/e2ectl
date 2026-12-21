@@ -19,7 +19,7 @@ export function renderTirPfsResult(
       return renderTable([result.item]);
     case 'create':
       return `Created PFS.\n${renderTable(result.items)}`;
-    case 'update':
+    case 'resize':
       return result.changed
         ? `Resized PFS ${result.pfs_id}.\n${renderTable([result.item])}`
         : renderTable([result.item]);

@@ -1,11 +1,4 @@
-// NOTE: First per-resource destructive test suite with VPC/network support.
-// Creates and destroys VPC and DBaaS cluster.
-// TODO: Add destructive tests for other resources following this pattern:
-// - tests/manual/destructive/node/destructive.test.ts (extract from smoke/)
-// - tests/manual/destructive/volume/destructive.test.ts
-// - tests/manual/destructive/reserved-ip/destructive.test.ts
-// - tests/manual/destructive/ssh-key/destructive.test.ts
-// See: docs/maintainers/maintaining.md#dbaas-destructive-lane
+// Destructive DBaaS and VPC lifecycle test.
 
 import { access, mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';

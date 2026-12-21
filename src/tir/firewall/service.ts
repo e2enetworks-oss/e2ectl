@@ -15,6 +15,7 @@ import { parseWaitTimeout, waitForStatus } from '../../core/waiter.js';
 import {
   afterWrite,
   formatTirCommand,
+  isOutcomeUnknown,
   rebuildError,
   tirApiText,
   toTirStatus,
@@ -587,7 +588,6 @@ export class TirFirewallService {
   private async credentials(
     options: TirFirewallContextOptions
   ): Promise<ResolvedTirCredentials> {
-    // The context only takes Delhi or Chennai, the firewall's locations.
     return resolveStoredTirCredentials(
       this.dependencies.store,
       options,
@@ -673,7 +673,7 @@ function passwordShownError(id: number, cause?: AppError): AppError {
 // The firewall texts worth a clearer next step; every other error passes
 // through with the API's own customer-facing text.
 function explainError(error: unknown, id?: number): unknown {
-  if (!(error instanceof AppError)) {
+  if (!(error instanceof AppError) || isOutcomeUnknown(error)) {
     return error;
   }
   const text = `${error.message}\n${tirApiText(error)}`;
@@ -736,8 +736,7 @@ async function readPorts(
   return toPorts(ports);
 }
 
-// The API takes the whole list. Read, change, write: a change made
-// elsewhere between the read and the write is lost, as in the console.
+// The API takes the whole list: read it, change it, write it back.
 async function writePorts(
   client: TirFirewallClient,
   id: number,
@@ -899,6 +898,14 @@ function normalizeAdminSource(value: string): string {
     throw usage(
       `"${text}" is not an IPv4 address or CIDR.`,
       'Pass --admin-source like 203.0.113.4 or 203.0.113.0/24.'
+    );
+  }
+  // Any address with /0 is the whole internet, so only the plain spelling of
+  // it is taken; 203.0.113.4/0 is a slip for /32 or /30. The console does this.
+  if (prefix === 0 && address !== '0.0.0.0') {
+    throw usage(
+      `${text} would allow anyone.`,
+      `Use 0.0.0.0/0 to allow anyone, or ${address} for that one address.`
     );
   }
   if (prefix > 0 && prefix < MIN_ADMIN_SOURCE_PREFIX) {

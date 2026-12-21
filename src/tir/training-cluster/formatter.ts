@@ -2,7 +2,10 @@ import { stableStringify, type JsonValue } from '../../core/json.js';
 import { buildTable } from '../../core/table.js';
 import { tcCommand } from './errors.js';
 import { statusLabel } from './normalizers.js';
+import { renderMetricGet, renderMetricList } from './observe-formatter.js';
+import { onPrivateCluster, privateClusterName } from './private.js';
 import type {
+  TirTrainingClusterAlertItem,
   TirTrainingClusterCommandResult,
   TirTrainingClusterImageItem,
   TirTrainingClusterItem,
@@ -14,7 +17,9 @@ import type {
   TirTrainingClusterSlurmConfig,
   TirTrainingClusterSshKeyResult,
   TirTrainingClusterStorageChangeResult,
-  TirTrainingClusterStorageListResult
+  TirTrainingClusterStorageListResult,
+  TirTrainingClusterVpcIpItem,
+  TirTrainingClusterVpcItem
 } from './types.js';
 
 const STORAGE_LABELS = { dataset: 'dataset', pfs: 'PFS', sfs: 'SFS' };
@@ -42,7 +47,7 @@ export function noChangeNote(
   switch (result.action) {
     case 'terminate':
       return `Training cluster ${id} is already ${statusLabel(result.item?.status ?? null)}; nothing changed.`;
-    case 'resize':
+    case 'scale':
       return `Training cluster ${id} already has ${result.nodes.before} nodes; nothing changed.`;
     case 'update':
       return `Training cluster ${id} already runs image version ${result.item?.image?.version_id ?? ''}; nothing changed.`;
@@ -113,7 +118,7 @@ function renderChange(result: TirTrainingClusterCommandResult): string {
 
   switch (result.action) {
     case 'terminate':
-    case 'resize':
+    case 'scale':
     case 'update':
     case 'restart':
       return renderStateChange(result);
@@ -149,10 +154,14 @@ function renderSlurmResult(result: TirTrainingClusterCommandResult): string {
       return result.changed
         ? `${result.action === 'partition-add' ? 'Added' : 'Updated'} partition ${result.item.name} on training cluster ${id}; Slurm is reloading slurm.conf.\n`
         : `Partition ${result.item.name} of training cluster ${id} already has those settings; nothing changed.\n`;
-    case 'partition-delete':
-      return `Deleted partition ${result.name} from training cluster ${id}; Slurm is reloading slurm.conf.\n`;
+    case 'partition-remove':
+      return `Removed partition ${result.name} from training cluster ${id}; Slurm is reloading slurm.conf.\n`;
     case 'log-list':
       return renderLogs(result);
+    case 'metric-list':
+      return renderMetricList(result);
+    case 'metric-get':
+      return renderMetricGet(result);
     default:
       return renderNetworkResult(result);
   }
@@ -177,8 +186,93 @@ function renderNetworkResult(result: TirTrainingClusterCommandResult): string {
     case 'reconfigure':
       return `Reconfiguring training cluster ${id}.\n`;
     default:
+      return renderAttachResult(result);
+  }
+}
+
+function renderAttachResult(result: TirTrainingClusterCommandResult): string {
+  switch (result.action) {
+    case 'vpc-ip-list':
+      return result.items.length === 0
+        ? `No VPC IP on training cluster ${result.training_cluster_id}.\n`
+        : renderVpcIps(result.items);
+    case 'vpc-ip-detach':
+      return `Detached VPC IP ${result.done_ids.join(', ')} from training cluster ${result.training_cluster_id}. It stays reserved; release it with \`e2ectl tir vpc-ip delete\`.\n`;
+    case 'alert-list':
+      return result.items.length === 0
+        ? `No alerts attached to training cluster ${result.training_cluster_id}.\n`
+        : renderAlerts(result.items);
+    case 'alert-attach':
+      return result.done_ids.length === 0
+        ? 'Already attached; nothing changed.\n'
+        : `Attached alert${result.done_ids.length === 1 ? '' : 's'} ${result.done_ids.join(', ')} to training cluster ${result.training_cluster_id}.\n`;
+    case 'alert-detach':
+      return `Detached alert${result.done_ids.length === 1 ? '' : 's'} ${result.done_ids.join(', ')} from training cluster ${result.training_cluster_id}.\n`;
+    default:
+      return renderVpcResult(result);
+  }
+}
+
+function renderVpcResult(result: TirTrainingClusterCommandResult): string {
+  switch (result.action) {
+    case 'vpc-get':
+      return result.item === null
+        ? `No VPC on training cluster ${result.training_cluster_id}. Attach one with ${tcCommand(`vpc attach ${result.training_cluster_id} --vpc-id <id>`)}.\n`
+        : renderVpc(result.item);
+    case 'vpc-attach':
+      return result.done_ids.length === 0
+        ? `Training cluster ${result.training_cluster_id} is already on VPC ${result.vpc_ids.join(', ')}; nothing changed.\n`
+        : `Attached VPC ${result.done_ids.join(', ')} to training cluster ${result.training_cluster_id}. Login node address: ${result.private_ip ?? 'not assigned yet'}. The login node is restarting.\n`;
+    case 'vpc-detach':
+      return `Detached VPC ${result.done_ids.join(', ')} from training cluster ${result.training_cluster_id}. The login node is restarting.\n`;
+    default:
       return renderStorageResult(result);
   }
+}
+
+function renderVpc(item: TirTrainingClusterVpcItem): string {
+  const table = buildTable({
+    head: ['ID', 'VPC', 'Subnet', 'Status', 'Login Node IP']
+  });
+  table.push([
+    String(item.id),
+    item.name,
+    item.subnet_cidr ?? '',
+    statusLabel(item.status),
+    item.private_ip ?? ''
+  ]);
+  return `${table.toString()}\n`;
+}
+
+function renderVpcIps(items: TirTrainingClusterVpcIpItem[]): string {
+  const table = buildTable({
+    head: ['ID', 'VPC', 'Status', 'Inbound IP', 'Outbound IP']
+  });
+  for (const item of items) {
+    table.push([
+      String(item.id),
+      item.vpc_name ?? '',
+      statusLabel(item.connection_status ?? ''),
+      item.ip_address,
+      item.egress_ip ?? ''
+    ]);
+  }
+  return `${table.toString()}\n`;
+}
+
+function renderAlerts(items: TirTrainingClusterAlertItem[]): string {
+  const table = buildTable({ head: ['ID', 'Name', 'Rule', 'Severity'] });
+  for (const item of items) {
+    table.push([
+      String(item.id),
+      item.name,
+      [item.metric, item.operator, item.threshold, item.unit]
+        .filter((part) => part !== null)
+        .join(' '),
+      item.severity
+    ]);
+  }
+  return `${table.toString()}\n`;
 }
 
 function renderStorageResult(result: TirTrainingClusterCommandResult): string {
@@ -202,7 +296,7 @@ function renderStorageResult(result: TirTrainingClusterCommandResult): string {
 function renderStateChange(
   result: Extract<
     TirTrainingClusterCommandResult,
-    { action: 'resize' | 'restart' | 'terminate' | 'update' }
+    { action: 'scale' | 'restart' | 'terminate' | 'update' }
   >
 ): string {
   const id = result.training_cluster_id;
@@ -212,13 +306,11 @@ function renderStateChange(
 
   switch (result.action) {
     case 'terminate':
-      return result.waited
-        ? `Training cluster ${id} is terminated. Delete the record with ${tcCommand(`delete ${id}`)}.\n`
-        : `Terminating training cluster ${id}. Billing has stopped.\n`;
-    case 'resize':
+      return renderTerminate(id, result.item, result.waited);
+    case 'scale':
       return result.waited
         ? `Training cluster ${id} now has ${result.nodes.after} nodes.\n`
-        : `Resizing training cluster ${id} from ${result.nodes.before} to ${result.nodes.after} nodes. Watch it with ${tcCommand(`get ${id}`)}.\n`;
+        : `Scaling training cluster ${id} from ${result.nodes.before} to ${result.nodes.after} nodes. Watch it with ${tcCommand(`get ${id}`)}.\n`;
     case 'restart':
       return `Restarting the ${result.scope === 'login' ? 'login service' : result.scope} of training cluster ${id}.\n`;
     case 'update':
@@ -226,6 +318,21 @@ function renderStateChange(
         ? `Updating the image of training cluster ${id}; nodes restart in turn.\n`
         : `Training cluster ${id} is now on committed billing.\n`;
   }
+}
+
+function renderTerminate(
+  id: number,
+  item: TirTrainingClusterItem | null,
+  waited: boolean
+): string {
+  if (waited) {
+    return `Training cluster ${id} is terminated. Delete the record with ${tcCommand(`delete ${id}`)}.\n`;
+  }
+  const effect =
+    item !== null && onPrivateCluster(item)
+      ? `Its nodes go back to ${privateClusterName(item)}.`
+      : 'Billing has stopped.';
+  return `Terminating training cluster ${id}. ${effect}\n`;
 }
 
 function renderCreate(
@@ -248,7 +355,12 @@ function renderDetail(item: TirTrainingClusterItem): string {
     ['Name', item.name],
     ['Status', statusLabel(item.status)],
     ['Workers', `${item.workers.ready}/${item.workers.total} ready`],
-    ['Plan', item.plan.name ?? ''],
+    [
+      'Plan',
+      onPrivateCluster(item)
+        ? upperFirst(privateClusterName(item))
+        : (item.plan.name ?? '')
+    ],
     ['GPU per node', formatGpu(item.plan.gpu)],
     ['vCPU per node', item.plan.vcpu === null ? '' : String(item.plan.vcpu)],
     ['Memory per node', item.plan.memory ?? ''],
@@ -291,7 +403,9 @@ function renderClusters(items: TirTrainingClusterItem[]): string {
       statusLabel(item.status),
       `${item.workers.ready}/${item.workers.total}`,
       formatGpu(item.plan.gpu),
-      item.billing.billing_type ?? '',
+      onPrivateCluster(item)
+        ? privateClusterName(item)
+        : (item.billing.billing_type ?? ''),
       item.created_at ?? ''
     ]);
   }
@@ -396,16 +510,16 @@ function renderPartitions(items: TirTrainingClusterPartitionItem[]): string {
 }
 
 function renderLogs(result: TirTrainingClusterLogListResult): string {
-  if (result.pod === null) {
-    return `Training cluster ${result.training_cluster_id} reports no pods yet.\n`;
+  if (result.replica === null) {
+    return `Training cluster ${result.training_cluster_id} reports no replicas yet.\n`;
   }
   const others =
-    result.pods.length > 1
-      ? `Pods: ${result.pods.join(', ')}. Pick one with --pod.\n`
+    result.replicas.length > 1
+      ? `Replicas: ${result.replicas.join(', ')}. Pick one with --replica-name.\n`
       : '';
   const lines =
     result.lines.length === 0 ? '(no log lines)' : result.lines.join('\n');
-  return `${others}==> ${result.pod} <==\n${lines}\n`;
+  return `${others}==> ${result.replica} <==\n${lines}\n`;
 }
 
 function renderSecurityGroups(items: { id: number; name: string }[]): string {
@@ -418,7 +532,7 @@ function renderSecurityGroups(items: { id: number; name: string }[]): string {
 
 function renderNodes(items: TirTrainingClusterNodeItem[]): string {
   const table = buildTable({
-    head: ['Node', 'Slurm Name', 'State', 'Status', 'GPUs (free/total)', 'XID']
+    head: ['Node', 'Slurm Name', 'State', 'Status', 'GPUs', 'XID']
   });
   for (const item of items) {
     table.push([
@@ -426,7 +540,7 @@ function renderNodes(items: TirTrainingClusterNodeItem[]): string {
       item.slurm_name ?? '',
       item.state ?? '',
       statusLabel(item.status),
-      `${item.gpu.available ?? '?'}/${item.gpu.total ?? '?'}`,
+      item.gpu.total === null ? '' : String(item.gpu.total),
       item.xid_errors.map((xid) => `${xid.gpu}: ${xid.code}`).join('\n')
     ]);
   }
@@ -525,7 +639,14 @@ function formatImage(image: TirTrainingClusterItem['image']): string {
     : `${image.name ?? ''} ${image.version ?? ''} (${image.version_id})`.trim();
 }
 
+function upperFirst(text: string): string {
+  return text[0]!.toUpperCase() + text.slice(1);
+}
+
 function formatBilling(item: TirTrainingClusterItem): string {
+  if (onPrivateCluster(item)) {
+    return 'included in the private cluster plan';
+  }
   const { billing } = item;
   const price =
     billing.unit_price === null

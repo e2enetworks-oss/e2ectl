@@ -1,12 +1,5 @@
 import { AppError } from '../../../../src/core/errors.js';
-import {
-  actionsSent,
-  CLUSTER,
-  clientMocks,
-  runCli,
-  SKU,
-  type ClientMocks
-} from './fixtures.js';
+import { actionsSent, CLUSTER, clientMocks, runCli, SKU } from './fixtures.js';
 
 const TC = ['tir', 'training-cluster'];
 const CREATE = [
@@ -128,10 +121,12 @@ describe('tir training-cluster list and get', () => {
           name: 'GPU-8xH100',
           vcpu: 208
         },
+        private_cluster_name: null,
         ssh: {
           commands: ['ssh root@203.0.113.10'],
           public_ip: '203.0.113.10',
-          reserved_ips: []
+          reserved_ips: [],
+          vpc_ip: null
         },
         ssh_keys: [{ id: 301, label: 'laptop' }],
         status: 'running',
@@ -493,6 +488,50 @@ describe('tir training-cluster create', () => {
     expect(mocks.createCluster).not.toHaveBeenCalled();
   });
 
+  it('says a committed cluster is deleted at the end of the term', async () => {
+    await expect(
+      runCli(
+        [
+          ...CREATE.filter((_, i) => i < 5 || i > 6),
+          '--billing-type',
+          'committed',
+          '--committed-plan-id',
+          '9002',
+          '--post-commit-behavior',
+          'delete'
+        ],
+        clientMocks()
+      )
+    ).rejects.toMatchObject({
+      details: [
+        'This charges 2000000 INR for 30 days now for 2 nodes and is not refunded. At the end of the term the training cluster is deleted. Continue?'
+      ]
+    });
+  });
+
+  it('refuses a committed plan with no price, even with --force', async () => {
+    const mocks = clientMocks();
+    const unpriced = {
+      ...SKU,
+      plans: SKU.plans.map((plan) => ({ ...plan, unit_price: null }))
+    } as unknown as typeof SKU;
+    mocks.listPlans.mockResolvedValueOnce([unpriced] as never);
+    await expect(
+      runCli(
+        [
+          ...CREATE.filter((_, i) => i < 5 || i > 6),
+          '--billing-type',
+          'committed',
+          '--committed-plan-id',
+          '9002',
+          '--force'
+        ],
+        mocks
+      )
+    ).rejects.toMatchObject({ code: 'TIR_PLAN_PRICE_UNAVAILABLE' });
+    expect(mocks.createCluster).not.toHaveBeenCalled();
+  });
+
   it('rewrites the duplicate-name and failed-reservation replies', async () => {
     const mocks = clientMocks();
     mocks.listClusters.mockResolvedValue([]);
@@ -557,7 +596,7 @@ describe('tir training-cluster create', () => {
 
 describe('tir training-cluster status gates', () => {
   it.each([
-    [['resize', '501', '--nodes', '3'], 'Failed'],
+    [['scale', '501', '--nodes', '3'], 'Failed'],
     [
       [
         'update',
@@ -590,7 +629,7 @@ describe('tir training-cluster status gates', () => {
     expect(mocks.runAction).not.toHaveBeenCalled();
   });
 
-  it('refuses to resize a committed cluster or one without workers', async () => {
+  it('refuses to scale a committed cluster or one without workers', async () => {
     const mocks = clientMocks();
     mocks.getCluster.mockResolvedValueOnce({
       ...CLUSTER,
@@ -600,15 +639,15 @@ describe('tir training-cluster status gates', () => {
       }
     });
     await expect(
-      runCli([...TC, 'resize', '501', '--nodes', '3'], mocks)
-    ).rejects.toMatchObject({ code: 'TIR_NOT_RUNNING' });
+      runCli([...TC, 'scale', '501', '--nodes', '3'], mocks)
+    ).rejects.toMatchObject({ code: 'TIR_TRAINING_CLUSTER_COMMITTED' });
 
     mocks.getCluster.mockResolvedValueOnce(
       withStatus('Running', { workers: { ready: 0, total: 0 } })
     );
     await expect(
-      runCli([...TC, 'resize', '501', '--nodes', '3'], mocks)
-    ).rejects.toMatchObject({ code: 'TIR_NOT_RUNNING' });
+      runCli([...TC, 'scale', '501', '--nodes', '3'], mocks)
+    ).rejects.toMatchObject({ code: 'TIR_TRAINING_CLUSTER_NO_WORKERS' });
     expect(mocks.getUpgradePlans).not.toHaveBeenCalled();
   });
 });
@@ -631,11 +670,11 @@ describe('tir training-cluster no-ops', () => {
     }
   );
 
-  it('resize to the current size and image update to the current version write nothing', async () => {
+  it('scale to the current size and image update to the current version write nothing', async () => {
     const mocks = clientMocks();
     expect(
       json(
-        await runCli(['--json', ...TC, 'resize', '501', '--nodes', '2'], mocks)
+        await runCli(['--json', ...TC, 'scale', '501', '--nodes', '2'], mocks)
       )
     ).toMatchObject({ changed: false, nodes: { after: 2, before: 2 } });
     expect(
@@ -654,7 +693,7 @@ describe('tir training-cluster prompts', () => {
   it.each([
     [['delete', '501']],
     [['terminate', '501']],
-    [['resize', '501', '--nodes', '1', '--remove-node-name', 'e2e_node_1002']],
+    [['scale', '501', '--nodes', '1', '--remove-node-name', 'e2e_node_1002']],
     [['restart', '501']],
     [['update', '501', '--image-version-id', '16']],
     [['ssh-key', 'detach', '501', '--ssh-key-id', '301']],
@@ -745,7 +784,7 @@ describe('tir training-cluster typed terminate', () => {
   });
 });
 
-describe('tir training-cluster terminate, resize, restart, update', () => {
+describe('tir training-cluster terminate, scale, restart, update', () => {
   it('terminates and re-reads the cluster', async () => {
     const mocks = clientMocks();
     mocks.runAction.mockResolvedValueOnce('Cluster terminated successfully');
@@ -766,13 +805,16 @@ describe('tir training-cluster terminate, resize, restart, update', () => {
   it('scales up by the difference after checking free nodes nearby', async () => {
     const mocks = clientMocks();
     const output = json(
-      await runCli(['--json', ...TC, 'resize', '501', '--nodes', '4'], mocks)
+      await runCli(
+        ['--json', ...TC, 'scale', '501', '--nodes', '4', '--force'],
+        mocks
+      )
     );
     expect(actionsSent(mocks)).toEqual([
       { action: 'scale_cluster', additional_nodes: 2 }
     ]);
     expect(output).toMatchObject({
-      action: 'resize',
+      action: 'scale',
       cancelled: false,
       changed: true,
       nodes: { after: 4, before: 2 },
@@ -781,11 +823,43 @@ describe('tir training-cluster terminate, resize, restart, update', () => {
     });
 
     await expect(
-      runCli([...TC, 'resize', '501', '--nodes', '5'], mocks)
+      runCli([...TC, 'scale', '501', '--nodes', '5'], mocks)
     ).rejects.toMatchObject({
       code: 'TIR_NO_CAPACITY',
       message: 'Only 2 more nodes are free next to this cluster.'
     });
+  });
+
+  it.each([
+    [0, 'No more nodes are free next to this cluster.'],
+    [1, 'Only 1 more node is free next to this cluster.']
+  ])(
+    'says how many nodes are free when there are %i',
+    async (free, message) => {
+      const mocks = clientMocks();
+      mocks.getUpgradePlans.mockResolvedValue({
+        ...SKU,
+        available_inventory_count: free
+      });
+      await expect(
+        runCli([...TC, 'scale', '501', '--nodes', '5'], mocks)
+      ).rejects.toMatchObject({ code: 'TIR_NO_CAPACITY', message });
+    }
+  );
+
+  it('asks with the price before adding nodes', async () => {
+    const mocks = clientMocks();
+    await expect(
+      runCli([...TC, 'scale', '501', '--nodes', '4'], mocks)
+    ).rejects.toMatchObject({
+      code: 'CONFIRMATION_REQUIRED',
+      details: [
+        expect.stringMatching(
+          /to 4 nodes\? This adds 2 nodes at [\d.]+ INR per node per hour, [\d.]+ INR per hour more\. Continue\?$/
+        )
+      ]
+    });
+    expect(actionsSent(mocks)).toEqual([]);
   });
 
   it('scales down by name, checking count and membership', async () => {
@@ -793,7 +867,7 @@ describe('tir training-cluster terminate, resize, restart, update', () => {
     await runCli(
       [
         ...TC,
-        'resize',
+        'scale',
         '501',
         '--nodes',
         '1',
@@ -812,13 +886,13 @@ describe('tir training-cluster terminate, resize, restart, update', () => {
     ]);
 
     await expect(
-      runCli([...TC, 'resize', '501', '--nodes', '1', '--force'], mocks)
+      runCli([...TC, 'scale', '501', '--nodes', '1', '--force'], mocks)
     ).rejects.toMatchObject({ exitCode: 2 });
     await expect(
       runCli(
         [
           ...TC,
-          'resize',
+          'scale',
           '501',
           '--nodes',
           '1',
@@ -957,13 +1031,6 @@ describe('tir training-cluster terminate, resize, restart, update', () => {
       '--force'
     ];
     for (const cluster of [
-      {
-        ...CLUSTER,
-        sku_details: {
-          ...CLUSTER.sku_details,
-          plan: { sku_item_price_id: 9002, sku_type: 'committed' }
-        }
-      },
       { ...CLUSTER, private_cloud_id: 9 },
       {
         ...CLUSTER,
@@ -973,10 +1040,23 @@ describe('tir training-cluster terminate, resize, restart, update', () => {
       const mocks = clientMocks();
       mocks.getCluster.mockResolvedValue(cluster);
       await expect(runCli(convert, mocks)).rejects.toMatchObject({
-        code: 'TIR_NOT_RUNNING'
+        code: 'TIR_TRAINING_CLUSTER_NOT_CONVERTIBLE'
       });
       expect(mocks.runAction).not.toHaveBeenCalled();
     }
+
+    const mocks = clientMocks();
+    mocks.getCluster.mockResolvedValue({
+      ...CLUSTER,
+      sku_details: {
+        ...CLUSTER.sku_details,
+        plan: { sku_item_price_id: 9002, sku_type: 'committed' }
+      }
+    });
+    await expect(runCli(convert, mocks)).rejects.toMatchObject({
+      code: 'TIR_TRAINING_CLUSTER_COMMITTED'
+    });
+    expect(mocks.runAction).not.toHaveBeenCalled();
   });
 
   it('rewrites the infrastructure failure as a write that may be partly applied', async () => {
@@ -989,7 +1069,7 @@ describe('tir training-cluster terminate, resize, restart, update', () => {
       )
     );
     await expect(
-      runCli([...TC, 'resize', '501', '--nodes', '3'], mocks)
+      runCli([...TC, 'scale', '501', '--nodes', '3', '--force'], mocks)
     ).rejects.toMatchObject({
       code: 'TIR_WRITE_UNCERTAIN',
       exitCode: 1,
@@ -1119,9 +1199,9 @@ describe('tir training-cluster nodes and jobs', () => {
     const items = output.items as Record<string, unknown>[];
     expect(items).toHaveLength(4);
     expect(items[1]).toEqual({
-      gpu: { available: 0, total: 8 },
+      gpu: { total: 8 },
       name: 'e2e_node_1002',
-      slurm_name: 'worker-1',
+      slurm_name: 'slinky-1',
       state: 'MIXED',
       status: 'ready',
       xid_errors: [
@@ -1313,6 +1393,21 @@ describe('tir training-cluster storage', () => {
     });
   });
 
+  it('says a disk dataset cannot be mounted', async () => {
+    const mocks = clientMocks();
+    await expect(
+      runCli(
+        [...TC, 'dataset', 'attach', '501', '--dataset-id', '4375:/data'],
+        mocks
+      )
+    ).rejects.toMatchObject({
+      code: 'TIR_NOT_FOUND',
+      message: expect.stringContaining('or it is a disk'),
+      suggestion: 'Run `e2ectl tir dataset list --type eos`.'
+    });
+    expect(mocks.runAction).not.toHaveBeenCalled();
+  });
+
   it('exits 1 for an id that is not in the project, like create', async () => {
     const mocks = clientMocks();
     await expect(
@@ -1474,24 +1569,6 @@ const SFS_MOUNTED = [
   { id: 78, is_mounted: true, mount_path: '/shared-b', name: 'shared-b' }
 ];
 
-describe('tir training-cluster forbidden', () => {
-  it('rewords a role refusal for training clusters', async () => {
-    const mocks: ClientMocks = clientMocks();
-    mocks.listClusters.mockRejectedValueOnce(
-      new AppError('Your TIR role or policy does not allow this.', {
-        code: 'TIR_FORBIDDEN',
-        exitCode: 1,
-        httpStatus: 403
-      })
-    );
-    await expect(runCli([...TC, 'list'], mocks)).rejects.toMatchObject({
-      code: 'TIR_FORBIDDEN',
-      exitCode: 1,
-      message: expect.stringContaining('project 4242')
-    });
-  });
-});
-
 describe('tir training-cluster cancelled and validation paths', () => {
   const TWO_KEYS = {
     ...CLUSTER,
@@ -1518,7 +1595,7 @@ describe('tir training-cluster cancelled and validation paths', () => {
     const resize = await runCli(
       [
         ...TC,
-        'resize',
+        'scale',
         '501',
         '--nodes',
         '1',
@@ -1565,30 +1642,16 @@ describe('tir training-cluster cancelled and validation paths', () => {
   it('refuses local validation errors before any write', async () => {
     const cases: [[string, ...string[]], string][] = [
       [
-        [
-          'resize',
-          '501',
-          '--nodes',
-          '2',
-          '--remove-node-name',
-          'e2e_node_1002'
-        ],
+        ['scale', '501', '--nodes', '2', '--remove-node-name', 'e2e_node_1002'],
         'nothing to remove'
       ],
       [
-        [
-          'resize',
-          '501',
-          '--nodes',
-          '3',
-          '--remove-node-name',
-          'e2e_node_1002'
-        ],
+        ['scale', '501', '--nodes', '3', '--remove-node-name', 'e2e_node_1002'],
         'only for scaling down'
       ],
       [
         [
-          'resize',
+          'scale',
           '501',
           '--nodes',
           '1',

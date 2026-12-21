@@ -392,9 +392,14 @@ function normalizePublicKey(content: string): string {
     });
   }
 
+  // A type name in the comment is not a key; every key body starts with AAAA.
   const keyCount = publicKey
     .split(' ')
-    .filter((token) => token in KEY_TYPE_LABELS).length;
+    .filter(
+      (token, index, tokens) =>
+        Object.hasOwn(KEY_TYPE_LABELS, token) &&
+        tokens[index + 1]?.startsWith('AAAA') === true
+    ).length;
   if (keyCount > 1) {
     throw new CliError('The file holds more than one key.', {
       code: 'USAGE',

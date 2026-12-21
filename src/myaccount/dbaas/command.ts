@@ -170,11 +170,7 @@ export function buildDbaasCommand(runtime: CliRuntime): Command {
         '--password-file <path>',
         'Read the initial admin password from a file, or - to read from stdin.'
       )
-      .option(
-        '--username <username>',
-        'Initial admin username. Defaults to admin.',
-        'admin'
-      )
+      .option('--username <username>', 'Initial admin username.', 'admin')
       .option(
         '--public-ip',
         'Create a VPC-attached DBaaS with a public endpoint. This is the default when a VPC is attached.'

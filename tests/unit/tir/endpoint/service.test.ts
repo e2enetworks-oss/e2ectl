@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { ConfigStore } from '../../../../src/config/store.js';
 import { AppError } from '../../../../src/core/errors.js';
 import type { TirDatasetClient } from '../../../../src/tir/dataset/index.js';
+import type { TirEndpointAsyncUpdateOptions } from '../../../../src/tir/endpoint/types.js';
 import type {
   TirEndpointApiItem,
   TirEndpointClient
@@ -329,6 +330,69 @@ describe('endpoint service flows', () => {
     ).toBe(false);
   });
 
+  it('asks with the price before raising the minimum workers', async () => {
+    const asked: string[] = [];
+    let sent = 0;
+    const serviceFor = async (raw: Partial<TirEndpointApiItem>) =>
+      await makeService(
+        client({
+          endpointAction: () => {
+            sent += 1;
+            return Promise.resolve({});
+          },
+          getEndpoint: () => Promise.resolve({ ...RAW, ...raw })
+        }),
+        {
+          deps: {
+            confirm: (question) => {
+              asked.push(question);
+              return Promise.resolve(false);
+            }
+          }
+        }
+      );
+    const policy = { maxWorkers: '8', metric: 'concurrency', threshold: '2' };
+
+    const hourly = await serviceFor({});
+    expect(
+      await hourly.autoscaleUpdate('5512', { ...policy, minWorkers: '4' })
+    ).toMatchObject({ cancelled: true, changed: false });
+    expect(asked.pop()).toBe(
+      'Raise the minimum workers of model endpoint llama-chat from 1 to 4? This adds up to 3 workers at 2.4 USD per worker per hour, up to 7.2 USD per hour more. Continue?'
+    );
+    await hourly.autoscaleDisable('5512', { workers: '2' });
+    expect(asked.pop()).toBe(
+      'Set model endpoint llama-chat to 2 workers and turn autoscaling off? This adds up to 1 worker at 2.4 USD per worker per hour, up to 2.4 USD per hour more. Continue?'
+    );
+    await hourly.autoscaleDisable('5512', { workers: '1' });
+    expect(asked.pop()).toBe(
+      'Set model endpoint llama-chat to 1 worker and turn autoscaling off? Continue?'
+    );
+
+    // Workers above the committed count bill by the hour, not at the term price.
+    const committed = await serviceFor({
+      committed_replicas: 1,
+      sku_details: {
+        ...RAW.sku_details,
+        plan: { currency: 'USD', sku_type: 'committed', unit_price: 1500 }
+      }
+    });
+    await committed.autoscaleUpdate('5512', { ...policy, minWorkers: '2' });
+    expect(asked.pop()).toContain(
+      'This adds up to 1 worker at 2.4 USD per worker per hour'
+    );
+    expect(sent).toBe(0);
+
+    await hourly.autoscaleUpdate('5512', { ...policy, minWorkers: '1' });
+    await hourly.autoscaleUpdate('5512', {
+      ...policy,
+      force: true,
+      minWorkers: '4'
+    });
+    expect(asked).toEqual([]);
+    expect(sent).toBe(2);
+  });
+
   it('refuses an autoscale timing past its limit instead of clamping it', async () => {
     let sent = 0;
     const service = await makeService(
@@ -361,20 +425,20 @@ describe('endpoint service flows', () => {
 
   it('reads logs, replicas and access logs', async () => {
     const service = await makeService(client());
-    expect((await service.logList('5512', { worker: 'w' })).containers).toEqual(
-      [{ container_name: 'main-container', lines: ['line'] }]
-    );
+    expect(
+      (await service.logList('5512', { workerName: 'w' })).containers
+    ).toEqual([{ container_name: 'main-container', lines: ['line'] }]);
     expect((await service.accessLogList('5512', {})).items).toHaveLength(1);
     expect(
       (await service.accessLogGet('5512', { file: 'f' })).item.lines
     ).toEqual(['line']);
-    expect((await service.replicaList('5512', {})).items).toEqual([
+    expect((await service.workerList('5512', {})).items).toEqual([
       { name: 'w', node: null, status: 'ready' },
       { name: 'x', node: 'node-a', status: 'crashloopbackoff' }
     ]);
     // The status and message come from the list row, the events from the
     // detail read.
-    expect((await service.replicaGet('5512', 'x', {})).item).toEqual({
+    expect((await service.workerGet('5512', 'x', {})).item).toEqual({
       events: [
         {
           age: '2m',
@@ -388,8 +452,8 @@ describe('endpoint service flows', () => {
       node: 'node-a',
       status: 'crashloopbackoff'
     });
-    expect((await service.replicaGet('5512', 'w', {})).item.message).toBeNull();
-    await expect(service.replicaGet('5512', 'gone', {})).rejects.toMatchObject({
+    expect((await service.workerGet('5512', 'w', {})).item.message).toBeNull();
+    await expect(service.workerGet('5512', 'gone', {})).rejects.toMatchObject({
       code: 'TIR_NOT_FOUND',
       message: 'Model endpoint 5512 has no worker gone.'
     });
@@ -516,6 +580,130 @@ describe('endpoint service flows', () => {
     expect(body?.async_target_routes).toEqual(routes);
     expect(update.item.queues).toEqual(['QUEUE_1:v1/completions']);
     expect(update.warnings).toEqual(['Request status history is cleared.']);
+  });
+
+  describe('async update keeps what is not passed', () => {
+    const CURRENT = {
+      async_concurrent_workers: 8,
+      async_dataset_id: 9,
+      async_enabled: true,
+      async_target_routes: [
+        { route_name: 'QUEUE_1', route_value: 'infer' },
+        { route_name: 'QUEUE_2', route_value: 'embed' }
+      ]
+    };
+
+    async function sentBody(
+      current: Record<string, unknown>,
+      options: Partial<TirEndpointAsyncUpdateOptions>
+    ): Promise<Record<string, unknown> | undefined> {
+      let body: Record<string, unknown> | undefined;
+      const service = await makeService(
+        client({
+          endpointAction: (_id, request) => {
+            body = request;
+            return Promise.resolve({});
+          },
+          getAsyncConfig: () => Promise.resolve(current)
+        }),
+        {
+          deps: {
+            createTirDatasetClient: () =>
+              ({
+                listDatasets: () => Promise.resolve([{ id: 9 }, { id: 10 }])
+              }) as unknown as TirDatasetClient
+          }
+        }
+      );
+      await service.asyncUpdate('5512', { enabled: 'true', ...options });
+      return body;
+    }
+
+    it('changes only the workers', async () => {
+      expect(await sentBody(CURRENT, { concurrentWorkers: '16' })).toEqual({
+        action: 'update_async_configuration',
+        async_concurrent_workers: 16,
+        async_dataset_id: 9,
+        async_destination_type: 'dataset',
+        async_enabled: true,
+        async_target_routes: CURRENT.async_target_routes,
+        framework: RAW.framework
+      });
+    });
+
+    it('changes only the queues or the dataset', async () => {
+      expect(await sentBody(CURRENT, { queue: ['v1/x'] })).toMatchObject({
+        async_concurrent_workers: 8,
+        async_dataset_id: 9,
+        async_target_routes: [{ route_name: 'QUEUE_1', route_value: 'v1/x' }]
+      });
+      expect(await sentBody(CURRENT, { datasetId: '10' })).toMatchObject({
+        async_concurrent_workers: 8,
+        async_dataset_id: 10,
+        async_target_routes: CURRENT.async_target_routes
+      });
+    });
+
+    it('starts with 4 workers when async was off', async () => {
+      expect(
+        await sentBody(
+          {
+            async_concurrent_workers: 0,
+            async_dataset_id: null,
+            async_enabled: false,
+            async_target_routes: []
+          },
+          { datasetId: '9' }
+        )
+      ).toMatchObject({
+        async_concurrent_workers: 4,
+        async_dataset_id: 9,
+        async_target_routes: []
+      });
+    });
+
+    it('sends no kept settings on a disable', async () => {
+      const body = await sentBody(CURRENT, { enabled: 'false' });
+      expect(body).toMatchObject({
+        async_dataset_id: null,
+        async_enabled: false,
+        async_target_routes: []
+      });
+      expect(body?.async_concurrent_workers).toBeUndefined();
+    });
+
+    it('asks for --queue when the framework has no default route', async () => {
+      const refuse = (apiErrors: unknown): TirEndpointClient =>
+        client({
+          endpointAction: () =>
+            Promise.reject(
+              new AppError('Bad request', {
+                apiErrors,
+                code: 'API_REQUEST_FAILED',
+                httpStatus: 400
+              })
+            ),
+          getAsyncConfig: () => Promise.resolve({ async_dataset_id: 9 })
+        });
+      await expect(
+        (
+          await makeService(
+            refuse({
+              async_target_routes:
+                'async_target_routes is either invalid or not provided'
+            })
+          )
+        ).asyncUpdate('5512', { enabled: 'true' })
+      ).rejects.toMatchObject({
+        message: 'This endpoint has no default queue route.',
+        suggestion: 'Pass --queue with a route, such as api/v1/completion.'
+      });
+      await expect(
+        (await makeService(refuse('something else'))).asyncUpdate('5512', {
+          enabled: 'true'
+        })
+      ).rejects.toMatchObject({ message: 'Bad request' });
+    });
   });
 
   it('names an attached VPC IP in the delete question', async () => {
@@ -759,7 +947,7 @@ describe('endpoint service extras', () => {
     ).rejects.toMatchObject({
       code: 'TIR_WAIT_TIMEOUT',
       suggestion: expect.stringContaining(
-        'endpoint log list 5512 --worker <worker>'
+        'endpoint log list 5512 --worker-name <worker>'
       )
     });
   });
@@ -805,7 +993,7 @@ describe('endpoint service extras', () => {
     await expect(service.get('abc', {})).rejects.toMatchObject({
       suggestion: expect.stringContaining('<endpointId>')
     });
-    await expect(service.replicaGet('5512', '', {})).rejects.toMatchObject({
+    await expect(service.workerGet('5512', '', {})).rejects.toMatchObject({
       suggestion: expect.stringContaining('<workerName>')
     });
   });
@@ -887,6 +1075,100 @@ describe('endpoint service extras', () => {
     ).toBe(false);
   });
 
+  it('keeps the other variables and removes only the named one', async () => {
+    const sent: Record<string, unknown>[] = [];
+    const fake = client({
+      endpointAction: (_id, body) => {
+        sent.push(body);
+        return Promise.resolve({});
+      }
+    });
+    const questions: string[] = [];
+    const service = await makeService(fake, {
+      deps: {
+        confirm: (question: string) => {
+          questions.push(question);
+          return Promise.resolve(true);
+        }
+      }
+    });
+    const envOf = (body: Record<string, unknown>): unknown =>
+      (
+        body.custom_endpoint_details as {
+          resource_details: { env_variables: unknown };
+        }
+      ).resource_details.env_variables;
+
+    await service.update('5512', { env: ['NEW=1'], waitTimeout: '1m' });
+    await service.update('5512', { removeEnv: ['A'], waitTimeout: '1m' });
+    expect(sent.map(envOf)).toEqual([
+      [
+        { key: 'A', value: 'b' },
+        { key: 'NEW', value: '1' }
+      ],
+      []
+    ]);
+    expect(questions).toEqual([
+      'This restarts the endpoint.',
+      'This removes A and restarts the endpoint.'
+    ]);
+
+    for (const options of [
+      { removeEnv: ['HF_HOME'] },
+      { removeEnv: ['E2E_TIR_API_KEY'] },
+      { removeEnv: ['MISSING'] },
+      { env: ['A=c'], removeEnv: ['A'] },
+      { postCommitBehavior: 'delete' as const, removeEnv: ['A'] }
+    ]) {
+      await expect(
+        service.update('5512', { ...options, waitTimeout: '1m' })
+      ).rejects.toMatchObject({ code: 'USAGE' });
+    }
+    expect(sent).toHaveLength(2);
+  });
+
+  it('asks before an endpoint is set to delete itself', async () => {
+    let sent = 0;
+    const questions: string[] = [];
+    const service = await makeService(
+      client({
+        endpointAction: () => {
+          sent += 1;
+          return Promise.resolve({});
+        },
+        getEndpoint: () =>
+          Promise.resolve({
+            ...RAW,
+            committed_info: {
+              end_date: '2027-01-01T00:00:00Z',
+              updation_policy: 'auto_renew'
+            },
+            sku_details: {
+              ...RAW.sku_details,
+              plan: { ...RAW.sku_details?.plan, sku_type: 'committed' }
+            }
+          })
+      }),
+      {
+        deps: {
+          confirm: (question: string) => {
+            questions.push(question);
+            return Promise.resolve(false);
+          }
+        }
+      }
+    );
+    const result = await service.update('5512', {
+      postCommitBehavior: 'delete',
+      waitTimeout: '1m'
+    });
+    expect(result).toMatchObject({ cancelled: true, changed: false });
+    expect(questions).toEqual([
+      'Endpoint 5512 will be deleted when its committed term ends at 2027-01-01T00:00:00Z. Continue?'
+    ]);
+    expect(sent).toBe(0);
+  });
+
   it('sends the next plan the new post-commit behavior needs', async () => {
     let body: Record<string, unknown> | undefined;
     let sent = 0;
@@ -954,6 +1236,51 @@ describe('endpoint service extras', () => {
       })
     ).rejects.toMatchObject({ code: 'USAGE' });
     expect(sent).toBe(0);
+  });
+
+  it('returns the endpoint as it is after a post-commit change', async () => {
+    let sent = false;
+    const setup = (afterwards: () => Promise<TirEndpointApiItem>) => {
+      sent = false;
+      return client({
+        endpointAction: () => {
+          sent = true;
+          return Promise.resolve({});
+        },
+        getEndpoint: () =>
+          sent
+            ? afterwards()
+            : Promise.resolve({
+                ...RAW,
+                committed_info: { updation_policy: 'auto_renew' },
+                sku_details: { plan: { sku_type: 'committed' } }
+              })
+      });
+    };
+    const options = {
+      force: true,
+      postCommitBehavior: 'delete' as const,
+      waitTimeout: '1m'
+    };
+
+    const result = await (
+      await makeService(
+        setup(() =>
+          Promise.resolve({
+            ...RAW,
+            committed_info: { updation_policy: 'auto_terminate' },
+            sku_details: { plan: { sku_type: 'committed' } }
+          })
+        )
+      )
+    ).update('5512', options);
+    expect(result.item?.committed?.renewal).toBe('delete');
+
+    await expect(
+      (
+        await makeService(setup(() => Promise.reject(new Error('lost'))))
+      ).update('5512', options)
+    ).rejects.toMatchObject({ doneIds: [5512], exitCode: 1 });
   });
 
   it('refuses a post-commit behavior on an hourly endpoint', async () => {
@@ -1165,7 +1492,7 @@ describe('endpoint service extras', () => {
       (await makeService(client())).logList('5512', {
         lines: '10',
         seconds: '30',
-        worker: 'w'
+        workerName: 'w'
       })
     ).rejects.toMatchObject({ code: 'USAGE' });
   });
@@ -1306,7 +1633,7 @@ describe('endpoint service edges', () => {
     await expect(
       (await makeService(client())).metricList('5512', {
         interval: '5m',
-        replica: 'not-mine',
+        workerName: 'not-mine',
         section: 'overview'
       })
     ).rejects.toMatchObject({ code: 'USAGE' });
@@ -1339,7 +1666,8 @@ describe('endpoint service edges', () => {
       ).truncated
     ).toBe(false);
     expect(
-      (await service.logList('5512', { worker: 'w', seconds: '30' })).containers
+      (await service.logList('5512', { workerName: 'w', seconds: '30' }))
+        .containers
     ).toEqual([{ container_name: 'main-container', lines: ['line'] }]);
     expect((await service.accessLogList('5512', {})).items).toEqual([
       { name: '2026-12-01-05' },
@@ -1377,6 +1705,20 @@ describe('endpoint service edges', () => {
     await expect(
       service.alertDetach('5512', { alertId: ['42'] })
     ).rejects.toMatchObject({ code: 'TIR_ENDPOINT_ALERT_NOT_ATTACHED' });
+
+    // Checked for every id first, so nothing is detached.
+    const detachAlert = vi.fn(() => Promise.resolve());
+    const partly = await makeService(
+      client({
+        detachAlert,
+        listAlertAttachments: () =>
+          Promise.resolve([{ alert: { id: 1, name: 'cpu' }, id: 900 }])
+      })
+    );
+    await expect(
+      partly.alertDetach('5512', { alertId: ['1', '999'] })
+    ).rejects.toMatchObject({ doneIds: [], message: /Alert 999 is not/ });
+    expect(detachAlert).not.toHaveBeenCalled();
   });
 
   it('enables async with an existing dataset', async () => {
@@ -1542,7 +1884,7 @@ describe('endpoint service remaining edges', () => {
         name: 'taken',
         waitTimeout: '1m'
       })
-    ).rejects.toMatchObject({ code: 'API_REQUEST_FAILED' });
+    ).rejects.toMatchObject({ code: 'TIR_ENDPOINT_NAME_TAKEN' });
   });
 
   it('maps create failures', async () => {
@@ -1573,7 +1915,7 @@ describe('endpoint service remaining edges', () => {
       (
         await makeService(make('Inference With Same Name Already exists', 400))
       ).create(opts)
-    ).rejects.toMatchObject({ code: 'API_REQUEST_FAILED' });
+    ).rejects.toMatchObject({ code: 'TIR_ENDPOINT_NAME_TAKEN' });
     await expect(
       (
         await makeService(make('SKU Inventory temporarily unavailable', 412))
@@ -1592,12 +1934,25 @@ describe('endpoint service remaining edges', () => {
         )
       ).create(opts)
     ).rejects.toMatchObject({
-      message: expect.stringContaining('detailed_info.commands') as string,
+      message: 'E2E could not read --command or --args.',
       suggestion: expect.stringContaining('--command and --args') as string
     });
     await expect(
       (await makeService(make('boom', 500))).create(opts)
     ).rejects.toMatchObject({ code: 'API_REQUEST_FAILED' });
+    // A create that may have gone through keeps saying so, whatever its text.
+    const uncertain = new AppError('failed', {
+      apiErrors: 'Inference With Same Name Already exists',
+      code: 'TIR_WRITE_UNCERTAIN',
+      httpStatus: 502
+    });
+    await expect(
+      (
+        await makeService(
+          client({ createEndpoint: () => Promise.reject(uncertain) })
+        )
+      ).create(opts)
+    ).rejects.toMatchObject({ code: 'TIR_WRITE_UNCERTAIN' });
   });
 
   it('refuses unsafe upgrade inputs', async () => {
@@ -1663,9 +2018,9 @@ describe('endpoint VPC IP', () => {
       vpcIps: [vpcIp]
     });
 
-    await expect(service.vpcAttach('5512', { vpcId: '4' })).resolves.toEqual({
-      action: 'vpc-attach',
-      connection_status: 'Connecting',
+    await expect(service.vpcAttach('5512', { vpcIpId: '4' })).resolves.toEqual({
+      action: 'vpc-ip-attach',
+      connection_status: 'connecting',
       done_ids: [4],
       endpoint_id: 5512,
       vpc_ip_ids: [4]
@@ -1687,15 +2042,16 @@ describe('endpoint VPC IP', () => {
       { vpcIps: [vpcIp] }
     );
 
-    const result = await service.vpcAttach('5512', { vpcId: '4' });
-    expect(result.connection_status).toBe('Connected');
+    const result = await service.vpcAttach('5512', { vpcIpId: '4' });
+    expect(result.connection_status).toBe('connected');
+    expect(result.done_ids).toEqual([]);
     expect(attachVpcIp).not.toHaveBeenCalled();
   });
 
   it('refuses a second VPC IP on the same endpoint', async () => {
     const service = await makeService(withVpcIps([{ id: 9 }]));
     await expect(
-      service.vpcAttach('5512', { vpcId: '4' })
+      service.vpcAttach('5512', { vpcIpId: '4' })
     ).rejects.toMatchObject({ code: 'TIR_ENDPOINT_VPC_ALREADY_ATTACHED' });
   });
 
@@ -1705,26 +2061,59 @@ describe('endpoint VPC IP', () => {
       { vpcIps: [vpcIp] }
     );
     await expect(
-      service.vpcAttach('5512', { vpcId: '4' })
+      service.vpcAttach('5512', { vpcIpId: '4' })
     ).rejects.toMatchObject({ code: 'TIR_ENDPOINT_VPC_SECURITY_GROUP' });
   });
 
-  it('lists the VPC IPs there are when the id is unknown', async () => {
+  it('says where to find VPC IPs when the id is unknown', async () => {
     const service = await makeService(client(), { vpcIps: [vpcIp] });
     await expect(
-      service.vpcAttach('5512', { vpcId: '99' })
+      service.vpcAttach('5512', { vpcIpId: '99' })
     ).rejects.toMatchObject({
       code: 'TIR_NOT_FOUND',
-      suggestion: expect.stringContaining('4 (10.20.0.15, Available)') as string
+      suggestion: expect.stringContaining('tir vpc-ip list') as string
     });
 
     const empty = await makeService(client(), { vpcIps: [] });
     await expect(
-      empty.vpcAttach('5512', { vpcId: '99' })
+      empty.vpcAttach('5512', { vpcIpId: '99' })
     ).rejects.toMatchObject({
       code: 'TIR_NOT_FOUND',
-      suggestion: expect.stringContaining('Reserve a VPC IP') as string
+      suggestion: expect.stringContaining('e2ectl tir vpc-ip create') as string
     });
+  });
+
+  it('never rewords a VPC attach or detach whose outcome is unknown', async () => {
+    const uncertain = new AppError(
+      'A VPC is already attached to the instance. VPC IP not found. Failed to detach VPC IP.',
+      { code: 'TIR_WRITE_UNCERTAIN', httpStatus: 500 }
+    );
+    const service = await makeService(
+      client({
+        attachVpcIp: () => Promise.reject(uncertain),
+        detachVpcIp: () => Promise.reject(uncertain)
+      }),
+      { vpcIps: [vpcIp] }
+    );
+    await expect(service.vpcAttach('5512', { vpcIpId: '4' })).rejects.toBe(
+      uncertain
+    );
+
+    const attached = await makeService(
+      client({
+        detachVpcIp: () =>
+          Promise.reject(
+            new AppError('VPC IP is in connecting state', {
+              code: 'TIR_WRITE_UNCERTAIN',
+              httpStatus: 500
+            })
+          ),
+        getEndpoint: () => Promise.resolve({ ...RAW, vpc_ips: [{ id: 4 }] })
+      })
+    );
+    await expect(
+      attached.vpcDetach('5512', { vpcIpId: '4' })
+    ).rejects.toMatchObject({ code: 'TIR_WRITE_UNCERTAIN' });
   });
 
   it('explains a VPC attach that the API refuses', async () => {
@@ -1742,7 +2131,7 @@ describe('endpoint VPC IP', () => {
     await expect(
       (
         await makeService(fail('VPC IP not found', 404), { vpcIps: [vpcIp] })
-      ).vpcAttach('5512', { vpcId: '4' })
+      ).vpcAttach('5512', { vpcIpId: '4' })
     ).rejects.toMatchObject({ code: 'TIR_NOT_FOUND' });
     await expect(
       (
@@ -1753,7 +2142,7 @@ describe('endpoint VPC IP', () => {
           ),
           { vpcIps: [vpcIp] }
         )
-      ).vpcAttach('5512', { vpcId: '4' })
+      ).vpcAttach('5512', { vpcIpId: '4' })
     ).rejects.toMatchObject({ code: 'TIR_ENDPOINT_VPC_SECURITY_GROUP' });
     await expect(
       (
@@ -1761,14 +2150,14 @@ describe('endpoint VPC IP', () => {
           fail('A VPC is already attached to the instance.', 400),
           { vpcIps: [vpcIp] }
         )
-      ).vpcAttach('5512', { vpcId: '4' })
+      ).vpcAttach('5512', { vpcIpId: '4' })
     ).rejects.toMatchObject({ code: 'TIR_ENDPOINT_VPC_ALREADY_ATTACHED' });
     await expect(
       (
         await makeService(fail('Failed to attach VPC IP.', 412), {
           vpcIps: [vpcIp]
         })
-      ).vpcAttach('5512', { vpcId: '4' })
+      ).vpcAttach('5512', { vpcIpId: '4' })
     ).rejects.toMatchObject({ code: 'API_REQUEST_FAILED' });
   });
 
@@ -1792,9 +2181,9 @@ describe('endpoint VPC IP', () => {
     );
 
     await expect(
-      service.vpcDetach('5512', { vpcId: '4' })
+      service.vpcDetach('5512', { vpcIpId: '4' })
     ).resolves.toMatchObject({
-      action: 'vpc-detach',
+      action: 'vpc-ip-detach',
       cancelled: false,
       changed: true,
       done_ids: [4]
@@ -1812,9 +2201,9 @@ describe('endpoint VPC IP', () => {
       { confirm: false }
     );
     await expect(
-      service.vpcDetach('5512', { vpcId: '4' })
+      service.vpcDetach('5512', { vpcIpId: '4' })
     ).resolves.toMatchObject({
-      action: 'vpc-detach',
+      action: 'vpc-ip-detach',
       cancelled: true,
       changed: false,
       done_ids: []
@@ -1825,7 +2214,7 @@ describe('endpoint VPC IP', () => {
   it('refuses to detach a VPC IP that is not attached', async () => {
     const service = await makeService(client());
     await expect(
-      service.vpcDetach('5512', { vpcId: '4' })
+      service.vpcDetach('5512', { vpcIpId: '4' })
     ).rejects.toMatchObject({ code: 'TIR_ENDPOINT_VPC_IP_NOT_ATTACHED' });
   });
 
@@ -1844,7 +2233,7 @@ describe('endpoint VPC IP', () => {
             getEndpoint: () => Promise.resolve({ ...RAW, vpc_ips: [{ id: 4 }] })
           })
         )
-      ).vpcDetach('5512', { vpcId: '4' })
+      ).vpcDetach('5512', { vpcIpId: '4' })
     ).rejects.toMatchObject({ code: 'TIR_ENDPOINT_VPC_IP_NOT_ATTACHED' });
     await expect(
       (
@@ -1860,7 +2249,7 @@ describe('endpoint VPC IP', () => {
             getEndpoint: () => Promise.resolve({ ...RAW, vpc_ips: [{ id: 4 }] })
           })
         )
-      ).vpcDetach('5512', { vpcId: '4' })
+      ).vpcDetach('5512', { vpcIpId: '4' })
     ).rejects.toMatchObject({ code: 'TIR_ENDPOINT_VPC_CONNECTING' });
     await expect(
       (
@@ -1876,7 +2265,7 @@ describe('endpoint VPC IP', () => {
             getEndpoint: () => Promise.resolve({ ...RAW, vpc_ips: [{ id: 4 }] })
           })
         )
-      ).vpcDetach('5512', { vpcId: '4' })
+      ).vpcDetach('5512', { vpcIpId: '4' })
     ).rejects.toMatchObject({ code: 'API_REQUEST_FAILED' });
   });
 
@@ -1896,7 +2285,7 @@ describe('endpoint VPC IP', () => {
     const result = await service.get('5512', {});
     expect(result.item.vpc_ips).toEqual([
       {
-        connection_status: 'Connected',
+        connection_status: 'connected',
         egress_ip: '10.20.0.99',
         id: 4,
         ip_address: '10.20.0.15',
@@ -1959,7 +2348,7 @@ describe('endpoint service reads and mapping', () => {
           ])
       })
     );
-    expect((await service.replicaList('5512', {})).items).toEqual([
+    expect((await service.workerList('5512', {})).items).toEqual([
       { name: 'is-5512-a', node: null, status: 'running' },
       { name: 'is-5512-b', node: null, status: null }
     ]);
@@ -1982,7 +2371,7 @@ describe('endpoint service reads and mapping', () => {
     const service = await makeService(client({ getMonitoring }));
     const list = await service.metricList('5512', {
       interval: '5m',
-      replica: 'is-5512-a',
+      workerName: 'is-5512-a',
       section: 'overview'
     });
     expect(getMonitoring).toHaveBeenCalledWith(5512, 'overview', {
@@ -2014,7 +2403,8 @@ describe('endpoint service reads and mapping', () => {
       })
     ).rejects.toMatchObject({
       code: 'USAGE',
-      message: 'Unknown metric "bad".'
+      message: 'Unknown metric "bad".',
+      suggestion: expect.stringContaining('Metrics with a series: ') as unknown
     });
   });
 
@@ -2055,10 +2445,10 @@ describe('endpoint service writes', () => {
     const deleteReplica = vi.fn(() => Promise.resolve());
     const forced = await (
       await makeService(client({ deleteReplica }))
-    ).replicaRestart('5512', 'is-5512-a', { force: true });
+    ).workerRestart('5512', 'is-5512-a', { force: true });
     expect(deleteReplica).toHaveBeenCalledWith(5512, 'is-5512-a');
     expect(forced).toEqual({
-      action: 'replica-restart',
+      action: 'worker-restart',
       cancelled: false,
       changed: true,
       endpoint_id: 5512,
@@ -2067,7 +2457,7 @@ describe('endpoint service writes', () => {
 
     const declined = await (
       await makeService(client({ deleteReplica }), { confirm: false })
-    ).replicaRestart('5512', 'is-5512-a', {});
+    ).workerRestart('5512', 'is-5512-a', {});
     expect(declined).toMatchObject({ cancelled: true, changed: false });
     expect(deleteReplica).toHaveBeenCalledTimes(1);
   });
@@ -2193,11 +2583,12 @@ describe('endpoint service writes', () => {
       billingType: 'committed',
       committedPlanId: '9100',
       planId: '9001',
+      postCommitBehavior: 'delete',
       waitTimeout: '1m'
     });
     expect(declined.cancelled).toBe(true);
     expect(asked[0]).toBe(
-      'This charges ? USD for 1 worker for 30 days now and is not refunded. Continue?'
+      'This charges ? USD for 1 worker for 30 days now and is not refunded. At the end of the term the endpoint is deleted. Continue?'
     );
   });
 
@@ -2230,10 +2621,10 @@ describe('endpoint service writes', () => {
   it('refuses container flags on a framework endpoint and any update of dynamo', async () => {
     const service = await makeService(client());
     await expect(
-      service.update('5512', { image: 'img:2', waitTimeout: '1m' })
+      service.update('5512', { publicImage: 'img:2', waitTimeout: '1m' })
     ).rejects.toMatchObject({
       message:
-        '--image, --command and --args are only for the custom framework.'
+        '--public-image, --command and --args are only for the custom framework.'
     });
     const dynamo = await makeService(
       client({
@@ -2520,7 +2911,7 @@ describe('endpoint service failure pass-through', () => {
             vpcIps: [vpcIp]
           }
         )
-      ).vpcAttach('5512', { vpcId: '4' })
+      ).vpcAttach('5512', { vpcIpId: '4' })
     ).rejects.toBe(socket);
     await expect(
       (
@@ -2530,13 +2921,36 @@ describe('endpoint service failure pass-through', () => {
             getEndpoint: () => Promise.resolve({ ...RAW, vpc_ips: [{ id: 4 }] })
           })
         )
-      ).vpcDetach('5512', { force: true, vpcId: '4' })
+      ).vpcDetach('5512', { force: true, vpcIpId: '4' })
     ).rejects.toBe(socket);
   });
 });
 
 describe('endpoint VPC attach edges', () => {
-  it('lists a VPC IP without an address as -', async () => {
+  it('refuses a VPC IP that something else holds', async () => {
+    const attachVpcIp = vi.fn(() => Promise.resolve({}));
+    const service = await makeService(client({ attachVpcIp }), {
+      vpcIps: [
+        {
+          connection_status: 'Connected',
+          created_at: '2026-12-01T10:00:00Z',
+          id: 4,
+          ip_address: '10.20.0.5',
+          location: 'Delhi',
+          service_id: 99,
+          service_name: 'other',
+          service_type: 'notebook',
+          status: 'Unavailable'
+        }
+      ]
+    });
+    await expect(
+      service.vpcAttach('5512', { vpcIpId: '4' })
+    ).rejects.toMatchObject({ code: 'TIR_VPC_IP_IN_USE' });
+    expect(attachVpcIp).not.toHaveBeenCalled();
+  });
+
+  it('refuses a VPC IP that is not in the project', async () => {
     const service = await makeService(client(), {
       vpcIps: [
         {
@@ -2553,10 +2967,10 @@ describe('endpoint VPC attach edges', () => {
       ]
     });
     await expect(
-      service.vpcAttach('5512', { vpcId: '4' })
+      service.vpcAttach('5512', { vpcIpId: '4' })
     ).rejects.toMatchObject({
       code: 'TIR_NOT_FOUND',
-      suggestion: 'VPC IPs here: 5 (-, Available).'
+      suggestion: expect.stringContaining('tir vpc-ip list') as unknown
     });
   });
 
@@ -2585,7 +2999,7 @@ describe('endpoint VPC attach edges', () => {
       }
     });
     expect(
-      (await service.vpcAttach('5512', { vpcId: '4' })).connection_status
+      (await service.vpcAttach('5512', { vpcIpId: '4' })).connection_status
     ).toBeNull();
   });
 });

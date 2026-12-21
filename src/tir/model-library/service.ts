@@ -109,8 +109,7 @@ export function toTirModelLibraryItem(
 
 // A model without facts of its own is described, as the console does, by its
 // parameter count, context window and smallest variant footprint.
-// ponytail: min over every variant; the console also drops variants no TIR GPU
-// can serve, so this can show a smaller figure for such a model.
+// The smallest footprint over every variant.
 function standardFacts(row: TirModelLibraryApiItem): TirModelLibraryFact[] {
   const facts: TirModelLibraryFact[] = [];
   const params = row.metadata?.parameter_count;

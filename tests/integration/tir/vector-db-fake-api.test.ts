@@ -296,16 +296,7 @@ describe('tir vector-db against a fake TIR API', () => {
           return envelope({ ...DETAIL, disk_size: 100 });
         }
       },
-      [
-        '--json',
-        'tir',
-        'vector-db',
-        'resize',
-        '7001',
-        '--nodes',
-        '5',
-        '--force'
-      ]
+      ['--json', 'tir', 'vector-db', 'scale', '7001', '--nodes', '5', '--force']
     );
 
     expect(result.exitCode).toBe(0);

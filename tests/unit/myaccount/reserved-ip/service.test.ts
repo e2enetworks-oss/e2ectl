@@ -1,3 +1,4 @@
+import { AppError } from '../../../../src/core/errors.js';
 import type {
   ConfigFile,
   ResolvedCredentials
@@ -403,6 +404,24 @@ describe('ReservedIpService', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it('names the created address when reading it back fails', async () => {
+    const { createReservedIp, listReservedIps, service } =
+      createServiceFixture();
+    createReservedIp.mockResolvedValue(sampleReservedIpSummary());
+    listReservedIps.mockRejectedValue(
+      new AppError('down', { code: 'API_REQUEST_FAILED', exitCode: 5 })
+    );
+
+    await expect(
+      service.createReservedIp({ profile: 'prod' })
+    ).rejects.toMatchObject({
+      code: 'RESERVED_IP_READ_FAILED',
+      exitCode: 1,
+      message:
+        'Reserved IP 164.52.198.54 was created, but reading it back failed.'
+    });
   });
 
   it('reserves the current node public IP through the live-reserve action path', async () => {

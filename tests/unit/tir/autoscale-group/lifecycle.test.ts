@@ -100,7 +100,7 @@ describe('tir autoscale-group lifecycle', () => {
 
     const error = await failureOf(
       harness.run(
-        verb === 'resize' ? ['resize', '501', '--nodes', '3'] : [verb, '501']
+        verb === 'resize' ? ['scale', '501', '--vms', '3'] : [verb, '501']
       )
     );
 
@@ -187,7 +187,7 @@ describe('tir autoscale-group lifecycle', () => {
     });
   });
 
-  it('resizes inside the band as a temporary hold', async () => {
+  it('scales inside the band as a temporary hold', async () => {
     const harness = await createHarness({
       client: {
         getGroup: vi.fn(() =>
@@ -198,13 +198,19 @@ describe('tir autoscale-group lifecycle', () => {
       }
     });
 
-    const result = (await harness.run(['resize', '501', '--nodes', '4'])) as {
+    const result = (await harness.run([
+      'scale',
+      '501',
+      '--vms',
+      '4',
+      '--force'
+    ])) as {
       warnings: string[];
     };
 
     expect(harness.client.resizeGroup).toHaveBeenCalledWith(501, 4);
     expect(result).toMatchObject({
-      action: 'resize',
+      action: 'scale',
       changed: true,
       resize: {
         durable: false,
@@ -214,25 +220,38 @@ describe('tir autoscale-group lifecycle', () => {
       },
       waited: false
     });
-    expect(result.warnings[0]).toContain('update 501 --min-replicas 4');
+    expect(result.warnings[0]).toContain('update 501 --min-vms 4');
     expect(result.warnings[1]).toContain('Scaling out adds billed VMs');
     expect(harness.confirm).not.toHaveBeenCalled();
   });
 
-  it('is a no-op to resize to the current count and refuses outside the band', async () => {
+  it('asks with the price before a hold that adds VMs', async () => {
+    const harness = await createHarness({ confirm: false, interactive: true });
+
+    await harness.run(['scale', '501', '--vms', '4'], { json: false });
+    expect(harness.stderr.buffer).toContain(
+      'Scaling cancelled; nothing changed.'
+    );
+    expect(harness.confirm).toHaveBeenCalledWith(
+      'Hold "web-pool" at 4 VMs for a few minutes? This adds 2 VMs at 12.7 INR per VM per hour, 25.4 INR per hour more. Continue?'
+    );
+    expect(harness.client.resizeGroup).not.toHaveBeenCalled();
+  });
+
+  it('is a no-op to scale to the current count and refuses outside the band', async () => {
     const harness = await createHarness();
 
-    expect(await harness.run(['resize', '501', '--nodes', '2'])).toMatchObject({
+    expect(await harness.run(['scale', '501', '--vms', '2'])).toMatchObject({
       changed: false
     });
     await expect(
-      harness.run(['resize', '501', '--nodes', '6'])
+      harness.run(['scale', '501', '--vms', '6'])
     ).rejects.toMatchObject({
       code: 'USAGE',
       exitCode: 2
     });
     await expect(
-      harness.run(['resize', '501', '--nodes', '1'])
+      harness.run(['scale', '501', '--vms', '1'])
     ).rejects.toMatchObject({
       code: 'USAGE'
     });
@@ -259,7 +278,7 @@ describe('tir autoscale-group lifecycle', () => {
     expect(error.doneIds).toBeUndefined();
   });
 
-  it('reports a failed resize as uncertain with the group id', async () => {
+  it('reports a failed scale as uncertain with the group id', async () => {
     const harness = await createHarness({
       client: {
         resizeGroup: vi.fn(() =>
@@ -273,7 +292,7 @@ describe('tir autoscale-group lifecycle', () => {
     });
 
     await expect(
-      harness.run(['resize', '501', '--nodes', '3'])
+      harness.run(['scale', '501', '--vms', '3', '--force'])
     ).rejects.toMatchObject({
       code: 'TIR_WRITE_UNCERTAIN',
       doneIds: [501]

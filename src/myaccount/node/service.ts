@@ -1322,8 +1322,7 @@ function toNodeWaitError(error: unknown, nodeId: number): CliError {
   );
 }
 
-// E2E answers an unknown snapshot id with a web page instead of an error,
-// so check the id against the node's snapshots first.
+// Check the id against the node's snapshots first.
 async function assertSnapshotExists(
   client: NodeClient,
   nodeId: number,
@@ -1809,7 +1808,7 @@ function resolveSavedSshKeys(
         : `Unknown SSH key IDs: ${missingIds.join(', ')}.`,
       {
         code: 'SSH_KEY_NOT_FOUND',
-        exitCode: EXIT_CODES.usage,
+        exitCode: EXIT_CODES.general,
         suggestion: `Run ${formatMyAccountCommand('ssh-key list')} to inspect saved SSH key ids, then retry with one or more listed ids.`
       }
     );

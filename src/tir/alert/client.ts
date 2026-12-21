@@ -1,4 +1,4 @@
-// API quirks:
+// API notes:
 // - Alert rows hold display labels in metric_type, operator and so on; the
 //   stored values are in the *_key fields.
 // - Lists return every row when page_no and per_page are left out.
@@ -6,8 +6,7 @@
 //   sending it in the body is not needed.
 // - Email groups take project member row ids, read from the project's
 //   member list.
-// - The group PUT reply holds the members as they were before the call;
-//   re-read with GET.
+// - Re-read a group with GET after a PUT.
 // - A group's Slack URL and bot token are never returned; config keeps the
 //   mode and, in token mode, the channel id.
 // - The Slack test sends a sample alert from the API. A webhook Slack

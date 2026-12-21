@@ -1,7 +1,4 @@
-// NOTE: This file follows the per-resource test structure.
-// For other resources still in the old structure, see tests/manual/read-only/node-read.test.ts
-// TODO: Refactor other resources (node, volume, vpc, security-group, ssh-key, reserved-ip, project)
-//       into per-resource subdirectories per tests/manual/STRUCTURE.md
+// Read-only DBaaS tests.
 
 import { access } from 'node:fs/promises';
 import path from 'node:path';

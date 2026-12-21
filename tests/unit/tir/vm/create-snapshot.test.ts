@@ -178,7 +178,7 @@ describe('tir vm create --snapshot-id', () => {
       ])
     )) as AppError;
 
-    expect(error.code).toBe('USAGE');
+    expect(error.code).toBe('TIR_IMAGE_VERSION_NOT_FOUND');
     expect(error.message).toBe('Image version 61 is not a VM image.');
   });
 

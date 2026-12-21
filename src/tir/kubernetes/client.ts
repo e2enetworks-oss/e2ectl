@@ -1,8 +1,6 @@
-// API quirks:
-// - `kind` comes from the query string on create and version list and the
-//   view overrides any body value, so it is always sent as soft_isolation.
-// - A cluster's detail GET also advances a lagging status server-side; list
-//   and get are the only cluster reads, and --wait polls get by id.
+// API notes:
+// - Create and version list send `kind` in the query.
+// - list and get are the only cluster reads; --wait polls get by id.
 // - Node pool list comes from the cluster detail: there is no pool list
 //   route, only a POST on node-pools/.
 // - A cluster that is already deleting answers delete with data:{}; the

@@ -38,13 +38,13 @@ GPU sources and GPU plans are refused.
 ```bash
 e2ectl tir autoscale-group plan list
 e2ectl tir autoscale-group create --vm-id 4102 --name web-pool --plan-id <plan-id> --disk 50 \
-  --min-replicas 2 --max-replicas 5 --metric cpu --threshold 60 --ssh-key-id 701 --wait
+  --min-vms 2 --max-vms 5 --metric cpu --threshold 60 --ssh-key-id 701 --wait
 ```
 
 - `--name` uses letters, digits, `-` and `_`, up to 128, and is unique in the project.
 - `--disk` is the disk of every VM in GB, from the source disk size up to 500. It defaults to the
   source disk.
-- The group starts with `--min-replicas` VMs (default 2) and grows to `--max-replicas` (default 5,
+- The group starts with `--min-vms` VMs (default 2) and grows to `--max-vms` (default 5,
   at most 60).
 - `--metric` is `cpu`, `memory`, `cpu-memory` or `network`. `--threshold` is a percent from 10 to 99,
   or MB/s for `network` (default 60). With `cpu-memory`, `--threshold` is the CPU percent and
@@ -70,7 +70,7 @@ A scheduled group gives its rules at create:
 
 ```bash
 e2ectl tir autoscale-group create --snapshot-id 8801 --name batch-pool --plan-id <plan-id> \
-  --min-replicas 1 --max-replicas 6 --scaling scheduled \
+  --min-vms 1 --max-vms 6 --scaling scheduled \
   --schedule "0 9 * * 1-5|3|8h" --schedule "0 20 * * 1-5|1|permanent" --ssh-key-id 701 --wait
 ```
 
@@ -79,9 +79,9 @@ e2ectl tir autoscale-group create --snapshot-id 8801 --name batch-pool --plan-id
 ```bash
 e2ectl tir autoscale-group list --status running,failed --name web
 e2ectl tir autoscale-group get 501
-e2ectl tir autoscale-group node list 501
-e2ectl tir autoscale-group node list 501 --terminated
-e2ectl tir autoscale-group node metric list 501 --node-name web-pool-7f3a9c-0 --interval 6h
+e2ectl tir autoscale-group vm list 501
+e2ectl tir autoscale-group vm list 501 --terminated
+e2ectl tir autoscale-group vm metric list 501 --vm-name web-pool-7f3a9c-0 --interval 6h
 e2ectl tir autoscale-group metric list 501 --interval 1d
 e2ectl tir autoscale-group activity list 501 --limit 20
 e2ectl tir autoscale-group load-balancer list 501
@@ -89,8 +89,8 @@ e2ectl tir autoscale-group load-balancer list 501
 
 - `get` shows the live band and the standing band, any schedule window or manual hold, the scaling
   settings, the health check, the cost estimate and the VMs. `list` and `get` readings can be up to
-  a minute old; `node list` shows when each reading was taken.
-- `metric list` and `node metric list` print current or last values; the full series is in `--json`.
+  a minute old; `vm list` shows when each reading was taken.
+- `metric list` and `vm metric list` print current or last values; the full series is in `--json`.
   `--interval` is `1h`, `6h`, `1d`, `7d` or `30d`.
 - `activity list` shows scale events and setting changes, newest first: 50 rows by default, up to 200,
   `--limit 0` for all.
@@ -102,13 +102,16 @@ e2ectl tir autoscale-group load-balancer list 501
 ## Change The Size
 
 ```bash
-e2ectl tir autoscale-group resize 501 --nodes 4
-e2ectl tir autoscale-group update 501 --min-replicas 4
+e2ectl tir autoscale-group scale 501 --vms 4
+e2ectl tir autoscale-group update 501 --min-vms 4
 ```
 
-`resize` holds a running group at a VM count inside its band for a few minutes; then the group
-scales on its own again. To keep the size, raise `--min-replicas` with `update`. Lowering
-`--max-replicas` below the running VMs asks first, then removes VMs and their disks.
+`scale` and a higher `--min-vms` ask first when they add VMs, and show the cost per hour
+(`--force` skips the question).
+
+`scale` holds a running group at a VM count inside its band for a few minutes; then the group
+scales on its own again. To keep the size, raise `--min-vms` with `update`. Lowering
+`--max-vms` below the running VMs asks first, then removes VMs and their disks.
 
 ## Change How It Scales
 
@@ -126,12 +129,12 @@ running, stopped or failed to change. Raising the band can add billed VMs.
 
 ```bash
 e2ectl tir autoscale-group schedule list 501
-e2ectl tir autoscale-group schedule create 501 --cron "0 9 * * 1-5" --count 3 --hold 8h
-e2ectl tir autoscale-group schedule update 501 91 --count 4
+e2ectl tir autoscale-group schedule create 501 --cron "0 9 * * 1-5" --vms 3 --hold 8h
+e2ectl tir autoscale-group schedule update 501 91 --vms 4
 e2ectl tir autoscale-group schedule delete 501 91 --force
 ```
 
-- Times are UTC. A rule's `--count` is the number of VMs it sets, below the group maximum.
+- Times are UTC. A rule's `--vms` is the number of VMs it sets, below the group maximum.
 - `--hold` is how long that count holds: `1h`, `8h`, `1d` and so on, from 1 minute to 30 days, or
   `permanent`. It defaults to 8h.
 - A scheduled group keeps at least one rule. VMs a schedule adds are billed.

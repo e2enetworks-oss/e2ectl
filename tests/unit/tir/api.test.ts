@@ -9,11 +9,15 @@ import {
   asUpstreamFailure,
   createTirTransport,
   formatUpfrontChargeQuestion,
+  hasInternalName,
+  isOutcomeUnknown,
   mapTirError,
   tirApiText,
   tirWaitTimeoutError,
   toTirStatus,
-  waitForDeleted
+  waitForDeleted,
+  withDeleteAtTerm,
+  withDoneIds
 } from '../../../src/tir/api.js';
 
 const credentials = {
@@ -202,6 +206,29 @@ describe('TIR error mapping', () => {
       code: 'TIR_FORBIDDEN',
       message: 'Your TIR role or policy does not allow this.'
     });
+  });
+
+  it.each([
+    [
+      "You don't have permission to access this service. Please verify your policy or project.",
+      {
+        code: 'TIR_FORBIDDEN',
+        exitCode: EXIT_CODES.general,
+        message:
+          'Your TIR role or policy does not allow this in project 91011 (Chennai3).'
+      }
+    ],
+    ['Exceeded free resource limit of 1', { code: 'TIR_FREE_LIMIT' }]
+  ])('in Chennai3, reads the 403 "%s"', async (text, expected) => {
+    const transport = createTirTransport(
+      { ...credentials, location: 'Chennai3' },
+      {
+        baseUrl: 'https://tir.example.test/gpu',
+        fetchFn: forbidden(text)
+      }
+    );
+
+    await expect(transport.get('/notebooks/')).rejects.toMatchObject(expected);
   });
 
   it.each(['POST', 'PUT', 'DELETE'] as const)(
@@ -424,6 +451,79 @@ describe('TIR error mapping', () => {
   });
 });
 
+describe('terms a user cannot act on', () => {
+  const reply = (errors: string, status: number): FetchLike =>
+    replyWith(status, 'Failed', { code: status, errors, message: 'Failed' });
+
+  it('never reach the user, whatever the product', async () => {
+    for (const [status, message] of [
+      [412, 'TIR refused the request.'],
+      [500, 'TIR could not finish the request.']
+    ] as const) {
+      const error = await tirFailure(
+        reply('The pod could not start', status),
+        'POST'
+      );
+      expect(error.message).toBe(message);
+      expect(error.details.join(' ')).not.toContain('pod');
+      expect(error.details.join(' ')).toContain('Path:');
+    }
+  });
+
+  it('leave public sentences alone', async () => {
+    const error = await tirFailure(
+      reply('Kubernetes cluster name is taken', 400),
+      'POST'
+    );
+    expect(error.message).toContain('Kubernetes cluster name is taken');
+  });
+});
+
+describe('hasInternalName', () => {
+  it('keeps a sentence that only carries a resource name the customer chose', () => {
+    expect(
+      hasInternalName(
+        "Cannot delete dataset as it is being used by Containers or VMs: 'pod-train', 'my-workflow'"
+      )
+    ).toBe(false);
+    expect(hasInternalName('CIDR overlaps VPC pod-net (10.0.0.0/24).')).toBe(
+      false
+    );
+    expect(hasInternalName('The pod is not ready.')).toBe(true);
+    expect(hasInternalName('Namespace not found')).toBe(true);
+  });
+});
+
+describe('withDeleteAtTerm', () => {
+  it('says the resource is deleted only for the delete behavior', () => {
+    const question = 'This charges 9 INR now. Continue?';
+    expect(withDeleteAtTerm(question, 'VM', 'delete')).toBe(
+      'This charges 9 INR now. At the end of the term the VM is deleted. Continue?'
+    );
+    expect(withDeleteAtTerm(question, 'VMs', 'delete', 3)).toContain(
+      'the VMs are deleted.'
+    );
+    expect(withDeleteAtTerm(question, 'VM', 'hourly')).toBe(question);
+  });
+});
+
+describe('isOutcomeUnknown', () => {
+  it('is a write with no answer, a timeout or a server error', () => {
+    const failure = (code: string, httpStatus?: number): AppError =>
+      new AppError('x', {
+        code,
+        ...(httpStatus === undefined ? {} : { httpStatus })
+      });
+    for (const status of [undefined, 200, 408, 500, 504]) {
+      expect(isOutcomeUnknown(failure('TIR_WRITE_UNCERTAIN', status))).toBe(
+        true
+      );
+    }
+    expect(isOutcomeUnknown(failure('TIR_WRITE_UNCERTAIN', 412))).toBe(false);
+    expect(isOutcomeUnknown(failure('API_REQUEST_FAILED', 500))).toBe(false);
+  });
+});
+
 describe('toTirStatus', () => {
   it.each([
     ['Initializing Worker Nodes', 'initializing_worker_nodes'],
@@ -442,6 +542,11 @@ describe('toTirStatus', () => {
     ['some new value', 'some_new_value']
   ])('turns %s into %s', (value, expected) => {
     expect(toTirStatus(value)).toBe(expected);
+  });
+
+  it('reads a missing status as unknown', () => {
+    expect(toTirStatus(undefined)).toBe('unknown');
+    expect(toTirStatus(null)).toBe('unknown');
   });
 });
 
@@ -737,6 +842,52 @@ describe('waitForDeleted', () => {
   });
 });
 
+describe('withDoneIds', () => {
+  it('returns anything that is not an AppError unchanged', () => {
+    const plain = new Error('boom');
+    expect(withDoneIds(plain, [1])).toBe(plain);
+  });
+
+  it('keeps the ids changed before the failure and the error fields', () => {
+    const error = new AppError('failed', {
+      apiErrors: { detail: 'x' },
+      code: 'TIR_WRITE_UNCERTAIN',
+      details: ['one'],
+      exitCode: 3,
+      httpStatus: 500,
+      suggestion: 'retry'
+    });
+    expect(withDoneIds(error, [5, 6])).toMatchObject({
+      apiErrors: { detail: 'x' },
+      code: 'TIR_WRITE_UNCERTAIN',
+      details: ['one'],
+      doneIds: [5, 6],
+      exitCode: 3,
+      httpStatus: 500,
+      suggestion: 'retry'
+    });
+  });
+
+  it('omits status and suggestion when the error has none', () => {
+    const rewritten = withDoneIds(
+      new AppError('failed', { code: 'API_REQUEST_FAILED' }),
+      [1]
+    ) as AppError;
+    expect(rewritten.doneIds).toEqual([1]);
+    expect(rewritten.httpStatus).toBeUndefined();
+    expect(rewritten.suggestion).toBeUndefined();
+  });
+
+  it('never says a half-done change is safe to run again', () => {
+    const error = new AppError('timed out', {
+      code: 'API_TIMEOUT',
+      exitCode: 5
+    });
+    expect(withDoneIds(error, [1])).toMatchObject({ exitCode: 1 });
+    expect(withDoneIds(error, [])).toMatchObject({ exitCode: 1 });
+  });
+});
+
 describe('afterWrite', () => {
   it('returns what the step returns', async () => {
     await expect(afterWrite(14, () => Promise.resolve('ok'))).resolves.toBe(
@@ -808,7 +959,8 @@ describe('afterWrite', () => {
       code: 'UNEXPECTED_ERROR',
       doneIds: [14],
       exitCode: 1,
-      message: 'boom'
+      message: 'boom',
+      suggestion: expect.stringContaining('before running it again')
     });
     expect((error as AppError).cause).toMatchObject({ cause: plain });
   });

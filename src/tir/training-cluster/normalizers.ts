@@ -1,7 +1,6 @@
-// API rows to CLI output. Every output object is built field by field from
-// an allow-list: created_by, auto_repair, optimal_rack, key text and the
-// other internal fields never reach a table or --json.
-import { toTirStatus } from '../api.js';
+// API rows to CLI output. Every output object is built field by field from an
+// allow-list.
+import { formatApiMemory, parseApiCount, toTirStatus } from '../api.js';
 import { toTirImageItems } from '../image/index.js';
 import { toTirPlanItem, type TirPlanApiItem } from '../plan/index.js';
 import type {
@@ -34,7 +33,10 @@ const POLICY_FROM_API: Record<string, TirPostCommitBehavior> = {
   convert_to_hourly_billing: 'hourly'
 };
 
-// Jobs the platform runs to check GPUs are named hc-<run>-<node>.
+// The billing type of a cluster on a private cluster.
+export const PRIVATE_CLUSTER_BILLING = 'private-cluster';
+
+// Health check jobs are named hc-<run>-<node>.
 const HEALTH_CHECK_JOB_NAME = /^hc-\d+-\d+$/;
 
 // The console's label for a normalized status: "initializing_worker_nodes"
@@ -63,6 +65,7 @@ export function toClusterItem(
     name: cluster.name,
     nodes: cluster.no_of_nodes ?? null,
     plan: toPlan(cluster.sku_details?.specs ?? {}),
+    private_cluster_name: cluster.private_cloud_name ?? null,
     status: toTirStatus(cluster.status),
     workers: {
       ready: cluster.workers?.ready ?? 0,
@@ -74,6 +77,19 @@ export function toClusterItem(
 function toBilling(
   cluster: TirTrainingClusterApiItem
 ): TirTrainingClusterItem['billing'] {
+  // The plan in the reply is then the private cluster's own.
+  if (typeof cluster.private_cloud_id === 'number') {
+    return {
+      billing_type: PRIVATE_CLUSTER_BILLING,
+      committed_days: null,
+      committed_until: null,
+      currency: null,
+      plan_id: null,
+      post_commit_behavior: null,
+      unit_price: null
+    };
+  }
+
   const price: Partial<TirTrainingClusterApiPrice> =
     cluster.sku_details?.plan ?? {};
   const info = cluster.committed_info ?? {};
@@ -110,13 +126,13 @@ function toPlan(
       specs.gpu_card_type === undefined || specs.gpu_card_type === null
         ? null
         : {
-            count: parseCount(specs.gpu),
-            memory: specs.gpu_memory ?? null,
+            count: parseApiCount(specs.gpu),
+            memory: formatApiMemory(specs.gpu_memory),
             type: specs.gpu_card_type
           },
-    memory: normalizeMemory(specs.memory),
+    memory: formatApiMemory(specs.memory),
     name: specs.name ?? null,
-    vcpu: parseCount(specs.cpu)
+    vcpu: parseApiCount(specs.cpu)
   };
 }
 
@@ -129,14 +145,18 @@ export function toClusterDetailItem(
   const reservedIps = (cluster.reserve_ip ?? [])
     .map((ip) => blankToNull(ip.ip_address))
     .filter((ip): ip is string => ip !== null);
-  const addresses = [...(publicIp === null ? [] : [publicIp]), ...reservedIps];
+  const vpcIp = blankToNull(cluster.tir_vpc_ip);
+  const addresses = [publicIp, ...reservedIps, vpcIp].filter(
+    (ip): ip is string => ip !== null
+  );
 
   return {
     ...toClusterItem(cluster),
     ssh: {
       commands: [...new Set(addresses)].map((ip) => `ssh root@${ip}`),
       public_ip: publicIp,
-      reserved_ips: reservedIps
+      reserved_ips: reservedIps,
+      vpc_ip: vpcIp
     },
     ssh_keys: (cluster.ssh_keys ?? []).map((key) => ({
       id: key.pk,
@@ -156,7 +176,7 @@ export function isGpuPlan(plan: TirPlanApiItem): boolean {
   return plan.series?.toUpperCase() !== 'CPU';
 }
 
-// Internal images and versions are never shown.
+// Only the images the console lists.
 export function toImageItems(
   images: TirTrainingClusterApiImage[]
 ): TirTrainingClusterImageItem[] {
@@ -180,7 +200,6 @@ export function toNodeItems(
 
   return (monitoring.node_status?.nodes ?? []).map((node) => ({
     gpu: {
-      available: node.available_gpu ?? null,
       total: node.total_gpu ?? null
     },
     name: node.node_name,
@@ -236,18 +255,4 @@ function blankToNull(value: string | null | undefined): string | null {
   return value === undefined || value === null || value.trim() === ''
     ? null
     : value.trim();
-}
-
-// Plans say "2000GB", cluster details "2000 GB": one form.
-function normalizeMemory(value: string | null | undefined): string | null {
-  return value === undefined || value === null
-    ? null
-    : value.replace(/\s+/g, '');
-}
-
-// Counts arrive as strings, and null when 0.
-function parseCount(value: string | null | undefined): number | null {
-  return value === undefined || value === null || !/^\d+$/.test(value.trim())
-    ? null
-    : Number(value);
 }

@@ -24,10 +24,10 @@ e2ectl tir database create --name orders --db-version <db-version> --plan-id <pl
   --cidr 203.0.113.42 --admin-username admin --admin-password-file - --wait
 ```
 
-- The name is 3-50 characters: lowercase letters, digits and hyphens, starting with a letter.
+- The name is 3-50 characters: lowercase letters, digits and hyphens, starting with a letter and ending with a letter or digit.
 - The disk is 30-2000 GB and only grows later.
 - At least one `--cidr` is required; it is the address or range allowed to reach the public
-  endpoint.
+  endpoint. Only exactly `0.0.0.0/0` allows anyone.
 - `--admin-username` defaults to `admin`. The password is read from `--admin-password-file` (or `-`
   for stdin), or asked with hidden input on a terminal; never put it on the command line.
 - `--extension` is the full selection of optional extensions; leave it out for the defaults, or pass
@@ -69,7 +69,7 @@ listed; the VPC route is not affected by the allowlist.
 ```bash
 e2ectl tir database replica add 9101 --wait
 e2ectl tir database node list 9101
-e2ectl tir database replica remove 9101 --replica pg-9101-r1 --wait
+e2ectl tir database replica remove 9101 --node-name pg-9101-r1 --wait
 ```
 
 A replica runs the same plan and storage and adds to the bill; `replica add` asks first with the
@@ -181,7 +181,7 @@ The item keys that matter to scripts are `id`, `name`, `status`, `engine`, `engi
 `vpc_id`. `status` is in lower case, such as `creating`, `running`, `degraded`, `stopped` or
 `failed`. `waited` is `true` only with `--wait`; without it, poll `get` until `status` settles.
 `cancelled` is `false` in JSON, because JSON never prompts; a command that needs confirmation exits
-2 and asks for `--force`. `changed` is `false` when the database was already in the asked state.
+2 and asks for `--force`. In `list`, `parameter_group_id` is always `null`; read it from `get`. `changed` is `false` when the database was already in the asked state.
 
 ## When something is wrong
 

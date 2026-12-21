@@ -2,6 +2,7 @@
 import { createProgram } from '../../../../src/app/program.js';
 import type { CliRuntime } from '../../../../src/app/runtime.js';
 import { ConfigStore } from '../../../../src/config/store.js';
+import type { TirAlertClient } from '../../../../src/tir/alert/index.js';
 import type { TirDatasetClient } from '../../../../src/tir/dataset/index.js';
 import type { TirImageApiItem } from '../../../../src/tir/image/index.js';
 import type {
@@ -296,6 +297,7 @@ export function readsOf(
 
 export interface Harness {
   confirm: ReturnType<typeof vi.fn>;
+  alerts: { getAlert: ReturnType<typeof vi.fn> };
   datasets: { listDatasets: ReturnType<typeof vi.fn> };
   images: { listImages: ReturnType<typeof vi.fn> };
   notebooks: FakeNotebookClient;
@@ -347,6 +349,11 @@ export async function createHarness(
   });
   const harness = {
     confirm: vi.fn(() => Promise.resolve(true)),
+    alerts: {
+      getAlert: vi.fn((id: number) =>
+        Promise.resolve({ id, resource_type_key: 'vm' })
+      )
+    },
     datasets: { listDatasets: vi.fn(() => Promise.resolve(DATASETS)) },
     images: {
       listImages: vi.fn((query: { appName?: string; notAppName?: string }) =>
@@ -452,6 +459,7 @@ export async function createHarness(
   const runtime: CliRuntime & { pollIntervalMs: number } = {
     ...createTestRuntime({
       confirm: harness.confirm,
+      createTirAlertClient: () => harness.alerts as unknown as TirAlertClient,
       createTirDatasetClient: () =>
         harness.datasets as unknown as TirDatasetClient,
       createTirImageClient: () => harness.images,
