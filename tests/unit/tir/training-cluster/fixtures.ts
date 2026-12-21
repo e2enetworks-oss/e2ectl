@@ -731,6 +731,8 @@ export const OTHER_CLIENTS: Partial<CliRuntime> = {
     }) as never,
   createTirSecurityGroupClient: () =>
     ({
+      getSecurityGroup: (id: number) =>
+        Promise.resolve({ id, is_ssh_port_enabled: true }),
       listSecurityGroups: () =>
         Promise.resolve([
           {

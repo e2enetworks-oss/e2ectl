@@ -25,7 +25,7 @@ import {
 } from '../private-cluster/index.js';
 import { assertUsableReservedIp } from '../reserved-ip/index.js';
 import {
-  findSshGroup,
+  chooseSshSecurityGroup,
   type TirSecurityGroupClient
 } from '../security-group/index.js';
 import { resolveSshKeys } from '../ssh-key/index.js';
@@ -364,43 +364,17 @@ async function lookUp(
   };
 }
 
-// With keys and no group, the project's SSH group, as the console picks it.
+// Without keys no group is needed; with keys, the SSH group as the console
+// picks it.
 async function chooseSecurityGroup(
   client: TirSecurityGroupClient,
   id: number | undefined,
   hasKeys: boolean
 ): Promise<SecurityGroupChoice> {
-  if (id !== undefined) {
-    const opensSsh = hasKeys
-      ? (await client.getSecurityGroup(id)).is_ssh_port_enabled !== false
-      : true;
-    return {
-      defaulted: false,
-      id,
-      warning: opensSsh
-        ? undefined
-        : `Security group ${id} does not open port 22, so SSH will not connect until it does.`
-    };
-  }
   if (!hasKeys) {
-    return { defaulted: false, id: undefined, warning: undefined };
+    return { defaulted: false, id, warning: undefined };
   }
-
-  const group = await findSshGroup(client);
-  if (group === undefined) {
-    throw usageError(
-      'This project has no SSH security group to use with --ssh-key-id.',
-      `Pass --security-group-id <id>; run \`${formatTirCommand('security-group list')}\`.`
-    );
-  }
-  const using = `Using security group ${group.id} (${group.name}), the project's SSH group.`;
-  return {
-    defaulted: true,
-    id: group.id,
-    warning: group.is_ssh_port_enabled
-      ? using
-      : `${using} It does not open port 22, so SSH will not connect until it does.`
-  };
+  return await chooseSshSecurityGroup(client, id);
 }
 
 async function checkDatasets(

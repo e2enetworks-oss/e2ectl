@@ -45,7 +45,7 @@ import {
 } from '../reserved-ip/index.js';
 import type { TirVpcClient } from '../vpc/index.js';
 import {
-  findSshGroup,
+  chooseSshSecurityGroup,
   type TirSecurityGroupClient
 } from '../security-group/index.js';
 import {
@@ -2286,24 +2286,12 @@ export class TirTrainingClusterService {
     credentials: ResolvedTirCredentials,
     id: number | undefined
   ): Promise<{ id: number; warning?: string }> {
-    if (id !== undefined) {
-      return { id };
-    }
-
     // The console pre-selects the project's SSH group once keys are added.
-    const group = await findSshGroup(
-      this.dependencies.createTirSecurityGroupClient(credentials)
+    const { warning, ...group } = await chooseSshSecurityGroup(
+      this.dependencies.createTirSecurityGroupClient(credentials),
+      id
     );
-    if (group === undefined) {
-      throw usageError(
-        'This project has no default SSH security group.',
-        'Pass --security-group-id; run `e2ectl tir security-group list`.'
-      );
-    }
-    return {
-      id: group.id,
-      warning: `Using security group ${group.id} (${group.name})`
-    };
+    return warning === undefined ? group : { ...group, warning };
   }
 
   // The API needs each mount's real storage name.

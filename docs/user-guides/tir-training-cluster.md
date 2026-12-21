@@ -13,7 +13,8 @@ cancel a job; do that over SSH.
   `--account-id`, `--project-id` and `--location` for one run.
 - One of your SSH keys: `e2ectl tir ssh-key list` (see [TIR access](./tir-access.md)).
 - A security group with port 22 open. Without `--security-group-id`, `create` uses the project's
-  SSH security group and names it.
+  SSH security group and names it. A group that does not open port 22 gets a warning, since SSH
+  will not connect until it does.
 - At least one storage volume to mount: an SFS, a PFS (Delhi only) or an object-storage dataset,
   which is mounted read-only (see [TIR storage](./tir-storage.md)).
 - Enough credits. On a free-credit account, a cluster is deleted if your credits go negative.

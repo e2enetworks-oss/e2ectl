@@ -214,7 +214,9 @@ describe('tir training-cluster against a fake TIR API', () => {
           ],
           security_group_id: 41,
           waited: true,
-          warnings: ['Using security group 41 (Default-SSH-Security-Group)']
+          warnings: [
+            "Using security group 41 (Default-SSH-Security-Group), the project's SSH group."
+          ]
         });
         expect(result.stdout).not.toContain('owner@example.com');
         expect(result.stdout).not.toContain('AAAAsecret');

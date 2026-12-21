@@ -242,7 +242,9 @@ describe('tir training-cluster create', () => {
       items: [{ id: 501, status: 'creating' }],
       security_group_id: 41,
       waited: false,
-      warnings: ['Using security group 41 (Default-SSH-Security-Group)']
+      warnings: [
+        "Using security group 41 (Default-SSH-Security-Group), the project's SSH group."
+      ]
     });
   });
 
@@ -376,7 +378,7 @@ describe('tir training-cluster create', () => {
       code: 'USAGE',
       exitCode: 2,
       suggestion:
-        'Pass --security-group-id; run `e2ectl tir security-group list`.'
+        'Pass --security-group-id <id>; run `e2ectl tir security-group list`.'
     });
     expect(mocks.createCluster).not.toHaveBeenCalled();
   });
@@ -389,6 +391,29 @@ describe('tir training-cluster create', () => {
     expect(json(await runCli(['--json', ...args], mocks))).not.toHaveProperty(
       'warnings'
     );
+  });
+
+  it('warns when the given security group does not open port 22', async () => {
+    const mocks = clientMocks();
+    const output = await runCli(
+      ['--json', ...CREATE, '--security-group-id', '40'],
+      mocks,
+      {
+        runtime: {
+          createTirSecurityGroupClient: () =>
+            ({
+              getSecurityGroup: (id: number) =>
+                Promise.resolve({ id, is_ssh_port_enabled: false })
+            }) as never
+        }
+      }
+    );
+    expect(mocks.createCluster.mock.calls[0]?.[0].security_group_id).toBe(40);
+    expect(json(output)).toMatchObject({
+      warnings: [
+        'Security group 40 does not open port 22, so SSH will not connect until it does.'
+      ]
+    });
   });
 
   it.each([
