@@ -1,6 +1,8 @@
 // Flag parsing for load balancers, backend groups and rules: every check
 // that needs no API call, and the request bodies built from the flags.
 import { normalizePositiveId } from '../../core/normalize.js';
+import { parseWaitTimeout } from '../../core/waiter.js';
+import { toTirStatus } from '../api.js';
 import { usageError } from './errors.js';
 import { ALGORITHM_TO_API } from './mappers.js';
 import type {
@@ -31,6 +33,20 @@ export const HTTP_METHODS = [
 ];
 const MAX_WEIGHT = 1000;
 const MAX_PORT = 65535;
+const LIST_STATUSES = [
+  'initializing',
+  'running',
+  'stopped',
+  'failed',
+  'done',
+  'deleting',
+  'updating',
+  'active',
+  'error'
+];
+const DOMAIN_PATTERN =
+  /^(?!-)[a-z0-9-]{1,63}(?<!-)(?:\.(?!-)[a-z0-9-]{1,63}(?<!-))*\.[a-z]{2,63}$/;
+const PLATFORM_DOMAIN = /(?:^|\.)e2enetworks\.net$/;
 
 // The console's defaults for a new group.
 export const GROUP_DEFAULTS = {
@@ -96,6 +112,86 @@ export function requiredText(
     );
   }
   return text;
+}
+
+export function normalizeLoadBalancerId(value: string): number {
+  return normalizePositiveId(value, 'Load balancer ID', '<loadBalancerId>');
+}
+
+export function normalizeGroupId(value: string): number {
+  return normalizePositiveId(value, 'Backend group ID', '<backendGroupId>');
+}
+
+export function normalizeRuleId(value: string): number {
+  return normalizePositiveId(value, 'Rule ID', '<ruleId>');
+}
+
+export function sortKeys(value: unknown): unknown {
+  if (Array.isArray(value)) {
+    return value.map(sortKeys);
+  }
+  if (typeof value === 'object' && value !== null) {
+    return Object.fromEntries(
+      Object.keys(value)
+        .sort()
+        .map((key) => [key, sortKeys((value as Record<string, unknown>)[key])])
+    );
+  }
+  return value;
+}
+
+export function frontendProtocols(values: string[] | undefined): string[] {
+  const protocols: string[] = [];
+  for (const value of values ?? ['https']) {
+    const protocol = value.trim().toUpperCase();
+    if (protocol !== 'HTTP' && protocol !== 'HTTPS') {
+      throw usageError(
+        '--protocol must be http or https.',
+        'Pass --protocol https, --protocol http, or both.'
+      );
+    }
+    if (!protocols.includes(protocol)) {
+      protocols.push(protocol);
+    }
+  }
+  return protocols;
+}
+
+export function listStatus(value: string): string {
+  const status = toTirStatus(value);
+  if (!LIST_STATUSES.includes(status)) {
+    throw usageError(
+      `"${value}" is not a load balancer status.`,
+      `Pass --status with ${LIST_STATUSES.join(', ')}.`
+    );
+  }
+  return status;
+}
+
+export function normalizeDomain(value: string): string {
+  const domain = value.trim().toLowerCase().replace(/\.$/, '');
+  if (PLATFORM_DOMAIN.test(domain)) {
+    throw usageError(
+      'The E2E address is already served; a custom domain is your own.',
+      'Pass a domain you own, such as api.example.com.'
+    );
+  }
+  if (!DOMAIN_PATTERN.test(domain)) {
+    throw usageError(
+      `"${value}" is not a domain name.`,
+      'Pass a domain you own, such as api.example.com.'
+    );
+  }
+  return domain;
+}
+
+export function readTimeout(
+  options: { wait?: boolean; waitTimeout: string },
+  fallback: string
+): number | undefined {
+  return options.wait === true
+    ? parseWaitTimeout(options.waitTimeout || fallback)
+    : undefined;
 }
 
 // ---------------------------------------------------------------------------

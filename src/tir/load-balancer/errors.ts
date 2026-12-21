@@ -350,3 +350,32 @@ export function lbError(
     suggestion
   });
 }
+
+export function notReadyError(
+  what: string,
+  wanted: string,
+  product: string
+): CliError {
+  return lbError(
+    'TIR_NOT_RUNNING',
+    `${what}; only a ${wanted} one can be a backend.`,
+    `Pick a ${wanted} one from \`${formatTirCommand(`${product} list`)}\`.`
+  );
+}
+
+// A refused upload names the field, never the key; say how to fix it.
+export function certificateError(error: unknown): unknown {
+  if (
+    error instanceof AppError &&
+    error.code === 'API_REQUEST_FAILED' &&
+    error.httpStatus === 400
+  ) {
+    return rebuildError(error, {
+      code: 'USAGE',
+      exitCode: EXIT_CODES.usage,
+      suggestion:
+        'Check that --cert-file is the PEM chain (leaf first) and --private-key-file is its unencrypted key.'
+    });
+  }
+  return error;
+}
