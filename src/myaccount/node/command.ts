@@ -4,18 +4,18 @@ import { addContextOptions } from '../../app/context-options.js';
 import { formatMyAccountCommand } from '../api.js';
 import type { CliRuntime } from '../../app/index.js';
 import { renderNodeResult, renderNodeSnapshotResult } from './formatter.js';
-import {
-  NodeService,
-  type NodeCatalogPlansOptions,
-  type NodeContextOptions,
-  type NodeDeleteOptions,
-  type NodePublicIpDetachOptions,
-  type NodeSaveImageOptions,
-  type NodeSnapshotDeleteOptions,
-  type NodeUpgradeOptions,
-  type NodeVolumeActionOptions,
-  type NodeVpcActionOptions
-} from './service.js';
+import { NodeService } from './service.js';
+import type {
+  NodeCatalogPlansOptions,
+  NodeContextOptions,
+  NodeDeleteOptions,
+  NodePublicIpDetachOptions,
+  NodeSaveImageOptions,
+  NodeSnapshotDeleteOptions,
+  NodeUpgradeOptions,
+  NodeVolumeActionOptions,
+  NodeVpcActionOptions
+} from './types.js';
 
 interface GlobalOptions {
   json?: boolean;

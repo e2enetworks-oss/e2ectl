@@ -3,7 +3,9 @@ import { stableStringify } from '../../../../src/core/json.js';
 import {
   formatNodeCatalogCommittedOptionsTable,
   formatNodeCatalogOsTable,
-  formatNodeCatalogPlansTable,
+  formatNodeCatalogPlansTable
+} from '../../../../src/myaccount/node/catalog-formatter.js';
+import {
   renderNodeResult,
   formatNodeCreateResult,
   formatNodeDetails,
