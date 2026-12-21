@@ -47,8 +47,8 @@ export function renderTirPlanTable(
   return `${table.toString()}\nCommitted plan ids and prices are in --json.\n`;
 }
 
-// A plan of another family shows its family, as the console's tab does;
-// --json keeps the series as sent.
+// In the table a plan of another family shows its family, as the console's
+// tab does.
 function formatSeries(item: TirPlanItem): string {
   return cannotRenew(item) ? planFamily(item).toUpperCase() : item.series;
 }

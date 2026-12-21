@@ -313,6 +313,12 @@ describe('tir private-cluster create', () => {
         sku_item_price_id: 915
       })
     );
+
+    // The human output says what happens at the end of the term.
+    const shown = await run(base.slice(1), { client });
+    expect(shown.stdout).toContain(
+      'At the end of the term it moves to hourly billing.'
+    );
   });
 
   it('moves an explicit hourly choice to its standard plan', async () => {

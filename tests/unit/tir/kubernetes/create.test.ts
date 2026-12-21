@@ -155,6 +155,21 @@ describe('tir kubernetes create', () => {
     expect(harness.confirm.mock.calls[0]?.[0]).toContain(
       'At the end of the term the control plane renews and charges again, and the node pool moves to hourly billing.'
     );
+
+    harness.confirm.mockClear();
+    await harness.run(
+      [
+        ...BASE,
+        '--control-plane-billing-type',
+        'committed',
+        '--control-plane-committed-plan-id',
+        '2699'
+      ],
+      { json: false }
+    );
+    expect(harness.confirm.mock.calls[0]?.[0]).toContain(
+      'At the end of the term the control plane renews and charges again.'
+    );
   });
 
   it('sends auto-renew as the committed plan itself', async () => {
