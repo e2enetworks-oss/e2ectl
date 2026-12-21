@@ -1,10 +1,18 @@
-// The PUT bodies for endpoint update and upgrade. An update sends the whole
-// record, so every field is rebuilt from the RAW pre-read, never from the
-// normalized copy.
+// The PUT bodies for endpoint update and upgrade, and the checks update runs
+// before it sends one. An update sends the whole record, so every field is
+// rebuilt from the RAW pre-read, never from the normalized copy.
 import { CliError, EXIT_CODES } from '../../core/errors.js';
+import { readTextInput } from '../../core/text-input.js';
 import { formatTirCommand } from '../api.js';
-import { encodeList } from './create.js';
-import type { TirEndpointApiItem, TirPostCommitBehavior } from './types.js';
+import { usage } from './checks.js';
+import { parseEnvFlags, parseEnvLines } from './create.js';
+import { asRecord } from './mappers.js';
+import { encodeList } from './source.js';
+import type {
+  TirEndpointApiItem,
+  TirEndpointUpdateOptions,
+  TirPostCommitBehavior
+} from './types.js';
 
 interface EnvVar {
   key: string;
@@ -359,4 +367,97 @@ function numberOrUndefined(value: unknown): number | undefined {
   return typeof value === 'number' && Number.isFinite(value)
     ? value
     : undefined;
+}
+
+export function restartQuestion(env: EnvChange | undefined): string {
+  const removed = env?.remove ?? [];
+  return removed.length === 0
+    ? 'This restarts the endpoint.'
+    : `This removes ${removed.join(', ')} and restarts the endpoint.`;
+}
+
+// --env and --env-file set or add variables; only --remove-env takes one away.
+export async function readEnvChange(
+  raw: TirEndpointApiItem,
+  options: TirEndpointUpdateOptions
+): Promise<EnvChange | undefined> {
+  const { env, envFile, removeEnv } = options;
+  if (env === undefined && envFile === undefined && removeEnv === undefined) {
+    return undefined;
+  }
+  const set = [
+    ...parseEnvFlags(env ?? []),
+    ...(envFile === undefined
+      ? []
+      : parseEnvLines(await readTextInput(envFile, '--env-file')))
+  ];
+  const remove = [...new Set((removeEnv ?? []).map((key) => key.trim()))];
+  const current = new Set(
+    envEntries(
+      asRecord(asRecord(raw.custom_endpoint_details).resource_details)
+        .env_variables
+    ).map((entry) => entry.key)
+  );
+  for (const key of remove) {
+    if (key === 'HF_HOME' || key.startsWith('E2E_TIR_')) {
+      throw usage(
+        `${key} is set by the platform and cannot be removed.`,
+        'Drop it from --remove-env.'
+      );
+    }
+    if (set.some((entry) => entry.key === key)) {
+      throw usage(
+        `${key} is in both --remove-env and the variables to set.`,
+        'Pass it once.'
+      );
+    }
+    if (!current.has(key)) {
+      throw usage(
+        `The endpoint has no variable named ${key}.`,
+        'Pass --remove-env with a name from `e2ectl tir endpoint get <endpointId>`.'
+      );
+    }
+  }
+  return { remove, set };
+}
+
+export function sameUpdateBody(
+  raw: TirEndpointApiItem,
+  override: UpdateOverride,
+  custom: boolean
+): boolean {
+  return (
+    (override.name === undefined || override.name === raw.name) &&
+    override.command === undefined &&
+    override.args === undefined &&
+    override.env === undefined &&
+    override.image === undefined &&
+    !custom
+  );
+}
+
+export function assertNoForbiddenUpdate(
+  raw: TirEndpointApiItem,
+  options: TirEndpointUpdateOptions
+): void {
+  if (
+    (options.publicImage !== undefined ||
+      options.command !== undefined ||
+      options.args !== undefined) &&
+    raw.framework !== 'custom'
+  ) {
+    throw usage(
+      '--public-image, --command and --args are only for the custom framework.',
+      'Drop them.'
+    );
+  }
+  if (
+    raw.framework === 'dynamo' ||
+    raw.framework === 'tir_optimised_framework'
+  ) {
+    throw usage(
+      `This endpoint cannot be updated.`,
+      'Change it in the console.'
+    );
+  }
 }
