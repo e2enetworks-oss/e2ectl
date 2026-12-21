@@ -1,0 +1,211 @@
+// Committed plan prices, the upfront-charge questions, the billing summary
+// each command prints, and the renewal rules for a committed node pool.
+import { formatTirCommand, formatUpfrontChargeQuestion } from '../api.js';
+import type { TirPostCommitBehavior } from '../notebook/index.js';
+import type { TirPlanItem } from '../plan/index.js';
+import {
+  findCommittedPrice,
+  KUBERNETES_PLAN_LIST,
+  usage,
+  type CommittedChoice,
+  type HourlyPlanChoice,
+  type PoolBilling
+} from './checks.js';
+import type {
+  TirKubernetesBillingSummary,
+  TirKubernetesNodePool
+} from './types.js';
+
+export function committedFor(
+  plan: HourlyPlanChoice,
+  billing: PoolBilling
+): CommittedChoice | undefined {
+  if (billing.committedPlanId === undefined) {
+    return undefined;
+  }
+  return findCommittedPrice(
+    plan.item,
+    billing.committedPlanId,
+    billing.postCommitBehavior
+  );
+}
+
+export function requireSkuId(plan: HourlyPlanChoice): number {
+  if (plan.item.sku_id === null) {
+    throw usage(
+      `Plan ${plan.planId} has no SKU id.`,
+      `Run \`${formatTirCommand(KUBERNETES_PLAN_LIST)}\` again.`
+    );
+  }
+  return plan.item.sku_id;
+}
+
+function isPricedPool(pool: {
+  choice: CommittedChoice;
+  nodes: number;
+}): pool is {
+  choice: CommittedChoice & { days: number; price: number };
+  nodes: number;
+} {
+  return pool.choice.price !== null && pool.choice.days !== null;
+}
+
+export function chargeBody(
+  pools: { choice: CommittedChoice | undefined; nodes: number }[]
+): string | undefined {
+  const charged = pools.filter(
+    (pool): pool is { choice: CommittedChoice; nodes: number } =>
+      pool.choice !== undefined
+  );
+  if (charged.length === 0) {
+    return undefined;
+  }
+
+  if (charged.some((pool) => !isPricedPool(pool))) {
+    return `This charges the committed plan${charged.length > 1 ? 's' : ''} now and is not refunded.`;
+  }
+  const priced = charged.filter(isPricedPool);
+  const first = priced[0]!.choice;
+
+  // Pools on different terms or currencies cannot share one summed line.
+  const sameTerms = priced.every(
+    (pool) =>
+      pool.choice.currency === first.currency && pool.choice.days === first.days
+  );
+  if (!sameTerms) {
+    return priced
+      .map((pool) =>
+        formatUpfrontChargeQuestion(
+          {
+            currency: pool.choice.currency,
+            days: pool.choice.days,
+            nodes: pool.nodes,
+            price: pool.choice.price * pool.nodes
+          },
+          { question: false }
+        )
+      )
+      .join(' ');
+  }
+
+  const total = priced.reduce(
+    (sum, pool) => sum + pool.choice.price * pool.nodes,
+    0
+  );
+  return formatUpfrontChargeQuestion(
+    {
+      currency: first.currency,
+      days: first.days,
+      price: total
+    },
+    { question: false }
+  );
+}
+
+export function chargeQuestion(
+  pools: { choice: CommittedChoice | undefined; nodes: number }[]
+): string | undefined {
+  const body = chargeBody(pools);
+  return body === undefined ? undefined : `${body} Continue?`;
+}
+
+export function billingExtras(
+  controlPlan: HourlyPlanChoice,
+  controlBilling: PoolBilling,
+  poolPlan: HourlyPlanChoice,
+  poolBilling: PoolBilling
+): {
+  billing?: {
+    control_plane: TirKubernetesBillingSummary;
+    node_pool: TirKubernetesBillingSummary;
+  };
+} {
+  if (!controlBilling.given && !poolBilling.given) {
+    return {};
+  }
+  return {
+    billing: {
+      control_plane: billingSummary(controlPlan.planId, controlBilling),
+      node_pool: billingSummary(poolPlan.planId, poolBilling)
+    }
+  };
+}
+
+export function billingExtra(
+  plan: HourlyPlanChoice,
+  billing: PoolBilling
+): { billing?: TirKubernetesBillingSummary } {
+  return billing.given ? { billing: billingSummary(plan.planId, billing) } : {};
+}
+
+function billingSummary(
+  hourlyPlanId: number,
+  billing: PoolBilling
+): TirKubernetesBillingSummary {
+  return {
+    billing_type: billing.billingType,
+    committed_plan_id: billing.committedPlanId ?? null,
+    plan_id: hourlyPlanId,
+    post_commit_behavior:
+      billing.billingType === 'committed' ? billing.postCommitBehavior : null
+  };
+}
+
+export function assertRenewal(
+  pool: TirKubernetesNodePool,
+  poolId: number,
+  behavior: TirPostCommitBehavior | undefined
+): { behavior: TirPostCommitBehavior; changed: boolean } {
+  if (behavior === undefined) {
+    throw usage(
+      'Nothing to update.',
+      'Pass --post-commit-behavior, or --billing-type committed --committed-plan-id to convert.'
+    );
+  }
+  if (pool.commitment === null) {
+    throw usage(
+      `Pool ${poolId} is hourly; --post-commit-behavior alone changes a committed pool's renewal.`,
+      'To move it to committed, pass --billing-type committed --committed-plan-id <id>.'
+    );
+  }
+  return {
+    behavior,
+    changed: pool.commitment.post_commit_behavior !== behavior
+  };
+}
+
+export function renewalNextPlan(
+  behavior: TirPostCommitBehavior,
+  pool: TirKubernetesNodePool,
+  source: TirPlanItem
+): number {
+  const next =
+    behavior === 'auto-renew'
+      ? (pool.plan?.plan_id ?? null)
+      : (source.hourly?.plan_id ?? null);
+  if (next === null) {
+    throw usage(
+      `Plan ${pool.plan?.plan_id ?? pool.id} has no hourly plan to continue on.`,
+      'Use --post-commit-behavior auto-renew.'
+    );
+  }
+  return next;
+}
+
+export function findPlanForPool(
+  plans: TirPlanItem[],
+  planId: number | null | undefined
+): TirPlanItem {
+  const byPlan = plans.find(
+    (candidate) =>
+      candidate.hourly?.plan_id === planId ||
+      candidate.committed.some((price) => price.plan_id === planId)
+  );
+  if (byPlan !== undefined) {
+    return byPlan;
+  }
+  throw usage(
+    `Plan ${planId ?? '<id>'} is not in the Kubernetes plan list.`,
+    `Run \`${formatTirCommand(KUBERNETES_PLAN_LIST)}\`.`
+  );
+}

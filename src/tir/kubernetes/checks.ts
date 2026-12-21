@@ -468,6 +468,13 @@ export function noExecuteWarning(taints: ApiTaint[]): string | undefined {
     : undefined;
 }
 
+export function warningsOf(...lines: (string | undefined)[]): {
+  warnings?: string[];
+} {
+  const warnings = lines.filter((line): line is string => line !== undefined);
+  return warnings.length === 0 ? {} : { warnings };
+}
+
 // --- scale ----------------------------------------------------------------
 
 export interface ScalePlan {

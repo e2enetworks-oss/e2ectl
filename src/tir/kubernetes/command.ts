@@ -4,14 +4,8 @@ import { addTirContextOptions } from '../../app/context-options.js';
 import type { CliRuntime } from '../../app/runtime.js';
 import { formatTirCommand } from '../api.js';
 import { renderTirKubernetesResult } from './formatter.js';
-import {
-  KUBERNETES_CREATE_WAIT_TIMEOUT,
-  KUBERNETES_DELETE_WAIT_TIMEOUT,
-  KUBERNETES_NODE_POOL_DELETE_WAIT_TIMEOUT,
-  KUBERNETES_NODE_POOL_WAIT_TIMEOUT,
-  KUBERNETES_SCALE_WAIT_TIMEOUT,
-  TirKubernetesService
-} from './service.js';
+import { TirKubernetesNodePoolService } from './node-pool-service.js';
+import { TirKubernetesService } from './service.js';
 import type {
   TirKubernetesCommandResult,
   TirKubernetesContextOptions,
@@ -23,9 +17,17 @@ import type {
   TirKubernetesNodePoolCreateOptions,
   TirKubernetesNodePoolDeleteOptions,
   TirKubernetesReservedIpOptions,
+  TirKubernetesRuntime,
   TirKubernetesScaleOptions,
   TirKubernetesUpdateOptions
 } from './types.js';
+import {
+  KUBERNETES_CREATE_WAIT_TIMEOUT,
+  KUBERNETES_DELETE_WAIT_TIMEOUT,
+  KUBERNETES_NODE_POOL_DELETE_WAIT_TIMEOUT,
+  KUBERNETES_NODE_POOL_WAIT_TIMEOUT,
+  KUBERNETES_SCALE_WAIT_TIMEOUT
+} from './waits.js';
 
 interface GlobalOptions {
   json?: boolean;
@@ -57,7 +59,7 @@ function addWaitOptions(
 export function buildTirKubernetesCommand(runtime: CliRuntime): Command {
   const pollIntervalMs = (runtime as CliRuntime & { pollIntervalMs?: number })
     .pollIntervalMs;
-  const service = new TirKubernetesService({
+  const dependencies: TirKubernetesRuntime = {
     confirm: (message) => runtime.confirm(message),
     createTirKubernetesClient: (credentials) =>
       runtime.createTirKubernetesClient(credentials),
@@ -74,7 +76,8 @@ export function buildTirKubernetesCommand(runtime: CliRuntime): Command {
     ...(pollIntervalMs === undefined ? {} : { pollIntervalMs }),
     stderr: runtime.stderr,
     store: runtime.store
-  });
+  };
+  const service = new TirKubernetesService(dependencies);
   const command = new Command('kubernetes').description(
     'Manage TIR Kubernetes clusters: the control plane, worker pools, the VPC they join and kubectl access.'
   );
@@ -153,7 +156,9 @@ export function buildTirKubernetesCommand(runtime: CliRuntime): Command {
   );
 
   command.addCommand(buildKubeconfigCommands(service, write));
-  command.addCommand(buildNodePoolCommands(service, write));
+  command.addCommand(
+    buildNodePoolCommands(new TirKubernetesNodePoolService(dependencies), write)
+  );
   command.addCommand(buildReservedIpCommands(service, write));
   command.addCommand(buildMetricCommands(service, write));
 
@@ -361,7 +366,7 @@ function buildKubeconfigCommands(
 }
 
 function buildNodePoolCommands(
-  service: TirKubernetesService,
+  service: TirKubernetesNodePoolService,
   write: Write
 ): Command {
   const pool = new Command('node-pool').description(
