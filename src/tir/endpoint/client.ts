@@ -1,7 +1,6 @@
 // API notes:
 // - Endpoint list filters (name/status/framework) need is_advanced_search=true,
 //   so the caller always sets it when filtering.
-// - A missing endpoint detail answers 401 "inference not found", not 404.
 // - Update is a non-partial full replace; the caller builds the whole body.
 // - Every command reads the endpoint in its project first.
 // - The monitoring window is at most 7d.

@@ -1588,7 +1588,7 @@ function isRunning(raw: TirNotebookApiItem): boolean {
   return toTirStatus(raw.status) === 'ready';
 }
 
-// An all-failed batch answers 400 with errors.failed, not a created list.
+// The VMs a batch create could not make, from errors.failed.
 function batchFailures(
   error: unknown
 ): { error: unknown; name: string }[] | undefined {

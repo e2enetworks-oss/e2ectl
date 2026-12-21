@@ -503,8 +503,7 @@ export class TirDatasetService {
   }
 }
 
-// A detail read answers 412 when its status sync fails for a moment. In a
-// wait that counts as a failed read worth trying again (exit 5), so one
+// A failed detail read inside a wait is worth trying again (exit 5), so one
 // hiccup does not end it.
 function retryableSyncFailure(error: unknown): unknown {
   return error instanceof AppError &&

@@ -1,9 +1,7 @@
 // API notes:
-// - There is no read by snapshot id: the lists are the reads, and every wait
-//   polls a list.
+// - The lists are the reads, and every wait polls a list.
 // - The project list is read with the same filter the console sends.
-// - The project list and delete work after the VM is deleted; every route
-//   under the VM id answers 404 once it is.
+// - Once the VM is deleted, its snapshots are read through the project list.
 // - The schedule is read at snapshots/schedule/ but saved with a PUT on
 //   snapshots/, as a full replace.
 // - A restore answers {id: snapshot, restore_id: run}, or the run as `id`

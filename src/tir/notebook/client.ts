@@ -1,6 +1,6 @@
 // The one client for /notebooks/, shared by containers and VMs.
 // API notes:
-// - A 404 says "Bad Request" in its message; services decide by status.
+// - Services decide by status, not by the message.
 // - errors is {} on success, and a string, list or dict on failure.
 // - Statuses are mixed case ("ready", "Saving Image"); see toTirStatus.
 // - kind filters the list only with is_advanced_search=true; without it
@@ -23,7 +23,7 @@
 // - A VPC IP attach answers once it is scheduled; the IP's connection status
 //   moves from Connecting to Connected. Services check the id first.
 // - delete takes reserve_public_ip as "true" or "false".
-// - A saved image has no get route (DELETE only), so waits read the list.
+// - Waits for a saved image read the list.
 import type { ApiEnvelope, ApiTransport } from '../../http/index.js';
 import type {
   TirNotebookAction,

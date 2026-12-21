@@ -1,7 +1,7 @@
 // API notes:
 // - Keys belong to the signed-in user, not to a project or location, so no
 //   call sends the project context.
-// - Create answers 200 with no id; the service lists again to find it.
+// - The service lists again after create to find the new key.
 // - get takes resource_type; the CLI always sends all.
 import type { ApiEnvelope, ApiTransport } from '../../http/index.js';
 import type {

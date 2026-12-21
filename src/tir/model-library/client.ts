@@ -1,6 +1,6 @@
 // API notes:
-// - The catalogue list is whole; there is no server-side search. The
-//   console filters the loaded rows, so the service does the same.
+// - The catalogue list is read whole and the service filters it, as the
+//   console does.
 // - A detail 404 names an unknown slug.
 // - The recipe framework/version id on a row is not the framework-mode vLLM
 //   version, so it is never used to build a deploy command.

@@ -1,8 +1,8 @@
 // API notes:
-// - No route for one PFS: get and --wait read the list.
+// - get and --wait read the list.
 // - location goes in the query, never in the create body.
 // - Update does not send name.
-// - The service reads the text of a 404, not only the status.
+// - The service tells failures apart by their text.
 import type { ApiEnvelope, ApiTransport } from '../../http/index.js';
 import type { TirPfsApiItem } from './types.js';
 

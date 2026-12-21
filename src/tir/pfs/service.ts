@@ -281,7 +281,7 @@ export async function getTirPfsName(
   return (await readPfs(client, id)).name;
 }
 
-// There is no route for one PFS, so read the list and pick it.
+// Reads the list and picks the PFS.
 async function readPfs(
   client: TirPfsClient,
   id: number

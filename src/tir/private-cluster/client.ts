@@ -1,12 +1,10 @@
 // API notes:
 // - A private cluster belongs to the account, not a project: these routes
-//   read only the location. A cluster that is not the account's, or not in
-//   this location, is a 400 "Private cluster not found", not a 404.
+//   read only the location.
 // - Create, delete and node moves finish before the reply; there is no
 //   status to wait on.
 // - Node moves go through PUT <id>/actions/?action=move_nodes and take the
-//   project's new total, not a difference. A move that changes nothing is a
-//   412.
+//   project's new total, not a difference.
 import type { ApiEnvelope, ApiTransport } from '../../http/index.js';
 import type { TirPlanApiItem } from '../plan/index.js';
 import type {
