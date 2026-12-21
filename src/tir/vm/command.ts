@@ -7,13 +7,7 @@ import { tirNotebookStatusLabel } from '../notebook/index.js';
 import { addTirPrivateClusterLaunchOptions } from '../private-cluster/index.js';
 import { buildTirVmSnapshotCommand } from '../vm-snapshot/index.js';
 import { renderTirVmResult } from './formatter.js';
-import {
-  TirVmService,
-  VM_DEFAULT_WAIT_TIMEOUT,
-  VM_DELETE_WAIT_TIMEOUT,
-  VM_STOP_WAIT_TIMEOUT,
-  VM_VPC_WAIT_TIMEOUT
-} from './service.js';
+import { TirVmService } from './service.js';
 import type {
   TirVmAlertOptions,
   TirVmCommandResult,
@@ -34,6 +28,12 @@ import type {
   TirVmUpgradeOptions,
   TirVmVpcChangeOptions
 } from './types.js';
+import {
+  VM_DEFAULT_WAIT_TIMEOUT,
+  VM_DELETE_WAIT_TIMEOUT,
+  VM_STOP_WAIT_TIMEOUT,
+  VM_VPC_WAIT_TIMEOUT
+} from './wait.js';
 
 interface GlobalOptions {
   json?: boolean;

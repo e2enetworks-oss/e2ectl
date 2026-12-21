@@ -6,23 +6,12 @@ import {
   confirmByTypingUnlessForced,
   confirmUnlessForced
 } from '../../core/confirm.js';
-import { AppError, CliError, EXIT_CODES } from '../../core/errors.js';
+import { AppError } from '../../core/errors.js';
 import {
   normalizeMinimumInteger,
   normalizePositiveId
 } from '../../core/normalize.js';
-import { parseWaitTimeout, sleep, waitForStatus } from '../../core/waiter.js';
-import {
-  afterWrite,
-  formatDeleteAtTermQuestion,
-  formatHourlyRate,
-  formatTirCommand,
-  tirApiText,
-  tirWaitTimeoutError,
-  toTirStatus,
-  publicText,
-  waitForDeleted
-} from '../api.js';
+import { afterWrite, formatTirCommand, toTirStatus } from '../api.js';
 import { toTirImageItems } from '../image/index.js';
 import {
   diskResizeWarnings,
@@ -35,19 +24,14 @@ import {
   type TirNotebookClient,
   type TirNotebookItem
 } from '../notebook/index.js';
-import type { TirPlanItem } from '../plan/index.js';
 import { explainKeptIpRefusal, keptIpCharge } from '../reserved-ip/index.js';
-import { getVpc } from '../vpc/index.js';
 import {
   alertAttach,
   alertDetach,
-  alertList,
   datasetAttach,
   datasetDetach,
-  datasetList,
   pfsAttach,
   pfsDetach,
-  pfsList,
   publicIpDetach,
   reservedIpAttach,
   reservedIpDetach,
@@ -56,37 +40,29 @@ import {
   securityGroupList,
   sfsAttach,
   sfsDetach,
-  sfsList,
   sshKeyAttach,
   sshKeyDetach,
   startupScriptAttach,
   startupScriptDetach
 } from './attach.js';
 import {
-  assertHourly,
   assertHourlyForPower,
   assertResizeDisk,
-  chargeQuestion,
-  committedPlanRequest,
-  committedPriceId,
   describeTirStatus,
   explainWriteError,
-  findCommittedPrice,
-  findHourlyPlan,
-  findPlanOfPrice,
-  imageVersionOf,
   listVmPlans,
-  normalizeBilling,
-  normalizeVmName,
   usageError,
-  vmError,
-  type CommittedChoice,
-  type NormalizedBilling
+  vmError
 } from './checks.js';
 import { prepareCreate, readCreateFlags } from './create.js';
+import {
+  explainCreateError,
+  isAlreadyDeleting,
+  partialCreateError
+} from './errors.js';
+import { alertList, datasetList, pfsList, sfsList } from './side-lists.js';
 import type {
   TirVmAlertOptions,
-  TirVmBilling,
   TirVmContextOptions,
   TirVmCreateCommandResult,
   TirVmCreateOptions,
@@ -119,26 +95,35 @@ import type {
   TirVmStateCommandResult,
   TirVmStateOptions,
   TirVmTask,
-  TirVmUpdateChange,
   TirVmUpdateOptions,
   TirVmUpgradeOptions,
-  TirVmWaitOptions,
   TirVmVpcChangeCommandResult,
   TirVmVpcChangeOptions
 } from './types.js';
+import {
+  changePostCommitBehavior,
+  convertToCommitted,
+  pickUpdateGroup,
+  rename,
+  unchanged,
+  upgradePlan
+} from './update.js';
+import { vpcAttach, vpcDetach } from './vpc.js';
+import {
+  DELETE_INTERVAL_MS,
+  pollInterval,
+  readWaitTimeout,
+  reread,
+  RUN_INTERVAL_MS,
+  settle,
+  STOP_INTERVAL_MS,
+  VM_DEFAULT_WAIT_TIMEOUT,
+  VM_DELETE_WAIT_TIMEOUT,
+  VM_STOP_WAIT_TIMEOUT,
+  waitFor,
+  waitForGone
+} from './wait.js';
 
-export const VM_DEFAULT_WAIT_TIMEOUT = '20m';
-export const VM_STOP_WAIT_TIMEOUT = '5m';
-export const VM_DELETE_WAIT_TIMEOUT = '10m';
-export const VM_VPC_WAIT_TIMEOUT = '10m';
-
-const RUN_INTERVAL_MS = 10_000;
-const STOP_INTERVAL_MS = 5_000;
-const DELETE_INTERVAL_MS = 5_000;
-const VPC_INTERVAL_MS = 10_000;
-const MIN_TEST_POLL_INTERVAL_MS = 1_000;
-const POLL_INTERVAL_ENV_VAR = 'E2ECTL_TEST_TIR_POLL_INTERVAL_MS';
-const CAPACITY_NOTE = 'A VM waiting for capacity can take hours to start.';
 const RUNNING_STATUSES = ['ready', 'waiting', 'queuing', 'pending'];
 const STOPPED_STATUSES = ['stopped', 'terminating'];
 const NOT_RUNNING_STATUSES = ['stopped', 'terminating', 'expired'];
@@ -253,10 +238,11 @@ export class TirVmService {
               // wait must still report every id the batch created.
               const settled = await Promise.allSettled(
                 created.map((row) =>
-                  this.waitFor(
+                  waitFor(
+                    this.runtime,
                     { client, ref: { ...ref, id: row.id } },
                     'running',
-                    this.intervalMs(RUN_INTERVAL_MS),
+                    pollInterval(this.runtime, RUN_INTERVAL_MS),
                     timeoutMs
                   )
                 )
@@ -371,7 +357,7 @@ export class TirVmService {
       context,
       'start',
       'running',
-      this.intervalMs(RUN_INTERVAL_MS),
+      pollInterval(this.runtime, RUN_INTERVAL_MS),
       timeoutMs
     );
   }
@@ -405,7 +391,7 @@ export class TirVmService {
         context,
         'stop',
         'stopped',
-        this.intervalMs(STOP_INTERVAL_MS),
+        pollInterval(this.runtime, STOP_INTERVAL_MS),
         timeoutMs
       )),
       cancelled: false
@@ -430,7 +416,7 @@ export class TirVmService {
       context,
       'restart',
       'restarted',
-      this.intervalMs(RUN_INTERVAL_MS),
+      pollInterval(this.runtime, RUN_INTERVAL_MS),
       timeoutMs
     );
   }
@@ -455,7 +441,7 @@ export class TirVmService {
       context,
       'relaunch',
       'running',
-      this.intervalMs(RUN_INTERVAL_MS),
+      pollInterval(this.runtime, RUN_INTERVAL_MS),
       timeoutMs
     );
   }
@@ -507,9 +493,10 @@ export class TirVmService {
         );
         if (timeoutMs !== undefined) {
           await afterWrite(ref.id, () =>
-            this.waitForGone(
+            waitForGone(
+              this.runtime,
               context,
-              this.intervalMs(DELETE_INTERVAL_MS),
+              pollInterval(this.runtime, DELETE_INTERVAL_MS),
               timeoutMs
             )
           );
@@ -533,9 +520,10 @@ export class TirVmService {
 
     if (timeoutMs !== undefined) {
       await afterWrite(ref.id, () =>
-        this.waitForGone(
+        waitForGone(
+          this.runtime,
           context,
-          this.intervalMs(DELETE_INTERVAL_MS),
+          pollInterval(this.runtime, DELETE_INTERVAL_MS),
           timeoutMs
         )
       );
@@ -552,74 +540,13 @@ export class TirVmService {
     vmId: string,
     options: TirVmVpcChangeOptions
   ): Promise<TirVmVpcChangeCommandResult> {
-    const vpcId = normalizePositiveId(options.vpcId, 'VPC ID', '--vpc-id');
-    const timeoutMs = readWaitTimeout(options, VM_VPC_WAIT_TIMEOUT);
-    const context = await this.read(vmId, options, {
-      allowBlocked: true,
-      allowLocked: true,
-      write: true
-    });
-    const id = context.ref.id;
-    const vpc = await getVpc(
-      this.runtime.createTirVpcClient(context.credentials),
-      vpcId
-    );
-    if (context.raw.tir_vpc?.vpc_id === vpcId) {
-      const item = toTirNotebookItem(context.raw);
-      return {
-        action: 'vpc-attach',
-        cancelled: false,
-        done_ids: [],
-        private_ip: item.private_ip,
-        status: item.vpc?.status ?? null,
-        vm_id: id,
-        vpc_ids: [vpcId],
-        warnings: [`VM ${id} is already on VPC ${vpcId}.`]
-      };
-    }
-
-    const running = isRunning(context.raw);
-    if (
-      running &&
-      !(await this.confirm(
-        options.force,
-        `Attach VPC ${vpcId} to VM ${id}? This restarts the VM.`
-      ))
-    ) {
-      return {
-        action: 'vpc-attach',
-        cancelled: true,
-        done_ids: [],
-        private_ip: toTirNotebookItem(context.raw).private_ip,
-        status: toTirNotebookItem(context.raw).vpc?.status ?? null,
-        vm_id: id,
-        vpc_ids: [vpcId]
-      };
-    }
-
-    try {
-      await this.runtime
-        .createTirVpcClient(context.credentials)
-        .attachResource(vpcId, {
-          resource_id: id,
-          resource_type: 'vm',
-          ...(vpc.subnet_id === null ? {} : { subnet_id: vpc.subnet_id })
-        });
-    } catch (error: unknown) {
-      throw explainVpcChangeError(
-        error,
-        vpcId,
-        context.credentials.location,
-        'attach'
-      );
-    }
-    return await this.vpcResult(
-      context,
-      'vpc-attach',
-      vpcId,
-      true,
-      timeoutMs,
-      running ? ['This restarts the VM.'] : []
+    return await vpcAttach(
+      () =>
+        this.task(vmId, options, undefined, {
+          allowBlocked: true,
+          allowLocked: true
+        }),
+      options
     );
   }
 
@@ -627,60 +554,13 @@ export class TirVmService {
     vmId: string,
     options: TirVmVpcChangeOptions
   ): Promise<TirVmVpcChangeCommandResult> {
-    const vpcId = normalizePositiveId(options.vpcId, 'VPC ID', '--vpc-id');
-    const timeoutMs = readWaitTimeout(options, VM_VPC_WAIT_TIMEOUT);
-    const context = await this.read(vmId, options, {
-      allowBlocked: true,
-      allowLocked: true,
-      write: true
-    });
-    const id = context.ref.id;
-    if (context.raw.tir_vpc?.vpc_id !== vpcId) {
-      throw vmError(
-        'TIR_VM_VPC_NOT_ATTACHED',
-        `VM ${id} is not on VPC ${vpcId}.`,
-        `Run \`${formatTirCommand(`vm get ${id}`)}\` to see its VPC.`
-      );
-    }
-
-    const running = isRunning(context.raw);
-    const confirmed = await this.confirm(
-      options.force,
-      `Detach VPC ${vpcId} from VM ${id}? The VM returns to the project's private network.${running ? ' This restarts the VM.' : ''}`
-    );
-    if (!confirmed) {
-      const item = toTirNotebookItem(context.raw);
-      return {
-        action: 'vpc-detach',
-        cancelled: true,
-        done_ids: [],
-        private_ip: item.private_ip,
-        status: item.vpc?.status ?? null,
-        vm_id: id,
-        vpc_ids: [vpcId],
-        ...(running ? { warnings: ['This restarts the VM.'] } : {})
-      };
-    }
-
-    try {
-      await this.runtime
-        .createTirVpcClient(context.credentials)
-        .detachResource(vpcId, { resource_id: id, resource_type: 'vm' });
-    } catch (error: unknown) {
-      throw explainVpcChangeError(
-        error,
-        vpcId,
-        context.credentials.location,
-        'detach'
-      );
-    }
-    return await this.vpcResult(
-      context,
-      'vpc-detach',
-      vpcId,
-      false,
-      timeoutMs,
-      running ? ['This restarts the VM.'] : []
+    return await vpcDetach(
+      () =>
+        this.task(vmId, options, undefined, {
+          allowBlocked: true,
+          allowLocked: true
+        }),
+      options
     );
   }
 
@@ -901,155 +781,6 @@ export class TirVmService {
     );
   }
 
-  // Polls the VM by id until it reaches the goal.
-  async waitFor(
-    context: Pick<TirVmTask, 'client' | 'ref'>,
-    goal: TirVmGoal,
-    intervalMs: number,
-    timeoutMs: number
-  ): Promise<TirNotebookItem> {
-    if (goal === 'restarted') {
-      // The action returns before the status changes; give it one interval
-      // so a stale "ready" read is not taken as done.
-      await sleep(intervalMs);
-    }
-    const { id } = context.ref;
-    let reads = 0;
-    let sawActive = false;
-    const result = await waitForStatus({
-      describe: (item: TirNotebookItem) => describeVmWait(item),
-      isDone: (item) =>
-        goal === 'stopped'
-          ? item.status === 'stopped'
-          : item.status === 'ready' &&
-            (goal !== 'restarted' || item.progress?.stage !== 'restarting'),
-      isFailed: (item) => isFailedStatus(goal, item.status, reads, sawActive),
-      label: `VM ${id}`,
-      poll: { intervalMs, timeoutMs },
-      progress: (line) => {
-        this.runtime.stderr.write(line);
-      },
-      read: async () => {
-        const item = toTirNotebookItem(await context.client.getNotebook(id));
-        reads += 1;
-        sawActive ||= ['ready', 'waiting'].includes(item.status);
-        return item;
-      }
-    });
-
-    if (result === undefined) {
-      throw tirWaitTimeoutError({
-        id,
-        note: CAPACITY_NOTE,
-        noun: 'VM',
-        product: 'vm'
-      });
-    }
-    if (result.failed) {
-      const reason = result.value.progress?.reason;
-      throw vmError(
-        'TIR_VM_FAILED',
-        `VM ${id} ${describeTirStatus(result.value.status)}.${reason === null || reason === undefined ? '' : ` ${reason}`}`,
-        `Retry the launch with \`${formatTirCommand(`vm relaunch ${id}`)}\`, or create a new VM.`
-      );
-    }
-    return result.value;
-  }
-
-  private async vpcResult(
-    context: Pick<TirVmTask, 'client' | 'ref'>,
-    action: 'vpc-attach' | 'vpc-detach',
-    vpcId: number,
-    attached: boolean,
-    timeoutMs: number | undefined,
-    warnings: string[]
-  ): Promise<TirVmVpcChangeCommandResult> {
-    const item = await afterWrite(vpcId, async () =>
-      timeoutMs === undefined
-        ? toTirNotebookItem(await context.client.getNotebook(context.ref.id))
-        : await this.waitForVpc(
-            context,
-            attached,
-            this.intervalMs(VPC_INTERVAL_MS),
-            timeoutMs
-          )
-    );
-    return {
-      action,
-      cancelled: false,
-      done_ids: [vpcId],
-      private_ip: item.private_ip,
-      status: action === 'vpc-attach' ? (item.vpc?.status ?? null) : null,
-      vm_id: context.ref.id,
-      vpc_ids: [vpcId],
-      ...(warnings.length === 0 ? {} : { warnings })
-    };
-  }
-
-  private async waitForVpc(
-    context: Pick<TirVmTask, 'client' | 'ref'>,
-    attached: boolean,
-    intervalMs: number,
-    timeoutMs: number
-  ): Promise<TirNotebookItem> {
-    const { id } = context.ref;
-    const result = await waitForStatus({
-      describe: (item: TirNotebookItem) =>
-        item.vpc === null
-          ? item.status
-          : `${item.status}, VPC ${item.vpc.status}`,
-      isDone: (item) =>
-        attached
-          ? item.status === 'ready' &&
-            item.vpc?.status === 'attached' &&
-            item.private_ip !== null
-          : item.status === 'ready' &&
-            item.vpc === null &&
-            item.private_ip !== null,
-      // An attachment settles only on reads and never fails, so a wait ends
-      // by success or timeout.
-      isFailed: () => false,
-      label: `VM ${id}`,
-      poll: { intervalMs, timeoutMs },
-      progress: (line) => {
-        this.runtime.stderr.write(line);
-      },
-      read: async () => toTirNotebookItem(await context.client.getNotebook(id))
-    });
-    if (result === undefined) {
-      throw new CliError(
-        `VM ${id} is still ${attached ? 'attaching to' : 'detaching from'} its VPC.`,
-        {
-          code: 'TIR_WAIT_TIMEOUT',
-          details: [`VM ID: ${id}`],
-          exitCode: EXIT_CODES.general,
-          suggestion: `Check \`${formatTirCommand(`vm get ${id}`)}\` to see the VPC status.`
-        }
-      );
-    }
-    return result.value;
-  }
-
-  private async waitForGone(
-    context: Pick<TirVmTask, 'client' | 'ref'>,
-    intervalMs: number,
-    timeoutMs: number
-  ): Promise<void> {
-    const { id } = context.ref;
-    await waitForDeleted({
-      label: `VM ${id}`,
-      poll: { intervalMs, timeoutMs },
-      progress: (line) => {
-        this.runtime.stderr.write(line);
-      },
-      read: () => context.client.getNotebook(id),
-      timeout: {
-        message: `VM ${id} is still being deleted.`,
-        suggestion: `Billing stopped when the delete began. Check \`${formatTirCommand(`vm get ${id}`)}\`.`
-      }
-    });
-  }
-
   private async runStateAction(
     context: Pick<TirVmTask, 'client' | 'credentials' | 'raw' | 'ref'>,
     action: 'relaunch' | 'restart' | 'start' | 'stop',
@@ -1077,7 +808,7 @@ export class TirVmService {
     return {
       action,
       changed: true,
-      item: await this.settle(context, goal, intervalMs, timeoutMs),
+      item: await settle(this.runtime, context, goal, intervalMs, timeoutMs),
       vm_id: context.ref.id,
       waited: timeoutMs !== undefined
     };
@@ -1100,10 +831,11 @@ export class TirVmService {
       timeoutMs,
       wait: (goal) =>
         afterWrite(context.ref.id, () =>
-          this.waitFor(
+          waitFor(
+            this.runtime,
             context,
             goal,
-            this.intervalMs(RUN_INTERVAL_MS),
+            pollInterval(this.runtime, RUN_INTERVAL_MS),
             timeoutMs ?? Number.POSITIVE_INFINITY
           )
         )
@@ -1121,24 +853,6 @@ export class TirVmService {
     const ref = toRef(credentials, id);
     const raw = await readCompute(client, ref, readOptions);
     return { client, credentials, raw, ref };
-  }
-
-  // After a write went through: wait for the goal, or read the VM once.
-  private async settle(
-    context: Pick<TirVmTask, 'client' | 'ref'>,
-    goal: TirVmGoal,
-    intervalMs: number,
-    timeoutMs: number | undefined
-  ): Promise<TirNotebookItem> {
-    return await afterWrite(context.ref.id, async () =>
-      timeoutMs === undefined
-        ? toTirNotebookItem(await context.client.getNotebook(context.ref.id))
-        : await this.waitFor(context, goal, intervalMs, timeoutMs)
-    );
-  }
-
-  private intervalMs(fallback: number): number {
-    return this.runtime.pollIntervalMs ?? readTestPollIntervalMs() ?? fallback;
   }
 
   private async confirm(
@@ -1159,332 +873,6 @@ export class TirVmService {
   }
 }
 
-type UpdateGroup =
-  | {
-      behavior: 'auto-renew' | 'delete' | 'hourly';
-      kind: 'post_commit_behavior';
-    }
-  | { billing: NormalizedBilling; kind: 'billing' }
-  | { kind: 'name'; name: string };
-
-function pickUpdateGroup(options: TirVmUpdateOptions): UpdateGroup {
-  const groups: UpdateGroup[] = [];
-  if (options.name !== undefined) {
-    groups.push({ kind: 'name', name: normalizeVmName(options.name) });
-  }
-  const billingGroup = readBillingGroup(options);
-  if (billingGroup !== undefined) {
-    groups.push(billingGroup);
-  }
-  const [group] = groups;
-  if (group === undefined || groups.length > 1) {
-    throw usageError(
-      group === undefined
-        ? 'Nothing to update.'
-        : 'Change one thing at a time.',
-      'Pass one of --name, --billing-type committed --committed-plan-id <id>, or --post-commit-behavior <behavior>.'
-    );
-  }
-  return group;
-}
-
-function readBillingGroup(
-  options: TirVmUpdateOptions
-): UpdateGroup | undefined {
-  if (
-    options.billingType === undefined &&
-    options.committedPlanId === undefined
-  ) {
-    return options.postCommitBehavior === undefined
-      ? undefined
-      : { behavior: options.postCommitBehavior, kind: 'post_commit_behavior' };
-  }
-  const billing = normalizeBilling(options);
-  if (billing === undefined) {
-    throw usageError(
-      'update converts an hourly VM to committed billing only.',
-      'Pass --billing-type committed --committed-plan-id <id>.'
-    );
-  }
-  return { billing, kind: 'billing' };
-}
-
-async function rename(
-  task: TirVmTask,
-  name: string
-): Promise<TirVmStateCommandResult> {
-  if (name === task.raw.name) {
-    return updateResult(task, 'name', false, toTirNotebookItem(task.raw));
-  }
-  const taken = (await task.client.listNotebooks()).some(
-    (notebook) => notebook.id !== task.ref.id && notebook.name === name
-  );
-  if (taken) {
-    throw vmError(
-      'TIR_VM_NAME_TAKEN',
-      `A VM or container named ${name} already exists in this location.`,
-      'Pick another --name.'
-    );
-  }
-  try {
-    await task.client.runAction(task.ref.id, 'rename', { name });
-  } catch (error: unknown) {
-    throw explainWriteError(error, task.ref.id);
-  }
-  return updateResult(task, 'name', true, await reread(task));
-}
-
-async function changePostCommitBehavior(
-  task: TirVmTask,
-  behavior: 'auto-renew' | 'delete' | 'hourly',
-  force: boolean | undefined
-): Promise<TirVmStateCommandResult> {
-  const { id } = task.ref;
-  const committedId = committedPriceId(task.raw);
-  if (committedId === undefined) {
-    throw usageError(
-      `VM ${id} is on hourly billing.`,
-      'Use --billing-type committed --committed-plan-id <id> to convert first.'
-    );
-  }
-  const item = toTirNotebookItem(task.raw);
-  if (item.committed?.post_commit_behavior === behavior) {
-    return updateResult(task, 'post_commit_behavior', false, item);
-  }
-  if (
-    behavior === 'delete' &&
-    !(await task.confirm(
-      force,
-      formatDeleteAtTermQuestion(`VM ${id}`, item.committed?.ends_at)
-    ))
-  ) {
-    return cancelled(task, 'update', 'post_commit_behavior');
-  }
-
-  const hourlyPlanId =
-    behavior === 'hourly' ? await hourlyPlanOf(task, committedId) : null;
-  const body = committedPlanRequest({
-    committedPlanId: committedId,
-    days: null,
-    hourlyPlanId,
-    postCommitBehavior: behavior,
-    price: null
-  });
-  try {
-    await task.client.updatePlan(id, body);
-  } catch (error: unknown) {
-    throw explainWriteError(error, id);
-  }
-  return updateResult(task, 'post_commit_behavior', true, await reread(task));
-}
-
-async function convertToCommitted(
-  task: TirVmTask,
-  billing: NormalizedBilling,
-  force: boolean | undefined
-): Promise<TirVmStateCommandResult> {
-  const { id } = task.ref;
-  assertHourly(task.raw, id);
-  const plan = await currentPlan(task);
-  const choice = findCommittedPrice(
-    plan,
-    billing.committedPlanId ?? 0,
-    billing.postCommitBehavior
-  );
-  const status = toTirStatus(task.raw.status);
-  const startsAfter = ['stopped', 'terminating', 'error'].includes(status);
-  const question = `${startsAfter ? `VM ${id} ${describeTirStatus(status)}; converting it also starts it. ` : ''}${chargeQuestion(plan, choice)}`;
-  if (!(await task.confirm(force, question))) {
-    return cancelled(task, 'update', 'billing');
-  }
-
-  try {
-    await task.client.updatePlan(id, committedPlanRequest(choice));
-  } catch (error: unknown) {
-    throw explainWriteError(error, id);
-  }
-  const waits = startsAfter && task.timeoutMs !== undefined;
-  return {
-    ...updateResult(
-      task,
-      'billing',
-      true,
-      waits ? await task.wait('running') : await reread(task)
-    ),
-    billing: toBilling(choice),
-    waited: waits
-  };
-}
-
-async function upgradePlan(
-  task: TirVmTask,
-  options: TirVmUpgradeOptions
-): Promise<TirVmStateCommandResult> {
-  const planId = normalizePositiveId(options.planId, 'Plan ID', '--plan-id');
-  const billing = normalizeBilling(options);
-  const { id } = task.ref;
-  assertHourly(task.raw, id);
-  if (planId === task.raw.sku_details?.plan?.sku_item_price_id) {
-    if (billing !== undefined) {
-      throw usageError(
-        `Plan ${planId} is already this VM's plan.`,
-        `Convert it with \`${formatTirCommand(`vm update ${id} --billing-type committed --committed-plan-id <id>`)}\`.`
-      );
-    }
-    return { ...unchanged('upgrade', task.raw), cancelled: false };
-  }
-  if (toTirStatus(task.raw.status) !== 'stopped') {
-    throw vmError(
-      'TIR_VM_NOT_STOPPED',
-      `VM ${id} must be stopped to change its plan.`,
-      `Stop it with \`${formatTirCommand(`vm stop ${id} --wait`)}\`, then run the upgrade again.`
-    );
-  }
-
-  const versionId = imageVersionOf(task.raw);
-  const plan = findHourlyPlan(
-    await listVmPlans(
-      task.runtime.createTirPlanClient(task.credentials),
-      versionId
-    ),
-    planId,
-    versionId
-  );
-  const choice =
-    billing === undefined
-      ? undefined
-      : findCommittedPrice(
-          plan,
-          billing.committedPlanId ?? 0,
-          billing.postCommitBehavior
-        );
-  const question = `VM ${id} moves to plan ${plan.name} and starts, ${
-    choice === undefined
-      ? `billed at ${formatHourlyRate(plan.hourly?.price, plan.currency, 'VM')}. Continue?`
-      : `billed on the new plan. ${chargeQuestion(plan, choice)}`
-  }`;
-  if (!(await task.confirm(options.force, question))) {
-    return cancelled(task, 'upgrade');
-  }
-
-  try {
-    await task.client.updatePlan(
-      id,
-      choice === undefined
-        ? { sku_item_price_id: planId }
-        : committedPlanRequest(choice)
-    );
-  } catch (error: unknown) {
-    throw explainWriteError(error, id);
-  }
-  return {
-    action: 'upgrade',
-    cancelled: false,
-    changed: true,
-    item:
-      task.timeoutMs === undefined
-        ? await reread(task)
-        : await task.wait('running'),
-    vm_id: id,
-    waited: task.timeoutMs !== undefined,
-    ...(choice === undefined ? {} : { billing: toBilling(choice) })
-  };
-}
-
-async function currentPlan(task: TirVmTask): Promise<TirPlanItem> {
-  const priceId = task.raw.sku_details?.plan?.sku_item_price_id;
-  const plans = await listVmPlans(
-    task.runtime.createTirPlanClient(task.credentials),
-    imageVersionOf(task.raw)
-  );
-  const plan = plans.find((candidate) => candidate.hourly?.plan_id === priceId);
-  if (plan === undefined) {
-    throw vmError(
-      'TIR_VM_PLAN_NOT_OFFERED',
-      `The plan of VM ${task.ref.id} is not offered any more.`,
-      `Move it to a listed plan with \`${formatTirCommand(`vm upgrade ${task.ref.id} --plan-id <planId>`)}\` first.`
-    );
-  }
-  return plan;
-}
-
-async function hourlyPlanOf(
-  task: TirVmTask,
-  committedId: number
-): Promise<number> {
-  const plans = await listVmPlans(
-    task.runtime.createTirPlanClient(task.credentials),
-    imageVersionOf(task.raw)
-  );
-  const hourly = findPlanOfPrice(plans, committedId)?.hourly?.plan_id;
-  if (hourly === undefined) {
-    throw vmError(
-      'TIR_VM_PLAN_NOT_OFFERED',
-      `The hourly plan of VM ${task.ref.id} is not offered any more.`,
-      'Pick auto-renew or delete instead.'
-    );
-  }
-  return hourly;
-}
-
-async function reread(
-  task: Pick<TirVmTask, 'client' | 'ref'>
-): Promise<TirNotebookItem> {
-  return await afterWrite(task.ref.id, async () =>
-    toTirNotebookItem(await task.client.getNotebook(task.ref.id))
-  );
-}
-
-function updateResult(
-  task: TirVmTask,
-  change: TirVmUpdateChange,
-  changed: boolean,
-  item: TirNotebookItem
-): TirVmStateCommandResult {
-  return {
-    action: 'update',
-    cancelled: false,
-    change,
-    changed,
-    item,
-    vm_id: task.ref.id,
-    waited: false
-  };
-}
-
-function unchanged(
-  action: 'restart' | 'relaunch' | 'start' | 'stop' | 'update' | 'upgrade',
-  raw: TirNotebookApiItem
-): TirVmStateCommandResult {
-  return {
-    action,
-    changed: false,
-    item: toTirNotebookItem(raw),
-    vm_id: raw.id,
-    waited: false
-  };
-}
-
-function cancelled(
-  task: TirVmTask,
-  action: 'update' | 'upgrade',
-  change?: TirVmUpdateChange
-): TirVmStateCommandResult {
-  return {
-    ...unchanged(action, task.raw),
-    cancelled: true,
-    ...(change === undefined ? {} : { change })
-  };
-}
-
-function toBilling(choice: CommittedChoice): TirVmBilling {
-  return {
-    billing_type: 'committed',
-    committed_plan_id: choice.committedPlanId,
-    post_commit_behavior: choice.postCommitBehavior
-  };
-}
-
 function toRef(credentials: ResolvedTirCredentials, id: number): TirComputeRef {
   return {
     id,
@@ -1492,61 +880,6 @@ function toRef(credentials: ResolvedTirCredentials, id: number): TirComputeRef {
     location: credentials.location ?? '',
     projectId: credentials.project_id ?? ''
   };
-}
-
-// Status plus the launch stage and percent while they change, so a create
-// shows queued, provisioning and booting rather than just "waiting" and
-// "ready". The waiter prints each distinct string once.
-function describeVmWait(item: TirNotebookItem): string {
-  const stage = item.progress?.stage ?? null;
-  const percent = item.progress?.percent ?? null;
-  if (stage === null) {
-    if (percent !== null) {
-      return `${item.status} (${percent}%)`;
-    }
-    return ['queuing', 'pending'].includes(item.status)
-      ? `${item.status} (waiting for capacity)`
-      : item.status;
-  }
-  return percent === null
-    ? `${item.status} (${stage})`
-    : `${item.status} (${stage} ${percent}%)`;
-}
-
-// A plan change never writes "waiting", and a get can still read the old
-// "stopped" for a moment, so stopped fails a start-like wait only after the
-// VM was seen running or waiting, or after the third read.
-function isFailedStatus(
-  goal: TirVmGoal,
-  status: string,
-  reads: number,
-  sawActive: boolean
-): boolean {
-  if (status === 'error') {
-    return true;
-  }
-  if (goal === 'stopped') {
-    return false;
-  }
-  return (
-    status === 'expired' || (status === 'stopped' && (sawActive || reads > 3))
-  );
-}
-
-function readWaitTimeout(
-  options: TirVmWaitOptions,
-  defaultTimeout: string
-): number | undefined {
-  return options.wait === true
-    ? parseWaitTimeout(options.waitTimeout ?? defaultTimeout)
-    : undefined;
-}
-
-function readTestPollIntervalMs(): number | undefined {
-  const value = Number(process.env[POLL_INTERVAL_ENV_VAR]);
-  return Number.isInteger(value) && value > 0
-    ? Math.max(value, MIN_TEST_POLL_INTERVAL_MS)
-    : undefined;
 }
 
 function isBatch(
@@ -1582,180 +915,6 @@ function rawVmStatuses(value: string): string {
     );
   }
   return parts.map((part) => VM_RAW_STATUSES[part] ?? part).join(',');
-}
-
-function isRunning(raw: TirNotebookApiItem): boolean {
-  return toTirStatus(raw.status) === 'ready';
-}
-
-// The VMs a batch create could not make, from errors.failed.
-function batchFailures(
-  error: unknown
-): { error: unknown; name: string }[] | undefined {
-  if (!(error instanceof AppError) || error.httpStatus !== 400) {
-    return undefined;
-  }
-  const apiErrors = error.apiErrors;
-  if (
-    apiErrors === null ||
-    typeof apiErrors !== 'object' ||
-    !('failed' in apiErrors) ||
-    !Array.isArray(apiErrors.failed)
-  ) {
-    return undefined;
-  }
-  return apiErrors.failed.flatMap((row) => {
-    if (row === null || typeof row !== 'object') {
-      return [];
-    }
-    const failedName = (row as { name?: unknown }).name;
-    const failedError = (row as { error?: unknown }).error;
-    return [{ error: failedError, name: apiText(failedName) }];
-  });
-}
-
-// A failed row's error can be an object of field errors; stringify it rather
-// than print "[object Object]".
-function apiText(value: unknown): string {
-  if (typeof value === 'string') {
-    return value;
-  }
-  return value === undefined || value === null ? '' : JSON.stringify(value);
-}
-
-function partialCreateError(
-  created: TirNotebookApiItem[],
-  failed: { error: unknown; name: string }[]
-): CliError {
-  return new CliError(
-    created.length === 0
-      ? 'No VMs were launched.'
-      : `Launched ${created.length} of ${created.length + failed.length} VMs.`,
-    {
-      code: 'TIR_VM_PARTIAL_CREATE',
-      details: failed.map(
-        (row) =>
-          `${row.name}: ${publicText(apiText(row.error), 'TIR could not create this VM.') ?? ''}`
-      ),
-      doneIds: created.map((row) => row.id),
-      exitCode: EXIT_CODES.general,
-      suggestion: `Run \`${formatTirCommand('vm list')}\` to see what was created.`
-    }
-  );
-}
-
-function explainCreateError(error: unknown, name: string): unknown {
-  const failures = batchFailures(error);
-  if (failures !== undefined) {
-    return partialCreateError([], failures);
-  }
-  if (error instanceof AppError && error.httpStatus === 400) {
-    const text = `${tirApiText(error)} ${error.message}`;
-    if (/same name already exists/i.test(text)) {
-      return new CliError(
-        `A VM or container named ${name} already exists in this project.`,
-        {
-          cause: error,
-          code: 'TIR_VM_NAME_TAKEN',
-          exitCode: EXIT_CODES.general,
-          suggestion: 'Pick another --name.'
-        }
-      );
-    }
-    if (
-      /block dataset.*cannot be attached while this vm is created|block_dataset_needs_new_flow/i.test(
-        text
-      )
-    ) {
-      return new CliError(
-        'This location cannot attach disks while the VM is created.',
-        {
-          cause: error,
-          code: 'TIR_VM_DATASET_AT_CREATE',
-          exitCode: EXIT_CODES.general,
-          suggestion:
-            'Create the VM, then run `e2ectl tir vm dataset attach <vmId> --dataset-id <id>`.'
-        }
-      );
-    }
-  }
-  return explainWriteError(error, undefined);
-}
-
-function isAlreadyDeleting(error: unknown): boolean {
-  return (
-    error instanceof AppError &&
-    error.httpStatus === 400 &&
-    /already being deleted/i.test(`${tirApiText(error)} ${error.message}`)
-  );
-}
-
-function explainVpcChangeError(
-  error: unknown,
-  vpcId: number,
-  location: string | undefined,
-  action: 'attach' | 'detach'
-): unknown {
-  if (!(error instanceof AppError)) {
-    return error;
-  }
-  const text = `${tirApiText(error)} ${error.message}`;
-  if (error.httpStatus === 404) {
-    return new CliError(
-      `VPC ${vpcId} was not found in ${location ?? 'this location'}.`,
-      {
-        cause: error,
-        code: 'TIR_NOT_FOUND',
-        exitCode: EXIT_CODES.general,
-        suggestion: `Run \`${formatTirCommand('vpc list')}\`.`
-      }
-    );
-  }
-  if (
-    error.httpStatus === 412 &&
-    /VPC is not available in this region/i.test(text)
-  ) {
-    return new CliError(
-      `Private networks are not offered in ${location ?? 'this location'}.`,
-      {
-        cause: error,
-        code: 'TIR_VM_VPC_UNAVAILABLE',
-        exitCode: EXIT_CODES.general,
-        suggestion: 'Use Delhi or Chennai.'
-      }
-    );
-  }
-  if (
-    error.httpStatus === 400 &&
-    /resource and the VPC must be in the same region/i.test(text)
-  ) {
-    return explainVpcChangeError(
-      new AppError(
-        `VPC ${vpcId} was not found in ${location ?? 'this location'}.`,
-        {
-          cause: error,
-          code: 'TIR_NOT_FOUND',
-          httpStatus: 404
-        }
-      ),
-      vpcId,
-      location,
-      action
-    );
-  }
-  if (
-    error.httpStatus === 400 &&
-    /not attached to this VPC/i.test(text) &&
-    action === 'detach'
-  ) {
-    return new CliError(`VM is not on VPC ${vpcId}.`, {
-      cause: error,
-      code: 'TIR_VM_VPC_NOT_ATTACHED',
-      exitCode: EXIT_CODES.general,
-      suggestion: `Run \`${formatTirCommand('vm get <vmId>')}\` to see its VPC.`
-    });
-  }
-  return error;
 }
 
 // For load balancer targets: a VM's name, the name the load balancer
