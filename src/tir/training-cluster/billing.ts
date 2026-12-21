@@ -8,11 +8,12 @@ import {
   requirePlanPrice,
   withAfterTerm
 } from '../api.js';
-import type { TirPlanApiItem } from '../plan/index.js';
+import { TIR_COMMITTED_POLICIES } from '../notebook/index.js';
+import { resolveEndOfTerm, type TirPlanApiItem } from '../plan/index.js';
 import { call, type Context } from './context.js';
 import type { CreateInput } from './create.js';
 import { usageError } from './errors.js';
-import { isGpuPlan, POLICY_TO_API } from './normalizers.js';
+import { isGpuPlan } from './normalizers.js';
 import type { TirTrainingClusterServiceDependencies } from './service.js';
 import type {
   TirPostCommitBehavior,
@@ -52,7 +53,7 @@ export function parseBehavior(
   const behavior = value as TirPostCommitBehavior;
   if (!POST_COMMIT_BEHAVIORS.includes(behavior)) {
     throw usageError(
-      `--post-commit-behavior "${value ?? ''}" is not one of ${POST_COMMIT_BEHAVIORS.join(', ')}.`,
+      `--post-commit-behavior "${value}" is not one of ${POST_COMMIT_BEHAVIORS.join(', ')}.`,
       'Pass auto-renew, hourly or delete.'
     );
   }
@@ -180,55 +181,14 @@ export async function committedTerms(
     committedPlanId: number;
   }
 ): Promise<CommittedTerms> {
-  const cannotRenew = sku.variant?.toLowerCase() === 'indiaai';
-  // The console's default: a plan that cannot renew moves to
-  // their counterpart's hourly plan when it has one, else are deleted.
-  const behavior =
-    billing.behavior ??
-    (!cannotRenew
-      ? 'auto-renew'
-      : (await counterpartHourly(context, sku)) === undefined
-        ? 'delete'
-        : 'hourly');
-  const policy = POLICY_TO_API[behavior];
-
-  if (behavior === 'delete') {
-    return { behavior, next: null, policy };
-  }
-  if (behavior === 'auto-renew') {
-    if (cannotRenew) {
-      throw usageError(
-        'This plan cannot renew automatically; use --post-commit-behavior hourly or delete.',
-        'Pass --post-commit-behavior hourly or delete.'
-      );
-    }
-    return { behavior, next: billing.committedPlanId, policy };
-  }
-
-  // hourly: the same machine type's hourly plan; for a plan that cannot
-  // renew, the hourly plan of its standard plan.
-  const hourly = cannotRenew
-    ? await counterpartHourly(context, sku)
-    : sku.plans?.find((plan) => plan.sku_type === 'hourly');
-  if (hourly === undefined) {
-    throw usageError(
-      'This plan has no hourly fallback; use --post-commit-behavior delete.',
-      'Pass --post-commit-behavior delete.'
-    );
-  }
-  return { behavior, next: hourly.sku_item_price_id, policy };
-}
-
-// The hourly plan of a plan's standard counterpart, if any.
-async function counterpartHourly(
-  context: Context,
-  sku: TirPlanApiItem
-): Promise<{ sku_item_price_id: number } | undefined> {
-  const counterpart =
-    sku.sku_id === undefined || sku.sku_id === null
-      ? null
-      : await call(context, (c) => c.getStandardCounterpart(sku.sku_id!));
-  return counterpart?.plans?.find((plan) => plan.sku_type === 'hourly');
+  const terms = await resolveEndOfTerm(
+    sku,
+    billing.committedPlanId,
+    billing.behavior,
+    (skuId) => call(context, (c) => c.getStandardCounterpart(skuId)),
+    'This plan has no hourly fallback; use --post-commit-behavior delete.'
+  );
+  return { ...terms, policy: TIR_COMMITTED_POLICIES[terms.behavior] };
 }
 
 export async function confirmCharge(

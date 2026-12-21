@@ -292,6 +292,7 @@ describe('tir private-cluster create', () => {
 
     // No --post-commit-behavior: the console derives hourly from the plan.
     await run(base, { client });
+    expect(client.getStandardCounterpart).toHaveBeenCalledTimes(1);
     expect(client.getStandardCounterpart).toHaveBeenCalledWith(91);
     expect(client.createCluster).toHaveBeenCalledWith(
       expect.objectContaining({

@@ -514,6 +514,7 @@ describe('tir training-cluster create', () => {
       committed_instance_policy: 'convert_to_hourly_billing',
       next_sku_item_price_id: 9001
     });
+    expect(paired.getStandardCounterpart).toHaveBeenCalledTimes(1);
     expect(JSON.parse(stdout)).toMatchObject({
       billing: { post_commit_behavior: 'hourly' }
     });

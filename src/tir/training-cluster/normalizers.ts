@@ -21,12 +21,6 @@ import type {
   TirTrainingClusterStorageType
 } from './types.js';
 
-export const POLICY_TO_API: Record<TirPostCommitBehavior, string> = {
-  'auto-renew': 'auto_renew',
-  delete: 'auto_terminate',
-  hourly: 'convert_to_hourly_billing'
-};
-
 const POLICY_FROM_API: Record<string, TirPostCommitBehavior> = {
   auto_renew: 'auto-renew',
   auto_terminate: 'delete',
