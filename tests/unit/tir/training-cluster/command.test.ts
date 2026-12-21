@@ -463,6 +463,37 @@ describe('tir training-cluster create', () => {
     });
   });
 
+  it('picks the console default end-of-term choice for an IndiaAI plan', async () => {
+    const committed = [
+      ...CREATE.filter((_, i) => i < 5 || i > 6),
+      '--billing-type',
+      'committed',
+      '--committed-plan-id',
+      '9102',
+      '--force'
+    ];
+
+    // No standard counterpart with an hourly plan: deleted at the end.
+    const alone = clientMocks();
+    await runCli(committed, alone);
+    expect(alone.createCluster.mock.calls[0]?.[0]).toMatchObject({
+      committed_instance_policy: 'auto_terminate',
+      next_sku_item_price_id: null
+    });
+
+    // A counterpart with an hourly plan: moves to hourly billing.
+    const paired = clientMocks();
+    paired.getIndiaAiCounterpart.mockResolvedValue(SKU);
+    const { stdout } = await runCli(['--json', ...committed], paired);
+    expect(paired.createCluster.mock.calls[0]?.[0]).toMatchObject({
+      committed_instance_policy: 'convert_to_hourly_billing',
+      next_sku_item_price_id: 9001
+    });
+    expect(JSON.parse(stdout)).toMatchObject({
+      billing: { post_commit_behavior: 'hourly' }
+    });
+  });
+
   it('asks before a committed charge; without a terminal it needs --force', async () => {
     const committed = [
       ...CREATE.filter((_, i) => i < 5 || i > 6),

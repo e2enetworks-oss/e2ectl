@@ -282,7 +282,7 @@ type Mounts = Record<TirTrainingClusterStorageType, TirMount[]>;
 type BillingChoice =
   | { planId: number; type: 'hourly' }
   | {
-      behavior: TirPostCommitBehavior;
+      behavior: TirPostCommitBehavior | undefined;
       committedPlanId: number;
       planId: number | undefined;
       type: 'committed';
@@ -299,6 +299,7 @@ interface CreateInput {
 }
 
 interface CommittedTerms {
+  behavior: TirPostCommitBehavior;
   next: number | null;
   policy: string;
 }
@@ -409,7 +410,7 @@ export class TirTrainingClusterService {
         prepared.body.no_of_nodes
       );
     }
-    const billing = createBilling(input.billing);
+    const billing = createBilling(input.billing, prepared.postCommitBehavior);
     const base = {
       action: 'create' as const,
       billing,
@@ -1735,6 +1736,7 @@ export class TirTrainingClusterService {
   ): Promise<{
     body: TirTrainingClusterCreateBody;
     chargeQuestion: string | undefined;
+    postCommitBehavior: TirPostCommitBehavior | undefined;
     warnings: string[];
   }> {
     const { client, credentials } = context;
@@ -1772,6 +1774,7 @@ export class TirTrainingClusterService {
         ssh_key_ids: input.sshKeyIds
       },
       chargeQuestion: choice.chargeQuestion,
+      postCommitBehavior: choice.postCommitBehavior,
       warnings: [
         ...(group.warning === undefined ? [] : [group.warning]),
         ...choice.warnings
@@ -1786,6 +1789,7 @@ export class TirTrainingClusterService {
   ): Promise<{
     body: TirTrainingClusterPlacement;
     chargeQuestion?: string;
+    postCommitBehavior?: TirPostCommitBehavior;
     warnings: string[];
   }> {
     const { client, credentials } = context;
@@ -1828,8 +1832,9 @@ export class TirTrainingClusterService {
         priceOf(sku, billing.committedPlanId),
         billing.committedPlanId,
         nodes,
-        billing.behavior
+        terms.behavior
       ),
+      postCommitBehavior: terms.behavior,
       warnings: []
     };
   }
@@ -2125,7 +2130,10 @@ export class TirTrainingClusterService {
   private async convertToCommitted(
     context: Context,
     id: number,
-    change: { behavior: TirPostCommitBehavior; committedPlanId: number },
+    change: {
+      behavior: TirPostCommitBehavior | undefined;
+      committedPlanId: number;
+    },
     force: boolean | undefined
   ): Promise<TirTrainingClusterUpdateResult> {
     const cluster = await this.read(context, id);
@@ -2172,7 +2180,7 @@ export class TirTrainingClusterService {
         price,
         change.committedPlanId,
         result.item.workers.total || (cluster.no_of_nodes ?? 1),
-        change.behavior
+        terms.behavior
       )
     );
     if (!confirmed) {
@@ -2196,40 +2204,60 @@ export class TirTrainingClusterService {
   private async committedTerms(
     context: Context,
     sku: TirPlanApiItem,
-    billing: { behavior: TirPostCommitBehavior; committedPlanId: number }
-  ): Promise<CommittedTerms> {
-    const policy = POLICY_TO_API[billing.behavior];
-    const indiaAi = sku.variant?.toLowerCase() === 'indiaai';
-
-    if (billing.behavior === 'delete') {
-      return { next: null, policy };
+    billing: {
+      behavior: TirPostCommitBehavior | undefined;
+      committedPlanId: number;
     }
-    if (billing.behavior === 'auto-renew') {
+  ): Promise<CommittedTerms> {
+    const indiaAi = sku.variant?.toLowerCase() === 'indiaai';
+    // The console's default: IndiaAI plans cannot renew, so they move to
+    // their counterpart's hourly plan when it has one, else are deleted.
+    const behavior =
+      billing.behavior ??
+      (!indiaAi
+        ? 'auto-renew'
+        : (await this.indiaAiHourly(context, sku)) === undefined
+          ? 'delete'
+          : 'hourly');
+    const policy = POLICY_TO_API[behavior];
+
+    if (behavior === 'delete') {
+      return { behavior, next: null, policy };
+    }
+    if (behavior === 'auto-renew') {
       if (indiaAi) {
         throw usageError(
           'IndiaAI plans cannot renew automatically; use --post-commit-behavior hourly or delete.',
           'Pass --post-commit-behavior hourly or delete.'
         );
       }
-      return { next: billing.committedPlanId, policy };
+      return { behavior, next: billing.committedPlanId, policy };
     }
 
     // hourly: the same machine type's hourly plan; for IndiaAI, the hourly
     // plan of its standard counterpart.
-    const hourlySource =
-      indiaAi && sku.sku_id !== undefined && sku.sku_id !== null
-        ? await this.call(context, (c) => c.getIndiaAiCounterpart(sku.sku_id!))
-        : sku;
-    const hourly = hourlySource?.plans?.find(
-      (plan) => plan.sku_type === 'hourly'
-    );
+    const hourly = indiaAi
+      ? await this.indiaAiHourly(context, sku)
+      : sku.plans?.find((plan) => plan.sku_type === 'hourly');
     if (hourly === undefined) {
       throw usageError(
         'This plan has no hourly fallback; use --post-commit-behavior delete.',
         'Pass --post-commit-behavior delete.'
       );
     }
-    return { next: hourly.sku_item_price_id, policy };
+    return { behavior, next: hourly.sku_item_price_id, policy };
+  }
+
+  // The hourly plan of an IndiaAI plan's standard counterpart, if any.
+  private async indiaAiHourly(
+    context: Context,
+    sku: TirPlanApiItem
+  ): Promise<{ sku_item_price_id: number } | undefined> {
+    const counterpart =
+      sku.sku_id === undefined || sku.sku_id === null
+        ? null
+        : await this.call(context, (c) => c.getIndiaAiCounterpart(sku.sku_id!));
+    return counterpart?.plans?.find((plan) => plan.sku_type === 'hourly');
   }
 
   private async confirmCharge(
@@ -2648,8 +2676,14 @@ function storageValues(
   );
 }
 
-function parseBehavior(value: string | undefined): TirPostCommitBehavior {
-  const behavior = (value ?? 'auto-renew') as TirPostCommitBehavior;
+// Left out, the default depends on the plan; committedTerms picks it.
+function parseBehavior(
+  value: string | undefined
+): TirPostCommitBehavior | undefined {
+  if (value === undefined) {
+    return undefined;
+  }
+  const behavior = value as TirPostCommitBehavior;
   if (!POST_COMMIT_BEHAVIORS.includes(behavior)) {
     throw usageError(
       `--post-commit-behavior "${value ?? ''}" is not one of ${POST_COMMIT_BEHAVIORS.join(', ')}.`,
@@ -2721,7 +2755,7 @@ function rejectCommittedFlags(options: TirTrainingClusterBillingOptions): void {
 type UpdateChange =
   | { imageVersionId: number; kind: 'image' }
   | {
-      behavior: TirPostCommitBehavior;
+      behavior: TirPostCommitBehavior | undefined;
       committedPlanId: number;
       kind: 'billing';
     };
@@ -3068,13 +3102,14 @@ function chargeQuestion(
 }
 
 function createBilling(
-  billing: CreateInput['billing']
+  billing: CreateInput['billing'],
+  behavior: TirPostCommitBehavior | undefined
 ): TirTrainingClusterCreateResult['billing'] {
   return billing.type === 'committed'
     ? {
         billing_type: 'committed',
         committed_plan_id: billing.committedPlanId,
-        post_commit_behavior: billing.behavior
+        post_commit_behavior: behavior ?? billing.behavior ?? 'auto-renew'
       }
     : { billing_type: billing.type };
 }

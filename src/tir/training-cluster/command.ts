@@ -189,7 +189,7 @@ function addCreateCommand(
       .addOption(
         new Option(
           '--post-commit-behavior <behavior>',
-          'What happens at the end of the committed term (default: auto-renew). delete: the cluster is deleted at the end of the term.'
+          'What happens at the end of the committed term. delete: the cluster is deleted at the end of the term. Default: auto-renew; on an IndiaAI plan, hourly when a standard hourly plan exists, else delete.'
         ).choices(POST_COMMIT_BEHAVIORS)
       )
       .option(
@@ -403,7 +403,7 @@ function addLifecycleCommands(
       .addOption(
         new Option(
           '--post-commit-behavior <behavior>',
-          'What happens at the end of the committed term (default: auto-renew).'
+          'What happens at the end of the committed term. Default: auto-renew; on an IndiaAI plan, hourly when a standard hourly plan exists, else delete.'
         ).choices(POST_COMMIT_BEHAVIORS)
       )
       .option('--force', FORCE_HELP)
