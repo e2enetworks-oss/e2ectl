@@ -416,7 +416,6 @@ function renderPlans(items: TirTrainingClusterPlanItem[]): string {
   const table = buildTable({
     head: [
       'Name',
-      'Variant',
       'GPU',
       'vCPU',
       'Memory',
@@ -429,7 +428,6 @@ function renderPlans(items: TirTrainingClusterPlanItem[]): string {
   for (const item of items) {
     table.push([
       item.name,
-      item.variant ?? '',
       formatGpu(item.gpu),
       item.vcpu === null ? '' : String(item.vcpu),
       item.memory ?? '',

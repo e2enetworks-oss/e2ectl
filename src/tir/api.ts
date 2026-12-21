@@ -431,12 +431,11 @@ export function formatUpfrontChargeQuestion(
 }
 
 // A committed charge question, saying what happens when the term ends.
-export function withAfterTerm(
-  question: string,
+export function endOfTermSentence(
   noun: string,
   behavior: string,
   count = 1
-): string {
+): string | undefined {
   const one = count === 1;
   const after: Record<string, string> = {
     'auto-renew': `${one ? 'it renews and charges' : 'they renew and charge'} again`,
@@ -444,12 +443,19 @@ export function withAfterTerm(
     hourly: `${one ? 'it moves' : 'they move'} to hourly billing`
   };
   const text = after[behavior];
-  return text === undefined
+  return text === undefined ? undefined : `At the end of the term ${text}.`;
+}
+
+export function withAfterTerm(
+  question: string,
+  noun: string,
+  behavior: string,
+  count = 1
+): string {
+  const sentence = endOfTermSentence(noun, behavior, count);
+  return sentence === undefined
     ? question
-    : question.replace(
-        / Continue\?$/,
-        ` At the end of the term ${text}. Continue?`
-      );
+    : question.replace(/ Continue\?$/, ` ${sentence} Continue?`);
 }
 
 // What to ask before a committed resource is set to delete itself.

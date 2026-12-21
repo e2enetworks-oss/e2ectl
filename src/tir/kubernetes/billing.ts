@@ -1,6 +1,10 @@
 // Committed plan prices, the upfront-charge questions, the billing summary
 // each command prints, and the renewal rules for a committed node pool.
-import { formatTirCommand, formatUpfrontChargeQuestion } from '../api.js';
+import {
+  endOfTermSentence,
+  formatTirCommand,
+  formatUpfrontChargeQuestion
+} from '../api.js';
 import type { TirPostCommitBehavior } from '../notebook/index.js';
 import type { TirPlanItem } from '../plan/index.js';
 import {
@@ -50,17 +54,54 @@ function isPricedPool(pool: {
   return pool.choice.price !== null && pool.choice.days !== null;
 }
 
+interface ChargedPool {
+  choice: CommittedChoice;
+  label?: string;
+  nodes: number;
+}
+
+const AFTER_TERM: Record<TirPostCommitBehavior, string> = {
+  'auto-renew': 'renews and charges again',
+  delete: 'is deleted',
+  hourly: 'moves to hourly billing'
+};
+
+// The charge, then what happens to each committed pool when its term ends.
 export function chargeBody(
-  pools: { choice: CommittedChoice | undefined; nodes: number }[]
+  pools: {
+    choice: CommittedChoice | undefined;
+    label?: string;
+    nodes: number;
+  }[]
 ): string | undefined {
   const charged = pools.filter(
-    (pool): pool is { choice: CommittedChoice; nodes: number } =>
-      pool.choice !== undefined
+    (pool): pool is ChargedPool => pool.choice !== undefined
   );
   if (charged.length === 0) {
     return undefined;
   }
+  return `${priceBody(charged)} ${afterTerm(charged)}`;
+}
 
+function afterTerm(charged: ChargedPool[]): string {
+  const behaviors = new Set(
+    charged.map((pool) => pool.choice.postCommitBehavior)
+  );
+  if (behaviors.size === 1) {
+    return endOfTermSentence(
+      'node pool',
+      charged[0]!.choice.postCommitBehavior,
+      charged.length
+    )!;
+  }
+  const parts = charged.map(
+    (pool) =>
+      `${pool.label ?? 'the node pool'} ${AFTER_TERM[pool.choice.postCommitBehavior]}`
+  );
+  return `At the end of the term ${parts.join(', and ')}.`;
+}
+
+function priceBody(charged: ChargedPool[]): string {
   if (charged.some((pool) => !isPricedPool(pool))) {
     return `This charges the committed plan${charged.length > 1 ? 's' : ''} now and is not refunded.`;
   }
@@ -103,7 +144,11 @@ export function chargeBody(
 }
 
 export function chargeQuestion(
-  pools: { choice: CommittedChoice | undefined; nodes: number }[]
+  pools: {
+    choice: CommittedChoice | undefined;
+    label?: string;
+    nodes: number;
+  }[]
 ): string | undefined {
   const body = chargeBody(pools);
   return body === undefined ? undefined : `${body} Continue?`;

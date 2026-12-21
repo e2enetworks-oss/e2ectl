@@ -510,15 +510,12 @@ function toPlan(
   };
 }
 
-// Paid GPU plans in the groups the console shows. The group is the series:
-// every plan's own series is the standard one (GPU).
+// Paid GPU plans in the groups the console shows, each under its own series.
 function privateClusterPlans(groups: TirPlanApiGroups): TirPlanApiItem[] {
   return PLAN_GROUPS.flatMap((group) => {
     const plans = groups[group];
     return Array.isArray(plans)
-      ? plans
-          .filter((plan) => plan.is_free !== true)
-          .map((plan) => ({ ...plan, series: group }))
+      ? plans.filter((plan) => plan.is_free !== true)
       : [];
   });
 }

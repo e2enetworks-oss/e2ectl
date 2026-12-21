@@ -130,8 +130,9 @@ e2ectl tir kubernetes node-pool update 103 412 --post-commit-behavior auto-renew
 
 - `--post-commit-behavior` is `auto-renew` or `hourly`; Kubernetes has no delete-at-end-of-term
   option.
-- The CLI asks before any committed charge, which is taken now and is not refunded; `--force`
-  skips the question in scripts.
+- The CLI asks before any committed charge, which is taken now and is not refunded. The question
+  also says what happens to each committed pool at the end of its term. `--force` skips the
+  question in scripts.
 - Committed pools cannot be scaled or autoscaled until the commitment ends.
 - A failed cluster still bills its control plane until you delete it.
 - **Storage**: persistent volumes you create in the cluster are billed per GB-month on their

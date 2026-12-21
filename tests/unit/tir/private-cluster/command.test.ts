@@ -94,7 +94,7 @@ describe('tir private-cluster list, get and plan list', () => {
     ).rejects.toMatchObject({ code: 'INVALID_NUMERIC_ID' });
   });
 
-  it('lists only the paid GPU and plan that cannot renews the console offers', async () => {
+  it('lists only the paid GPU plans the console offers, each under its own series', async () => {
     const plans = planMocks();
     const { stdout } = await run(
       ['--json', 'tir', 'private-cluster', 'plan', 'list'],
@@ -109,7 +109,7 @@ describe('tir private-cluster list, get and plan list', () => {
     expect(parsed.action).toBe('plan-list');
     expect(parsed.items.map((item) => [item.name, item.series])).toEqual([
       ['GDC3.8xH100-30.1800', 'GPU'],
-      ['8xH100-Commit', 'INDIAAI']
+      ['8xH100-Commit', 'GPU']
     ]);
     expect(parsed.items[0]).toMatchObject({
       available_nodes: 6,

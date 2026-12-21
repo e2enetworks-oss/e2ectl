@@ -215,8 +215,12 @@ export class TirKubernetesService extends TirKubernetesServiceBase {
     checkVpc(vpc, vpcId);
 
     const question = chargeQuestion([
-      { choice: controlCommitted, nodes: controlNodes },
-      { choice: poolCommitted, nodes: poolNodes }
+      {
+        choice: controlCommitted,
+        label: 'the control plane',
+        nodes: controlNodes
+      },
+      { choice: poolCommitted, label: 'the node pool', nodes: poolNodes }
     ]);
     if (
       question !== undefined &&
