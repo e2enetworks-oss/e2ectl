@@ -43,8 +43,6 @@ e2ectl tir container plan list --image-version-id <version-id>
   whether there is capacity now (`available`). Committed plan ids and prices are in `--json`
   under `committed`. Registry and public images take no version: run `plan list` without the
   flag.
-- On an IndiaAI account the table's Series column says `IndiaAI` for IndiaAI plans, as the
-  console's IndiaAI tab does; in `--json` they keep `series: "GPU"` and have `variant: "indiaai"`.
 
 ### Create A Container
 

@@ -28,7 +28,7 @@ export interface TirPlanApiItem {
   plans?: TirPlanApiPrice[];
   series?: string;
   sku_id?: number | null;
-  // "e2e" or "indiaai".
+  // The plan family; one family cannot renew a committed term.
   variant?: string | null;
 }
 

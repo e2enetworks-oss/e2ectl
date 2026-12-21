@@ -28,7 +28,7 @@ describe('TirTrainingClusterApiClient', () => {
     await client.listJobs(501);
     await client.listStorage(501, 'sfs', true);
     await client.listStorage(501, 'dataset', false);
-    await client.getIndiaAiCounterpart(78);
+    await client.getStandardCounterpart(78);
     await client.rebootNode(501, 'e2e_node_1002');
     await client.deleteCluster(501);
     await client.listVpcIps(501);
@@ -149,19 +149,19 @@ describe('TirTrainingClusterApiClient', () => {
     ]);
   });
 
-  it('reads the IndiaAI counterpart as null when there is none', async () => {
+  it('reads the standard counterpart as null when there is none', async () => {
     const empty = createStubTransport({});
     expect(
       await new TirTrainingClusterApiClient(
         empty.transport
-      ).getIndiaAiCounterpart(78)
+      ).getStandardCounterpart(78)
     ).toBeNull();
 
     const found = createStubTransport({ name: 'GPU', plans: [] });
     expect(
       await new TirTrainingClusterApiClient(
         found.transport
-      ).getIndiaAiCounterpart(78)
+      ).getStandardCounterpart(78)
     ).toEqual({ name: 'GPU', plans: [] });
   });
 

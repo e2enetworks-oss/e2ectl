@@ -53,8 +53,8 @@ export interface TirTrainingClusterClient {
   detachAlert(id: number, attachmentId: number): Promise<void>;
   detachVpc(id: number): Promise<void>;
   getCluster(id: number): Promise<TirTrainingClusterApiItem>;
-  // The standard plan behind an IndiaAI plan; null when there is none.
-  getIndiaAiCounterpart(skuId: number): Promise<TirPlanApiItem | null>;
+  // The standard plan behind a plan that cannot renew; null when there is none.
+  getStandardCounterpart(skuId: number): Promise<TirPlanApiItem | null>;
   // Every node's GPU series over the interval; {} on a CPU cluster.
   getGpuSeries(
     id: number,
@@ -170,7 +170,7 @@ export class TirTrainingClusterApiClient implements TirTrainingClusterClient {
     return response.data;
   }
 
-  async getIndiaAiCounterpart(skuId: number): Promise<TirPlanApiItem | null> {
+  async getStandardCounterpart(skuId: number): Promise<TirPlanApiItem | null> {
     const response = await this.transport.get<
       ApiEnvelope<Partial<TirPlanApiItem>>
     >(`/indiaai/e2e_sku/${skuId}/`);

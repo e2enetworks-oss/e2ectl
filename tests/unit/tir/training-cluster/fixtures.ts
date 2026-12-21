@@ -19,7 +19,7 @@ import {
 } from '../../../helpers/runtime.js';
 
 // Made-up fixtures: project 4242, cluster 501, plan SKU 77 (hourly 9001,
-// committed 9002), IndiaAI SKU 78 (committed 9102 only), image version 12,
+// committed 9002), commit-only SKU 78 (committed 9102 only), image version 12,
 // SSH keys 301 (own) and 399 (someone else's), security group 41, SFS 77,
 // PFS 88, dataset 66, nodes e2e_node_1001..1004 (1002 has XID 79).
 
@@ -113,9 +113,9 @@ export const SKU = {
   variant: 'e2e'
 };
 
-export const INDIA_AI_SKU = {
+export const COMMIT_ONLY_SKU = {
   ...SKU,
-  name: 'GPU-8xH100-IndiaAI',
+  name: 'GPU-8xH100-Commit',
   plans: [
     {
       committed_days: 30,
@@ -612,7 +612,7 @@ export function clientMocks(): ClientMocks {
     deleteCluster: vi.fn(() => Promise.resolve('Cluster deleted successfully')),
     getCluster: vi.fn(() => Promise.resolve(CLUSTER)),
     healthChecks: healthCheckMocks(),
-    getIndiaAiCounterpart: vi.fn(() => Promise.resolve(null)),
+    getStandardCounterpart: vi.fn(() => Promise.resolve(null)),
     getGpuSeries: vi.fn(() => Promise.resolve(GPU_SERIES)),
     getJobSeries: vi.fn(() => Promise.resolve(OVERVIEW.slurm_jobs.job_graphs)),
     getMonitoring: vi.fn(() => Promise.resolve(MONITORING)),
@@ -663,7 +663,7 @@ export function clientMocks(): ClientMocks {
         ]
       })
     ),
-    listPlans: vi.fn(() => Promise.resolve([SKU, INDIA_AI_SKU, CPU_SKU])),
+    listPlans: vi.fn(() => Promise.resolve([SKU, COMMIT_ONLY_SKU, CPU_SKU])),
     listPods: vi.fn(() =>
       Promise.resolve([
         { alias: 'slurm-login', name: 'tc-501-login-0' },

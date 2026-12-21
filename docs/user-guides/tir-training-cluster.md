@@ -61,8 +61,8 @@ e2ectl tir training-cluster create --name llm-train-b --billing-type committed \
 ```
 
 At the end of the term the cluster renews (`auto-renew`, the default), switches to hourly billing
-(`hourly`) or is deleted (`delete`). IndiaAI plans cannot renew automatically; left out, they
-move to hourly billing when a standard hourly plan exists, else they are deleted.
+(`hourly`) or is deleted (`delete`). Some plans cannot renew automatically; left out, they move
+to hourly billing when a matching hourly plan exists, else they are deleted.
 
 ## Create A Cluster On Your Private Cluster
 

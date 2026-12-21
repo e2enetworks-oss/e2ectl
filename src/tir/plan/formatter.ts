@@ -46,10 +46,8 @@ export function renderTirPlanTable(
   return `${table.toString()}\nCommitted plan ids and prices are in --json.\n`;
 }
 
-// The console gives IndiaAI plans their own tab; the API files them under
-// their standard series (GPU), which --json keeps.
 function formatSeries(item: TirPlanItem): string {
-  return item.variant?.toLowerCase() === 'indiaai' ? 'IndiaAI' : item.series;
+  return item.series;
 }
 
 function formatGpu(gpu: TirPlanItem['gpu']): string {

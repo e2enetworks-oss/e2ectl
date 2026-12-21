@@ -94,7 +94,7 @@ describe('tir private-cluster list, get and plan list', () => {
     ).rejects.toMatchObject({ code: 'INVALID_NUMERIC_ID' });
   });
 
-  it('lists only the paid GPU and IndiaAI plans the console offers', async () => {
+  it('lists only the paid GPU and plan that cannot renews the console offers', async () => {
     const plans = planMocks();
     const { stdout } = await run(
       ['--json', 'tir', 'private-cluster', 'plan', 'list'],
@@ -109,7 +109,7 @@ describe('tir private-cluster list, get and plan list', () => {
     expect(parsed.action).toBe('plan-list');
     expect(parsed.items.map((item) => [item.name, item.series])).toEqual([
       ['GDC3.8xH100-30.1800', 'GPU'],
-      ['IndiaAI-8xH100', 'INDIAAI']
+      ['8xH100-Commit', 'INDIAAI']
     ]);
     expect(parsed.items[0]).toMatchObject({
       available_nodes: 6,
@@ -274,7 +274,7 @@ describe('tir private-cluster create', () => {
     );
   });
 
-  it('defaults an IndiaAI commitment to hourly, or delete without a counterpart', async () => {
+  it('defaults a commitment that cannot renew to hourly, or delete without a counterpart', async () => {
     const client = clientMocks();
     const base = [
       '--json',
@@ -292,7 +292,7 @@ describe('tir private-cluster create', () => {
 
     // No --post-commit-behavior: the console derives hourly from the plan.
     await run(base, { client });
-    expect(client.getIndiaAiCounterpart).toHaveBeenCalledWith(91);
+    expect(client.getStandardCounterpart).toHaveBeenCalledWith(91);
     expect(client.createCluster).toHaveBeenCalledWith(
       expect.objectContaining({
         committed_instance_policy: 'convert_to_hourly_billing',
@@ -302,7 +302,7 @@ describe('tir private-cluster create', () => {
     );
 
     // Without a standard counterpart the console default is delete.
-    client.getIndiaAiCounterpart.mockResolvedValueOnce(null as never);
+    client.getStandardCounterpart.mockResolvedValueOnce(null as never);
     client.createCluster.mockClear();
     await run(base, { client });
     expect(client.createCluster).toHaveBeenCalledWith(
@@ -314,7 +314,7 @@ describe('tir private-cluster create', () => {
     );
   });
 
-  it('moves an explicit IndiaAI hourly choice to its standard plan', async () => {
+  it('moves an explicit hourly choice to its standard plan', async () => {
     const client = clientMocks();
     const base = [
       '--json',
@@ -331,7 +331,7 @@ describe('tir private-cluster create', () => {
     ];
 
     await run([...base, '--post-commit-behavior', 'hourly'], { client });
-    expect(client.getIndiaAiCounterpart).toHaveBeenCalledWith(91);
+    expect(client.getStandardCounterpart).toHaveBeenCalledWith(91);
     expect(client.createCluster).toHaveBeenCalledWith(
       expect.objectContaining({
         committed_instance_policy: 'convert_to_hourly_billing',
@@ -340,7 +340,7 @@ describe('tir private-cluster create', () => {
       })
     );
 
-    client.getIndiaAiCounterpart.mockResolvedValueOnce(null as never);
+    client.getStandardCounterpart.mockResolvedValueOnce(null as never);
     await expect(
       run([...base, '--post-commit-behavior', 'hourly'], { client })
     ).rejects.toMatchObject({

@@ -104,8 +104,8 @@ type BillingChoice =
       type: 'committed';
     };
 
-// Before the plan is looked up, the end-of-term policy may be omitted; an
-// IndiaAI plan's default needs the standard counterpart, which is a read.
+// Before the plan is looked up, the end-of-term policy may be omitted; the
+// default for a plan that cannot renew needs its standard plan, which is a read.
 type ParsedBilling =
   | { planId: number; type: 'hourly' }
   | {
@@ -191,7 +191,7 @@ export class TirPrivateClusterService {
     const sku = findSku(plans, parsedBilling);
     assertCapacity(sku, nodes);
     // The console picks the policy from the plan when the user does not:
-    // auto-renew normally, and hourly/delete on an IndiaAI plan.
+    // auto-renew normally, and hourly/delete on a plan that cannot renew.
     const billing: BillingChoice =
       parsedBilling.type === 'committed'
         ? {
@@ -511,7 +511,7 @@ function toPlan(
 }
 
 // Paid GPU plans in the groups the console shows. The group is the series:
-// an IndiaAI plan's own series is the standard one (GPU).
+// every plan's own series is the standard one (GPU).
 function privateClusterPlans(groups: TirPlanApiGroups): TirPlanApiItem[] {
   return PLAN_GROUPS.flatMap((group) => {
     const plans = groups[group];
@@ -705,9 +705,9 @@ function assertRemovable(
   }
 }
 
-// The console's default end-of-term policy when the flag is omitted: IndiaAI
-// plans cannot renew, so use the counterpart's hourly plan if it exists, else
-// terminate.
+// The console's default end-of-term policy when the flag is omitted: a plan
+// that cannot renew uses its standard plan's hourly plan if it exists, else
+// terminates.
 async function defaultCommittedBehavior(
   context: Context,
   sku: TirPlanApiItem
@@ -718,7 +718,10 @@ async function defaultCommittedBehavior(
   const counterpart =
     sku.sku_id === undefined || sku.sku_id === null
       ? null
-      : await call(() => context.client.getIndiaAiCounterpart(sku.sku_id!), {});
+      : await call(
+          () => context.client.getStandardCounterpart(sku.sku_id!),
+          {}
+        );
   return counterpart?.plans?.some((plan) => plan.sku_type === 'hourly')
     ? 'hourly'
     : 'delete';
@@ -731,26 +734,26 @@ async function committedTerms(
   billing: { behavior: TirPostCommitBehavior; committedPlanId: number }
 ): Promise<{ next: number | null; policy: string }> {
   const policy = POLICY_TO_API[billing.behavior];
-  const indiaAi = sku.variant?.toLowerCase() === 'indiaai';
+  const cannotRenew = sku.variant?.toLowerCase() === 'indiaai';
 
   if (billing.behavior === 'delete') {
     return { next: null, policy };
   }
   if (billing.behavior === 'auto-renew') {
-    if (indiaAi) {
+    if (cannotRenew) {
       throw usageError(
-        'IndiaAI plans cannot renew automatically; use --post-commit-behavior hourly or delete.',
+        'This plan cannot renew automatically; use --post-commit-behavior hourly or delete.',
         'Pass --post-commit-behavior hourly or delete.'
       );
     }
     return { next: billing.committedPlanId, policy };
   }
 
-  // hourly: the same machine type's hourly plan; for IndiaAI, the hourly
-  // plan of its standard counterpart.
+  // hourly: the same machine type's hourly plan; for a plan that cannot
+  // renew, the hourly plan of its standard plan.
   const hourlySource =
-    indiaAi && sku.sku_id !== undefined && sku.sku_id !== null
-      ? await call(() => context.client.getIndiaAiCounterpart(sku.sku_id!), {})
+    cannotRenew && sku.sku_id !== undefined && sku.sku_id !== null
+      ? await call(() => context.client.getStandardCounterpart(sku.sku_id!), {})
       : sku;
   const hourly = hourlySource?.plans?.find(
     (plan) => plan.sku_type === 'hourly'

@@ -148,7 +148,7 @@ export async function convertToCommitted(
   };
 
   // The upgrade plans carry the prices for the cluster's machine type, but
-  // the IndiaAI rule and the hourly counterpart come from the cluster's
+  // the renewal rule and the hourly counterpart come from the cluster's
   // own SKU, as the console reads them.
   const upgrade = await call(context, (c) => c.getUpgradePlans(id));
   const specs = cluster.sku_details?.specs;

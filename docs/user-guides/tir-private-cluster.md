@@ -50,7 +50,8 @@ e2ectl tir private-cluster create --name gpu-pool --billing-type committed --com
 - A plan whose price is unavailable is refused, since the charge cannot be shown.
 - `--post-commit-behavior` is what happens at the end of a committed term: `auto-renew` (the
   default) charges for another term, `hourly` moves to hourly billing, `delete` deletes the private
-  cluster. IndiaAI plans cannot renew automatically.
+  cluster. Some plans cannot renew automatically; left out, they move to hourly billing when a
+  matching hourly plan exists, else they are deleted.
 - The name is up to 50 characters and must be unused in the account.
 - The private cluster is ready when `create` returns. Its nodes are not in any project yet.
 

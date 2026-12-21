@@ -449,7 +449,7 @@ describe('tir training-cluster create', () => {
     }
   );
 
-  it('handles IndiaAI end-of-term rules', async () => {
+  it('handles commit-only end-of-term rules', async () => {
     const committed = (behavior: string) => [
       ...CREATE.filter((_, i) => i < 5 || i > 6),
       '--billing-type',
@@ -466,7 +466,7 @@ describe('tir training-cluster create', () => {
     ).rejects.toMatchObject({
       exitCode: 2,
       message:
-        'IndiaAI plans cannot renew automatically; use --post-commit-behavior hourly or delete.'
+        'This plan cannot renew automatically; use --post-commit-behavior hourly or delete.'
     });
 
     await expect(
@@ -478,9 +478,9 @@ describe('tir training-cluster create', () => {
     });
 
     const mocks = clientMocks();
-    mocks.getIndiaAiCounterpart.mockResolvedValueOnce(SKU);
+    mocks.getStandardCounterpart.mockResolvedValueOnce(SKU);
     await runCli(committed('hourly'), mocks);
-    expect(mocks.getIndiaAiCounterpart).toHaveBeenCalledWith(78);
+    expect(mocks.getStandardCounterpart).toHaveBeenCalledWith(78);
     expect(mocks.createCluster.mock.calls[0]?.[0]).toMatchObject({
       committed_instance_policy: 'convert_to_hourly_billing',
       next_sku_item_price_id: 9001,
@@ -488,7 +488,7 @@ describe('tir training-cluster create', () => {
     });
   });
 
-  it('picks the console default end-of-term choice for an IndiaAI plan', async () => {
+  it('picks the console default end-of-term choice for a plan that cannot renew', async () => {
     const committed = [
       ...CREATE.filter((_, i) => i < 5 || i > 6),
       '--billing-type',
@@ -508,7 +508,7 @@ describe('tir training-cluster create', () => {
 
     // A counterpart with an hourly plan: moves to hourly billing.
     const paired = clientMocks();
-    paired.getIndiaAiCounterpart.mockResolvedValue(SKU);
+    paired.getStandardCounterpart.mockResolvedValue(SKU);
     const { stdout } = await runCli(['--json', ...committed], paired);
     expect(paired.createCluster.mock.calls[0]?.[0]).toMatchObject({
       committed_instance_policy: 'convert_to_hourly_billing',
@@ -1020,7 +1020,7 @@ describe('tir training-cluster terminate, scale, restart, update', () => {
     expect(output).toMatchObject({ change: 'billing', changed: true });
   });
 
-  it('takes the IndiaAI rule from the cluster, not upgrade-plans', async () => {
+  it('takes the renewal rule from the cluster, not upgrade-plans', async () => {
     const mocks = clientMocks();
     mocks.getCluster.mockResolvedValue({
       ...CLUSTER,
