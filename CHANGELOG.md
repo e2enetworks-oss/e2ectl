@@ -17,32 +17,17 @@ All notable changes to this project will be documented in this file.
 * Dataset and model repository files: list, upload, download and delete; empty a bucket.
 * VPC IPs: reserve and release them, and attach them to containers, endpoints and training clusters.
 * Chennai 3 works with every TIR command.
-* `tir instance` is now `tir container`.
 * Help marks required flags, names every missing one, and says where each id comes from.
 
 ### Fixes
 
 * A change that adds cost asks first and shows the price, for example more nodes, more workers or a higher plan. `--force` skips the question.
-* Deletes ask you to type the resource's name, as the console does. `--force` skips the question.
+* Deletes that ask for the name in the console ask for it in the CLI too. `--force` skips the question.
 * Exit codes follow one rule: 2 means the CLI refused and sent nothing, 1 means E2E refused or a change may have run, and 5 means a read failed and is safe to retry. Every error code is documented.
-* When a change goes through but a later step fails, the command exits 1 and names what was created or changed.
 * Keeping a public IP on delete or reserve names the monthly charge, and says when a failure can leave the IP reserved and billed.
 * `--wait-timeout` without `--wait`, and other bad flags, are refused before anything is sent.
 * An allowlist or firewall source such as `203.0.113.4/0` is refused; only `0.0.0.0/0` means anyone.
-* Output and errors use the terms the console uses.
 * Downloads on Windows stay inside the chosen folder.
-
-### Upgrading from 0.8.0
-
-| 0.8.0 | 0.9.0 |
-| --- | --- |
-| `tir instance ...` | `tir container ...` |
-| `tir dataset\|sfs\|pfs update --size` | `tir dataset\|sfs\|pfs resize --size` |
-| `tir kubernetes node-pool resize` | `tir kubernetes node-pool scale` |
-| `tir training-cluster resize` | `tir training-cluster scale` |
-| `tir training-cluster node list` JSON `gpu.available` | removed; `gpu.total` stays |
-
-The JSON `action` value follows the command name. Scripts that change cost or delete need `--force`. A read whose reply cannot be understood exits 1 (it was 5).
 
 ## [0.8.0](https://github.com/e2enetworks-oss/e2ectl/compare/v0.7.0...v0.8.0) (2026-12-08)
 
