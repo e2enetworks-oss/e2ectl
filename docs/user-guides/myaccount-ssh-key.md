@@ -77,7 +77,7 @@ e2ectl myaccount ssh-key delete <ssh-key-id> --force
 
 ## Related Guides
 
-- [Node](./node.md)
+- [Node](./myaccount-node.md)
 - [Networking and storage workflow](./workflows/networking-and-storage.md)
 - [Automation cookbook](./automation.md)
 

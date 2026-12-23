@@ -83,4 +83,4 @@ e2ectl --json token delete <token-id> --force
 - [TIR](./tir.md)
 - [TIR alerts](./tir-alerts.md)
 - [TIR Token Factory](./tir-token-factory.md)
-- [Profiles](./config.md)
+- [Profiles](./profile.md)

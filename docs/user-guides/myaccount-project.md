@@ -56,7 +56,7 @@ e2ectl --json myaccount project list
 
 ## Related Guides
 
-- [Profiles](./config.md)
+- [Profiles](./profile.md)
 - [Quickstart](./quickstart.md)
 - [Automation cookbook](./automation.md)
 

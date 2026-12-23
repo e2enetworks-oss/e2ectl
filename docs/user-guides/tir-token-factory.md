@@ -166,4 +166,4 @@ e2ectl --json token-factory analytics get --interval 7d
 
 - [TIR](./tir.md)
 - [TIR API Tokens](./tir-token.md)
-- [Profiles](./config.md)
+- [Profiles](./profile.md)

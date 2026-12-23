@@ -119,7 +119,7 @@ e2ectl profile import \
 ## Related Guides
 
 - [Quickstart](./quickstart.md)
-- [Project](./project.md)
+- [Project](./myaccount-project.md)
 - [Automation cookbook](./automation.md)
 
 ## Troubleshooting Pointers

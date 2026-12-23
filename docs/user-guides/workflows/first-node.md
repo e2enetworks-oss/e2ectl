@@ -97,7 +97,7 @@ You have reached the first success milestone once the new node appears in list o
 ## What To Do Next
 
 - add storage, networking, or access resources with [Networking and storage workflow](./networking-and-storage.md)
-- learn the rest of the command surface in the [node guide](../node.md)
+- learn the rest of the command surface in the [node guide](../myaccount-node.md)
 - move to scripts and CI with the [automation cookbook](../automation.md)
 
 ## When Something Goes Wrong

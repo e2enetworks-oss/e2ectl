@@ -318,5 +318,5 @@ Group or a database.
 - [TIR firewalls](./tir-firewall.md): a FortiGate for a VPC
 - [TIR private clusters](./tir-private-cluster.md): dedicated GPU nodes shared out to projects, to
   run containers, VMs and endpoints on
-- [Profiles](./config.md)
+- [Profiles](./profile.md)
 - [Automation cookbook](./automation.md)

@@ -106,7 +106,7 @@ e2ectl myaccount volume delete <volume-id> --force
 
 ## Related Guides
 
-- [Node](./node.md)
+- [Node](./myaccount-node.md)
 - [Networking and storage workflow](./workflows/networking-and-storage.md)
 - [Automation cookbook](./automation.md)
 

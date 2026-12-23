@@ -14,7 +14,7 @@ Checks:
 
 - confirm the credential file came from MyAccount API & IAM
 - rerun `e2ectl profile list` and make sure the expected profile exists
-- if you exported `E2E_API_KEY` or `E2E_AUTH_TOKEN`, they win over the default profile and over the `E2E_PROFILE` profile; pass `--profile` (or unset them) to use a saved profile's key and token instead (see [Which value wins](./config.md#which-value-wins))
+- if you exported `E2E_API_KEY` or `E2E_AUTH_TOKEN`, they win over the default profile and over the `E2E_PROFILE` profile; pass `--profile` (or unset them) to use a saved profile's key and token instead (see [Which value wins](./profile.md#which-value-wins))
 
 Fixes:
 

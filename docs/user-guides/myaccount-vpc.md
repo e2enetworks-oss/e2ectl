@@ -78,7 +78,7 @@ e2ectl myaccount vpc delete <vpc-id> --force
 
 ## Related Guides
 
-- [Node](./node.md)
+- [Node](./myaccount-node.md)
 - [Networking and storage workflow](./workflows/networking-and-storage.md)
 - [Automation cookbook](./automation.md)
 

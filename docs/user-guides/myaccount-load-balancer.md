@@ -239,10 +239,10 @@ e2ectl myaccount lb backend group update <lbId> <groupName> --algorithm source
 
 ## Related Guides
 
-- [SSL certificates](./ssl.md)
-- [Reserved IPs](./reserved-ip.md)
-- [VPC networking](./vpc.md)
-- [Security groups](./security-group.md)
+- [SSL certificates](./myaccount-ssl.md)
+- [Reserved IPs](./myaccount-reserved-ip.md)
+- [VPC networking](./myaccount-vpc.md)
+- [Security groups](./myaccount-security-group.md)
 - [Automation cookbook](./automation.md)
 
 ## Troubleshooting Pointers

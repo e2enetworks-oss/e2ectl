@@ -94,7 +94,7 @@ e2ectl configure --platform myaccount
 ```
 
 `e2ectl myaccount project` commands need the key and token but no project or location; see the
-[project guide](./project.md).
+[project guide](./myaccount-project.md).
 
 ### Discover Valid Node Inputs
 

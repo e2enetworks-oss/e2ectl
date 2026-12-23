@@ -86,7 +86,7 @@ Start with:
 
 - [User guides index](./docs/user-guides/index.md)
 - [Quickstart](./docs/user-guides/quickstart.md)
-- [Profiles](./docs/user-guides/config.md)
+- [Profiles](./docs/user-guides/profile.md)
 - [Troubleshooting](./docs/user-guides/troubleshooting.md)
 
 TIR guides:
@@ -117,19 +117,19 @@ MyAccount guides, for existing MyAccount customers:
 
 - [First node workflow](./docs/user-guides/workflows/first-node.md)
 - [Networking and storage workflow](./docs/user-guides/workflows/networking-and-storage.md)
-- [Project](./docs/user-guides/project.md)
-- [DBaaS](./docs/user-guides/dbaas.md)
-- [EOS](./docs/user-guides/eos.md)
-- [Load Balancer](./docs/user-guides/load-balancer.md)
-- [SSL](./docs/user-guides/ssl.md)
-- [Node](./docs/user-guides/node.md)
-- [Image](./docs/user-guides/image.md)
-- [Reserved IP](./docs/user-guides/reserved-ip.md)
-- [Volume](./docs/user-guides/volume.md)
-- [VPC](./docs/user-guides/vpc.md)
-- [Security group](./docs/user-guides/security-group.md)
-- [SSH key](./docs/user-guides/ssh-key.md)
-- [Support ticket](./docs/user-guides/support-ticket.md)
+- [Project](./docs/user-guides/myaccount-project.md)
+- [DBaaS](./docs/user-guides/myaccount-dbaas.md)
+- [EOS](./docs/user-guides/myaccount-eos.md)
+- [Load Balancer](./docs/user-guides/myaccount-load-balancer.md)
+- [SSL](./docs/user-guides/myaccount-ssl.md)
+- [Node](./docs/user-guides/myaccount-node.md)
+- [Image](./docs/user-guides/myaccount-image.md)
+- [Reserved IP](./docs/user-guides/myaccount-reserved-ip.md)
+- [Volume](./docs/user-guides/myaccount-volume.md)
+- [VPC](./docs/user-guides/myaccount-vpc.md)
+- [Security group](./docs/user-guides/myaccount-security-group.md)
+- [SSH key](./docs/user-guides/myaccount-ssh-key.md)
+- [Support ticket](./docs/user-guides/myaccount-support-ticket.md)
 
 ## Contributors And Maintainers
 

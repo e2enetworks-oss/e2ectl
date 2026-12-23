@@ -158,7 +158,7 @@ e2ectl --json myaccount support-ticket list --status open
 
 ## Related Guides
 
-- [Profiles](./config.md)
+- [Profiles](./profile.md)
 - [Automation cookbook](./automation.md)
 
 ## Troubleshooting Pointers

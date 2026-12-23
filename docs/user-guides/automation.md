@@ -46,7 +46,7 @@ e2ectl --json myaccount node list
 
 `--profile` beats `E2E_PROFILE`, and both beat the saved default. Only a `--profile` profile's key
 and token beat `E2E_API_KEY` and `E2E_AUTH_TOKEN`; when those variables are set they win over
-the `E2E_PROFILE` profile's key and token (see [Which value wins](./config.md#which-value-wins)).
+the `E2E_PROFILE` profile's key and token (see [Which value wins](./profile.md#which-value-wins)).
 
 ## Errors, Exit Codes And Prompts
 
@@ -363,8 +363,8 @@ Prefer recording the ids you create so teardown steps know exactly what to delet
 ## Related Guides
 
 - [Quickstart](./quickstart.md)
-- [Profiles](./config.md)
-- [Node](./node.md)
-- [Load Balancer](./load-balancer.md)
+- [Profiles](./profile.md)
+- [Node](./myaccount-node.md)
+- [Load Balancer](./myaccount-load-balancer.md)
 - [TIR containers](./tir-containers.md)
 - [Troubleshooting](./troubleshooting.md)

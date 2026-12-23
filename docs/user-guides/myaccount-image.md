@@ -86,8 +86,8 @@ e2ectl myaccount image delete <image-id> --force
 
 ## Related Guides
 
-- [Node](./node.md)
-- [SSH key](./ssh-key.md)
+- [Node](./myaccount-node.md)
+- [SSH key](./myaccount-ssh-key.md)
 - [Automation cookbook](./automation.md)
 
 ## Troubleshooting Pointers

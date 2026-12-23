@@ -131,10 +131,10 @@ e2ectl myaccount reserved-ip delete <ip-address> --force
 
 ## Related Guides
 
-- [Node](../node.md)
-- [Reserved IP](../reserved-ip.md)
-- [Volume](../volume.md)
-- [VPC](../vpc.md)
-- [Security group](../security-group.md)
-- [SSH key](../ssh-key.md)
+- [Node](../myaccount-node.md)
+- [Reserved IP](../myaccount-reserved-ip.md)
+- [Volume](../myaccount-volume.md)
+- [VPC](../myaccount-vpc.md)
+- [Security group](../myaccount-security-group.md)
+- [SSH key](../myaccount-ssh-key.md)
 - [Troubleshooting](../troubleshooting.md)

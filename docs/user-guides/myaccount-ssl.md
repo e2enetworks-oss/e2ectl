@@ -53,11 +53,11 @@ e2ectl myaccount lb update <lbId> \
   --redirect-http-to-https
 ```
 
-See the [Load Balancer Guide](./load-balancer.md) for full details on LB commands.
+See the [Load Balancer Guide](./myaccount-load-balancer.md) for full details on LB commands.
 
 ## Related Guides
 
-- [Load balancer](./load-balancer.md)
+- [Load balancer](./myaccount-load-balancer.md)
 - [Automation cookbook](./automation.md)
 
 ## Troubleshooting Pointers

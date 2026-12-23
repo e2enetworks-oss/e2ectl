@@ -237,8 +237,8 @@ e2ectl --json myaccount dbaas list
 
 ## Related Guides
 
-- [Project](./project.md)
-- [VPC](./vpc.md)
+- [Project](./myaccount-project.md)
+- [VPC](./myaccount-vpc.md)
 - [Automation cookbook](./automation.md)
 
 ## Troubleshooting Pointers

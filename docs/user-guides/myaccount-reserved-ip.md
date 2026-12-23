@@ -80,7 +80,7 @@ e2ectl --json myaccount reserved-ip list
 
 ## Related Guides
 
-- [Node](./node.md)
+- [Node](./myaccount-node.md)
 - [Networking and storage workflow](./workflows/networking-and-storage.md)
 - [Automation cookbook](./automation.md)
 

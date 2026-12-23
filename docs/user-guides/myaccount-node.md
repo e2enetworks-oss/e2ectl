@@ -219,12 +219,12 @@ e2ectl myaccount node security-group attach <node-id> \
 - [Quickstart](./quickstart.md)
 - [Create your first node](./workflows/first-node.md)
 - [Networking and storage workflow](./workflows/networking-and-storage.md)
-- [Image](./image.md)
-- [Reserved IP](./reserved-ip.md)
-- [Volume](./volume.md)
-- [VPC](./vpc.md)
-- [Security group](./security-group.md)
-- [SSH key](./ssh-key.md)
+- [Image](./myaccount-image.md)
+- [Reserved IP](./myaccount-reserved-ip.md)
+- [Volume](./myaccount-volume.md)
+- [VPC](./myaccount-vpc.md)
+- [Security group](./myaccount-security-group.md)
+- [SSH key](./myaccount-ssh-key.md)
 
 ## Troubleshooting Pointers
 
