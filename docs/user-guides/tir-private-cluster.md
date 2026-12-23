@@ -3,7 +3,7 @@
 ## What This Command Group Does
 
 A private cluster is a set of dedicated GPU nodes that your TIR account rents for itself and shares
-out to its projects. `e2ectl tir private-cluster` lists, shows, creates and deletes private
+out to its projects. `e2ectl private-cluster` lists, shows, creates and deletes private
 clusters, lists their plans, and allocates their nodes to projects.
 
 A private cluster belongs to the account and a location, not to one project. `list` shows every
@@ -19,8 +19,8 @@ private cluster of the account in the location you chose.
 ## Choose A Plan
 
 ```bash
-e2ectl tir private-cluster plan list
-e2ectl tir private-cluster plan list --json
+e2ectl private-cluster plan list
+e2ectl private-cluster plan list --json
 ```
 
 - Prices are per node. `available_nodes` in `plan list --json` is the most nodes a new private
@@ -33,13 +33,13 @@ e2ectl tir private-cluster plan list --json
 Hourly:
 
 ```bash
-e2ectl tir private-cluster create --name gpu-pool --plan-id <plan-id> --nodes 2
+e2ectl private-cluster create --name gpu-pool --plan-id <plan-id> --nodes 2
 ```
 
 Committed, charged up front for the term:
 
 ```bash
-e2ectl tir private-cluster create --name gpu-pool --billing-type committed --committed-plan-id <committed-plan-id> --post-commit-behavior hourly --nodes 2
+e2ectl private-cluster create --name gpu-pool --billing-type committed --committed-plan-id <committed-plan-id> --post-commit-behavior hourly --nodes 2
 ```
 
 - Billing starts at once for every node, whether or not anything runs on it, and lasts until you
@@ -59,9 +59,9 @@ e2ectl tir private-cluster create --name gpu-pool --billing-type committed --com
 ## Allocate Nodes To Projects
 
 ```bash
-e2ectl tir private-cluster get 31
-e2ectl tir private-cluster allocation add 31 --nodes 2 --project-id 501
-e2ectl tir private-cluster allocation remove 31 --nodes 1 --project-id 501
+e2ectl private-cluster get 31
+e2ectl private-cluster allocation add 31 --nodes 2 --project-id 501
+e2ectl private-cluster allocation remove 31 --nodes 1 --project-id 501
 ```
 
 - The project is `--project-id`, or your configured project.
@@ -72,7 +72,7 @@ e2ectl tir private-cluster allocation remove 31 --nodes 1 --project-id 501
 - `get` shows how many nodes each project holds, how many are in use and how many are free.
 
 ```bash
-e2ectl tir private-cluster node list 31
+e2ectl private-cluster node list 31
 ```
 
 `node list` shows the nodes the current project holds, with the GPUs, CPU and memory free on each.
@@ -86,9 +86,9 @@ Once the current project holds nodes of a private cluster, `container create`, `
 `--plan-id`:
 
 ```bash
-e2ectl tir container create --name train-2 --image-version-id <image-version-id> --private-cluster-id 31 --cpu 16 --memory 64 --gpu 1
-e2ectl tir vm create --name gpu-1 --image-version-id <image-version-id> --private-cluster-id 31 --cpu 26 --memory 250 --gpu 1 --ssh-key-id <ssh-key-id>
-e2ectl tir endpoint create --name qwen-private --framework vllm --framework-version-id <framework-version-id> --hugging-face-id Qwen/Qwen3-8B --hf-integration-id <integration-id> --private-cluster-id 31 --cpu 26 --memory 250 --gpu 1
+e2ectl container create --name train-2 --image-version-id <image-version-id> --private-cluster-id 31 --cpu 16 --memory 64 --gpu 1
+e2ectl vm create --name gpu-1 --image-version-id <image-version-id> --private-cluster-id 31 --cpu 26 --memory 250 --gpu 1 --ssh-key-id <ssh-key-id>
+e2ectl endpoint create --name qwen-private --framework vllm --framework-version-id <framework-version-id> --hugging-face-id Qwen/Qwen3-8B --hf-integration-id <integration-id> --private-cluster-id 31 --cpu 26 --memory 250 --gpu 1
 ```
 
 - `--private-cluster-id` is the id `list` shows. The current project must hold nodes of it; see
@@ -107,7 +107,7 @@ e2ectl tir endpoint create --name qwen-private --framework vllm --framework-vers
 A training cluster takes whole nodes, so give `--nodes` instead of `--cpu`, `--memory` and `--gpu`:
 
 ```bash
-e2ectl tir training-cluster create --name llm-train-a --private-cluster-id 31 --nodes 2 --image-version-id <image-version-id> --ssh-key-id <ssh-key-id> --sfs-id <sfs-id>:/shared
+e2ectl training-cluster create --name llm-train-a --private-cluster-id 31 --nodes 2 --image-version-id <image-version-id> --ssh-key-id <ssh-key-id> --sfs-id <sfs-id>:/shared
 ```
 
 See [TIR training clusters](./tir-training-cluster.md) for its local storage, scaling and billing.
@@ -115,7 +115,7 @@ See [TIR training clusters](./tir-training-cluster.md) for its local storage, sc
 ## Delete
 
 ```bash
-e2ectl tir private-cluster delete 31 --force
+e2ectl private-cluster delete 31 --force
 ```
 
 - Delete every container, VM, endpoint, vector database and training cluster on it first;

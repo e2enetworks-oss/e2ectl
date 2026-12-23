@@ -83,7 +83,7 @@ export function readSource(
       if (huggingFaceId !== undefined) {
         throw usage(
           `${framework} takes a repository (--model-id), not --hugging-face-id.`,
-          'Pass --model-id from `e2ectl tir model list`.'
+          'Pass --model-id from `e2ectl model list`.'
         );
       }
       if (options.publicImage !== undefined) {
@@ -95,7 +95,7 @@ export function readSource(
       if (modelId === undefined) {
         throw usage(
           `${framework} needs a model repository.`,
-          'Pass --model-id from `e2ectl tir model list`.'
+          'Pass --model-id from `e2ectl model list`.'
         );
       }
       return {
@@ -221,7 +221,7 @@ function frameworkImage(
   if (image === undefined || image === null || image === '') {
     throw usage(
       'TIR did not give an image for this framework version.',
-      'Pick another version with `e2ectl tir endpoint framework list`.'
+      'Pick another version with `e2ectl endpoint framework list`.'
     );
   }
   return image;

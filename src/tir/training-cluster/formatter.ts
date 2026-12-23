@@ -183,7 +183,7 @@ function renderNetworkResult(result: TirTrainingClusterCommandResult): string {
     case 'reserved-ip-attach':
       return `Attached reserved IP ${result.done_ids.join(', ')} to training cluster ${id}. Connect with ${tcCommand(`get ${id}`)}.\n`;
     case 'reserved-ip-detach':
-      return `Detached reserved IP ${result.done_ids.join(', ')} from training cluster ${id}. It stays reserved; release it with \`e2ectl tir reserved-ip delete\`.\n`;
+      return `Detached reserved IP ${result.done_ids.join(', ')} from training cluster ${id}. It stays reserved; release it with \`e2ectl reserved-ip delete\`.\n`;
     case 'reconfigure':
       return `Reconfiguring training cluster ${id}.\n`;
     default:
@@ -198,7 +198,7 @@ function renderAttachResult(result: TirTrainingClusterCommandResult): string {
         ? `No VPC IP on training cluster ${result.training_cluster_id}.\n`
         : renderVpcIps(result.items);
     case 'vpc-ip-detach':
-      return `Detached VPC IP ${result.done_ids.join(', ')} from training cluster ${result.training_cluster_id}. It stays reserved; release it with \`e2ectl tir vpc-ip delete\`.\n`;
+      return `Detached VPC IP ${result.done_ids.join(', ')} from training cluster ${result.training_cluster_id}. It stays reserved; release it with \`e2ectl vpc-ip delete\`.\n`;
     case 'alert-list':
       return result.items.length === 0
         ? `No alerts attached to training cluster ${result.training_cluster_id}.\n`

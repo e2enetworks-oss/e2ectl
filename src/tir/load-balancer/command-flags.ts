@@ -58,7 +58,7 @@ export function group(name: string, description: string): Command {
   const command = new Command(name).description(description);
   command.helpCommand(
     'help [command]',
-    `Show help for a tir load-balancer ${name} command`
+    `Show help for a load-balancer ${name} command`
   );
   return command;
 }

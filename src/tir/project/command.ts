@@ -37,7 +37,7 @@ interface GlobalOptions {
   json?: boolean;
 }
 
-const ACCOUNT_ID_HELP = 'TIR account id (from tir account list).';
+const ACCOUNT_ID_HELP = 'TIR account id (from account list).';
 const ROLE_CHOICES = Object.keys(TIR_PROJECT_ROLES);
 const ROLE_LIMIT_HELP =
   'You can give only a role below your own project role; the API refuses the rest.';
@@ -68,7 +68,7 @@ export function buildTirProjectCommand(runtime: CliRuntime): Command {
     runtime.stdout.write(renderTirProjectResult(result, json));
   };
 
-  command.helpCommand('help [command]', 'Show help for a tir project command');
+  command.helpCommand('help [command]', 'Show help for a project command');
 
   addProfileOption(
     command
@@ -176,7 +176,7 @@ function buildTirProjectMemberCommand(
 
   command.helpCommand(
     'help [command]',
-    'Show help for a tir project member command'
+    'Show help for a project member command'
   );
 
   addTirContextOptions(
@@ -283,14 +283,11 @@ function buildTirProjectMemberCommand(
 export function buildTirConfigureCommand(runtime: CliRuntime): Command {
   return addProfileOption(
     new Command('configure').description(
-      'Choose the TIR account, project and location and save them in the profile. Every later tir command uses them unless a flag or E2E_TIR_* variable says otherwise. Asks in a terminal; give the flags in scripts.'
+      'Choose the TIR account, project and location and save them in the profile. Every later TIR command uses them unless a flag or E2E_TIR_* variable says otherwise. Asks in a terminal; give the flags in scripts.'
     )
   )
     .option('--account-id <accountId>', ACCOUNT_ID_HELP)
-    .option(
-      '--project-id <projectId>',
-      'TIR project id (from tir project list).'
-    )
+    .option('--project-id <projectId>', 'TIR project id (from project list).')
     .option('--location <location>', 'Delhi, Chennai or Chennai3.')
     .addHelpText(
       'after',

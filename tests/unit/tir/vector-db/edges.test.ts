@@ -465,7 +465,7 @@ describe('tir vector-db mapping and rendering edges', () => {
         const harness = await createHarness();
         await harness.run(['tir', 'vector-db', ...group]);
         expect(write).toHaveBeenLastCalledWith(
-          expect.stringContaining('Usage: e2ectl tir vector-db')
+          expect.stringContaining('Usage: e2ectl vector-db')
         );
       }
     } finally {

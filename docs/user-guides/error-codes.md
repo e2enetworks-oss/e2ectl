@@ -34,24 +34,24 @@ This page lists every code.
 
 ## Any command
 
-| Code                    | Exit   | Meaning                                                                                                                                                              |
-| ----------------------- | ------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `USAGE`                 | 2      | A flag or argument is missing or wrong. The message names it.                                                                                                        |
-| `INVALID_USAGE`         | 2      | The command line could not be read: an unknown option, a missing argument or a missing required flag.                                                                |
-| `UNKNOWN_COMMAND`       | 2      | There is no such command. The message suggests the closest one.                                                                                                      |
-| `COMMAND_REQUIRED`      | 2      | With `--json`, only a group was given, for example `e2ectl --json tir vm`. The next step lists its commands. Without `--json` the group prints its help and exits 0. |
-| `CONFIRMATION_REQUIRED` | 2      | The command asks first and cannot ask here. Add the flag it names, usually `--force`.                                                                                |
-| `CANCELLED`             | 1      | You pressed Ctrl+C or Ctrl+D at a question, and the command stopped there. `configure` may already have saved the key and token.                                     |
-| `INVALID_NUMERIC_ID`    | 2      | An id is not a whole number above 0.                                                                                                                                 |
-| `DUPLICATE_ID`          | 2      | The same id is given more than once.                                                                                                                                 |
-| `INVALID_WAIT_TIMEOUT`  | 2      | `--wait-timeout` is not a duration such as `30s`, `10m` or `1h30m`.                                                                                                  |
-| `EMPTY_REQUIRED_VALUE`  | 2      | A required value is empty.                                                                                                                                           |
-| `API_REQUEST_FAILED`    | 1 or 3 | E2E refused the request. Exit 3 when it refused the key or token.                                                                                                    |
-| `API_NETWORK_ERROR`     | 5 or 1 | E2E could not be reached. Exit 5 for a read, 1 for a change.                                                                                                         |
-| `API_TIMEOUT`           | 5 or 1 | E2E did not answer in time. Exit 5 for a read, 1 for a change.                                                                                                       |
-| `INVALID_API_RESPONSE`  | 1 or 5 | The reply was not in the expected shape. Exit 5 when a read failed in a way worth retrying.                                                                          |
-| `WAIT_CHECK_FAILED`     | 1      | `--wait` could not read the status. The change was made; check it before running again.                                                                              |
-| `UNEXPECTED_ERROR`      | 1      | A failure the CLI did not expect. Update e2ectl, then report it if it stays.                                                                                         |
+| Code                    | Exit   | Meaning                                                                                                                                                          |
+| ----------------------- | ------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `USAGE`                 | 2      | A flag or argument is missing or wrong. The message names it.                                                                                                    |
+| `INVALID_USAGE`         | 2      | The command line could not be read: an unknown option, a missing argument or a missing required flag.                                                            |
+| `UNKNOWN_COMMAND`       | 2      | There is no such command. The message suggests the closest one.                                                                                                  |
+| `COMMAND_REQUIRED`      | 2      | With `--json`, only a group was given, for example `e2ectl --json vm`. The next step lists its commands. Without `--json` the group prints its help and exits 0. |
+| `CONFIRMATION_REQUIRED` | 2      | The command asks first and cannot ask here. Add the flag it names, usually `--force`.                                                                            |
+| `CANCELLED`             | 1      | You pressed Ctrl+C or Ctrl+D at a question, and the command stopped there. `configure` may already have saved the key and token.                                 |
+| `INVALID_NUMERIC_ID`    | 2      | An id is not a whole number above 0.                                                                                                                             |
+| `DUPLICATE_ID`          | 2      | The same id is given more than once.                                                                                                                             |
+| `INVALID_WAIT_TIMEOUT`  | 2      | `--wait-timeout` is not a duration such as `30s`, `10m` or `1h30m`.                                                                                              |
+| `EMPTY_REQUIRED_VALUE`  | 2      | A required value is empty.                                                                                                                                       |
+| `API_REQUEST_FAILED`    | 1 or 3 | E2E refused the request. Exit 3 when it refused the key or token.                                                                                                |
+| `API_NETWORK_ERROR`     | 5 or 1 | E2E could not be reached. Exit 5 for a read, 1 for a change.                                                                                                     |
+| `API_TIMEOUT`           | 5 or 1 | E2E did not answer in time. Exit 5 for a read, 1 for a change.                                                                                                   |
+| `INVALID_API_RESPONSE`  | 1 or 5 | The reply was not in the expected shape. Exit 5 when a read failed in a way worth retrying.                                                                      |
+| `WAIT_CHECK_FAILED`     | 1      | `--wait` could not read the status. The change was made; check it before running again.                                                                          |
+| `UNEXPECTED_ERROR`      | 1      | A failure the CLI did not expect. Update e2ectl, then report it if it stays.                                                                                     |
 
 ## Setup and configuration
 
@@ -110,8 +110,8 @@ This page lists every code.
 | `TIR_NO_CAPACITY`             | 1      | There is no capacity for that plan right now.                                                             |
 | `TIR_PLAN_PRICE_UNAVAILABLE`  | 1      | The plan has no price right now, so the CLI will not use it.                                              |
 | `TIR_IMAGE_VERSION_NOT_FOUND` | 2      | That image version does not exist for this product.                                                       |
-| `TIR_IS_CONTAINER`            | 1      | The id is a container; use `tir container`.                                                               |
-| `TIR_IS_VM`                   | 1      | The id is a VM; use `tir vm`.                                                                             |
+| `TIR_IS_CONTAINER`            | 1      | The id is a container; use `e2ectl container`.                                                            |
+| `TIR_IS_VM`                   | 1      | The id is a VM; use `e2ectl vm`.                                                                          |
 | `DUPLICATE_MOUNT_PATH`        | 2      | Two mounts use the same path.                                                                             |
 | `INVALID_MOUNT_PATH`          | 2      | The mount path is not allowed.                                                                            |
 | `MOUNT_PATH_REQUIRED`         | 2      | A mount needs a path, as `<id>:/mnt/data`.                                                                |

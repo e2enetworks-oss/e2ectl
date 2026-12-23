@@ -101,7 +101,7 @@ export function buildTirTrainingClusterCommand(runtime: CliRuntime): Command {
 
   command.helpCommand(
     'help [command]',
-    'Show help for a tir training-cluster command'
+    'Show help for a training-cluster command'
   );
 
   const plan = new Command('plan').description('Training cluster plans.');
@@ -218,7 +218,7 @@ function addCreateCommand(
       )
       .requiredOption(
         '--ssh-key-id <id>',
-        'One of your SSH keys (tir ssh-key list). Repeat for more.',
+        'One of your SSH keys (ssh-key list). Repeat for more.',
         collect
       )
       .option(
@@ -480,7 +480,7 @@ function addNetworkCommands(
   command.addCommand(securityGroup);
 
   const reservedIp = new Command('reserved-ip').description(
-    "A running cluster's reserved public IPs. Reserve one with tir reserved-ip reserve."
+    "A running cluster's reserved public IPs. Reserve one with reserved-ip reserve."
   );
   addTirContextOptions(
     reservedIp

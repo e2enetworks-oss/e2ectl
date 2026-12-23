@@ -83,7 +83,7 @@ export function parseCreateInput(
   if (all.length === 0) {
     throw usageError(
       'Mount at least one SFS, PFS or dataset (--sfs-id, --pfs-id, --dataset-id).',
-      'No storage yet? Create one: `e2ectl tir sfs create --name <name> --size 250`'
+      'No storage yet? Create one: `e2ectl sfs create --name <name> --size 250`'
     );
   }
   assertUniqueMountPaths(all);
@@ -311,7 +311,7 @@ export function assertImageListed(
   if (!toImageItems(images).some((image) => image.version_id === versionId)) {
     throw usageError(
       `Image version ${versionId} is not available.`,
-      'Run `e2ectl tir training-cluster image list`.'
+      'Run `e2ectl training-cluster image list`.'
     );
   }
 }

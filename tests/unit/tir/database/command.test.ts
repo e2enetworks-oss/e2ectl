@@ -2722,7 +2722,7 @@ describe('tir database edge inputs', () => {
     expect(parsed.nodes).toEqual([]);
     expect(parsed.warnings).toEqual([
       "This adds 1 node at the plan's hourly rate. Storage is billed separately.",
-      'The replica was added, but its nodes could not be read. Check `e2ectl tir database node list 9101`.'
+      'The replica was added, but its nodes could not be read. Check `e2ectl database node list 9101`.'
     ]);
 
     const unnamed = fakeClient({

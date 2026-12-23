@@ -2,30 +2,30 @@
 
 ## What This Command Group Does
 
-`e2ectl tir kubernetes` manages a Kubernetes cluster in your TIR project. E2E runs the control
+`e2ectl kubernetes` manages a Kubernetes cluster in your TIR project. E2E runs the control
 plane; you choose the Kubernetes version, the control plane size, one worker node pool and the VPC
 the cluster joins, then connect with `kubectl`.
 
 ## Before You Start
 
 - Kubernetes is offered in Delhi, Chennai and Chennai3.
-- Set the TIR context once with `e2ectl tir account list`, `e2ectl tir project list` and
+- Set the TIR context once with `e2ectl account list`, `e2ectl project list` and
   `e2ectl tir configure`, or pass `--account-id`, `--project-id` and `--location` on each command.
 - Have an **Active** TIR VPC with a subnet in the same project and location. The cluster uses the
-  VPC's first subnet. Create one with `e2ectl tir vpc create --name <name> --cidr 172.16.0.0/16
+  VPC's first subnet. Create one with `e2ectl vpc create --name <name> --cidr 172.16.0.0/16
 --wait`; a VPC is billed while it exists. Free ranges differ per location; a rejected CIDR lists
   them.
 - If you will expose Services of type LoadBalancer, reserve a public IP first with
-  `e2ectl tir reserved-ip create`.
+  `e2ectl reserved-ip create`.
 - Install `kubectl` within one minor version of the cluster (Kubernetes' own skew policy);
   `version list` shows the versions offered.
 
 ## Create A Cluster
 
 ```bash
-e2ectl tir kubernetes version list
-e2ectl tir kubernetes plan list
-e2ectl tir kubernetes create --name prod --version-id 7 --vpc-id 55 \
+e2ectl kubernetes version list
+e2ectl kubernetes plan list
+e2ectl kubernetes create --name prod --version-id 7 --vpc-id 55 \
   --control-plane-plan-id <plan-id> --control-plane-nodes 3 \
   --node-pool-name workers --node-pool-plan-id <plan-id> --node-pool-nodes 3 --wait
 ```
@@ -50,7 +50,7 @@ another product's. `plan list --json` carries the committed plan ids and prices.
 ## Connect With kubectl
 
 ```bash
-e2ectl tir kubernetes kubeconfig update 103
+e2ectl kubernetes kubeconfig update 103
 kubectl get nodes
 ```
 
@@ -87,12 +87,12 @@ Kubernetes **update** permission, not the delete permission. A missing permissio
 ## Node Pools
 
 ```bash
-e2ectl tir kubernetes node-pool list 103
-e2ectl tir kubernetes node-pool get 103 412
-e2ectl tir kubernetes node-pool scale 103 412 --nodes 5 --wait
-e2ectl tir kubernetes node-pool scale 103 412 --min-nodes 2 --max-nodes 8 --cpu-target 70
-e2ectl tir kubernetes node-pool update 103 413 --label role=system --taint dedicated=system:NoSchedule
-e2ectl tir kubernetes node-pool delete 103 413 --force --wait
+e2ectl kubernetes node-pool list 103
+e2ectl kubernetes node-pool get 103 412
+e2ectl kubernetes node-pool scale 103 412 --nodes 5 --wait
+e2ectl kubernetes node-pool scale 103 412 --min-nodes 2 --max-nodes 8 --cpu-target 70
+e2ectl kubernetes node-pool update 103 413 --label role=system --taint dedicated=system:NoSchedule
+e2ectl kubernetes node-pool delete 103 413 --force --wait
 ```
 
 - Pools can change once the cluster is `worker_joined` or `ready`.
@@ -115,17 +115,17 @@ Every plan flag takes the **hourly** plan id. Committed billing adds the frozen 
 
 ```bash
 # At create, per pool: --control-plane-... or --node-pool-...
-e2ectl tir kubernetes create ... \
+e2ectl kubernetes create ... \
   --node-pool-billing-type committed --node-pool-committed-plan-id 2699 \
   --node-pool-post-commit-behavior hourly
 # Add a committed pool
-e2ectl tir kubernetes node-pool create 103 --name system --plan-id <plan-id> \
+e2ectl kubernetes node-pool create 103 --name system --plan-id <plan-id> \
   --billing-type committed --committed-plan-id <committed-plan-id>
 # Move an existing pool, including the control plane, to committed
-e2ectl tir kubernetes node-pool update 103 412 --billing-type committed \
+e2ectl kubernetes node-pool update 103 412 --billing-type committed \
   --committed-plan-id <committed-plan-id> --post-commit-behavior hourly
 # Change a committed pool's renewal
-e2ectl tir kubernetes node-pool update 103 412 --post-commit-behavior auto-renew
+e2ectl kubernetes node-pool update 103 412 --post-commit-behavior auto-renew
 ```
 
 - `--post-commit-behavior` is `auto-renew` or `hourly`; Kubernetes has no delete-at-end-of-term
@@ -141,9 +141,9 @@ e2ectl tir kubernetes node-pool update 103 412 --post-commit-behavior auto-renew
 ## LoadBalancer Addresses
 
 ```bash
-e2ectl tir kubernetes reserved-ip list 103
-e2ectl tir kubernetes reserved-ip attach 103 --reserved-ip-id 901
-e2ectl tir kubernetes reserved-ip detach 103 --reserved-ip-id 901 --reserved-ip-id 902 --force
+e2ectl kubernetes reserved-ip list 103
+e2ectl kubernetes reserved-ip attach 103 --reserved-ip-id 901
+e2ectl kubernetes reserved-ip detach 103 --reserved-ip-id 901 --reserved-ip-id 902 --force
 ```
 
 - Attach only public reserved IPs, and only once the cluster is `worker_joining`, `worker_joined`
@@ -157,9 +157,9 @@ e2ectl tir kubernetes reserved-ip detach 103 --reserved-ip-id 901 --reserved-ip-
 ## Monitoring
 
 ```bash
-e2ectl tir kubernetes metric list 103
-e2ectl tir kubernetes metric list 103 --node-name cluster-103-np-412-abc12
-e2ectl tir kubernetes metric list 103 --interval 30d
+e2ectl kubernetes metric list 103
+e2ectl kubernetes metric list 103 --node-name cluster-103-np-412-abc12
+e2ectl kubernetes metric list 103 --interval 30d
 ```
 
 `metric list` shows cluster health and one row per node; `--node-name` shows one node and its
@@ -170,7 +170,7 @@ reported print `-`, not zero. GPU figures appear on GPU nodes.
 ## Delete A Cluster
 
 ```bash
-e2ectl tir kubernetes delete 103 --force --wait
+e2ectl kubernetes delete 103 --force --wait
 ```
 
 Deleting removes all pools, nodes and the volumes on the cluster's storage. Reserved IPs return to
@@ -194,7 +194,7 @@ Errors carry a `code` that scripts can branch on.
 
 | Code                                          | What it means                                                        | What to do                                                                  |
 | --------------------------------------------- | -------------------------------------------------------------------- | --------------------------------------------------------------------------- |
-| `TIR_KUBERNETES_VPC_NOT_READY`                | The VPC was not found or is not Active.                              | Create an Active VPC with `tir vpc create ... --wait`.                      |
+| `TIR_KUBERNETES_VPC_NOT_READY`                | The VPC was not found or is not Active.                              | Create an Active VPC with `e2ectl vpc create ... --wait`.                   |
 | `USAGE`                                       | A flag is invalid, or the VPC has no subnet.                         | Read the message; it names the flag to fix.                                 |
 | `TIR_KUBERNETES_NAME_TAKEN`                   | The cluster name is already used in the project.                     | Pick another `--name`.                                                      |
 | `TIR_KUBERNETES_VERSION_UNAVAILABLE`          | The version is not offered.                                          | Run `version list`.                                                         |

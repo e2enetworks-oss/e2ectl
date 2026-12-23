@@ -211,7 +211,7 @@ describe('tir vm snapshot error wording without context', () => {
       const harness = await createHarness();
       await harness.run([], { json: false });
       expect(write).toHaveBeenCalledWith(
-        expect.stringContaining('Usage: e2ectl tir vm snapshot')
+        expect.stringContaining('Usage: e2ectl vm snapshot')
       );
     } finally {
       write.mockRestore();

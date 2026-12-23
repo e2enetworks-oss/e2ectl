@@ -64,7 +64,7 @@ export function buildTirDatasetCommand(runtime: CliRuntime): Command {
     runtime.stdout.write(renderTirDatasetResult(result, json));
   };
 
-  command.helpCommand('help [command]', 'Show help for a tir dataset command');
+  command.helpCommand('help [command]', 'Show help for a dataset command');
 
   addTirContextOptions(
     command
@@ -204,7 +204,7 @@ export function buildTirDatasetCommand(runtime: CliRuntime): Command {
   );
   credential.helpCommand(
     'help [command]',
-    'Show help for a tir dataset credential command'
+    'Show help for a dataset credential command'
   );
   addTirContextOptions(
     credential
@@ -242,7 +242,7 @@ function buildObjectCommand(
   );
   object.helpCommand(
     'help [command]',
-    'Show help for a tir dataset object command'
+    'Show help for a dataset object command'
   );
 
   addTirContextOptions(

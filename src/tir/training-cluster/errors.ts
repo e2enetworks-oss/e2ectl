@@ -270,8 +270,7 @@ const RULES: Rule[] = [
         code: 'TIR_TRAINING_CLUSTER_STORAGE_UNUSABLE',
         message:
           'That storage cannot be mounted: it must be ready and in this project and location (datasets must be object-storage datasets).',
-        suggestion:
-          'Check it with tir sfs list, tir pfs list or tir dataset list.'
+        suggestion: 'Check it with sfs list, pfs list or dataset list.'
       }),
     pattern: /not found or not allowed to be mount/i
   }

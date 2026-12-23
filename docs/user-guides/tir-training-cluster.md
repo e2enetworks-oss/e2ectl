@@ -3,7 +3,7 @@
 ## What This Command Group Does
 
 A training cluster is a pool of GPU nodes with a managed Slurm scheduler. You create it with
-`e2ectl tir training-cluster create`, then SSH to its login node as `root` and submit jobs with
+`e2ectl training-cluster create`, then SSH to its login node as `root` and submit jobs with
 `sbatch`. `sinfo`, `scontrol` and `sstat` show nodes and jobs. There is no command to submit or
 cancel a job; do that over SSH.
 
@@ -11,7 +11,7 @@ cancel a job; do that over SSH.
 
 - A TIR context: `e2ectl tir configure` (see the [TIR guide](./tir.md)). Every command takes
   `--account-id`, `--project-id` and `--location` for one run.
-- One of your SSH keys: `e2ectl tir ssh-key list` (see [TIR access](./tir-access.md)).
+- One of your SSH keys: `e2ectl ssh-key list` (see [TIR access](./tir-access.md)).
 - A security group with port 22 open. Without `--security-group-id`, `create` uses the project's
   SSH security group and names it. A group that does not open port 22 gets a warning, since SSH
   will not connect until it does.
@@ -22,8 +22,8 @@ cancel a job; do that over SSH.
 ## Choose A Plan And An Image
 
 ```bash
-e2ectl tir training-cluster plan list
-e2ectl tir training-cluster image list
+e2ectl training-cluster plan list
+e2ectl training-cluster image list
 ```
 
 - Prices are per node. Free Nodes is the most nodes one cluster can get right now.
@@ -34,7 +34,7 @@ e2ectl tir training-cluster image list
 ## Create A Cluster And Wait For It
 
 ```bash
-e2ectl tir training-cluster create --name llm-train-a --plan-id <plan-id> --nodes 2 \
+e2ectl training-cluster create --name llm-train-a --plan-id <plan-id> --nodes 2 \
   --image-version-id <image-version-id> --ssh-key-id 301 --sfs-id 77:/shared --wait
 ```
 
@@ -55,7 +55,7 @@ Committed billing charges the full term up front and is not refunded, so `create
 (`--force` skips the question; scripts must pass it):
 
 ```bash
-e2ectl tir training-cluster create --name llm-train-b --billing-type committed \
+e2ectl training-cluster create --name llm-train-b --billing-type committed \
   --committed-plan-id <committed-plan-id> --post-commit-behavior hourly --nodes 4 \
   --image-version-id <image-version-id> --ssh-key-id 301 --pfs-id 88:/pfs --wait --force
 ```
@@ -71,9 +71,9 @@ When the current project holds nodes of a [private cluster](./tir-private-cluste
 cluster can run on them instead of on a plan. Give `--private-cluster-id` in place of `--plan-id`:
 
 ```bash
-e2ectl tir private-cluster list
-e2ectl tir private-cluster node list 31
-e2ectl tir training-cluster create --name llm-train-d --private-cluster-id 31 --nodes 2 \
+e2ectl private-cluster list
+e2ectl private-cluster node list 31
+e2ectl training-cluster create --name llm-train-d --private-cluster-id 31 --nodes 2 \
   --image-version-id <image-version-id> --ssh-key-id 301 --sfs-id 77:/shared --wait
 ```
 
@@ -95,7 +95,7 @@ e2ectl tir training-cluster create --name llm-train-d --private-cluster-id 31 --
 ## Connect And Run A Job
 
 ```bash
-e2ectl tir training-cluster get 501      # prints ssh root@<ip>
+e2ectl training-cluster get 501      # prints ssh root@<ip>
 ssh root@203.0.113.10 'sbatch /shared/train.sh'
 ```
 
@@ -104,8 +104,8 @@ Storage is mounted on every node at the path you chose. Files under those paths 
 ## Watch Jobs And Nodes
 
 ```bash
-e2ectl tir training-cluster job list 501
-e2ectl tir training-cluster node list 501
+e2ectl training-cluster job list 501
+e2ectl training-cluster node list 501
 ```
 
 - `job list` shows the Slurm queue, refreshed every 15 seconds. Rows marked "Platform check" are
@@ -116,10 +116,10 @@ e2ectl tir training-cluster node list 501
 ## Monitor GPUs And Jobs
 
 ```bash
-e2ectl tir training-cluster metric list 501
-e2ectl tir training-cluster metric list 501 --node-name e2e_node_1001
-e2ectl tir training-cluster metric get 501 --metric gpu_utilization --interval 6h
-e2ectl --json tir training-cluster metric get 501 --metric running_jobs --interval 1d
+e2ectl training-cluster metric list 501
+e2ectl training-cluster metric list 501 --node-name e2e_node_1001
+e2ectl training-cluster metric get 501 --metric gpu_utilization --interval 6h
+e2ectl --json training-cluster metric get 501 --metric running_jobs --interval 1d
 ```
 
 - `metric list` shows the cluster's figures (GPUs, allocated and idle nodes, jobs, CPUs given to
@@ -142,13 +142,13 @@ Monitoring is available once the worker nodes are up.
 These work only while the cluster is Running:
 
 ```bash
-e2ectl tir training-cluster scale 501 --nodes 4 --wait
-e2ectl tir training-cluster scale 501 --nodes 3 --remove-node-name e2e_node_1004
-e2ectl tir training-cluster sfs attach 501 --sfs-id 78:/more
-e2ectl tir training-cluster dataset detach 501 --dataset-id 66
-e2ectl tir training-cluster ssh-key attach 501 --ssh-key-id 302
-e2ectl tir training-cluster update 501 --image-version-id <image-version-id>
-e2ectl tir training-cluster update 501 --billing-type committed --committed-plan-id <committed-plan-id>
+e2ectl training-cluster scale 501 --nodes 4 --wait
+e2ectl training-cluster scale 501 --nodes 3 --remove-node-name e2e_node_1004
+e2ectl training-cluster sfs attach 501 --sfs-id 78:/more
+e2ectl training-cluster dataset detach 501 --dataset-id 66
+e2ectl training-cluster ssh-key attach 501 --ssh-key-id 302
+e2ectl training-cluster update 501 --image-version-id <image-version-id>
+e2ectl training-cluster update 501 --billing-type committed --committed-plan-id <committed-plan-id>
 ```
 
 - `scale` takes the new total and asks first. Going up shows what the added nodes cost per hour. Going down needs one `--remove-node-name` per node removed (names
@@ -165,8 +165,8 @@ The Slurm configuration is a JSON object: extra `slurm.conf` lines (`Key=Value`,
 four prolog and epilog scripts, the partitions and the default partition.
 
 ```bash
-e2ectl tir training-cluster slurm-config get 501
-e2ectl tir training-cluster slurm-config update 501 --slurm-config-file slurm.json
+e2ectl training-cluster slurm-config get 501
+e2ectl training-cluster slurm-config update 501 --slurm-config-file slurm.json
 ```
 
 A file such as:
@@ -195,8 +195,8 @@ To start a new cluster with the same settings, save the configuration without it
 pass it to `create`:
 
 ```bash
-e2ectl tir training-cluster slurm-config get 501 --json | jq '.item | del(.partitions, .default_partition)' > slurm.json
-e2ectl tir training-cluster create --name llm-train-c --plan-id <plan-id> --nodes 2 \
+e2ectl training-cluster slurm-config get 501 --json | jq '.item | del(.partitions, .default_partition)' > slurm.json
+e2ectl training-cluster create --name llm-train-c --plan-id <plan-id> --nodes 2 \
   --image-version-id <image-version-id> --ssh-key-id 301 --sfs-id 77:/shared --slurm-config-file slurm.json
 ```
 
@@ -208,11 +208,11 @@ Partitions exist only while the cluster is Running. Each change rewrites `slurm.
 jobs keep running.
 
 ```bash
-e2ectl tir training-cluster partition list 501
-e2ectl tir training-cluster partition add 501 --name debug --node-name slinky-0 --max-time 01:00:00
-e2ectl tir training-cluster partition add 501 --name long --node-name ALL --default
-e2ectl tir training-cluster partition update 501 --name debug --node-name 'slinky-[0-1]' --state DRAIN
-e2ectl tir training-cluster partition remove 501 --name debug --force
+e2ectl training-cluster partition list 501
+e2ectl training-cluster partition add 501 --name debug --node-name slinky-0 --max-time 01:00:00
+e2ectl training-cluster partition add 501 --name long --node-name ALL --default
+e2ectl training-cluster partition update 501 --name debug --node-name 'slinky-[0-1]' --state DRAIN
+e2ectl training-cluster partition remove 501 --name debug --force
 ```
 
 - `list` shows Slurm's partitions, including the platform's own (`all` and the node set's), and
@@ -237,10 +237,10 @@ e2ectl tir training-cluster partition remove 501 --name debug --force
 Health checks test the GPUs, the memory and the links of the nodes. They are for GPU clusters.
 
 ```bash
-e2ectl tir training-cluster health-check list
-e2ectl tir training-cluster health-check run start 501 --node-name ALL --wait
-e2ectl tir training-cluster health-check node list 501
-e2ectl tir training-cluster health-check node get 501 --node-name slinky-0
+e2ectl training-cluster health-check list
+e2ectl training-cluster health-check run start 501 --node-name ALL --wait
+e2ectl training-cluster health-check node list 501
+e2ectl training-cluster health-check node get 501 --node-name slinky-0
 ```
 
 - `health-check list` shows the checks, how many nodes each needs, the durations it takes and the
@@ -264,7 +264,7 @@ the cluster is Running, and a failed check does not stop the cluster from starti
 are not ready within 15 minutes, checks start on the ready ones:
 
 ```bash
-e2ectl tir training-cluster create --name llm-train-d --plan-id <plan-id> --nodes 2 \
+e2ectl training-cluster create --name llm-train-d --plan-id <plan-id> --nodes 2 \
   --image-version-id <image-version-id> --ssh-key-id 301 --sfs-id 77:/shared \
   --health-check-preset standard --wait --wait-timeout 1h30m
 ```
@@ -275,11 +275,11 @@ early and makes the cluster Running right away.
 A cluster can have one schedule:
 
 ```bash
-e2ectl tir training-cluster health-check schedule create 501 --node-name ALL \
+e2ectl training-cluster health-check schedule create 501 --node-name ALL \
   --frequency weekly --day-of-week sunday --hour 2
-e2ectl tir training-cluster health-check schedule update 501 --hour 4
-e2ectl tir training-cluster health-check schedule disable 501
-e2ectl tir training-cluster health-check schedule delete 501
+e2ectl training-cluster health-check schedule update 501 --hour 4
+e2ectl training-cluster health-check schedule disable 501
+e2ectl training-cluster health-check schedule delete 501
 ```
 
 - `--frequency` is `daily` (the default), `weekly` or `monthly` (`--day-of-month` 1 to 28). `--hour`
@@ -291,9 +291,9 @@ e2ectl tir training-cluster health-check schedule delete 501
 ## Logs
 
 ```bash
-e2ectl tir training-cluster log list 501
-e2ectl tir training-cluster log list 501 --replica-name worker-0 --lines 200
-e2ectl tir training-cluster log list 501 --seconds 300
+e2ectl training-cluster log list 501
+e2ectl training-cluster log list 501 --replica-name worker-0 --lines 200
+e2ectl training-cluster log list 501 --seconds 300
 ```
 
 `log list` prints the log of the login or a worker replica, the first one unless `--replica-name` names
@@ -307,21 +307,21 @@ It shows the last 1000 lines. `--lines 200` shows the last 200, `--lines all` th
 These work only while the cluster is Running.
 
 ```bash
-e2ectl tir training-cluster security-group list 501
-e2ectl tir training-cluster security-group attach 501 --security-group-id 42
-e2ectl tir training-cluster security-group detach 501 --security-group-id 42 --force
-e2ectl tir training-cluster reserved-ip attach 501 --reserved-ip-id 61
-e2ectl tir training-cluster reserved-ip detach 501 --reserved-ip-id 61 --force
+e2ectl training-cluster security-group list 501
+e2ectl training-cluster security-group attach 501 --security-group-id 42
+e2ectl training-cluster security-group detach 501 --security-group-id 42 --force
+e2ectl training-cluster reserved-ip attach 501 --reserved-ip-id 61
+e2ectl training-cluster reserved-ip detach 501 --reserved-ip-id 61 --force
 ```
 
 - A security group's inbound rules are the cluster's open ports. Attach up to five in one call;
   groups already attached are skipped with a warning. At least one group must stay, and `detach`
   asks first.
-- `reserved-ip attach` takes an available IP from `e2ectl tir reserved-ip list`; SSH works on that
+- `reserved-ip attach` takes an available IP from `e2ectl reserved-ip list`; SSH works on that
   address too (`get` lists it). `detach` asks first; the IP stays reserved and billed. The cluster
   must keep one public IP.
 - To keep the cluster's current address, reserve it with
-  `e2ectl tir reserved-ip reserve --training-cluster-id 501`.
+  `e2ectl reserved-ip reserve --training-cluster-id 501`.
 
 ## VPC
 
@@ -329,10 +329,10 @@ A TIR VPC gives the login node a private address, so it can reach your VMs and d
 VPC. Attach it once the cluster is Running; `create` has no VPC option.
 
 ```bash
-e2ectl tir vpc list
-e2ectl tir training-cluster vpc attach 501 --vpc-id 12
-e2ectl tir training-cluster vpc get 501
-e2ectl tir training-cluster vpc detach 501 --vpc-id 12 --force
+e2ectl vpc list
+e2ectl training-cluster vpc attach 501 --vpc-id 12
+e2ectl training-cluster vpc get 501
+e2ectl training-cluster vpc detach 501 --vpc-id 12 --force
 ```
 
 - A cluster is on one VPC. `attach` with another VPC moves it there.
@@ -348,14 +348,14 @@ A cluster may still have a VPC IP from a MyAccount VPC. See it with
 
 ## Alerts
 
-Create a rule for training clusters with `e2ectl tir alert create --resource-type training-cluster`
+Create a rule for training clusters with `e2ectl alert create --resource-type training-cluster`
 ([TIR alerts](./tir-alerts.md)), then attach it to a Running cluster.
 
 ```bash
-e2ectl tir alert list --resource-type training-cluster
-e2ectl tir training-cluster alert attach 501 --alert-id 71
-e2ectl tir training-cluster alert list 501
-e2ectl tir training-cluster alert detach 501 --alert-id 71 --force
+e2ectl alert list --resource-type training-cluster
+e2ectl training-cluster alert attach 501 --alert-id 71
+e2ectl training-cluster alert list 501
+e2ectl training-cluster alert detach 501 --alert-id 71 --force
 ```
 
 - Repeat `--alert-id` for several rules; rules already attached are skipped. GPU rules need a GPU
@@ -369,9 +369,9 @@ own name and SSH key. It works in three steps: a user has SSH keys, a group hold
 gets access to a cluster.
 
 ```bash
-e2ectl tir training-cluster login enable 501 --sfs-id 77 --wait
-e2ectl tir training-cluster login user create 501 --name asha --ssh-key-id 301
-e2ectl tir training-cluster login group create 501 --name trainers --user-id <user-id> --allow-access
+e2ectl training-cluster login enable 501 --sfs-id 77 --wait
+e2ectl training-cluster login user create 501 --name asha --ssh-key-id 301
+e2ectl training-cluster login group create 501 --name trainers --user-id <user-id> --allow-access
 ssh asha@<address>
 ```
 
@@ -402,7 +402,7 @@ ssh asha@<address>
 ## Reconfigure
 
 ```bash
-e2ectl tir training-cluster reconfigure 501 --force
+e2ectl training-cluster reconfigure 501 --force
 ```
 
 `reconfigure` applies the cluster's saved settings to it again, as Reconfigure Cluster does in the
@@ -411,8 +411,8 @@ TIR console. It is offered from Creating until Running and asks first.
 ## Restart And Reboot
 
 ```bash
-e2ectl tir training-cluster restart 501 --scope workers
-e2ectl tir training-cluster node reboot 501 --node-name e2e_node_1002
+e2ectl training-cluster restart 501 --scope workers
+e2ectl training-cluster node reboot 501 --node-name e2e_node_1002
 ```
 
 - `--scope cluster` (the default) and `--scope workers` stop running jobs; `--scope login`
@@ -424,8 +424,8 @@ e2ectl tir training-cluster node reboot 501 --node-name e2e_node_1002
 ## Terminate Or Delete
 
 ```bash
-e2ectl tir training-cluster terminate 501 --wait --force
-e2ectl tir training-cluster delete 501 --force
+e2ectl training-cluster terminate 501 --wait --force
+e2ectl training-cluster delete 501 --force
 ```
 
 - `terminate` stops billing and keeps the record (status `terminated`). Terminating a cluster that
@@ -436,7 +436,7 @@ e2ectl tir training-cluster delete 501 --force
 - Storage is kept either way. A failed cluster keeps its name until you delete it.
 
 To keep the cluster's login address before you delete it:
-`e2ectl tir reserved-ip reserve --training-cluster-id 501`. This asks first because it charges one
+`e2ectl reserved-ip reserve --training-cluster-id 501`. This asks first because it charges one
 month now; `--json` never asks: without `--force` it exits 2 `CONFIRMATION_REQUIRED`.
 
 ## JSON

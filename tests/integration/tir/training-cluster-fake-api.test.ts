@@ -985,7 +985,7 @@ describe('tir training-cluster against a fake TIR API', () => {
     );
   }, 30_000);
 
-  it('keeps a training cluster address with tir reserved-ip reserve', async () => {
+  it('keeps a training cluster address with reserved-ip reserve', async () => {
     await withFixture(
       {
         [`PUT ${TC}501/`]: () =>

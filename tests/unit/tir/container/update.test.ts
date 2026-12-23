@@ -422,7 +422,7 @@ describe('tir container upgrade', () => {
     ).rejects.toMatchObject({
       code: 'TIR_CONTAINER_COMMITTED',
       suggestion: expect.stringContaining(
-        'tir container update 4821 --post-commit-behavior'
+        'container update 4821 --post-commit-behavior'
       ) as string
     });
   });
@@ -447,7 +447,7 @@ describe('tir container upgrade', () => {
     ).rejects.toMatchObject({
       code: 'TIR_CONTAINER_NOT_STOPPED',
       suggestion: expect.stringContaining(
-        'tir container stop 4821 --wait'
+        'container stop 4821 --wait'
       ) as string
     });
     expect(harness.notebooks.updatePlan).not.toHaveBeenCalled();

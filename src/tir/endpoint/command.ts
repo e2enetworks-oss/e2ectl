@@ -123,7 +123,7 @@ export function buildTirEndpointCommand(runtime: CliRuntime): Command {
     runtime.stdout.write(renderTirEndpointResult(result, json));
   };
 
-  command.helpCommand('help [command]', 'Show help for a tir endpoint command');
+  command.helpCommand('help [command]', 'Show help for an endpoint command');
 
   // --- discovery -----------------------------------------------------------
   const framework = new Command('framework').description(
@@ -258,7 +258,7 @@ export function buildTirEndpointCommand(runtime: CliRuntime): Command {
             )
             .option(
               '--model-id <id>',
-              'Model repository id from `e2ectl tir model list`.'
+              'Model repository id from `e2ectl model list`.'
             )
             .option(
               '--model-path <prefix>',

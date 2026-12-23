@@ -68,7 +68,7 @@ export function buildTirLoadBalancerCommand(runtime: CliRuntime): Command {
 
   command.helpCommand(
     'help [command]',
-    'Show help for a tir load-balancer command'
+    'Show help for a load-balancer command'
   );
 
   addTirContextOptions(

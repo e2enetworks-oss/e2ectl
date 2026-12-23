@@ -643,7 +643,7 @@ export async function afterWrite<T>(
 }
 
 // Builds a tir command for hints and errors, for example
-// formatTirCommand('project list') gives "e2ectl tir project list".
+// formatTirCommand('project list') gives "e2ectl project list".
 export function formatTirCommand(argumentsText: string): string {
   return formatCliCommand(`${TIR_COMMAND} ${argumentsText}`);
 }

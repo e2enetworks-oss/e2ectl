@@ -600,7 +600,7 @@ export class TirTrainingClusterService {
         {
           code: 'TIR_NOT_FOUND',
           exitCode: EXIT_CODES.general,
-          suggestion: 'Run `e2ectl tir security-group list`.'
+          suggestion: 'Run `e2ectl security-group list`.'
         }
       );
     }
@@ -730,7 +730,7 @@ export class TirTrainingClusterService {
         {
           code: 'TIR_NOT_FOUND',
           exitCode: EXIT_CODES.general,
-          suggestion: 'Run `e2ectl tir reserved-ip list` (Attached To).'
+          suggestion: 'Run `e2ectl reserved-ip list` (Attached To).'
         }
       );
     }
@@ -817,7 +817,7 @@ function assertGroupIds(values: string[]): number[] {
   if (ids.length === 0) {
     throw usageError(
       'Pass at least one --security-group-id.',
-      'Run `e2ectl tir security-group list`.'
+      'Run `e2ectl security-group list`.'
     );
   }
   return ids;

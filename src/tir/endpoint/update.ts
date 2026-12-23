@@ -414,7 +414,7 @@ export async function readEnvChange(
     if (!current.has(key)) {
       throw usage(
         `The endpoint has no variable named ${key}.`,
-        'Pass --remove-env with a name from `e2ectl tir endpoint get <endpointId>`.'
+        'Pass --remove-env with a name from `e2ectl endpoint get <endpointId>`.'
       );
     }
   }

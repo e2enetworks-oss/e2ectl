@@ -1198,7 +1198,7 @@ describe('health check wording', () => {
       command = command.commands.find((child) => child.name() === name)!;
     }
     expect(command.helpInformation().replace(/\s+/g, ' ')).toContain(
-      'From `e2ectl tir training-cluster list`.'
+      'From `e2ectl training-cluster list`.'
     );
   });
 

@@ -171,7 +171,7 @@ describe('tir project list', () => {
     const error = await captureError(['tir', 'project', 'list']);
 
     expect(error.code).toBe('MISSING_TIR_ACCOUNT');
-    expect(error.suggestion).toContain('tir account list');
+    expect(error.suggestion).toContain('account list');
   });
 });
 

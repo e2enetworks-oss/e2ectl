@@ -1,6 +1,6 @@
 # Vector Database
 
-`e2ectl tir vector-db` manages TIR Vector Databases: managed Qdrant clusters for storing and
+`e2ectl vector-db` manages TIR Vector Databases: managed Qdrant clusters for storing and
 searching embeddings. A database is created and used over its own endpoint, so nothing else in TIR
 (a VM, an SSH key, a VPC or a dataset) is required.
 
@@ -19,11 +19,11 @@ Point the CLI at a TIR project and a Delhi or Chennai location:
 e2ectl tir configure
 ```
 
-Plans come from `tir vector-db plan list`:
+Plans come from `e2ectl vector-db plan list`:
 
 ```bash
-e2ectl tir vector-db plan list
-e2ectl tir vector-db plan list --json
+e2ectl vector-db plan list
+e2ectl vector-db plan list --json
 ```
 
 Only hourly CPU plans are listed. A committed plan id is refused by `create`.
@@ -31,7 +31,7 @@ Only hourly CPU plans are listed. A committed plan id is refused by `create`.
 ## Create
 
 ```bash
-e2ectl tir vector-db create --name qdrant-search --plan-id <plan-id> --nodes 3 --wait
+e2ectl vector-db create --name qdrant-search --plan-id <plan-id> --nodes 3 --wait
 ```
 
 You choose:
@@ -45,7 +45,7 @@ You choose:
 - whether to encrypt the disks with AES-256. Encryption is set once and cannot be turned off.
 
 ```bash
-e2ectl tir vector-db create --name docs-index --plan-id <plan-id> \
+e2ectl vector-db create --name docs-index --plan-id <plan-id> \
   --collection-name docs --vector-size 1024 --distance cosine \
   --shard-number 3 --replication-factor 3 --wait
 ```
@@ -57,7 +57,7 @@ just after that.
 ## Connect
 
 ```bash
-e2ectl tir vector-db credential get 7001
+e2ectl vector-db credential get 7001
 ```
 
 This is the only command that prints the API keys. The API key has full access; the read-only key
@@ -73,8 +73,8 @@ collections the same way.
 ## Start and stop
 
 ```bash
-e2ectl tir vector-db stop 7001
-e2ectl tir vector-db start 7001 --wait
+e2ectl vector-db stop 7001
+e2ectl vector-db start 7001 --wait
 ```
 
 Stopping ends compute billing. Disks and snapshots stay and stay billed. Starting bills compute
@@ -84,7 +84,7 @@ Prepaid accounts need about one hour of credit to start.
 ## Grow the cluster
 
 ```bash
-e2ectl tir vector-db scale 7001 --nodes 5
+e2ectl vector-db scale 7001 --nodes 5
 ```
 
 Adding nodes bills them from now and cannot be undone; the CLI asks first. New nodes start empty:
@@ -93,7 +93,7 @@ existing data is not rebalanced onto them.
 ## Grow the disk
 
 ```bash
-e2ectl tir vector-db resize 7001 --disk 100
+e2ectl vector-db resize 7001 --disk 100
 ```
 
 Every node's disk grows to the new size and cannot shrink. The first 30 GB per node is included;
@@ -106,8 +106,8 @@ finish on only some nodes, so check `get` and retry or contact support.
 Take a snapshot before a bulk change:
 
 ```bash
-e2ectl tir vector-db snapshot create 7001 --wait
-e2ectl tir vector-db snapshot list 7001
+e2ectl vector-db snapshot create 7001 --wait
+e2ectl vector-db snapshot list 7001
 ```
 
 A snapshot covers every collection and is billed by its size until you delete it. Restoring puts
@@ -116,8 +116,8 @@ scaling and the dashboard are blocked while it restores. A snapshot taken before
 to restore.
 
 ```bash
-e2ectl tir vector-db snapshot restore 7001 9001 --wait
-e2ectl tir vector-db snapshot delete 7001 9002 --force
+e2ectl vector-db snapshot restore 7001 9001 --wait
+e2ectl vector-db snapshot delete 7001 9002 --force
 ```
 
 Deleting a snapshot removes its stored copy and ends its charge. A snapshot does not outlive its
@@ -127,9 +127,9 @@ shows it); any other answer cancels.
 ## Monitoring
 
 ```bash
-e2ectl tir vector-db metric list 7001
-e2ectl tir vector-db metric get 7001 --metric cpu_utilization --interval 1h
-e2ectl tir vector-db metric get 7001 --metric rest_failed_requests --interval 5m
+e2ectl vector-db metric list 7001
+e2ectl vector-db metric get 7001 --metric cpu_utilization --interval 1h
+e2ectl vector-db metric get 7001 --metric rest_failed_requests --interval 5m
 ```
 
 `metric list` shows the overview counts: cluster peers, collections and vectors. `metric get` shows
@@ -144,7 +144,7 @@ or `30d`.
 ## Delete
 
 ```bash
-e2ectl tir vector-db delete 7001
+e2ectl vector-db delete 7001
 ```
 
 This deletes the database, every collection and every snapshot. The data cannot be recovered and all
@@ -162,9 +162,9 @@ There is no upfront, non-refundable charge. For current rates, see the E2E Netwo
 ## Errors and what to do
 
 - **Not found**: the database (or snapshot) is not in this project and location. Run
-  `tir vector-db list` or `tir vector-db snapshot list <id>`.
+  `e2ectl vector-db list` or `e2ectl vector-db snapshot list <id>`.
 - **Restore Failed**: the database keeps billing its nodes and every state command refuses. Contact
-  E2E support, or delete it with `tir vector-db delete <id>`.
+  E2E support, or delete it with `e2ectl vector-db delete <id>`.
 - **No capacity** or **insufficient credit**: try later or pick a plan whose `available` is true in
   `plan list`; add credit in the console.
 - **Not running / not stopped**: `get` shows the current status; `start` needs `stopped`, and

@@ -593,7 +593,7 @@ describe('TirTokenFactoryService', () => {
       code: 'TIR_WRITE_UNCERTAIN',
       exitCode: EXIT_CODES.general,
       suggestion:
-        'Run `e2ectl tir token-factory api-key list` to check the key before retrying.'
+        'Run `e2ectl token-factory api-key list` to check the key before retrying.'
     });
   });
 

@@ -280,7 +280,7 @@ describe('tir reserved-ip delete', () => {
       message:
         'Reserved IP 78 (203.0.113.11) is attached to compute 5512 (trainer).',
       suggestion: expect.stringContaining(
-        'tir container reserved-ip detach 5512 --reserved-ip-id 78'
+        'container reserved-ip detach 5512 --reserved-ip-id 78'
       ) as string
     });
     expect(client.deleteReservedIp).not.toHaveBeenCalled();
@@ -426,7 +426,7 @@ describe('tir vpc-ip list', () => {
         'vpc-ip',
         'list'
       ])
-    ).toBe('No VPC IPs. Reserve one with `e2ectl tir vpc-ip create`.\n');
+    ).toBe('No VPC IPs. Reserve one with `e2ectl vpc-ip create`.\n');
   });
 });
 
@@ -910,7 +910,7 @@ describe('tir reserved-ip reserve', () => {
       code: 'TIR_WRITE_UNCERTAIN',
       message:
         'The request for container 5513 failed, but its public IP may now be reserved and billed monthly.',
-      suggestion: expect.stringContaining('e2ectl tir reserved-ip list')
+      suggestion: expect.stringContaining('e2ectl reserved-ip list')
     });
   });
 
@@ -938,7 +938,7 @@ describe('tir reserved-ip reserve', () => {
     ).rejects.toMatchObject({
       code: 'TIR_WRITE_UNCERTAIN',
       exitCode: 1,
-      suggestion: expect.stringContaining('e2ectl tir reserved-ip list')
+      suggestion: expect.stringContaining('e2ectl reserved-ip list')
     });
   });
 

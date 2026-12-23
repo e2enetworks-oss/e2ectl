@@ -46,7 +46,7 @@ export function buildTirStartupScriptCommand(runtime: CliRuntime): Command {
 
   command.helpCommand(
     'help [command]',
-    'Show help for a tir startup-script command'
+    'Show help for a startup-script command'
   );
 
   addTirContextOptions(

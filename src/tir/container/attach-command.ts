@@ -143,7 +143,7 @@ export function buildAttachCommands(
       )
       .requiredOption(
         '--reserved-ip-id <id>',
-        'Reserved IP from `e2ectl tir reserved-ip list`.'
+        'Reserved IP from `e2ectl reserved-ip list`.'
       )
   ).action(
     async (

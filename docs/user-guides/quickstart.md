@@ -15,7 +15,7 @@ e2ectl --help
 
 Create an API key and token in [E2E MyAccount > API & IAM](https://myaccount.e2enetworks.com/services/apiiam),
 or in TIR under Platform Services > Personal Access Tokens. Either one works for both
-`e2ectl myaccount` and `e2ectl tir`. Keep them private. Do not paste them into tickets, chat threads, or screenshots.
+TIR (`e2ectl`) and `e2ectl myaccount`. Keep them private. Do not paste them into tickets, chat threads, or screenshots.
 
 ## 3. Set Up e2ectl
 

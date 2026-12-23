@@ -75,7 +75,7 @@ describe('TIR error mapping', () => {
       'Forbidden',
       'TIR_FORBIDDEN',
       'Your TIR role or policy does not allow this in project 91011 (Delhi).',
-      'Ask a project Owner or Admin to grant access, or check the project and location with e2ectl tir project list.'
+      'Ask a project Owner or Admin to grant access, or check the project and location with e2ectl project list.'
     ],
     [
       'Exceeded free resource limit of 2',
@@ -598,7 +598,7 @@ describe('tirWaitTimeoutError', () => {
       exitCode: 1,
       message: 'Container 4821 still exists and is billed.',
       suggestion:
-        'Check `e2ectl tir container get 4821`; delete it with `e2ectl tir container delete 4821` if you do not need it.'
+        'Check `e2ectl container get 4821`; delete it with `e2ectl container delete 4821` if you do not need it.'
     });
   });
 
@@ -704,7 +704,7 @@ describe('asUpstreamFailure', () => {
 describe('waitForDeleted', () => {
   const timeout = {
     message: 'Load balancer 9001 still exists but billing stopped.',
-    suggestion: 'Check `e2ectl tir load-balancer get 9001`.'
+    suggestion: 'Check `e2ectl load-balancer get 9001`.'
   };
 
   it('returns when the read is a 404', async () => {
@@ -824,7 +824,7 @@ describe('waitForDeleted', () => {
     const failure = {
       code: 'TIR_DATABASE_DELETE_FAILED',
       message: 'Database 9001 could not be deleted.',
-      suggestion: 'Check `e2ectl tir database get 9001`, then retry.'
+      suggestion: 'Check `e2ectl database get 9001`, then retry.'
     };
     const read = vi.fn(() => Promise.resolve({ status: 'failed' }));
 

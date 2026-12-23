@@ -136,11 +136,11 @@ describe('TirReservedIpService delete refusals', () => {
   it.each([
     [
       'tenant_cluster',
-      'Detach it first: `e2ectl tir kubernetes reserved-ip detach 9 --reserved-ip-id 13`.'
+      'Detach it first: `e2ectl kubernetes reserved-ip detach 9 --reserved-ip-id 13`.'
     ],
     [
       'distributed_jobs_v2',
-      'Detach it first: `e2ectl tir training-cluster reserved-ip detach 9 --reserved-ip-id 13`.'
+      'Detach it first: `e2ectl training-cluster reserved-ip detach 9 --reserved-ip-id 13`.'
     ],
     ['inferenceservice', 'Detach it from that resource in the console first.']
   ])('points an attached %s at the right command', async (type, suggestion) => {

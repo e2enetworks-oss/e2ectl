@@ -94,10 +94,7 @@ export function buildTirKubernetesCommand(runtime: CliRuntime): Command {
     runtime.stdout.write(renderTirKubernetesResult(result, json));
   };
 
-  command.helpCommand(
-    'help [command]',
-    'Show help for a tir kubernetes command'
-  );
+  command.helpCommand('help [command]', 'Show help for a kubernetes command');
 
   command.addCommand(buildVersionCommand(service, write));
   command.addCommand(buildPlanCommand(service, write));
@@ -227,11 +224,11 @@ function buildCreateCommand(command: Command): Command {
       )
       .requiredOption(
         '--version-id <id>',
-        'Kubernetes version from `e2ectl tir kubernetes version list`.'
+        'Kubernetes version from `e2ectl kubernetes version list`.'
       )
       .requiredOption(
         '--vpc-id <id>',
-        'Active TIR VPC from `e2ectl tir vpc list`; its first subnet is used. Create one with `e2ectl tir vpc create` (billed).'
+        'Active TIR VPC from `e2ectl vpc list`; its first subnet is used. Create one with `e2ectl vpc create` (billed).'
       )
       .requiredOption(
         '--control-plane-plan-id <id>',
@@ -601,7 +598,7 @@ function buildReservedIpCommands(
       .description('Attach public reserved IPs to the LoadBalancer pool.')
       .requiredOption(
         '--reserved-ip-id <id>',
-        'Available reserved IP from `e2ectl tir reserved-ip list`. Repeat for more.',
+        'Available reserved IP from `e2ectl reserved-ip list`. Repeat for more.',
         collect
       )
   ).action(

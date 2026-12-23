@@ -2071,7 +2071,7 @@ describe('endpoint VPC IP', () => {
       service.vpcAttach('5512', { vpcIpId: '99' })
     ).rejects.toMatchObject({
       code: 'TIR_NOT_FOUND',
-      suggestion: expect.stringContaining('tir vpc-ip list') as string
+      suggestion: expect.stringContaining('vpc-ip list') as string
     });
 
     const empty = await makeService(client(), { vpcIps: [] });
@@ -2079,7 +2079,7 @@ describe('endpoint VPC IP', () => {
       empty.vpcAttach('5512', { vpcIpId: '99' })
     ).rejects.toMatchObject({
       code: 'TIR_NOT_FOUND',
-      suggestion: expect.stringContaining('e2ectl tir vpc-ip create') as string
+      suggestion: expect.stringContaining('e2ectl vpc-ip create') as string
     });
   });
 
@@ -2983,7 +2983,7 @@ describe('endpoint VPC attach edges', () => {
       service.vpcAttach('5512', { vpcIpId: '4' })
     ).rejects.toMatchObject({
       code: 'TIR_NOT_FOUND',
-      suggestion: expect.stringContaining('tir vpc-ip list') as unknown
+      suggestion: expect.stringContaining('vpc-ip list') as unknown
     });
   });
 

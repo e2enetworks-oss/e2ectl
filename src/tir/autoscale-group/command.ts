@@ -169,7 +169,7 @@ export function buildTirAutoscaleGroupCommand(runtime: CliRuntime): Command {
 
   command.helpCommand(
     'help [command]',
-    'Show help for a tir autoscale-group command'
+    'Show help for an autoscale-group command'
   );
 
   const plan = new Command('plan').description(
@@ -430,7 +430,7 @@ function group(name: string, description: string): Command {
   const command = new Command(name).description(description);
   command.helpCommand(
     'help [command]',
-    `Show help for a tir autoscale-group ${name} command`
+    `Show help for an autoscale-group ${name} command`
   );
   return command;
 }

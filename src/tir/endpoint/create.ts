@@ -396,7 +396,7 @@ function readAutoscale(
   if (metric === 'custom' && options.customMetric === undefined) {
     throw usage(
       '--metric custom needs --custom-metric.',
-      'Pass a custom metric key from `e2ectl tir endpoint framework list --json`.'
+      'Pass a custom metric key from `e2ectl endpoint framework list --json`.'
     );
   }
   if (metric !== 'custom' && options.customMetric !== undefined) {

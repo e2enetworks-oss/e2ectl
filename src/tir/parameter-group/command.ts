@@ -46,7 +46,7 @@ export function buildTirParameterGroupCommand(runtime: CliRuntime): Command {
 
   command.helpCommand(
     'help [command]',
-    'Show help for a tir parameter-group command'
+    'Show help for a parameter-group command'
   );
 
   command.addCommand(buildTemplateCommand(service, write));

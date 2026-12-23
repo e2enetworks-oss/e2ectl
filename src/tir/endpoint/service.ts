@@ -364,7 +364,7 @@ export class TirEndpointService {
       if (!isCommitted(read.raw)) {
         throw usage(
           '--post-commit-behavior is only for a committed endpoint.',
-          'Use `e2ectl tir endpoint upgrade --billing-type committed` to start a committed term.'
+          'Use `e2ectl endpoint upgrade --billing-type committed` to start a committed term.'
         );
       }
       if (
@@ -551,7 +551,7 @@ export class TirEndpointService {
         code: 'TIR_ENDPOINT_COMMITTED',
         exitCode: EXIT_CODES.general,
         suggestion:
-          'Delete it with `e2ectl tir endpoint delete <id>` to end it; there is no refund.'
+          'Delete it with `e2ectl endpoint delete <id>` to end it; there is no refund.'
       });
     }
     if (status === 'stopped' || status === 'terminating') {

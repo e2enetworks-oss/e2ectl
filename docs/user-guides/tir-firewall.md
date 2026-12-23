@@ -2,7 +2,7 @@
 
 ## What This Command Group Does
 
-`e2ectl tir firewall` manages a FortiGate firewall for one TIR VPC, in Delhi, Chennai and Chennai3. Once it
+`e2ectl firewall` manages a FortiGate firewall for one TIR VPC, in Delhi, Chennai and Chennai3. Once it
 runs, every VM in the VPC reaches the internet through it. It starts by allowing DNS, NTP and
 outbound traffic, with inbound closed; traffic between VMs in the VPC is not filtered. Policies,
 NAT, VPN and security profiles are set in the FortiGate UI, which you open with the firewall's own
@@ -13,20 +13,20 @@ Its reserved IP is billed on its own, and is kept when the firewall is deleted.
 
 ## Before You Start
 
-- Set the TIR context once with `e2ectl tir account list`, `e2ectl tir project list` and
+- Set the TIR context once with `e2ectl account list`, `e2ectl project list` and
   `e2ectl tir configure`, or pass `--account-id`, `--project-id` and `--location` on each command.
 - Your TIR role needs permission to create firewalls in the project.
 - Have an active VPC with at least one active subnet and no firewall yet, from
-  `e2ectl tir vpc list`. The firewall protects every active subnet of the VPC; a plan protects a
+  `e2ectl vpc list`. The firewall protects every active subnet of the VPC; a plan protects a
   limited number of subnets.
-- Have an available reserved IP from `e2ectl tir reserved-ip list`, or make one with
-  `e2ectl tir reserved-ip create`. It is the firewall's public IP and the address of its
+- Have an available reserved IP from `e2ectl reserved-ip list`, or make one with
+  `e2ectl reserved-ip create`. It is the firewall's public IP and the address of its
   FortiGate UI.
 
 ## Choose A Plan
 
 ```bash
-e2ectl tir firewall plan list
+e2ectl firewall plan list
 ```
 
 Each plan shows its size, the protection its licence includes (FortiCare support, Advanced Threat
@@ -36,7 +36,7 @@ takes the plan id from this list.
 ## Create A Firewall
 
 ```bash
-e2ectl tir firewall create --name edge --vpc-id <vpc-id> --plan-id <plan-id> \
+e2ectl firewall create --name edge --vpc-id <vpc-id> --plan-id <plan-id> \
   --reserved-ip-id <reserved-ip-id> --admin-source 203.0.113.4 --wait
 ```
 
@@ -53,8 +53,8 @@ e2ectl tir firewall create --name edge --vpc-id <vpc-id> --plan-id <plan-id> \
 ## Find Firewalls
 
 ```bash
-e2ectl tir firewall list
-e2ectl tir firewall get <firewall-id>
+e2ectl firewall list
+e2ectl firewall get <firewall-id>
 ```
 
 `get` shows the status, plan and price, FortiOS version, public and egress IPs, the FortiGate UI
@@ -66,8 +66,8 @@ published ports. It never shows the password. `status` is `creating`, `running`,
 ## Sign In To The FortiGate UI
 
 ```bash
-e2ectl tir firewall credential get <firewall-id>
-e2ectl --json tir firewall credential get <firewall-id> --force
+e2ectl firewall credential get <firewall-id>
+e2ectl --json firewall credential get <firewall-id> --force
 ```
 
 - Works once the firewall is running. It prints the FortiGate UI address, the username (`admin`)
@@ -84,8 +84,8 @@ e2ectl --json tir firewall credential get <firewall-id> --force
 ## Choose Who May Open The FortiGate UI
 
 ```bash
-e2ectl tir firewall update <firewall-id> --admin-source 203.0.113.4 --admin-source 198.51.100.0/24
-e2ectl tir firewall update <firewall-id> --no-admin-source --force
+e2ectl firewall update <firewall-id> --admin-source 203.0.113.4 --admin-source 198.51.100.0/24
+e2ectl firewall update <firewall-id> --no-admin-source --force
 ```
 
 - The sources you pass replace the current list. Passing the same list changes nothing.
@@ -95,9 +95,9 @@ e2ectl tir firewall update <firewall-id> --no-admin-source --force
 ## Publish Ports
 
 ```bash
-e2ectl tir firewall port add <firewall-id> --port 443
-e2ectl tir firewall port add <firewall-id> --port 51820 --protocol udp
-e2ectl tir firewall port remove <firewall-id> --port 443 --force
+e2ectl firewall port add <firewall-id> --port 443
+e2ectl firewall port add <firewall-id> --port 51820 --protocol udp
+e2ectl firewall port remove <firewall-id> --port 443 --force
 ```
 
 - A published port is opened on the public IP and forwarded to the FortiGate. Add every port your
@@ -111,9 +111,9 @@ e2ectl tir firewall port remove <firewall-id> --port 443 --force
 ## Stop, Start And Rebuild
 
 ```bash
-e2ectl tir firewall stop <firewall-id> --wait
-e2ectl tir firewall start <firewall-id> --wait
-e2ectl tir firewall rebuild <firewall-id> --force --wait
+e2ectl firewall stop <firewall-id> --wait
+e2ectl firewall start <firewall-id> --wait
+e2ectl firewall rebuild <firewall-id> --force --wait
 ```
 
 - `stop` asks first. Everything that passes through the firewall (the VPC's internet access, port
@@ -128,7 +128,7 @@ e2ectl tir firewall rebuild <firewall-id> --force --wait
 ## Delete A Firewall
 
 ```bash
-e2ectl tir firewall delete <firewall-id> --wait
+e2ectl firewall delete <firewall-id> --wait
 ```
 
 - Deletes the firewall and its FortiGate configuration; VMs in the VPC reach the internet directly
@@ -136,7 +136,7 @@ e2ectl tir firewall delete <firewall-id> --wait
   `--force` skips the question and is needed with `--json` or without a terminal.
 - VMs that route through it must be running (or deleted) first; the error names them.
 - It is billed until the delete finishes. Its reserved IP is kept, and billed, until you delete it
-  with `e2ectl tir reserved-ip delete <reservedIpId>`.
+  with `e2ectl reserved-ip delete <reservedIpId>`.
 - `--wait` waits until the firewall is gone (default `--wait-timeout` 15m).
 
 ## JSON Output

@@ -98,15 +98,15 @@ describe('runCli', () => {
   it.each([
     [
       ['node', 'list'],
-      'Error: Unknown command "node".\n\nNext step: Commands now start with the platform name. Did you mean "e2ectl myaccount node list"?\n'
+      'Error: Unknown command "node".\n\nNext step: MyAccount commands start with "myaccount". Did you mean "e2ectl myaccount node list"?\n'
     ],
     [
       ['node', 'get', '123', '--profile', 'prod', '--json'],
-      'Error: Unknown command "node".\n\nNext step: Commands now start with the platform name. Did you mean "e2ectl myaccount node get"?\n'
+      'Error: Unknown command "node".\n\nNext step: MyAccount commands start with "myaccount". Did you mean "e2ectl myaccount node get"?\n'
     ],
     [
       ['--json', 'dbaas', 'create', '--password', 'secret-value'],
-      'Error: Unknown command "dbaas".\n\nNext step: Commands now start with the platform name. Did you mean "e2ectl myaccount dbaas create"?\n'
+      'Error: Unknown command "dbaas".\n\nNext step: MyAccount commands start with "myaccount". Did you mean "e2ectl myaccount dbaas create"?\n'
     ],
     [
       ['list'],
@@ -130,19 +130,19 @@ describe('runCli', () => {
     ],
     [
       ['nod', 'list', '--profile', 'prod'],
-      'Error: Unknown command "nod".\n\nNext step: Commands now start with the platform name. Did you mean "e2ectl myaccount node list"?\n'
+      'Error: Unknown command "nod".\n\nNext step: MyAccount commands start with "myaccount". Did you mean "e2ectl myaccount node list"?\n'
     ],
     [
       ['dbaas', 'create', 'hunter2'],
-      'Error: Unknown command "dbaas".\n\nNext step: Commands now start with the platform name. Did you mean "e2ectl myaccount dbaas create"?\n'
+      'Error: Unknown command "dbaas".\n\nNext step: MyAccount commands start with "myaccount". Did you mean "e2ectl myaccount dbaas create"?\n'
     ],
     [
       ['instance', 'list'],
-      'Error: Unknown command "instance".\n\nNext step: Commands now start with the platform name. Did you mean "e2ectl tir container list"?\n'
+      'Error: Unknown command "instance".\n\nNext step: Did you mean "e2ectl container list"?\n'
     ],
     [
       ['instance', 'get', '4821'],
-      'Error: Unknown command "instance".\n\nNext step: Commands now start with the platform name. Did you mean "e2ectl tir container get"?\n'
+      'Error: Unknown command "instance".\n\nNext step: Did you mean "e2ectl container get"?\n'
     ],
     [
       ['plan', 'list'],
@@ -158,7 +158,7 @@ describe('runCli', () => {
     ],
     [
       ['help', 'node'],
-      'Error: Unknown command "node".\n\nNext step: Commands now start with the platform name. Did you mean "e2ectl myaccount node"?\n'
+      'Error: Unknown command "node".\n\nNext step: MyAccount commands start with "myaccount". Did you mean "e2ectl myaccount node"?\n'
     ],
     [
       ['xyz', '--profile', 'prod'],
@@ -166,27 +166,27 @@ describe('runCli', () => {
     ],
     [
       ['tir', 'image', 'list'],
-      'Error: Unknown command "image".\n\nNext step: tir image is now "e2ectl tir container image list". Run e2ectl tir --help to see the commands.\n'
+      'Error: Unknown command "image".\n\nNext step: image is now "e2ectl container image list". Run e2ectl --help to see the commands.\n'
     ],
     [
       ['tir', 'instance', 'list'],
-      'Error: Unknown command "instance".\n\nNext step: tir instance is now "e2ectl tir container list". Run e2ectl tir --help to see the commands.\n'
+      'Error: Unknown command "instance".\n\nNext step: instance is now "e2ectl container list". Run e2ectl --help to see the commands.\n'
     ],
     [
       ['--json', 'tir', 'instance', 'get', '4821'],
-      'Error: Unknown command "instance".\n\nNext step: tir instance is now "e2ectl tir container get". Run e2ectl tir --help to see the commands.\n'
+      'Error: Unknown command "instance".\n\nNext step: instance is now "e2ectl container get". Run e2ectl --help to see the commands.\n'
     ],
     [
       ['tir', 'constructor'],
-      'Error: Unknown command "constructor".\n\nNext step: Run e2ectl tir --help to see the commands.\n'
+      'Error: Unknown command "constructor".\n\nNext step: Run e2ectl --help to see the commands.\n'
     ],
     [
       ['tir', '__proto__'],
-      'Error: Unknown command "__proto__".\n\nNext step: Run e2ectl tir --help to see the commands.\n'
+      'Error: Unknown command "__proto__".\n\nNext step: Run e2ectl --help to see the commands.\n'
     ],
     [
       ['--json', 'tir', 'plan', 'list'],
-      'Error: Unknown command "plan".\n\nNext step: tir plan is now "e2ectl tir container plan list". Run e2ectl tir --help to see the commands.\n'
+      'Error: Unknown command "plan".\n\nNext step: plan is now "e2ectl container plan list". Run e2ectl --help to see the commands.\n'
     ]
   ])('names an unknown command in %j', async (args, expected) => {
     const { runtime, stderr, stdout } = createRuntimeFixture();
@@ -231,30 +231,30 @@ describe('runCli', () => {
     expect(exitCode).toBe(2);
     expect(stderr.buffer).not.toContain('s3cret');
     expect(stderr.buffer).toContain(
-      'tir image is now "e2ectl tir container image list"'
+      'image is now "e2ectl container image list"'
     );
   });
 
   it.each([
     [
       ['tir', 'reserved-ip', 'reserve', '--instance-id', '5513'],
-      'Error: --instance-id is now --container-id.\n\nNext step: Run e2ectl tir reserved-ip reserve --help to see the flag.\n'
+      'Error: --instance-id is now --container-id.\n\nNext step: Run e2ectl reserved-ip reserve --help to see the flag.\n'
     ],
     [
       ['tir', 'reserved-ip', 'reserve', '--instance-id=5513'],
-      'Error: --instance-id is now --container-id.\n\nNext step: Run e2ectl tir reserved-ip reserve --help to see the flag.\n'
+      'Error: --instance-id is now --container-id.\n\nNext step: Run e2ectl reserved-ip reserve --help to see the flag.\n'
     ],
     [
       ['tir', 'alert', 'create', '--resource-type', 'instance'],
-      'Error: --resource-type instance is now --resource-type container.\n\nNext step: Run e2ectl tir alert create --help to see the resource types.\n'
+      'Error: --resource-type instance is now --resource-type container.\n\nNext step: Run e2ectl alert create --help to see the resource types.\n'
     ],
     [
       ['tir', 'alert', 'list', '--resource-type', 'instance'],
-      'Error: --resource-type instance is now --resource-type container.\n\nNext step: Run e2ectl tir alert list --help to see the resource types.\n'
+      'Error: --resource-type instance is now --resource-type container.\n\nNext step: Run e2ectl alert list --help to see the resource types.\n'
     ],
     [
       ['tir', 'alert', 'list', 'help', '--resource-type', 'instance'],
-      'Error: --resource-type instance is now --resource-type container.\n\nNext step: Run e2ectl tir alert list --help to see the resource types.\n'
+      'Error: --resource-type instance is now --resource-type container.\n\nNext step: Run e2ectl alert list --help to see the resource types.\n'
     ]
   ])('hints the container spelling for %j', async (args, expected) => {
     const { runtime, stderr, stdout } = createRuntimeFixture();
@@ -435,9 +435,9 @@ describe('runCli', () => {
   });
 
   it.each([
-    [['tir', 'container', 'plan'], 'Usage: e2ectl tir container plan'],
-    [['tir', 'vm', 'image'], 'Usage: e2ectl tir vm image'],
-    [['tir', 'kubernetes', 'plan'], 'Usage: e2ectl tir kubernetes plan']
+    [['tir', 'container', 'plan'], 'Usage: e2ectl container plan'],
+    [['tir', 'vm', 'image'], 'Usage: e2ectl vm image'],
+    [['tir', 'kubernetes', 'plan'], 'Usage: e2ectl kubernetes plan']
   ])(
     'shows help for the nested group %j typed on its own',
     async (args, usage) => {
@@ -461,6 +461,70 @@ describe('runCli', () => {
       }
     }
   );
+
+  describe('TIR as the default platform', () => {
+    // Help goes to process.stdout; the config path differs per fixture.
+    async function output(args: string[]) {
+      const { runtime, stderr, stdout } = createRuntimeFixture();
+      let help = '';
+      const writeSpy = vi
+        .spyOn(process.stdout, 'write')
+        .mockImplementation((chunk) => {
+          help += String(chunk);
+          return true;
+        });
+      try {
+        const exitCode = await runCli(
+          ['node', CLI_COMMAND_NAME, ...args],
+          runtime,
+          stderr
+        );
+        const clean = (text: string) =>
+          text.replace(/Config path: [^"\n]*/g, 'Config path: <path>');
+        return {
+          exitCode,
+          stderr: clean(stderr.buffer),
+          stdout: clean(stdout.buffer + help)
+        };
+      } finally {
+        writeSpy.mockRestore();
+      }
+    }
+
+    it.each([
+      [
+        ['vm', '--help'],
+        ['tir', 'vm', '--help']
+      ],
+      [
+        ['help', 'vm', 'list'],
+        ['tir', 'vm', 'list', '--help']
+      ],
+      [
+        ['--json', 'vm', 'list'],
+        ['--json', 'tir', 'vm', 'list']
+      ],
+      [
+        ['vm', 'lst'],
+        ['tir', 'vm', 'lst']
+      ]
+    ])('runs %j as %j', async (short, long) => {
+      expect(await output(short)).toEqual(await output(long));
+    });
+
+    it('keeps the top-level configure, not tir configure', async () => {
+      const { stdout } = await output(['configure', '--help']);
+      expect(stdout).toContain('Usage: e2ectl configure ');
+    });
+
+    it('lists the TIR commands as its own in the top-level help', async () => {
+      const { stdout } = await output(['--help']);
+      const list = stdout.slice(stdout.indexOf('Commands:'));
+      expect(list).toMatch(/^ {2}vm {2,}Manage TIR virtual machines/m);
+      expect(list).not.toMatch(/^ {2}tir\b/m);
+      expect(list).toMatch(/^ {2}myaccount {2,}/m);
+    });
+  });
 
   it('lists container and not instance in tir --help', async () => {
     const { runtime, stderr } = createRuntimeFixture();
@@ -496,9 +560,7 @@ describe('runCli', () => {
 
     expect(exitCode).toBe(2);
     expect(stdout.buffer).toBe('');
-    expect(stderr.buffer).toContain(
-      'tir instance is now "e2ectl tir container'
-    );
+    expect(stderr.buffer).toContain('instance is now "e2ectl container');
   });
 
   it('runs container help for a child command', async () => {
@@ -517,7 +579,7 @@ describe('runCli', () => {
       expect(exitCode).toBe(0);
       expect(stderr.buffer).toBe('');
       expect(writeSpy).toHaveBeenCalledWith(
-        expect.stringContaining('Usage: e2ectl tir container get')
+        expect.stringContaining('Usage: e2ectl container get')
       );
     } finally {
       writeSpy.mockRestore();

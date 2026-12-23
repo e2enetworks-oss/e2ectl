@@ -2,17 +2,17 @@
 
 ## What This Command Group Does
 
-`e2ectl tir alert` manages alert rules for TIR containers, VMs, training clusters, model endpoints,
+`e2ectl alert` manages alert rules for TIR containers, VMs, training clusters, model endpoints,
 load balancers, Auto Scaling Groups and databases, and
-`e2ectl tir alert group` manages the notification groups a rule tells: an email group of project
+`e2ectl alert group` manages the notification groups a rule tells: an email group of project
 members, or a Slack channel through a Slack incoming webhook or a Slack bot token.
 
 A rule watches one metric, such as GPU temperature, and tells its groups when the condition holds
 for the given duration. A rule is for one resource type, so a container rule cannot be attached to a
 VM. A rule watches nothing until it is attached to a running resource. Attach
 it from the resource, for example
-`e2ectl tir container alert attach 5512 --alert-id 14`; detach it with
-`e2ectl tir container alert detach 5512 --alert-id 14`.
+`e2ectl container alert attach 5512 --alert-id 14`; detach it with
+`e2ectl container alert detach 5512 --alert-id 14`.
 
 ## Before You Start
 
@@ -26,8 +26,8 @@ it from the resource, for example
 ### Get Told When A GPU Runs Hot
 
 ```bash
-e2ectl tir alert group create --name oncall --type email --member-email ops@example.com
-e2ectl tir alert create --name gpu-hot --resource-type container --metric gpu_temperature \
+e2ectl alert group create --name oncall --type email --member-email ops@example.com
+e2ectl alert create --name gpu-hot --resource-type container --metric gpu_temperature \
   --operator ">" --threshold 85 --severity warning --group-id <group-id>
 ```
 
@@ -43,8 +43,8 @@ e2ectl tir alert create --name gpu-hot --resource-type container --metric gpu_te
 ### Check A Slack Webhook Or Bot Token
 
 ```bash
-e2ectl tir alert group test --url https://hooks.slack.com/services/T000/B000/XXXX
-e2ectl tir alert group test --slack-token-file ./slack-token --channel-id C0123456789
+e2ectl alert group test --url https://hooks.slack.com/services/T000/B000/XXXX
+e2ectl alert group test --slack-token-file ./slack-token --channel-id C0123456789
 ```
 
 `test` posts a sample alert to Slack, as the console's Test URL and Test Token buttons do. It
@@ -70,8 +70,8 @@ threshold is 0 to 100. `xid_error` and `slurm_nodes_down` have a fixed condition
 ### Change Or Delete A Rule
 
 ```bash
-e2ectl tir alert update <alert-id> --threshold 90
-e2ectl tir alert delete <alert-id>
+e2ectl alert update <alert-id> --threshold 90
+e2ectl alert delete <alert-id>
 ```
 
 `update` changes only the flags given; `--group-id` replaces the rule's groups. When every value
@@ -80,19 +80,19 @@ resource type. Changing `--metric` needs `--operator` and `--threshold` too, unl
 has a fixed condition. `delete` asks first (`--force` skips the question) and detaches the rule from every
 resource it watches.
 
-`e2ectl tir alert group update <group-id>` takes `--name`, `--description`, `--member-email`
+`e2ectl alert group update <group-id>` takes `--name`, `--description`, `--member-email`
 (email groups; replaces the members) and, for Slack groups, `--url` or `--slack-token-file` with
 `--channel-id`; either moves the group to that way of sending. The CLI cannot change a group
 that sends to a webhook: change it in the console, or create an email or Slack group and move the
-alerts with `e2ectl tir alert update <alert-id> --group-id <group-id>`. Groups cannot be deleted
+alerts with `e2ectl alert update <alert-id> --group-id <group-id>`. Groups cannot be deleted
 from the CLI or the console.
 
 ## Examples
 
 ```bash
-e2ectl --json tir alert list --resource-type training-cluster
-e2ectl --json tir alert get <alert-id>
-e2ectl --json tir alert group list
+e2ectl --json alert list --resource-type training-cluster
+e2ectl --json alert get <alert-id>
+e2ectl --json alert group list
 ```
 
 Each alert item looks like this:
@@ -120,7 +120,7 @@ Each group item has `id`, `name`, `type` (`email`, `slack`, or `webhook` for old
 (`null` otherwise). Member emails, Slack URLs, Slack bot tokens and webhook headers are never
 printed; an error that would name a Slack URL or bot token shows only its last four characters.
 
-`e2ectl --json tir alert group test` prints
+`e2ectl --json alert group test` prints
 `{"action":"group-test","mode":"token","status_code":200}`; `mode` is `webhook` or `token`.
 
 ## Errors And What To Do
@@ -128,10 +128,10 @@ printed; an error that would name a Slack URL or bot token shows only its last f
 | Message                                                       | Code                          | What to do                                                                  |
 | ------------------------------------------------------------- | ----------------------------- | --------------------------------------------------------------------------- |
 | `... with the same name already exists in the project.`       | `TIR_ALERT_NAME_TAKEN`        | Pick another name.                                                          |
-| `One or more monitoring groups are invalid for this project.` | `TIR_ALERT_GROUP_INVALID`     | Pick group ids from `e2ectl tir alert group list`.                          |
+| `One or more monitoring groups are invalid for this project.` | `TIR_ALERT_GROUP_INVALID`     | Pick group ids from `e2ectl alert group list`.                              |
 | `<email> is not a member of project <id>.`                    | `TIR_ALERT_GROUP_INVALID`     | Give a project member's email, or ask an Owner to add them.                 |
 | `Your role cannot read this project's member list.`           | `TIR_FORBIDDEN`               | Ask a project Owner or Admin to create the group.                           |
-| `Alert <id> was not found in this project and location.`      | `TIR_NOT_FOUND`               | Pick an id from `e2ectl tir alert list`.                                    |
+| `Alert <id> was not found in this project and location.`      | `TIR_NOT_FOUND`               | Pick an id from `e2ectl alert list`.                                        |
 | `Metric "<m>" is not offered for <type> alerts.`              | `USAGE`                       | Use a metric from the table above.                                          |
 | `Metric <m> needs --operator and --threshold.`                | `USAGE`                       | Add `--operator` and `--threshold` for that metric.                         |
 | `Group <id> sends to a webhook, which the CLI cannot change.` | `TIR_ALERT_GROUP_INVALID`     | Change it in the console, or move the alerts to an email or Slack group.    |
@@ -140,8 +140,8 @@ printed; an error that would name a Slack URL or bot token shows only its last f
 ## Related Guides
 
 - [TIR](./tir.md)
-- [TIR inference](./tir-inference.md): `e2ectl tir endpoint alert`
-- [TIR load balancers](./tir-load-balancer.md): `e2ectl tir load-balancer alert`
-- [TIR Auto Scaling Groups](./tir-autoscale-group.md): `e2ectl tir autoscale-group alert`
-- [TIR databases](./tir-database.md): `e2ectl tir database alert`
+- [TIR inference](./tir-inference.md): `e2ectl endpoint alert`
+- [TIR load balancers](./tir-load-balancer.md): `e2ectl load-balancer alert`
+- [TIR Auto Scaling Groups](./tir-autoscale-group.md): `e2ectl autoscale-group alert`
+- [TIR databases](./tir-database.md): `e2ectl database alert`
 - [TIR API tokens](./tir-token.md)

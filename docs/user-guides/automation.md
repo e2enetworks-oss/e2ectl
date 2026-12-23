@@ -31,7 +31,7 @@ export E2E_API_KEY=<key> E2E_AUTH_TOKEN=<token>
 export E2E_MYACCOUNT_PROJECT_ID=<project-id> E2E_MYACCOUNT_LOCATION=Chennai  # MyAccount
 export E2E_TIR_ACCOUNT_ID=<account-id> E2E_TIR_PROJECT_ID=<project-id> E2E_TIR_LOCATION=Delhi  # TIR
 e2ectl --json myaccount node list
-e2ectl --json tir container image list
+e2ectl --json container image list
 ```
 
 ## Recipe: Pick A Saved Profile Per Job
@@ -288,22 +288,22 @@ A container is billed while it exists, so set up the cleanup as soon as the id i
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Pick these once with `tir container image list`, `tir container plan list
-# --image-version-id <id>` and `tir ssh-key list`.
+# Pick these once with `e2ectl container image list`, `e2ectl container plan list
+# --image-version-id <id>` and `e2ectl ssh-key list`.
 : "${IMAGE_VERSION_ID:?}" "${PLAN_ID:?}" "${SSH_KEY_ID:?}"
 
 # 1. Create it and keep the id
-CONTAINER_ID=$(e2ectl --json tir container create --name ci-train \
+CONTAINER_ID=$(e2ectl --json container create --name ci-train \
   --image-version-id "$IMAGE_VERSION_ID" --plan-id "$PLAN_ID" \
   --ssh-key-id "$SSH_KEY_ID" | jq -r '.items[0].id')
 
 # 2. Delete it when the script ends, also after a failure
-trap 'e2ectl tir container delete "$CONTAINER_ID" --force' EXIT
+trap 'e2ectl container delete "$CONTAINER_ID" --force' EXIT
 
 # 3. Wait up to 20 minutes until it is ready
 STATUS=
 for _ in $(seq 80); do
-  CONTAINER=$(e2ectl --json tir container get "$CONTAINER_ID")
+  CONTAINER=$(e2ectl --json container get "$CONTAINER_ID")
   STATUS=$(jq -r '.item.status' <<<"$CONTAINER")
   [ "$STATUS" = ready ] && break
   sleep 15

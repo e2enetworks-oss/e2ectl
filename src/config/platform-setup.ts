@@ -42,7 +42,7 @@ export interface SetupContext {
 // so tir configure and myaccount configure always behave the same way.
 export interface PlatformSetupSteps {
   envVarNames: { account?: string; location: string; project: string };
-  // Full commands for hints, for example "e2ectl tir project list".
+  // Full commands for hints, for example "e2ectl project list".
   listCommands: { account?: string; project: string };
   // Only platforms with accounts (TIR) set this.
   listAccounts?: () => Promise<SetupAccount[]>;

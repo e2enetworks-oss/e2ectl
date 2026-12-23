@@ -681,7 +681,7 @@ export class TirDatabaseService {
             code: 'TIR_NOT_RUNNING',
             exitCode: EXIT_CODES.general,
             suggestion:
-              'Use the replica name from an earlier `tir database node list` or the `tir database replica add` output.'
+              'Use the replica name from an earlier `database node list` or the `database replica add` output.'
           }
         );
       }

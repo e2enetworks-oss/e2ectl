@@ -669,7 +669,7 @@ describe('alerts', () => {
       alertAttach(() => Promise.resolve(context), { alertId: ['14'] })
     ).rejects.toMatchObject({
       code: 'USAGE',
-      message: `Alert 14 watches ${label}; pick a container alert from \`e2ectl tir alert list --resource-type container\`.`
+      message: `Alert 14 watches ${label}; pick a container alert from \`e2ectl alert list --resource-type container\`.`
     });
   });
 

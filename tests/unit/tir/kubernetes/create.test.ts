@@ -327,7 +327,7 @@ describe('tir kubernetes create', () => {
 
     const error = (await failureOf(inactive.run(BASE))) as AppError;
     expect(error.code).toBe('TIR_KUBERNETES_VPC_NOT_READY');
-    expect(error.suggestion).toContain('tir vpc create');
+    expect(error.suggestion).toContain('vpc create');
     expect(inactive.kubernetes.createCluster).not.toHaveBeenCalled();
 
     const noSubnet = await createHarness();

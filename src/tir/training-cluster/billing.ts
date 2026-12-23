@@ -81,7 +81,7 @@ export function parseCreateBilling(
   rejectCommittedFlags(options);
   if (planId === undefined) {
     throw usageError(
-      'Pass --plan-id (the Hourly Plan ID from `e2ectl tir training-cluster plan list`).',
+      'Pass --plan-id (the Hourly Plan ID from `e2ectl training-cluster plan list`).',
       'Or pass --billing-type committed --committed-plan-id <id>, or --private-cluster-id <id>.'
     );
   }
@@ -94,7 +94,7 @@ export function requireCommittedPlanId(
   if (options.committedPlanId === undefined) {
     throw usageError(
       '--billing-type committed needs --committed-plan-id.',
-      'Pick a committed plan from `e2ectl tir training-cluster plan list`.'
+      'Pick a committed plan from `e2ectl training-cluster plan list`.'
     );
   }
   return normalizePositiveId(
@@ -144,7 +144,7 @@ export function findSku(
     if (owner(billing.planId, 'hourly')?.sku_id !== sku.sku_id) {
       throw usageError(
         `Plan ${billing.planId} and committed plan ${billing.committedPlanId} are different machine types.`,
-        'Pick both from the same row of `e2ectl tir training-cluster plan list`, or drop --plan-id.'
+        'Pick both from the same row of `e2ectl training-cluster plan list`, or drop --plan-id.'
       );
     }
   }
@@ -154,7 +154,7 @@ export function findSku(
 function planNotFound(id: number): CliError {
   return usageError(
     `Plan ${id} is not a training cluster plan here.`,
-    'Run `e2ectl tir training-cluster plan list`.'
+    'Run `e2ectl training-cluster plan list`.'
   );
 }
 

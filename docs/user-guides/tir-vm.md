@@ -2,7 +2,7 @@
 
 ## What This Command Group Does
 
-`e2ectl tir vm` runs TIR virtual machines: a full operating system with root SSH access on a
+`e2ectl vm` runs TIR virtual machines: a full operating system with root SSH access on a
 CPU or GPU plan. Use a VM when you need your own kernel, systemd and disk. Use a TIR container
 when a ready-made container is enough.
 
@@ -14,23 +14,23 @@ Every command works in the TIR project and location chosen with `tir configure` 
 - VMs and their snapshots are offered in Delhi, Chennai and Chennai3.
 - Run `e2ectl tir configure`.
 - You need an SSH key. TIR keeps its own keys, separate from MyAccount's:
-  `e2ectl tir ssh-key create --name laptop --public-key-file ~/.ssh/id_ed25519.pub`. See
+  `e2ectl ssh-key create --name laptop --public-key-file ~/.ssh/id_ed25519.pub`. See
   [TIR access](./tir-access.md).
 - A VM create needs a security group. When you pass `--ssh-key-id` and do not pass
   `--security-group-id`, the command uses the project's SSH group and prints that on stderr.
   If the project has no SSH group, pass `--security-group-id <id>` from
-  `e2ectl tir security-group list`.
+  `e2ectl security-group list`.
 
 ## Choose An Image And A Plan
 
 ```bash
-e2ectl tir vm image list
-e2ectl tir vm plan list --image-version-id <version-id>
+e2ectl vm image list
+e2ectl vm plan list --image-version-id <version-id>
 ```
 
 - `vm image list` shows one row per VM image version, with whether it runs on CPU and GPU
   plans. The version id is what `--image-version-id` takes. `--json` items have the same
-  shape as `tir container image list`.
+  shape as `e2ectl container image list`.
 - `vm plan list` shows the VM plans with the hourly plan id and price and whether there is
   capacity now (`available`). Committed plan ids and prices are in `--json` under `committed`.
 - Plan ids are per product and location: take them from this product's `plan list`, never
@@ -41,7 +41,7 @@ e2ectl tir vm plan list --image-version-id <version-id>
 ## Create A VM
 
 ```bash
-e2ectl tir vm create --name web-1 --image-version-id <image-version-id> --plan-id <plan-id> \
+e2ectl vm create --name web-1 --image-version-id <image-version-id> --plan-id <plan-id> \
   --ssh-key-id 701 --wait
 ```
 
@@ -73,16 +73,16 @@ a plan; its plan covers the compute, so only disk beyond the free size is billed
 [private cluster guide](./tir-private-cluster.md#run-containers-vms-and-endpoints-on-it)):
 
 ```bash
-e2ectl tir vm create --name gpu-1 --image-version-id <image-version-id> \
+e2ectl vm create --name gpu-1 --image-version-id <image-version-id> \
   --private-cluster-id 31 --cpu 26 --memory 250 --gpu 1 --ssh-key-id 701
 ```
 
 If a create `--wait` runs out, the VM still exists and is billed, and it can take hours to
-start if it is waiting for capacity. Check it with `e2ectl tir vm get <id>`.
+start if it is waiting for capacity. Check it with `e2ectl vm get <id>`.
 
 ## Connect
 
-`e2ectl tir vm get <id>` shows the SSH command, such as `ssh root@203.0.113.24`, once the VM
+`e2ectl vm get <id>` shows the SSH command, such as `ssh root@203.0.113.24`, once the VM
 is running. It also shows the private IP on the project network. Permission denied means the
 key you connect with is not one of the keys on the VM. `ready` means the VM booted; sshd can
 take a few more seconds, so retry with `-o ConnectTimeout=10`.
@@ -90,9 +90,9 @@ take a few more seconds, so retry with `-o ConnectTimeout=10`.
 ## Start, Stop, Restart, Relaunch
 
 ```bash
-e2ectl tir vm stop <id> --wait
-e2ectl tir vm start <id> --wait
-e2ectl tir vm restart <id> --wait
+e2ectl vm stop <id> --wait
+e2ectl vm start <id> --wait
+e2ectl vm restart <id> --wait
 ```
 
 - Stopping a VM stops compute billing. The disk is kept, and the part above the free size is
@@ -110,11 +110,11 @@ Already running and already stopped are not errors: the command changes nothing 
 ## Change The Plan, Billing Or Disk
 
 ```bash
-e2ectl tir vm stop <id> --wait
-e2ectl tir vm upgrade <id> --plan-id <plan-id> --wait
-e2ectl tir vm update <id> --billing-type committed --committed-plan-id <id> --wait
-e2ectl tir vm update <id> --post-commit-behavior auto-renew|hourly|delete
-e2ectl tir vm resize <id> --disk 100
+e2ectl vm stop <id> --wait
+e2ectl vm upgrade <id> --plan-id <plan-id> --wait
+e2ectl vm update <id> --billing-type committed --committed-plan-id <id> --wait
+e2ectl vm update <id> --post-commit-behavior auto-renew|hourly|delete
+e2ectl vm resize <id> --disk 100
 ```
 
 - `upgrade` changes the plan of a stopped hourly VM. It always asks first, because billing
@@ -130,11 +130,11 @@ e2ectl tir vm resize <id> --disk 100
 ## SSH Keys And Security Groups
 
 ```bash
-e2ectl tir vm ssh-key attach <id> --ssh-key-id <id>
-e2ectl tir vm ssh-key detach <id> --ssh-key-id <id>
-e2ectl tir vm security-group list <id>
-e2ectl tir vm security-group attach <id> --security-group-id <id>
-e2ectl tir vm security-group detach <id> --security-group-id <id>
+e2ectl vm ssh-key attach <id> --ssh-key-id <id>
+e2ectl vm ssh-key detach <id> --ssh-key-id <id>
+e2ectl vm security-group list <id>
+e2ectl vm security-group attach <id> --security-group-id <id>
+e2ectl vm security-group detach <id> --security-group-id <id>
 ```
 
 - SSH keys can change while the VM is running, stopped or terminating, and the VM needs at
@@ -151,14 +151,14 @@ e2ectl tir vm security-group detach <id> --security-group-id <id>
 Every VM is on a private network: the project's own, or a TIR VPC you create.
 
 ```bash
-e2ectl tir vpc list
-e2ectl tir vpc create --name backend --cidr 172.16.0.0/24 --wait
-e2ectl tir vpc get 12
-e2ectl tir vpc update 12 --name backend-2
-e2ectl tir vpc delete 12 --force
-e2ectl tir vm create --name api-1 ... --vpc-id 12 --wait
-e2ectl tir vm vpc attach <id> --vpc-id 12 --wait
-e2ectl tir vm vpc detach <id> --vpc-id 12 --wait
+e2ectl vpc list
+e2ectl vpc create --name backend --cidr 172.16.0.0/24 --wait
+e2ectl vpc get 12
+e2ectl vpc update 12 --name backend-2
+e2ectl vpc delete 12 --force
+e2ectl vm create --name api-1 ... --vpc-id 12 --wait
+e2ectl vm vpc attach <id> --vpc-id 12 --wait
+e2ectl vm vpc detach <id> --vpc-id 12 --wait
 ```
 
 - `vpc create` accepts a private IPv4 range with a `/16` to `/28` prefix. The range is checked
@@ -170,26 +170,26 @@ e2ectl tir vm vpc detach <id> --vpc-id 12 --wait
   restarts it and asks first. Detaching returns the VM to the project's private network and
   always asks.
 - If a VPC attach or detach `--wait` runs out, the VM is still changing its VPC. Check
-  `e2ectl tir vm get <id>` for the VPC status.
+  `e2ectl vm get <id>` for the VPC status.
 
 ## Public IPs
 
 A VM gets a floating public IP unless you use a reserved IP.
 
 ```bash
-e2ectl tir vm reserved-ip attach <id> --reserved-ip-id <id>
-e2ectl tir vm reserved-ip detach <id> --reserved-ip-id <id> --force
-e2ectl tir vm public-ip detach <id> --force
-e2ectl tir vm delete <id> --reserve-public-ip --force --wait
+e2ectl vm reserved-ip attach <id> --reserved-ip-id <id>
+e2ectl vm reserved-ip detach <id> --reserved-ip-id <id> --force
+e2ectl vm public-ip detach <id> --force
+e2ectl vm delete <id> --reserve-public-ip --force --wait
 ```
 
 - Attaching a reserved IP does not ask. Detaching one, and releasing the floating IP, ask.
 - A detached reserved IP stays reserved and billed until you delete it. The only IP of a VM cannot be
   detached while a security group is attached; attach another IP or a VPC first.
-- To keep the address a VM already has, use `e2ectl tir reserved-ip reserve --vm-id <id>`.
+- To keep the address a VM already has, use `e2ectl reserved-ip reserve --vm-id <id>`.
   See [TIR access](./tir-access.md).
 - `delete --reserve-public-ip` keeps the VM's public IP as a reserved IP. That charges one month now
-  and is billed monthly until you release it. If the delete fails, check `tir reserved-ip list`: the IP
+  and is billed monthly until you release it. If the delete fails, check `e2ectl reserved-ip list`: the IP
   can already be reserved. Detach it before you release it.
 - `vm get` also shows the Egress IP: the address outbound traffic leaves from, which you can
   allow-list in another service.
@@ -197,20 +197,20 @@ e2ectl tir vm delete <id> --reserve-public-ip --force --wait
 ## Attach Storage, Alerts And Startup Scripts
 
 ```bash
-e2ectl tir vm dataset list <id>
-e2ectl tir vm dataset attach <id> --dataset-id 65
-e2ectl tir vm dataset detach <id> --dataset-id 65 --force
-e2ectl tir vm sfs list <id>
-e2ectl tir vm sfs attach <id> --sfs-id 9:/mnt/sfs
-e2ectl tir vm sfs detach <id> --sfs-id 9 --force
-e2ectl tir vm pfs list <id>
-e2ectl tir vm pfs attach <id> --pfs-id 5:/mnt/pfs
-e2ectl tir vm pfs detach <id> --pfs-id 5 --force
-e2ectl tir vm alert list <id>
-e2ectl tir vm alert attach <id> --alert-id 14    # a VM alert: tir alert list --resource-type vm
-e2ectl tir vm alert detach <id> --alert-id 14 --force
-e2ectl tir vm startup-script attach <id> --startup-script-id 61
-e2ectl tir vm startup-script detach <id> --startup-script-id 61 --force
+e2ectl vm dataset list <id>
+e2ectl vm dataset attach <id> --dataset-id 65
+e2ectl vm dataset detach <id> --dataset-id 65 --force
+e2ectl vm sfs list <id>
+e2ectl vm sfs attach <id> --sfs-id 9:/mnt/sfs
+e2ectl vm sfs detach <id> --sfs-id 9 --force
+e2ectl vm pfs list <id>
+e2ectl vm pfs attach <id> --pfs-id 5:/mnt/pfs
+e2ectl vm pfs detach <id> --pfs-id 5 --force
+e2ectl vm alert list <id>
+e2ectl vm alert attach <id> --alert-id 14    # a VM alert: e2ectl alert list --resource-type vm
+e2ectl vm alert detach <id> --alert-id 14 --force
+e2ectl vm startup-script attach <id> --startup-script-id 61
+e2ectl vm startup-script detach <id> --startup-script-id 61 --force
 ```
 
 - Each `list` shows what is attached now, with the ids `detach` takes. A dataset row has a
@@ -226,24 +226,24 @@ e2ectl tir vm startup-script detach <id> --startup-script-id 61 --force
 - An SFS or PFS attach returns a `mounts` list of `{"id","path"}`; a detach returns no mount
   path, because the path is not needed to unmount.
 - Alerts attach only to a running VM. Detaching asks.
-- Startup scripts come from `e2ectl tir startup-script list`. A script attached to a running VM
-  runs at its next start or restart; `e2ectl tir vm get <id>` lists the attached scripts.
-  Detaching asks. Use a script id from `e2ectl tir startup-script list` in this project; an id
+- Startup scripts come from `e2ectl startup-script list`. A script attached to a running VM
+  runs at its next start or restart; `e2ectl vm get <id>` lists the attached scripts.
+  Detaching asks. Use a script id from `e2ectl startup-script list` in this project; an id
   from elsewhere is not attached, and the command says so.
 
 ## Delete
 
 ```bash
-e2ectl tir vm delete <id> --wait
+e2ectl vm delete <id> --wait
 ```
 
 Delete removes the VM and its disk. It asks you to type the VM name, as the console does (any
 other answer cancels), and the disk cannot be recovered. Billing
 closes when the delete starts. The VM's snapshots are kept and still billed; delete them with
-`e2ectl tir vm snapshot delete <snapshot-id>`. `--wait` returns when the VM is gone. To keep the public
+`e2ectl vm snapshot delete <snapshot-id>`. `--wait` returns when the VM is gone. To keep the public
 address, add `--reserve-public-ip`. If the VM is already being deleted, the command notes that
 on stderr and exits 0; that second delete does not keep the IP. If `--wait` runs out, the VM is still being deleted; billing stopped
-when the delete began. Check `e2ectl tir vm get <id>`.
+when the delete began. Check `e2ectl vm get <id>`.
 
 ## JSON For Scripts
 

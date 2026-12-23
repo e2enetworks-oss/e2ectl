@@ -1274,7 +1274,7 @@ describe('tir firewall edges', () => {
     try {
       await run(['tir', 'firewall']);
       expect(write).toHaveBeenCalledWith(
-        expect.stringContaining('Usage: e2ectl tir firewall')
+        expect.stringContaining('Usage: e2ectl firewall')
       );
     } finally {
       write.mockRestore();

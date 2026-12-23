@@ -130,7 +130,7 @@ function buildUserCommand(service: Service, on: On): Command {
       )
       .option(
         '--ssh-key-id <id>',
-        'One of your SSH keys (tir ssh-key list). Repeat for more.',
+        'One of your SSH keys (ssh-key list). Repeat for more.',
         collect
       )
       .option(
@@ -166,7 +166,7 @@ function buildSshKeyCommand(service: Service, on: On): Command {
       .requiredOption('--user-id <id>', USER_ID_HELP)
       .requiredOption(
         '--ssh-key-id <id>',
-        'One of your SSH keys (tir ssh-key list). Repeat for more.',
+        'One of your SSH keys (ssh-key list). Repeat for more.',
         collect
       ),
     (id, options: Parameters<Service['sshKeyAttach']>[1]) =>

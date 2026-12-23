@@ -94,10 +94,7 @@ export function buildTirContainerCommand(runtime: CliRuntime): Command {
     runtime.stdout.write(renderTirContainerResult(result, json));
   };
 
-  command.helpCommand(
-    'help [command]',
-    'Show help for a tir container command'
-  );
+  command.helpCommand('help [command]', 'Show help for a container command');
 
   const image = new Command('image').description(
     'The images TIR containers start from.'

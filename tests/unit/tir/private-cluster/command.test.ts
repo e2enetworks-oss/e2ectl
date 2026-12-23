@@ -149,7 +149,7 @@ describe('tir private-cluster create', () => {
       sku_item_price_id: 812
     });
     expect(stdout).toBe(
-      'Created private cluster gpu-pool (31) with 4 nodes.\nAllocate nodes to a project with `e2ectl tir private-cluster allocation add 31 --nodes <n>`.\n'
+      'Created private cluster gpu-pool (31) with 4 nodes.\nAllocate nodes to a project with `e2ectl private-cluster allocation add 31 --nodes <n>`.\n'
     );
   });
 

@@ -210,7 +210,7 @@ describe('tir container image and plan lists against a fake TIR API', () => {
           message:
             'Your TIR role or policy does not allow this in project 91011 (Delhi).',
           next_step:
-            'Ask a project Owner or Admin to grant access, or check the project and location with e2ectl tir project list.'
+            'Ask a project Owner or Admin to grant access, or check the project and location with e2ectl project list.'
         }
       });
     } finally {
@@ -230,9 +230,7 @@ describe('tir container image and plan lists against a fake TIR API', () => {
       code: 'UNKNOWN_COMMAND',
       exit_code: 2
     });
-    expect(imageError.error.next_step).toContain(
-      'e2ectl tir container image list'
-    );
+    expect(imageError.error.next_step).toContain('e2ectl container image list');
 
     const plan = await runBuiltCli(['--json', 'tir', 'plan', 'list']);
     expect(plan.exitCode).toBe(2);
@@ -243,9 +241,7 @@ describe('tir container image and plan lists against a fake TIR API', () => {
       code: 'UNKNOWN_COMMAND',
       exit_code: 2
     });
-    expect(planError.error.next_step).toContain(
-      'e2ectl tir container plan list'
-    );
+    expect(planError.error.next_step).toContain('e2ectl container plan list');
   });
 
   it('does not echo a value typed after an old tir form', async () => {

@@ -137,7 +137,7 @@ describe('model-library edges', () => {
     );
     expect(open).toContain('Gated on Hugging Face: no');
     expect(open).toContain(
-      'e2ectl tir external-integration list --type hugging-face'
+      'e2ectl external-integration list --type hugging-face'
     );
 
     const gated = await run(
@@ -154,7 +154,7 @@ describe('model-library edges', () => {
     );
     expect(gated).toContain('Gated on Hugging Face: yes');
     expect(gated).toContain(
-      'e2ectl tir external-integration list --type hugging-face'
+      'e2ectl external-integration list --type hugging-face'
     );
   });
 
@@ -355,6 +355,6 @@ describe('model-library catalogue reads', () => {
       }
     });
     await program.parseAsync(['node', 'e2ectl', 'tir', 'model-library']);
-    expect(text).toContain('Usage: e2ectl tir model-library');
+    expect(text).toContain('Usage: e2ectl model-library');
   });
 });

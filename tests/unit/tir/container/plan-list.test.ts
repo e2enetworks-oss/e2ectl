@@ -219,7 +219,7 @@ describe('tir container plan list', () => {
     expect(error).toBeInstanceOf(CliError);
     expect(error).toMatchObject({
       code: 'TIR_IMAGE_VERSION_NOT_FOUND',
-      suggestion: expect.stringContaining('tir container image list') as string
+      suggestion: expect.stringContaining('container image list') as string
     });
   });
 

@@ -45,7 +45,7 @@ export async function upgrade(
   if (isCommitted(read.raw)) {
     throw usage(
       'Committed endpoints keep their plan until the term ends.',
-      'Use `e2ectl tir endpoint update --post-commit-behavior`, or delete it.'
+      'Use `e2ectl endpoint update --post-commit-behavior`, or delete it.'
     );
   }
   const stopped = normalizedStatus(read.raw) === 'stopped';
@@ -64,7 +64,7 @@ export async function upgrade(
   if (target === undefined) {
     throw usage(
       `Plan ${planId} is not a CPU or GPU hourly plan for this endpoint.`,
-      'Run `e2ectl tir endpoint plan list` and pass one of its hourly plan ids.'
+      'Run `e2ectl endpoint plan list` and pass one of its hourly plan ids.'
     );
   }
   if (stopped && read.raw.sku_details?.specs?.series !== target.series) {
@@ -79,7 +79,7 @@ export async function upgrade(
   if (stopped && committed !== undefined) {
     throw usage(
       'A stopped endpoint cannot move to a committed plan.',
-      `Start it with \`e2ectl tir endpoint start ${id}\`, then upgrade.`
+      `Start it with \`e2ectl endpoint start ${id}\`, then upgrade.`
     );
   }
   // One question: a committed move names its charge, an hourly one its rate.
@@ -249,7 +249,7 @@ function readUpgradeBilling(
   if (committed === undefined) {
     throw usage(
       `Committed plan ${committedPlanId} is not one of ${plan.name}'s committed options.`,
-      'Run `e2ectl tir endpoint plan list --json` to see them.'
+      'Run `e2ectl endpoint plan list --json` to see them.'
     );
   }
   if (workers < 1) {

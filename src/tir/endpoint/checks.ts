@@ -93,7 +93,7 @@ export function filterInferencePlans(items: TirPlanItem[]): TirPlanItem[] {
 export function assertCreatableFramework(name: string): void {
   if (!CREATE_FRAMEWORKS.has(name)) {
     throw usage(
-      `tir endpoint create cannot deploy the ${name} framework.`,
+      `endpoint create cannot deploy the ${name} framework.`,
       'Deploy it from the console, or pick vllm, sglang, custom, tensorrt, pytorch or triton.'
     );
   }

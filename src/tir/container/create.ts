@@ -201,7 +201,7 @@ export function readCreateFlags(
       addOns.length > 0
         ? '--add-on is available only with --image-version-id.'
         : '--encrypt-disk is available only with --image-version-id.',
-      'Pick a pre-built image from `e2ectl tir container image list`, or leave the flag out.'
+      'Pick a pre-built image from `e2ectl container image list`, or leave the flag out.'
     );
   }
 

@@ -127,7 +127,7 @@ describe('tir private-cluster create edges', () => {
     ).rejects.toMatchObject({
       code: 'TIR_NO_CAPACITY',
       suggestion:
-        'Run `e2ectl tir private-cluster get` to see how many nodes are unallocated.'
+        'Run `e2ectl private-cluster get` to see how many nodes are unallocated.'
     });
   });
 
@@ -280,7 +280,7 @@ describe('tir private-cluster human output edges', () => {
     try {
       await run(['tir', 'private-cluster']);
       expect(write).toHaveBeenCalledWith(
-        expect.stringContaining('Usage: e2ectl tir private-cluster')
+        expect.stringContaining('Usage: e2ectl private-cluster')
       );
     } finally {
       write.mockRestore();

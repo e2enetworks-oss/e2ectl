@@ -41,10 +41,10 @@ import { buildTirPrivateClusterCommand } from './private-cluster/index.js';
 
 export function buildTirCommand(runtime: CliRuntime): Command {
   const command = new Command('tir').description(
-    'Manage E2E TIR (AI platform) resources. Start with tir account list, tir project list and tir configure.'
+    'Manage E2E TIR (AI platform) resources. Start with account list, project list and tir configure.'
   );
 
-  command.helpCommand('help [command]', 'Show help for a tir command');
+  command.helpCommand('help [command]', 'Show help for a TIR command');
 
   command.addCommand(buildTirAccountCommand(runtime));
   command.addCommand(buildTirProjectCommand(runtime));

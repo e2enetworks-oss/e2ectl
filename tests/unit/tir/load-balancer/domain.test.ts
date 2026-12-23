@@ -151,7 +151,7 @@ describe('tir load-balancer domain add', () => {
       `Create a CNAME from api.example.com to ${PLATFORM_HOST}`
     );
     expect(output).toContain(
-      'Next: e2ectl tir load-balancer domain get 9001 --wait'
+      'Next: e2ectl load-balancer domain get 9001 --wait'
     );
 
     const json = await createHarness({

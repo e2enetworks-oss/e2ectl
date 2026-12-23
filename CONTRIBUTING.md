@@ -48,7 +48,7 @@ src/
   myaccount/    `e2ectl myaccount ...`: api.ts, index.ts and one folder per product
     dbaas/ eos/ image/ load-balancer/ node/ project/ reserved-ip/
     security-group/ snapshot/ ssh-key/ ssl/ support-ticket/ volume/ vpc/
-  tir/          `e2ectl tir ...`: api.ts, index.ts and one folder per product
+  tir/          TIR commands (`e2ectl ...`): api.ts, index.ts and one folder per product
     account/ alert/ autoscale-group/ container/ database/ dataset/ endpoint/ firewall/
     image/ external-integration/ kubernetes/ load-balancer/ model/ model-library/
     notebook/ parameter-group/ pfs/ plan/ private-cluster/ project/ registry/

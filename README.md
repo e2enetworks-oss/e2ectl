@@ -4,7 +4,7 @@
 
 `e2ectl` is the command-line interface for [E2E Networks](https://www.e2enetworks.com/): the TIR AI platform and MyAccount, from the terminal.
 
-TIR commands (`e2ectl tir ...`) work in your TIR accounts and projects: projects and their members, containers, virtual machines and their snapshots, private clusters to run them on, Auto Scaling Groups, load balancers, VPCs and their firewalls, Kubernetes clusters, Slurm training clusters, inference (model endpoints, models with file upload and download, the model library and external integrations), Token Factory, vector databases, PostgreSQL databases, storage (datasets with file upload and download, SFS, PFS), container registries, alerts (email or Slack, by webhook or bot token) and API tokens. MyAccount commands (`e2ectl myaccount ...`) manage compute nodes, databases, load balancers, networking, block and object storage, and access. Both use reusable profiles, a saved default context per platform, and deterministic `--json` output for automation.
+`e2ectl` commands work in your TIR accounts and projects: projects and their members, containers, virtual machines and their snapshots, private clusters to run them on, Auto Scaling Groups, load balancers, VPCs and their firewalls, Kubernetes clusters, Slurm training clusters, inference (model endpoints, models with file upload and download, the model library and external integrations), Token Factory, vector databases, PostgreSQL databases, storage (datasets with file upload and download, SFS, PFS), container registries, alerts (email or Slack, by webhook or bot token) and API tokens. Existing MyAccount customers use the same CLI with `e2ectl myaccount ...`, which manages compute nodes, databases, load balancers, networking, block and object storage, and access. Both use reusable profiles, a saved default context per platform, and deterministic `--json` output for automation.
 
 ## Requirements
 
@@ -28,7 +28,7 @@ npm install -g @e2enetworks-oss/e2ectl@next
 
 1. Create an API key and token in TIR under Platform Services > Personal Access Tokens, or in
    [E2E MyAccount > API & IAM](https://myaccount.e2enetworks.com/services/apiiam). Either one works for
-   both `e2ectl tir` and `e2ectl myaccount`.
+   both TIR and `e2ectl myaccount`.
 2. Set up `e2ectl`. It asks for the key and token, then which platforms you use (TIR is
    recommended) and where each should run:
 
@@ -49,8 +49,8 @@ e2ectl configure \
 Where the values come from:
 
 - `--tir-account-id`: the TIR account you work in, your own or one you were added to as Admin or
-  IAM user. `e2ectl tir account list` shows each id with your role.
-- `--tir-project-id`: a project in that account, from `e2ectl tir project list --account-id <id>`.
+  IAM user. `e2ectl account list` shows each id with your role.
+- `--tir-project-id`: a project in that account, from `e2ectl project list --account-id <id>`.
 - `--myaccount-project-id`: a MyAccount project, from `e2ectl myaccount project list`.
 - `--tir-location`: `Delhi`, `Chennai` or `Chennai3`. `--myaccount-location`: `Delhi` or `Chennai`.
 
@@ -59,15 +59,15 @@ Where the values come from:
 3. Find an image and a plan for your first TIR container:
 
 ```bash
-e2ectl tir container image list
-e2ectl tir container plan list --image-version-id <version-id>
+e2ectl container image list
+e2ectl container plan list --image-version-id <version-id>
 ```
 
 4. Add your SSH key and launch the container:
 
 ```bash
-e2ectl tir ssh-key create --name laptop --public-key-file ~/.ssh/id_ed25519.pub
-e2ectl tir container create \
+e2ectl ssh-key create --name laptop --public-key-file ~/.ssh/id_ed25519.pub
+e2ectl container create \
   --name <container-name> \
   --image-version-id <version-id> \
   --plan-id <plan-id> \
@@ -75,7 +75,7 @@ e2ectl tir container create \
   --wait
 ```
 
-`e2ectl tir container get <container-id>` then shows its app URL and SSH command. For more, see the
+`e2ectl container get <container-id>` then shows its app URL and SSH command. For more, see the
 [TIR guide](./docs/user-guides/tir.md) and the [TIR containers guide](./docs/user-guides/tir-containers.md).
 
 On MyAccount, the same first steps are `e2ectl myaccount node os list`, `e2ectl myaccount node plan list`

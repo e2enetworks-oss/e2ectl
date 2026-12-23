@@ -2,7 +2,7 @@
 
 ## What This Command Group Does
 
-`e2ectl tir vm snapshot` manages snapshots of TIR VMs. A snapshot is a copy of one VM's disk at one
+`e2ectl vm snapshot` manages snapshots of TIR VMs. A snapshot is a copy of one VM's disk at one
 moment. It does not include datasets or shared file systems mounted on the VM. Take one before a
 risky change, roll the VM back to it, or launch a new VM from it.
 
@@ -14,15 +14,15 @@ the same block-storage rate as the VM disk, until you delete it, also after its 
 
 ## Before You Start
 
-- Set the TIR context once with `e2ectl tir account list`, `e2ectl tir project list` and
+- Set the TIR context once with `e2ectl account list`, `e2ectl project list` and
   `e2ectl tir configure`, or pass `--account-id`, `--project-id` and `--location` on each command.
-- Find the VM with `e2ectl tir vm list`. A snapshot can be taken of a VM that is running or stopped,
+- Find the VM with `e2ectl vm list`. A snapshot can be taken of a VM that is running or stopped,
   on a plan that supports snapshots (CPU and GPU VM plans).
 
 ## Take A Snapshot
 
 ```bash
-e2ectl tir vm snapshot create <vm-id> --name pre-upgrade --wait
+e2ectl vm snapshot create <vm-id> --name pre-upgrade --wait
 ```
 
 - `--name` is optional: letters, digits, `-` and `_`, up to 128, and not already used by another
@@ -32,14 +32,14 @@ e2ectl tir vm snapshot create <vm-id> --name pre-upgrade --wait
   ready within seconds to a couple of minutes; the default `--wait-timeout` is 15m.
 
 The status is `pending` (shown as In progress), `ready` or `failed`. A failed snapshot is not
-billed; delete it with `e2ectl tir vm snapshot delete <snapshot-id>` and take it again.
+billed; delete it with `e2ectl vm snapshot delete <snapshot-id>` and take it again.
 
 ## Find Snapshots
 
 ```bash
-e2ectl tir vm snapshot list
-e2ectl tir vm snapshot list --vm-id <vm-id> --status ready --type manual,scheduled
-e2ectl tir vm snapshot list --name upgrade
+e2ectl vm snapshot list
+e2ectl vm snapshot list --vm-id <vm-id> --status ready --type manual,scheduled
+e2ectl vm snapshot list --name upgrade
 ```
 
 - The list is the whole project, newest first. `--vm-id` keeps one VM's snapshots; `--name` keeps
@@ -55,8 +55,8 @@ There is no `get`: use `list --json` with the filters.
 ## Restore A VM
 
 ```bash
-e2ectl tir vm snapshot restore <snapshot-id>
-e2ectl tir vm snapshot restore <snapshot-id> --force --wait
+e2ectl vm snapshot restore <snapshot-id>
+e2ectl vm snapshot restore <snapshot-id> --force --wait
 ```
 
 A restore replaces the VM's disk with the snapshot. Changes made since the snapshot was taken are
@@ -69,13 +69,13 @@ VM that was stopped starts it, so it is billed as running until you stop it agai
 - `--wait` follows the restore and prints its stages on stderr (default `--wait-timeout` 20m). The
   VM's own status goes through stopping, stopped and starting; it never reads restoring.
 - A restore needs free capacity in the region, like a launch. If it fails, the VM may be offline:
-  check it with `e2ectl tir vm get <vm-id>` and try again when the region has capacity.
+  check it with `e2ectl vm get <vm-id>` and try again when the region has capacity.
 
 ## Rename And Delete
 
 ```bash
-e2ectl tir vm snapshot update <snapshot-id> --name before-db-migration
-e2ectl tir vm snapshot delete <snapshot-id>
+e2ectl vm snapshot update <snapshot-id> --name before-db-migration
+e2ectl vm snapshot delete <snapshot-id>
 ```
 
 - `update` changes the name only: letters, digits, `-` and `_`, up to 255. Names are labels; two
@@ -91,10 +91,10 @@ e2ectl tir vm snapshot delete <snapshot-id>
 ## Schedule Automatic Snapshots
 
 ```bash
-e2ectl tir vm snapshot schedule get <vm-id>
-e2ectl tir vm snapshot schedule update <vm-id> --cron '0 2 * * *' --retention 7
-e2ectl tir vm snapshot schedule update <vm-id> --retention 14   # once the schedule is on
-e2ectl tir vm snapshot schedule update <vm-id> --disable
+e2ectl vm snapshot schedule get <vm-id>
+e2ectl vm snapshot schedule update <vm-id> --cron '0 2 * * *' --retention 7
+e2ectl vm snapshot schedule update <vm-id> --retention 14   # once the schedule is on
+e2ectl vm snapshot schedule update <vm-id> --disable
 ```
 
 - `--cron` is five fields (minute, hour, day, month, weekday) read in IST, India time:
@@ -112,7 +112,7 @@ e2ectl tir vm snapshot schedule update <vm-id> --disable
 ## Launch A VM From A Snapshot
 
 ```bash
-e2ectl tir vm create --name web-2 --snapshot-id <snapshot-id> --plan-id <plan-id> \
+e2ectl vm create --name web-2 --snapshot-id <snapshot-id> --plan-id <plan-id> \
   --ssh-key-id <ssh-key-id> --wait
 ```
 
@@ -121,12 +121,12 @@ The new VM's disk is cloned from the snapshot. The image version comes from the 
 disk or the snapshot's size, whichever is larger, and cannot be smaller than the snapshot. The
 source VM may be deleted. Give `--ssh-key-id` to log in; keys are not copied from the source VM.
 The new VM is billed like any VM. To see the plans that fit, read the image version id from the
-Image column of `list` and run `e2ectl tir vm plan list --image-version-id <image-version-id>`.
+Image column of `list` and run `e2ectl vm plan list --image-version-id <image-version-id>`.
 
 ## Snapshots After The VM Is Gone
 
-`e2ectl tir vm delete` keeps the VM's snapshots, and they are still billed. They stay in
-`e2ectl tir vm snapshot list` with `vm_deleted: true`; delete them when you no longer need them.
+`e2ectl vm delete` keeps the VM's snapshots, and they are still billed. They stay in
+`e2ectl vm snapshot list` with `vm_deleted: true`; delete them when you no longer need them.
 Unlike `e2ectl myaccount node snapshot list <node-id>`, a TIR snapshot is listed and deleted by its
 own id, because it outlives its VM.
 
@@ -154,10 +154,10 @@ own id, because it outlives its VM.
 - `TIR_VM_SNAPSHOT_VM_GONE`: the snapshot's VM was deleted. Launch a VM from it or delete it.
 - `TIR_VM_SNAPSHOT_RESTORE_IN_PROGRESS`: a restore is already running on the VM.
 - `TIR_VM_SNAPSHOT_VM_NOT_STOPPED`: this restore needs the VM stopped; stop it with
-  `e2ectl tir vm stop <vm-id> --wait` first.
+  `e2ectl vm stop <vm-id> --wait` first.
 - `TIR_VM_SNAPSHOT_BUSY`: the snapshot is still being saved. Wait, then try again.
 - `TIR_VM_SNAPSHOT_RESTORE_FAILED`: the restore failed. The VM may be offline; check it with
-  `e2ectl tir vm get <vm-id>`.
+  `e2ectl vm get <vm-id>`.
 - `TIR_VM_SNAPSHOT_FAILED`: the snapshot failed. Delete it and take it again.
 - `TIR_VM_SNAPSHOT_UNAVAILABLE`: snapshots are not available for this VM's storage. Contact E2E
   support.
@@ -165,7 +165,7 @@ own id, because it outlives its VM.
   again in a moment.
 - `TIR_VM_SNAPSHOT_NO_IMAGE`: the snapshot's image is no longer available, so it cannot launch a VM.
 - `TIR_WAIT_TIMEOUT`: `--wait` ran out. The snapshot or restore may still finish; check `list` or
-  `e2ectl tir vm get <vm-id>`.
+  `e2ectl vm get <vm-id>`.
 - `TIR_WRITE_UNCERTAIN`: the change may have gone through. Check `list` before running it again.
 
 ## Related Guides

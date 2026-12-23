@@ -634,7 +634,7 @@ export class TirKubernetesNodePoolService extends TirKubernetesServiceBase {
     if (billingType === 'committed' && committedPlanId === undefined) {
       throw usage(
         '--billing-type committed needs --committed-plan-id.',
-        'Pick a committed[].plan_id from `tir kubernetes plan list --json`.'
+        'Pick a committed[].plan_id from `kubernetes plan list --json`.'
       );
     }
 

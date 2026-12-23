@@ -43,7 +43,7 @@ export function buildReplicaCommand(
         .description('Remove a named read replica. Always asks first.')
         .requiredOption(
           '--node-name <name>',
-          'Replica node name from `tir database node list` or the `replica add` output.'
+          'Replica node name from `database node list` or the `replica add` output.'
         )
         .option('--force', 'Skip the confirmation prompt.'),
       DATABASE_RESIZE_WAIT_TIMEOUT

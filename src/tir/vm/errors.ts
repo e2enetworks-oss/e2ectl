@@ -90,7 +90,7 @@ export function explainCreateError(error: unknown, name: string): unknown {
           code: 'TIR_VM_DATASET_AT_CREATE',
           exitCode: EXIT_CODES.general,
           suggestion:
-            'Create the VM, then run `e2ectl tir vm dataset attach <vmId> --dataset-id <id>`.'
+            'Create the VM, then run `e2ectl vm dataset attach <vmId> --dataset-id <id>`.'
         }
       );
     }

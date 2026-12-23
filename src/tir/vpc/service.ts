@@ -374,7 +374,7 @@ function explainVpcError(error: unknown): unknown {
       error,
       'TIR_VPC_LIMIT',
       `You have reached the VPC limit here.`,
-      'Delete an unused VPC with `e2ectl tir vpc delete <vpcId>`, then try again.'
+      'Delete an unused VPC with `e2ectl vpc delete <vpcId>`, then try again.'
     );
   }
   if (/VPC with this name already exists/i.test(text)) {

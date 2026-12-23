@@ -84,7 +84,7 @@ describe('tir load-balancer list and get', () => {
     const output = await harness.run(['list'], { json: false });
     expect(output).toContain('Web Traffic (HTTP/HTTPS)');
     expect(output).toContain('External');
-    expect(output).toContain('Next: e2ectl tir load-balancer get <id>');
+    expect(output).toContain('Next: e2ectl load-balancer get <id>');
 
     const empty = await createHarness({
       client: { listLoadBalancers: vi.fn(() => Promise.resolve([])) }

@@ -36,7 +36,7 @@ export function buildTirModelLibraryCommand(runtime: CliRuntime): Command {
 
   command.helpCommand(
     'help [command]',
-    'Show help for a tir model-library command'
+    'Show help for a model-library command'
   );
 
   addTirContextOptions(

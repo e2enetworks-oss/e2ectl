@@ -22,7 +22,7 @@ describe('tir private-cluster human output', () => {
     expect(
       (await run(['tir', 'private-cluster', 'list'], { client })).stdout
     ).toBe(
-      'No private clusters in this location. Create one with `e2ectl tir private-cluster create`.\n'
+      'No private clusters in this location. Create one with `e2ectl private-cluster create`.\n'
     );
   });
 

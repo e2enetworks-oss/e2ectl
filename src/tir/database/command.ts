@@ -91,7 +91,7 @@ export function buildTirDatabaseCommand(runtime: CliRuntime): Command {
     runtime.stdout.write(renderTirDatabaseResult(result, json));
   };
 
-  command.helpCommand('help [command]', 'Show help for a tir database command');
+  command.helpCommand('help [command]', 'Show help for a database command');
 
   command.addCommand(buildPlanCommand(service, write));
   command.addCommand(buildEngineCommand(service, write));

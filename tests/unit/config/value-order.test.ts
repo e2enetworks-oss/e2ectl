@@ -367,7 +367,7 @@ describe('TIR value order', () => {
 
     expect(error.message).toBe('No TIR account chosen.');
     expect(error.exitCode).toBe(EXIT_CODES.config);
-    expect(error.suggestion).toContain('tir account list');
+    expect(error.suggestion).toContain('account list');
   });
 
   it('says to run tir project list and tir configure when no project is chosen', () => {
@@ -379,7 +379,7 @@ describe('TIR value order', () => {
     );
 
     expect(error.message).toBe('No TIR project and location chosen.');
-    expect(error.suggestion).toContain('tir project list');
+    expect(error.suggestion).toContain('project list');
     expect(error.suggestion).toContain('tir configure');
   });
 

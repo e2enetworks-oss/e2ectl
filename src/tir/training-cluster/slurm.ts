@@ -106,7 +106,7 @@ export function parseSlurmConfigFile(
   const fail = (message: string) =>
     usageError(
       `${flag}: ${message}`,
-      `Start from \`e2ectl tir training-cluster slurm-config get <id> --json\` (its item).`
+      `Start from \`e2ectl training-cluster slurm-config get <id> --json\` (its item).`
     );
   let value: unknown;
   try {
@@ -202,7 +202,7 @@ export function assertCreatable(
   if ((config.partitions ?? []).length > 0 || hasDefault) {
     throw usageError(
       '--slurm-config-file: a new cluster cannot have partitions or a default_partition yet.',
-      'Drop "partitions" and "default_partition" from the file, then add them with `e2ectl tir training-cluster partition add` after create.'
+      'Drop "partitions" and "default_partition" from the file, then add them with `e2ectl training-cluster partition add` after create.'
     );
   }
 }
@@ -412,13 +412,13 @@ export function assertPartitionName(
   if (findPartition(config, name) !== -1) {
     throw usageError(
       `Partition ${name} already exists.`,
-      'Change it with `e2ectl tir training-cluster partition update`, or pick another name.'
+      'Change it with `e2ectl training-cluster partition update`, or pick another name.'
     );
   }
   if (config.partitions.length >= MAX_PARTITIONS) {
     throw usageError(
       `A cluster can have at most ${MAX_PARTITIONS} partitions.`,
-      'Remove one first with `e2ectl tir training-cluster partition remove`.'
+      'Remove one first with `e2ectl training-cluster partition remove`.'
     );
   }
 }

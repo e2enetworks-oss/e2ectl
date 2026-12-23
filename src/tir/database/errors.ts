@@ -96,7 +96,7 @@ export function explainAlertError(error: unknown, id: number): unknown {
         cause: error,
         code: 'TIR_DATABASE_ALERT_INVALID',
         exitCode: EXIT_CODES.general,
-        suggestion: `Create it with \`tir alert\` using --resource-type database, then attach it.`
+        suggestion: `Create it with \`alert\` using --resource-type database, then attach it.`
       }
     );
   }
@@ -484,7 +484,7 @@ export function explainDatabaseError(
       exitCode: EXIT_CODES.general,
       suggestion: text.includes('subnet not found')
         ? `Pass a --subnet-id from that VPC, or leave it out to use the VPC's default subnet.`
-        : `Run \`tir vpc list\` and pass an Active VPC from this project.`
+        : `Run \`vpc list\` and pass an Active VPC from this project.`
     });
   }
   if (text.includes('retry is only available')) {

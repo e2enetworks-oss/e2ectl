@@ -61,7 +61,7 @@ export function buildTirAlertCommand(runtime: CliRuntime): Command {
     'Manage TIR alert rules and the notification groups they tell.'
   );
 
-  command.helpCommand('help [command]', 'Show help for a tir alert command');
+  command.helpCommand('help [command]', 'Show help for an alert command');
   command.addCommand(buildGroupCommand(service, write));
 
   addTirContextOptions(
@@ -207,10 +207,7 @@ function buildGroupCommand(
     'Manage the notification groups alert rules tell: email or Slack.'
   );
 
-  command.helpCommand(
-    'help [command]',
-    'Show help for a tir alert group command'
-  );
+  command.helpCommand('help [command]', 'Show help for an alert group command');
 
   addTirContextOptions(
     command

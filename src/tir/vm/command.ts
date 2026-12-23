@@ -99,7 +99,7 @@ export function buildTirVmCommand(runtime: CliRuntime): Command {
     runtime.stdout.write(renderTirVmResult(result, json));
   };
 
-  command.helpCommand('help [command]', 'Show help for a tir vm command');
+  command.helpCommand('help [command]', 'Show help for a vm command');
 
   const image = new Command('image').description('The images VMs start from.');
   addTirContextOptions(

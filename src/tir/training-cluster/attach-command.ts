@@ -193,7 +193,7 @@ export function addAlertCommands(
   run: Run
 ): void {
   const alert = new Command('alert').description(
-    'Alert rules on a running cluster. Create one with tir alert create.'
+    'Alert rules on a running cluster. Create one with alert create.'
   );
   addTirContextOptions(
     alert

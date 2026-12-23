@@ -287,7 +287,7 @@ describe('tir training-cluster create', () => {
       message:
         'Mount at least one SFS, PFS or dataset (--sfs-id, --pfs-id, --dataset-id).',
       suggestion:
-        'No storage yet? Create one: `e2ectl tir sfs create --name <name> --size 250`'
+        'No storage yet? Create one: `e2ectl sfs create --name <name> --size 250`'
     });
   });
 
@@ -378,7 +378,7 @@ describe('tir training-cluster create', () => {
       code: 'USAGE',
       exitCode: 2,
       suggestion:
-        'Pass --security-group-id <id>; run `e2ectl tir security-group list`.'
+        'Pass --security-group-id <id>; run `e2ectl security-group list`.'
     });
     expect(mocks.createCluster).not.toHaveBeenCalled();
   });
@@ -1463,7 +1463,7 @@ describe('tir training-cluster storage', () => {
     ).rejects.toMatchObject({
       code: 'TIR_NOT_FOUND',
       message: expect.stringContaining('or it is a disk'),
-      suggestion: 'Run `e2ectl tir dataset list --type eos`.'
+      suggestion: 'Run `e2ectl dataset list --type eos`.'
     });
     expect(mocks.runAction).not.toHaveBeenCalled();
   });

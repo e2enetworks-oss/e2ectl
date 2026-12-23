@@ -82,10 +82,7 @@ export function buildTirVectorDbCommand(runtime: CliRuntime): Command {
     runtime.stdout.write(renderTirVectorDbResult(result, json));
   };
 
-  command.helpCommand(
-    'help [command]',
-    'Show help for a tir vector-db command'
-  );
+  command.helpCommand('help [command]', 'Show help for a vector-db command');
 
   const plan = new Command('plan').description(
     'The CPU plans a vector database can be created on.'

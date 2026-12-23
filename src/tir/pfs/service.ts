@@ -50,7 +50,7 @@ export function assertPfsLocation(location: string | undefined): void {
     'PFS is',
     ['Delhi'],
     location,
-    'Pass --location Delhi, or use an SFS (tir sfs) in other locations.'
+    'Pass --location Delhi, or use an SFS (sfs) in other locations.'
   );
 }
 

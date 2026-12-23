@@ -266,6 +266,6 @@ describe('tir external-integration group', () => {
       }
     });
     await program.parseAsync(['node', 'e2ectl', 'tir', 'external-integration']);
-    expect(text).toContain('Usage: e2ectl tir external-integration');
+    expect(text).toContain('Usage: e2ectl external-integration');
   });
 });
