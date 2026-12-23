@@ -139,7 +139,7 @@ function renderPlans(
       'GPU',
       'Hourly Plan ID',
       'Price/Hour',
-      'Committed Options',
+      'Committed Terms',
       'Free Nodes',
       'Available'
     ]

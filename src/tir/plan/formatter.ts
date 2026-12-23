@@ -22,7 +22,7 @@ export function renderTirPlanTable(
       'GPU',
       'Hourly Plan ID',
       'Price/Hour',
-      'Committed Options',
+      'Committed Terms',
       'Available',
       ...(freeNodes ? ['Free Nodes'] : [])
     ]
@@ -58,7 +58,8 @@ function formatGpu(gpu: TirPlanItem['gpu']): string {
     return '';
   }
 
-  return gpu.count === null ? gpu.type : `${gpu.count}x ${gpu.type}`;
+  const card = gpu.count === null ? gpu.type : `${gpu.count}x ${gpu.type}`;
+  return gpu.memory === null ? card : `${card} ${gpu.memory}`;
 }
 
 function formatPrice(item: TirPlanItem): string {

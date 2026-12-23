@@ -118,7 +118,8 @@ const RULES: Rule[] = [
     code: 'TIR_INSUFFICIENT_CREDIT',
     message: () => 'The account does not have enough credit for this plan.',
     pattern: /insufficient credits/i,
-    suggestion: () => 'Add credit in MyAccount, then run the command again.'
+    suggestion: () =>
+      'Add credit in the TIR console, then run the command again.'
   },
   {
     code: 'TIR_NOT_RUNNING',

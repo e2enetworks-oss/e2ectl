@@ -29,9 +29,9 @@ Every TIR command. Add `--help` to a command for its flags.
 - `e2ectl container upgrade <containerId>`: Change the plan of a stopped hourly container; it then starts on the new plan. Always asks first. Use update to convert to committed on the same plan.
 - `e2ectl container resize <containerId>`: Grow the workspace disk while the container runs. It never shrinks, and storage above the plan's included size is billed per GB.
 - `e2ectl container start <containerId>`: Start a stopped container.
-- `e2ectl container stop <containerId>`: Stop an hourly container; the workspace is kept. Asks first only when local NVMe storage would be erased.
+- `e2ectl container stop <containerId>`: Stop an hourly container; the workspace is kept. Plan billing ends; workspace above the free size is still billed until delete. Asks first only when local NVMe storage would be erased.
 - `e2ectl container restart <containerId>`: Restart the container; startup scripts run again.
-- `e2ectl container delete <containerId>`: Delete a container and its workspace. Returns when the record is gone. Always asks first.
+- `e2ectl container delete <containerId>`: Delete a container and its workspace. Ends all billing for the container. Returns when the record is gone. Always asks first.
 - `e2ectl container log list <containerId>`: Show container output of a running container.
 - `e2ectl container event list <containerId>`: Show recent container events: scheduling, image pulls, restarts. Start here when a container stays waiting.
 - `e2ectl container metric list <containerId>`: Show CPU, memory, workspace and GPU figures of a running container, now or averaged over --interval.

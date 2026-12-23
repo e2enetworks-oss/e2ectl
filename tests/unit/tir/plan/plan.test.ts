@@ -107,3 +107,33 @@ describe('renderTirPlanTable series', () => {
     expect(table).toMatch(/1xH100\s*│\s*GPU\s/u);
   });
 });
+
+describe('renderTirPlanTable GPU column', () => {
+  it('tells a 40GB card from an 80GB one and names the committed terms', () => {
+    const items = flattenPlanGroups({
+      GPU: [
+        {
+          gpu: '1',
+          gpu_card_type: 'A100',
+          gpu_memory: '40GB',
+          name: 'A100-40',
+          series: 'GPU'
+        },
+        {
+          gpu: '1',
+          gpu_card_type: 'A100',
+          gpu_memory: '80GB',
+          name: 'A100-80',
+          series: 'GPU'
+        },
+        { gpu: '2', gpu_card_type: 'L4', name: 'L4-2', series: 'GPU' }
+      ]
+    });
+
+    const table = renderTirPlanTable(items);
+    expect(table).toContain('1x A100 40GB');
+    expect(table).toContain('1x A100 80GB');
+    expect(table).toMatch(/2x L4\s*│/u);
+    expect(table).toContain('Committed Terms');
+  });
+});

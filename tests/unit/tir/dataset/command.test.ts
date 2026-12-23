@@ -702,7 +702,7 @@ describe('tir dataset resize, delete and credential get', () => {
       exitCode: 1,
       message: 'Dataset 31 could not be deleted yet.',
       suggestion: expect.stringContaining(
-        '`e2ectl dataset get 31` shows `mounted`'
+        '`e2ectl dataset list` shows `mounted`'
       ) as unknown
     });
   });

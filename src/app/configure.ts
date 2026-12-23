@@ -98,12 +98,12 @@ export function buildConfigureCommand(runtime: CliRuntime): Command {
     .action(async (options: ConfigureOptions, commandInstance: Command) => {
       const json =
         commandInstance.optsWithGlobals<GlobalOptions>().json ?? false;
-      const result = await runConfigure(
+      const { result, keysChanged } = await runConfigure(
         runtime,
         options,
         runtime.isInteractive && !json
       );
-      runtime.stdout.write(renderConfigureResult(result, json));
+      runtime.stdout.write(renderConfigureResult(result, keysChanged, json));
     });
 }
 
@@ -111,7 +111,7 @@ export async function runConfigure(
   runtime: CliRuntime,
   options: ConfigureOptions,
   canPrompt: boolean
-): Promise<ConfigureCommandResult> {
+): Promise<{ result: ConfigureCommandResult; keysChanged: boolean }> {
   const valuesByPlatform: Record<SetupPlatform, SetupValues> = {
     myaccount: {
       location: options.myaccountLocation,
@@ -150,7 +150,11 @@ export async function runConfigure(
     }
   }
 
-  const alias = await saveKeyAndToken(runtime, options.profile, canPrompt);
+  const { alias, keysChanged } = await saveKeyAndToken(
+    runtime,
+    options.profile,
+    canPrompt
+  );
 
   const results: PlatformSetupResult[] = [];
   for (const platform of platforms) {
@@ -164,11 +168,15 @@ export async function runConfigure(
     results.push(outcome.setup);
   }
 
-  return { action: 'configure', profile: alias, platforms: results };
+  return {
+    result: { action: 'configure', profile: alias, platforms: results },
+    keysChanged
+  };
 }
 
 function renderConfigureResult(
   result: ConfigureCommandResult,
+  keysChanged: boolean,
   json: boolean
 ): string {
   if (json) {
@@ -176,7 +184,9 @@ function renderConfigureResult(
   }
 
   return `${[
-    `Saved the key and token in profile "${result.profile}".`,
+    keysChanged
+      ? `Saved the key and token in profile "${result.profile}".`
+      : `Kept the saved key and token in profile "${result.profile}".`,
     ...result.platforms.map((platform) =>
       describePlatformSetup(result.profile, platform)
     )
@@ -188,11 +198,12 @@ function renderConfigureResult(
 // same order as every command (a profile named with --profile beats the
 // environment; an E2E_PROFILE or default profile does not). They are never
 // taken as flags, so they stay out of shell history. The token is checked against the API before anything is saved.
+// keysChanged is false when both came from the saved profile.
 async function saveKeyAndToken(
   runtime: CliRuntime,
   requestedAlias: string | undefined,
   canPrompt: boolean
-): Promise<string> {
+): Promise<{ alias: string; keysChanged: boolean }> {
   const config = await runtime.store.read();
   const chosenAlias = normalizeAlias(
     chosenProfileName(requestedAlias, process.env)
@@ -204,14 +215,16 @@ async function saveKeyAndToken(
     requestedAlias !== undefined,
     process.env
   );
-  const apiKey = await readSecret(runtime, canPrompt, 'API key', {
+  const key = await readSecret(runtime, canPrompt, 'API key', {
     envVar: 'E2E_API_KEY',
     picked: fallback.api_key
   });
-  const authToken = await readSecret(runtime, canPrompt, 'Auth token', {
+  const token = await readSecret(runtime, canPrompt, 'Auth token', {
     envVar: 'E2E_AUTH_TOKEN',
     picked: fallback.auth_token
   });
+  const apiKey = key.value;
+  const authToken = token.value;
 
   const check = await runtime.credentialValidator.validate({
     api_key: apiKey,
@@ -223,7 +236,7 @@ async function saveKeyAndToken(
       details: check.message === undefined ? [] : [check.message],
       exitCode: EXIT_CODES.auth,
       suggestion:
-        'Create a new key and token in MyAccount (API & IAM), then run `e2ectl configure` again.'
+        'Create a new key and token in TIR (Platform Services > Personal Access Tokens) or MyAccount (API & IAM), then run `e2ectl configure` again.'
     });
   }
 
@@ -234,7 +247,7 @@ async function saveKeyAndToken(
     await runtime.store.updateProfile(alias, keys);
   }
 
-  return alias;
+  return { alias, keysChanged: !(key.fromProfile && token.fromProfile) };
 }
 
 // Names every object already has (like "constructor") cannot be saved as
@@ -260,7 +273,7 @@ async function readSecret(
   canPrompt: boolean,
   label: 'API key' | 'Auth token',
   fallback: { envVar: string; picked: PickedValue | undefined }
-): Promise<string> {
+): Promise<{ value: string; fromProfile: boolean }> {
   const { envVar, picked } = fallback;
 
   if (canPrompt) {
@@ -272,12 +285,14 @@ async function readSecret(
           : ' (press Enter to keep the saved one)';
     const answer = (await runtime.promptSecret(`${label}${keep}: `)).trim();
     if (answer.length > 0) {
-      return answer;
+      return { value: answer, fromProfile: false };
     }
   }
 
   if (picked !== undefined) {
-    return picked.value;
+    // A profile named with --profile counts as a flag, but it is still the
+    // saved value.
+    return { value: picked.value, fromProfile: picked.origin !== 'env' };
   }
 
   throw new CliError(`No ${label.toLowerCase()} given.`, {

@@ -40,7 +40,7 @@ describe('profile list json process flow', () => {
               api_key: '****1111',
               auth_token: '****2222',
               is_default: false,
-              myaccount: { location: 'Chennai', project_id: '12345' },
+              myaccount: { location: 'Chennai', project_id: 12345 },
               name: 'dev',
               tir: null
             },
@@ -48,7 +48,7 @@ describe('profile list json process flow', () => {
               api_key: '****3333',
               auth_token: '****4444',
               is_default: true,
-              myaccount: { location: 'Delhi', project_id: '98765' },
+              myaccount: { location: 'Delhi', project_id: 98765 },
               name: 'prod',
               tir: null
             }

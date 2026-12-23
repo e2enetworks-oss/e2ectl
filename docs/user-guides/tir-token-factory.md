@@ -156,7 +156,7 @@ e2ectl --json token-factory analytics get --interval 7d
 | `This project already has 25 active API keys...`                    | `TIR_TOKEN_FACTORY_KEY_LIMIT`           | List the keys and revoke one you no longer need.                            |
 | `This API key was blocked by Token Factory support...`              | `TIR_TOKEN_FACTORY_KEY_SUPPORT_BLOCKED` | Contact support.                                                            |
 | `Token Factory is blocked for this project...`                      | `TIR_TOKEN_FACTORY_BLOCKED`             | Run `e2ectl token-factory account get`, then add credit or contact support. |
-| `Add credit to your account to create an API key.`                  | `TIR_INSUFFICIENT_CREDIT`               | Add credit in MyAccount, then retry.                                        |
+| `Add credit to your account to create an API key.`                  | `TIR_INSUFFICIENT_CREDIT`               | Add credit in the TIR console, then retry.                                  |
 | `This model is not in Token Factory.`                               | `TIR_NOT_FOUND`                         | Check `e2ectl token-factory model list`.                                    |
 | `Token Factory is unavailable right now...` (a read)                | `API_REQUEST_FAILED`                    | Try again in a few minutes.                                                 |
 | `Token Factory is busy right now...` (a write)                      | `TIR_TOKEN_FACTORY_BUSY`                | Try again in a minute.                                                      |

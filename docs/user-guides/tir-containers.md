@@ -359,7 +359,7 @@ and the error carries `done_ids: [<container id>]`, so a script knows not to run
 | `Saved image <sid> is <status>; restore it ...`           | Wait for `saved-image list <id>` to show it succeeded.                    |
 | `Saved image <sid> is still being saved ...`              | Delete it once `saved-image list <id>` shows it finished.                 |
 | `TIR_NO_CAPACITY`                                         | Try later, or pick a plan with `available: true`.                         |
-| `TIR_INSUFFICIENT_CREDIT`                                 | Add credit in MyAccount, then retry.                                      |
+| `TIR_INSUFFICIENT_CREDIT`                                 | Add credit in the TIR console, then retry.                                |
 | `Container <id> still exists and is billed.`              | `--wait` ran out; see "Create A Container".                               |
 | `This command needs confirmation ...`                     | Add `--force` in scripts.                                                 |
 

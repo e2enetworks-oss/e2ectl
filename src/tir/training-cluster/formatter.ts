@@ -424,7 +424,7 @@ function renderPlans(items: TirTrainingClusterPlanItem[]): string {
       'Memory',
       'Hourly Plan ID',
       'Price/Hour',
-      'Committed Options',
+      'Committed Terms',
       'Free Nodes'
     ]
   });
@@ -632,7 +632,8 @@ function formatGpu(gpu: TirTrainingClusterItem['plan']['gpu']): string {
   if (gpu === null) {
     return '';
   }
-  return gpu.count === null ? gpu.type : `${gpu.count}x ${gpu.type}`;
+  const card = gpu.count === null ? gpu.type : `${gpu.count}x ${gpu.type}`;
+  return gpu.memory === null ? card : `${card} ${gpu.memory}`;
 }
 
 function formatImage(image: TirTrainingClusterItem['image']): string {

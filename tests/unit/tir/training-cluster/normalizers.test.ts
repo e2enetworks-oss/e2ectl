@@ -250,14 +250,22 @@ describe('toClusterDetailItem', () => {
 });
 
 describe('plan and image filtering', () => {
-  it('drops CPU plans and treats a missing series as a GPU plan', () => {
+  it('drops CPU plans and plans with no price, and treats a missing series as a GPU plan', () => {
     expect(isGpuPlan({ name: 'cpu', series: 'CPU' })).toBe(false);
     expect(isGpuPlan({ name: 'gpu', series: 'GPU' })).toBe(true);
     expect(isGpuPlan({ name: 'x' })).toBe(true);
     expect(
       toPlanItems([
         { name: 'cpu', series: 'CPU', plans: [], is_free: false },
-        { name: 'gpu', series: 'GPU', plans: [], is_free: false }
+        { name: 'unpriced', series: 'GPU', plans: [], is_free: false },
+        {
+          name: 'gpu',
+          series: 'GPU',
+          plans: [
+            { sku_item_price_id: 7, sku_type: 'hourly', unit_price: 179 }
+          ],
+          is_free: false
+        }
       ] as never).map((plan) => plan.name)
     ).toEqual(['gpu']);
   });

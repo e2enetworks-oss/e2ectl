@@ -738,7 +738,8 @@ const REWRITES: Rewrite[] = [
     message: () => 'There is not enough credit for this request.',
     pattern: /insufficient credits/i,
     statuses: [412],
-    suggestion: () => 'Add credit in MyAccount, then run the command again.'
+    suggestion: () =>
+      'Add credit in the TIR console, then run the command again.'
   },
   {
     code: 'TIR_KUBERNETES_PRECHECK_FAILED',

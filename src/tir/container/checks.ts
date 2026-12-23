@@ -539,7 +539,8 @@ const WRITE_FAILURES: WriteFailure[] = [
   {
     code: 'TIR_INSUFFICIENT_CREDIT',
     pattern: /insufficient credits/i,
-    suggestion: () => 'Add credit in MyAccount, then run the command again.'
+    suggestion: () =>
+      'Add credit in the TIR console, then run the command again.'
   },
   {
     code: 'TIR_CONTAINER_SPOT_PREEMPTED',

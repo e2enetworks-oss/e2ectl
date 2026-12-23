@@ -154,7 +154,7 @@ describe('config commands', () => {
             api_key: '****3456',
             auth_token: '****4321',
             is_default: true,
-            myaccount: { location: 'Delhi', project_id: '12345' },
+            myaccount: { location: 'Delhi', project_id: 12345 },
             name: 'prod',
             tir: null
           },
@@ -204,7 +204,7 @@ describe('config commands', () => {
             api_key: '****3456',
             auth_token: '****4321',
             is_default: false,
-            myaccount: { location: 'Delhi', project_id: '12345' },
+            myaccount: { location: 'Delhi', project_id: 12345 },
             name: 'prod',
             tir: null
           },
@@ -212,7 +212,7 @@ describe('config commands', () => {
             api_key: '****9999',
             auth_token: '****8888',
             is_default: true,
-            myaccount: { location: 'Chennai', project_id: '67890' },
+            myaccount: { location: 'Chennai', project_id: 67890 },
             name: 'staging',
             tir: null
           }
@@ -364,7 +364,7 @@ describe('config commands', () => {
             api_key: '****prod',
             auth_token: '****prod',
             is_default: true,
-            myaccount: { location: 'Delhi', project_id: '98765' },
+            myaccount: { location: 'Delhi', project_id: 98765 },
             name: 'prod',
             tir: null
           }

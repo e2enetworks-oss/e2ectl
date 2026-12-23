@@ -287,7 +287,7 @@ describe('MyAccount transport through the built CLI', () => {
 
           expect(result.exitCode).toBe(3);
           expect(result.stderr).toContain(
-            'Next step: Check the API key and token this command used, then run it again. E2E_API_KEY and E2E_AUTH_TOKEN, when set, are used instead of a saved profile unless --profile is passed.'
+            'Next step: Check the API key and token this command used, then run it again. E2E_API_KEY and E2E_AUTH_TOKEN, when set, are used instead of a saved profile unless --profile is passed. To save a new key and token, run `e2ectl configure`.'
           );
         }
       );

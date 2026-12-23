@@ -159,11 +159,15 @@ export function toClusterDetailItem(
   };
 }
 
-// Training clusters are offered on GPU plans only.
+// Training clusters are offered on GPU plans only, and a plan with no price
+// cannot be bought.
 export function toPlanItems(
   plans: TirPlanApiItem[]
 ): TirTrainingClusterPlanItem[] {
-  return plans.filter(isGpuPlan).map((plan) => toTirPlanItem(plan));
+  return plans
+    .filter(isGpuPlan)
+    .map((plan) => toTirPlanItem(plan))
+    .filter((item) => item.hourly !== null || item.committed.length > 0);
 }
 
 export function isGpuPlan(plan: TirPlanApiItem): boolean {

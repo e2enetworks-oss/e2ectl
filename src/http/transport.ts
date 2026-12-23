@@ -1,5 +1,6 @@
 import { STATUS_CODES } from 'node:http';
 
+import { formatCliCommand } from '../app/metadata.js';
 import { AppError, EXIT_CODES, type ExitCode } from '../core/errors.js';
 import { isNonEmptyString, isRecord } from '../core/guards.js';
 import { maskSecret } from '../core/mask.js';
@@ -533,16 +534,21 @@ function buildFallbackApiError(
   ].map(hide);
 
   const apiErrors = hideSecretsIn(extractApiErrors(payload), input.secrets);
+  const exitCode = chooseFailureExitCode(input, message);
 
   return new AppError(`${input.apiName} API request failed: ${message}`, {
     ...(apiErrors === undefined ? {} : { apiErrors }),
     code: 'API_REQUEST_FAILED',
     details,
-    exitCode: chooseFailureExitCode(input, message),
+    exitCode,
     httpStatus: response.status,
     suggestion: retrySuggestionFor(
       input,
-      chooseFailureSuggestion(response.status, input.forbiddenSuggestion)
+      chooseFailureSuggestion(
+        exitCode,
+        response.status,
+        input.forbiddenSuggestion
+      )
     )
   });
 }
@@ -764,6 +770,7 @@ export function hideSecretsIn(value: unknown, secrets: string[]): unknown {
 }
 
 function chooseFailureSuggestion(
+  exitCode: ExitCode,
   status: number,
   forbiddenSuggestion: string | undefined
 ): string {
@@ -771,8 +778,8 @@ function chooseFailureSuggestion(
     return forbiddenSuggestion;
   }
 
-  return status === 401 || status === 403
-    ? 'Check the API key and token this command used, then run it again. E2E_API_KEY and E2E_AUTH_TOKEN, when set, are used instead of a saved profile unless --profile is passed.'
+  return exitCode === EXIT_CODES.auth
+    ? `Check the API key and token this command used, then run it again. E2E_API_KEY and E2E_AUTH_TOKEN, when set, are used instead of a saved profile unless --profile is passed. To save a new key and token, run \`${formatCliCommand('configure')}\`.`
     : 'Check the request inputs and try again.';
 }
 

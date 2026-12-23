@@ -35,7 +35,7 @@ const POST_COMMIT_CHOICES = ['auto-renew', 'hourly', 'delete'];
 const POST_COMMIT_HELP =
   'What happens at the end of the committed term (default: auto-renew). delete: the container is deleted at the end of the term.';
 const PLAN_ID_HELP = `Hourly plan id from \`${formatTirCommand('container plan list')}\`.`;
-const CREATE_PLAN_ID_HELP = `${PLAN_ID_HELP} Required unless --private-cluster-id.`;
+const CREATE_PLAN_ID_HELP = `Hourly plan id from this location's \`${formatTirCommand('container plan list')}\`. Required unless --private-cluster-id.`;
 
 function addImageOptions(command: Command): Command {
   return command
@@ -245,7 +245,7 @@ export function buildTirContainerCommand(runtime: CliRuntime): Command {
       command
         .command('stop <containerId>')
         .description(
-          'Stop an hourly container; the workspace is kept. Asks first only when local NVMe storage would be erased.'
+          'Stop an hourly container; the workspace is kept. Plan billing ends; workspace above the free size is still billed until delete. Asks first only when local NVMe storage would be erased.'
         )
         .option('--force', 'Skip the confirmation prompt.'),
       'Wait until the container is stopped.'
@@ -280,7 +280,7 @@ export function buildTirContainerCommand(runtime: CliRuntime): Command {
     command
       .command('delete <containerId>')
       .description(
-        'Delete a container and its workspace. Returns when the record is gone. Always asks first.'
+        'Delete a container and its workspace. Ends all billing for the container. Returns when the record is gone. Always asks first.'
       )
       .option(
         '--reserve-public-ip',

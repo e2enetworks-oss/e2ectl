@@ -92,7 +92,7 @@ describe('e2ectl configure failures against fake APIs', () => {
           code: 'INVALID_CREDENTIALS',
           message: 'The API key and token were not accepted.',
           next_step:
-            'Create a new key and token in MyAccount (API & IAM), then run `e2ectl configure` again.'
+            'Create a new key and token in TIR (Platform Services > Personal Access Tokens) or MyAccount (API & IAM), then run `e2ectl configure` again.'
         });
         expect(result.stderr).not.toContain('env-key-1234');
         expect((await tempHome.readConfig()).profiles).toEqual({});

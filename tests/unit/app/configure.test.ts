@@ -165,7 +165,7 @@ describe('e2ectl configure in a terminal', () => {
   });
 
   it('keeps the saved key and token when Enter is pressed', async () => {
-    const { config, validate } = await configure(
+    const { config, output, validate } = await configure(
       ['configure', '--profile', 'work', '--platform', 'myaccount'],
       {
         answers: ['', 'Delhi'],
@@ -179,6 +179,7 @@ describe('e2ectl configure in a terminal', () => {
       auth_token: 'saved-token'
     });
     expect(config.profiles.work?.myaccount?.project_id).toBe('46');
+    expect(output).toContain('Kept the saved key and token in profile "work".');
   });
 
   it('says whether Enter keeps the saved key or uses the environment', async () => {
@@ -213,6 +214,9 @@ describe('e2ectl configure in a terminal', () => {
     });
 
     expect(error.code).toBe('INVALID_CREDENTIALS');
+    expect(error.suggestion).toContain(
+      'Platform Services > Personal Access Tokens'
+    );
   });
 });
 
@@ -302,7 +306,9 @@ describe('e2ectl configure without a terminal', () => {
     });
 
     expect(named.config.profiles.work?.api_key).toBe('saved-key');
+    expect(named.output).toContain('Kept the saved key and token');
     expect(unnamed.config.profiles.work?.api_key).toBe('env-key');
+    expect(unnamed.output).toContain('Saved the key and token');
   });
 
   it('saves into the E2E_PROFILE profile, taking the environment key over its saved one', async () => {

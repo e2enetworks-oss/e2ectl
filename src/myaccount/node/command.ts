@@ -110,7 +110,7 @@ export function buildNodeCommand(runtime: CliRuntime): Command {
       )
       .option(
         '--image <image>',
-        'Catalog image identifier returned by node plan list.'
+        'Catalog image identifier returned by node plan list. Required.'
       )
       .option(
         '--saved-image-id <imageId>',
