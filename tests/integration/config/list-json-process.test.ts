@@ -2,7 +2,7 @@ import { stableStringify } from '../../../src/core/json.js';
 import { runBuiltCli } from '../../helpers/process.js';
 import { createTempHome } from '../../helpers/temp-home.js';
 
-describe('config list json process flow', () => {
+describe('profile list json process flow', () => {
   it('prints the saved profiles with the deterministic json contract', async () => {
     const tempHome = await createTempHome();
 
@@ -23,7 +23,7 @@ describe('config list json process flow', () => {
         }
       });
 
-      const result = await runBuiltCli(['--json', 'config', 'list'], {
+      const result = await runBuiltCli(['--json', 'profile', 'list'], {
         env: {
           HOME: tempHome.path
         }

@@ -1,6 +1,7 @@
 import { Command, Option } from 'commander';
 
 import {
+  checkSetupValuesGiven,
   chosenProfileName,
   describePlatformSetup,
   findProfile,
@@ -10,13 +11,17 @@ import {
   type PlatformConfigureRequest,
   type PlatformSetupResult,
   type ProfileConfig,
+  type SetupBasics,
   type SetupPlatform,
   type SetupValues
 } from '../config/index.js';
 import { CliError, EXIT_CODES } from '../core/errors.js';
 import { stableStringify, type JsonValue } from '../core/json.js';
-import { configureMyAccount } from '../myaccount/project/index.js';
-import { configureTir } from '../tir/project/index.js';
+import {
+  MYACCOUNT_SETUP_BASICS,
+  configureMyAccount
+} from '../myaccount/project/index.js';
+import { TIR_SETUP_BASICS, configureTir } from '../tir/project/index.js';
 import { formatCliCommand } from './metadata.js';
 import type { CliRuntime } from './runtime.js';
 
@@ -40,14 +45,12 @@ export interface ConfigureCommandResult {
   platforms: PlatformSetupResult[];
 }
 
-// TIR first: it is the recommended platform and the menu's default.
+// TIR is set up unless MyAccount is asked for.
 const PLATFORMS: readonly SetupPlatform[] = ['tir', 'myaccount'];
 
-const MENU_ANSWERS: Record<string, SetupPlatform> = {
-  '1': 'tir',
-  '2': 'myaccount',
-  myaccount: 'myaccount',
-  tir: 'tir'
+const BASICS_BY_PLATFORM: Record<SetupPlatform, SetupBasics> = {
+  myaccount: MYACCOUNT_SETUP_BASICS,
+  tir: TIR_SETUP_BASICS
 };
 
 // Each platform's own configure; e2ectl configure only chains them.
@@ -65,7 +68,7 @@ const CONFIGURE_BY_PLATFORM: Record<
 export function buildConfigureCommand(runtime: CliRuntime): Command {
   return new Command('configure')
     .description(
-      'Set up e2ectl: save your API key and token in a profile, then choose the account, project and location for TIR, MyAccount or both. Asks in a terminal. In scripts, give the key and token in E2E_API_KEY and E2E_AUTH_TOKEN and the values as flags; giving the flags of a platform chooses it.'
+      'Set up e2ectl: save your API key and token in a profile, then choose the TIR account, project and location (add --platform myaccount for MyAccount). Asks in a terminal. In scripts, give the key and token in E2E_API_KEY and E2E_AUTH_TOKEN and the values as flags; giving the flags of a platform chooses it.'
     )
     .option(
       '--profile <profile>',
@@ -74,7 +77,7 @@ export function buildConfigureCommand(runtime: CliRuntime): Command {
     .addOption(
       new Option(
         '--platform <platform...>',
-        'Platforms to set up. TIR is recommended.'
+        'Platforms to set up (default: tir). Existing MyAccount customers add myaccount.'
       ).choices(PLATFORMS)
     )
     .option('--tir-account-id <id>', 'TIR account id.')
@@ -127,18 +130,27 @@ export async function runConfigure(
         (value) => value !== undefined
       )
   );
-  if (requested.length === 0 && !canPrompt) {
-    throw new CliError('Choose at least one platform.', {
-      code: 'MISSING_PLATFORM',
-      exitCode: EXIT_CODES.usage,
-      suggestion:
-        'Add --platform tir or --platform myaccount (TIR is recommended), or give the values of a platform, such as --tir-project-id.'
-    });
+  const platforms: readonly SetupPlatform[] =
+    requested.length > 0 ? requested : ['tir'];
+  if (!canPrompt) {
+    // A missing value is a usage error: report it before the key is checked
+    // or saved.
+    const config = await runtime.store.read();
+    const alias =
+      normalizeAlias(chosenProfileName(options.profile, process.env)) ??
+      config.default ??
+      'default';
+    for (const platform of platforms) {
+      checkSetupValuesGiven(
+        BASICS_BY_PLATFORM[platform],
+        `${platform}-`,
+        valuesByPlatform[platform],
+        findProfile(config, alias)
+      );
+    }
   }
 
   const alias = await saveKeyAndToken(runtime, options.profile, canPrompt);
-  const platforms =
-    requested.length > 0 ? requested : await askPlatforms(runtime);
 
   const results: PlatformSetupResult[] = [];
   for (const platform of platforms) {
@@ -274,33 +286,4 @@ async function readSecret(
     suggestion:
       'Set E2E_API_KEY and E2E_AUTH_TOKEN, or run `e2ectl configure` in a terminal. Keys are never passed as flags.'
   });
-}
-
-// A numbered choice with TIR picked by default. Choosing none, or typing
-// something the menu does not offer, asks again.
-async function askPlatforms(runtime: CliRuntime): Promise<SetupPlatform[]> {
-  for (;;) {
-    runtime.stderr.write(
-      'Which platforms do you use?\n  1) TIR (recommended)\n  2) MyAccount\n'
-    );
-    const answer = await runtime.prompt('Platforms, separated by commas [1]: ');
-    const parts = answer
-      .split(',')
-      .map((part) => part.trim().toLowerCase())
-      .filter((part) => part.length > 0);
-    if (parts.length === 0) {
-      return ['tir'];
-    }
-
-    const unknown = parts.filter((part) => !Object.hasOwn(MENU_ANSWERS, part));
-    if (unknown.length === 0) {
-      return PLATFORMS.filter((platform) =>
-        parts.some((part) => MENU_ANSWERS[part] === platform)
-      );
-    }
-
-    runtime.stderr.write(
-      `Not a choice: ${unknown.join(', ')}. Choose at least one platform. TIR is recommended.\n`
-    );
-  }
 }

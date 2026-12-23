@@ -1,6 +1,6 @@
 export { buildTirConfigureCommand, buildTirProjectCommand } from './command.js';
 export { TirProjectApiClient, type TirProjectClient } from './client.js';
-export { configureTir } from './configure.js';
+export { TIR_SETUP_BASICS, configureTir } from './configure.js';
 export {
   renderTirProjectMemberResult,
   renderTirProjectResult

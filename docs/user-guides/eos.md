@@ -94,5 +94,5 @@ e2ectl --json myaccount eos access list my-bucket
 
 ## Related Guides
 
-- [Config](./config.md)
+- [Profiles](./config.md)
 - [Automation cookbook](./automation.md)

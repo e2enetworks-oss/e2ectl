@@ -13,16 +13,16 @@ It keeps the first success milestone simple: import one profile, discover one va
 ## 1. Set Up e2ectl
 
 ```bash
-e2ectl configure
+e2ectl configure --platform myaccount
 ```
 
-Choose MyAccount when it asks for platforms. If you are working non-interactively, use the flag
+If you are working non-interactively, use the flag
 pattern from [Quickstart](../quickstart.md).
 
 ## 2. Confirm The Saved Profile
 
 ```bash
-e2ectl config list
+e2ectl profile list
 ```
 
 This is the moment to confirm the default profile and shared default project/location values before you create anything.

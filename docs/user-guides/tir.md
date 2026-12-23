@@ -45,7 +45,7 @@ instead; it saves the profile and the TIR context in one go.
 value in a terminal (offering what is saved as the default) and takes `--account-id`, `--project-id`
 and `--location` in scripts; a missing value fails with a message naming the flag. It saves into
 the default profile, or the profile named with `--profile` (or `E2E_PROFILE`). See what is
-saved with `e2ectl config list` (the TIR Context column, or `tir` in `--json`).
+saved with `e2ectl profile list` (the TIR Context column, or `tir` in `--json`).
 
 ### Run One Command Somewhere Else
 
@@ -321,5 +321,5 @@ Group or a database.
 - [TIR firewalls](./tir-firewall.md): a FortiGate for a VPC
 - [TIR private clusters](./tir-private-cluster.md): dedicated GPU nodes shared out to projects, to
   run containers, VMs and endpoints on
-- [Config](./config.md)
+- [Profiles](./config.md)
 - [Automation cookbook](./automation.md)

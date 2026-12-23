@@ -7,7 +7,7 @@ This guide turns the same command model from the interactive docs into safer scr
 - discover exact ids first with list commands (including `os list` and `plan list`)
 - set up once with `e2ectl configure` (flags only, no prompts), or skip saved profiles and use
   environment variables
-- store defaults once with `config import --no-input`
+- store defaults once with `profile import --no-input`
 - use `--json` when a later step needs machine-readable output
 - avoid inline secrets on the command line where they can leak into shell history
 
@@ -96,7 +96,7 @@ a timeout) has the code `TIR_WRITE_UNCERTAIN`.
 ## Recipe: Import A Profile Without Prompts
 
 ```bash
-e2ectl config import \
+e2ectl profile import \
   --file /secure/path/myaccount-config.json \
   --default ci \
   --myaccount-project-id <project-id> \
@@ -121,7 +121,7 @@ Human-readable output is best for operators. `--json` is for automation contract
 Pass explicit values for every command that might otherwise prompt:
 
 ```bash
-e2ectl config import \
+e2ectl profile import \
   --file /secure/path/myaccount-config.json \
   --default ci \
   --myaccount-project-id <project-id> \
@@ -148,7 +148,7 @@ e2ectl myaccount node create \
   run: |
     mkdir -p "$HOME"
     printf '%s' "$E2E_CONFIG_JSON" > "$HOME/myaccount-config.json"
-    e2ectl config import \
+    e2ectl profile import \
       --file "$HOME/myaccount-config.json" \
       --default ci \
       --myaccount-project-id "$E2E_MYACCOUNT_PROJECT_ID" \
@@ -342,7 +342,7 @@ Prefer recording the ids you create so teardown steps know exactly what to delet
 ## Related Guides
 
 - [Quickstart](./quickstart.md)
-- [Config](./config.md)
+- [Profiles](./config.md)
 - [Node](./node.md)
 - [Load Balancer](./load-balancer.md)
 - [TIR containers](./tir-containers.md)

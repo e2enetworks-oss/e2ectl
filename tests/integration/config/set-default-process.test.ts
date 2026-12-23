@@ -2,7 +2,7 @@ import type { ConfigFile } from '../../../src/config/index.js';
 import { runBuiltCli } from '../../helpers/process.js';
 import { createTempHome, readJsonFile } from '../../helpers/temp-home.js';
 
-describe('config set-default process flow', () => {
+describe('profile set-default process flow', () => {
   it('switches the saved default alias', async () => {
     const tempHome = await createTempHome();
 
@@ -21,7 +21,7 @@ describe('config set-default process flow', () => {
         }
       });
 
-      const result = await runBuiltCli(['config', 'set-default', 'staging'], {
+      const result = await runBuiltCli(['profile', 'set-default', 'staging'], {
         env: {
           HOME: tempHome.path
         }
@@ -52,7 +52,7 @@ describe('config set-default process flow', () => {
     const tempHome = await createTempHome();
 
     try {
-      const result = await runBuiltCli(['config', 'set-default', 'missing'], {
+      const result = await runBuiltCli(['profile', 'set-default', 'missing'], {
         env: {
           HOME: tempHome.path
         }
@@ -61,7 +61,7 @@ describe('config set-default process flow', () => {
       expect(result.exitCode).toBe(4);
       expect(result.stdout).toBe('');
       expect(result.stderr).toBe(
-        'Error: Profile "missing" was not found.\n\nNext step: Run `e2ectl config list` to see the saved profiles.\n'
+        'Error: Profile "missing" was not found.\n\nNext step: Run `e2ectl profile list` to see the saved profiles.\n'
       );
     } finally {
       await tempHome.cleanup();

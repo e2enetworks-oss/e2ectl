@@ -22,7 +22,7 @@ The guides are split into two paths:
 
 ## Command Guides
 
-- [Config](./config.md)
+- [Profiles](./config.md)
 - [Project](./project.md)
 - [DBaaS](./dbaas.md)
 - [EOS](./eos.md)

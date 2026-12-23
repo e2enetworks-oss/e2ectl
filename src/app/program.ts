@@ -36,8 +36,9 @@ export function createProgram(runtime: CliRuntime = createRuntime()): Command {
 
   program.addCommand(buildConfigureCommand(runtime));
   program.addCommand(buildConfigCommand(runtime));
-  program.addCommand(buildMyAccountCommand(runtime));
+  // TIR first, so a suggestion for a product both platforms have names TIR.
   program.addCommand(buildTirCommand(runtime), { hidden: true });
+  program.addCommand(buildMyAccountCommand(runtime));
   program.helpCommand('help [command]', 'Show help for a command');
 
   program.action(() => {
@@ -69,7 +70,11 @@ function assertWaitTimeoutUsed(command: Command): void {
 function applyToEveryCommand(command: Command): void {
   command.configureHelp({
     commandUsage(cmd) {
-      return withoutTirWord(Help.prototype.commandUsage.call(this, cmd));
+      const usage = Help.prototype.commandUsage.call(this, cmd);
+      // The tir group's own page keeps its word: its configure is not e2ectl configure.
+      return cmd.name() === 'tir' && cmd.parent?.parent === null
+        ? usage
+        : withoutTirWord(usage);
     },
     optionDescription(option) {
       const text = Help.prototype.optionDescription.call(this, option);

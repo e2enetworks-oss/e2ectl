@@ -24,9 +24,9 @@ e2ectl configure
 ```
 
 It asks for the key and token (they are not shown as you type), checks them, and saves them in a
-profile. Then it asks which platforms you use: TIR (recommended, picked by default) and MyAccount.
-For each one it asks for the project and location (and the account, for TIR), checks them, and
-saves them. Run it again at any time: each question offers the saved value (or the value of its
+profile. Then it asks for your TIR account, project and location, checks them, and saves them.
+Existing MyAccount customers run `e2ectl configure --platform myaccount` (or
+`--platform tir myaccount` for both) and are asked for the MyAccount project and location too. Run it again at any time: each question offers the saved value (or the value of its
 environment variable) as the default answer, and the prompt says which one Enter keeps.
 
 To change one platform later:
@@ -47,14 +47,14 @@ e2ectl configure --myaccount-project-id <project-id> --myaccount-location Delhi
 
 `--platform tir` or `--platform myaccount` sets a platform up from its environment variables or
 saved values instead. Missing values fail with one message that names every flag to add. If you already have a downloaded
-credential file, `e2ectl config import --file <path>` saves it as a profile instead.
+credential file, `e2ectl profile import --file <path>` saves it as a profile instead.
 
 If setup fails, start with [Authentication and import problems](./troubleshooting.md#authentication-and-import-problems).
 
 ## 4. Confirm What Was Saved
 
 ```bash
-e2ectl config list
+e2ectl profile list
 ```
 
 Most project-scoped commands can omit `--profile`, `--project-id`, and `--location` once a default profile and shared default context are saved.

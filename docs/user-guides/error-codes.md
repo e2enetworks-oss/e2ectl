@@ -84,7 +84,6 @@ This page lists every code.
 | `INVALID_LOCATION`               | 2    | The location is not one MyAccount, or TIR, has.                    |
 | `INVALID_PROFILE_NAME`           | 2    | That name cannot be used for a profile.                            |
 | `INVALID_PROJECT_ID`             | 2    | A project id is not a number.                                      |
-| `MISSING_PLATFORM`               | 2    | `configure` needs at least one platform.                           |
 | `MISSING_SETUP_VALUE`            | 2    | `configure` needs one more flag. The next step names it.           |
 | `SETUP_ACCOUNT_DISABLED`         | 2    | The platform is not turned on for that account.                    |
 | `SETUP_ACCOUNT_NOT_FOUND`        | 2    | Your key cannot use that account.                                  |

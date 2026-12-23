@@ -52,6 +52,13 @@ export interface PlatformSetupSteps {
   toProfilePatch(context: SetupContext): Partial<ProfileConfig>;
 }
 
+// The parts of a platform's steps that need no API client: enough to tell,
+// before the key is checked, whether every value was given.
+export type SetupBasics = Pick<
+  PlatformSetupSteps,
+  'envVarNames' | 'listCommands' | 'platform' | 'readSaved'
+>;
+
 // One configure run: the profile named with --profile or E2E_PROFILE (or the
 // default one),
 // the values given as flags, and whether questions can be asked.
@@ -303,6 +310,46 @@ function withoutStaleProject(
   return stale ? { ...known, project: undefined } : known;
 }
 
+// e2ectl configure without a terminal: a missing value is a usage error, so
+// it is reported before the key and token are checked or saved.
+export function checkSetupValuesGiven(
+  basics: SetupBasics,
+  flagPrefix: string,
+  flags: SetupValues,
+  profile: ProfileConfig | undefined
+): void {
+  const saved: SetupValues =
+    profile === undefined ? {} : basics.readSaved(profile);
+  const fields: SetupField[] =
+    basics.envVarNames.account === undefined
+      ? ['project', 'location']
+      : ['account', 'project', 'location'];
+  const fromEnv = (field: SetupField): string | undefined => {
+    const name = basics.envVarNames[field];
+    return name === undefined ? undefined : process.env[name];
+  };
+  const known: SetupValues = {};
+  for (const field of fields) {
+    known[field] = pickValue({
+      env: fromEnv(field),
+      profile: saved[field]
+    })?.value;
+  }
+  const flagged = (field: SetupField) =>
+    pickValue({ flag: flags[field] })?.value;
+  const current = withoutStaleProject(
+    known,
+    saved,
+    flagged('account') ?? known.account
+  );
+  const missing = fields.filter(
+    (field) => (flagged(field) ?? current[field]) === undefined
+  );
+  if (missing.length > 0) {
+    throw missingValuesError(basics, flagPrefix, missing);
+  }
+}
+
 // Without a terminal, every missing value is reported at once. Ids and the
 // location are checked before any API call.
 function checkWithoutApi(
@@ -319,7 +366,7 @@ function checkWithoutApi(
 
   const missing = fields.filter((field) => value(field) === undefined);
   if (!run.canPrompt && missing.length > 0) {
-    throw missingValuesError(run, missing);
+    throw missingValuesError(run.steps, run.flagPrefix, missing);
   }
 
   for (const field of fields) {
@@ -477,20 +524,24 @@ async function readValue(
   const value = answer.length > 0 ? answer : defaultAnswer;
 
   if (value === undefined) {
-    throw missingValuesError(run, [field]);
+    throw missingValuesError(run.steps, run.flagPrefix, [field]);
   }
 
   return value;
 }
 
-function missingValuesError(run: SetupRun, fields: SetupField[]): CliError {
-  const name = platformName(run.steps.platform);
+function missingValuesError(
+  basics: SetupBasics,
+  flagPrefix: string,
+  fields: SetupField[]
+): CliError {
+  const name = platformName(basics.platform);
   const hints = fields.map((field) => {
-    const flag = flagName(run, field);
+    const flag = flagName({ flagPrefix }, field);
     const listCommand =
-      field === 'location' ? undefined : run.steps.listCommands[field];
+      field === 'location' ? undefined : basics.listCommands[field];
     return listCommand === undefined
-      ? `${flag} ${LOCATIONS[run.steps.platform].join('|')}`
+      ? `${flag} ${LOCATIONS[basics.platform].join('|')}`
       : `${flag} <id> (see \`${listCommand}\`)`;
   });
 
@@ -502,6 +553,9 @@ function missingValuesError(run: SetupRun, fields: SetupField[]): CliError {
   });
 }
 
-function flagName(run: SetupRun, field: SetupField): string {
+function flagName(
+  run: Pick<SetupRun, 'flagPrefix'>,
+  field: SetupField
+): string {
   return `--${run.flagPrefix}${FLAG_NAMES[field]}`;
 }

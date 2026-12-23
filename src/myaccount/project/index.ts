@@ -9,4 +9,4 @@ export type {
   ProjectStarUnstarResult,
   ProjectSummary
 } from './types.js';
-export { configureMyAccount } from './configure.js';
+export { MYACCOUNT_SETUP_BASICS, configureMyAccount } from './configure.js';

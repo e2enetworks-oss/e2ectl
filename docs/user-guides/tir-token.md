@@ -24,7 +24,7 @@ e2ectl token create --name ci-runner
 
 The API key and token are printed once, here only. Save them then; `e2ectl token list` shows the key
 masked and never the token. To use them with `e2ectl`, run `e2ectl configure` or
-`e2ectl config import`.
+`e2ectl profile import`.
 
 Token names are unique across E2E, revoked tokens included, so a name used once cannot be used
 again.
@@ -83,4 +83,4 @@ e2ectl --json token delete <token-id> --force
 - [TIR](./tir.md)
 - [TIR alerts](./tir-alerts.md)
 - [TIR Token Factory](./tir-token-factory.md)
-- [Config](./config.md)
+- [Profiles](./config.md)

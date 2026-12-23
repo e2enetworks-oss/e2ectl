@@ -128,19 +128,4 @@ describe('e2ectl configure against fake APIs', () => {
       await tempHome.cleanup();
     }
   });
-
-  it('without a terminal and without --platform, says how to choose one', async () => {
-    const tempHome = await createTempHome();
-
-    try {
-      const result = await runBuiltCli(['configure'], {
-        env: { HOME: tempHome.path }
-      });
-
-      expect(result.exitCode).toBe(2);
-      expect(result.stderr).toContain('Choose at least one platform.');
-    } finally {
-      await tempHome.cleanup();
-    }
-  });
 });

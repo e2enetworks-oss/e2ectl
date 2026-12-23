@@ -406,7 +406,7 @@ function throwProfileNotFound(
     code: 'PROFILE_NOT_FOUND',
     details,
     exitCode: EXIT_CODES.config,
-    suggestion: `Pick one from \`${formatCliCommand('config list')}\`, save it with \`${formatCliCommand(`configure --profile ${alias}`)}\`, or set E2E_API_KEY and E2E_AUTH_TOKEN.`
+    suggestion: `Pick one from \`${formatCliCommand('profile list')}\`, save it with \`${formatCliCommand(`configure --profile ${alias}`)}\`, or set E2E_API_KEY and E2E_AUTH_TOKEN.`
   });
 }
 

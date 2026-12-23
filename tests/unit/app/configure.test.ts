@@ -108,9 +108,9 @@ async function configureError(
 }
 
 describe('e2ectl configure in a terminal', () => {
-  it('saves the key and token, then sets up TIR, picked by default', async () => {
+  it('saves the key and token, then sets up TIR without asking which platform', async () => {
     const { config, menus, output, validate } = await configure(['configure'], {
-      answers: ['', '', '', 'Chennai'],
+      answers: ['', '', 'Chennai'],
       secrets: ['typed-key', 'typed-token']
     });
 
@@ -118,8 +118,7 @@ describe('e2ectl configure in a terminal', () => {
       api_key: 'typed-key',
       auth_token: 'typed-token'
     });
-    expect(menus).toContain('1) TIR (recommended)');
-    expect(output).not.toContain('1) TIR (recommended)');
+    expect(menus).not.toContain('MyAccount');
     expect(output).toContain('Saved the key and token in profile "default".');
     expect(output).toContain(
       'TIR context saved for profile "default": account 11'
@@ -133,10 +132,13 @@ describe('e2ectl configure in a terminal', () => {
   });
 
   it('sets up MyAccount only', async () => {
-    const { config } = await configure(['configure'], {
-      answers: ['2', '', 'Delhi'],
-      secrets: ['k', 't']
-    });
+    const { config } = await configure(
+      ['configure', '--platform', 'myaccount'],
+      {
+        answers: ['', 'Delhi'],
+        secrets: ['k', 't']
+      }
+    );
 
     expect(config.profiles.default).toMatchObject({
       myaccount: { location: 'Delhi', project_id: '46' }
@@ -145,10 +147,13 @@ describe('e2ectl configure in a terminal', () => {
   });
 
   it('sets up both platforms, TIR first', async () => {
-    const { config, output } = await configure(['configure'], {
-      answers: ['1,2', '', '', 'Chennai', '', 'Delhi'],
-      secrets: ['k', 't']
-    });
+    const { config, output } = await configure(
+      ['configure', '--platform', 'tir', 'myaccount'],
+      {
+        answers: ['', '', 'Chennai', '', 'Delhi'],
+        secrets: ['k', 't']
+      }
+    );
 
     expect(output.indexOf('TIR context saved')).toBeLessThan(
       output.indexOf('MyAccount context saved')
@@ -159,33 +164,11 @@ describe('e2ectl configure in a terminal', () => {
     });
   });
 
-  it('asks again when no platform is chosen', async () => {
-    const { menus, output } = await configure(['configure'], {
-      answers: ['none', 'tir', '', '', 'Delhi'],
-      secrets: ['k', 't']
-    });
-
-    expect(menus).toContain(
-      'Choose at least one platform. TIR is recommended.'
-    );
-    expect(output).toContain('TIR context saved');
-  });
-
-  it('asks again instead of dropping a mistyped platform', async () => {
-    const { config, menus } = await configure(['configure'], {
-      answers: ['1,myacount', '2', '', 'Delhi'],
-      secrets: ['k', 't']
-    });
-
-    expect(menus).toContain('Not a choice: myacount.');
-    expect(config.profiles.default?.myaccount?.project_id).toBe('46');
-  });
-
   it('keeps the saved key and token when Enter is pressed', async () => {
     const { config, validate } = await configure(
-      ['configure', '--profile', 'work'],
+      ['configure', '--profile', 'work', '--platform', 'myaccount'],
       {
-        answers: ['2', '', 'Delhi'],
+        answers: ['', 'Delhi'],
         savedProfile: true,
         secrets: ['', '']
       }
@@ -199,14 +182,17 @@ describe('e2ectl configure in a terminal', () => {
   });
 
   it('says whether Enter keeps the saved key or uses the environment', async () => {
-    const saved = await configure(['configure', '--profile', 'work'], {
-      answers: ['2', '', 'Delhi'],
-      savedProfile: true,
-      secrets: ['', '']
-    });
+    const saved = await configure(
+      ['configure', '--profile', 'work', '--platform', 'myaccount'],
+      {
+        answers: ['', 'Delhi'],
+        savedProfile: true,
+        secrets: ['', '']
+      }
+    );
     vi.stubEnv('E2E_API_KEY', 'env-key');
-    const fromEnv = await configure(['configure'], {
-      answers: ['2', '', 'Delhi'],
+    const fromEnv = await configure(['configure', '--platform', 'myaccount'], {
+      answers: ['', 'Delhi'],
       savedProfile: true,
       secrets: ['', 't']
     });
@@ -352,12 +338,15 @@ describe('e2ectl configure without a terminal', () => {
     }
   );
 
-  it('asks for a platform, naming both ways to choose one', async () => {
-    const error = await configureError(['configure']);
+  it('sets up TIR when no platform is given, naming its flags before the key is checked or saved', async () => {
+    // A key the API would refuse: the usage error comes first, so the key
+    // was never checked, and nothing was saved.
+    const error = await configureError(['configure'], { valid: false });
 
-    expect(error.message).toBe('Choose at least one platform.');
-    expect(error.suggestion).toContain('--platform tir');
-    expect(error.suggestion).toContain('--tir-project-id');
+    expect(error.code).toBe('MISSING_SETUP_VALUE');
+
+    expect(error.message).toBe('No TIR account, project and location given.');
+    expect(error.suggestion).toContain('--tir-account-id');
   });
 
   it('lists every missing flag, spelled for e2ectl configure', async () => {
@@ -394,7 +383,15 @@ describe('e2ectl configure without a terminal', () => {
     vi.stubEnv('E2E_API_KEY', '');
     vi.stubEnv('E2E_AUTH_TOKEN', '');
 
-    const error = await configureError(['configure', '--platform', 'tir']);
+    const error = await configureError([
+      'configure',
+      '--tir-account-id',
+      '11',
+      '--tir-project-id',
+      '33',
+      '--tir-location',
+      'Delhi'
+    ]);
 
     expect(error.message).toBe('No api key given.');
     expect(error.suggestion).toContain('E2E_API_KEY and E2E_AUTH_TOKEN');

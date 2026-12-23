@@ -124,7 +124,9 @@ function prepareProgramForCli(program: Command, json: boolean): void {
 
 function subcommandRequiredError(group: Command): CliError {
   const groupPath = formatCommandPath(group);
-  const names = group.commands
+  const names = group
+    .createHelp()
+    .visibleCommands(group)
     .map((command) => command.name())
     .filter((name) => name !== 'help');
 
@@ -258,11 +260,23 @@ function unknownCommandError(
   word: string,
   laterWords: string[]
 ): CliError {
+  // The top level is the TIR level, so an old TIR word is matched there too.
+  const tir = group.commands.find((command) => command.name() === 'tir');
+  if (
+    group.parent === null &&
+    tir !== undefined &&
+    Object.hasOwn(MOVED_TIR_SUBCOMMANDS, word)
+  ) {
+    return unknownCommandError(tir, word, laterWords);
+  }
   const groupPath = formatCommandPath(group);
   const closest = findClosestCommandName(group, word);
   const moved =
     group.parent === null ? findMovedProduct(group, word, closest) : undefined;
-  const movedSubcommand = findMovedTirSubcommand(group, word);
+  const movedSubcommand =
+    group.parent === null && word === 'config'
+      ? ['profile']
+      : findMovedTirSubcommand(group, word);
 
   let suggestion = `Run ${groupPath} --help to see the commands.`;
   if (moved !== undefined) {
@@ -279,7 +293,10 @@ function unknownCommandError(
       ...movedSubcommand,
       ...laterWords
     ]);
-    const typedPath = group.name() === 'tir' ? word : `${group.name()} ${word}`;
+    const typedPath =
+      group.name() === 'tir' || group.parent === null
+        ? word
+        : `${group.name()} ${word}`;
     suggestion = `${typedPath} is now "${commandPath}". Run ${groupPath} --help to see the commands.`;
   } else if (closest !== undefined) {
     suggestion = `Did you mean "${groupPath} ${closest}"? Run ${groupPath} --help to see the commands.`;
@@ -339,11 +356,6 @@ function findMovedProduct(
     return { platform: exact, productName: word };
   }
 
-  const renamed = findRenamedTirProduct(program, word);
-  if (renamed !== undefined) {
-    return renamed;
-  }
-
   if (closestTopLevelName !== undefined) {
     return undefined;
   }
@@ -372,35 +384,6 @@ function findPlatformWithProduct(
       (product) => product.name() === productName && product.commands.length > 0
     )
   );
-}
-
-// A top-level word that is an old TIR product name maps to that product's
-// current name under `tir`. Only a one-word mapping is a renamed product;
-// the other entries are moved subcommands.
-function findRenamedTirProduct(
-  program: Command,
-  word: string
-): { platform: Command; productName: string } | undefined {
-  if (!Object.hasOwn(MOVED_TIR_SUBCOMMANDS, word)) {
-    return undefined;
-  }
-
-  const mapping = MOVED_TIR_SUBCOMMANDS[word];
-  if (mapping === undefined || mapping.length !== 1) {
-    return undefined;
-  }
-
-  const productName = mapping[0] as string;
-  const tir = program.commands.find((command) => command.name() === 'tir');
-  const exists =
-    tir !== undefined &&
-    tir.commands.some(
-      (product) => product.name() === productName && product.commands.length > 0
-    );
-
-  return tir === undefined || !exists
-    ? undefined
-    : { platform: tir, productName };
 }
 
 // The nearest command name close enough to be a typo: none for words of one

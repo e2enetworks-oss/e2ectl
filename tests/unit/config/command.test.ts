@@ -114,7 +114,7 @@ describe('config commands', () => {
       myaccount: { location: 'Delhi', project_id: '12345' }
     });
 
-    await program.parseAsync(['node', CLI_COMMAND_NAME, 'config', 'list']);
+    await program.parseAsync(['node', CLI_COMMAND_NAME, 'profile', 'list']);
 
     expect(stdout.buffer).toContain('prod');
     expect(stdout.buffer).toContain('****3456');
@@ -141,7 +141,7 @@ describe('config commands', () => {
       'node',
       CLI_COMMAND_NAME,
       '--json',
-      'config',
+      'profile',
       'list'
     ]);
 
@@ -190,7 +190,7 @@ describe('config commands', () => {
       'node',
       CLI_COMMAND_NAME,
       '--json',
-      'config',
+      'profile',
       'set-default',
       'staging'
     ]);
@@ -235,7 +235,7 @@ describe('config commands', () => {
       'node',
       CLI_COMMAND_NAME,
       '--json',
-      'config',
+      'profile',
       'remove',
       'prod'
     ]);
@@ -273,7 +273,7 @@ describe('config commands', () => {
     await program.parseAsync([
       'node',
       CLI_COMMAND_NAME,
-      'config',
+      'profile',
       'import',
       '--file',
       filePath
@@ -324,7 +324,7 @@ describe('config commands', () => {
       'node',
       CLI_COMMAND_NAME,
       '--json',
-      'config',
+      'profile',
       'import',
       '--file',
       filePath,
@@ -391,7 +391,7 @@ describe('config commands', () => {
     await program.parseAsync([
       'node',
       CLI_COMMAND_NAME,
-      'config',
+      'profile',
       'import',
       '--file',
       filePath,
@@ -434,7 +434,7 @@ describe('config commands', () => {
     await program.parseAsync([
       'node',
       CLI_COMMAND_NAME,
-      'config',
+      'profile',
       'import',
       '--file',
       filePath,
@@ -484,7 +484,7 @@ describe('config commands', () => {
     await program.parseAsync([
       'node',
       CLI_COMMAND_NAME,
-      'config',
+      'profile',
       'import',
       '--file',
       filePath,
@@ -535,7 +535,7 @@ describe('config commands', () => {
       program.parseAsync([
         'node',
         CLI_COMMAND_NAME,
-        'config',
+        'profile',
         'import',
         '--file',
         filePath,
@@ -584,7 +584,7 @@ describe('config commands', () => {
       program.parseAsync([
         'node',
         CLI_COMMAND_NAME,
-        'config',
+        'profile',
         'import',
         '--file',
         filePath,

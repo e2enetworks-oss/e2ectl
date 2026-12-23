@@ -1,15 +1,15 @@
-# Config
+# Profiles
 
 ## What This Command Group Does
 
-`e2ectl config` manages saved profiles in `~/.e2e/config.json`: importing a downloaded credential
+`e2ectl profile` manages saved profiles in `~/.e2e/config.json`: importing a downloaded credential
 file, listing profiles, choosing the default, and removing one. To set up from scratch, use
 `e2ectl configure`; to change where a platform runs, use `e2ectl tir configure` or
 `e2ectl myaccount configure` (see [Quickstart](./quickstart.md)).
 
 ## Before You Start
 
-- Download a credential JSON file from MyAccount before running `config import`.
+- Download a credential JSON file from MyAccount before running `profile import`.
 - Decide whether you want an interactive setup flow or a fully explicit `--no-input` path.
 - Treat saved profiles as secrets. Do not commit them or paste them into shared logs.
 
@@ -18,7 +18,7 @@ file, listing profiles, choosing the default, and removing one. To set up from s
 ### Import A Downloaded Credential File
 
 ```bash
-e2ectl config import --file ~/Downloads/myaccount-config.json
+e2ectl profile import --file ~/Downloads/myaccount-config.json
 ```
 
 Use this when you want `e2ectl` to offer default profile and default context prompts in an interactive terminal.
@@ -26,7 +26,7 @@ Use this when you want `e2ectl` to offer default profile and default context pro
 ### Import Without Prompts
 
 ```bash
-e2ectl config import \
+e2ectl profile import \
   --file ~/Downloads/myaccount-config.json \
   --default <profile> \
   --myaccount-project-id <project-id> \
@@ -37,7 +37,7 @@ e2ectl config import \
 ### Review Saved Profiles
 
 ```bash
-e2ectl config list
+e2ectl profile list
 ```
 
 Each profile shows its key and token (masked) and what `myaccount configure` and `tir configure`
@@ -49,13 +49,13 @@ profile.
 ### Choose The Default Saved Profile
 
 ```bash
-e2ectl config set-default <profile>
+e2ectl profile set-default <profile>
 ```
 
 ### Remove A Saved Profile
 
 ```bash
-e2ectl config remove <profile>
+e2ectl profile remove <profile>
 ```
 
 ### Which Value Wins
@@ -96,13 +96,13 @@ location.
 List profiles in machine-readable form:
 
 ```bash
-e2ectl --json config list
+e2ectl --json profile list
 ```
 
 Import a file and overwrite an existing profile without another prompt:
 
 ```bash
-e2ectl config import \
+e2ectl profile import \
   --file ~/Downloads/myaccount-config.json \
   --default <profile> \
   --force \
@@ -111,7 +111,7 @@ e2ectl config import \
 
 ## Automation Notes
 
-- Prefer `config import --no-input` in CI.
+- Prefer `profile import --no-input` in CI.
 - Set shared project defaults during import so later commands can stay shorter.
 - Avoid inline shell-history patterns that expose secrets. Use a private credential file or CI secret store instead.
 

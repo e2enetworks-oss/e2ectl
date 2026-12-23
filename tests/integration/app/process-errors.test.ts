@@ -82,11 +82,11 @@ describe('built CLI errors', () => {
   });
 
   it('prefers a near top-level command over a moved product', async () => {
-    const result = await runBuiltCli(['confg']);
+    const result = await runBuiltCli(['profle']);
 
     expect(result.exitCode).toBe(2);
     expect(result.stderr).toBe(
-      'Error: Unknown command "confg".\n\nNext step: Did you mean "e2ectl config"? Run e2ectl --help to see the commands.\n'
+      'Error: Unknown command "profle".\n\nNext step: Did you mean "e2ectl profile"? Run e2ectl --help to see the commands.\n'
     );
   });
 });

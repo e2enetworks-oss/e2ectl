@@ -2,7 +2,7 @@ import type { ConfigFile } from '../../../src/config/index.js';
 import { runBuiltCli } from '../../helpers/process.js';
 import { createTempHome, readJsonFile } from '../../helpers/temp-home.js';
 
-describe('config remove process flow', () => {
+describe('profile remove process flow', () => {
   it('removes a saved alias and preserves the remaining config', async () => {
     const tempHome = await createTempHome();
 
@@ -21,7 +21,7 @@ describe('config remove process flow', () => {
         }
       });
 
-      const result = await runBuiltCli(['config', 'remove', 'staging'], {
+      const result = await runBuiltCli(['profile', 'remove', 'staging'], {
         env: {
           HOME: tempHome.path
         }
@@ -48,7 +48,7 @@ describe('config remove process flow', () => {
     const tempHome = await createTempHome();
 
     try {
-      const result = await runBuiltCli(['config', 'remove', 'missing'], {
+      const result = await runBuiltCli(['profile', 'remove', 'missing'], {
         env: {
           HOME: tempHome.path
         }
@@ -57,7 +57,7 @@ describe('config remove process flow', () => {
       expect(result.exitCode).toBe(4);
       expect(result.stdout).toBe('');
       expect(result.stderr).toBe(
-        'Error: Profile "missing" was not found.\n\nNext step: Run `e2ectl config list` to see the saved profiles.\n'
+        'Error: Profile "missing" was not found.\n\nNext step: Run `e2ectl profile list` to see the saved profiles.\n'
       );
     } finally {
       await tempHome.cleanup();

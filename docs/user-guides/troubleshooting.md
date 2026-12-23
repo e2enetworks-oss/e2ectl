@@ -6,21 +6,21 @@ Use this guide when a quickstart, workflow, or command guide stops being predict
 
 Symptoms:
 
-- `config import` rejects the file
+- `profile import` rejects the file
 - commands report missing auth fields
 - the wrong account appears to be active
 
 Checks:
 
 - confirm the credential file came from MyAccount API & IAM
-- rerun `e2ectl config list` and make sure the expected profile exists
+- rerun `e2ectl profile list` and make sure the expected profile exists
 - if you exported `E2E_API_KEY` or `E2E_AUTH_TOKEN`, they win over the default profile and over the `E2E_PROFILE` profile; pass `--profile` (or unset them) to use a saved profile's key and token instead (see [Which value wins](./config.md#which-value-wins))
 
 Fixes:
 
-- re-import the credential file with `e2ectl config import --file <path>`
+- re-import the credential file with `e2ectl profile import --file <path>`
 - if you need a clean replacement, use `--force` during import
-- remove an outdated profile with `e2ectl config remove <profile>`
+- remove an outdated profile with `e2ectl profile remove <profile>`
 
 ## Missing Project Or Location Context
 
@@ -39,7 +39,7 @@ Fixes:
 
 - save the project and location with `e2ectl myaccount configure` (or `e2ectl tir configure` for TIR)
 - pass `--project-id <project-id> --location <location>` explicitly for one-off commands
-- verify that your default profile is the one you expect with `e2ectl config list`
+- verify that your default profile is the one you expect with `e2ectl profile list`
 
 ## Catalog And Plan Validation Errors
 
@@ -178,7 +178,7 @@ Symptoms:
 
 Checks:
 
-- `config import` needs `--no-input` when prompts are not allowed
+- `profile import` needs `--no-input` when prompts are not allowed
 - scripts should pass explicit defaults instead of relying on an interactive selection
 - commands that change state may need `--force` when the workflow intentionally skips confirmation
 

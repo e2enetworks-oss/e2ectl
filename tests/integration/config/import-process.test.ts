@@ -8,7 +8,7 @@ import {
   readJsonFile
 } from '../../helpers/temp-home.js';
 
-describe('config import process flow', () => {
+describe('profile import process flow', () => {
   it('imports aliases into a clean HOME with secure persistence', async () => {
     const server = await startTestHttpServer({
       'GET /myaccount/api/v1/iam/multi-crn/': () => ({
@@ -33,7 +33,7 @@ describe('config import process flow', () => {
       });
       const result = await runBuiltCli(
         [
-          'config',
+          'profile',
           'import',
           '--file',
           importFilePath,
@@ -125,7 +125,14 @@ describe('config import process flow', () => {
       });
 
       const result = await runBuiltCli(
-        ['config', 'import', '--file', importFilePath, '--force', '--no-input'],
+        [
+          'profile',
+          'import',
+          '--file',
+          importFilePath,
+          '--force',
+          '--no-input'
+        ],
         {
           env: {
             HOME: tempHome.path,
@@ -187,7 +194,7 @@ describe('config import process flow', () => {
       });
 
       const result = await runBuiltCli(
-        ['config', 'import', '--file', importFilePath, '--no-input'],
+        ['profile', 'import', '--file', importFilePath, '--no-input'],
         {
           env: {
             HOME: tempHome.path,

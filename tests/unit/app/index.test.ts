@@ -52,7 +52,9 @@ describe('runCli', () => {
 
       expect(runtime.isInteractive).toBe(false);
       expect(exitCode).toBe(2);
-      expect(stderr.buffer).toContain('Choose at least one platform.');
+      expect(stderr.buffer).toContain(
+        'No TIR account, project and location given.'
+      );
     }
   );
 
@@ -114,7 +116,11 @@ describe('runCli', () => {
     ],
     [
       ['confg', 'list'],
-      'Error: Unknown command "confg".\n\nNext step: Did you mean "e2ectl config"? Run e2ectl --help to see the commands.\n'
+      'Error: Unknown command "confg".\n\nNext step: Run e2ectl --help to see the commands.\n'
+    ],
+    [
+      ['config', 'list'],
+      'Error: Unknown command "config".\n\nNext step: config is now "e2ectl profile list". Run e2ectl --help to see the commands.\n'
     ],
     [
       ['myaccount', 'node', 'lst'],
@@ -138,15 +144,15 @@ describe('runCli', () => {
     ],
     [
       ['instance', 'list'],
-      'Error: Unknown command "instance".\n\nNext step: Did you mean "e2ectl container list"?\n'
+      'Error: Unknown command "instance".\n\nNext step: instance is now "e2ectl container list". Run e2ectl --help to see the commands.\n'
     ],
     [
       ['instance', 'get', '4821'],
-      'Error: Unknown command "instance".\n\nNext step: Did you mean "e2ectl container get"?\n'
+      'Error: Unknown command "instance".\n\nNext step: instance is now "e2ectl container get". Run e2ectl --help to see the commands.\n'
     ],
     [
       ['plan', 'list'],
-      'Error: Unknown command "plan".\n\nNext step: Run e2ectl --help to see the commands.\n'
+      'Error: Unknown command "plan".\n\nNext step: plan is now "e2ectl container plan list". Run e2ectl --help to see the commands.\n'
     ],
     [
       ['ls'],
