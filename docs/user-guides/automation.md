@@ -7,7 +7,7 @@ This guide turns the same command model from the interactive docs into safer scr
 - discover exact ids first with list commands (including `os list` and `plan list`)
 - set up once with `e2ectl configure` (flags only, no prompts), or skip saved profiles and use
   environment variables
-- store defaults once with `profile import --no-input`
+- existing MyAccount customers can store defaults once with `profile import --no-input`
 - use `--json` when a later step needs machine-readable output
 - avoid inline secrets on the command line where they can leak into shell history
 
@@ -92,7 +92,38 @@ a timeout) has the code `TIR_WRITE_UNCERTAIN`.
 
 `--wait-timeout` without `--wait` is an error (exit 2), because the command would not wait.
 
-## Recipe: Import A Profile Without Prompts
+## Recipe: Capture Discovery Output With `--json`
+
+```bash
+e2ectl --json myaccount node os list > os.json
+e2ectl --json myaccount node list > nodes.json
+e2ectl --json myaccount volume plan list --size <size-gb> > volume-plans.json
+```
+
+Human-readable output is best for operators. `--json` is for automation contracts.
+
+## Recipe: GitHub Actions Setup
+
+A TIR job needs no saved profile: the key, the token and the TIR context come from secrets.
+
+```yaml
+- name: List TIR containers
+  env:
+    E2E_API_KEY: ${{ secrets.E2E_API_KEY }}
+    E2E_AUTH_TOKEN: ${{ secrets.E2E_AUTH_TOKEN }}
+    E2E_TIR_ACCOUNT_ID: ${{ secrets.E2E_TIR_ACCOUNT_ID }}
+    E2E_TIR_PROJECT_ID: ${{ secrets.E2E_TIR_PROJECT_ID }}
+    E2E_TIR_LOCATION: ${{ secrets.E2E_TIR_LOCATION }}
+  run: e2ectl --json container list
+```
+
+Keep secrets in the workflow's secret store. Do not echo token values into logs.
+
+## Existing MyAccount Customers
+
+These recipes save a MyAccount profile from a downloaded credential file.
+
+### Recipe: Import A Profile Without Prompts
 
 ```bash
 e2ectl profile import \
@@ -105,17 +136,7 @@ e2ectl profile import \
 
 Use a private file path or a secret-mounted workspace location. Do not paste the raw credential JSON into shared logs.
 
-## Recipe: Capture Discovery Output With `--json`
-
-```bash
-e2ectl --json myaccount node os list > os.json
-e2ectl --json myaccount node list > nodes.json
-e2ectl --json myaccount volume plan list --size <size-gb> > volume-plans.json
-```
-
-Human-readable output is best for operators. `--json` is for automation contracts.
-
-## Recipe: Stay Non-Interactive In CI
+### Recipe: Stay Non-Interactive In CI
 
 Pass explicit values for every command that might otherwise prompt:
 
@@ -135,7 +156,7 @@ e2ectl myaccount node create \
   --location <location>
 ```
 
-## Recipe: GitHub Actions Setup
+### Recipe: GitHub Actions Setup With A Profile
 
 ```yaml
 - name: Import e2ectl profile

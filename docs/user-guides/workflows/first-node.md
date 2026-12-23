@@ -2,13 +2,13 @@
 
 This workflow is the shortest safe path from saved credentials to a running node.
 
-It keeps the first success milestone simple: import one profile, discover one valid catalog row, create one node, and confirm you can inspect it.
+It keeps the first success milestone simple: set up one profile, discover one valid catalog row, create one node, and confirm you can inspect it.
 
 ## Before You Start
 
-- Install `e2ectl` and download a MyAccount credential JSON file.
+- Install `e2ectl` and create an API key and token in MyAccount > API & IAM.
 - Pick a project and location you are comfortable using for a first node.
-- Keep the credential file private and disposable in local screenshots or notes.
+- Keep the key and token out of screenshots and notes.
 
 ## 1. Set Up e2ectl
 

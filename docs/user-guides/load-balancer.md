@@ -1,6 +1,6 @@
 # Load Balancer Guide
 
-The `lb` command group manages E2E Networks load balancers. It supports ALB (`HTTP`, `HTTPS`, `BOTH`) and NLB (`TCP`) creation, LB-level updates, VPC attachments, backend groups, and backend servers.
+`e2ectl myaccount lb` manages MyAccount load balancers, for existing MyAccount customers. For TIR load balancers see [TIR load balancers](./tir-load-balancer.md). It supports ALB (`HTTP`, `HTTPS`, `BOTH`) and NLB (`TCP`) creation, LB-level updates, VPC attachments, backend groups, and backend servers.
 
 Every command accepts `--json` for machine-readable output.
 

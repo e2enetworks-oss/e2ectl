@@ -48,14 +48,15 @@ Fixes:
 
 Symptoms:
 
-- `node create`, `node upgrade`, `volume create`, or `vpc create` reject an id
+- `myaccount node create`, `myaccount node upgrade`, `myaccount volume create`, or
+  `myaccount vpc create` reject an id
 - committed billing options fail validation
 
 Checks:
 
 - rerun the matching discovery command
 - use the exact `plan`, `image`, `committed-plan-id`, or billing option from the newest output
-- if the plan is `E1` or `E1WC`, make sure `node create` also includes `--disk <size-gb>`
+- if the plan is `E1` or `E1WC`, make sure `myaccount node create` also includes `--disk <size-gb>`
 
 Fixes:
 
@@ -63,7 +64,18 @@ Fixes:
 - use `e2ectl myaccount volume plan list` before volume create
 - use `e2ectl myaccount vpc plan list` before VPC create
 
+## TIR Errors
+
+Every TIR error has a `code` and a next step. The [TIR guide](./tir.md#errors-and-what-to-do) covers
+the account, project and location errors, and each product guide has its own table, for example
+[TIR containers](./tir-containers.md#errors-and-what-to-do),
+[TIR VMs](./tir-vm.md#errors-and-what-to-do) and
+[TIR Kubernetes](./tir-kubernetes.md#errors-and-what-to-do). [Error codes](./error-codes.md) lists
+every code.
+
 ## Load Balancer Errors
+
+These are MyAccount load balancer errors (`e2ectl myaccount lb`).
 
 ### LOAD_BALANCER_PLAN_NOT_FOUND
 
@@ -160,10 +172,12 @@ Symptoms:
 
 Checks:
 
-- reserved IP commands expect the exact `ip_address`
-- volume attach and detach use the volume id from `volume list` or `volume get`
-- VPC commands use the canonical VPC id, which is the `network_id`
-- security-group and SSH-key attach flows use the ids returned by their list or get commands
+- MyAccount reserved IP commands expect the exact `ip_address`
+- MyAccount volume attach and detach use the volume id from `myaccount volume list` or
+  `myaccount volume get`
+- MyAccount VPC commands use the canonical VPC id, which is the `network_id`
+- MyAccount security-group and SSH-key attach flows use the ids returned by their list or get
+  commands
 
 Fixes:
 

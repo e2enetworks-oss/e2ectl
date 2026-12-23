@@ -1,6 +1,6 @@
 # SSL
 
-The `ssl` command group manages SSL certificate metadata from your MyAccount account. It is read-only — certificates are imported through the MyAccount web portal; `e2ectl` lets you discover their IDs so you can reference them when creating or updating load balancers.
+`e2ectl myaccount ssl` lists the SSL certificates of your MyAccount project. It is read-only — certificates are imported through the MyAccount web portal; `e2ectl` lets you discover their IDs so you can reference them when creating or updating load balancers.
 
 Every command accepts `--json` for machine-readable output.
 
