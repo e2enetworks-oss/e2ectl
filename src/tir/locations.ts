@@ -19,16 +19,11 @@ const NOT_IN_CHENNAI3: Record<string, string> = {
   'container vpc-ip': 'VPC IPs are',
   database: 'Databases are',
   'endpoint vpc-ip': 'VPC IPs are',
-  firewall: 'Firewalls are',
-  kubernetes: 'Kubernetes is',
   'load-balancer': 'Load balancers are',
   'parameter-group': 'Database parameter groups are',
-  'training-cluster vpc': 'VPC is',
+  'training-cluster vpc': 'Training cluster VPCs are',
   'training-cluster vpc-ip': 'VPC IPs are',
   'vector-db': 'Vector Database is',
-  vm: 'VMs are',
-  'vm snapshot': 'VM snapshots are',
-  vpc: 'VPC is',
   'vpc-ip': 'VPC IPs are'
 };
 
@@ -92,13 +87,10 @@ function limitedSubject(tir: Command, command: Command): string | undefined {
     path.unshift(step.name());
   }
 
-  const options = command.opts<{ resourceType?: string; vmId?: string }>();
+  const options = command.opts<{ resourceType?: string }>();
   // An alert type is named like the command of its product.
   if (path.join(' ') === 'alert create') {
     return NOT_IN_CHENNAI3[options.resourceType ?? ''];
-  }
-  if (path.join(' ') === 'reserved-ip reserve' && options.vmId !== undefined) {
-    return NOT_IN_CHENNAI3.vm;
   }
   return (
     NOT_IN_CHENNAI3[path.slice(0, 2).join(' ')] ??

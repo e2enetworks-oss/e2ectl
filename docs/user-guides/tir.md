@@ -261,14 +261,14 @@ one entry per platform set up.
 Use `--location Chennai3`, `E2E_TIR_LOCATION=Chennai3` or `tir configure --location Chennai3`. Any
 letter case works.
 
-| In Chennai3 | Products                                                                                                                                                                                                    |
-| ----------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Offered     | containers, training clusters, private clusters, SFS, datasets, container registry, models, model endpoints, Token Factory, security groups, reserved IPs, API tokens, SSH keys, startup scripts, alerts    |
-| Not offered | VMs and their snapshots, Kubernetes, databases and parameter groups, load balancers, Auto Scaling Groups, TIR VPC, MyAccount VPC IPs (`vpc-ip`), firewalls, Vector Database, PFS, object storage encryption |
+| In Chennai3 | Products                                                                                                                                                                                                                                                          |
+| ----------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Offered     | containers, VMs and their snapshots, Kubernetes, training clusters, private clusters, SFS, datasets, container registry, models, model endpoints, Token Factory, TIR VPC, firewalls, security groups, reserved IPs, API tokens, SSH keys, startup scripts, alerts |
+| Not offered | databases and parameter groups, load balancers, Auto Scaling Groups, MyAccount VPC IPs (`vpc-ip`), a training cluster's VPC, Vector Database, PFS, object storage encryption                                                                                      |
 
 A command for a product that is not offered stops before it sends anything, with exit code 2 and the
-locations that have it. In Chennai3 an alert rule can watch a container, a training cluster or a
-model endpoint, and `reserved-ip reserve` cannot take the address of a VM.
+locations that have it. In Chennai3 an alert rule cannot watch a load balancer, an Auto Scaling
+Group or a database.
 
 ## Errors And What To Do
 

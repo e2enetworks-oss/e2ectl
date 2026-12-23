@@ -681,7 +681,7 @@ const REWRITES: Rewrite[] = [
     pattern: /tenant cluster is not available in the requested region/i,
     statuses: [412],
     suggestion: () =>
-      'Kubernetes is offered in Delhi and Chennai. Pass --location with one of them.'
+      'Kubernetes is offered in Delhi, Chennai and Chennai3. Pass --location with one of them.'
   },
   {
     code: 'TIR_NOT_FOUND',

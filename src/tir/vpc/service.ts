@@ -363,7 +363,7 @@ function explainVpcError(error: unknown): unknown {
       error,
       'TIR_VPC_REGION',
       undefined,
-      'TIR VPC is offered in Delhi and Chennai.'
+      'TIR VPC is offered in Delhi, Chennai and Chennai3.'
     );
   }
   if (/VPC networking is not available in this location/i.test(text)) {

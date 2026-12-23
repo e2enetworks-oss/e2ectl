@@ -271,7 +271,7 @@ function explainVpcChangeError(
         cause: error,
         code: 'TIR_VM_VPC_UNAVAILABLE',
         exitCode: EXIT_CODES.general,
-        suggestion: 'Use Delhi or Chennai.'
+        suggestion: 'Use Delhi, Chennai or Chennai3.'
       }
     );
   }

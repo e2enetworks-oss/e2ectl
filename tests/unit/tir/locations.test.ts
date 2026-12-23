@@ -59,22 +59,16 @@ function tirLeaves(): { command: Command; path: string }[] {
 
 describe('products the console does not offer in Chennai3', () => {
   it.each([
-    ['vm list', 'VMs are'],
-    ['vm get 7', 'VMs are'],
-    ['vm snapshot list', 'VM snapshots are'],
-    ['kubernetes list', 'Kubernetes is'],
     ['database list', 'Databases are'],
     ['parameter-group list', 'Database parameter groups are'],
     ['load-balancer list', 'Load balancers are'],
     ['autoscale-group list', 'Auto Scaling Groups are'],
     ['vector-db list', 'Vector Database is'],
-    ['vpc list', 'VPC is'],
     ['vpc-ip list', 'VPC IPs are'],
-    ['firewall list', 'Firewalls are'],
-    ['reserved-ip reserve --vm-id 7', 'VMs are'],
+    ['training-cluster vpc attach 7 --vpc-id 3', 'Training cluster VPCs are'],
     [
-      'alert create --name a --resource-type vm --metric m --operator > --threshold 1 --severity critical --group-id 3',
-      'VMs are'
+      'alert create --name a --resource-type load-balancer --metric m --operator > --threshold 1 --severity critical --group-id 3',
+      'Load balancers are'
     ]
   ])('refuses %s', async (line, subject) => {
     const { error } = await run([...line.split(' '), ...CONTEXT, 'chennai3']);
@@ -83,9 +77,11 @@ describe('products the console does not offer in Chennai3', () => {
 
   it('reads the location from the environment too', async () => {
     vi.stubEnv('E2E_TIR_LOCATION', 'Chennai-3');
-    expect((await run(['vm', 'list'])).error).toMatchObject(refusal('VMs are'));
+    expect((await run(['database', 'list'])).error).toMatchObject(
+      refusal('Databases are')
+    );
     expect(
-      (await run(['vm', 'list', ...CONTEXT, 'Delhi'])).error
+      (await run(['database', 'list', ...CONTEXT, 'Delhi'])).error
     ).not.toMatchObject({ code: 'USAGE' });
   });
 
@@ -118,7 +114,14 @@ describe('products the console does not offer in Chennai3', () => {
     'reserved-ip list',
     'private-cluster list',
     'token-factory model list',
-    'alert list --resource-type vm'
+    'alert list --resource-type vm',
+    'vm list',
+    'vm snapshot list',
+    'kubernetes list',
+    'vpc list',
+    'firewall list',
+    'reserved-ip reserve --vm-id 7',
+    'alert create --name a --resource-type vm --metric cpu --operator > --threshold 1 --severity critical --group-id 3'
   ])('sends %s', async (line) => {
     const { error } = await run([...line.split(' '), ...CONTEXT, 'Chennai3']);
     // The test runtime has no client, so this is the first thing sent.
@@ -136,7 +139,7 @@ describe('products the console does not offer in Chennai3', () => {
       .map(({ path }) => path);
     const groups = new Set(
       limited.map((path) =>
-        /^(container|endpoint|training-cluster|vm (?=snapshot|pfs))/.test(path)
+        /^(container|endpoint|training-cluster|vm (?=pfs))/.test(path)
           ? path.split(' ').slice(0, 2).join(' ')
           : path.split(' ')[0]
       )
@@ -148,8 +151,6 @@ describe('products the console does not offer in Chennai3', () => {
       'container vpc-ip',
       'database',
       'endpoint vpc-ip',
-      'firewall',
-      'kubernetes',
       'load-balancer',
       'parameter-group',
       'pfs',
@@ -157,10 +158,7 @@ describe('products the console does not offer in Chennai3', () => {
       'training-cluster vpc',
       'training-cluster vpc-ip',
       'vector-db',
-      'vm',
       'vm pfs',
-      'vm snapshot',
-      'vpc',
       'vpc-ip'
     ]);
   });

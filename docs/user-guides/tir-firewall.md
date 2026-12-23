@@ -2,7 +2,7 @@
 
 ## What This Command Group Does
 
-`e2ectl tir firewall` manages a FortiGate firewall for one TIR VPC, in Delhi and Chennai. Once it
+`e2ectl tir firewall` manages a FortiGate firewall for one TIR VPC, in Delhi, Chennai and Chennai3. Once it
 runs, every VM in the VPC reaches the internet through it. It starts by allowing DNS, NTP and
 outbound traffic, with inbound closed; traffic between VMs in the VPC is not filtered. Policies,
 NAT, VPN and security profiles are set in the FortiGate UI, which you open with the firewall's own

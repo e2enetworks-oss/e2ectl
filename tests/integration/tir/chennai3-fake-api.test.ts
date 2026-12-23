@@ -57,11 +57,15 @@ describe('Chennai3 against a fake TIR API', () => {
   }, 30_000);
 
   it('refuses a product it does not have and sends nothing', async () => {
-    const { requests, result } = await runInChennai3({}, ['tir', 'vm', 'list']);
+    const { requests, result } = await runInChennai3({}, [
+      'tir',
+      'database',
+      'list'
+    ]);
 
     expect(result.exitCode).toBe(2);
     expect(result.stderr).toContain(
-      'VMs are offered in Delhi and Chennai only. Use --location Delhi or Chennai.'
+      'Databases are offered in Delhi and Chennai only. Use --location Delhi or Chennai.'
     );
     expect(requests).toEqual([]);
   }, 30_000);

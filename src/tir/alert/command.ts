@@ -102,7 +102,7 @@ export function buildTirAlertCommand(runtime: CliRuntime): Command {
       .addOption(
         new Option(
           '--resource-type <type>',
-          'Kind of resource it watches. In Chennai3: container, training-cluster or endpoint.'
+          'Kind of resource it watches. Not load-balancer, autoscale-group or database in Chennai3.'
         )
           .choices(TIR_ALERT_RESOURCE_TYPES)
           .makeOptionMandatory()

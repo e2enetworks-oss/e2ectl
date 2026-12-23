@@ -18,13 +18,13 @@ Three kinds of TIR storage, each in the current TIR project and location:
 
 ## Which Storage Do I Need?
 
-| Storage                    | Sizes               | Who can mount it                                    | Where                                       |
-| -------------------------- | ------------------- | --------------------------------------------------- | ------------------------------------------- |
-| Dataset, object storage    | grows as you upload | containers, VMs (after create), training clusters   | Delhi, Chennai, Chennai3                    |
-| Dataset, disk (filesystem) | 10 GB and up        | one container at a time                             | Delhi, Chennai, Chennai3                    |
-| Dataset, disk (block)      | 10 GB and up        | one VM at a time, as a raw disk                     | Delhi, Chennai, Chennai3 (which has no VMs) |
-| SFS                        | 250 GB and up       | containers, VMs and training clusters, many at once | Delhi, Chennai, Chennai3                    |
-| PFS                        | 1000 GB and up      | containers, VMs and training clusters               | Delhi only                                  |
+| Storage                    | Sizes               | Who can mount it                                    | Where                    |
+| -------------------------- | ------------------- | --------------------------------------------------- | ------------------------ |
+| Dataset, object storage    | grows as you upload | containers, VMs (after create), training clusters   | Delhi, Chennai, Chennai3 |
+| Dataset, disk (filesystem) | 10 GB and up        | one container at a time                             | Delhi, Chennai, Chennai3 |
+| Dataset, disk (block)      | 10 GB and up        | one VM at a time, as a raw disk                     | Delhi, Chennai, Chennai3 |
+| SFS                        | 250 GB and up       | containers, VMs and training clusters, many at once | Delhi, Chennai, Chennai3 |
+| PFS                        | 1000 GB and up      | containers, VMs and training clusters               | Delhi only               |
 
 A training cluster needs at least one of them. SFS is ready at once; PFS and datasets take a
 moment to set up, so their `create` takes `--wait`.

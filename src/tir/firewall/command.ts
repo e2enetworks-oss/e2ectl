@@ -79,7 +79,7 @@ export function buildTirFirewallCommand(runtime: CliRuntime): Command {
     store: runtime.store
   });
   const command = new Command('firewall').description(
-    `Manage TIR firewalls: a managed FortiGate for one VPC, offered in Delhi and Chennai. Every VM in the VPC reaches the internet through it; policies, NAT and VPN are set in the FortiGate UI. ${BILLING_NOTE}`
+    `Manage TIR firewalls: a managed FortiGate for one VPC, offered in Delhi, Chennai and Chennai3. Every VM in the VPC reaches the internet through it; policies, NAT and VPN are set in the FortiGate UI. ${BILLING_NOTE}`
   );
   const write: Write = (result, commandInstance) => {
     const json = commandInstance.optsWithGlobals<GlobalOptions>().json ?? false;
