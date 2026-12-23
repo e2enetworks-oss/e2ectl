@@ -212,7 +212,7 @@ e2ectl myaccount node security-group attach <node-id> \
 
 - `node os list`, `node plan list`, `node list`, and `node get` are the safest discovery-first commands for scripts.
 - Use `--json` when later steps need node ids, plan ids, or image ids.
-- Keep create and upgrade flows catalog-first so automation stays aligned with the branch's shipped API surface.
+- Keep create and upgrade flows catalog-first.
 
 ## Related Guides
 

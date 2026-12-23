@@ -81,9 +81,8 @@ the error JSON carries `done_ids: [<id>]` (human output: a `Done: <id>` line). s
 Do not run the change again; check that id with the matching `get`. When a command that takes
 several ids stops part way, `done_ids` holds the ones it finished, and it never exits 5.
 
-Answers that retrying cannot change also exit 1, even on a read: something was not found, the API
-returned an unexpected shape (for example a node without a VM id), or a list was longer than the
-CLI pages through.
+Answers that retrying cannot change also exit 1, even on a read: something was not found, or a list
+was longer than the CLI pages through.
 
 For TIR, a 403 means the key cannot use that account or project, so it exits 1, not 3. Its `code`
 says why: `TIR_FORBIDDEN` (your role, policy or location), `TIR_FREE_LIMIT`, `TIR_BLOCKED`,
@@ -174,7 +173,7 @@ e2ectl myaccount node create \
   --image <image>
 ```
 
-The exact `plan`, `image`, and committed-plan identifiers should come from the current catalog output for the branch you are operating on.
+The exact `plan`, `image`, and committed-plan identifiers should come from the current catalog output.
 
 With `--json`, `node create` puts the created nodes under `items`, the same key every list uses, so `jq '.items[0].id'` reads the new node id.
 

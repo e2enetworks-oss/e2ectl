@@ -98,8 +98,8 @@ e2ectl vector-db resize 7001 --disk 100
 
 Every node's disk grows to the new size and cannot shrink. The first 30 GB per node is included;
 more is billed per GB per month on every node, stopped or not. The CLI warns with the sizes and does
-not ask. Right after adding nodes, wait for the new disks before resizing; a resize can occasionally
-finish on only some nodes, so check `get` and retry or contact support.
+not ask. If a resize is refused (`TIR_VECTOR_DB_RESIZE_FAILED`), the size and price stay the same;
+try again in a few minutes, or contact support if it keeps failing.
 
 ## Snapshots
 

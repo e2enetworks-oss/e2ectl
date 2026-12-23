@@ -12,8 +12,8 @@ Token Factory API keys are **not** Personal Access Tokens. Manage Personal Acces
 ## Before You Start
 
 - Choose the TIR account, project and location with `e2ectl configure`.
-- Token Factory is offered in Delhi, Chennai and Chennai3. The model list and analytics display names are
-  always the Delhi catalogue, whatever location you choose.
+- Token Factory is offered in Delhi, Chennai and Chennai3. The model list is the same in every
+  location.
 - Creating and revoking keys is free. Only the requests made with a key are billed.
 
 ## Find A Model
@@ -115,8 +115,7 @@ This shows whether Token Factory is blocked for the project and why:
 - `customer_suspended`: contact support.
 - `support`: contact support.
 
-The state is what TIR last recorded. A balance block is reconciled by a background check, so a
-just-added credit can take a few minutes to show.
+This is what the console banner shows. After you add credit, it can take a few minutes to clear.
 
 ## Examples
 

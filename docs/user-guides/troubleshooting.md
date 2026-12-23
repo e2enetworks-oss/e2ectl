@@ -53,7 +53,7 @@ Symptoms:
 
 Checks:
 
-- rerun the matching discovery command on the same branch and environment
+- rerun the matching discovery command
 - use the exact `plan`, `image`, `committed-plan-id`, or billing option from the newest output
 - if the plan is `E1` or `E1WC`, make sure `node create` also includes `--disk <size-gb>`
 
@@ -65,13 +65,11 @@ Fixes:
 
 ## Load Balancer Errors
 
-### 412 during `lb create`
+### LOAD_BALANCER_PLAN_NOT_FOUND
 
-Symptom: `MyAccount API request failed: Precondition Failed` with "Unable to fire Load Balancer vm instance".
+Symptom: `Load balancer plan "<plan>" was not found.`
 
-Cause: The `--plan` value does not match any base plan name exactly.
-
-Fix: Run `e2ectl myaccount lb plan list` and copy the plan name from the Plan column (for example `E2E-LB-2`). The plan name is case-sensitive and must match exactly.
+Fix: Run `e2ectl myaccount lb plan list` and copy a name from the Plan column, for example `E2E-LB-2`.
 
 ### NLB_SINGLE_BACKEND_GROUP
 

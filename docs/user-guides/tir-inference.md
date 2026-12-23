@@ -277,8 +277,8 @@ e2ectl endpoint vpc-ip detach 5512 --vpc-ip-id <vpc-ip-id>
   another `--destination`. `TIR_TRANSFER_FAILED`: Object Storage refused the transfer; run
   the command again. `TIR_OBJECT_NOT_DELETED`: the file is still listed after the
   delete; check with `model object list`.
-- `inference not found` on a detail read means the id, project or location is wrong;
-  check it with `e2ectl endpoint list`.
+- `TIR_NOT_FOUND` (`Model endpoint <id> was not found.`) means the id, project or location is
+  wrong; check it with `e2ectl endpoint list`.
 - To call a deployed endpoint, create an API token with `e2ectl token create`. The
   value to send is its auth token (`Auth token:` in the output, `auth_token` in
   `--json`), shown only once, as `Authorization: Bearer <auth-token>`.

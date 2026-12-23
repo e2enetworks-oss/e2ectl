@@ -177,7 +177,7 @@ A dataset item:
 ```
 
 `mounted` (the `On container` column) is `true` when a container or VM mounts it; training clusters
-and endpoints do not count. It is `null` on `get`, where the API does not say. An SFS item has `id`, `name`,
+and endpoints do not count. It is `null` on `get`; use `dataset list` to see it. An SFS item has `id`, `name`,
 `size_gb`, `location` and `created_at`; a PFS item adds `status` and `progress` (0 to 100).
 Statuses are the API's own, lower-cased: `pending`, `ok`, `error`, `done` for datasets and
 `pending`, `initializing`, `ok`, `upgrading`, `error` for PFS.

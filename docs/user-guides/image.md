@@ -37,7 +37,7 @@ e2ectl myaccount node create \
   --saved-image-id <template-id>
 ```
 
-This is identical to a regular node create with two additions: `--saved-image-id` (the `Template ID` from `e2ectl myaccount image list`) and `is_saved_image` is set automatically. `--image` takes the same catalog image identifier as a regular create (e.g. `Ubuntu-24.04-Distro` from `node plan list`). Repeat `--ssh-key-id <ssh-key-id>` to attach more than one saved SSH key during node creation.
+This is a regular node create with one addition: `--saved-image-id` (the `Template ID` from `e2ectl myaccount image list`). `--image` takes the same catalog image identifier as a regular create (e.g. `Ubuntu-24.04-Distro` from `node plan list`). Repeat `--ssh-key-id <ssh-key-id>` to attach more than one saved SSH key during node creation.
 
 ### Delete A Saved Image
 

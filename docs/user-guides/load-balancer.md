@@ -247,7 +247,7 @@ e2ectl myaccount lb backend group update <lbId> <groupName> --algorithm source
 
 ## Troubleshooting Pointers
 
-- [412 during `lb create`](./troubleshooting.md#412-during-lb-create)
+- [Plan not found](./troubleshooting.md#load_balancer_plan_not_found)
 - [NLB single backend group](./troubleshooting.md#nlb_single_backend_group)
 - [Last backend group not deletable](./troubleshooting.md#last_backend_group_not_deletable)
 - [Last backend server not deletable](./troubleshooting.md#last_backend_server_not_deletable)
