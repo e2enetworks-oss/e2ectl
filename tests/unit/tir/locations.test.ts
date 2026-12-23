@@ -163,6 +163,28 @@ describe('products the console does not offer in Chennai3', () => {
     ]);
   });
 
+  it('says where it is offered in the help of each product it refuses', () => {
+    const tir = createProgram().commands.find(
+      (command) => command.name() === 'tir'
+    ) as Command;
+    const find = (path: string) =>
+      path
+        .split(' ')
+        .reduce<Command | undefined>(
+          (parent, name) =>
+            parent?.commands.find((child) => child.name() === name),
+          tir
+        );
+    for (const path of ['database', 'load-balancer', 'container vpc-ip']) {
+      expect(find(path)?.description()).toMatch(
+        / Offered in Delhi and Chennai only\.$/
+      );
+    }
+    for (const path of ['vm', 'kubernetes', 'vpc', 'firewall', 'container']) {
+      expect(find(path)?.description()).not.toContain('Offered in');
+    }
+  });
+
   it('names only Delhi in the --location help of PFS', () => {
     const texts = tirLeaves()
       .filter(({ path }) => path.split(' ').includes('pfs'))

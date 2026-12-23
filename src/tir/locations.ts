@@ -78,15 +78,7 @@ function limitedSubject(tir: Command, command: Command): string | undefined {
   if (command.commands.length > 0) {
     return undefined;
   }
-  const path: string[] = [];
-  for (
-    let step: Command | null = command;
-    step !== null && step !== tir;
-    step = step.parent
-  ) {
-    path.unshift(step.name());
-  }
-
+  const path = commandPath(tir, command);
   const options = command.opts<{ resourceType?: string }>();
   // An alert type is named like the command of its product.
   if (path.join(' ') === 'alert create') {
@@ -99,6 +91,11 @@ function limitedSubject(tir: Command, command: Command): string | undefined {
 }
 
 function describeLocations(tir: Command, command: Command): void {
+  if (NOT_IN_CHENNAI3[commandPath(tir, command).join(' ')] !== undefined) {
+    command.description(
+      `${command.description()} Offered in ${joinWords(DELHI_AND_CHENNAI)} only.`
+    );
+  }
   const offered =
     command.parent?.name() === 'pfs'
       ? ['Delhi']
@@ -112,4 +109,16 @@ function describeLocations(tir: Command, command: Command): void {
   for (const child of command.commands) {
     describeLocations(tir, child);
   }
+}
+
+function commandPath(tir: Command, command: Command): string[] {
+  const path: string[] = [];
+  for (
+    let step: Command | null = command;
+    step !== null && step !== tir;
+    step = step.parent
+  ) {
+    path.unshift(step.name());
+  }
+  return path;
 }
