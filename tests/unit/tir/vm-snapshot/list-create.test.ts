@@ -183,7 +183,7 @@ describe('tir vm snapshot list', () => {
     expect(error.code).toBe('TIR_NOT_FOUND');
     expect(error.exitCode).toBe(1);
     expect(error.suggestion).toBe(
-      'Run `e2ectl project list`, then `e2ectl tir configure`.'
+      'Run `e2ectl project list`, then `e2ectl configure`.'
     );
   });
 

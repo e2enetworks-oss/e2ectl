@@ -189,12 +189,13 @@ describe('tir help', () => {
     const page = [
       '# TIR Command Reference',
       'Every TIR command. Add `--help` to a command for its flags.',
-      ...tir.commands.flatMap((product) => {
-        // tir configure keeps its word: e2ectl configure is the full setup.
-        const path =
-          product.name() === 'configure' ? 'tir configure' : product.name();
-        return [`## ${path}`, lines(product, path).join('\n')];
-      })
+      // configure is hidden: e2ectl configure is the setup customers run.
+      ...tir.commands
+        .filter((product) => product.name() !== 'configure')
+        .flatMap((product) => [
+          `## ${product.name()}`,
+          lines(product, product.name()).join('\n')
+        ])
     ].join('\n\n');
 
     await expect(

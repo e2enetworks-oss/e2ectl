@@ -25,12 +25,12 @@ const TIR_API_BASE_URL = 'https://api.e2enetworks.com/myaccount/api/v1/gpu';
 // Project calls carry the account (active_iam), project and location.
 const TIR_PROJECT_CONTEXT: TransportProjectContext = {
   accountParameter: 'active_iam',
-  missingContextSuggestion: `Run \`${formatTirCommand('project list')}\`, then \`${formatTirCommand('configure --account-id <id> --project-id <id> --location <Delhi|Chennai|Chennai3>')}\`.`
+  missingContextSuggestion: `Run \`${formatTirCommand('project list')}\`, then \`${formatTirSetupCommand('--tir-account-id <id> --tir-project-id <id> --tir-location <Delhi|Chennai|Chennai3>')}\`.`
 };
 
 // A 403 can mean an account or project the key cannot use, not only a bad
 // key, so the suggestion names both.
-const TIR_FORBIDDEN_SUGGESTION = `Check the TIR account and project: run \`${formatTirCommand('account list')}\` and \`${formatTirCommand('project list')}\`, then \`${formatTirCommand('configure')}\` with ones you can use.`;
+const TIR_FORBIDDEN_SUGGESTION = `Check the TIR account and project: run \`${formatTirCommand('account list')}\` and \`${formatTirCommand('project list')}\`, then \`${formatTirSetupCommand()}\` with ones you can use.`;
 
 export function createTirTransport(
   credentials: ApiClientCredentials,
@@ -646,6 +646,12 @@ export async function afterWrite<T>(
 // formatTirCommand('project list') gives "e2ectl project list".
 export function formatTirCommand(argumentsText: string): string {
   return formatCliCommand(`${TIR_COMMAND} ${argumentsText}`);
+}
+
+// e2ectl configure is the one setup command a hint names; the TIR flags are
+// spelled --tir-account-id, --tir-project-id and --tir-location there.
+export function formatTirSetupCommand(flagsText = ''): string {
+  return formatCliCommand(`configure ${flagsText}`);
 }
 
 // The API's own text of a failed TIR call (its errors field as one string),

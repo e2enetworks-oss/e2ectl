@@ -29,12 +29,8 @@ Existing MyAccount customers run `e2ectl configure --platform myaccount` (or
 `--platform tir myaccount` for both) and are asked for the MyAccount project and location too. Run it again at any time: each question offers the saved value (or the value of its
 environment variable) as the default answer, and the prompt says which one Enter keeps.
 
-To change one platform later:
-
-```bash
-e2ectl tir configure
-e2ectl myaccount configure
-```
+To change it later, run `e2ectl configure` again (existing MyAccount customers:
+`e2ectl myaccount configure`).
 
 In scripts and agents there is no terminal to ask in. Put the key and token in `E2E_API_KEY` and
 `E2E_AUTH_TOKEN` (they are never taken as flags) and the values in flags. Giving a platform's flags

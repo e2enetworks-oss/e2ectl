@@ -16,7 +16,7 @@ it from the resource, for example
 
 ## Before You Start
 
-- Choose the TIR account, project and location with `e2ectl tir configure`. Rules belong to a
+- Choose the TIR account, project and location with `e2ectl configure`. Rules belong to a
   project and location; groups belong to a project.
 - An email group takes project members by their email. Reading the member list needs a role that
   can see the project's members; if yours cannot, ask a project Owner or Admin to create the group.

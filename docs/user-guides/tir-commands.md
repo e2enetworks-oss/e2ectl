@@ -8,7 +8,7 @@ Every TIR command. Add `--help` to a command for its flags.
 
 ## project
 
-- `e2ectl project list`: List the projects in a TIR account: the one passed with --account-id, set in E2E_TIR_ACCOUNT_ID, or saved by tir configure.
+- `e2ectl project list`: List the projects in a TIR account: the one passed with --account-id, set in E2E_TIR_ACCOUNT_ID, or saved by e2ectl configure.
 - `e2ectl project create`: Create a project in a TIR account. It works in every location; the account Owner, its Admins and Team Leads are added to it, and so are you.
 - `e2ectl project update <projectId>`: Rename a project or change its description. A flag left out keeps the project's value.
 - `e2ectl project delete <projectId>`: Delete a project and every resource in it, in every location, even while resources exist: containers, VMs, endpoints, datasets, training clusters and the rest are deleted in the background, and members lose access. It cannot be undone.
@@ -17,10 +17,6 @@ Every TIR command. Add `--help` to a command for its flags.
 - `e2ectl project member add`: Give someone access to the project. A user already in the account is added now; any other email gets an invitation and joins once they accept it.
 - `e2ectl project member update <memberId>`: Change a member's project role or policies (member id from member list). A flag left out keeps the current value; --policy replaces the member's policies.
 - `e2ectl project member remove <memberId>`: Take away a member's access to the project (member id from member list). SSH keys they attached to resources stay until removed.
-
-## tir configure
-
-- `e2ectl tir configure`: Choose the TIR account, project and location and save them in the profile. Every later TIR command uses them unless a flag or E2E_TIR_* variable says otherwise. Asks in a terminal; give the flags in scripts.
 
 ## container
 

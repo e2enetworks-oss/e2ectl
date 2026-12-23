@@ -10,7 +10,7 @@ These Personal Access Tokens are not Token Factory model API keys; manage those 
 
 ## Before You Start
 
-- Choose the TIR account, project and location with `e2ectl tir configure`.
+- Choose the TIR account, project and location with `e2ectl configure`.
 - `e2ectl token list` shows only the tokens you made in this project. Tokens made in MyAccount or in
   other projects are not listed.
 

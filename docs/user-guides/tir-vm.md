@@ -6,13 +6,13 @@
 CPU or GPU plan. Use a VM when you need your own kernel, systemd and disk. Use a TIR container
 when a ready-made container is enough.
 
-Every command works in the TIR project and location chosen with `tir configure` (see
+Every command works in the TIR project and location chosen with `e2ectl configure` (see
 [TIR](./tir.md)), or the one given with `--account-id`, `--project-id` and `--location`.
 
 ## Before You Start
 
 - VMs and their snapshots are offered in Delhi, Chennai and Chennai3.
-- Run `e2ectl tir configure`.
+- Run `e2ectl configure`.
 - You need an SSH key. TIR keeps its own keys, separate from MyAccount's:
   `e2ectl ssh-key create --name laptop --public-key-file ~/.ssh/id_ed25519.pub`. See
   [TIR access](./tir-access.md).

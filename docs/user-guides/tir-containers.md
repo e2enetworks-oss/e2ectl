@@ -8,12 +8,12 @@ is reset when the container restarts. The console calls them Containers.
 
 `instance` is now `container`; the old form prints a hint naming the new command and exits 2.
 
-Every command works in the TIR project and location chosen with `tir configure` (see
+Every command works in the TIR project and location chosen with `e2ectl configure` (see
 [TIR](./tir.md)), or the one given with `--account-id`, `--project-id` and `--location`.
 
 ## Before You Start
 
-- Run `e2ectl tir configure`.
+- Run `e2ectl configure`.
 - To use SSH you need a TIR SSH key; TIR keeps its own keys, separate from MyAccount's:
   `e2ectl ssh-key create --name laptop --public-key-file ~/.ssh/id_ed25519.pub`. See
   [TIR access](./tir-access.md).

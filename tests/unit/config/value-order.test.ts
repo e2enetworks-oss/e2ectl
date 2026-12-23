@@ -370,7 +370,7 @@ describe('TIR value order', () => {
     expect(error.suggestion).toContain('account list');
   });
 
-  it('says to run tir project list and tir configure when no project is chosen', () => {
+  it('says to run project list and e2ectl configure when no project is chosen', () => {
     const error = captureCliError(() =>
       resolveTirCredentials(
         { config: profileConfig({}, { account_id: '9' }), env: {} },
@@ -380,7 +380,7 @@ describe('TIR value order', () => {
 
     expect(error.message).toBe('No TIR project and location chosen.');
     expect(error.suggestion).toContain('project list');
-    expect(error.suggestion).toContain('tir configure');
+    expect(error.suggestion).toContain('e2ectl configure --tir-account-id');
   });
 
   it.each([

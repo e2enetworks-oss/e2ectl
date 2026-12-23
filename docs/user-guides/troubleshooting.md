@@ -31,13 +31,16 @@ Symptoms:
 
 Checks:
 
-- account-scoped `project` commands do not need project or location context
+- `e2ectl myaccount project` commands use the same key and token but need no project or location.
+  `e2ectl project` (TIR) needs a TIR account: `--account-id`, `E2E_TIR_ACCOUNT_ID` or
+  `e2ectl configure`.
 - most other command families do need project and location context
 - `--project-id` and `--location` override environment variables and saved defaults
 
 Fixes:
 
-- save the project and location with `e2ectl myaccount configure` (or `e2ectl tir configure` for TIR)
+- save the TIR account, project and location with `e2ectl configure` (existing MyAccount
+  customers: `e2ectl myaccount configure`)
 - pass `--project-id <project-id> --location <location>` explicitly for one-off commands
 - verify that your default profile is the one you expect with `e2ectl profile list`
 

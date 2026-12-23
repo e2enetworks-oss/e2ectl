@@ -11,7 +11,7 @@ Three kinds of TIR storage, each in the current TIR project and location:
 
 ## Before You Start
 
-- Choose the TIR account, project and location once with `e2ectl tir configure`, or pass
+- Choose the TIR account, project and location once with `e2ectl configure`, or pass
   `--account-id`, `--project-id` and `--location` on each command.
 - To upload to object storage, install an S3 tool such as
   [MinIO Client](https://min.io/docs/minio/linux/reference/minio-mc.html) (`mc`).

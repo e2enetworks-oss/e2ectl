@@ -3,7 +3,7 @@
 Manage TIR inference: browse the public model catalogue, import your own model, and
 deploy and run model endpoints. Offered in Delhi, Chennai and Chennai3.
 
-Run `e2ectl tir configure` first, or pass `--account-id`, `--project-id` and
+Run `e2ectl configure` first, or pass `--account-id`, `--project-id` and
 `--location` on each command.
 
 ## What you can do

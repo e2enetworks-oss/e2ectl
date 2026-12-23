@@ -265,7 +265,7 @@ describe('tir container image and plan lists against a fake TIR API', () => {
     expect(result.stderr).not.toContain('UNEXPECTED_ERROR');
   });
 
-  it('says to run tir configure when no TIR project is chosen', async () => {
+  it('says to run e2ectl configure when no TIR project is chosen', async () => {
     const tempHome = await createTempHome();
 
     try {
@@ -282,7 +282,7 @@ describe('tir container image and plan lists against a fake TIR API', () => {
 
       expect(result.exitCode).toBe(4);
       expect(result.stderr).toContain('No TIR project and location chosen.');
-      expect(result.stderr).toContain('e2ectl tir configure');
+      expect(result.stderr).toContain('e2ectl configure --tir-account-id');
     } finally {
       await tempHome.cleanup();
     }

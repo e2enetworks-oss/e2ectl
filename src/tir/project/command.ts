@@ -74,7 +74,7 @@ export function buildTirProjectCommand(runtime: CliRuntime): Command {
     command
       .command('list')
       .description(
-        'List the projects in a TIR account: the one passed with --account-id, set in E2E_TIR_ACCOUNT_ID, or saved by tir configure.'
+        'List the projects in a TIR account: the one passed with --account-id, set in E2E_TIR_ACCOUNT_ID, or saved by e2ectl configure.'
       )
   )
     .option('--account-id <accountId>', ACCOUNT_ID_HELP)

@@ -15,7 +15,7 @@ the same block-storage rate as the VM disk, until you delete it, also after its 
 ## Before You Start
 
 - Set the TIR context once with `e2ectl account list`, `e2ectl project list` and
-  `e2ectl tir configure`, or pass `--account-id`, `--project-id` and `--location` on each command.
+  `e2ectl configure`, or pass `--account-id`, `--project-id` and `--location` on each command.
 - Find the VM with `e2ectl vm list`. A snapshot can be taken of a VM that is running or stopped,
   on a plan that supports snapshots (CPU and GPU VM plans).
 

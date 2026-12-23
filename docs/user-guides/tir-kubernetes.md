@@ -10,7 +10,7 @@ the cluster joins, then connect with `kubectl`.
 
 - Kubernetes is offered in Delhi, Chennai and Chennai3.
 - Set the TIR context once with `e2ectl account list`, `e2ectl project list` and
-  `e2ectl tir configure`, or pass `--account-id`, `--project-id` and `--location` on each command.
+  `e2ectl configure`, or pass `--account-id`, `--project-id` and `--location` on each command.
 - Have an **Active** TIR VPC with a subnet in the same project and location. The cluster uses the
   VPC's first subnet. Create one with `e2ectl vpc create --name <name> --cidr 172.16.0.0/16
 --wait`; a VPC is billed while it exists. Free ranges differ per location; a rejected CIDR lists

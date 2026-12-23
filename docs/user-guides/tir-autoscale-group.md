@@ -13,7 +13,7 @@ every GB above it is billed. Scaling out adds billed VMs.
 ## Before You Start
 
 - Set the TIR context once with `e2ectl account list`, `e2ectl project list` and
-  `e2ectl tir configure`, or pass `--account-id`, `--project-id` and `--location` on each command.
+  `e2ectl configure`, or pass `--account-id`, `--project-id` and `--location` on each command.
   Auto Scaling Groups are offered in Delhi and Chennai.
 - Save an SSH key with `e2ectl ssh-key create`; `create` needs at least one.
 - Have a security group that lets port 22 in. When you pass no `--security-group-id`, the project's

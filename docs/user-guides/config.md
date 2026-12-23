@@ -3,9 +3,9 @@
 ## What This Command Group Does
 
 `e2ectl profile` manages saved profiles in `~/.e2e/config.json`: importing a downloaded credential
-file, listing profiles, choosing the default, and removing one. To set up from scratch, use
-`e2ectl configure`; to change where a platform runs, use `e2ectl tir configure` or
-`e2ectl myaccount configure` (see [Quickstart](./quickstart.md)).
+file, listing profiles, choosing the default, and removing one. To set up from scratch, or to
+change the TIR account, project or location, run `e2ectl configure` (existing MyAccount
+customers: `e2ectl myaccount configure`; see [Quickstart](./quickstart.md)).
 
 ## Before You Start
 
@@ -40,7 +40,7 @@ e2ectl profile import \
 e2ectl profile list
 ```
 
-Each profile shows its key and token (masked) and what `myaccount configure` and `tir configure`
+Each profile shows its key and token (masked) and what `e2ectl configure` and `myaccount configure`
 saved: the MyAccount Context and TIR Context columns, or `myaccount` and `tir` in `--json`. In the
 config file they are the `myaccount` (`project_id`, `location`) and `tir` (`account_id`,
 `project_id`, `location`) blocks of each profile. In `--json`, `is_default` marks the default
@@ -63,13 +63,13 @@ e2ectl profile remove <profile>
 Every value is picked in the same order: the command's flag, then its environment variable,
 then the saved profile. The first one that is set wins.
 
-| Value                          | Flag                                                           | Environment variable                                           | Saved profile                                  |
-| ------------------------------ | -------------------------------------------------------------- | -------------------------------------------------------------- | ---------------------------------------------- |
-| Profile                        | `--profile`                                                    | `E2E_PROFILE`                                                  | the default profile                            |
-| API key and token              | `--profile` (the profile it names)                             | `E2E_API_KEY`, `E2E_AUTH_TOKEN`                                | the `E2E_PROFILE` profile, else the default    |
-| MyAccount project              | `--project-id`                                                 | `E2E_MYACCOUNT_PROJECT_ID`                                     | `myaccount.project_id` on the profile          |
-| MyAccount location             | `--location`                                                   | `E2E_MYACCOUNT_LOCATION`                                       | `myaccount.location` on the profile            |
-| TIR account, project, location | `--account-id`, `--project-id`, `--location` on `tir` commands | `E2E_TIR_ACCOUNT_ID`, `E2E_TIR_PROJECT_ID`, `E2E_TIR_LOCATION` | saved by `tir configure` (see [TIR](./tir.md)) |
+| Value                          | Flag                                                         | Environment variable                                           | Saved profile                                     |
+| ------------------------------ | ------------------------------------------------------------ | -------------------------------------------------------------- | ------------------------------------------------- |
+| Profile                        | `--profile`                                                  | `E2E_PROFILE`                                                  | the default profile                               |
+| API key and token              | `--profile` (the profile it names)                           | `E2E_API_KEY`, `E2E_AUTH_TOKEN`                                | the `E2E_PROFILE` profile, else the default       |
+| MyAccount project              | `--project-id`                                               | `E2E_MYACCOUNT_PROJECT_ID`                                     | `myaccount.project_id` on the profile             |
+| MyAccount location             | `--location`                                                 | `E2E_MYACCOUNT_LOCATION`                                       | `myaccount.location` on the profile               |
+| TIR account, project, location | `--account-id`, `--project-id`, `--location` on TIR commands | `E2E_TIR_ACCOUNT_ID`, `E2E_TIR_PROJECT_ID`, `E2E_TIR_LOCATION` | saved by `e2ectl configure` (see [TIR](./tir.md)) |
 
 A few things follow from this:
 
@@ -85,11 +85,12 @@ A few things follow from this:
 - The chosen profile still supplies its saved project and location, but
   `E2E_MYACCOUNT_PROJECT_ID` or `E2E_MYACCOUNT_LOCATION`, when set, wins over them. Unset them,
   or pass `--project-id` and `--location`, when you switch profiles.
-- `configure`, `myaccount configure` and `tir configure` save into the `--profile` profile, else
+- `configure` and `myaccount configure` save into the `--profile` profile, else
   the `E2E_PROFILE` profile, else the default.
 
-Account-scoped `project` commands use the same key and token, but they do not need a project or
-location.
+`e2ectl myaccount project` commands use the same key and token but need no project or location.
+`e2ectl project` (TIR) needs a TIR account: `--account-id`, `E2E_TIR_ACCOUNT_ID` or
+`e2ectl configure`.
 
 ## Examples
 

@@ -16,14 +16,14 @@ With `--json`, a failed command prints this on stderr, and nothing on stdout:
 
 In a script, look at the exit code first. It says what to do:
 
-| Exit | What happened                                                                    | What to do                              |
-| ---- | -------------------------------------------------------------------------------- | --------------------------------------- |
-| 0    | It worked                                                                        | -                                       |
-| 1    | E2E refused it, the resource is not in the right state, or a change may have run | Read the message; check before retrying |
-| 2    | The command is wrong. The CLI stopped before changing anything                   | Fix the command                         |
-| 3    | The key or token is missing or was refused                                       | Fix the key or token                    |
-| 4    | The profile, account, project or location is missing                             | Run `e2ectl configure`                  |
-| 5    | A read failed because of the network or a busy server                            | Run it again                            |
+| Exit | What happened                                                                    | What to do                                                                                                |
+| ---- | -------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| 0    | It worked                                                                        | -                                                                                                         |
+| 1    | E2E refused it, the resource is not in the right state, or a change may have run | Read the message; check before retrying                                                                   |
+| 2    | The command is wrong. The CLI stopped before changing anything                   | Fix the command                                                                                           |
+| 3    | The key or token is missing or was refused                                       | Fix the key or token                                                                                      |
+| 4    | The profile, account, project or location is missing                             | Follow the next step it prints: usually `e2ectl configure`, or `e2ectl myaccount configure` for MyAccount |
+| 5    | A read failed because of the network or a busy server                            | Run it again                                                                                              |
 
 A command that changes something never exits 5 once the change may have started.
 
@@ -85,7 +85,7 @@ This page lists every code.
 | `INVALID_PROFILE_NAME`           | 2    | That name cannot be used for a profile.                            |
 | `INVALID_PROJECT_ID`             | 2    | A project id is not a number.                                      |
 | `MISSING_SETUP_VALUE`            | 2    | `configure` needs one more flag. The next step names it.           |
-| `SETUP_ACCOUNT_DISABLED`         | 2    | The platform is not turned on for that account.                    |
+| `SETUP_ACCOUNT_DISABLED`         | 2    | TIR (or MyAccount) is not turned on for that account.              |
 | `SETUP_ACCOUNT_NOT_FOUND`        | 2    | Your key cannot use that account.                                  |
 | `SETUP_NO_PROJECTS`              | 2    | There are no projects to choose from.                              |
 | `SETUP_PROJECT_NOT_FOUND`        | 2    | That project does not exist in the account.                        |

@@ -15,7 +15,7 @@ security groups, logs, metrics and alerts add no charge of their own.
 
 - Load balancers are offered in Delhi and Chennai.
 - Set the TIR context once with `e2ectl account list`, `e2ectl project list` and
-  `e2ectl tir configure`, or pass `--account-id`, `--project-id` and `--location` on each command.
+  `e2ectl configure`, or pass `--account-id`, `--project-id` and `--location` on each command.
 - Your TIR role needs permission to create load balancers in the project.
 - Pick a plan from `e2ectl load-balancer plan list`.
 - For VM backends, have a ready VM id from `e2ectl vm list`. For model endpoints, a ready

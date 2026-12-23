@@ -14,7 +14,7 @@ Its reserved IP is billed on its own, and is kept when the firewall is deleted.
 ## Before You Start
 
 - Set the TIR context once with `e2ectl account list`, `e2ectl project list` and
-  `e2ectl tir configure`, or pass `--account-id`, `--project-id` and `--location` on each command.
+  `e2ectl configure`, or pass `--account-id`, `--project-id` and `--location` on each command.
 - Your TIR role needs permission to create firewalls in the project.
 - Have an active VPC with at least one active subnet and no firewall yet, from
   `e2ectl vpc list`. The firewall protects every active subnet of the VPC; a plan protects a

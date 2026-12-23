@@ -11,7 +11,7 @@ private cluster of the account in the location you chose.
 
 ## Before You Start
 
-- A TIR context: `e2ectl tir configure` (see the [TIR guide](./tir.md)). Every command takes
+- A TIR context: `e2ectl configure` (see the [TIR guide](./tir.md)). Every command takes
   `--account-id`, `--project-id` and `--location` for one run.
 - Creating, deleting and allocating nodes needs an Owner or Admin of the TIR account.
 - Enough credits for the nodes you ask for.

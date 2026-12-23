@@ -9,7 +9,7 @@ cancel a job; do that over SSH.
 
 ## Before You Start
 
-- A TIR context: `e2ectl tir configure` (see the [TIR guide](./tir.md)). Every command takes
+- A TIR context: `e2ectl configure` (see the [TIR guide](./tir.md)). Every command takes
   `--account-id`, `--project-id` and `--location` for one run.
 - One of your SSH keys: `e2ectl ssh-key list` (see [TIR access](./tir-access.md)).
 - A security group with port 22 open. Without `--security-group-id`, `create` uses the project's

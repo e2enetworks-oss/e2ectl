@@ -18,7 +18,7 @@ You attach these to a resource from the resource's own commands, for example
 
 - SSH keys belong to you, not to a project, so `e2ectl ssh-key` needs only your key and token. It
   takes `--profile` and nothing else.
-- The others work inside the TIR project and location you chose with `tir configure` (see the
+- The others work inside the TIR project and location you chose with `e2ectl configure` (see the
   [TIR guide](./tir.md)). Each takes `--account-id`, `--project-id` and `--location` for one
   command.
 - Every delete asks first, and so does `reserved-ip create` (it charges a month at once). Deleting

@@ -16,7 +16,7 @@ Every database starts with one default collection and a 30 GB disk per node; you
 Point the CLI at a TIR project and a Delhi or Chennai location:
 
 ```bash
-e2ectl tir configure
+e2ectl configure
 ```
 
 Plans come from `e2ectl vector-db plan list`:
