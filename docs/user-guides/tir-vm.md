@@ -56,7 +56,7 @@ e2ectl vm create --name web-1 --image-version-id <image-version-id> --plan-id <p
   running with `vm dataset attach`; see below.
 - `--startup-script-id` runs a startup script at every start. Repeat it for more.
 - `--reserved-ip-id` uses an available reserved IP from the same location.
-- `--count 2` launches up to 10 VMs named `<name>-1`, `<name>-2`, and so on. A batch cannot
+- `--count <n>` launches 1 to 10 VMs named `<name>-1`, `<name>-2`, and so on. A batch cannot
   take `--reserved-ip-id` or `--dataset-id`. A batch is not atomic: when some VMs launch and
   others fail, the command exits 1 with `TIR_VM_PARTIAL_CREATE`, the error's `done_ids` lists
   every VM that was created, and `details` names each failure. When none launch, the same code
@@ -254,8 +254,8 @@ With `--json`, each command prints exactly one JSON document on stdout:
 - `{"action":"start","vm_id":4102,"changed":true,"waited":true,"item":{...}}` for start, stop,
   restart, relaunch, upgrade, update and resize
 - `{"action":"delete","vm_id":4102,"cancelled":false,"waited":true,"reserved_public_ip":null}`
-- `{"action":"vpc-attach","vm_id":4102,"vpc_ids":[12],"done_ids":[12],"private_ip":null,
-"status":"attached"}` for VPC attachments
+- `{"action":"vpc-attach","vm_id":4102,"vpc_ids":[12],"done_ids":[12],"cancelled":false,
+"private_ip":null,"status":"attached"}` for VPC attachments
 - `{"action":"sfs-attach","vm_id":4102,"sfs_ids":[9],"done_ids":[9],"cancelled":false,
 "mounts":[{"id":9,"path":"/mnt/sfs"}]}` for SFS and PFS; a detach has no `mounts`
 - `{"action":"dataset-attach","vm_id":4102,"dataset_ids":[65],"done_ids":[65],

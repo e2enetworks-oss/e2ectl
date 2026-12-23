@@ -84,13 +84,13 @@ e2ectl --json myaccount eos access list my-bucket
 
 ## Errors And What To Do
 
-| Message                                                      | What to do                                              |
-| ------------------------------------------------------------ | ------------------------------------------------------- |
-| `Access key <key> was not found.`                            | Pick one from `e2ectl myaccount eos key list`.          |
-| `Access key name ... is not allowed.`                        | Use 3 to 50 letters and digits, for example `ci2026`.   |
-| `"..." is not a valid bucket name.`                          | Use 3 to 63 lowercase letters, digits, dots and dashes. |
-| `Unknown role`                                               | Use `--role admin`, `--role writer` or `--role reader`. |
-| `This delete needs confirmation in an interactive terminal.` | Add `--force` in scripts.                               |
+| Message                                                       | What to do                                              |
+| ------------------------------------------------------------- | ------------------------------------------------------- |
+| `Access key <key> was not found.`                             | Pick one from `e2ectl myaccount eos key list`.          |
+| `Access key name ... is not allowed.`                         | Use 3 to 50 letters and digits, for example `ci2026`.   |
+| `"..." is not a valid bucket name.`                           | Use 3 to 63 lowercase letters, digits, dots and dashes. |
+| `option '--role <role>' argument ... is invalid`              | Use `--role admin`, `--role writer` or `--role reader`. |
+| `This command needs confirmation in an interactive terminal.` | Add `--force` in scripts.                               |
 
 ## Related Guides
 

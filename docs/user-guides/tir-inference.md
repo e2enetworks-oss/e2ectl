@@ -23,9 +23,9 @@ e2ectl model-library get llama-3-1-8b-instruct
 `list` shows each model's slug, which `get` takes, with its parameter count, context
 window and smallest GPU memory footprint. `get` prints the Hugging Face id
 (`hf_model_id`), whether the model needs a Hugging Face external integration, and the GPU sizes
-it fits; its `--json` `hardware` lists only GPU plans. It also prints the two discovery steps,
-`e2ectl endpoint framework list` and `e2ectl endpoint plan list --framework vllm`; there is no
-copy-paste deploy command.
+it fits; its `--json` `hardware` lists only GPU plans. It also prints three next steps:
+`e2ectl endpoint framework list`, `e2ectl endpoint plan list --framework vllm` and
+`e2ectl external-integration list --type hugging-face`; there is no copy-paste deploy command.
 
 ## Import your own model
 
@@ -115,7 +115,7 @@ e2ectl endpoint create --name qwen-chat --framework vllm \
 ```
 
 Take `<framework-version-id>` from `e2ectl endpoint framework list`, which shows each
-version id with the release it runs, such as `79 (v0.11.0)`, and `<plan-id>`
+version id with the release it runs, such as `<id> (<version>)`, and `<plan-id>`
 from `e2ectl endpoint plan list`; both differ per project and location. Pick a GPU
 plan that shows `Available: yes`.
 
@@ -166,7 +166,7 @@ to the default is left out.
 `--env KEY=VALUE` (repeatable) and `--env-file` work on every framework. Use
 `--env-file` for tokens so they stay out of shell history. On `endpoint update` they add a
 variable or change its value and leave the others as they are; `--remove-env KEY`
-(repeatable) removes one. `HF_HOME` cannot be removed. A running endpoint restarts, so the
+(repeatable) removes one. `HF_HOME` and variables starting with `E2E_TIR_` are set by E2E and cannot be removed. A running endpoint restarts, so the
 command asks first and names what it removes.
 
 `--disk` sets each worker's disk, where the model is downloaded: 10 to 2000 GB, 100 by
@@ -256,7 +256,7 @@ Attach a VPC IP, reserved with `e2ectl vpc-ip create`
 ([how](./tir-access.md#reserve-a-vpc-ip)), to reach the endpoint from your VPC. The endpoint needs a
 security group first; attach one with `endpoint security-group attach`, then connect the
 VPC IP by its id from `e2ectl vpc-ip list`. `endpoint get` lists the attached VPC
-IP, its VPC name and its connection status.
+IP, its VPC name and its connection status. VPC IPs are offered in Delhi and Chennai only.
 
 ```bash
 e2ectl endpoint vpc-ip attach 5512 --vpc-ip-id <vpc-ip-id>
@@ -266,7 +266,8 @@ e2ectl endpoint vpc-ip detach 5512 --vpc-ip-id <vpc-ip-id>
 ## Troubleshooting
 
 - `--wait` keeps reading through `error`: a worker that stops is restarted and the
-  endpoint goes back to `deploying`, so only `--wait-timeout` ends the wait. If the
+  endpoint goes back to `deploying`, so the wait ends only when the endpoint is ready, when it
+  reaches `failed` or `unavailable` (`TIR_ENDPOINT_FAILED`), or when `--wait-timeout` runs out. If the
   status keeps returning to `error`, `e2ectl endpoint worker list` names the worker and
   `e2ectl endpoint log list <endpoint-id> --worker-name <worker>` shows why it stops.
 

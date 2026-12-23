@@ -61,7 +61,7 @@ Category rules:
 | Cloud    | Required      | Required     | Allowed      |
 | Billing  | Required      | Required     | Not allowed  |
 | Network  | Optional      | Optional     | Not allowed  |
-| Sales    | Optional      | Optional     | Not allowed  |
+| Sales    | Ignored       | Ignored      | Not allowed  |
 
 ### Reply To A Ticket
 

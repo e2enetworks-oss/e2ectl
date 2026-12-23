@@ -60,12 +60,12 @@ e2ectl vm snapshot restore <snapshot-id> --force --wait
 ```
 
 A restore replaces the VM's disk with the snapshot. Changes made since the snapshot was taken are
-lost for good, and the VM is offline until the restore finishes. Then the VM runs again: restoring a
-VM that was stopped starts it, so it is billed as running until you stop it again.
+lost for good, and the VM is offline until the restore finishes. A restore may start a VM that was
+stopped, and a running VM is billed; check `e2ectl vm get <vm-id>` afterwards and stop it if needed.
 
 - The command always asks first; pass `--force` in scripts.
 - The snapshot must be ready, its VM must still exist, and no other restore may be running on the
-  VM.
+  VM. Some restores need the VM stopped first (`TIR_VM_SNAPSHOT_VM_NOT_STOPPED`).
 - `--wait` follows the restore and prints its stages on stderr (default `--wait-timeout` 20m). The
   VM's own status goes through stopping, stopped and starting; it never reads restoring.
 - A restore needs free capacity in the region, like a launch. If it fails, the VM may be offline:

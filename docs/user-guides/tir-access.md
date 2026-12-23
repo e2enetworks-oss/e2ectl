@@ -116,8 +116,9 @@ e2ectl reserved-ip delete <reservedIpId>
 - A reserved IP is billed monthly while you keep it; the console shows the price. `create` charges
   the first month at once and that charge is not refunded, so it asks first. Each location has a
   limit; `list` shows how many you have left.
-- `status` is `available` (free) or `unavailable` (attached), and `attached_to` says what holds
-  it: `compute` (a container or VM), `training-cluster`, `kubernetes` or `endpoint`.
+- `status` is `available` (free) or `unavailable` (attached). `attached_to` is `null`, or
+  `{id, name, type}` where `type` is `compute` (a container or VM), `training-cluster`, `kubernetes`
+  or `endpoint`.
 - There is no `get`. Pick one IP from the list with `jq`:
   `e2ectl --json reserved-ip list | jq '.items[] | select(.id == 77)'`.
 - `delete` refuses an attached IP and says which command detaches it.
@@ -140,6 +141,7 @@ e2ectl vpc-ip delete <vpcIpId>
 
 - A VPC IP is a private address from one of your **MyAccount** VPCs, not from a `e2ectl vpc`. Attach it
   to a container or an endpoint so the two can talk over that VPC.
+- VPC IPs are offered in Delhi and Chennai only.
 - The VPC must belong to the account that owns the TIR project. In a project shared with you, ask
   the owner to reserve the VPC IP; you can then attach it.
 - The VPC must be active, use an E2E address range (**Source** is `E2E` in `myaccount vpc list`) and be in the same

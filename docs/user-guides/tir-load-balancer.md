@@ -47,8 +47,9 @@ e2ectl load-balancer create --name web --plan-id <plan-id> --wait
 - `--connection-timeout`, `--client-timeout`, `--server-timeout` and `--keep-alive-timeout` are in
   seconds and default to 60.
 - `--security-group-id` attaches a security group at create. A new load balancer accepts traffic
-  from anyone; the first security group closes that, so make sure the group lets ports 80 and 443
-  in. The command warns when it does not.
+  from anyone; the first security group closes that, so make sure the group lets in the ports the
+  load balancer listens on (443, and 80 when HTTP is on); the command warns about each one it does
+  not.
 
 A new load balancer is `initializing` while it gets its address. `--wait` waits until it is
 `running` and prints each stage on stderr; the default `--wait-timeout` is 15m. A first launch that
@@ -204,7 +205,8 @@ e2ectl load-balancer security-group list 9001
 ```
 
 A load balancer starts open to anyone on its ports. The first security group closes that, so it must
-let ports 80 and 443 in, or public traffic stops; the command warns when it does not. Detaching the
+let in the ports the load balancer listens on (443, and 80 when HTTP is on), or public traffic
+stops; the command warns about each one it does not. Detaching the
 last group opens the load balancer to anyone again, and `security-group detach` says so when it asks.
 
 ## Delete
@@ -235,3 +237,15 @@ reaches `running` first, so check `get` and your usage.
 - `TIR_WAIT_TIMEOUT`: the load balancer is still starting or deleting; check it with `get`.
 - `TIR_LOAD_BALANCER_NOT_SUPPORTED`: the row is a legacy load balancer or a network (TCP) load balancer,
   which these commands only read.
+- `TIR_LOAD_BALANCER_COMMITTED`: the plan of a committed load balancer is fixed until its term ends.
+- `TIR_LOAD_BALANCER_INVALID`: E2E refused a value, for example an unchanged plan and instance count,
+  or a committed plan and end-of-term choice that do not match; the message says which.
+- `TIR_LOAD_BALANCER_PROTOCOL_MIX`: every group a rule forwards to must use the same protocol.
+- `TIR_LOAD_BALANCER_SECURITY_GROUP_FAILED`: the security group change did not complete; list the
+  groups again, as some may be attached.
+- `TIR_LOAD_BALANCER_ALERT_MISMATCH`: pick an alert from `alert list --resource-type load-balancer`.
+- `TIR_LOAD_BALANCER_DOMAIN_FAILED`: the certificate for the domain could not be issued; the message
+  gives the reason.
+- `TIR_LOAD_BALANCER_FAILED`: the load balancer failed to start; a failed first launch is not billed.
+- `TIR_INSUFFICIENT_CREDIT`: add credit in the TIR console, then run the command again.
+- `TIR_WRITE_UNCERTAIN`: the change may have gone through; check `get` before running it again.

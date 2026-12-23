@@ -56,10 +56,11 @@ the project, in that account's currency, until the key is revoked.
 
 ## Call A Model
 
-Use the printed base URL with the OpenAI SDK or with `curl`. Put the model ID in the request:
+Use the model's base URL (`base_url` from `e2ectl token-factory model get <model-id>`) with the
+OpenAI SDK or with `curl`, in place of `<base-url>`. Put the model ID in the request:
 
 ```bash
-curl https://<model-api-base>/v1/chat/completions \
+curl <base-url>/chat/completions \
   -H "Authorization: Bearer $TOKEN_FACTORY_API_KEY" \
   -H "Content-Type: application/json" \
   -d '{"model": "google/gemma-4-31b-it", "messages": [{"role": "user", "content": "Hello"}]}'

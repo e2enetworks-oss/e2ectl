@@ -302,7 +302,8 @@ Each entry in `backend_groups`, and in the `items` of `lb backend group list`, h
 
 ## Recipe: Run A TIR Container, Use It And Delete It
 
-A container is billed while it exists, so set up the cleanup as soon as the id is known:
+The plan is billed while the container runs, and workspace above the free size is billed until you
+delete the container, so set up the cleanup as soon as the id is known:
 
 ```bash
 #!/usr/bin/env bash

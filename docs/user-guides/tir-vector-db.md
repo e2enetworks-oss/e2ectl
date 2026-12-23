@@ -41,7 +41,7 @@ You choose:
 - the hourly plan id from `plan list`;
 - the node count, 3 to 10 (default 3);
 - the default collection: name, vector size, distance (`cosine`, `euclid`, `dot` or `manhattan`),
-  shard number and replication factor (default 3);
+  shard number (default 1) and replication factor (at least 3, default 3);
 - whether to encrypt the disks with AES-256. Encryption is set once and cannot be turned off.
 
 ```bash
@@ -168,7 +168,7 @@ There is no upfront, non-refundable charge. For current rates, see the E2E Netwo
 - **No capacity** or **insufficient credit**: try later or pick a plan whose `available` is true in
   `plan list`; add credit in the console.
 - **Not running / not stopped**: `get` shows the current status; `start` needs `stopped`, and
-  scaling or metrics need `running`.
+  scaling, resizing, snapshots and metrics need `running`.
 - **Snapshot creation in progress**: wait for the running snapshot, then retry.
 - **No collections**: the database has no collections to snapshot yet; create one with the Qdrant
   client first.

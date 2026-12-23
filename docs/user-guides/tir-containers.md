@@ -14,6 +14,7 @@ Every command works in the TIR project and location chosen with `e2ectl configur
 ## Before You Start
 
 - Run `e2ectl configure`.
+- Every image, JupyterLab ones included, accepts `--ssh-key-id`.
 - To use SSH you need a TIR SSH key; TIR keeps its own keys, separate from MyAccount's:
   `e2ectl ssh-key create --name laptop --public-key-file ~/.ssh/id_ed25519.pub`. See
   [TIR access](./tir-access.md).
@@ -43,6 +44,8 @@ e2ectl container plan list --image-version-id <version-id>
   whether there is capacity now (`available`). Committed plan ids and prices are in `--json`
   under `committed`. Registry and public images take no version: run `plan list` without the
   flag.
+- Plan ids are per product and location; a `sku_id` is the same everywhere. Take plan ids from this
+  location's `container plan list`.
 
 ### Create A Container
 
@@ -58,7 +61,8 @@ e2ectl container create --name train-1 --image-version-id <image-version-id> --p
 - Workspace: 200 GB is included with whole-GPU plans and 30 GB with other plans; that is also the
   default `--disk`. More is billed per GB. Up to 15000 GB, or your account's limit if it is lower.
   `get` shows the workspace as `Size` (what you asked for) and `Free up to` (the size up to which
-  the disk is not billed); a smaller `--disk` does not get the free size.
+  the disk is not billed); a `--disk` at or below the free size costs nothing extra.
+- The plan is billed while the container runs. Workspace above the free size is billed until you delete the container.
 - `--encrypt-disk` and `--add-on gradio|tensorboard` work with pre-built images only.
 - `--reserved-ip-id` (an available reserved IP), `--startup-script-id` (repeatable),
   `--dataset-id` (repeatable; mounted at `/datasets/<name>`; not Block datasets),
@@ -99,7 +103,7 @@ e2ectl container restart 4821 --wait
 
 - `restart --wait` can return a moment before SSH is ready; retry the first SSH connection if it is
   refused.
-- Stopping ends plan billing; the workspace above the included size is still billed.
+- The plan is billed while the container runs. Workspace above the free size is billed until you delete the container.
 - Containers with local NVMe storage at `/mnt/local` lose its contents on stop; `stop` asks first
   on those containers only.
 - Starting a running container, or stopping a stopped one, changes nothing and exits 0.
@@ -136,7 +140,7 @@ e2ectl container update 4821 --post-commit-behavior delete
 ```
 
 - Converting charges the term up front and is not refunded, so the CLI asks first and names the
-  amount: `This charges 52000 INR for 30 days now and is not refunded. At the end of the term it renews and charges again. Continue?`. `--force`
+  amount: `This charges <amount> INR for <days> days now and is not refunded. At the end of the term it renews and charges again. Continue?`. `--force`
   skips the question; without a terminal (or with `--json`) the command stops and asks for
   `--force`.
 - A stopped container is started when you convert it.
@@ -162,7 +166,7 @@ e2ectl container create --name train-2 --registry-id 301 --registry-image torch-
   succeeded; it restarts a running container. To use the image anywhere else, `create` or `update`
   with `--registry-id` and `--registry-image`.
 - `container image list` is the catalogue you launch from; `saved-image` is what you save from a
-  container (in MyAccount, `node image create` does the same for a node).
+  container (in MyAccount, `e2ectl myaccount node image create` does the same for a node).
 - An image keeps system packages, not the workspace.
 - Saved images are billed as registry storage and outlive the container; `saved-image delete`
   removes one from the registry too, but only after it has finished saving.
@@ -193,7 +197,8 @@ e2ectl container alert attach 4821 --alert-id 14               # needs a running
 e2ectl container alert detach 4821 --alert-id 14
 ```
 
-- Attach and detach take repeatable `--<side>-id` flags; `list` shows what is mounted or attached.
+- Attach and detach take repeatable `--<side>-id` flags, except `reserved-ip` and `vpc-ip`, which
+  take one id per call; `list` shows what is mounted or attached.
 - `ssh-key attach` and `ssh-key detach` re-read the container's keys after the change. If a key
   that was there before and was not asked to be removed is gone, the command exits 1 with
   `TIR_SSH_KEY_DROPPED`, names the missing key ids, and asks you to ask the key's owner to attach
@@ -209,7 +214,8 @@ e2ectl container alert detach 4821 --alert-id 14
 - `reserved-ip attach` needs an available IP from this project and location; `reserved-ip detach`
   needs an IP the container already has. To keep the floating IP the container has now, run
   `e2ectl reserved-ip reserve --container-id 4821`.
-- A VPC IP connects the container to one of your MyAccount VPCs. A container takes one; detach it
+- A VPC IP connects the container to one of your MyAccount VPCs; it is offered in Delhi and Chennai
+  only. A container takes one; detach it
   before you attach another. Reserve
   it with `e2ectl vpc-ip create` (see [Reserve a VPC IP](./tir-access.md#reserve-a-vpc-ip)); it
   must be in this project and location. `e2ectl vpc-ip list` shows each one's id, address, VPC and what
@@ -301,7 +307,7 @@ e2ectl --json container create --name train-1 --image-version-id <image-version-
     "gpu": { "count": 1, "memory_gb": 32, "type": "V100" },
     "memory_gb": 120,
     "name": "GDC.V100-8.120GB",
-    "plan_id": 1565,
+    "plan_id": 1001,
     "series": "GPU",
     "spot": false,
     "vcpu": 8
@@ -321,6 +327,8 @@ e2ectl --json container create --name train-1 --image-version-id <image-version-
   "vpc_ips": []
 }
 ```
+
+`plan.series` is `CPU`, `GPU` or `SPOT_INSTANCE`, and the ids in this sample are examples.
 
 A container item has the same shape as a VM item, so it also carries the
 VM-only keys `launch_flow`, `private_ip`, `progress`, `recovery_mode` and `vpc`; for a
@@ -373,7 +381,8 @@ Under `--json`, a failure's `code` is part of the machine contract. The containe
 `TIR_CONTAINER_FAILED`, `TIR_CONTAINER_SAVED_IMAGE_NOT_READY`, `TIR_CONTAINER_SAVED_IMAGE_FAILED`,
 `TIR_CONTAINER_SAVED_IMAGE_IN_USE`, `TIR_CONTAINER_NO_PUBLIC_IP`, `TIR_CONTAINER_SSH_UPDATE_FAILED`,
 `TIR_IMAGE_VERSION_NOT_FOUND`, `TIR_NO_CAPACITY`, `TIR_INSUFFICIENT_CREDIT`, `TIR_WAIT_TIMEOUT`,
-`TIR_WRITE_UNCERTAIN`, `CONFIRMATION_REQUIRED`, `USAGE` and `UNKNOWN_COMMAND`.
+`TIR_CONTAINER_VPC_IP_FAILED`, `TIR_RESERVED_IP_NOT_ATTACHED`,
+`TIR_WRITE_UNCERTAIN`, `CONFIRMATION_REQUIRED`, `USAGE`, `INVALID_USAGE` and `UNKNOWN_COMMAND`.
 
 ## Older Name
 

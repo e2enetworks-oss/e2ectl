@@ -67,6 +67,8 @@ and Slack's reason when Slack refuses it. Invite the bot to the channel before t
 threshold is 0 to 100. `xid_error` and `slurm_nodes_down` have a fixed condition and take no
 `--operator` or `--threshold`.
 
+In Chennai3 a rule cannot watch a load balancer, an Auto Scaling Group or a database.
+
 ### Change Or Delete A Rule
 
 ```bash

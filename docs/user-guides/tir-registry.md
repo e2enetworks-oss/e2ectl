@@ -34,9 +34,9 @@ e2ectl registry repository list <registry-id>
 e2ectl registry tag list <registry-id> --repository trainer
 ```
 
-`tag list` shows each tag with its digest and the full image name pinned by digest,
-`<host>/<namespace>/<repo>@sha256:...`. That name pins the image by digest, so it does not change
-when the tag is pushed again.
+`tag list` shows each tag with its digest, size and push time. `--json` adds `image`, the full name
+pinned by digest (`<host>/<namespace>/<repo>@sha256:...`), which does not change when the tag is
+pushed again.
 
 E2E lists only the newest images of a repository. When older ones are left out, the command says how
 many, and `--json` has `total_images` and `missing_images`.

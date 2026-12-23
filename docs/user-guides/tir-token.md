@@ -23,8 +23,8 @@ e2ectl token create --name ci-runner
 ```
 
 The API key and token are printed once, here only. Save them then; `e2ectl token list` shows the key
-masked and never the token. To use them with `e2ectl`, run `e2ectl configure` or
-`e2ectl profile import`.
+masked and never the token. To use them with `e2ectl`, run `e2ectl configure` and paste them, or
+set `E2E_API_KEY` and `E2E_AUTH_TOKEN`.
 
 Token names are unique across E2E, revoked tokens included, so a name used once cannot be used
 again.

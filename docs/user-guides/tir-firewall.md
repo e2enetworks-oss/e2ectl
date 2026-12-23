@@ -146,8 +146,23 @@ Every command takes `--json`. `list` returns `{"action": "list", "items": [...]}
 `update`, `start`, `stop` and `rebuild` return `{"action", "firewall_id", "cancelled", "changed",
 "waited", "item"}`; `port add` and `port remove` return `{"action": "port-add" | "port-remove",
 "firewall_id", "cancelled", "changed", "item": {"ip", "ports"}}`; `credential get` returns
-`{"action": "credential-get", "firewall_id", "cancelled", "item": {"url", "username", "password"}}`.
-Prices and warnings go in `warnings`.
+`{"action": "credential-get", "firewall_id", "cancelled", "item": {"url", "username", "password"}}`;
+`delete` returns `{"action": "delete", "firewall_id", "cancelled", "waited"}`; `plan list` returns
+`{"action": "plan-list", "items": [...]}`, each item a plan as in `container plan list` with
+`protection` added. Prices and warnings go in `warnings`.
+
+## Errors And What To Do
+
+| Code                          | What it means                                                          | What to do                                                                      |
+| ----------------------------- | ---------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
+| `TIR_FIREWALL_FAILED`         | The firewall failed, or could not be deleted.                          | Rebuild or delete it, as the message says; contact support if it keeps failing. |
+| `TIR_FIREWALL_NO_PUBLIC_IP`   | The firewall has no public IP to publish ports on.                     | Check it with `e2ectl firewall get <firewall-id>`.                              |
+| `TIR_FIREWALL_PASSWORD_SHOWN` | The admin password was already shown.                                  | Change it in the FortiGate UI; if it is lost, only `rebuild` resets it.         |
+| `TIR_NOT_RUNNING`             | `credential get` needs a running firewall.                             | Try again when `e2ectl firewall get <firewall-id>` shows it running.            |
+| `TIR_NOT_FOUND`               | The firewall is not in this project and location.                      | Run `e2ectl firewall list`.                                                     |
+| `TIR_WAIT_TIMEOUT`            | `--wait` ran out; the firewall is still starting or stopping.          | Check it with `e2ectl firewall get <firewall-id>`.                              |
+| `TIR_WRITE_UNCERTAIN`         | The change may have gone through, or the password may have been shown. | Check `e2ectl firewall get <firewall-id>` before running it again.              |
+| `CONFIRMATION_REQUIRED`       | The command needs a confirmation and there is no terminal.             | Add `--force`.                                                                  |
 
 ## Related Guides
 

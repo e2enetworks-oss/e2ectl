@@ -38,8 +38,9 @@ e2ectl training-cluster create --name llm-train-a --plan-id <plan-id> --nodes 2 
   --image-version-id <image-version-id> --ssh-key-id 301 --sfs-id 77:/shared --wait
 ```
 
-- Names are 1 to 50 lowercase letters, digits and dashes, and unique in the project across every
-  location, including failed and terminated clusters.
+- Names are up to 50 lowercase letters, digits and dashes, starting with a letter and not ending
+  with a dash, and unique in the project across every location, including failed and terminated
+  clusters.
 - Mount flags are `<id>:<path>` and the path is required: `--sfs-id 77:/shared`,
   `--pfs-id 88:/pfs`, `--dataset-id 66:/data`. Repeat a flag for more. Each path must be unique.
   Only object storage (`eos`) datasets can be mounted, not disks.
@@ -326,7 +327,8 @@ e2ectl training-cluster reserved-ip detach 501 --reserved-ip-id 61 --force
 ## VPC
 
 A TIR VPC gives the login node a private address, so it can reach your VMs and databases on that
-VPC. Attach it once the cluster is Running; `create` has no VPC option.
+VPC. Attach it once the cluster is Running; `create` has no VPC option. VPC commands are offered in
+Delhi and Chennai only.
 
 ```bash
 e2ectl vpc list
@@ -488,7 +490,8 @@ from `get`. A `get` item:
 - `status` is lower-case with `_`: `creating`, `initializing_worker_nodes`, `running`, `failed`,
   `terminating`, `terminated`, and `health_check_running` while the checks chosen at create run.
 - `create` returns `items`, `waited`, `cancelled`, `billing` and the `security_group_id` it sent,
-  with `warnings` when the group was the default or the cluster runs on a private cluster.
+  with `warnings` when the default group was used, when the group does not open port 22, or when
+  the cluster runs on a private cluster.
 - `terminate`, `scale`, `restart`, `reconfigure` and `update` return `changed`, `waited`,
   `cancelled` and the cluster as `item` (`null` for `restart` and `reconfigure`). `changed: false`
   means nothing needed doing.

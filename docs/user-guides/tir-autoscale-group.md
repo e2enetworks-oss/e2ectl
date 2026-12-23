@@ -151,7 +151,7 @@ e2ectl autoscale-group relaunch 501 --wait
 ```
 
 `stop` stops compute billing; the disks stay and every GB above the free 30 GB keeps billing. `start`
-brings the group back to its minimum. `relaunch` retries a failed launch of a group that never ran.
+brings the group back to its minimum. `relaunch` retries a launch stuck in Creating, or a failed launch of a group that never ran.
 Starting a running group or stopping a stopped one changes nothing.
 
 ## Network And Security
@@ -213,8 +213,9 @@ waits until the group is gone. A source snapshot is kept, and billed until you d
 - `TIR_FREE_LIMIT`: a free-credit account is at its resource limit. Stop or delete one, or add a
   payment method.
 - `TIR_AUTOSCALE_GROUP_STATE`: the group or source is not in a state that allows this. Check `get`.
-- `TIR_AUTOSCALE_GROUP_VPC`: the VPC has no room for every VM the group can grow to. Lower the
-  maximum or choose another VPC.
+- `TIR_AUTOSCALE_GROUP_VPC`: the VPC cannot be used: it is not Active, has no free IP for every VM
+  the group can grow to, is not the group's VPC, could not be set up, or is not offered here. The
+  message says which.
 - `TIR_AUTOSCALE_GROUP_FAILED`: the launch failed. The message names why: no credit, not enough
   capacity for the plan, or settings the platform refused. Fix it and `relaunch`, or delete.
 - `TIR_AUTOSCALE_GROUP_SCHEDULE_FAILED`: the group was saved but a schedule was not. Check

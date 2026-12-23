@@ -127,7 +127,7 @@ e2ectl private-cluster delete 31 --force
 ## JSON
 
 Every command takes `--json`. `get` returns `item`; `list` and `plan list` return `items`. A `get`
-item:
+item (the price is made up; real prices come from `plan list`):
 
 ```json
 {
@@ -147,7 +147,7 @@ item:
     "currency": "INR",
     "plan_id": 815,
     "post_commit_behavior": "hourly",
-    "unit_price": 450000
+    "unit_price": 123456
   },
   "created_at": "2026-11-20T09:00:00Z",
   "id": 31,

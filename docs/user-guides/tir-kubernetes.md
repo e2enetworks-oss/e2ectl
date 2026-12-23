@@ -54,7 +54,8 @@ e2ectl kubernetes kubeconfig update 103
 kubectl get nodes
 ```
 
-`get` shows `API endpoint: -` until the platform records it; `kubeconfig update` works regardless.
+`kubeconfig get` and `kubeconfig update` work once the cluster is `worker_joined` or `ready`, even
+while `get` still shows `API endpoint: -`.
 
 `kubeconfig update` fetches the cluster kubeconfig and merges it into your kubeconfig file. It:
 
@@ -196,6 +197,7 @@ Errors carry a `code` that scripts can branch on.
 | --------------------------------------------- | -------------------------------------------------------------------- | --------------------------------------------------------------------------- |
 | `TIR_KUBERNETES_VPC_NOT_READY`                | The VPC was not found or is not Active.                              | Create an Active VPC with `e2ectl vpc create ... --wait`.                   |
 | `USAGE`                                       | A flag is invalid, or the VPC has no subnet.                         | Read the message; it names the flag to fix.                                 |
+| `TIR_NOT_RUNNING`                             | The cluster is not `worker_joined` or `ready` yet.                   | Wait, or create it with `--wait`.                                           |
 | `TIR_KUBERNETES_NAME_TAKEN`                   | The cluster name is already used in the project.                     | Pick another `--name`.                                                      |
 | `TIR_KUBERNETES_VERSION_UNAVAILABLE`          | The version is not offered.                                          | Run `version list`.                                                         |
 | `TIR_KUBERNETES_POOL_NAME_TAKEN`              | The pool name exists on the cluster.                                 | Pick another `--name`.                                                      |
@@ -209,7 +211,7 @@ Errors carry a `code` that scripts can branch on.
 | `TIR_INSUFFICIENT_CREDIT` / `TIR_NO_CAPACITY` | No credit, or no free capacity.                                      | Add credit or pick another plan.                                            |
 | `TIR_WAIT_TIMEOUT`                            | `--wait` ran out; the resource still exists and is billed.           | `get` it, then `delete` it if you do not need it.                           |
 | `TIR_KUBERNETES_FAILED`                       | The cluster or a node pool failed; it still exists and is billed.    | Delete it, or add a replacement pool, then delete the failed one.           |
-| `TIR_KUBERNETES_UNAVAILABLE`                  | Kubernetes is not offered in this location.                          | Use `--location Delhi` or `--location Chennai`.                             |
+| `TIR_KUBERNETES_UNAVAILABLE`                  | Kubernetes is not offered in this location.                          | Use `--location Delhi`, `Chennai` or `Chennai3`.                            |
 | `TIR_KUBERNETES_ADDON_UNSUPPORTED`            | An add-on has no version for the chosen Kubernetes version.          | Pick another version with `version list`.                                   |
 | `TIR_KUBERNETES_AUTOSCALE_UNAVAILABLE`        | CPU or memory autoscaling is not offered here or for this plan.      | Use a fixed size with `--nodes`.                                            |
 | `TIR_KUBERNETES_LB_POOL_FAILED`               | The LoadBalancer IP pool could not be updated; nothing was attached. | Retry.                                                                      |
@@ -233,5 +235,5 @@ shows its default in help.
 - [TIR](./tir.md)
 - [TIR VMs](./tir-vm.md)
 - [TIR access](./tir-access.md): reserved IPs and SSH keys
-- [VPC](./vpc.md)
+- [TIR VPCs](./tir-vm.md#private-networks-with-vpc)
 - [Automation cookbook](./automation.md)

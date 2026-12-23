@@ -176,26 +176,26 @@ This page lists every code.
 
 ## TIR: containers
 
-| Code                                  | Exit | Meaning                                                |
-| ------------------------------------- | ---- | ------------------------------------------------------ |
-| `TIR_CONTAINER_COMMITTED`             | 1    | A committed container cannot be stopped or started.    |
-| `TIR_CONTAINER_FAILED`                | 1    | The container failed.                                  |
-| `TIR_CONTAINER_NAME_TAKEN`            | 1    | A container or VM already has that name.               |
-| `TIR_CONTAINER_NOT_CONVERTIBLE`       | 1    | This container cannot move to committed billing.       |
-| `TIR_CONTAINER_NOT_STOPPED`           | 1    | The container must be stopped first.                   |
-| `TIR_CONTAINER_NO_PUBLIC_IP`          | 1    | The container has no public IP to give back.           |
-| `TIR_CONTAINER_NO_SECURITY_GROUP`     | 1    | Attach a security group before adding SSH keys.        |
-| `TIR_CONTAINER_PLAN_NOT_OFFERED`      | 1    | The container's plan is not offered any more.          |
-| `TIR_CONTAINER_SAVED_IMAGE_FAILED`    | 1    | Saving the image failed.                               |
-| `TIR_CONTAINER_SAVED_IMAGE_IN_USE`    | 1    | The saved image is still in use.                       |
-| `TIR_CONTAINER_SAVED_IMAGE_NOT_READY` | 1    | The saved image is not finished yet.                   |
-| `TIR_CONTAINER_SAVING_IMAGE`          | 1    | The container is saving an image; try when it is done. |
-| `TIR_CONTAINER_SPOT_PREEMPTED`        | 1    | The spot container was stopped to free capacity.       |
-| `TIR_CONTAINER_SSH_IMAGE`             | 1    | This image needs SSH, so add-ons are not available.    |
-| `TIR_CONTAINER_SSH_UPDATE_FAILED`     | 1    | The SSH keys could not be updated.                     |
-| `TIR_CONTAINER_STOPPING`              | 1    | The container is stopping; try when it has stopped.    |
-| `TIR_CONTAINER_VPC_ALREADY_ATTACHED`  | 1    | The container already has a VPC IP.                    |
-| `TIR_CONTAINER_VPC_IP_FAILED`         | 1    | The VPC IP did not connect.                            |
+| Code                                  | Exit | Meaning                                                                                                                                  |
+| ------------------------------------- | ---- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| `TIR_CONTAINER_COMMITTED`             | 1    | A committed container cannot be stopped or started.                                                                                      |
+| `TIR_CONTAINER_FAILED`                | 1    | The container failed.                                                                                                                    |
+| `TIR_CONTAINER_NAME_TAKEN`            | 1    | A container or VM already has that name.                                                                                                 |
+| `TIR_CONTAINER_NOT_CONVERTIBLE`       | 1    | This container cannot move to committed billing.                                                                                         |
+| `TIR_CONTAINER_NOT_STOPPED`           | 1    | The container must be stopped first.                                                                                                     |
+| `TIR_CONTAINER_NO_PUBLIC_IP`          | 1    | The container has no public IP to give back.                                                                                             |
+| `TIR_CONTAINER_NO_SECURITY_GROUP`     | 1    | Attach a security group before adding SSH keys.                                                                                          |
+| `TIR_CONTAINER_PLAN_NOT_OFFERED`      | 1    | The container's plan is not offered any more.                                                                                            |
+| `TIR_CONTAINER_SAVED_IMAGE_FAILED`    | 1    | Saving the image failed.                                                                                                                 |
+| `TIR_CONTAINER_SAVED_IMAGE_IN_USE`    | 1    | The saved image is still in use.                                                                                                         |
+| `TIR_CONTAINER_SAVED_IMAGE_NOT_READY` | 1    | The saved image is not finished yet.                                                                                                     |
+| `TIR_CONTAINER_SAVING_IMAGE`          | 1    | The container is saving an image; try when it is done.                                                                                   |
+| `TIR_CONTAINER_SPOT_PREEMPTED`        | 1    | The spot container was reclaimed and cannot start again on a spot plan; move it to a CPU or GPU plan with `container upgrade --plan-id`. |
+| `TIR_CONTAINER_SSH_IMAGE`             | 1    | This image needs SSH, so add-ons are not available.                                                                                      |
+| `TIR_CONTAINER_SSH_UPDATE_FAILED`     | 1    | The SSH keys could not be updated.                                                                                                       |
+| `TIR_CONTAINER_STOPPING`              | 1    | The container is stopping; try when it has stopped.                                                                                      |
+| `TIR_CONTAINER_VPC_ALREADY_ATTACHED`  | 1    | The container already has a VPC IP.                                                                                                      |
+| `TIR_CONTAINER_VPC_IP_FAILED`         | 1    | The VPC IP did not connect.                                                                                                              |
 
 ## TIR: VMs and VM snapshots
 
@@ -315,32 +315,32 @@ This page lists every code.
 
 ## TIR: inference, models and Token Factory
 
-| Code                                    | Exit | Meaning                                                                 |
-| --------------------------------------- | ---- | ----------------------------------------------------------------------- |
-| `TIR_ENDPOINT_ALERT_NOT_ATTACHED`       | 1    | The alert is not attached to the endpoint.                              |
-| `TIR_ENDPOINT_ARGS_INVALID`             | 1    | E2E could not read `--command` or `--args`.                             |
-| `TIR_ENDPOINT_COMMITTED`                | 1    | A committed endpoint cannot be stopped.                                 |
-| `TIR_ENDPOINT_FAILED`                   | 1    | The endpoint failed.                                                    |
-| `TIR_ENDPOINT_NAME_TAKEN`               | 1    | An endpoint already has that name.                                      |
-| `TIR_ENDPOINT_NOT_READY`                | 1    | The endpoint must be ready first.                                       |
-| `TIR_ENDPOINT_NOT_RUNNING`              | 1    | Start the endpoint first.                                               |
-| `TIR_ENDPOINT_NOT_STOPPED`              | 1    | The endpoint is not stopped yet.                                        |
-| `TIR_ENDPOINT_UPDATE_UNSUPPORTED`       | 1    | E2E did not return a setting, so the endpoint cannot be updated safely. |
-| `TIR_ENDPOINT_VPC_ALREADY_ATTACHED`     | 1    | The endpoint already has a VPC IP.                                      |
-| `TIR_ENDPOINT_VPC_CONNECTING`           | 1    | The VPC IP is still connecting.                                         |
-| `TIR_ENDPOINT_VPC_IP_NOT_ATTACHED`      | 1    | The VPC IP is not attached to the endpoint.                             |
-| `TIR_ENDPOINT_VPC_SECURITY_GROUP`       | 1    | Attach a security group before adding a VPC IP.                         |
-| `TIR_MODEL_IN_USE`                      | 1    | A model endpoint uses the repository.                                   |
-| `TIR_MODEL_KEY_UNREADABLE`              | 1    | The repository's storage key could not be read.                         |
-| `TIR_MODEL_LIST_TOO_LARGE`              | 1    | There are too many objects to list at once. Use `--prefix`.             |
-| `TIR_MODEL_NAME_TAKEN`                  | 1    | A repository already has that name; deleted ones count.                 |
-| `TIR_TOKEN_FACTORY_BLOCKED`             | 1    | Token Factory is blocked for this project.                              |
-| `TIR_TOKEN_FACTORY_BUSY`                | 1    | Token Factory is busy; nothing was changed.                             |
-| `TIR_TOKEN_FACTORY_CREDIT_CHECK`        | 1    | Your credit could not be checked.                                       |
-| `TIR_TOKEN_FACTORY_KEY_LIMIT`           | 1    | The API key limit is reached.                                           |
-| `TIR_TOKEN_FACTORY_KEY_REVOKED`         | 1    | The API key is revoked.                                                 |
-| `TIR_TOKEN_FACTORY_KEY_SUPPORT_BLOCKED` | 1    | Support has blocked the API key.                                        |
-| `TIR_TOKEN_FACTORY_PRICING_UNAVAILABLE` | 1    | Pricing is not available right now.                                     |
+| Code                                    | Exit | Meaning                                                                            |
+| --------------------------------------- | ---- | ---------------------------------------------------------------------------------- |
+| `TIR_ENDPOINT_ALERT_NOT_ATTACHED`       | 1    | The alert is not attached to the endpoint.                                         |
+| `TIR_ENDPOINT_ARGS_INVALID`             | 1    | E2E could not read `--command` or `--args`.                                        |
+| `TIR_ENDPOINT_COMMITTED`                | 1    | A committed endpoint cannot be stopped or scaled below its committed worker count. |
+| `TIR_ENDPOINT_FAILED`                   | 1    | The endpoint failed.                                                               |
+| `TIR_ENDPOINT_NAME_TAKEN`               | 1    | An endpoint already has that name.                                                 |
+| `TIR_ENDPOINT_NOT_READY`                | 1    | The endpoint must be ready first.                                                  |
+| `TIR_ENDPOINT_NOT_RUNNING`              | 1    | Start the endpoint first.                                                          |
+| `TIR_ENDPOINT_NOT_STOPPED`              | 1    | The endpoint is not stopped yet.                                                   |
+| `TIR_ENDPOINT_UPDATE_UNSUPPORTED`       | 1    | E2E did not return a setting, so the endpoint cannot be updated safely.            |
+| `TIR_ENDPOINT_VPC_ALREADY_ATTACHED`     | 1    | The endpoint already has a VPC IP.                                                 |
+| `TIR_ENDPOINT_VPC_CONNECTING`           | 1    | The VPC IP is still connecting.                                                    |
+| `TIR_ENDPOINT_VPC_IP_NOT_ATTACHED`      | 1    | The VPC IP is not attached to the endpoint.                                        |
+| `TIR_ENDPOINT_VPC_SECURITY_GROUP`       | 1    | Attach a security group before adding a VPC IP.                                    |
+| `TIR_MODEL_IN_USE`                      | 1    | A model endpoint uses the repository.                                              |
+| `TIR_MODEL_KEY_UNREADABLE`              | 1    | The repository's storage key could not be read.                                    |
+| `TIR_MODEL_LIST_TOO_LARGE`              | 1    | There are too many objects to list at once. Use `--prefix`.                        |
+| `TIR_MODEL_NAME_TAKEN`                  | 1    | A repository already has that name; deleted ones count.                            |
+| `TIR_TOKEN_FACTORY_BLOCKED`             | 1    | Token Factory is blocked for this project.                                         |
+| `TIR_TOKEN_FACTORY_BUSY`                | 1    | Token Factory is busy; nothing was changed.                                        |
+| `TIR_TOKEN_FACTORY_CREDIT_CHECK`        | 1    | Your credit could not be checked.                                                  |
+| `TIR_TOKEN_FACTORY_KEY_LIMIT`           | 1    | The API key limit is reached.                                                      |
+| `TIR_TOKEN_FACTORY_KEY_REVOKED`         | 1    | The API key is revoked.                                                            |
+| `TIR_TOKEN_FACTORY_KEY_SUPPORT_BLOCKED` | 1    | Support has blocked the API key.                                                   |
+| `TIR_TOKEN_FACTORY_PRICING_UNAVAILABLE` | 1    | Pricing is not available right now.                                                |
 
 ## TIR: Kubernetes
 

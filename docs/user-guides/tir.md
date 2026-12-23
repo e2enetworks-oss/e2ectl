@@ -60,7 +60,7 @@ e2ectl container plan list --image-version-id <version-id>
   plans. The version id is what a container starts from.
 - `e2ectl container plan list` shows CPU, GPU and spot plans with their hourly price and the plan
   ids for hourly and committed billing. Pass `--image-version-id` to see only the plans that fit
-  that image. Committed plan ids and prices are in `--json`.
+  that image. Committed plan ids and prices are in `--json`. Prices exclude GST.
 
 Each `e2ectl container image list --json` item looks like this:
 
@@ -85,26 +85,28 @@ in [TIR VMs](./tir-vm.md), and Kubernetes clusters in [TIR Kubernetes](./tir-kub
 containers, VMs and endpoints on dedicated GPU nodes your account rents, see
 [TIR private clusters](./tir-private-cluster.md).
 
-Each `e2ectl container plan list --json` item looks like this:
+Each `e2ectl container plan list --json` item looks like this (the ids are examples):
 
 ```json
 {
   "available": true,
   "available_nodes": 6,
-  "committed": [{ "days": 30, "plan_id": 2699, "price": 3422 }],
+  "committed": [{ "days": 30, "plan_id": 1002, "price": 3422 }],
   "currency": "INR",
   "gpu": null,
-  "hourly": { "plan_id": 1565, "price": 4.7 },
+  "hourly": { "plan_id": 1001, "price": 4.7 },
   "memory": "8GB",
   "name": "C3.8GB",
   "series": "CPU",
-  "sku_id": 120,
+  "sku_id": 11,
   "variant": "e2e",
   "vcpu": 4
 }
 ```
 
-GPU plans have `"gpu": { "count": 1, "memory": "80GB", "type": "H100" }`. `available` is
+Plan ids are per product and location; a `sku_id` is the same everywhere. `series` is `CPU`,
+`GPU` or `SPOT_INSTANCE`. GPU plans have `"gpu": { "count": 1, "memory": "80GB", "type": "H100" }`.
+`available` is
 `false` when that plan has no free capacity right now; `available_nodes` is how many nodes are
 free, or `null` when the API does not say.
 
