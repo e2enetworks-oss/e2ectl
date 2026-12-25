@@ -2,13 +2,13 @@
 
 [![Verify](https://github.com/e2enetworks-oss/e2ectl/actions/workflows/verify.yml/badge.svg?branch=develop)](https://github.com/e2enetworks-oss/e2ectl/actions/workflows/verify.yml) [![Coverage](https://codecov.io/gh/e2enetworks-oss/e2ectl/branch/main/graph/badge.svg?flag=unit)](https://github.com/e2enetworks-oss/e2ectl/tree/main) [![Release](https://img.shields.io/github/v/release/e2enetworks-oss/e2ectl)](https://github.com/e2enetworks-oss/e2ectl/releases/latest) [![Docs](https://img.shields.io/badge/docs-blue)](./docs/user-guides/index.md) ![Node 24+](https://img.shields.io/badge/node-24%2B-339933?logo=node.js&logoColor=white) ![MIT](https://img.shields.io/badge/license-MIT-blue.svg)
 
-`e2ectl` is the command-line interface for [E2E Networks](https://www.e2enetworks.com/): the TIR AI platform and MyAccount, from the terminal.
+`e2ectl` is the command-line interface for TIR, the AI platform from
+[E2E Networks](https://www.e2enetworks.com/).
 
-`e2ectl` manages your TIR resources: containers, virtual machines, Kubernetes and Slurm training
-clusters, model endpoints, Token Factory, vector and PostgreSQL databases, storage, networking,
-alerts and API tokens. Every command has deterministic `--json` output for scripts and agents.
-
-Existing MyAccount customers use the same CLI with `e2ectl myaccount ...`.
+Launch GPU containers and virtual machines, run Kubernetes and Slurm training clusters, serve models
+on your own endpoints or call them through Token Factory, and manage vector and PostgreSQL
+databases, storage, networking, alerts and API tokens, all from your terminal. Every command can
+answer in JSON, so the same commands drive your scripts, CI pipelines and AI agents.
 
 ## Requirements
 
@@ -69,8 +69,7 @@ npm install -g @e2enetworks-oss/e2ectl@next
 
    `e2ectl container get <container-id>` then shows its app URL and SSH command.
 
-For more, see the [TIR guide](./docs/user-guides/tir.md). Existing MyAccount customers set up with
-`e2ectl configure --platform myaccount`; see the [quickstart guide](./docs/user-guides/quickstart.md).
+For more, see the [TIR guide](./docs/user-guides/tir.md).
 
 ## Common Workflows
 
@@ -113,7 +112,18 @@ TIR guides:
 - [TIR command reference](./docs/user-guides/tir-commands.md)
 - [Error codes](./docs/user-guides/error-codes.md)
 
-MyAccount guides, for existing MyAccount customers:
+## Contributors And Maintainers
+
+- [Contributing](./CONTRIBUTING.md) for local setup, architecture rules, tests, and PR expectations
+- [Maintaining e2ectl](./docs/maintainers/maintaining.md) for CI policy, branch flow, and promotion readiness
+- [Releasing e2ectl](./docs/maintainers/releasing.md) for publish and release execution
+
+## MyAccount
+
+Existing MyAccount customers use the same CLI with `e2ectl myaccount ...`. Set it up with
+`e2ectl configure --platform myaccount`; see the [quickstart guide](./docs/user-guides/quickstart.md).
+
+Guides:
 
 - [First node workflow](./docs/user-guides/workflows/first-node.md)
 - [Networking and storage workflow](./docs/user-guides/workflows/networking-and-storage.md)
@@ -130,9 +140,3 @@ MyAccount guides, for existing MyAccount customers:
 - [Security group](./docs/user-guides/myaccount-security-group.md)
 - [SSH key](./docs/user-guides/myaccount-ssh-key.md)
 - [Support ticket](./docs/user-guides/myaccount-support-ticket.md)
-
-## Contributors And Maintainers
-
-- [Contributing](./CONTRIBUTING.md) for local setup, architecture rules, tests, and PR expectations
-- [Maintaining e2ectl](./docs/maintainers/maintaining.md) for CI policy, branch flow, and promotion readiness
-- [Releasing e2ectl](./docs/maintainers/releasing.md) for publish and release execution
