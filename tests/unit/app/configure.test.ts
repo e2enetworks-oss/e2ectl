@@ -215,7 +215,7 @@ describe('e2ectl configure in a terminal', () => {
 
     expect(error.code).toBe('INVALID_CREDENTIALS');
     expect(error.suggestion).toContain(
-      'Platform Services > Personal Access Tokens'
+      'Account settings > Project Management > Personal Access Tokens'
     );
   });
 });

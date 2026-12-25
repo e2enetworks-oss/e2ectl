@@ -14,7 +14,8 @@ e2ectl --help
 
 ## 2. Create An API Key And Token
 
-Create an API key and token in TIR under Platform Services > Personal Access Tokens (existing
+Create an API key and token in TIR: open **Account settings > Project Management**, choose your
+project, and use the **Personal Access Tokens** tab (existing
 MyAccount customers can also use [MyAccount > API & IAM](https://myaccount.e2enetworks.com/services/apiiam)).
 Either one works for both TIR (`e2ectl`) and `e2ectl myaccount`. Keep them private. Do not paste
 them into tickets, chat threads, or screenshots.

@@ -236,7 +236,7 @@ async function saveKeyAndToken(
       details: check.message === undefined ? [] : [check.message],
       exitCode: EXIT_CODES.auth,
       suggestion:
-        'Create a new key and token in TIR (Platform Services > Personal Access Tokens) or MyAccount (API & IAM), then run `e2ectl configure` again.'
+        'Create a new key and token in TIR (Account settings > Project Management > Personal Access Tokens) or MyAccount (API & IAM), then run `e2ectl configure` again.'
     });
   }
 

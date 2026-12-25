@@ -30,8 +30,8 @@ npm install -g @e2enetworks-oss/e2ectl@next
 
 ## Quickstart
 
-1. Sign in to [TIR](https://tir.e2enetworks.com/) and create an API key and token under
-   **Platform Services > Personal Access Tokens**.
+1. Sign in to [TIR](https://tir.e2enetworks.com/), open **Account settings > Project Management**,
+   choose your project, and create an API key and token on the **Personal Access Tokens** tab.
 
 2. Set up `e2ectl`. It asks for the key and token, then your TIR account, project and location:
 
