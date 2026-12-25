@@ -9,7 +9,7 @@ describe('built CLI help', () => {
     expect(result.stderr).toBe('');
     expect(result.stdout).toContain(`Usage: ${CLI_COMMAND_NAME}`);
     expect(result.stdout).toContain('Commands:');
-    expect(result.stdout).toContain('config');
+    expect(result.stdout).toContain('profile');
     expect(result.stdout).toContain('myaccount');
   });
 
@@ -37,7 +37,7 @@ describe('built CLI help', () => {
   });
 
   it('does not expose config add in compiled help output', async () => {
-    const result = await runBuiltCli(['config', '--help']);
+    const result = await runBuiltCli(['profile', '--help']);
 
     expect(result.exitCode).toBe(0);
     expect(result.stderr).toBe('');

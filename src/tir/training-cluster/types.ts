@@ -23,7 +23,7 @@ export interface TirTrainingClusterApiSpecs {
   name?: string | null;
   series?: string | null;
   sku_id?: number | null;
-  // "e2e" or "indiaai".
+  // The plan family; only the standard one, e2e, renews a committed term.
   variant?: string | null;
 }
 
@@ -49,6 +49,8 @@ export interface TirTrainingClusterApiItem {
   } | null;
   // True as soon as login users are asked for.
   persistent_login_enabled?: boolean | null;
+  // True on clusters that had login users from the start.
+  ldap_by_default?: boolean | null;
   // Only on get. Some versions restart the controller on a Slurm configuration
   // change.
   chart_version?: string | null;
@@ -70,6 +72,10 @@ export interface TirTrainingClusterApiItem {
   // Only on get: the login node's address on the cluster's TIR VPC.
   tir_vpc_ip?: string | null;
   ssh_keys?: { label?: string | null; pk: number }[] | null;
+  // The admin user's login name and keys. When there is an admin, SSH logs
+  // in as that user, not root, and these are the keys that log in.
+  admin_ssh_keys?: { label?: string | null; pk: number }[] | null;
+  default_admin_login?: string | null;
   // Title Case with spaces: "Initializing Worker Nodes".
   status: string;
   workers?: { ready?: number | null; total?: number | null } | null;
@@ -81,6 +87,8 @@ export interface TirTrainingClusterApiImage {
   is_internal?: boolean;
   name: string;
   versions?: {
+    // True when clusters on this version get an admin login (not root).
+    default_admin?: boolean;
     description?: string;
     image_version_id: number;
     is_internal?: boolean;
@@ -274,7 +282,11 @@ export type TirTrainingClusterCreateBody = TirTrainingClusterPlacement & {
   sfs_mount_list: TirTrainingClusterMountBody[];
   // Only when --slurm-config-file is given.
   slurm_config?: Partial<TirTrainingClusterSlurmConfig>;
+  // The keys go to the admin user when the image has one, else to root.
+  admin_ssh_key_ids: number[];
   ssh_key_ids: number[];
+  // The SFS that holds each user's home directory; one of sfs_mount_list.
+  home_dir_sfs_id: number;
 };
 
 // ---- Output ----
@@ -423,6 +435,7 @@ export interface TirTrainingClusterCreateOptions
   planId?: string;
   privateClusterId?: string;
   securityGroupId?: string;
+  homeSfsId?: string;
   sfsId: string[];
   slurmConfigFile?: string;
   sshKeyId: string[];

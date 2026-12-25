@@ -53,7 +53,7 @@ describe('tir account list', () => {
 
     expect(output).toContain('owner@example.com');
     expect(output).toContain('Owner');
-    expect(output).toContain('Next: e2ectl tir project list --account-id <id>');
+    expect(output).toContain('Next: e2ectl project list --account-id <id>');
   });
 
   it('emits deterministic JSON with missing owner fields filled in', async () => {

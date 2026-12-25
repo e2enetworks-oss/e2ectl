@@ -132,7 +132,7 @@ async function freeNodes(
     const [sku] = await client.listPlans(privateCloudId);
     return sku === undefined ? 0 : (sku.available_inventory_count ?? undefined);
   } catch (error: unknown) {
-    // No machine type with room left answers 412, not an empty list.
+    // A 412 counts as no room left.
     if (error instanceof AppError && error.httpStatus === 412) {
       return 0;
     }

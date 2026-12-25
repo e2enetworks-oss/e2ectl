@@ -63,8 +63,7 @@ describe('tir help', () => {
         .map((line) => line.trim())
         .filter(
           (line) =>
-            line.startsWith('e2ectl tir ') &&
-            line.includes(` ${command.name()} `)
+            line.startsWith('e2ectl ') && line.includes(` ${command.name()} `)
         )
         .map((line) => ({
           line,
@@ -86,16 +85,16 @@ describe('tir help', () => {
   });
 
   it.each([
-    ['kubernetes node-pool get', 0, 'e2ectl tir kubernetes list'],
+    ['kubernetes node-pool get', 0, 'e2ectl kubernetes list'],
     [
       'kubernetes node-pool get',
       1,
-      'e2ectl tir kubernetes node-pool list <clusterId>'
+      'e2ectl kubernetes node-pool list <clusterId>'
     ],
-    ['vm snapshot create', 0, 'e2ectl tir vm list'],
-    ['vm snapshot delete', 0, 'e2ectl tir vm snapshot list'],
-    ['autoscale-group get', 0, 'e2ectl tir autoscale-group list'],
-    ['alert group get', 0, 'e2ectl tir alert group list']
+    ['vm snapshot create', 0, 'e2ectl vm list'],
+    ['vm snapshot delete', 0, 'e2ectl vm snapshot list'],
+    ['autoscale-group get', 0, 'e2ectl autoscale-group list'],
+    ['alert group get', 0, 'e2ectl alert group list']
   ])('%s says where argument %i comes from', (path, index, source) => {
     expect(find(path).registeredArguments[index]?.description).toBe(
       `From \`${source}\`.`
@@ -103,35 +102,31 @@ describe('tir help', () => {
   });
 
   it.each([
-    ['vm dataset attach', '--dataset-id', 'e2ectl tir dataset list'],
-    ['vm dataset detach', '--dataset-id', 'e2ectl tir vm dataset list <vmId>'],
+    ['vm dataset attach', '--dataset-id', 'e2ectl dataset list'],
+    ['vm dataset detach', '--dataset-id', 'e2ectl vm dataset list <vmId>'],
     [
       'container ssh-key detach',
       '--ssh-key-id',
-      'e2ectl tir container get <containerId>'
+      'e2ectl container get <containerId>'
     ],
-    ['endpoint vpc-ip attach', '--vpc-ip-id', 'e2ectl tir vpc-ip list'],
+    ['endpoint vpc-ip attach', '--vpc-ip-id', 'e2ectl vpc-ip list'],
     [
       'endpoint vpc-ip detach',
       '--vpc-ip-id',
-      'e2ectl tir endpoint get <endpointId>'
+      'e2ectl endpoint get <endpointId>'
     ],
     [
       'autoscale-group vpc detach',
       '--vpc-id',
-      'e2ectl tir autoscale-group vpc get <groupId>'
+      'e2ectl autoscale-group vpc get <groupId>'
     ],
-    ['vm snapshot list', '--vm-id', 'e2ectl tir vm list'],
+    ['vm snapshot list', '--vm-id', 'e2ectl vm list'],
     [
       'container alert attach',
       '--alert-id',
-      'e2ectl tir alert list --resource-type container'
+      'e2ectl alert list --resource-type container'
     ],
-    [
-      'vm alert attach',
-      '--alert-id',
-      'e2ectl tir alert list --resource-type vm'
-    ]
+    ['vm alert attach', '--alert-id', 'e2ectl alert list --resource-type vm']
   ])('%s %s names its source', (path, long, source) => {
     expect(flag(path, long).description).toContain(`\`${source}\``);
   });
@@ -193,11 +188,14 @@ describe('tir help', () => {
           );
     const page = [
       '# TIR Command Reference',
-      'Every `e2ectl tir` command. Add `--help` to a command for its flags.',
-      ...tir.commands.flatMap((product) => [
-        `## tir ${product.name()}`,
-        lines(product, `tir ${product.name()}`).join('\n')
-      ])
+      'Every TIR command. Add `--help` to a command for its flags.',
+      // configure is hidden: e2ectl configure is the setup customers run.
+      ...tir.commands
+        .filter((product) => product.name() !== 'configure')
+        .flatMap((product) => [
+          `## ${product.name()}`,
+          lines(product, product.name()).join('\n')
+        ])
     ].join('\n\n');
 
     await expect(

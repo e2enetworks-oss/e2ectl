@@ -183,7 +183,7 @@ describe('tir vm snapshot list', () => {
     expect(error.code).toBe('TIR_NOT_FOUND');
     expect(error.exitCode).toBe(1);
     expect(error.suggestion).toBe(
-      'Run `e2ectl tir project list`, then `e2ectl tir configure`.'
+      'Run `e2ectl project list`, then `e2ectl configure`.'
     );
   });
 
@@ -193,7 +193,7 @@ describe('tir vm snapshot list', () => {
     });
 
     expect(await harness.run(['list'], { json: false })).toContain(
-      'No snapshots found. Take one with `e2ectl tir vm snapshot create <vmId>`.'
+      'No snapshots found. Take one with `e2ectl vm snapshot create <vmId>`.'
     );
   });
 });
@@ -230,7 +230,7 @@ describe('tir vm snapshot create', () => {
     expect(harness.client.createSnapshot).toHaveBeenCalledWith(4102, {});
     expect(harness.client.listVmSnapshots).not.toHaveBeenCalled();
     expect(output).toBe(
-      'Snapshot 9001 (pre-upgrade) is being taken. Check it with `e2ectl tir vm snapshot list --vm-id 4102`.\n'
+      'Snapshot 9001 (pre-upgrade) is being taken. Check it with `e2ectl vm snapshot list --vm-id 4102`.\n'
     );
   });
 
@@ -362,7 +362,7 @@ describe('tir vm snapshot create', () => {
     expect(error.code).toBe('TIR_WRITE_UNCERTAIN');
     expect(error.exitCode).toBe(1);
     expect(error.message).toBe('The snapshot request may not have completed.');
-    expect(error.suggestion).toContain('tir vm snapshot list --vm-id 4102');
+    expect(error.suggestion).toContain('vm snapshot list --vm-id 4102');
     expect(error.details).toEqual([]);
   });
 
@@ -516,7 +516,7 @@ describe('tir vm snapshot create', () => {
       'Snapshot 9001 is still being taken and may still finish.'
     );
     expect(error.suggestion).toBe(
-      'Check `e2ectl tir vm snapshot list --vm-id 4102`; if it failed, delete it with `e2ectl tir vm snapshot delete 9001` and take it again.'
+      'Check `e2ectl vm snapshot list --vm-id 4102`; if it failed, delete it with `e2ectl vm snapshot delete 9001` and take it again.'
     );
     expect(error.doneIds).toEqual([9001]);
     expect(harness.stdout.buffer).toBe('');

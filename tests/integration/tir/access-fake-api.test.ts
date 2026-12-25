@@ -484,7 +484,7 @@ describe('TIR access products against a fake TIR API', () => {
       expect(deleted.exitCode).toBe(1);
       expect(deleted.stderr).toContain('currently in use');
       expect(deleted.stderr).toContain(
-        'tir container startup-script detach <containerId> --startup-script-id 9'
+        'e2ectl container startup-script detach <containerId> --startup-script-id 9'
       );
     } finally {
       await stopFixture(fixture);

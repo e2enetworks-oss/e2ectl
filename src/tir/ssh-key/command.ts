@@ -40,7 +40,7 @@ export function buildTirSshKeyCommand(runtime: CliRuntime): Command {
     );
   };
 
-  command.helpCommand('help [command]', 'Show help for a tir ssh-key command');
+  command.helpCommand('help [command]', 'Show help for a ssh-key command');
 
   addProfileOption(
     command.command('list').description('List your TIR SSH keys.')

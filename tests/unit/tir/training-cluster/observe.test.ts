@@ -164,7 +164,7 @@ describe('tir training-cluster metric list', () => {
       code: 'USAGE',
       exitCode: 2,
       message: 'Training cluster 501 has no node e2e_node_9.',
-      suggestion: 'Run `e2ectl tir training-cluster node list 501`.'
+      suggestion: 'Run `e2ectl training-cluster node list 501`.'
     });
   });
 
@@ -329,7 +329,7 @@ describe('tir training-cluster metric get', () => {
     );
     await expect(runCli([...GET, 'gpu_power'], mocks)).rejects.toMatchObject({
       message: 'Training cluster 501 reports no nodes yet.',
-      suggestion: 'Check `e2ectl tir training-cluster node list 501`.'
+      suggestion: 'Check `e2ectl training-cluster node list 501`.'
     });
   });
 

@@ -818,7 +818,7 @@ describe('endpoint command groups and prompts', () => {
         }
       });
       await program.parseAsync(['node', 'e2ectl', ...path]);
-      expect(text).toContain(`Usage: e2ectl ${path.join(' ')}`);
+      expect(text).toContain(`Usage: e2ectl ${path.slice(1).join(' ')}`);
     }
   });
 

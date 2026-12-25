@@ -8,9 +8,9 @@ import {
   explainParameterGroupError,
   explainScheduleError,
   explainSnapshotError,
-  explainUserError,
-  liveExtensions
-} from '../../../../src/tir/database/service.js';
+  explainUserError
+} from '../../../../src/tir/database/errors.js';
+import { liveExtensions } from '../../../../src/tir/database/context.js';
 
 function failed(
   message: string,
@@ -251,6 +251,16 @@ describe('tir database error explanations', () => {
       explainUserError(uncertain, 1)
     ]) {
       expect(explained).toBe(uncertain);
+    }
+  });
+
+  it('keeps a schedule write with an unknown outcome uncertain at any status', () => {
+    for (const httpStatus of [400, 412]) {
+      const uncertain = new AppError('Request failed', {
+        code: 'TIR_WRITE_UNCERTAIN',
+        httpStatus
+      });
+      expect(explainScheduleError(uncertain, 1)).toBe(uncertain);
     }
   });
 

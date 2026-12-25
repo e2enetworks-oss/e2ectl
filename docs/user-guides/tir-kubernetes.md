@@ -2,30 +2,30 @@
 
 ## What This Command Group Does
 
-`e2ectl tir kubernetes` manages a Kubernetes cluster in your TIR project. E2E runs the control
+`e2ectl kubernetes` manages a Kubernetes cluster in your TIR project. E2E runs the control
 plane; you choose the Kubernetes version, the control plane size, one worker node pool and the VPC
 the cluster joins, then connect with `kubectl`.
 
 ## Before You Start
 
-- Kubernetes is offered in Delhi and Chennai.
-- Set the TIR context once with `e2ectl tir account list`, `e2ectl tir project list` and
-  `e2ectl tir configure`, or pass `--account-id`, `--project-id` and `--location` on each command.
+- Kubernetes is offered in Delhi, Chennai and Chennai3.
+- Set the TIR context once with `e2ectl account list`, `e2ectl project list` and
+  `e2ectl configure`, or pass `--account-id`, `--project-id` and `--location` on each command.
 - Have an **Active** TIR VPC with a subnet in the same project and location. The cluster uses the
-  VPC's first subnet. Create one with `e2ectl tir vpc create --name <name> --cidr 172.16.0.0/16
+  VPC's first subnet. Create one with `e2ectl vpc create --name <name> --cidr 172.16.0.0/16
 --wait`; a VPC is billed while it exists. Free ranges differ per location; a rejected CIDR lists
   them.
 - If you will expose Services of type LoadBalancer, reserve a public IP first with
-  `e2ectl tir reserved-ip create`.
+  `e2ectl reserved-ip create`.
 - Install `kubectl` within one minor version of the cluster (Kubernetes' own skew policy);
   `version list` shows the versions offered.
 
 ## Create A Cluster
 
 ```bash
-e2ectl tir kubernetes version list
-e2ectl tir kubernetes plan list
-e2ectl tir kubernetes create --name prod --version-id 7 --vpc-id 55 \
+e2ectl kubernetes version list
+e2ectl kubernetes plan list
+e2ectl kubernetes create --name prod --version-id 7 --vpc-id 55 \
   --control-plane-plan-id <plan-id> --control-plane-nodes 3 \
   --node-pool-name workers --node-pool-plan-id <plan-id> --node-pool-nodes 3 --wait
 ```
@@ -35,8 +35,8 @@ e2ectl tir kubernetes create --name prod --version-id 7 --vpc-id 55 \
   counts, plus the storage price per GB per month.
 - `--control-plane-nodes` is 1, 3 or 5 on a CPU plan. The control plane takes a CPU plan only.
 - `create` adds one worker pool. Add more with `node-pool create` after the cluster is ready.
-- `--wait` waits for the cluster and every worker pool to be ready. It takes 10 to 30 minutes in
-  total. A pool that failed stops the wait even when the cluster itself says `ready`; `get` and
+- `--wait` waits for the cluster and every worker pool to be ready. It gives up after 60 minutes
+  unless you set `--wait-timeout`. A pool that failed stops the wait even when the cluster itself says `ready`; `get` and
   `list` show the failed pool too.
 - A cluster name stays taken while a cluster is being deleted, or has failed and not been deleted.
 
@@ -50,11 +50,11 @@ another product's. `plan list --json` carries the committed plan ids and prices.
 ## Connect With kubectl
 
 ```bash
-e2ectl tir kubernetes kubeconfig update 103
+e2ectl kubernetes kubeconfig update 103
 kubectl get nodes
 ```
 
-`get` shows `API endpoint: -` until the platform records it; `kubeconfig update` works regardless.
+`kubeconfig get` and `kubeconfig update` work once the cluster is `worker_joined` or `ready`.
 
 `kubeconfig update` fetches the cluster kubeconfig and merges it into your kubeconfig file. It:
 
@@ -87,12 +87,12 @@ Kubernetes **update** permission, not the delete permission. A missing permissio
 ## Node Pools
 
 ```bash
-e2ectl tir kubernetes node-pool list 103
-e2ectl tir kubernetes node-pool get 103 412
-e2ectl tir kubernetes node-pool scale 103 412 --nodes 5 --wait
-e2ectl tir kubernetes node-pool scale 103 412 --min-nodes 2 --max-nodes 8 --cpu-target 70
-e2ectl tir kubernetes node-pool update 103 413 --label role=system --taint dedicated=system:NoSchedule
-e2ectl tir kubernetes node-pool delete 103 413 --force --wait
+e2ectl kubernetes node-pool list 103
+e2ectl kubernetes node-pool get 103 412
+e2ectl kubernetes node-pool scale 103 412 --nodes 5 --wait
+e2ectl kubernetes node-pool scale 103 412 --min-nodes 2 --max-nodes 8 --cpu-target 70
+e2ectl kubernetes node-pool update 103 413 --label role=system --taint dedicated=system:NoSchedule
+e2ectl kubernetes node-pool delete 103 413 --force --wait
 ```
 
 - Pools can change once the cluster is `worker_joined` or `ready`.
@@ -115,23 +115,24 @@ Every plan flag takes the **hourly** plan id. Committed billing adds the frozen 
 
 ```bash
 # At create, per pool: --control-plane-... or --node-pool-...
-e2ectl tir kubernetes create ... \
+e2ectl kubernetes create ... \
   --node-pool-billing-type committed --node-pool-committed-plan-id 2699 \
   --node-pool-post-commit-behavior hourly
 # Add a committed pool
-e2ectl tir kubernetes node-pool create 103 --name system --plan-id <plan-id> \
+e2ectl kubernetes node-pool create 103 --name system --plan-id <plan-id> \
   --billing-type committed --committed-plan-id <committed-plan-id>
 # Move an existing pool, including the control plane, to committed
-e2ectl tir kubernetes node-pool update 103 412 --billing-type committed \
+e2ectl kubernetes node-pool update 103 412 --billing-type committed \
   --committed-plan-id <committed-plan-id> --post-commit-behavior hourly
 # Change a committed pool's renewal
-e2ectl tir kubernetes node-pool update 103 412 --post-commit-behavior auto-renew
+e2ectl kubernetes node-pool update 103 412 --post-commit-behavior auto-renew
 ```
 
 - `--post-commit-behavior` is `auto-renew` or `hourly`; Kubernetes has no delete-at-end-of-term
   option.
-- The CLI asks before any committed charge, which is taken now and is not refunded; `--force`
-  skips the question in scripts.
+- The CLI asks before any committed charge, which is taken now and is not refunded. The question
+  also says what happens to each committed pool at the end of its term. `--force` skips the
+  question in scripts.
 - Committed pools cannot be scaled or autoscaled until the commitment ends.
 - A failed cluster still bills its control plane until you delete it.
 - **Storage**: persistent volumes you create in the cluster are billed per GB-month on their
@@ -140,9 +141,9 @@ e2ectl tir kubernetes node-pool update 103 412 --post-commit-behavior auto-renew
 ## LoadBalancer Addresses
 
 ```bash
-e2ectl tir kubernetes reserved-ip list 103
-e2ectl tir kubernetes reserved-ip attach 103 --reserved-ip-id 901
-e2ectl tir kubernetes reserved-ip detach 103 --reserved-ip-id 901 --reserved-ip-id 902 --force
+e2ectl kubernetes reserved-ip list 103
+e2ectl kubernetes reserved-ip attach 103 --reserved-ip-id 901
+e2ectl kubernetes reserved-ip detach 103 --reserved-ip-id 901 --reserved-ip-id 902 --force
 ```
 
 - Attach only public reserved IPs, and only once the cluster is `worker_joining`, `worker_joined`
@@ -156,9 +157,9 @@ e2ectl tir kubernetes reserved-ip detach 103 --reserved-ip-id 901 --reserved-ip-
 ## Monitoring
 
 ```bash
-e2ectl tir kubernetes metric list 103
-e2ectl tir kubernetes metric list 103 --node-name cluster-103-np-412-abc12
-e2ectl tir kubernetes metric list 103 --interval 30d
+e2ectl kubernetes metric list 103
+e2ectl kubernetes metric list 103 --node-name cluster-103-np-412-abc12
+e2ectl kubernetes metric list 103 --interval 30d
 ```
 
 `metric list` shows cluster health and one row per node; `--node-name` shows one node and its
@@ -169,7 +170,7 @@ reported print `-`, not zero. GPU figures appear on GPU nodes.
 ## Delete A Cluster
 
 ```bash
-e2ectl tir kubernetes delete 103 --force --wait
+e2ectl kubernetes delete 103 --force --wait
 ```
 
 Deleting removes all pools, nodes and the volumes on the cluster's storage. Reserved IPs return to
@@ -193,8 +194,9 @@ Errors carry a `code` that scripts can branch on.
 
 | Code                                          | What it means                                                        | What to do                                                                  |
 | --------------------------------------------- | -------------------------------------------------------------------- | --------------------------------------------------------------------------- |
-| `TIR_KUBERNETES_VPC_NOT_READY`                | The VPC was not found or is not Active.                              | Create an Active VPC with `tir vpc create ... --wait`.                      |
+| `TIR_KUBERNETES_VPC_NOT_READY`                | The VPC was not found or is not Active.                              | Create an Active VPC with `e2ectl vpc create ... --wait`.                   |
 | `USAGE`                                       | A flag is invalid, or the VPC has no subnet.                         | Read the message; it names the flag to fix.                                 |
+| `TIR_NOT_RUNNING`                             | The cluster is not `worker_joined` or `ready` yet.                   | Wait, or create it with `--wait`.                                           |
 | `TIR_KUBERNETES_NAME_TAKEN`                   | The cluster name is already used in the project.                     | Pick another `--name`.                                                      |
 | `TIR_KUBERNETES_VERSION_UNAVAILABLE`          | The version is not offered.                                          | Run `version list`.                                                         |
 | `TIR_KUBERNETES_POOL_NAME_TAKEN`              | The pool name exists on the cluster.                                 | Pick another `--name`.                                                      |
@@ -208,7 +210,7 @@ Errors carry a `code` that scripts can branch on.
 | `TIR_INSUFFICIENT_CREDIT` / `TIR_NO_CAPACITY` | No credit, or no free capacity.                                      | Add credit or pick another plan.                                            |
 | `TIR_WAIT_TIMEOUT`                            | `--wait` ran out; the resource still exists and is billed.           | `get` it, then `delete` it if you do not need it.                           |
 | `TIR_KUBERNETES_FAILED`                       | The cluster or a node pool failed; it still exists and is billed.    | Delete it, or add a replacement pool, then delete the failed one.           |
-| `TIR_KUBERNETES_UNAVAILABLE`                  | Kubernetes is not offered in this location.                          | Use `--location Delhi` or `--location Chennai`.                             |
+| `TIR_KUBERNETES_UNAVAILABLE`                  | Kubernetes is not offered in this location.                          | Use `--location Delhi`, `Chennai` or `Chennai3`.                            |
 | `TIR_KUBERNETES_ADDON_UNSUPPORTED`            | An add-on has no version for the chosen Kubernetes version.          | Pick another version with `version list`.                                   |
 | `TIR_KUBERNETES_AUTOSCALE_UNAVAILABLE`        | CPU or memory autoscaling is not offered here or for this plan.      | Use a fixed size with `--nodes`.                                            |
 | `TIR_KUBERNETES_LB_POOL_FAILED`               | The LoadBalancer IP pool could not be updated; nothing was attached. | Retry.                                                                      |
@@ -232,5 +234,5 @@ shows its default in help.
 - [TIR](./tir.md)
 - [TIR VMs](./tir-vm.md)
 - [TIR access](./tir-access.md): reserved IPs and SSH keys
-- [VPC](./vpc.md)
+- [TIR VPCs](./tir-vm.md#private-networks-with-vpc)
 - [Automation cookbook](./automation.md)

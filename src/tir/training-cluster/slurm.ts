@@ -2,6 +2,7 @@
 // file, partitions, and the checks the API would make, so a mistake is named
 // before anything is sent. The API stays the authority on slurm.conf keys
 // and values.
+import { readTextInput } from '../../core/text-input.js';
 import { usageError } from './errors.js';
 import type {
   TirTrainingClusterApiPartition,
@@ -105,7 +106,7 @@ export function parseSlurmConfigFile(
   const fail = (message: string) =>
     usageError(
       `${flag}: ${message}`,
-      `Start from \`e2ectl tir training-cluster slurm-config get <id> --json\` (its item).`
+      `Start from \`e2ectl training-cluster slurm-config get <id> --json\` (its item).`
     );
   let value: unknown;
   try {
@@ -186,8 +187,7 @@ function parsePartition(
 }
 
 // Partitions select nodes, so a new cluster cannot have any yet; without
-// partitions the create serializer accepts only the built-in "all" partition
-// as the default.
+// partitions, create takes only the built-in "all" partition as the default.
 const BUILT_IN_PARTITION = 'all';
 
 export function assertCreatable(
@@ -202,7 +202,7 @@ export function assertCreatable(
   if ((config.partitions ?? []).length > 0 || hasDefault) {
     throw usageError(
       '--slurm-config-file: a new cluster cannot have partitions or a default_partition yet.',
-      'Drop "partitions" and "default_partition" from the file, then add them with `e2ectl tir training-cluster partition add` after create.'
+      'Drop "partitions" and "default_partition" from the file, then add them with `e2ectl training-cluster partition add` after create.'
     );
   }
 }
@@ -294,6 +294,8 @@ export function withResolvedDefault(
 
 // Partitions Slurm shows that the saved configuration lacks are kept, as
 // the console's partition table keeps them, so a write never drops them.
+// One that names a node outside the cluster stays a read-only live row, as
+// in the console: saving it back would be refused.
 export function adoptLivePartitions(
   config: TirTrainingClusterSlurmConfig,
   live: TirTrainingClusterApiPartition[],
@@ -302,12 +304,16 @@ export function adoptLivePartitions(
   const adopted = live
     .filter((row) => !isPlatformPartition(row.partition_name))
     .filter((row) => findPartition(config, row.partition_name) === -1)
-    .map((row) => ({
+    .map((row) => ({ nodes: liveNodes(row, clusterNodes), row }))
+    .filter(({ nodes }) =>
+      nodes.every((node) => isClusterNode(node, clusterNodes))
+    )
+    .map(({ nodes, row }) => ({
       ...emptyPartition(),
       default_time: row.default_time ?? '',
       max_time: row.max_time ?? 'UNLIMITED',
       name: row.partition_name,
-      nodes: liveNodes(row, clusterNodes),
+      nodes,
       state: row.state ?? 'UP'
     }));
   return adopted.length === 0
@@ -406,15 +412,24 @@ export function assertPartitionName(
   if (findPartition(config, name) !== -1) {
     throw usageError(
       `Partition ${name} already exists.`,
-      'Change it with `e2ectl tir training-cluster partition update`, or pick another name.'
+      'Change it with `e2ectl training-cluster partition update`, or pick another name.'
     );
   }
   if (config.partitions.length >= MAX_PARTITIONS) {
     throw usageError(
       `A cluster can have at most ${MAX_PARTITIONS} partitions.`,
-      'Remove one first with `e2ectl tir training-cluster partition remove`.'
+      'Remove one first with `e2ectl training-cluster partition remove`.'
     );
   }
+}
+
+// With no node list to check against, every node is taken as the cluster's.
+function isClusterNode(node: string, clusterNodes: string[]): boolean {
+  return (
+    node === ALL_NODES ||
+    clusterNodes.length === 0 ||
+    clusterNodes.includes(node)
+  );
 }
 
 export function assertNodes(nodes: string[], clusterNodes: string[]): void {
@@ -424,12 +439,7 @@ export function assertNodes(nodes: string[], clusterNodes: string[]): void {
       'Pass --node-name <name> (repeat for more), or --node-name ALL for every node.'
     );
   }
-  const unknown = nodes.find(
-    (node) =>
-      node !== ALL_NODES &&
-      clusterNodes.length > 0 &&
-      !clusterNodes.includes(node)
-  );
+  const unknown = nodes.find((node) => !isClusterNode(node, clusterNodes));
   if (unknown !== undefined) {
     throw usageError(
       `${unknown} is not a Slurm node of this cluster.`,
@@ -467,4 +477,13 @@ export function toLogLines(data: unknown): string[] {
 
 function isObject(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+export async function readSlurmConfig(
+  path: string
+): Promise<Partial<TirTrainingClusterSlurmConfig>> {
+  return parseSlurmConfigFile(
+    await readTextInput(path, '--slurm-config-file'),
+    '--slurm-config-file'
+  );
 }

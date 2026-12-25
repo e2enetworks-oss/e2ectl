@@ -211,7 +211,7 @@ describe('renderTirTokenFactoryResult', () => {
 
   it('renders an empty key list hint and every status', () => {
     expect(render({ action: 'api-key-list', items: [] })).toBe(
-      'No API keys yet. Create one with `e2ectl tir token-factory api-key create`.\n'
+      'No API keys yet. Create one with `e2ectl token-factory api-key create`.\n'
     );
 
     const table = render({

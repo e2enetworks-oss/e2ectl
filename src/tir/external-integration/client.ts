@@ -2,9 +2,8 @@
 // - The list is paged; page_no and per_page fetch one page, and total_count
 //   rides beside data in the reply.
 // - Only id, name and integration_type are used. The token is never returned.
-// - The detail read answers 201, not 200.
 // - Create and update check the token with Hugging Face, GitHub or W&B before
-//   saving; a rejected token is a 400.
+//   saving.
 import type { ApiEnvelope, ApiTransport } from '../../http/index.js';
 import type { TirExternalIntegrationApiItem } from './types.js';
 

@@ -10,32 +10,20 @@ The guides are split into two paths:
 ## Start Here
 
 - [Quickstart](./quickstart.md) for the safest first path from install to a working profile
-- [Create your first node](./workflows/first-node.md) for the first complete operator journey
 - [TIR containers](./tir-containers.md) to create your first TIR container
+- [TIR](./tir.md) for the TIR account, project and location every TIR command uses
 - [Automation cookbook](./automation.md) if you are scripting from day one
 - [Error codes](./error-codes.md) for every `code` and exit code the CLI can return
 
 ## Common Tasks
 
-- [Networking and storage workflow](./workflows/networking-and-storage.md) to attach VPCs, volumes, reserved IPs, security groups, and SSH keys to a node
 - [Troubleshooting](./troubleshooting.md) for auth, context, catalog, and non-interactive failures
+- [Profiles](./profile.md) to list, choose and remove saved profiles
 
 ## Command Guides
 
-- [Config](./config.md)
-- [Project](./project.md)
-- [DBaaS](./dbaas.md)
-- [EOS](./eos.md)
-- [Load Balancer](./load-balancer.md)
-- [SSL](./ssl.md)
-- [Node](./node.md)
-- [Image](./image.md)
-- [Reserved IP](./reserved-ip.md)
-- [Volume](./volume.md)
-- [VPC](./vpc.md)
-- [Security group](./security-group.md)
-- [SSH key](./ssh-key.md)
-- [Support ticket](./support-ticket.md)
+TIR guides:
+
 - [TIR](./tir.md)
 - [TIR command reference](./tir-commands.md)
 - [TIR containers](./tir-containers.md)
@@ -57,4 +45,22 @@ The guides are split into two paths:
 - [TIR firewalls](./tir-firewall.md)
 - [TIR private clusters](./tir-private-cluster.md)
 
-Command-guide filenames match the CLI command families so you can jump from `e2ectl <command> --help` directly into the matching page.
+MyAccount guides, for existing MyAccount customers:
+
+- [Create your first node](./workflows/first-node.md) for the first complete node journey
+- [Networking and storage workflow](./workflows/networking-and-storage.md) to attach VPCs, volumes, reserved IPs, security groups, and SSH keys to a node
+- [Project](./myaccount-project.md)
+- [DBaaS](./myaccount-dbaas.md)
+- [EOS](./myaccount-eos.md)
+- [Load Balancer](./myaccount-load-balancer.md)
+- [SSL](./myaccount-ssl.md)
+- [Node](./myaccount-node.md)
+- [Image](./myaccount-image.md)
+- [Reserved IP](./myaccount-reserved-ip.md)
+- [Volume](./myaccount-volume.md)
+- [VPC](./myaccount-vpc.md)
+- [Security group](./myaccount-security-group.md)
+- [SSH key](./myaccount-ssh-key.md)
+- [Support ticket](./myaccount-support-ticket.md)
+
+TIR guides are named `tir-<command>.md`. MyAccount guides are named `myaccount-<command>.md` and are for existing MyAccount customers.

@@ -214,7 +214,9 @@ describe('tir training-cluster against a fake TIR API', () => {
           ],
           security_group_id: 41,
           waited: true,
-          warnings: ['Using security group 41 (Default-SSH-Security-Group)']
+          warnings: [
+            "Using security group 41 (Default-SSH-Security-Group), the project's SSH group."
+          ]
         });
         expect(result.stdout).not.toContain('owner@example.com');
         expect(result.stdout).not.toContain('AAAAsecret');
@@ -340,7 +342,7 @@ describe('tir training-cluster against a fake TIR API', () => {
       'TIR_TRAINING_CLUSTER_UNAVAILABLE'
     ]
   ])(
-    'hides the internal Slurm guard text in a 412',
+    'hides the API guard text in a 412',
     async (text, code) => {
       await withFixture(
         {
@@ -355,7 +357,7 @@ describe('tir training-cluster against a fake TIR API', () => {
           expect(result.exitCode).toBe(1);
           expect(JSON.parse(result.stderr)).toMatchObject({ error: { code } });
           expect(`${result.stdout}${result.stderr}`).not.toMatch(
-            /Chart|operator|SlurmLocationConfig|admin/
+            /Chart|operator|Slurm configuration|admin/
           );
         }
       );
@@ -983,7 +985,7 @@ describe('tir training-cluster against a fake TIR API', () => {
     );
   }, 30_000);
 
-  it('keeps a training cluster address with tir reserved-ip reserve', async () => {
+  it('keeps a training cluster address with reserved-ip reserve', async () => {
     await withFixture(
       {
         [`PUT ${TC}501/`]: () =>

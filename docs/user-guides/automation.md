@@ -7,7 +7,7 @@ This guide turns the same command model from the interactive docs into safer scr
 - discover exact ids first with list commands (including `os list` and `plan list`)
 - set up once with `e2ectl configure` (flags only, no prompts), or skip saved profiles and use
   environment variables
-- store defaults once with `config import --no-input`
+- existing MyAccount customers can store defaults once with `profile import --no-input`
 - use `--json` when a later step needs machine-readable output
 - avoid inline secrets on the command line where they can leak into shell history
 
@@ -31,7 +31,7 @@ export E2E_API_KEY=<key> E2E_AUTH_TOKEN=<token>
 export E2E_MYACCOUNT_PROJECT_ID=<project-id> E2E_MYACCOUNT_LOCATION=Chennai  # MyAccount
 export E2E_TIR_ACCOUNT_ID=<account-id> E2E_TIR_PROJECT_ID=<project-id> E2E_TIR_LOCATION=Delhi  # TIR
 e2ectl --json myaccount node list
-e2ectl --json tir container image list
+e2ectl --json container image list
 ```
 
 ## Recipe: Pick A Saved Profile Per Job
@@ -46,7 +46,7 @@ e2ectl --json myaccount node list
 
 `--profile` beats `E2E_PROFILE`, and both beat the saved default. Only a `--profile` profile's key
 and token beat `E2E_API_KEY` and `E2E_AUTH_TOKEN`; when those variables are set they win over
-the `E2E_PROFILE` profile's key and token (see [Which value wins](./config.md#which-value-wins)).
+the `E2E_PROFILE` profile's key and token (see [Which value wins](./profile.md#which-value-wins)).
 
 ## Errors, Exit Codes And Prompts
 
@@ -81,9 +81,8 @@ the error JSON carries `done_ids: [<id>]` (human output: a `Done: <id>` line). s
 Do not run the change again; check that id with the matching `get`. When a command that takes
 several ids stops part way, `done_ids` holds the ones it finished, and it never exits 5.
 
-Answers that retrying cannot change also exit 1, even on a read: something was not found, the API
-returned an unexpected shape (for example a node without a VM id), or a list was longer than the
-CLI pages through.
+Answers that retrying cannot change also exit 1, even on a read: something was not found, or a list
+was longer than the CLI pages through.
 
 For TIR, a 403 means the key cannot use that account or project, so it exits 1, not 3. Its `code`
 says why: `TIR_FORBIDDEN` (your role, policy or location), `TIR_FREE_LIMIT`, `TIR_BLOCKED`,
@@ -92,19 +91,6 @@ A TIR create, update or delete whose outcome is unknown (a server error, a reply
 a timeout) has the code `TIR_WRITE_UNCERTAIN`.
 
 `--wait-timeout` without `--wait` is an error (exit 2), because the command would not wait.
-
-## Recipe: Import A Profile Without Prompts
-
-```bash
-e2ectl config import \
-  --file /secure/path/myaccount-config.json \
-  --default ci \
-  --myaccount-project-id <project-id> \
-  --myaccount-location <location> \
-  --no-input
-```
-
-Use a private file path or a secret-mounted workspace location. Do not paste the raw credential JSON into shared logs.
 
 ## Recipe: Capture Discovery Output With `--json`
 
@@ -116,12 +102,46 @@ e2ectl --json myaccount volume plan list --size <size-gb> > volume-plans.json
 
 Human-readable output is best for operators. `--json` is for automation contracts.
 
-## Recipe: Stay Non-Interactive In CI
+## Recipe: GitHub Actions Setup
+
+A TIR job needs no saved profile: the key, the token and the TIR context come from secrets.
+
+```yaml
+- name: List TIR containers
+  env:
+    E2E_API_KEY: ${{ secrets.E2E_API_KEY }}
+    E2E_AUTH_TOKEN: ${{ secrets.E2E_AUTH_TOKEN }}
+    E2E_TIR_ACCOUNT_ID: ${{ secrets.E2E_TIR_ACCOUNT_ID }}
+    E2E_TIR_PROJECT_ID: ${{ secrets.E2E_TIR_PROJECT_ID }}
+    E2E_TIR_LOCATION: ${{ secrets.E2E_TIR_LOCATION }}
+  run: e2ectl --json container list
+```
+
+Keep secrets in the workflow's secret store. Do not echo token values into logs.
+
+## Existing MyAccount Customers
+
+These recipes save a MyAccount profile from a downloaded credential file.
+
+### Recipe: Import A Profile Without Prompts
+
+```bash
+e2ectl profile import \
+  --file /secure/path/myaccount-config.json \
+  --default ci \
+  --myaccount-project-id <project-id> \
+  --myaccount-location <location> \
+  --no-input
+```
+
+Use a private file path or a secret-mounted workspace location. Do not paste the raw credential JSON into shared logs.
+
+### Recipe: Stay Non-Interactive In CI
 
 Pass explicit values for every command that might otherwise prompt:
 
 ```bash
-e2ectl config import \
+e2ectl profile import \
   --file /secure/path/myaccount-config.json \
   --default ci \
   --myaccount-project-id <project-id> \
@@ -136,7 +156,7 @@ e2ectl myaccount node create \
   --location <location>
 ```
 
-## Recipe: GitHub Actions Setup
+### Recipe: GitHub Actions Setup With A Profile
 
 ```yaml
 - name: Import e2ectl profile
@@ -148,7 +168,7 @@ e2ectl myaccount node create \
   run: |
     mkdir -p "$HOME"
     printf '%s' "$E2E_CONFIG_JSON" > "$HOME/myaccount-config.json"
-    e2ectl config import \
+    e2ectl profile import \
       --file "$HOME/myaccount-config.json" \
       --default ci \
       --myaccount-project-id "$E2E_MYACCOUNT_PROJECT_ID" \
@@ -174,7 +194,7 @@ e2ectl myaccount node create \
   --image <image>
 ```
 
-The exact `plan`, `image`, and committed-plan identifiers should come from the current catalog output for the branch you are operating on.
+The exact `plan`, `image`, and committed-plan identifiers should come from the current catalog output.
 
 With `--json`, `node create` puts the created nodes under `items`, the same key every list uses, so `jq '.items[0].id'` reads the new node id.
 
@@ -282,28 +302,29 @@ Each entry in `backend_groups`, and in the `items` of `lb backend group list`, h
 
 ## Recipe: Run A TIR Container, Use It And Delete It
 
-A container is billed while it exists, so set up the cleanup as soon as the id is known:
+The plan is billed while the container runs, and workspace above the free size is billed until you
+delete the container, so set up the cleanup as soon as the id is known:
 
 ```bash
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Pick these once with `tir container image list`, `tir container plan list
-# --image-version-id <id>` and `tir ssh-key list`.
+# Pick these once with `e2ectl container image list`, `e2ectl container plan list
+# --image-version-id <id>` and `e2ectl ssh-key list`.
 : "${IMAGE_VERSION_ID:?}" "${PLAN_ID:?}" "${SSH_KEY_ID:?}"
 
 # 1. Create it and keep the id
-CONTAINER_ID=$(e2ectl --json tir container create --name ci-train \
+CONTAINER_ID=$(e2ectl --json container create --name ci-train \
   --image-version-id "$IMAGE_VERSION_ID" --plan-id "$PLAN_ID" \
   --ssh-key-id "$SSH_KEY_ID" | jq -r '.items[0].id')
 
 # 2. Delete it when the script ends, also after a failure
-trap 'e2ectl tir container delete "$CONTAINER_ID" --force' EXIT
+trap 'e2ectl container delete "$CONTAINER_ID" --force' EXIT
 
 # 3. Wait up to 20 minutes until it is ready
 STATUS=
 for _ in $(seq 80); do
-  CONTAINER=$(e2ectl --json tir container get "$CONTAINER_ID")
+  CONTAINER=$(e2ectl --json container get "$CONTAINER_ID")
   STATUS=$(jq -r '.item.status' <<<"$CONTAINER")
   [ "$STATUS" = ready ] && break
   sleep 15
@@ -342,8 +363,8 @@ Prefer recording the ids you create so teardown steps know exactly what to delet
 ## Related Guides
 
 - [Quickstart](./quickstart.md)
-- [Config](./config.md)
-- [Node](./node.md)
-- [Load Balancer](./load-balancer.md)
+- [Profiles](./profile.md)
+- [Node](./myaccount-node.md)
+- [Load Balancer](./myaccount-load-balancer.md)
 - [TIR containers](./tir-containers.md)
 - [Troubleshooting](./troubleshooting.md)

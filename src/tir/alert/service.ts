@@ -805,7 +805,7 @@ function hideSlackSecrets(
   if (!isAppError(error) || config === undefined) {
     return error;
   }
-  // The full URL first, then its path, which is what a request error names.
+  // The full URL first, then its path, so neither is shown in an error.
   const secrets =
     config.mode === 'token'
       ? [config.token]

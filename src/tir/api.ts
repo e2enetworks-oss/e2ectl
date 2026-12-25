@@ -25,12 +25,12 @@ const TIR_API_BASE_URL = 'https://api.e2enetworks.com/myaccount/api/v1/gpu';
 // Project calls carry the account (active_iam), project and location.
 const TIR_PROJECT_CONTEXT: TransportProjectContext = {
   accountParameter: 'active_iam',
-  missingContextSuggestion: `Run \`${formatTirCommand('project list')}\`, then \`${formatTirCommand('configure --account-id <id> --project-id <id> --location <Delhi|Chennai|Chennai3>')}\`.`
+  missingContextSuggestion: `Run \`${formatTirCommand('project list')}\`, then \`${formatTirSetupCommand('--tir-account-id <id> --tir-project-id <id> --tir-location <Delhi|Chennai|Chennai3>')}\`.`
 };
 
-// TIR answers 403 for an account or project the key cannot use, not only
-// for a bad key.
-const TIR_FORBIDDEN_SUGGESTION = `Check the TIR account and project: run \`${formatTirCommand('account list')}\` and \`${formatTirCommand('project list')}\`, then \`${formatTirCommand('configure')}\` with ones you can use.`;
+// A 403 can mean an account or project the key cannot use, not only a bad
+// key, so the suggestion names both.
+const TIR_FORBIDDEN_SUGGESTION = `Check the TIR account and project: run \`${formatTirCommand('account list')}\` and \`${formatTirCommand('project list')}\`, then \`${formatTirSetupCommand()}\` with ones you can use.`;
 
 export function createTirTransport(
   credentials: ApiClientCredentials,
@@ -430,19 +430,44 @@ export function formatUpfrontChargeQuestion(
   return options.question === false ? body : `${body} Continue?`;
 }
 
-// A committed charge question, saying so when the resource deletes itself after.
-export function withDeleteAtTerm(
+// A committed charge question, saying what happens when the term ends.
+export function endOfTermSentence(
+  noun: string,
+  behavior: string,
+  count = 1
+): string | undefined {
+  const one = count === 1;
+  const after: Record<string, string> = {
+    'auto-renew': `${one ? 'it renews and charges' : 'they renew and charge'} again`,
+    delete: `the ${noun} ${one ? 'is' : 'are'} deleted`,
+    hourly: `${one ? 'it moves' : 'they move'} to hourly billing`
+  };
+  const text = after[behavior];
+  return text === undefined ? undefined : `At the end of the term ${text}.`;
+}
+
+// The end-of-term line a create prints for a committed plan; empty otherwise.
+export function afterTermLine(
+  billing: { post_commit_behavior?: string | undefined },
+  noun: string
+): string {
+  const sentence =
+    billing.post_commit_behavior === undefined
+      ? undefined
+      : endOfTermSentence(noun, billing.post_commit_behavior);
+  return sentence === undefined ? '' : `${sentence}\n`;
+}
+
+export function withAfterTerm(
   question: string,
   noun: string,
   behavior: string,
   count = 1
 ): string {
-  return behavior === 'delete'
-    ? question.replace(
-        / Continue\?$/,
-        ` At the end of the term the ${noun} ${count === 1 ? 'is' : 'are'} deleted. Continue?`
-      )
-    : question;
+  const sentence = endOfTermSentence(noun, behavior, count);
+  return sentence === undefined
+    ? question
+    : question.replace(/ Continue\?$/, ` ${sentence} Continue?`);
 }
 
 // What to ask before a committed resource is set to delete itself.
@@ -618,9 +643,15 @@ export async function afterWrite<T>(
 }
 
 // Builds a tir command for hints and errors, for example
-// formatTirCommand('project list') gives "e2ectl tir project list".
+// formatTirCommand('project list') gives "e2ectl project list".
 export function formatTirCommand(argumentsText: string): string {
   return formatCliCommand(`${TIR_COMMAND} ${argumentsText}`);
+}
+
+// e2ectl configure is the one setup command a hint names; the TIR flags are
+// spelled --tir-account-id, --tir-project-id and --tir-location there.
+export function formatTirSetupCommand(flagsText = ''): string {
+  return formatCliCommand(`configure ${flagsText}`);
 }
 
 // The API's own text of a failed TIR call (its errors field as one string),

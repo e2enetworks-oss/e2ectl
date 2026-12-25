@@ -49,7 +49,7 @@ export function buildTirRegistryCommand(runtime: CliRuntime): Command {
     'Manage TIR container registries, for private images. Public images need no registry.'
   );
 
-  command.helpCommand('help [command]', 'Show help for a tir registry command');
+  command.helpCommand('help [command]', 'Show help for a registry command');
 
   addTirContextOptions(
     command.command('list').description('List the registries in this project.')
@@ -134,7 +134,7 @@ function buildCredentialCommand(
   );
   command.helpCommand(
     'help [command]',
-    'Show help for a tir registry credential command'
+    'Show help for a registry credential command'
   );
 
   addTirContextOptions(
@@ -173,7 +173,7 @@ function buildRepositoryCommand(
   );
   command.helpCommand(
     'help [command]',
-    'Show help for a tir registry repository command'
+    'Show help for a registry repository command'
   );
 
   addTirContextOptions(
@@ -223,10 +223,7 @@ function buildTagCommand(service: TirRegistryService, write: Write): Command {
   const command = new Command('tag').description(
     'List or delete the tags of a repository.'
   );
-  command.helpCommand(
-    'help [command]',
-    'Show help for a tir registry tag command'
-  );
+  command.helpCommand('help [command]', 'Show help for a registry tag command');
 
   addTirContextOptions(
     command

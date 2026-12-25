@@ -50,7 +50,7 @@ describe('tir training-cluster discovery', () => {
           sku_id: 77,
           variant: 'e2e'
         }),
-        expect.objectContaining({ sku_id: 78, variant: 'indiaai' })
+        expect.objectContaining({ sku_id: 78, variant: 'partner' })
       ]
     });
     expect(JSON.stringify(output)).not.toContain('rack-internal');
@@ -233,6 +233,8 @@ describe('tir training-cluster create', () => {
       sfs_mount_list: [{ id: 77, mount_path: '/shared', name: 'shared-a' }],
       sku_id: 77,
       sku_item_price_id: 9001,
+      admin_ssh_key_ids: [],
+      home_dir_sfs_id: 77,
       ssh_key_ids: [301]
     });
     expect(json(output)).toMatchObject({
@@ -242,7 +244,9 @@ describe('tir training-cluster create', () => {
       items: [{ id: 501, status: 'creating' }],
       security_group_id: 41,
       waited: false,
-      warnings: ['Using security group 41 (Default-SSH-Security-Group)']
+      warnings: [
+        "Using security group 41 (Default-SSH-Security-Group), the project's SSH group."
+      ]
     });
   });
 
@@ -277,16 +281,56 @@ describe('tir training-cluster create', () => {
     expect(mocks.listPlans).not.toHaveBeenCalled();
   });
 
-  it('needs at least one mount, with the next step', async () => {
+  it('needs an SFS for home directories, with the next step', async () => {
     const mocks = clientMocks();
-    const args = CREATE.slice(0, -2);
+    const args = [...CREATE.slice(0, -2), '--dataset-id', '66:/data'];
     await expect(runCli(args, mocks)).rejects.toMatchObject({
       exitCode: 2,
       message:
-        'Mount at least one SFS, PFS or dataset (--sfs-id, --pfs-id, --dataset-id).',
+        "Mount at least one SFS with --sfs-id: it holds each user's home directory.",
       suggestion:
-        'No storage yet? Create one: `e2ectl tir sfs create --name <name> --size 250`'
+        'No SFS yet? Create one: `e2ectl sfs create --name <name> --size 250`'
     });
+    expect(mocks.createCluster).not.toHaveBeenCalled();
+  });
+
+  it('puts home directories on the SFS --home-sfs-id names', async () => {
+    const mocks = clientMocks();
+    await runCli(
+      ['--json', ...CREATE, '--sfs-id', '78:/home2', '--home-sfs-id', '78'],
+      mocks
+    );
+    expect(mocks.createCluster).toHaveBeenCalledWith(
+      expect.objectContaining({ home_dir_sfs_id: 78 })
+    );
+  });
+
+  it('refuses a --home-sfs-id that is not mounted, and sends nothing', async () => {
+    const mocks = clientMocks();
+    await expect(
+      runCli([...CREATE, '--home-sfs-id', '99'], mocks)
+    ).rejects.toMatchObject({
+      exitCode: 2,
+      message: 'SFS 99 is not mounted on this cluster.'
+    });
+    expect(mocks.createCluster).not.toHaveBeenCalled();
+  });
+
+  it('gives the keys to the admin user on an image version that has one', async () => {
+    const mocks = clientMocks();
+    mocks.listImages.mockResolvedValue([
+      {
+        image_id: 3,
+        name: 'Ubuntu Slurm',
+        versions: [
+          { default_admin: true, image_version_id: 12, version: 'admin' }
+        ]
+      }
+    ]);
+    await runCli(['--json', ...CREATE], mocks);
+    expect(mocks.createCluster).toHaveBeenCalledWith(
+      expect.objectContaining({ admin_ssh_key_ids: [301], ssh_key_ids: [] })
+    );
   });
 
   it('accepts paths a notebook would refuse', async () => {
@@ -376,7 +420,7 @@ describe('tir training-cluster create', () => {
       code: 'USAGE',
       exitCode: 2,
       suggestion:
-        'Pass --security-group-id; run `e2ectl tir security-group list`.'
+        'Pass --security-group-id <id>; run `e2ectl security-group list`.'
     });
     expect(mocks.createCluster).not.toHaveBeenCalled();
   });
@@ -389,6 +433,29 @@ describe('tir training-cluster create', () => {
     expect(json(await runCli(['--json', ...args], mocks))).not.toHaveProperty(
       'warnings'
     );
+  });
+
+  it('warns when the given security group does not open port 22', async () => {
+    const mocks = clientMocks();
+    const output = await runCli(
+      ['--json', ...CREATE, '--security-group-id', '40'],
+      mocks,
+      {
+        runtime: {
+          createTirSecurityGroupClient: () =>
+            ({
+              getSecurityGroup: (id: number) =>
+                Promise.resolve({ id, is_ssh_port_enabled: false })
+            }) as never
+        }
+      }
+    );
+    expect(mocks.createCluster.mock.calls[0]?.[0].security_group_id).toBe(40);
+    expect(json(output)).toMatchObject({
+      warnings: [
+        'Security group 40 does not open port 22, so SSH will not connect until it does.'
+      ]
+    });
   });
 
   it.each([
@@ -424,7 +491,7 @@ describe('tir training-cluster create', () => {
     }
   );
 
-  it('handles IndiaAI end-of-term rules', async () => {
+  it('handles commit-only end-of-term rules', async () => {
     const committed = (behavior: string) => [
       ...CREATE.filter((_, i) => i < 5 || i > 6),
       '--billing-type',
@@ -440,26 +507,61 @@ describe('tir training-cluster create', () => {
       runCli(committed('auto-renew'), clientMocks())
     ).rejects.toMatchObject({
       exitCode: 2,
-      message:
-        'IndiaAI plans cannot renew automatically; use --post-commit-behavior hourly or delete.'
+      message: 'Plan GPU-8xH100-Commit cannot renew automatically.',
+      suggestion: 'Pass --post-commit-behavior delete.'
     });
 
     await expect(
       runCli(committed('hourly'), clientMocks())
     ).rejects.toMatchObject({
       exitCode: 2,
-      message:
-        'This plan has no hourly fallback; use --post-commit-behavior delete.'
+      message: 'Plan GPU-8xH100-Commit has no hourly plan to switch to.',
+      suggestion: 'Pass --post-commit-behavior delete.'
     });
 
     const mocks = clientMocks();
-    mocks.getIndiaAiCounterpart.mockResolvedValueOnce(SKU);
+    mocks.getStandardCounterpart.mockResolvedValueOnce(SKU);
     await runCli(committed('hourly'), mocks);
-    expect(mocks.getIndiaAiCounterpart).toHaveBeenCalledWith(78);
+    expect(mocks.getStandardCounterpart).toHaveBeenCalledWith('partner', 78);
     expect(mocks.createCluster.mock.calls[0]?.[0]).toMatchObject({
       committed_instance_policy: 'convert_to_hourly_billing',
       next_sku_item_price_id: 9001,
       sku_id: 78
+    });
+  });
+
+  it('picks the console default end-of-term choice for a plan that cannot renew', async () => {
+    const committed = [
+      ...CREATE.filter((_, i) => i < 5 || i > 6),
+      '--billing-type',
+      'committed',
+      '--committed-plan-id',
+      '9102',
+      '--force'
+    ];
+
+    // No standard counterpart with an hourly plan: deleted at the end.
+    const alone = clientMocks();
+    const shown = await runCli(committed, alone);
+    expect(alone.createCluster.mock.calls[0]?.[0]).toMatchObject({
+      committed_instance_policy: 'auto_terminate',
+      next_sku_item_price_id: null
+    });
+    expect(shown.stdout).toContain(
+      'At the end of the term the training cluster is deleted.'
+    );
+
+    // A counterpart with an hourly plan: moves to hourly billing.
+    const paired = clientMocks();
+    paired.getStandardCounterpart.mockResolvedValue(SKU);
+    const { stdout } = await runCli(['--json', ...committed], paired);
+    expect(paired.createCluster.mock.calls[0]?.[0]).toMatchObject({
+      committed_instance_policy: 'convert_to_hourly_billing',
+      next_sku_item_price_id: 9001
+    });
+    expect(paired.getStandardCounterpart).toHaveBeenCalledTimes(1);
+    expect(JSON.parse(stdout)).toMatchObject({
+      billing: { post_commit_behavior: 'hourly' }
     });
   });
 
@@ -475,7 +577,7 @@ describe('tir training-cluster create', () => {
     await expect(runCli(committed, mocks)).rejects.toMatchObject({
       code: 'CONFIRMATION_REQUIRED',
       details: [
-        'This charges 2000000 INR for 30 days now for 2 nodes and is not refunded. Continue?'
+        'This charges 2000000 INR for 30 days now for 2 nodes and is not refunded. At the end of the term it renews and charges again. Continue?'
       ],
       exitCode: 2,
       message:
@@ -964,13 +1066,13 @@ describe('tir training-cluster terminate, scale, restart, update', () => {
     expect(output).toMatchObject({ change: 'billing', changed: true });
   });
 
-  it('takes the IndiaAI rule from the cluster, not upgrade-plans', async () => {
+  it('takes the renewal rule from the cluster, not upgrade-plans', async () => {
     const mocks = clientMocks();
     mocks.getCluster.mockResolvedValue({
       ...CLUSTER,
       sku_details: {
         ...CLUSTER.sku_details,
-        specs: { ...CLUSTER.sku_details!.specs!, variant: 'indiaai' }
+        specs: { ...CLUSTER.sku_details!.specs!, variant: 'partner' }
       }
     });
     mocks.getUpgradePlans.mockResolvedValue({ ...SKU, variant: 'e2e' });
@@ -1090,7 +1192,7 @@ describe('tir training-cluster terminate, scale, restart, update', () => {
       "No active Slurm configuration exists for location 'Delhi'.",
       'TIR_TRAINING_CLUSTER_UNAVAILABLE'
     ]
-  ])('hides the internal Slurm guard text in "%s"', async (text, code) => {
+  ])('hides the API guard text in "%s"', async (text, code) => {
     const mocks = clientMocks();
     mocks.runAction.mockRejectedValueOnce(apiError(412, text));
     const error = await runCli(
@@ -1105,7 +1207,7 @@ describe('tir training-cluster terminate, scale, restart, update', () => {
       ...failure.details,
       failure.suggestion ?? ''
     ].join('\n');
-    expect(shown).not.toMatch(/Chart|operator|SlurmLocationConfig|admin/);
+    expect(shown).not.toMatch(/Chart|operator|Slurm configuration|admin/);
   });
 });
 
@@ -1188,6 +1290,40 @@ describe('tir training-cluster ssh keys', () => {
       { action: 'update_ssh_keys', ssh_key_ids: [301] }
     ]);
     expect(output).toMatchObject({ cancelled: false, done_ids: [302] });
+  });
+
+  it("changes the admin user's keys on a cluster that has one", async () => {
+    const mocks = clientMocks();
+    mocks.getCluster.mockResolvedValue({
+      ...CLUSTER,
+      admin_ssh_keys: [
+        { label: 'colleague', pk: 350 },
+        { label: 'laptop', pk: 301 }
+      ],
+      default_admin_login: 'admin',
+      ssh_keys: []
+    });
+    await runCli(
+      ['--json', ...TC, 'ssh-key', 'attach', '501', '--ssh-key-id', '302'],
+      mocks
+    );
+    await runCli(
+      [
+        '--json',
+        ...TC,
+        'ssh-key',
+        'detach',
+        '501',
+        '--ssh-key-id',
+        '301',
+        '--force'
+      ],
+      mocks
+    );
+    expect(actionsSent(mocks)).toEqual([
+      { action: 'update_ssh_keys', ssh_key_ids: [350, 301, 302] },
+      { action: 'update_ssh_keys', ssh_key_ids: [350] }
+    ]);
   });
 });
 
@@ -1403,7 +1539,7 @@ describe('tir training-cluster storage', () => {
     ).rejects.toMatchObject({
       code: 'TIR_NOT_FOUND',
       message: expect.stringContaining('or it is a disk'),
-      suggestion: 'Run `e2ectl tir dataset list --type eos`.'
+      suggestion: 'Run `e2ectl dataset list --type eos`.'
     });
     expect(mocks.runAction).not.toHaveBeenCalled();
   });
@@ -1544,7 +1680,21 @@ describe('tir training-cluster storage', () => {
         [...TC, 'sfs', 'detach', '501', '--sfs-id', '77', '--force'],
         mocks
       )
-    ).rejects.toMatchObject({ code: 'TIR_TRAINING_CLUSTER_LOGIN_HOME_VOLUME' });
+    ).rejects.toMatchObject({
+      code: 'TIR_TRAINING_CLUSTER_LOGIN_HOME_VOLUME',
+      suggestion: expect.stringContaining('login disable 501') as unknown
+    });
+
+    mocks.getCluster.mockResolvedValue({ ...CLUSTER, ldap_by_default: true });
+    await expect(
+      runCli(
+        [...TC, 'sfs', 'detach', '501', '--sfs-id', '77', '--force'],
+        mocks
+      )
+    ).rejects.toMatchObject({
+      suggestion:
+        'This cluster has had login users from the start, so it keeps this volume until the cluster is deleted.'
+    });
     expect(mocks.runAction).not.toHaveBeenCalled();
   });
 
@@ -1637,6 +1787,37 @@ describe('tir training-cluster cancelled and validation paths', () => {
       { confirm: false }
     );
     expect(image.stdout).toMatch(/cancel/i);
+  });
+
+  it('warns that root SSH stops when the new image adds an admin user', async () => {
+    const mocks = clientMocks();
+    mocks.getCluster.mockResolvedValue({
+      ...CLUSTER,
+      ldap_by_default: true,
+      persistent_login_enabled: true
+    });
+    mocks.listImages.mockResolvedValue([
+      {
+        image_id: 3,
+        name: 'Ubuntu Slurm',
+        versions: [
+          { default_admin: true, image_version_id: 16, version: 'next' },
+          { image_version_id: 17, version: 'plain' }
+        ]
+      }
+    ]);
+    const asked: string[] = [];
+    for (const version of ['16', '17']) {
+      await runCli(
+        [...TC, 'update', '501', '--image-version-id', version],
+        mocks,
+        { asked, confirm: false }
+      );
+    }
+    expect(asked[0]).toContain(
+      'Root SSH login then stops: log in as admin-501 and use sudo for root.'
+    );
+    expect(asked[1]).not.toContain('Root SSH');
   });
 
   it('refuses local validation errors before any write', async () => {

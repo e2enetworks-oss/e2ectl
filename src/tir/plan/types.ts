@@ -28,7 +28,7 @@ export interface TirPlanApiItem {
   plans?: TirPlanApiPrice[];
   series?: string;
   sku_id?: number | null;
-  // "e2e" or "indiaai".
+  // The plan family; only the standard one, e2e, renews a committed term.
   variant?: string | null;
 }
 

@@ -1,10 +1,14 @@
 # e2ectl
 
-[![Verify](https://github.com/e2enetworks-oss/e2ectl/actions/workflows/verify.yml/badge.svg?branch=develop)](https://github.com/e2enetworks-oss/e2ectl/actions/workflows/verify.yml) [![Coverage](https://codecov.io/gh/e2enetworks-oss/e2ectl/branch/main/graph/badge.svg)](https://github.com/e2enetworks-oss/e2ectl/tree/main) [![Release](https://img.shields.io/github/v/release/e2enetworks-oss/e2ectl)](https://github.com/e2enetworks-oss/e2ectl/releases/latest) [![Docs](https://img.shields.io/badge/docs-blue)](./docs/user-guides/index.md) ![Node 24+](https://img.shields.io/badge/node-24%2B-339933?logo=node.js&logoColor=white) ![MIT](https://img.shields.io/badge/license-MIT-blue.svg)
+[![Verify](https://github.com/e2enetworks-oss/e2ectl/actions/workflows/verify.yml/badge.svg?branch=develop)](https://github.com/e2enetworks-oss/e2ectl/actions/workflows/verify.yml) [![Coverage](https://codecov.io/gh/e2enetworks-oss/e2ectl/branch/main/graph/badge.svg?flag=unit)](https://github.com/e2enetworks-oss/e2ectl/tree/main) [![Release](https://img.shields.io/github/v/release/e2enetworks-oss/e2ectl)](https://github.com/e2enetworks-oss/e2ectl/releases/latest) [![Docs](https://img.shields.io/badge/docs-blue)](./docs/user-guides/index.md) ![Node 24+](https://img.shields.io/badge/node-24%2B-339933?logo=node.js&logoColor=white) ![MIT](https://img.shields.io/badge/license-MIT-blue.svg)
 
-`e2ectl` is the command-line interface for [E2E Networks](https://www.e2enetworks.com/): the TIR AI platform and MyAccount, from the terminal.
+`e2ectl` is the command-line interface for [TIR](https://tir.e2enetworks.com/), the AI platform from
+[E2E Networks](https://www.e2enetworks.com/).
 
-TIR commands (`e2ectl tir ...`) work in your TIR accounts and projects: projects and their members, containers, virtual machines and their snapshots, private clusters to run them on, Auto Scaling Groups, load balancers, VPCs and their firewalls, Kubernetes clusters, Slurm training clusters, inference (model endpoints, models with file upload and download, the model library and external integrations), Token Factory, vector databases, PostgreSQL databases, storage (datasets with file upload and download, SFS, PFS), container registries, alerts (email or Slack, by webhook or bot token) and API tokens. MyAccount commands (`e2ectl myaccount ...`) manage compute nodes, databases, load balancers, networking, block and object storage, and access. Both use reusable profiles, a saved default context per platform, and deterministic `--json` output for automation.
+Launch GPU containers and virtual machines, run Kubernetes and Slurm training clusters, serve models
+on your own endpoints or call them through Token Factory, and manage vector and PostgreSQL
+databases, storage, networking, alerts and API tokens, all from your terminal. Every command can
+answer in JSON, so the same commands drive your scripts, CI pipelines and AI agents.
 
 ## Requirements
 
@@ -26,61 +30,47 @@ npm install -g @e2enetworks-oss/e2ectl@next
 
 ## Quickstart
 
-1. Create an API key and token in TIR under Platform Services > Personal Access Tokens, or in
-   [E2E MyAccount > API & IAM](https://myaccount.e2enetworks.com/services/apiiam). Either one works for
-   both `e2ectl tir` and `e2ectl myaccount`.
-2. Set up `e2ectl`. It asks for the key and token, then which platforms you use (TIR is
-   recommended) and where each should run:
+1. Sign in to [TIR](https://tir.e2enetworks.com/), open **Account settings > Project Management**,
+   choose your project, and create an API key and token on the **Personal Access Tokens** tab.
 
-```bash
-e2ectl configure
-```
+2. Set up `e2ectl`. It asks for the key and token, then your TIR account, project and location:
 
-Change one platform later with `e2ectl tir configure` or `e2ectl myaccount configure`. In scripts,
-put the key and token in `E2E_API_KEY` and `E2E_AUTH_TOKEN` and the values in flags; giving a
-platform's flags sets that platform up. One command can set up both:
+   ```bash
+   e2ectl configure
+   ```
 
-```bash
-e2ectl configure \
-  --tir-account-id <account-id> --tir-project-id <project-id> --tir-location Chennai \
-  --myaccount-project-id <project-id> --myaccount-location Chennai
-```
+   In scripts, put the key and token in `E2E_API_KEY` and `E2E_AUTH_TOKEN` and pass the rest as
+   flags:
 
-Where the values come from:
+   ```bash
+   e2ectl configure --tir-account-id <account-id> --tir-project-id <project-id> --tir-location Delhi
+   ```
 
-- `--tir-account-id`: the TIR account you work in, your own or one you were added to as Admin or
-  IAM user. `e2ectl tir account list` shows each id with your role.
-- `--tir-project-id`: a project in that account, from `e2ectl tir project list --account-id <id>`.
-- `--myaccount-project-id`: a MyAccount project, from `e2ectl myaccount project list`.
-- `--tir-location`: `Delhi`, `Chennai` or `Chennai3`. `--myaccount-location`: `Delhi` or `Chennai`.
+   `e2ectl account list` shows your account ids, and `e2ectl project list --account-id <id>` the
+   projects in one. Locations are `Delhi`, `Chennai` and `Chennai3`.
 
-`e2ectl configure` with no flags asks for each of these in turn.
+3. Find an image and a plan for your first container:
 
-3. Find an image and a plan for your first TIR container:
-
-```bash
-e2ectl tir container image list
-e2ectl tir container plan list --image-version-id <version-id>
-```
+   ```bash
+   e2ectl container image list
+   e2ectl container plan list --image-version-id <version-id>
+   ```
 
 4. Add your SSH key and launch the container:
 
-```bash
-e2ectl tir ssh-key create --name laptop --public-key-file ~/.ssh/id_ed25519.pub
-e2ectl tir container create \
-  --name <container-name> \
-  --image-version-id <version-id> \
-  --plan-id <plan-id> \
-  --ssh-key-id <ssh-key-id> \
-  --wait
-```
+   ```bash
+   e2ectl ssh-key create --name laptop --public-key-file ~/.ssh/id_ed25519.pub
+   e2ectl container create \
+     --name <container-name> \
+     --image-version-id <version-id> \
+     --plan-id <plan-id> \
+     --ssh-key-id <ssh-key-id> \
+     --wait
+   ```
 
-`e2ectl tir container get <container-id>` then shows its app URL and SSH command. For more, see the
-[TIR guide](./docs/user-guides/tir.md) and the [TIR containers guide](./docs/user-guides/tir-containers.md).
+   `e2ectl container get <container-id>` then shows its app URL and SSH command.
 
-On MyAccount, the same first steps are `e2ectl myaccount node os list`, `e2ectl myaccount node plan list`
-and `e2ectl myaccount node create`; see the [quickstart guide](./docs/user-guides/quickstart.md) and
-the [first-node workflow](./docs/user-guides/workflows/first-node.md).
+For more, see the [TIR guide](./docs/user-guides/tir.md).
 
 ## Common Workflows
 
@@ -88,9 +78,6 @@ the [first-node workflow](./docs/user-guides/workflows/first-node.md).
 - Run a TIR virtual machine in a VPC: [TIR VMs](./docs/user-guides/tir-vm.md)
 - Create a TIR Kubernetes cluster and use it with kubectl: [TIR Kubernetes](./docs/user-guides/tir-kubernetes.md)
 - Run Slurm training jobs: [TIR training clusters](./docs/user-guides/tir-training-cluster.md)
-- Create your first MyAccount node: [First node workflow](./docs/user-guides/workflows/first-node.md)
-- Add networking, storage, and access resources to an existing node: [Networking and storage workflow](./docs/user-guides/workflows/networking-and-storage.md)
-- Provision a load balancer with backend groups: [Load Balancer guide](./docs/user-guides/load-balancer.md)
 - Script repeatable runs with `--json` and `--no-input`: [Automation cookbook](./docs/user-guides/automation.md)
 
 ## Documentation Map
@@ -99,6 +86,7 @@ Start with:
 
 - [User guides index](./docs/user-guides/index.md)
 - [Quickstart](./docs/user-guides/quickstart.md)
+- [Profiles](./docs/user-guides/profile.md)
 - [Troubleshooting](./docs/user-guides/troubleshooting.md)
 
 TIR guides:
@@ -125,25 +113,31 @@ TIR guides:
 - [TIR command reference](./docs/user-guides/tir-commands.md)
 - [Error codes](./docs/user-guides/error-codes.md)
 
-MyAccount and setup guides:
-
-- [Config](./docs/user-guides/config.md)
-- [Project](./docs/user-guides/project.md)
-- [DBaaS](./docs/user-guides/dbaas.md)
-- [EOS](./docs/user-guides/eos.md)
-- [Load Balancer](./docs/user-guides/load-balancer.md)
-- [SSL](./docs/user-guides/ssl.md)
-- [Node](./docs/user-guides/node.md)
-- [Image](./docs/user-guides/image.md)
-- [Reserved IP](./docs/user-guides/reserved-ip.md)
-- [Volume](./docs/user-guides/volume.md)
-- [VPC](./docs/user-guides/vpc.md)
-- [Security group](./docs/user-guides/security-group.md)
-- [SSH key](./docs/user-guides/ssh-key.md)
-- [Support ticket](./docs/user-guides/support-ticket.md)
-
 ## Contributors And Maintainers
 
 - [Contributing](./CONTRIBUTING.md) for local setup, architecture rules, tests, and PR expectations
 - [Maintaining e2ectl](./docs/maintainers/maintaining.md) for CI policy, branch flow, and promotion readiness
 - [Releasing e2ectl](./docs/maintainers/releasing.md) for publish and release execution
+
+## MyAccount
+
+Existing MyAccount customers use the same CLI with `e2ectl myaccount ...`. Set it up with
+`e2ectl configure --platform myaccount`; see the [quickstart guide](./docs/user-guides/quickstart.md).
+
+Guides:
+
+- [First node workflow](./docs/user-guides/workflows/first-node.md)
+- [Networking and storage workflow](./docs/user-guides/workflows/networking-and-storage.md)
+- [Project](./docs/user-guides/myaccount-project.md)
+- [DBaaS](./docs/user-guides/myaccount-dbaas.md)
+- [EOS](./docs/user-guides/myaccount-eos.md)
+- [Load Balancer](./docs/user-guides/myaccount-load-balancer.md)
+- [SSL](./docs/user-guides/myaccount-ssl.md)
+- [Node](./docs/user-guides/myaccount-node.md)
+- [Image](./docs/user-guides/myaccount-image.md)
+- [Reserved IP](./docs/user-guides/myaccount-reserved-ip.md)
+- [Volume](./docs/user-guides/myaccount-volume.md)
+- [VPC](./docs/user-guides/myaccount-vpc.md)
+- [Security group](./docs/user-guides/myaccount-security-group.md)
+- [SSH key](./docs/user-guides/myaccount-ssh-key.md)
+- [Support ticket](./docs/user-guides/myaccount-support-ticket.md)

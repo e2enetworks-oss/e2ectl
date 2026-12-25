@@ -130,7 +130,46 @@ describe('tir kubernetes create', () => {
       'This charges 18000 INR for 60 days now for 3 nodes and is not refunded.'
     );
     expect(question).not.toContain('for - days');
+    expect(question).toContain(
+      'At the end of the term the control plane and the node pool renew and charge again.'
+    );
     expect(question.match(/Continue\?/g)).toHaveLength(1);
+
+    harness.confirm.mockClear();
+    await harness.run(
+      [
+        ...BASE,
+        '--control-plane-billing-type',
+        'committed',
+        '--control-plane-committed-plan-id',
+        '2699',
+        '--node-pool-billing-type',
+        'committed',
+        '--node-pool-committed-plan-id',
+        '2700',
+        '--node-pool-post-commit-behavior',
+        'hourly'
+      ],
+      { json: false }
+    );
+    expect(harness.confirm.mock.calls[0]?.[0]).toContain(
+      'At the end of the term the control plane renews and charges again, and the node pool moves to hourly billing.'
+    );
+
+    harness.confirm.mockClear();
+    await harness.run(
+      [
+        ...BASE,
+        '--control-plane-billing-type',
+        'committed',
+        '--control-plane-committed-plan-id',
+        '2699'
+      ],
+      { json: false }
+    );
+    expect(harness.confirm.mock.calls[0]?.[0]).toContain(
+      'At the end of the term the control plane renews and charges again.'
+    );
   });
 
   it('sends auto-renew as the committed plan itself', async () => {
@@ -288,7 +327,7 @@ describe('tir kubernetes create', () => {
 
     const error = (await failureOf(inactive.run(BASE))) as AppError;
     expect(error.code).toBe('TIR_KUBERNETES_VPC_NOT_READY');
-    expect(error.suggestion).toContain('tir vpc create');
+    expect(error.suggestion).toContain('vpc create');
     expect(inactive.kubernetes.createCluster).not.toHaveBeenCalled();
 
     const noSubnet = await createHarness();

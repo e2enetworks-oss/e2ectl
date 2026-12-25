@@ -2,7 +2,7 @@
 
 ## What This Command Group Does
 
-`e2ectl tir load-balancer` creates a web (HTTP/HTTPS) load balancer that spreads traffic across
+`e2ectl load-balancer` creates a web (HTTP/HTTPS) load balancer that spreads traffic across
 backend pools: VMs, model endpoints or Auto Scaling Groups. Every load balancer gets an HTTPS address
 on an E2E domain and a public IP. You can add your own domain, read its logs and metrics, attach
 security groups and alerts, and run it on two instances (HA) so one can fail.
@@ -14,19 +14,19 @@ security groups, logs, metrics and alerts add no charge of their own.
 ## Before You Start
 
 - Load balancers are offered in Delhi and Chennai.
-- Set the TIR context once with `e2ectl tir account list`, `e2ectl tir project list` and
-  `e2ectl tir configure`, or pass `--account-id`, `--project-id` and `--location` on each command.
+- Set the TIR context once with `e2ectl account list`, `e2ectl project list` and
+  `e2ectl configure`, or pass `--account-id`, `--project-id` and `--location` on each command.
 - Your TIR role needs permission to create load balancers in the project.
-- Pick a plan from `e2ectl tir load-balancer plan list`.
-- For VM backends, have a ready VM id from `e2ectl tir vm list`. For model endpoints, a ready
-  endpoint id from `e2ectl tir endpoint list`. For an Auto Scaling Group, a running group id from
-  `e2ectl tir autoscale-group list`.
+- Pick a plan from `e2ectl load-balancer plan list`.
+- For VM backends, have a ready VM id from `e2ectl vm list`. For model endpoints, a ready
+  endpoint id from `e2ectl endpoint list`. For an Auto Scaling Group, a running group id from
+  `e2ectl autoscale-group list`.
 - For your own domain outside Chennai, have a certificate for it (see Use Your Own Domain).
 
 ## Choose A Plan
 
 ```bash
-e2ectl tir load-balancer plan list
+e2ectl load-balancer plan list
 ```
 
 Each plan is a capacity tier: the requests per second and the simultaneous connections it serves.
@@ -36,7 +36,7 @@ committed price with its id and term. Prices are per instance; with HA you pay f
 ## Create A Load Balancer
 
 ```bash
-e2ectl tir load-balancer create --name web --plan-id <plan-id> --wait
+e2ectl load-balancer create --name web --plan-id <plan-id> --wait
 ```
 
 - `--name` is lowercase letters, digits and hyphens, starting with a letter, up to 50 characters,
@@ -47,8 +47,9 @@ e2ectl tir load-balancer create --name web --plan-id <plan-id> --wait
 - `--connection-timeout`, `--client-timeout`, `--server-timeout` and `--keep-alive-timeout` are in
   seconds and default to 60.
 - `--security-group-id` attaches a security group at create. A new load balancer accepts traffic
-  from anyone; the first security group closes that, so make sure the group lets ports 80 and 443
-  in. The command warns when it does not.
+  from anyone; the first security group closes that, so make sure the group lets in the ports the
+  load balancer listens on (443, and 80 when HTTP is on); the command warns about each one it does
+  not.
 
 A new load balancer is `initializing` while it gets its address. `--wait` waits until it is
 `running` and prints each stage on stderr; the default `--wait-timeout` is 15m. A first launch that
@@ -58,7 +59,7 @@ An hourly create does not ask first. A committed plan charges its whole term onc
 balancer first serves, and is not refunded, so it asks first (`--force` skips the question):
 
 ```bash
-e2ectl tir load-balancer create --name web --plan-id <plan-id> --billing-type committed \
+e2ectl load-balancer create --name web --plan-id <plan-id> --billing-type committed \
   --committed-plan-id <committed-plan-id> --post-commit-behavior auto-renew
 ```
 
@@ -72,10 +73,10 @@ A backend group is a named pool of one kind of backend. A new load balancer take
 still starting.
 
 ```bash
-e2ectl tir load-balancer backend-group create 9001 --name default-pool --protocol http --port 8080 \
+e2ectl load-balancer backend-group create 9001 --name default-pool --protocol http --port 8080 \
   --vm-id 501 --vm-id 502
-e2ectl tir load-balancer backend-group create 9001 --name llm --endpoint-id 61
-e2ectl tir load-balancer backend-group create 9001 --name pool --port 80 --autoscale-group-id 21
+e2ectl load-balancer backend-group create 9001 --name llm --endpoint-id 61
+e2ectl load-balancer backend-group create 9001 --name pool --port 80 --autoscale-group-id 21
 ```
 
 - `--vm-id`, `--endpoint-id` and `--autoscale-group-id` take `<id>[:port[:weight]]` and repeat. The
@@ -109,8 +110,8 @@ Rules send matching requests to one or more backend groups. Add rules once the l
 `running`.
 
 ```bash
-e2ectl tir load-balancer rule create 9001 --name catch-all --forward 7001
-e2ectl tir load-balancer rule create 9001 --name api-v2 --path /api/v2 --path-type prefix \
+e2ectl load-balancer rule create 9001 --name catch-all --forward 7001
+e2ectl load-balancer rule create 9001 --name api-v2 --path /api/v2 --path-type prefix \
   --forward 7002:90 --forward 7003:10
 ```
 
@@ -131,8 +132,8 @@ e2ectl tir load-balancer rule create 9001 --name api-v2 --path /api/v2 --path-ty
 The E2E address keeps working. Add your own domain after the load balancer has been running:
 
 ```bash
-e2ectl tir load-balancer domain add 9001 --domain api.example.com
-e2ectl tir load-balancer domain get 9001 --wait
+e2ectl load-balancer domain add 9001 --domain api.example.com
+e2ectl load-balancer domain get 9001 --wait
 ```
 
 Point your domain at the load balancer with a CNAME record to the `cname_target` that
@@ -145,9 +146,9 @@ Point your domain at the load balancer with a CNAME record to the `cname_target`
 - Elsewhere, upload a certificate and attach it:
 
 ```bash
-e2ectl tir load-balancer certificate create --name star-example --cert-file ./chain.pem \
+e2ectl load-balancer certificate create --name star-example --cert-file ./chain.pem \
   --private-key-file ./key.pem
-e2ectl tir load-balancer domain add 9001 --domain api.example.com --cert-mode upload \
+e2ectl load-balancer domain add 9001 --domain api.example.com --cert-mode upload \
   --certificate-id 41
 ```
 
@@ -163,9 +164,9 @@ Certificates are shared by the whole project. The private key is read from `--pr
 ## Keep It Healthy
 
 ```bash
-e2ectl tir load-balancer metric list 9001 --interval 1h
-e2ectl --json tir load-balancer metric get 9001 --metric request_count --interval 3h
-e2ectl tir load-balancer log list 9001 --lines 200 --filter 503
+e2ectl load-balancer metric list 9001 --interval 1h
+e2ectl --json load-balancer metric get 9001 --metric request_count --interval 3h
+e2ectl load-balancer log list 9001 --lines 200 --filter 503
 ```
 
 - `metric list` prints the current value of every metric: requests and rate-limited requests per
@@ -175,11 +176,11 @@ e2ectl tir load-balancer log list 9001 --lines 200 --filter 503
 - `log list` is a snapshot of the load balancer's own output, not a live tail. Use `--lines` or
   `--seconds`, and `--filter` to keep matching lines.
 
-Alerts are created with `e2ectl tir alert create --resource-type load-balancer`. Attach them with:
+Alerts are created with `e2ectl alert create --resource-type load-balancer`. Attach them with:
 
 ```bash
-e2ectl tir load-balancer alert attach 9001 --alert-id 301
-e2ectl tir load-balancer alert list 9001
+e2ectl load-balancer alert attach 9001 --alert-id 301
+e2ectl load-balancer alert list 9001
 ```
 
 A new load balancer already carries a few default alerts once it is running.
@@ -187,8 +188,8 @@ A new load balancer already carries a few default alerts once it is running.
 ## Scale Capacity And HA
 
 ```bash
-e2ectl tir load-balancer upgrade 9001 --plan-id <plan-id>
-e2ectl tir load-balancer upgrade 9001 --no-ha
+e2ectl load-balancer upgrade 9001 --plan-id <plan-id>
+e2ectl load-balancer upgrade 9001 --no-ha
 ```
 
 The load balancer must be `running` and hourly. It is billed at the new rate from now; the time so
@@ -199,18 +200,19 @@ ends. `update --name` renames a load balancer.
 ## Lock It Down
 
 ```bash
-e2ectl tir load-balancer security-group attach 9001 --security-group-id 12
-e2ectl tir load-balancer security-group list 9001
+e2ectl load-balancer security-group attach 9001 --security-group-id 12
+e2ectl load-balancer security-group list 9001
 ```
 
 A load balancer starts open to anyone on its ports. The first security group closes that, so it must
-let ports 80 and 443 in, or public traffic stops; the command warns when it does not. Detaching the
+let in the ports the load balancer listens on (443, and 80 when HTTP is on), or public traffic
+stops; the command warns about each one it does not. Detaching the
 last group opens the load balancer to anyone again, and `security-group detach` says so when it asks.
 
 ## Delete
 
 ```bash
-e2ectl tir load-balancer delete 9001 --wait
+e2ectl load-balancer delete 9001 --wait
 ```
 
 `delete` asks you to type the load balancer name, as the console does (any other answer cancels),
@@ -224,7 +226,7 @@ reaches `running` first, so check `get` and your usage.
 
 - `TIR_FORBIDDEN`: your role does not allow this in the project; ask a project Owner or Admin.
 - `TIR_NOT_FOUND`: the id is not in this project and location; check `--project-id` and
-  `--location`, and `e2ectl tir load-balancer list`.
+  `--location`, and `e2ectl load-balancer list`.
 - `TIR_LOAD_BALANCER_NAME_TAKEN`: pick another name.
 - `TIR_LOAD_BALANCER_PLAN_NOT_OFFERED`: pass an hourly plan id from `plan list` for this location.
 - `TIR_NOT_RUNNING`: rules and alerts need a running load balancer; most other changes need one that
@@ -235,3 +237,15 @@ reaches `running` first, so check `get` and your usage.
 - `TIR_WAIT_TIMEOUT`: the load balancer is still starting or deleting; check it with `get`.
 - `TIR_LOAD_BALANCER_NOT_SUPPORTED`: the row is a legacy load balancer or a network (TCP) load balancer,
   which these commands only read.
+- `TIR_LOAD_BALANCER_COMMITTED`: the plan of a committed load balancer is fixed until its term ends.
+- `TIR_LOAD_BALANCER_INVALID`: E2E refused a value, for example an unchanged plan and instance count,
+  or a committed plan and end-of-term choice that do not match; the message says which.
+- `TIR_LOAD_BALANCER_PROTOCOL_MIX`: every group a rule forwards to must use the same protocol.
+- `TIR_LOAD_BALANCER_SECURITY_GROUP_FAILED`: the security group change did not complete; list the
+  groups again, as some may be attached.
+- `TIR_LOAD_BALANCER_ALERT_MISMATCH`: pick an alert from `alert list --resource-type load-balancer`.
+- `TIR_LOAD_BALANCER_DOMAIN_FAILED`: the certificate for the domain could not be issued; the message
+  gives the reason.
+- `TIR_LOAD_BALANCER_FAILED`: the load balancer failed to start; a failed first launch is not billed.
+- `TIR_INSUFFICIENT_CREDIT`: add credit in the TIR console, then run the command again.
+- `TIR_WRITE_UNCERTAIN`: the change may have gone through; check `get` before running it again.

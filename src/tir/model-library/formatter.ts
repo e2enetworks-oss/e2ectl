@@ -64,6 +64,7 @@ function renderDetail(item: TirModelLibraryItem): string {
     `Modality: ${item.modality ?? ''}`,
     `HF model: ${item.hf_model_id ?? 'none'}`,
     `Gated on Hugging Face: ${item.requires_hf_integration ? 'yes' : 'no'}`,
+    'Every Hugging Face model needs a Hugging Face integration; gated means your token must also have access to the model.',
     `Fitting GPU sizes: ${item.runs_on.length === 0 ? 'any GPU plan' : item.runs_on.join(', ')}`
   ];
   if (item.description !== null && item.description !== '') {

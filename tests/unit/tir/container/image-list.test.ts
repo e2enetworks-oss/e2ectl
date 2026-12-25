@@ -83,7 +83,7 @@ describe('tir container image list', () => {
     expect(output).toContain('jupyter_labs');
     expect(output).toMatch(/CPU.*GPU/);
     expect(output).toContain(
-      'tir container plan list --image-version-id <version-id>'
+      'container plan list --image-version-id <version-id>'
     );
   });
 

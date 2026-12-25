@@ -360,7 +360,7 @@ describe('tir container create', () => {
     ).rejects.toMatchObject({
       exitCode: 2,
       message: 'This image needs SSH. Pass --ssh-key-id <id>.',
-      suggestion: expect.stringContaining('tir ssh-key create') as string
+      suggestion: expect.stringContaining('ssh-key create') as string
     });
     expect(harness.notebooks.createNotebook).not.toHaveBeenCalled();
   });
@@ -461,7 +461,7 @@ describe('tir container create', () => {
     ).rejects.toMatchObject({
       code: 'CONFIRMATION_REQUIRED',
       details: [
-        'This charges 52000 INR for 30 days now and is not refunded. Continue?'
+        'This charges 52000 INR for 30 days now and is not refunded. At the end of the term it renews and charges again. Continue?'
       ],
       exitCode: 2
     });
@@ -560,7 +560,7 @@ describe('tir container create', () => {
     ).rejects.toMatchObject({
       exitCode: 2,
       message: 'This image needs SSH. Pass --ssh-key-id <id>.',
-      suggestion: expect.stringContaining('tir ssh-key create') as string
+      suggestion: expect.stringContaining('ssh-key create') as string
     });
 
     harness.securityGroups.listSecurityGroups.mockResolvedValue([]);
@@ -799,7 +799,7 @@ describe('tir container create', () => {
     const output = await harness.run(BASE, { json: false });
 
     expect(output).toBe(
-      'Container 4821 (train-1) is starting. Check it with e2ectl tir container get 4821, or wait with --wait.\n'
+      'Container 4821 (train-1) is starting. Check it with e2ectl container get 4821, or wait with --wait.\n'
     );
     expect(NOTEBOOK.name).toBe('train-1');
   });

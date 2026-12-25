@@ -131,6 +131,14 @@
             "max": 15
           }
         ],
+        "eslint/max-lines": [
+          "error",
+          {
+            "max": 1000,
+            "skipBlankLines": true,
+            "skipComments": true
+          }
+        ],
         "e2ectl/product-imports": [
           "error",
           {

@@ -10,7 +10,7 @@ import {
   rebuildError,
   tirApiText,
   toTirStatus,
-  withDeleteAtTerm
+  withAfterTerm
 } from '../api.js';
 import type { TirImageClient } from '../image/index.js';
 import {
@@ -407,7 +407,7 @@ export function chargeQuestion(
   plan: TirPlanItem,
   choice: CommittedChoice
 ): string {
-  return withDeleteAtTerm(
+  return withAfterTerm(
     baseChargeQuestion(plan, choice),
     'container',
     choice.postCommitBehavior
@@ -539,7 +539,8 @@ const WRITE_FAILURES: WriteFailure[] = [
   {
     code: 'TIR_INSUFFICIENT_CREDIT',
     pattern: /insufficient credits/i,
-    suggestion: () => 'Add credit in MyAccount, then run the command again.'
+    suggestion: () =>
+      'Add credit in the TIR console, then run the command again.'
   },
   {
     code: 'TIR_CONTAINER_SPOT_PREEMPTED',

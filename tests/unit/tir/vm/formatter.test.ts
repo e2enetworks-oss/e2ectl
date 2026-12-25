@@ -148,7 +148,7 @@ describe('renderTirVmResult', () => {
     });
     expect(table).toContain('2x H100');
     expect(table).toContain('(recovery mode)');
-    expect(table).toContain('Next: e2ectl tir vm get <vmId>');
+    expect(table).toContain('Next: e2ectl vm get <vmId>');
   });
 
   it('renders create before, during and after a wait', () => {
@@ -177,7 +177,7 @@ describe('renderTirVmResult', () => {
       waited: true
     });
     expect(waited).toContain('VM\n  ID: 4102');
-    expect(waited).toContain('Next: e2ectl tir vm get 4102');
+    expect(waited).toContain('Next: e2ectl vm get 4102');
   });
 
   it('renders a delete, cancelled or with a kept address', () => {

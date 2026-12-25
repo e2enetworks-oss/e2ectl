@@ -50,7 +50,7 @@ export function assertPfsLocation(location: string | undefined): void {
     'PFS is',
     ['Delhi'],
     location,
-    'Pass --location Delhi, or use an SFS (tir sfs) in other locations.'
+    'Pass --location Delhi, or use an SFS (sfs) in other locations.'
   );
 }
 
@@ -281,7 +281,7 @@ export async function getTirPfsName(
   return (await readPfs(client, id)).name;
 }
 
-// There is no route for one PFS, so read the list and pick it.
+// Reads the list and picks the PFS.
 async function readPfs(
   client: TirPfsClient,
   id: number

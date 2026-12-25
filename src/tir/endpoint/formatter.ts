@@ -188,7 +188,7 @@ function formatDetail(item: TirEndpointItem): string {
   if (item.sample_request !== undefined && item.sample_request !== null) {
     lines.push(
       '',
-      'Sample request (replace <auth-token> with the auth token that `e2ectl tir token create` prints):',
+      'Sample request (replace <auth-token> with the auth token that `e2ectl token create` prints):',
       `  ${item.sample_request}`
     );
   }

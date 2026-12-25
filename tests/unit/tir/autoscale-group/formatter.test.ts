@@ -168,7 +168,7 @@ describe('tir autoscale-group human output', () => {
 
   it('prints the writes in one line each', () => {
     expect(human({ action: 'create', items: [ITEM], waited: false })).toContain(
-      'Creating Auto Scaling Group 501 (web-pool). Follow it with e2ectl tir autoscale-group get 501'
+      'Creating Auto Scaling Group 501 (web-pool). Follow it with e2ectl autoscale-group get 501'
     );
     expect(human({ action: 'create', items: [ITEM], waited: true })).toContain(
       'Created Auto Scaling Group 501 (web-pool).'

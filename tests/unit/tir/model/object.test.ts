@@ -84,7 +84,7 @@ describe('tir model object delete', () => {
     await expect(run(args, mocks)).rejects.toMatchObject({
       code: 'TIR_NOT_FOUND',
       suggestion: expect.stringContaining(
-        'e2ectl tir model object list 77'
+        'e2ectl model object list 77'
       ) as string
     });
     expect(mocks.listObjects).toHaveBeenCalledWith(77, 'hello.txt');
@@ -223,7 +223,7 @@ describe('tir model object upload and download', () => {
     ).rejects.toMatchObject({
       code: 'TIR_FILE_TOO_LARGE',
       suggestion: expect.stringContaining(
-        'e2ectl tir model credential get 77'
+        'e2ectl model credential get 77'
       ) as string
     });
   });

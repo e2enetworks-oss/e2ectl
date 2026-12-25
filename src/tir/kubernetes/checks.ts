@@ -468,6 +468,13 @@ export function noExecuteWarning(taints: ApiTaint[]): string | undefined {
     : undefined;
 }
 
+export function warningsOf(...lines: (string | undefined)[]): {
+  warnings?: string[];
+} {
+  const warnings = lines.filter((line): line is string => line !== undefined);
+  return warnings.length === 0 ? {} : { warnings };
+}
+
 // --- scale ----------------------------------------------------------------
 
 export interface ScalePlan {
@@ -674,7 +681,7 @@ const REWRITES: Rewrite[] = [
     pattern: /tenant cluster is not available in the requested region/i,
     statuses: [412],
     suggestion: () =>
-      'Kubernetes is offered in Delhi and Chennai. Pass --location with one of them.'
+      'Kubernetes is offered in Delhi, Chennai and Chennai3. Pass --location with one of them.'
   },
   {
     code: 'TIR_NOT_FOUND',
@@ -731,7 +738,8 @@ const REWRITES: Rewrite[] = [
     message: () => 'There is not enough credit for this request.',
     pattern: /insufficient credits/i,
     statuses: [412],
-    suggestion: () => 'Add credit in MyAccount, then run the command again.'
+    suggestion: () =>
+      'Add credit in the TIR console, then run the command again.'
   },
   {
     code: 'TIR_KUBERNETES_PRECHECK_FAILED',

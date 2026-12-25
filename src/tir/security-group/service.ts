@@ -282,6 +282,42 @@ export async function findSshGroup(
       };
 }
 
+// The group a compute create with SSH keys uses: the one given, or else the
+// project's SSH group. Warns when the group does not open port 22.
+export async function chooseSshSecurityGroup(
+  client: TirSecurityGroupClient,
+  id: number | undefined
+): Promise<{ defaulted: boolean; id: number; warning: string | undefined }> {
+  const closed =
+    'does not open port 22, so SSH will not connect until it does.';
+  if (id !== undefined) {
+    const opensSsh =
+      (await client.getSecurityGroup(id)).is_ssh_port_enabled !== false;
+    return {
+      defaulted: false,
+      id,
+      warning: opensSsh ? undefined : `Security group ${id} ${closed}`
+    };
+  }
+  const group = await findSshGroup(client);
+  if (group === undefined) {
+    throw new CliError(
+      'This project has no SSH security group to use with --ssh-key-id.',
+      {
+        code: 'USAGE',
+        exitCode: EXIT_CODES.usage,
+        suggestion: `Pass --security-group-id <id>; run \`${formatTirCommand('security-group list')}\`.`
+      }
+    );
+  }
+  const using = `Using security group ${group.id} (${group.name}), the project's SSH group.`;
+  return {
+    defaulted: true,
+    id: group.id,
+    warning: group.is_ssh_port_enabled ? using : `${using} It ${closed}`
+  };
+}
+
 // Checks a rules file the way the API does, so a mistake is named by rule
 // number before anything is sent.
 export function parseRulesFile(text: string): TirSecurityGroupRuleInput[] {

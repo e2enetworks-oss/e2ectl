@@ -188,7 +188,7 @@ describe('training-cluster health-check list', () => {
   it('lists the checks and presets a customer can choose', async () => {
     const result = await runJson([...HC, 'list'], clientMocks());
     const items = result.items as Record<string, unknown>[];
-    expect(items.map((item) => item.check)).not.toContain('staff_probe');
+    expect(items.map((item) => item.check)).not.toContain('hidden_probe');
     expect(items.find((item) => item.check === 'gpu_burn')).toEqual({
       check: 'gpu_burn',
       default_duration_seconds: 300,
@@ -392,7 +392,7 @@ describe('training-cluster health-check run start', () => {
     [['--check', 'gpu_burn:long'], 'is not a duration'],
     [['--check', 'gpu_burn:7m'], 'cannot run for 7m'],
     [['--check', 'nvlink_p2p:5m'], 'has a fixed length'],
-    [['--check', 'staff_probe'], 'not a check you can choose'],
+    [['--check', 'hidden_probe'], 'not a check you can choose'],
     [['--check', 'nccl_allreduce_multi'], 'needs at least 2 nodes']
   ])('refuses %j', async (flags, message) => {
     const mocks = clientMocks();
@@ -1198,7 +1198,7 @@ describe('health check wording', () => {
       command = command.commands.find((child) => child.name() === name)!;
     }
     expect(command.helpInformation().replace(/\s+/g, ' ')).toContain(
-      'From `e2ectl tir training-cluster list`.'
+      'From `e2ectl training-cluster list`.'
     );
   });
 

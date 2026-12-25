@@ -248,7 +248,7 @@ export function normalizeReplicaName(value: string): string {
   if (!/-r\d+$/u.test(name)) {
     throw usageError(
       `"${name}" is not a read replica name.`,
-      'Use the node name from `tir database node list` or the `replica add` output, such as pg-9101-r1.'
+      'Use the node name from `database node list` or the `replica add` output, such as pg-9101-r1.'
     );
   }
   return name;

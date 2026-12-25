@@ -1,11 +1,10 @@
 import { AppError } from '../../../../src/core/errors.js';
+import { sshKeyAttach } from '../../../../src/tir/container/attach.js';
 import {
-  pfsAttach,
   reservedIpAttach,
-  reservedIpDetach,
-  sfsAttach,
-  sshKeyAttach
-} from '../../../../src/tir/container/attach.js';
+  reservedIpDetach
+} from '../../../../src/tir/container/ip.js';
+import { pfsAttach, sfsAttach } from '../../../../src/tir/container/storage.js';
 import type { AttachContext } from '../../../../src/tir/container/attach.js';
 import { NOTEBOOK, createHarness, failureOf, readsOf } from './harness.js';
 

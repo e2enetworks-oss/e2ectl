@@ -1,5 +1,6 @@
 import { stableStringify, type JsonValue } from '../../core/json.js';
 import { buildTable } from '../../core/table.js';
+import { afterTermLine } from '../api.js';
 import { tcCommand } from './errors.js';
 import { statusLabel } from './normalizers.js';
 import { renderMetricGet, renderMetricList } from './observe-formatter.js';
@@ -182,7 +183,7 @@ function renderNetworkResult(result: TirTrainingClusterCommandResult): string {
     case 'reserved-ip-attach':
       return `Attached reserved IP ${result.done_ids.join(', ')} to training cluster ${id}. Connect with ${tcCommand(`get ${id}`)}.\n`;
     case 'reserved-ip-detach':
-      return `Detached reserved IP ${result.done_ids.join(', ')} from training cluster ${id}. It stays reserved; release it with \`e2ectl tir reserved-ip delete\`.\n`;
+      return `Detached reserved IP ${result.done_ids.join(', ')} from training cluster ${id}. It stays reserved; release it with \`e2ectl reserved-ip delete\`.\n`;
     case 'reconfigure':
       return `Reconfiguring training cluster ${id}.\n`;
     default:
@@ -197,7 +198,7 @@ function renderAttachResult(result: TirTrainingClusterCommandResult): string {
         ? `No VPC IP on training cluster ${result.training_cluster_id}.\n`
         : renderVpcIps(result.items);
     case 'vpc-ip-detach':
-      return `Detached VPC IP ${result.done_ids.join(', ')} from training cluster ${result.training_cluster_id}. It stays reserved; release it with \`e2ectl tir vpc-ip delete\`.\n`;
+      return `Detached VPC IP ${result.done_ids.join(', ')} from training cluster ${result.training_cluster_id}. It stays reserved; release it with \`e2ectl vpc-ip delete\`.\n`;
     case 'alert-list':
       return result.items.length === 0
         ? `No alerts attached to training cluster ${result.training_cluster_id}.\n`
@@ -343,9 +344,10 @@ function renderCreate(
     return 'Create cancelled.\n';
   }
 
-  return result.waited
+  const status = result.waited
     ? renderDetail(item)
     : `Training cluster ${item.name} (${item.id}) is ${statusLabel(item.status)}.\nWatch it with ${tcCommand(`get ${item.id}`)}, or pass --wait next time.\n`;
+  return `${status}${afterTermLine(result.billing, 'training cluster')}`;
 }
 
 function renderDetail(item: TirTrainingClusterItem): string {
@@ -422,7 +424,7 @@ function renderPlans(items: TirTrainingClusterPlanItem[]): string {
       'Memory',
       'Hourly Plan ID',
       'Price/Hour',
-      'Committed Options',
+      'Committed Terms',
       'Free Nodes'
     ]
   });
@@ -630,7 +632,8 @@ function formatGpu(gpu: TirTrainingClusterItem['plan']['gpu']): string {
   if (gpu === null) {
     return '';
   }
-  return gpu.count === null ? gpu.type : `${gpu.count}x ${gpu.type}`;
+  const card = gpu.count === null ? gpu.type : `${gpu.count}x ${gpu.type}`;
+  return gpu.memory === null ? card : `${card} ${gpu.memory}`;
 }
 
 function formatImage(image: TirTrainingClusterItem['image']): string {

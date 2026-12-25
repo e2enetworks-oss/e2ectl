@@ -15,7 +15,7 @@ describe('tir container list and get', () => {
     expect(harness.notebooks.listNotebooks).toHaveBeenCalledWith('container');
     expect(output).toContain('Running');
     expect(output).toContain('GDC.V100-8.120GB');
-    expect(output).toContain('Next: e2ectl tir container get <containerId>');
+    expect(output).toContain('Next: e2ectl container get <containerId>');
   });
 
   it('prints list and get as JSON envelopes', async () => {
@@ -195,9 +195,7 @@ describe('tir container start, stop and restart', () => {
     await expect(harness.run(['start', '4821'])).rejects.toMatchObject({
       code: 'TIR_CONTAINER_SPOT_PREEMPTED',
       exitCode: 1,
-      suggestion: expect.stringContaining(
-        'tir container upgrade 4821'
-      ) as string
+      suggestion: expect.stringContaining('container upgrade 4821') as string
     });
   });
 
@@ -298,7 +296,7 @@ describe('tir container start, stop and restart', () => {
 
     await expect(harness.run(['restart', '4821'])).rejects.toMatchObject({
       code: 'TIR_NOT_RUNNING',
-      suggestion: expect.stringContaining('tir container start 4821') as string
+      suggestion: expect.stringContaining('container start 4821') as string
     });
     expect(harness.notebooks.runAction).not.toHaveBeenCalled();
   });
@@ -602,13 +600,13 @@ describe('tir container stop and delete edge paths', () => {
       400,
       'VPC IP Attach is currently in progress. Please wait for it to complete.',
       'TIR_WRITE_UNCERTAIN',
-      'e2ectl tir reserved-ip list'
+      'e2ectl reserved-ip list'
     ],
     [
       412,
       'Container deletion failed',
       'TIR_WRITE_UNCERTAIN',
-      'e2ectl tir reserved-ip list'
+      'e2ectl reserved-ip list'
     ],
     [
       400,

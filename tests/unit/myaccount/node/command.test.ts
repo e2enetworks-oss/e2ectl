@@ -636,7 +636,7 @@ describe('node commands', () => {
     );
   });
 
-  it('creates a public-node request that stays compatible with backend serializer defaults', async () => {
+  it('sends the default fields for a public-node request', async () => {
     const { nodeStub, runtime, stdout } = createRuntimeFixture();
     await seedProfile(runtime);
     const program = createProgram(runtime);

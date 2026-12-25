@@ -24,7 +24,7 @@ describe('integration formatter', () => {
     expect(
       renderTirExternalIntegrationResult({ action: 'list', items: [] }, false)
     ).toContain(
-      'e2ectl tir external-integration create --type <type> --name <name>'
+      'e2ectl external-integration create --type <type> --name <name>'
     );
   });
 
@@ -37,7 +37,7 @@ describe('integration formatter', () => {
       false
     );
     expect(hf).toBe(
-      'Created Hugging Face external integration 812 (hf-gated). Hugging Face accepted the token.\nTo deploy a Hugging Face model with it, pass --hf-integration-id 812 to `e2ectl tir endpoint create`.\n'
+      'Created Hugging Face external integration 812 (hf-gated). Hugging Face accepted the token.\nTo deploy a Hugging Face model with it, pass --hf-integration-id 812 to `e2ectl endpoint create`.\n'
     );
     expect(
       renderTirExternalIntegrationResult(

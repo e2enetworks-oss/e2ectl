@@ -6,7 +6,9 @@ import { formatTirCommand } from '../api.js';
 import { renderTirVectorDbResult } from './formatter.js';
 import {
   TIR_VECTOR_DB_INTERVALS,
-  TIR_VECTOR_DB_METRIC_NAMES,
+  TIR_VECTOR_DB_METRIC_NAMES
+} from './metrics.js';
+import {
   TirVectorDbService,
   VECTOR_DB_DEFAULT_WAIT_TIMEOUT,
   VECTOR_DB_SNAPSHOT_CREATE_WAIT_TIMEOUT,
@@ -80,10 +82,7 @@ export function buildTirVectorDbCommand(runtime: CliRuntime): Command {
     runtime.stdout.write(renderTirVectorDbResult(result, json));
   };
 
-  command.helpCommand(
-    'help [command]',
-    'Show help for a tir vector-db command'
-  );
+  command.helpCommand('help [command]', 'Show help for a vector-db command');
 
   const plan = new Command('plan').description(
     'The CPU plans a vector database can be created on.'

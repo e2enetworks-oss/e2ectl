@@ -2722,7 +2722,7 @@ describe('tir database edge inputs', () => {
     expect(parsed.nodes).toEqual([]);
     expect(parsed.warnings).toEqual([
       "This adds 1 node at the plan's hourly rate. Storage is billed separately.",
-      'The replica was added, but its nodes could not be read. Check `e2ectl tir database node list 9101`.'
+      'The replica was added, but its nodes could not be read. Check `e2ectl database node list 9101`.'
     ]);
 
     const unnamed = fakeClient({
@@ -2875,6 +2875,21 @@ describe('tir database edge inputs', () => {
       code: 'USAGE',
       message: 'Give --cron, --retention or --disable.'
     });
+    await expect(
+      fixture({ client }).run([
+        'snapshot',
+        'schedule',
+        'update',
+        '9101',
+        '--disable',
+        '--cron',
+        '0 2 * * *'
+      ])
+    ).rejects.toMatchObject({
+      code: 'USAGE',
+      message: '--disable cannot be combined with --cron or --retention.'
+    });
+    expect(client.deleteSchedule).not.toHaveBeenCalled();
 
     const unreadable = fakeClient({
       getSchedule: vi.fn(async () => {

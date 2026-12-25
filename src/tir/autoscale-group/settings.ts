@@ -6,6 +6,7 @@ import {
   normalizePositiveId,
   normalizeRequiredString
 } from '../../core/normalize.js';
+import { parseWaitTimeout } from '../../core/waiter.js';
 import { formatAddedCost, formatTirCommand } from '../api.js';
 import { usageError } from './errors.js';
 import type {
@@ -461,7 +462,7 @@ function probeFields(
   };
 }
 
-function optional<T>(
+export function optional<T>(
   value: string | undefined,
   parse: (value: string) => T
 ): T | undefined {
@@ -853,4 +854,13 @@ export function hasUpdateFlags(flags: TirAutoscaleGroupPolicyFlags): boolean {
     keys.some((key) => flags[key] !== undefined) ||
     (flags.schedule ?? []).length > 0
   );
+}
+
+export function readTimeout(
+  options: { wait?: boolean; waitTimeout: string },
+  fallback: string
+): number | undefined {
+  return options.wait === true
+    ? parseWaitTimeout(options.waitTimeout || fallback)
+    : undefined;
 }

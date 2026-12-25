@@ -1,4 +1,5 @@
 import { buildTable } from '../../core/table.js';
+import { cannotRenew, planFamily } from './end-of-term.js';
 import type { TirPlanItem } from './types.js';
 
 // The human table of a product's plan list. freeNodes adds the count the
@@ -21,7 +22,7 @@ export function renderTirPlanTable(
       'GPU',
       'Hourly Plan ID',
       'Price/Hour',
-      'Committed Options',
+      'Committed Terms',
       'Available',
       ...(freeNodes ? ['Free Nodes'] : [])
     ]
@@ -46,10 +47,10 @@ export function renderTirPlanTable(
   return `${table.toString()}\nCommitted plan ids and prices are in --json.\n`;
 }
 
-// The console gives IndiaAI plans their own tab; the API files them under
-// their standard series (GPU), which --json keeps.
+// In the table a plan of another family shows its family, as the console's
+// tab does.
 function formatSeries(item: TirPlanItem): string {
-  return item.variant?.toLowerCase() === 'indiaai' ? 'IndiaAI' : item.series;
+  return cannotRenew(item) ? planFamily(item).toUpperCase() : item.series;
 }
 
 function formatGpu(gpu: TirPlanItem['gpu']): string {
@@ -57,7 +58,8 @@ function formatGpu(gpu: TirPlanItem['gpu']): string {
     return '';
   }
 
-  return gpu.count === null ? gpu.type : `${gpu.count}x ${gpu.type}`;
+  const card = gpu.count === null ? gpu.type : `${gpu.count}x ${gpu.type}`;
+  return gpu.memory === null ? card : `${card} ${gpu.memory}`;
 }
 
 function formatPrice(item: TirPlanItem): string {

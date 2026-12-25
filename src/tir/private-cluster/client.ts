@@ -1,12 +1,10 @@
 // API notes:
 // - A private cluster belongs to the account, not a project: these routes
-//   read only the location. A cluster that is not the account's, or not in
-//   this location, is a 400 "Private cluster not found", not a 404.
+//   read only the location.
 // - Create, delete and node moves finish before the reply; there is no
 //   status to wait on.
 // - Node moves go through PUT <id>/actions/?action=move_nodes and take the
-//   project's new total, not a difference. A move that changes nothing is a
-//   412.
+//   project's new total, not a difference.
 import type { ApiEnvelope, ApiTransport } from '../../http/index.js';
 import type { TirPlanApiItem } from '../plan/index.js';
 import type {
@@ -25,8 +23,11 @@ export interface TirPrivateClusterClient {
   ): Promise<TirPrivateClusterApiItem>;
   deleteCluster(id: number): Promise<void>;
   getCluster(id: number): Promise<TirPrivateClusterApiItem>;
-  // The standard plan behind an IndiaAI plan; null when there is none.
-  getIndiaAiCounterpart(skuId: number): Promise<TirPlanApiItem | null>;
+  // The standard plan behind a plan of another family; null when there is none.
+  getStandardCounterpart(
+    family: string,
+    skuId: number
+  ): Promise<TirPlanApiItem | null>;
   listClusters(): Promise<TirPrivateClusterApiItem[]>;
   // The nodes of one slice, by the slice's id.
   listNodes(privateCloudId: number): Promise<TirPrivateClusterApiNode[]>;
@@ -63,10 +64,13 @@ export class TirPrivateClusterApiClient implements TirPrivateClusterClient {
     return response.data;
   }
 
-  async getIndiaAiCounterpart(skuId: number): Promise<TirPlanApiItem | null> {
+  async getStandardCounterpart(
+    family: string,
+    skuId: number
+  ): Promise<TirPlanApiItem | null> {
     const response = await this.transport.get<
       ApiEnvelope<Partial<TirPlanApiItem>>
-    >(`/indiaai/e2e_sku/${skuId}/`);
+    >(`/${encodeURIComponent(family)}/e2e_sku/${skuId}/`);
     return response.data.plans === undefined
       ? null
       : (response.data as TirPlanApiItem);

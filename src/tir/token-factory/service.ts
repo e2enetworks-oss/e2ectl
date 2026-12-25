@@ -724,7 +724,7 @@ function rewritePrecondition(
   if (/Add credit to your account/i.test(text)) {
     return rebuildError(error, {
       code: 'TIR_INSUFFICIENT_CREDIT',
-      suggestion: 'Add credit in MyAccount, then retry.'
+      suggestion: 'Add credit in the TIR console, then retry.'
     });
   }
   if (/Could not check your account's credit/i.test(text)) {

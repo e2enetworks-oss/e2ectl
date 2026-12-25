@@ -7,7 +7,7 @@ import type {
 const ITEM: TirModelItem = {
   bucket: { bucket_name: 'b', bucket_url: 's3://b/', endpoint: 'https://e' },
   created_at: 't',
-  credential_hint: 'e2ectl tir model credential get 77',
+  credential_hint: 'e2ectl model credential get 77',
   id: 77,
   model_type: 'custom',
   name: 'support-bot',

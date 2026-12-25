@@ -323,7 +323,7 @@ describe('tir startup-script delete', () => {
       code: 'API_REQUEST_FAILED',
       exitCode: 1,
       suggestion: expect.stringContaining(
-        'tir container startup-script detach <containerId> --startup-script-id 9'
+        'container startup-script detach <containerId> --startup-script-id 9'
       ) as string
     });
   });

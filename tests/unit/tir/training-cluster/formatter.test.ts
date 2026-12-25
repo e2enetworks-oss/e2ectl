@@ -157,7 +157,7 @@ describe('tir training cluster list and detail', () => {
             name: 'GDC.H100',
             series: 'GPU',
             sku_id: 1,
-            variant: 'indiaai',
+            variant: 'partner',
             vcpu: 32
           },
           {

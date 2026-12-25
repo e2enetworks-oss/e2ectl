@@ -53,16 +53,22 @@ describe('TirPrivateClusterApiClient', () => {
     ]);
   });
 
-  it('reads the standard plan behind an IndiaAI plan, or none', async () => {
+  it('reads the standard plan behind a plan that cannot renew, or none', async () => {
     const found = createStubTransport({ name: 'GDC3', plans: [] });
     await expect(
-      new TirPrivateClusterApiClient(found.transport).getIndiaAiCounterpart(91)
+      new TirPrivateClusterApiClient(found.transport).getStandardCounterpart(
+        'partner',
+        91
+      )
     ).resolves.toEqual({ name: 'GDC3', plans: [] });
-    expect(found.calls[0]?.path).toBe('/indiaai/e2e_sku/91/');
+    expect(found.calls[0]?.path).toBe('/partner/e2e_sku/91/');
 
     const none = createStubTransport({});
     await expect(
-      new TirPrivateClusterApiClient(none.transport).getIndiaAiCounterpart(91)
+      new TirPrivateClusterApiClient(none.transport).getStandardCounterpart(
+        'partner',
+        91
+      )
     ).resolves.toBeNull();
   });
 });

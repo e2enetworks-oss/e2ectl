@@ -139,7 +139,7 @@ function renderPlans(
       'GPU',
       'Hourly Plan ID',
       'Price/Hour',
-      'Committed Options',
+      'Committed Terms',
       'Free Nodes',
       'Available'
     ]
@@ -230,7 +230,6 @@ function renderCluster(cluster: TirKubernetesCluster): string {
     ['Version', cluster.version ?? '-'],
     ['Location', cluster.location ?? '-'],
     ['VPC', formatVpc(cluster)],
-    ['API endpoint', cluster.api_server_endpoint ?? '-'],
     ['Control plane', String(cluster.control_plane_nodes)],
     ['Workers', `${cluster.ready_worker_nodes}/${cluster.worker_nodes}`],
     ['Created', cluster.created_at ?? '-']

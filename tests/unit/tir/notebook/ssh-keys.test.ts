@@ -69,7 +69,7 @@ describe('sshKeysNotAppliedError', () => {
       code: 'TIR_SSH_KEY_NOT_APPLIED',
       exitCode: EXIT_CODES.general,
       message: 'SSH key 78 did not land on container 4821.',
-      suggestion: 'Check `e2ectl tir ssh-key list`, then run the command again.'
+      suggestion: 'Check `e2ectl ssh-key list`, then run the command again.'
     });
   });
 

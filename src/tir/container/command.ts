@@ -5,11 +5,11 @@ import type { CliRuntime } from '../../app/runtime.js';
 import { formatTirCommand } from '../api.js';
 import { tirNotebookStatusLabel } from '../notebook/index.js';
 import { addTirPrivateClusterLaunchOptions } from '../private-cluster/index.js';
+import { buildAttachCommands } from './attach-command.js';
+import { addWaitOptions, collect } from './command-flags.js';
+import { TirContainerAttachService } from './attach-service.js';
 import { renderTirContainerResult } from './formatter.js';
-import {
-  CONTAINER_DEFAULT_WAIT_TIMEOUT,
-  TirContainerService
-} from './service.js';
+import { TirContainerService } from './service.js';
 import type {
   TirContainerCommandResult,
   TirContainerContextOptions,
@@ -31,27 +31,11 @@ interface GlobalOptions {
   json?: boolean;
 }
 
-const WAIT_HELP =
-  'Wait until the container is running (status ready). SSH may take another minute.';
 const POST_COMMIT_CHOICES = ['auto-renew', 'hourly', 'delete'];
 const POST_COMMIT_HELP =
   'What happens at the end of the committed term (default: auto-renew). delete: the container is deleted at the end of the term.';
 const PLAN_ID_HELP = `Hourly plan id from \`${formatTirCommand('container plan list')}\`.`;
-const CREATE_PLAN_ID_HELP = `${PLAN_ID_HELP} Required unless --private-cluster-id.`;
-
-function collect(value: string, previous: string[] = []): string[] {
-  return [...previous, value];
-}
-
-function addWaitOptions(command: Command, help = WAIT_HELP): Command {
-  return command
-    .option('--wait', help)
-    .option(
-      '--wait-timeout <duration>',
-      'How long --wait waits, like 30s, 10m or 1h30m.',
-      CONTAINER_DEFAULT_WAIT_TIMEOUT
-    );
-}
+const CREATE_PLAN_ID_HELP = `Hourly plan id from this location's \`${formatTirCommand('container plan list')}\`. Required unless --private-cluster-id.`;
 
 function addImageOptions(command: Command): Command {
   return command
@@ -110,10 +94,7 @@ export function buildTirContainerCommand(runtime: CliRuntime): Command {
     runtime.stdout.write(renderTirContainerResult(result, json));
   };
 
-  command.helpCommand(
-    'help [command]',
-    'Show help for a tir container command'
-  );
+  command.helpCommand('help [command]', 'Show help for a container command');
 
   const image = new Command('image').description(
     'The images TIR containers start from.'
@@ -264,7 +245,7 @@ export function buildTirContainerCommand(runtime: CliRuntime): Command {
       command
         .command('stop <containerId>')
         .description(
-          'Stop an hourly container; the workspace is kept. Asks first only when local NVMe storage would be erased.'
+          'Stop an hourly container; the workspace is kept. Plan billing ends; workspace above the free size is still billed until delete. Asks first only when local NVMe storage would be erased.'
         )
         .option('--force', 'Skip the confirmation prompt.'),
       'Wait until the container is stopped.'
@@ -299,7 +280,7 @@ export function buildTirContainerCommand(runtime: CliRuntime): Command {
     command
       .command('delete <containerId>')
       .description(
-        'Delete a container and its workspace. Returns when the record is gone. Always asks first.'
+        'Delete a container and its workspace. Ends all billing for the container. Returns when the record is gone. Always asks first.'
       )
       .option(
         '--reserve-public-ip',
@@ -321,7 +302,10 @@ export function buildTirContainerCommand(runtime: CliRuntime): Command {
     command.addCommand(child);
   }
   command.addCommand(buildSavedImageCommand(service, write));
-  for (const child of buildAttachCommands(service, write)) {
+  for (const child of buildAttachCommands(
+    new TirContainerAttachService(runtime),
+    write
+  )) {
     command.addCommand(child);
   }
 
@@ -619,543 +603,4 @@ function writeNotes(
       `Container ${result.container_id} ${state}; nothing changed.\n`
     );
   }
-}
-
-function buildAttachCommands(
-  service: TirContainerService,
-  write: Write
-): Command[] {
-  const forceHelp = 'Skip the confirmation prompt.';
-  const sshKey = new Command('ssh-key').description(
-    "A container's TIR SSH keys."
-  );
-  addTirContextOptions(
-    sshKey
-      .command('attach <containerId>')
-      .description(
-        'Add your TIR SSH keys. Works while the container is running or stopped.'
-      )
-      .requiredOption(
-        '--ssh-key-id <id>',
-        'SSH key id. Repeat for more.',
-        collect
-      )
-  ).action(
-    async (
-      containerId: string,
-      options: Parameters<TirContainerService['sshKeyAttach']>[1],
-      commandInstance: Command
-    ) => {
-      write(await service.sshKeyAttach(containerId, options), commandInstance);
-    }
-  );
-  addTirContextOptions(
-    sshKey
-      .command('detach <containerId>')
-      .description(
-        'Remove SSH keys, or every key with --all. Always asks first.'
-      )
-      .option('--ssh-key-id <id>', 'SSH key id. Repeat for more.', collect)
-      .option('--all', 'Remove every SSH key on the container.')
-      .option('--force', forceHelp)
-  ).action(
-    async (
-      containerId: string,
-      options: Parameters<TirContainerService['sshKeyDetach']>[1],
-      commandInstance: Command
-    ) => {
-      write(await service.sshKeyDetach(containerId, options), commandInstance);
-    }
-  );
-  sshKey.action(() => {
-    sshKey.outputHelp();
-  });
-
-  const securityGroup = new Command('security-group').description(
-    "A container's security groups; their inbound rules are its open ports."
-  );
-  addTirContextOptions(
-    securityGroup
-      .command('list <containerId>')
-      .description('List the security groups attached to a container.')
-  ).action(
-    async (
-      containerId: string,
-      options: Parameters<TirContainerService['securityGroupList']>[1],
-      commandInstance: Command
-    ) => {
-      write(
-        await service.securityGroupList(containerId, options),
-        commandInstance
-      );
-    }
-  );
-  addTirContextOptions(
-    securityGroup
-      .command('attach <containerId>')
-      .description(
-        'Attach up to five security groups in one call. After a failure, reports which landed.'
-      )
-      .requiredOption(
-        '--security-group-id <id>',
-        'Security group id. Repeat for up to five.',
-        collect
-      )
-  ).action(
-    async (
-      containerId: string,
-      options: Parameters<TirContainerService['securityGroupAttach']>[1],
-      commandInstance: Command
-    ) => {
-      write(
-        await service.securityGroupAttach(containerId, options),
-        commandInstance
-      );
-    }
-  );
-  addTirContextOptions(
-    securityGroup
-      .command('detach <containerId>')
-      .description('Detach security groups, one call each. Always asks first.')
-      .requiredOption(
-        '--security-group-id <id>',
-        'Security group id. Repeat for more.',
-        collect
-      )
-      .option('--force', forceHelp)
-  ).action(
-    async (
-      containerId: string,
-      options: Parameters<TirContainerService['securityGroupDetach']>[1],
-      commandInstance: Command
-    ) => {
-      write(
-        await service.securityGroupDetach(containerId, options),
-        commandInstance
-      );
-    }
-  );
-  securityGroup.action(() => {
-    securityGroup.outputHelp();
-  });
-
-  const reservedIp = new Command('reserved-ip').description(
-    "A container's reserved public IPs."
-  );
-  addTirContextOptions(
-    reservedIp
-      .command('attach <containerId>')
-      .description(
-        'Attach an available reserved public IP from this project and location.'
-      )
-      .requiredOption(
-        '--reserved-ip-id <id>',
-        'Reserved IP from `e2ectl tir reserved-ip list`.'
-      )
-  ).action(
-    async (
-      containerId: string,
-      options: Parameters<TirContainerService['reservedIpAttach']>[1],
-      commandInstance: Command
-    ) => {
-      write(
-        await service.reservedIpAttach(containerId, options),
-        commandInstance
-      );
-    }
-  );
-  addTirContextOptions(
-    reservedIp
-      .command('detach <containerId>')
-      .description(
-        'Detach a reserved public IP; it stays reserved and billed. Always asks first.'
-      )
-      .requiredOption('--reserved-ip-id <id>', 'Attached reserved IP id.')
-      .option('--force', forceHelp)
-  ).action(
-    async (
-      containerId: string,
-      options: Parameters<TirContainerService['reservedIpDetach']>[1],
-      commandInstance: Command
-    ) => {
-      write(
-        await service.reservedIpDetach(containerId, options),
-        commandInstance
-      );
-    }
-  );
-  reservedIp.action(() => {
-    reservedIp.outputHelp();
-  });
-
-  const vpcIp = new Command('vpc-ip').description(
-    "A container's VPC IP, which connects it to one of your MyAccount VPCs."
-  );
-  addTirContextOptions(
-    addWaitOptions(
-      vpcIp
-        .command('attach <containerId>')
-        .description(
-          'Attach a VPC IP; one per container. The connection is made in the background.'
-        )
-        .requiredOption(
-          '--vpc-ip-id <id>',
-          `VPC IP id from \`${formatTirCommand('vpc-ip list')}\`.`
-        ),
-      'Wait until the VPC IP is connected.'
-    )
-  ).action(
-    async (
-      containerId: string,
-      options: Parameters<TirContainerService['vpcIpAttach']>[1],
-      commandInstance: Command
-    ) => {
-      write(await service.vpcIpAttach(containerId, options), commandInstance);
-    }
-  );
-  addTirContextOptions(
-    vpcIp
-      .command('detach <containerId>')
-      .description(
-        'Detach the VPC IP; the container loses its VPC connection and the IP stays reserved. Always asks first.'
-      )
-      .requiredOption('--vpc-ip-id <id>', 'Attached VPC IP id.')
-      .option('--force', forceHelp)
-  ).action(
-    async (
-      containerId: string,
-      options: Parameters<TirContainerService['vpcIpDetach']>[1],
-      commandInstance: Command
-    ) => {
-      write(await service.vpcIpDetach(containerId, options), commandInstance);
-    }
-  );
-  vpcIp.action(() => {
-    vpcIp.outputHelp();
-  });
-
-  const publicIp = new Command('public-ip').description(
-    "A container's floating public IP."
-  );
-  addTirContextOptions(
-    publicIp
-      .command('detach <containerId>')
-      .description(
-        'Give back the floating public IP. The address is lost and cannot be attached again; only a reserved IP can be attached afterwards. Always asks first.'
-      )
-      .option('--force', forceHelp)
-  ).action(
-    async (
-      containerId: string,
-      options: Parameters<TirContainerService['publicIpDetach']>[1],
-      commandInstance: Command
-    ) => {
-      write(
-        await service.publicIpDetach(containerId, options),
-        commandInstance
-      );
-    }
-  );
-  publicIp.action(() => {
-    publicIp.outputHelp();
-  });
-
-  const dataset = new Command('dataset').description(
-    "A container's mounted datasets, at /datasets/<name>."
-  );
-  addTirContextOptions(
-    dataset
-      .command('list <containerId>')
-      .description('List the datasets mounted on a container.')
-  ).action(
-    async (
-      containerId: string,
-      options: Parameters<TirContainerService['datasetList']>[1],
-      commandInstance: Command
-    ) => {
-      write(await service.datasetList(containerId, options), commandInstance);
-    }
-  );
-  addTirContextOptions(
-    dataset
-      .command('attach <containerId>')
-      .description(
-        'Mount datasets at /datasets/<name>. On a running container this restarts it; the command asks first.'
-      )
-      .requiredOption(
-        '--dataset-id <id>',
-        'Dataset id. Repeat for more.',
-        collect
-      )
-      .option('--force', forceHelp)
-  ).action(
-    async (
-      containerId: string,
-      options: Parameters<TirContainerService['datasetAttach']>[1],
-      commandInstance: Command
-    ) => {
-      write(await service.datasetAttach(containerId, options), commandInstance);
-    }
-  );
-  addTirContextOptions(
-    dataset
-      .command('detach <containerId>')
-      .description(
-        'Unmount datasets. On a running container this restarts it. Always asks first.'
-      )
-      .requiredOption(
-        '--dataset-id <id>',
-        'Dataset id. Repeat for more.',
-        collect
-      )
-      .option('--force', forceHelp)
-  ).action(
-    async (
-      containerId: string,
-      options: Parameters<TirContainerService['datasetDetach']>[1],
-      commandInstance: Command
-    ) => {
-      write(await service.datasetDetach(containerId, options), commandInstance);
-    }
-  );
-  dataset.action(() => {
-    dataset.outputHelp();
-  });
-
-  const sfs = new Command('sfs').description(
-    "A container's shared file systems."
-  );
-  addTirContextOptions(
-    sfs
-      .command('list <containerId>')
-      .description('List the SFS mounted on a container.')
-  ).action(
-    async (
-      containerId: string,
-      options: Parameters<TirContainerService['sfsList']>[1],
-      commandInstance: Command
-    ) => {
-      write(await service.sfsList(containerId, options), commandInstance);
-    }
-  );
-  addTirContextOptions(
-    sfs
-      .command('attach <containerId>')
-      .description(
-        'Mount SFS, one call each. On a running container this restarts it; the command asks first.'
-      )
-      .requiredOption(
-        '--sfs-id <id[:path]>',
-        'SFS id and optional path (default /mnt/sfs). Repeat for more.',
-        collect
-      )
-      .option('--force', forceHelp)
-  ).action(
-    async (
-      containerId: string,
-      options: Parameters<TirContainerService['sfsAttach']>[1],
-      commandInstance: Command
-    ) => {
-      write(await service.sfsAttach(containerId, options), commandInstance);
-    }
-  );
-  addTirContextOptions(
-    sfs
-      .command('detach <containerId>')
-      .description(
-        'Unmount SFS. On a running container this restarts it. Always asks first.'
-      )
-      .requiredOption('--sfs-id <id>', 'SFS id. Repeat for more.', collect)
-      .option('--force', forceHelp)
-  ).action(
-    async (
-      containerId: string,
-      options: Parameters<TirContainerService['sfsDetach']>[1],
-      commandInstance: Command
-    ) => {
-      write(await service.sfsDetach(containerId, options), commandInstance);
-    }
-  );
-  sfs.action(() => {
-    sfs.outputHelp();
-  });
-
-  const pfs = new Command('pfs').description(
-    "A container's parallel file systems (Delhi only)."
-  );
-  addTirContextOptions(
-    pfs
-      .command('list <containerId>')
-      .description('List the PFS mounted on a container.')
-  ).action(
-    async (
-      containerId: string,
-      options: Parameters<TirContainerService['pfsList']>[1],
-      commandInstance: Command
-    ) => {
-      write(await service.pfsList(containerId, options), commandInstance);
-    }
-  );
-  addTirContextOptions(
-    pfs
-      .command('attach <containerId>')
-      .description(
-        'Mount PFS, one call each. On a running container this restarts it; the command asks first.'
-      )
-      .requiredOption(
-        '--pfs-id <id[:path]>',
-        'PFS id and optional path (default /mnt/pfs). Repeat for more.',
-        collect
-      )
-      .option('--pfs-read-only', 'Mount the PFS read-only.')
-      .option('--force', forceHelp)
-  ).action(
-    async (
-      containerId: string,
-      options: Parameters<TirContainerService['pfsAttach']>[1],
-      commandInstance: Command
-    ) => {
-      write(await service.pfsAttach(containerId, options), commandInstance);
-    }
-  );
-  addTirContextOptions(
-    pfs
-      .command('detach <containerId>')
-      .description(
-        'Unmount PFS. On a running container this restarts it. Always asks first.'
-      )
-      .requiredOption('--pfs-id <id>', 'PFS id. Repeat for more.', collect)
-      .option('--force', forceHelp)
-  ).action(
-    async (
-      containerId: string,
-      options: Parameters<TirContainerService['pfsDetach']>[1],
-      commandInstance: Command
-    ) => {
-      write(await service.pfsDetach(containerId, options), commandInstance);
-    }
-  );
-  pfs.action(() => {
-    pfs.outputHelp();
-  });
-
-  const startupScript = new Command('startup-script').description(
-    "A container's startup scripts, which run at every start."
-  );
-  addTirContextOptions(
-    startupScript
-      .command('attach <containerId>')
-      .description(
-        'Attach startup scripts. One attached to a running container runs after its next restart.'
-      )
-      .requiredOption(
-        '--startup-script-id <id>',
-        'Startup script id. Repeat for more.',
-        collect
-      )
-  ).action(
-    async (
-      containerId: string,
-      options: Parameters<TirContainerService['startupScriptAttach']>[1],
-      commandInstance: Command
-    ) => {
-      write(
-        await service.startupScriptAttach(containerId, options),
-        commandInstance
-      );
-    }
-  );
-  addTirContextOptions(
-    startupScript
-      .command('detach <containerId>')
-      .description('Detach startup scripts. Always asks first.')
-      .requiredOption(
-        '--startup-script-id <id>',
-        'Startup script id. Repeat for more.',
-        collect
-      )
-      .option('--force', forceHelp)
-  ).action(
-    async (
-      containerId: string,
-      options: Parameters<TirContainerService['startupScriptDetach']>[1],
-      commandInstance: Command
-    ) => {
-      write(
-        await service.startupScriptDetach(containerId, options),
-        commandInstance
-      );
-    }
-  );
-  startupScript.action(() => {
-    startupScript.outputHelp();
-  });
-
-  const alert = new Command('alert').description(
-    "A container's attached alert rules."
-  );
-  addTirContextOptions(
-    alert
-      .command('list <containerId>')
-      .description('List the alerts attached to a container.')
-  ).action(
-    async (
-      containerId: string,
-      options: Parameters<TirContainerService['alertList']>[1],
-      commandInstance: Command
-    ) => {
-      write(await service.alertList(containerId, options), commandInstance);
-    }
-  );
-  addTirContextOptions(
-    alert
-      .command('attach <containerId>')
-      .description('Attach an alert rule; the container must be running.')
-      .requiredOption(
-        '--alert-id <id>',
-        `Alert id from \`${formatTirCommand('alert list --resource-type container')}\`. Repeat for more.`,
-        collect
-      )
-  ).action(
-    async (
-      containerId: string,
-      options: Parameters<TirContainerService['alertAttach']>[1],
-      commandInstance: Command
-    ) => {
-      write(await service.alertAttach(containerId, options), commandInstance);
-    }
-  );
-  addTirContextOptions(
-    alert
-      .command('detach <containerId>')
-      .description(
-        'Detach alert rules. The CLI finds each attachment id. Always asks first.'
-      )
-      .requiredOption('--alert-id <id>', 'Alert id. Repeat for more.', collect)
-      .option('--force', forceHelp)
-  ).action(
-    async (
-      containerId: string,
-      options: Parameters<TirContainerService['alertDetach']>[1],
-      commandInstance: Command
-    ) => {
-      write(await service.alertDetach(containerId, options), commandInstance);
-    }
-  );
-  alert.action(() => {
-    alert.outputHelp();
-  });
-
-  return [
-    alert,
-    dataset,
-    pfs,
-    publicIp,
-    reservedIp,
-    securityGroup,
-    sfs,
-    sshKey,
-    startupScript,
-    vpcIp
-  ];
 }

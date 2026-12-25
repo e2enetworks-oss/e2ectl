@@ -7,7 +7,12 @@ import type {
   ConfigCommandResult,
   ConfigImportedCommandResult
 } from './service.js';
-import type { ConfigFile, ProfileSummary, TirContext } from './types.js';
+import type {
+  ConfigFile,
+  ContextSummary,
+  ProfileSummary,
+  TirContext
+} from './types.js';
 
 export function renderConfigResult(
   result: ConfigCommandResult,
@@ -24,9 +29,28 @@ export function summarizeProfiles(config: ConfigFile): ProfileSummary[] {
       is_default: config.default === alias,
       api_key: maskSecret(profile.api_key),
       auth_token: maskSecret(profile.auth_token),
-      myaccount: profile.myaccount ?? null,
-      tir: profile.tir ?? null
+      myaccount: summarizeContext(profile.myaccount),
+      tir: summarizeContext(profile.tir)
     }));
+}
+
+// Saved ids are text in the config file; a value that is not a whole number
+// is shown as it is saved.
+function summarizeContext(
+  context: TirContext | undefined
+): ContextSummary | null {
+  if (context === undefined) {
+    return null;
+  }
+
+  const summary: ContextSummary = { ...context };
+  for (const field of ['account_id', 'project_id'] as const) {
+    const value = context[field];
+    if (value !== undefined && /^\d+$/.test(value)) {
+      summary[field] = Number(value);
+    }
+  }
+  return summary;
 }
 
 export function formatProfilesTable(profiles: ProfileSummary[]): string {
@@ -56,7 +80,7 @@ export function formatProfilesTable(profiles: ProfileSummary[]): string {
 }
 
 // "account 12, project 34, Delhi" for a saved MyAccount or TIR block.
-function formatContext(context: TirContext | null): string {
+function formatContext(context: ContextSummary | null): string {
   if (context === null) {
     return '';
   }

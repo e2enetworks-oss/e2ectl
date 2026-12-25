@@ -140,9 +140,18 @@ function assertExample(example: Example, program: Command): string | undefined {
       return undefined;
     }
 
-    const child = command.commands.find(
-      (candidate) => candidate.name() !== 'help' && candidate.name() === token
-    );
+    const named = (group: Command) =>
+      group.commands.find(
+        (candidate) => candidate.name() !== 'help' && candidate.name() === token
+      );
+    // TIR commands run at the top level, without the word tir.
+    const child =
+      named(command) ??
+      (command === program
+        ? named(
+            program.commands.find((candidate) => candidate.name() === 'tir')!
+          )
+        : undefined);
     if (child === undefined) {
       return `${relative(repoRoot, example.file)}:${example.line} unknown command token "${token}" in: ${example.text}`;
     }
@@ -171,9 +180,14 @@ function unknownFlags(file: string, program: Command): string[] {
       for (const token of line.trim().split(/\s+/u)) {
         const flag = /^--[a-z][\w-]*/u.exec(token)?.[0];
         if (flag === undefined) {
-          const child: Command | undefined = command.commands.find(
-            (candidate) => candidate.name() === token
-          );
+          const find = (group: Command | undefined) =>
+            group?.commands.find((candidate) => candidate.name() === token);
+          // TIR commands run at the top level, without the word tir.
+          const child: Command | undefined =
+            find(command) ??
+            (command === program
+              ? find(program.commands.find((c) => c.name() === 'tir'))
+              : undefined);
           if (child !== undefined) {
             command = child;
             learn(child);

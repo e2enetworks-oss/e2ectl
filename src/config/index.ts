@@ -47,6 +47,7 @@ export {
   TIR_CONTEXT_ENV_VAR_BY_FIELD
 } from './types.js';
 export {
+  checkSetupValuesGiven,
   configurePlatform,
   describePlatformSetup,
   platformName,
@@ -57,6 +58,7 @@ export {
   type PlatformSetupResult,
   type PlatformSetupSteps,
   type PlatformSetupTerminal,
+  type SetupBasics,
   type SetupPlatform,
   type SetupValues
 } from './platform-setup.js';

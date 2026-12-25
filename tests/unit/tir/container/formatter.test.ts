@@ -42,7 +42,7 @@ describe('renderTirContainerResult', () => {
     };
     const output = render({ action: 'list', items: [bare, ITEM] });
     expect(output).toContain('train-1');
-    expect(output).toContain('Next: e2ectl tir container get <containerId>');
+    expect(output).toContain('Next: e2ectl container get <containerId>');
   });
 
   it('says how a create ended', () => {
@@ -67,7 +67,7 @@ describe('renderTirContainerResult', () => {
         items: [ITEM],
         waited: true
       })
-    ).toContain('Next: e2ectl tir container get 4821');
+    ).toContain('Next: e2ectl container get 4821');
   });
 
   it('says how a delete ended, with and without a kept IP', () => {

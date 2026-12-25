@@ -84,7 +84,7 @@ describe('tir load-balancer list and get', () => {
     const output = await harness.run(['list'], { json: false });
     expect(output).toContain('Web Traffic (HTTP/HTTPS)');
     expect(output).toContain('External');
-    expect(output).toContain('Next: e2ectl tir load-balancer get <id>');
+    expect(output).toContain('Next: e2ectl load-balancer get <id>');
 
     const empty = await createHarness({
       client: { listLoadBalancers: vi.fn(() => Promise.resolve([])) }
@@ -446,7 +446,7 @@ describe('tir load-balancer create', () => {
     const result = await harness.run([...args, '--force']);
 
     expect(harness.confirm).toHaveBeenCalledWith(
-      'This charges 3000 INR for 30 days for 2 instance(s) when the load balancer first starts serving, and is not refunded. Continue?'
+      'This charges 3000 INR for 30 days for 2 instance(s) when the load balancer first starts serving, and is not refunded. At the end of the term it moves to hourly billing. Continue?'
     );
     expect(bodyOf(harness.client.createLoadBalancer)).toMatchObject({
       committed_instance_policy: 'convert_to_hourly_billing',

@@ -3,28 +3,36 @@ import { AppError } from '../../../../src/core/errors.js';
 import {
   alertAttach,
   alertDetach,
-  alertList,
+  alertList
+} from '../../../../src/tir/container/alert.js';
+import {
+  securityGroupAttach,
+  securityGroupDetach,
+  securityGroupList,
+  sshKeyAttach,
+  sshKeyDetach,
+  type AttachContext
+} from '../../../../src/tir/container/attach.js';
+import {
+  publicIpDetach,
+  reservedIpAttach,
+  reservedIpDetach
+} from '../../../../src/tir/container/ip.js';
+import {
+  startupScriptAttach,
+  startupScriptDetach
+} from '../../../../src/tir/container/startup-script.js';
+import {
   datasetAttach,
   datasetDetach,
   datasetList,
   pfsAttach,
   pfsDetach,
   pfsList,
-  publicIpDetach,
-  reservedIpAttach,
-  reservedIpDetach,
-  securityGroupAttach,
-  securityGroupDetach,
-  securityGroupList,
   sfsAttach,
   sfsDetach,
-  sfsList,
-  sshKeyAttach,
-  sshKeyDetach,
-  startupScriptAttach,
-  startupScriptDetach,
-  type AttachContext
-} from '../../../../src/tir/container/attach.js';
+  sfsList
+} from '../../../../src/tir/container/storage.js';
 import type { TirContainerRuntime } from '../../../../src/tir/container/types.js';
 import { NOTEBOOK, fakeNotebookClient, type Harness } from './harness.js';
 
@@ -661,7 +669,7 @@ describe('alerts', () => {
       alertAttach(() => Promise.resolve(context), { alertId: ['14'] })
     ).rejects.toMatchObject({
       code: 'USAGE',
-      message: `Alert 14 watches ${label}; pick a container alert from \`e2ectl tir alert list --resource-type container\`.`
+      message: `Alert 14 watches ${label}; pick a container alert from \`e2ectl alert list --resource-type container\`.`
     });
   });
 

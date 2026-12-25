@@ -11,6 +11,7 @@ import {
 } from '../../config/index.js';
 import {
   formatTirCommand,
+  formatTirSetupCommand,
   isOutcomeUnknown,
   rebuildError,
   tirApiText
@@ -187,7 +188,7 @@ export class TirProjectService {
       ...(credentials.project_id === String(id)
         ? {
             warnings: [
-              `Your TIR context still points at project ${id}. Choose another with \`${formatTirCommand('configure')}\`.`
+              `Your TIR context still points at project ${id}. Choose another with \`${formatTirSetupCommand()}\`.`
             ]
           }
         : {})

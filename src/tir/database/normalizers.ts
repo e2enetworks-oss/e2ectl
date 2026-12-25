@@ -222,7 +222,7 @@ export function toConnectItem(
     },
     ...(reserved
       ? {
-          warning: `This database was restored from a snapshot; sign in with the source database's logins (\`e2ectl tir database user list ${item.id}\`).`
+          warning: `This database was restored from a snapshot; sign in with the source database's logins (\`e2ectl database user list ${item.id}\`).`
         }
       : {})
   };

@@ -43,11 +43,11 @@ export function buildTirTokenFactoryCommand(runtime: CliRuntime): Command {
   };
 
   const command = new Command('token-factory').description(
-    'Manage Token Factory: list the models this project can call, manage their API keys, and see usage. Token Factory API keys are not Personal Access Tokens; manage those with `e2ectl tir token`.'
+    'Manage Token Factory: list the models this project can call, manage their API keys, and see usage. Token Factory API keys are not Personal Access Tokens; manage those with `e2ectl token`.'
   );
   command.helpCommand(
     'help [command]',
-    'Show help for a tir token-factory command'
+    'Show help for a token-factory command'
   );
 
   command.addCommand(buildModelCommand(service, write));
@@ -71,7 +71,7 @@ function buildModelCommand(
   );
   model.helpCommand(
     'help [command]',
-    'Show help for a tir token-factory model command'
+    'Show help for a token-factory model command'
   );
 
   addTirContextOptions(
@@ -114,7 +114,7 @@ function buildModelCommand(
     model
       .command('get <model>')
       .description(
-        'Show one model: its facts, prices and API base URL. <model> is the model ID from `e2ectl tir token-factory model list`.'
+        'Show one model: its facts, prices and API base URL. <model> is the model ID from `e2ectl token-factory model list`.'
       )
   ).action(
     async (
@@ -131,7 +131,7 @@ function buildModelCommand(
   );
   metric.helpCommand(
     'help [command]',
-    'Show help for a tir token-factory model metric command'
+    'Show help for a token-factory model metric command'
   );
 
   addTirContextOptions(
@@ -175,7 +175,7 @@ function buildApiKeyCommand(
   );
   apiKey.helpCommand(
     'help [command]',
-    'Show help for a tir token-factory api-key command'
+    'Show help for a token-factory api-key command'
   );
 
   addTirContextOptions(
@@ -288,7 +288,7 @@ function buildAnalyticsCommand(
   );
   analytics.helpCommand(
     'help [command]',
-    'Show help for a tir token-factory analytics command'
+    'Show help for a token-factory analytics command'
   );
 
   addTirContextOptions(
@@ -327,7 +327,7 @@ function buildAccountCommand(
   );
   account.helpCommand(
     'help [command]',
-    'Show help for a tir token-factory account command'
+    'Show help for a token-factory account command'
   );
 
   addTirContextOptions(

@@ -152,7 +152,9 @@ describe('tir project list', () => {
 
     expect(listProjects).toHaveBeenCalledWith('11');
     expect(output).toContain('research');
-    expect(output).toContain('tir configure --account-id 11 --project-id <id>');
+    expect(output).toContain(
+      'e2ectl configure --tir-account-id 11 --tir-project-id <id>'
+    );
   });
 
   it('uses the saved TIR account and emits JSON', async () => {
@@ -171,7 +173,7 @@ describe('tir project list', () => {
     const error = await captureError(['tir', 'project', 'list']);
 
     expect(error.code).toBe('MISSING_TIR_ACCOUNT');
-    expect(error.suggestion).toContain('tir account list');
+    expect(error.suggestion).toContain('account list');
   });
 });
 

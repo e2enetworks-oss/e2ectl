@@ -1,8 +1,8 @@
 # TIR databases (managed PostgreSQL)
 
-`e2ectl tir database` manages managed PostgreSQL databases on TIR: one primary, optional read
+`e2ectl database` manages managed PostgreSQL databases on TIR: one primary, optional read
 replicas, snapshots, a private VPC address and an IP allowlist for the public endpoint. Parameter
-groups are a separate, project-level product, `e2ectl tir parameter-group`.
+groups are a separate, project-level product, `e2ectl parameter-group`.
 
 The commands work in a TIR project in Delhi or Chennai. You need DBaaS permission in that project;
 read, create, update and delete are separate permissions.
@@ -10,8 +10,8 @@ read, create, update and delete are separate permissions.
 ## Choose an engine, version and plan
 
 ```bash
-e2ectl tir database engine list
-e2ectl tir database plan list
+e2ectl database engine list
+e2ectl database plan list
 ```
 
 The plan list shows the hourly plan id and the price per node per hour, cheapest first. Storage is
@@ -20,7 +20,7 @@ priced per GB per month and is not part of the plan.
 ## Create a database
 
 ```bash
-e2ectl tir database create --name orders --db-version <db-version> --plan-id <plan-id> --disk 100 \
+e2ectl database create --name orders --db-version <db-version> --plan-id <plan-id> --disk 100 \
   --cidr 203.0.113.42 --admin-username admin --admin-password-file - --wait
 ```
 
@@ -42,9 +42,9 @@ rate it bills (in `warnings` with `--json`).
 ## Connect
 
 ```bash
-e2ectl tir database get 9101
-e2ectl tir database connect 9101
-e2ectl tir database connect 9101 --purpose reporting
+e2ectl database get 9101
+e2ectl database connect 9101
+e2ectl database connect 9101 --purpose reporting
 ```
 
 `connect` shows the host, port, `defaultdb`, the login you chose, `sslmode=require` and the VPC
@@ -54,9 +54,9 @@ reads from a replica and needs at least one.
 ## Grow storage and tighten access
 
 ```bash
-e2ectl tir database resize 9101 --disk 250 --wait
-e2ectl tir database allowlist list 9101
-e2ectl tir database allowlist update 9101 --cidr 203.0.113.42 --cidr 198.51.100.0/24:office
+e2ectl database resize 9101 --disk 250 --wait
+e2ectl database allowlist list 9101
+e2ectl database allowlist update 9101 --cidr 203.0.113.42 --cidr 198.51.100.0/24:office
 ```
 
 Storage never shrinks, and the bill rises with the change. `allowlist update` replaces the whole
@@ -67,9 +67,9 @@ listed; the VPC route is not affected by the allowlist.
 ## Read replicas
 
 ```bash
-e2ectl tir database replica add 9101 --wait
-e2ectl tir database node list 9101
-e2ectl tir database replica remove 9101 --node-name pg-9101-r1 --wait
+e2ectl database replica add 9101 --wait
+e2ectl database node list 9101
+e2ectl database replica remove 9101 --node-name pg-9101-r1 --wait
 ```
 
 A replica runs the same plan and storage and adds to the bill; `replica add` asks first with the
@@ -80,17 +80,17 @@ silently.
 ## Snapshots and the schedule
 
 ```bash
-e2ectl tir database snapshot create 9101 --name before-upgrade --wait
-e2ectl tir database snapshot list 9101
-e2ectl tir database snapshot restore 9101 5501 --name orders-restored --wait
-e2ectl tir database snapshot schedule update 9101 --cron "0 2 * * *" --retention 7
-e2ectl tir database snapshot schedule get 9101
-e2ectl tir database snapshot delete 9101 5501 --force
+e2ectl database snapshot create 9101 --name before-upgrade --wait
+e2ectl database snapshot list 9101
+e2ectl database snapshot restore 9101 5501 --name orders-restored --wait
+e2ectl database snapshot schedule update 9101 --cron "0 2 * * *" --retention 7
+e2ectl database snapshot schedule get 9101
+e2ectl database snapshot delete 9101 5501 --force
 ```
 
 A restore creates a new database and leaves the source running. The new database starts with no
 allowlist, so add one before connecting publicly, and it keeps the source's own logins (see
-`tir database user list`), so `connect` does not print a usable default login.
+`e2ectl database user list`), so `connect` does not print a usable default login.
 
 The schedule runs in IST. `snapshot schedule update --disable` turns it off and keeps the snapshots
 already taken. Lowering `--retention` deletes older scheduled snapshots on the next run and asks
@@ -102,11 +102,11 @@ weekly.
 ## Parameter groups and extensions
 
 ```bash
-e2ectl tir parameter-group template list
-e2ectl tir parameter-group template get <template-id>
-e2ectl tir parameter-group create --name fast-pg --template-id <template-id> --parameter max_connections=200
-e2ectl tir database parameter-group attach 9101 --parameter-group-id 88 --restart --wait
-e2ectl tir database extension add 9101 --extension pg_trgm
+e2ectl parameter-group template list
+e2ectl parameter-group template get <template-id>
+e2ectl parameter-group create --name fast-pg --template-id <template-id> --parameter max_connections=200
+e2ectl database parameter-group attach 9101 --parameter-group-id 88 --restart --wait
+e2ectl database extension add 9101 --extension pg_trgm
 ```
 
 `--parameter` sets overrides only and is checked against the template. On update it merges into the
@@ -115,13 +115,13 @@ none. A group is visible only to the user who created it. Updating a group attac
 databases applies the new values to them and asks first.
 
 `--restart` is the console's "Update & Restart". Without it, some settings take effect only after
-`tir database restart`. An installed extension cannot be removed here.
+`e2ectl database restart`. An installed extension cannot be removed here.
 
 ## Users and passwords
 
 ```bash
-e2ectl tir database user list 9101
-e2ectl tir database user reset-password 9101 admin --password-file -
+e2ectl database user list 9101
+e2ectl database user reset-password 9101 admin --password-file -
 ```
 
 The list is read live from the running database; platform roles are hidden. The password is never
@@ -131,10 +131,10 @@ hidden input.
 ## Watch it
 
 ```bash
-e2ectl tir database node list 9101
-e2ectl tir database metric list 9101 --interval 1h
-e2ectl tir database metric get 9101 --metric cpu_utilization --interval 6h
-e2ectl tir database activity list 9101 --source manual
+e2ectl database node list 9101
+e2ectl database metric list 9101 --interval 1h
+e2ectl database metric get 9101 --metric cpu_utilization --interval 6h
+e2ectl database activity list 9101 --source manual
 ```
 
 Nodes and metrics need the database to be running. Activity is available in every state; `--limit`
@@ -143,20 +143,20 @@ bounds it (default 50, `0` for all). `--interval` takes `1h`, `6h`, `1d`, `7d` o
 ## Alerts
 
 ```bash
-e2ectl tir database alert attach 9101 --alert-id 301
-e2ectl tir database alert list 9101
-e2ectl tir database alert detach 9101 --alert-id 301 --force
+e2ectl database alert attach 9101 --alert-id 301
+e2ectl database alert list 9101
+e2ectl database alert detach 9101 --alert-id 301 --force
 ```
 
-The alert itself is made with `e2ectl tir alert` using `--resource-type database` and a database
+The alert itself is made with `e2ectl alert` using `--resource-type database` and a database
 metric; this page shows only the database-side link.
 
 ## Stop, start and delete
 
 ```bash
-e2ectl tir database stop 9101 --wait
-e2ectl tir database start 9101 --wait
-e2ectl tir database delete 9101 --force --wait
+e2ectl database stop 9101 --wait
+e2ectl database start 9101 --wait
+e2ectl database delete 9101 --force --wait
 ```
 
 Stop keeps the data and storage and drops every connection. Stopping does not end charges; charges
@@ -186,9 +186,9 @@ The item keys that matter to scripts are `id`, `name`, `status`, `engine`, `engi
 ## When something is wrong
 
 ```bash
-e2ectl tir database get 9101
-e2ectl tir database relaunch 9101 --wait
-e2ectl tir database activity list 9101
+e2ectl database get 9101
+e2ectl database relaunch 9101 --wait
+e2ectl database activity list 9101
 ```
 
 `get` shows the status, the launch steps while a first launch is unfinished, and the endpoints.

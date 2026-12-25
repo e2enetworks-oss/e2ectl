@@ -4,21 +4,21 @@
 
 The TIR resources you set up before you create a container, VM or training cluster:
 
-- `tir ssh-key`: your SSH public keys.
-- `tir security-group`: firewall rules for a project and location.
-- `tir reserved-ip`: public IPs that stay yours while you keep them.
-- `tir vpc-ip`: private addresses from your MyAccount VPCs, for containers and endpoints.
-  A VM joins a TIR VPC instead, with `tir vm vpc`.
-- `tir startup-script`: Bash scripts a container or VM runs at every start.
+- `e2ectl ssh-key`: your SSH public keys.
+- `e2ectl security-group`: firewall rules for a project and location.
+- `e2ectl reserved-ip`: public IPs that stay yours while you keep them.
+- `e2ectl vpc-ip`: private addresses from your MyAccount VPCs, for containers and endpoints.
+  A VM joins a TIR VPC instead, with `e2ectl vm vpc`.
+- `e2ectl startup-script`: Bash scripts a container or VM runs at every start.
 
 You attach these to a resource from the resource's own commands, for example
-`e2ectl tir container reserved-ip attach <containerId> --reserved-ip-id <id>`.
+`e2ectl container reserved-ip attach <containerId> --reserved-ip-id <id>`.
 
 ## Before You Start
 
-- SSH keys belong to you, not to a project, so `tir ssh-key` needs only your key and token. It
+- SSH keys belong to you, not to a project, so `e2ectl ssh-key` needs only your key and token. It
   takes `--profile` and nothing else.
-- The others work inside the TIR project and location you chose with `tir configure` (see the
+- The others work inside the TIR project and location you chose with `e2ectl configure` (see the
   [TIR guide](./tir.md)). Each takes `--account-id`, `--project-id` and `--location` for one
   command.
 - Every delete asks first, and so does `reserved-ip create` (it charges a month at once). Deleting
@@ -30,10 +30,10 @@ You attach these to a resource from the resource's own commands, for example
 ## Add Your SSH Key
 
 ```bash
-e2ectl tir ssh-key create --name laptop --public-key-file ~/.ssh/id_ed25519.pub
-cat ~/.ssh/id_ed25519.pub | e2ectl tir ssh-key create --name laptop --public-key-file -
-e2ectl tir ssh-key list
-e2ectl tir ssh-key get <sshKeyId>
+e2ectl ssh-key create --name laptop --public-key-file ~/.ssh/id_ed25519.pub
+cat ~/.ssh/id_ed25519.pub | e2ectl ssh-key create --name laptop --public-key-file -
+e2ectl ssh-key list
+e2ectl ssh-key get <sshKeyId>
 ```
 
 - The file holds one public key. Make a key pair with `ssh-keygen`; `e2ectl` never makes or prints
@@ -47,8 +47,8 @@ e2ectl tir ssh-key get <sshKeyId>
 ## Choose A Security Group
 
 ```bash
-e2ectl tir security-group list
-e2ectl tir security-group get <securityGroupId>
+e2ectl security-group list
+e2ectl security-group get <securityGroupId>
 ```
 
 Projects usually have a default group that allows SSH (`Default` is `yes` in the list). When you
@@ -75,9 +75,9 @@ Write the rules as a JSON array, then create the group:
 ```
 
 ```bash
-e2ectl tir security-group create --name web --rules-file rules.json
-e2ectl tir security-group update <securityGroupId> --rules-file rules.json
-e2ectl tir security-group update <securityGroupId> --name web-2 --description "web ports"
+e2ectl security-group create --name web --rules-file rules.json
+e2ectl security-group update <securityGroupId> --rules-file rules.json
+e2ectl security-group update <securityGroupId> --name web-2 --description "web ports"
 ```
 
 Rule fields:
@@ -107,19 +107,20 @@ If `update` fails after a write went through, it exits 1 and the error carries t
 ## Keep A Stable Public IP
 
 ```bash
-e2ectl tir reserved-ip create
-e2ectl --json tir reserved-ip create --force    # in a script
-e2ectl tir reserved-ip list
-e2ectl tir reserved-ip delete <reservedIpId>
+e2ectl reserved-ip create
+e2ectl --json reserved-ip create --force    # in a script
+e2ectl reserved-ip list
+e2ectl reserved-ip delete <reservedIpId>
 ```
 
 - A reserved IP is billed monthly while you keep it; the console shows the price. `create` charges
   the first month at once and that charge is not refunded, so it asks first. Each location has a
   limit; `list` shows how many you have left.
-- `status` is `available` (free) or `unavailable` (attached), and `attached_to` says what holds
-  it: `compute` (a container or VM), `training-cluster`, `kubernetes` or `endpoint`.
+- `status` is `available` (free) or `unavailable` (attached). `attached_to` is `null`, or
+  `{id, name, type}` where `type` is `compute` (a container or VM), `training-cluster`, `kubernetes`
+  or `endpoint`.
 - There is no `get`. Pick one IP from the list with `jq`:
-  `e2ectl --json tir reserved-ip list | jq '.items[] | select(.id == 77)'`.
+  `e2ectl --json reserved-ip list | jq '.items[] | select(.id == 77)'`.
 - `delete` refuses an attached IP and says which command detaches it.
 - `reserve` keeps the address a resource has now as a reserved IP. Pass exactly one of
   `--container-id <id>`, `--vm-id <id>` and `--training-cluster-id <id>`, so the IP survives a stop
@@ -133,13 +134,14 @@ e2ectl tir reserved-ip delete <reservedIpId>
 
 ```bash
 e2ectl myaccount vpc list --project-id <myaccount-project-id> --location Delhi
-e2ectl tir vpc-ip create --myaccount-vpc-id <vpc-id> --myaccount-project-id <myaccount-project-id>
-e2ectl tir vpc-ip list
-e2ectl tir vpc-ip delete <vpcIpId>
+e2ectl vpc-ip create --myaccount-vpc-id <vpc-id> --myaccount-project-id <myaccount-project-id>
+e2ectl vpc-ip list
+e2ectl vpc-ip delete <vpcIpId>
 ```
 
-- A VPC IP is a private address from one of your **MyAccount** VPCs, not from a `tir vpc`. Attach it
+- A VPC IP is a private address from one of your **MyAccount** VPCs, not from a `e2ectl vpc`. Attach it
   to a container or an endpoint so the two can talk over that VPC.
+- VPC IPs are offered in Delhi and Chennai only.
 - The VPC must belong to the account that owns the TIR project. In a project shared with you, ask
   the owner to reserve the VPC IP; you can then attach it.
 - The VPC must be active, use an E2E address range (**Source** is `E2E` in `myaccount vpc list`) and be in the same
@@ -150,12 +152,12 @@ e2ectl tir vpc-ip delete <vpcIpId>
 ## Run A Script At Every Start
 
 ```bash
-e2ectl tir startup-script create --name setup-env --file setup.sh
-e2ectl tir startup-script create --name greet --script 'echo hello'
-e2ectl tir startup-script list
-e2ectl tir startup-script get <startupScriptId>
-e2ectl tir startup-script update <startupScriptId> --file setup.sh
-e2ectl tir startup-script delete <startupScriptId>
+e2ectl startup-script create --name setup-env --file setup.sh
+e2ectl startup-script create --name greet --script 'echo hello'
+e2ectl startup-script list
+e2ectl startup-script get <startupScriptId>
+e2ectl startup-script update <startupScriptId> --file setup.sh
+e2ectl startup-script delete <startupScriptId>
 ```
 
 - Give the script with `--file` (or `--file -` for stdin) or `--script`, not both.
@@ -186,29 +188,29 @@ A security group's `attached` entries are `{"type","id","name"}`, where `type` i
 
 ## Errors And What To Do
 
-| Code                             | What to do                                                              |
-| -------------------------------- | ----------------------------------------------------------------------- |
-| `TIR_NOT_FOUND`                  | Check the id with the matching `list` command.                          |
-| `TIR_SSH_KEY_NAME_TAKEN`         | Pick another `--name`.                                                  |
-| `TIR_SSH_KEY_INVALID`            | Pass the `.pub` file of a key pair.                                     |
-| `TIR_SSH_KEY_IN_USE`             | Run `tir ssh-key get <id>` and remove the key from each resource first. |
-| `TIR_SECURITY_GROUP_NAME_TAKEN`  | Pick another `--name`.                                                  |
-| `TIR_SECURITY_GROUP_DEFAULT`     | The default SSH group cannot change; create your own.                   |
-| `TIR_SECURITY_GROUP_IN_USE`      | Attach another group to that resource first, or remove its SSH keys.    |
-| `TIR_RESERVED_IP_LIMIT`          | Release a reserved IP, or ask for a higher limit in the console.        |
-| `TIR_RESERVED_IP_IN_USE`         | Detach the IP with the command the message gives.                       |
-| `TIR_NO_CAPACITY`                | No public IP is free in that location right now; try later.             |
-| `TIR_RESERVED_IP_NO_PUBLIC_IP`   | The resource has no public IP to keep; run its `get` command.           |
-| `TIR_VPC_IP_VPC_UNSUPPORTED`     | Use a MyAccount VPC with an E2E address range.                          |
-| `TIR_VPC_IP_VPC_NOT_ACTIVE`      | Wait until the MyAccount VPC is active.                                 |
-| `TIR_VPC_IP_CREATE_FAILED`       | Check the VPC id, its MyAccount project and its free addresses.         |
-| `TIR_VPC_IP_IN_USE`              | Detach the IP as the message says.                                      |
-| `TIR_INSUFFICIENT_CREDIT`        | Add credits in the console.                                             |
-| `TIR_CREDIT_CHECK_FAILED`        | Nothing was reserved; try again in a few minutes.                       |
-| `TIR_STARTUP_SCRIPT_NAME_TAKEN`  | Pick another `--name`.                                                  |
-| `TIR_WRITE_UNCERTAIN`            | Check with `list` before you run the command again.                     |
-| `USAGE` (exit 2)                 | Fix the flag or file the message names.                                 |
-| `CONFIRMATION_REQUIRED` (exit 2) | Add `--force`.                                                          |
+| Code                             | What to do                                                                 |
+| -------------------------------- | -------------------------------------------------------------------------- |
+| `TIR_NOT_FOUND`                  | Check the id with the matching `list` command.                             |
+| `TIR_SSH_KEY_NAME_TAKEN`         | Pick another `--name`.                                                     |
+| `TIR_SSH_KEY_INVALID`            | Pass the `.pub` file of a key pair.                                        |
+| `TIR_SSH_KEY_IN_USE`             | Run `e2ectl ssh-key get <id>` and remove the key from each resource first. |
+| `TIR_SECURITY_GROUP_NAME_TAKEN`  | Pick another `--name`.                                                     |
+| `TIR_SECURITY_GROUP_DEFAULT`     | The default SSH group cannot change; create your own.                      |
+| `TIR_SECURITY_GROUP_IN_USE`      | Attach another group to that resource first, or remove its SSH keys.       |
+| `TIR_RESERVED_IP_LIMIT`          | Release a reserved IP, or ask for a higher limit in the console.           |
+| `TIR_RESERVED_IP_IN_USE`         | Detach the IP with the command the message gives.                          |
+| `TIR_NO_CAPACITY`                | No public IP is free in that location right now; try later.                |
+| `TIR_RESERVED_IP_NO_PUBLIC_IP`   | The resource has no public IP to keep; run its `get` command.              |
+| `TIR_VPC_IP_VPC_UNSUPPORTED`     | Use a MyAccount VPC with an E2E address range.                             |
+| `TIR_VPC_IP_VPC_NOT_ACTIVE`      | Wait until the MyAccount VPC is active.                                    |
+| `TIR_VPC_IP_CREATE_FAILED`       | Check the VPC id, its MyAccount project and its free addresses.            |
+| `TIR_VPC_IP_IN_USE`              | Detach the IP as the message says.                                         |
+| `TIR_INSUFFICIENT_CREDIT`        | Add credits in the console.                                                |
+| `TIR_CREDIT_CHECK_FAILED`        | Nothing was reserved; try again in a few minutes.                          |
+| `TIR_STARTUP_SCRIPT_NAME_TAKEN`  | Pick another `--name`.                                                     |
+| `TIR_WRITE_UNCERTAIN`            | Check with `list` before you run the command again.                        |
+| `USAGE` (exit 2)                 | Fix the flag or file the message names.                                    |
+| `CONFIRMATION_REQUIRED` (exit 2) | Add `--force`.                                                             |
 
 ## Related Guides
 
