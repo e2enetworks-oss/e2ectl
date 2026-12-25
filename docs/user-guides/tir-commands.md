@@ -299,7 +299,7 @@ Every TIR command. Add `--help` to a command for its flags.
 - `e2ectl kubernetes version list`: List the versions offered for new clusters.
 - `e2ectl kubernetes plan list`: List Kubernetes plans with their hourly and committed plan ids, price and free nodes, plus the storage price per GB-month.
 - `e2ectl kubernetes list`: List the Kubernetes clusters in the project and location.
-- `e2ectl kubernetes get <clusterId>`: Show one cluster: status, version, VPC, API endpoint, pools and nodes.
+- `e2ectl kubernetes get <clusterId>`: Show one cluster: status, version, VPC, pools and nodes.
 - `e2ectl kubernetes create`: Create a cluster with one worker pool. Asks first on a committed plan.
 - `e2ectl kubernetes delete <clusterId>`: Delete a cluster, its pools, nodes and volumes. Asks first.
 - `e2ectl kubernetes kubeconfig get <clusterId>`: Print the cluster kubeconfig (YAML) to stdout. It is a full admin credential and cannot be revoked.

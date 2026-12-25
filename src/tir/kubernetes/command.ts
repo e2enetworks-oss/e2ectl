@@ -112,9 +112,7 @@ export function buildTirKubernetesCommand(runtime: CliRuntime): Command {
   addTirContextOptions(
     command
       .command('get <clusterId>')
-      .description(
-        'Show one cluster: status, version, VPC, API endpoint, pools and nodes.'
-      )
+      .description('Show one cluster: status, version, VPC, pools and nodes.')
   ).action(
     async (
       clusterId: string,

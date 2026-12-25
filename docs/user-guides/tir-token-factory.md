@@ -102,7 +102,8 @@ before, and a per-model table. It does not show cost.
 counts. Cost is an estimate: the bill is the final word.
 
 The windows are `1d`, `7d` and `30d` for analytics, and `1h`, `1d`, `7d` and `30d` for a model's
-metrics. Figures can be up to a minute old.
+metrics. Figures can be up to a minute old. Each `model metric list` row covers a period that starts
+at its TIME; `--json` gives the period's length in seconds as `bucket_seconds`.
 
 ## If Keys Stop Working
 
@@ -147,7 +148,12 @@ e2ectl --json token-factory analytics get --interval 7d
 }
 ```
 
-`api-key create --json` is the only output that carries the full `key`, plus the `base_url`.
+`api-key create --json` is the only output that carries the full key: it is at `items[0].key`, and
+the base URL at `items[0].base_url`. Save it as you create it:
+
+```bash
+e2ectl --json token-factory api-key create --name ci | jq -r '.items[0].key' > tf-key.txt
+```
 
 ## Errors And What To Do
 

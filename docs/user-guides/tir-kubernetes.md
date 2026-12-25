@@ -35,8 +35,8 @@ e2ectl kubernetes create --name prod --version-id 7 --vpc-id 55 \
   counts, plus the storage price per GB per month.
 - `--control-plane-nodes` is 1, 3 or 5 on a CPU plan. The control plane takes a CPU plan only.
 - `create` adds one worker pool. Add more with `node-pool create` after the cluster is ready.
-- `--wait` waits for the cluster and every worker pool to be ready. It takes 10 to 30 minutes in
-  total. A pool that failed stops the wait even when the cluster itself says `ready`; `get` and
+- `--wait` waits for the cluster and every worker pool to be ready. It gives up after 60 minutes
+  unless you set `--wait-timeout`. A pool that failed stops the wait even when the cluster itself says `ready`; `get` and
   `list` show the failed pool too.
 - A cluster name stays taken while a cluster is being deleted, or has failed and not been deleted.
 
@@ -54,8 +54,7 @@ e2ectl kubernetes kubeconfig update 103
 kubectl get nodes
 ```
 
-`kubeconfig get` and `kubeconfig update` work once the cluster is `worker_joined` or `ready`, even
-while `get` still shows `API endpoint: -`.
+`kubeconfig get` and `kubeconfig update` work once the cluster is `worker_joined` or `ready`.
 
 `kubeconfig update` fetches the cluster kubeconfig and merges it into your kubeconfig file. It:
 
