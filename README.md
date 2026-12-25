@@ -2,7 +2,7 @@
 
 [![Verify](https://github.com/e2enetworks-oss/e2ectl/actions/workflows/verify.yml/badge.svg?branch=develop)](https://github.com/e2enetworks-oss/e2ectl/actions/workflows/verify.yml) [![Coverage](https://codecov.io/gh/e2enetworks-oss/e2ectl/branch/main/graph/badge.svg?flag=unit)](https://github.com/e2enetworks-oss/e2ectl/tree/main) [![Release](https://img.shields.io/github/v/release/e2enetworks-oss/e2ectl)](https://github.com/e2enetworks-oss/e2ectl/releases/latest) [![Docs](https://img.shields.io/badge/docs-blue)](./docs/user-guides/index.md) ![Node 24+](https://img.shields.io/badge/node-24%2B-339933?logo=node.js&logoColor=white) ![MIT](https://img.shields.io/badge/license-MIT-blue.svg)
 
-`e2ectl` is the command-line interface for TIR, the AI platform from
+`e2ectl` is the command-line interface for [TIR](https://tir.e2enetworks.com/), the AI platform from
 [E2E Networks](https://www.e2enetworks.com/).
 
 Launch GPU containers and virtual machines, run Kubernetes and Slurm training clusters, serve models
