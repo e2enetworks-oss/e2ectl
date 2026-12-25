@@ -19,7 +19,11 @@ import {
   resolveCredentials
 } from './context.js';
 import { tcCommand, usageError } from './errors.js';
-import { toClusterDetailItem, toStorageItem } from './normalizers.js';
+import {
+  loginKeys,
+  toClusterDetailItem,
+  toStorageItem
+} from './normalizers.js';
 import type { TirTrainingClusterServiceDependencies } from './service.js';
 import {
   assertDetachable,
@@ -65,7 +69,7 @@ export class TirTrainingClusterAttachService {
     const ids = assertSshKeyIds(options.sshKeyId);
     const context = await contextFor(this.dependencies, options, id);
     const cluster = await readGated(context, id, RUNNING, 'Changing SSH keys');
-    const current = (cluster.ssh_keys ?? []).map((key) => key.pk);
+    const current = loginKeys(cluster).map((key) => key.pk);
     const added = ids.filter((keyId) => !current.includes(keyId));
     const skipped = ids.filter((keyId) => current.includes(keyId));
     const result = sshKeyResult(
@@ -101,7 +105,7 @@ export class TirTrainingClusterAttachService {
     const ids = assertSshKeyIds(options.sshKeyId);
     const context = await contextFor(this.dependencies, options, id);
     const cluster = await readGated(context, id, RUNNING, 'Changing SSH keys');
-    const keys = cluster.ssh_keys ?? [];
+    const keys = loginKeys(cluster);
     const removed = keys.filter((key) => ids.includes(key.pk));
     const skipped = ids.filter(
       (keyId) => !keys.some((key) => key.pk === keyId)

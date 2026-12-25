@@ -71,7 +71,7 @@ export function buildTirTrainingClusterCommand(runtime: CliRuntime): Command {
   const nodeService = new TirTrainingClusterNodeService(dependencies);
   const slurmService = new TirTrainingClusterSlurmService(dependencies);
   const command = new Command('training-cluster').description(
-    'Manage TIR training clusters: GPU nodes with a managed Slurm scheduler. You SSH to the login node as root and submit jobs with sbatch.'
+    'Manage TIR training clusters: GPU nodes with a managed Slurm scheduler. You SSH to the login node and submit jobs with sbatch.'
   );
   const write = (
     result: TirTrainingClusterCommandResult,
@@ -172,7 +172,7 @@ function addCreateCommand(
     command
       .command('create')
       .description(
-        'Create a training cluster. Needs an SSH key and at least one SFS, PFS or dataset mount. On a free-credit account, the cluster is deleted if your credits go negative.'
+        "Create a training cluster. Needs an SSH key and at least one SFS, which holds each user's home directory. On a free-credit account, the cluster is deleted if your credits go negative."
       )
       .requiredOption(
         '--name <name>',
@@ -218,7 +218,7 @@ function addCreateCommand(
       )
       .requiredOption(
         '--ssh-key-id <id>',
-        'One of your SSH keys (ssh-key list). Repeat for more.',
+        'One of your SSH keys (ssh-key list). Repeat for more. The keys log in as the admin user on image versions that have one, else as root.',
         collect
       )
       .option(
@@ -227,9 +227,13 @@ function addCreateCommand(
       )
       .option(
         '--sfs-id <id:path>',
-        'Mount an SFS at a path, like 77:/shared. Repeat for more.',
+        'Mount an SFS at a path, like 77:/shared. Repeat for more. At least one is required.',
         collect,
         []
+      )
+      .option(
+        '--home-sfs-id <id>',
+        "SFS that holds each user's home directory: one of the --sfs-id ids (default: the first --sfs-id)."
       )
       .option(
         '--pfs-id <id:path>',

@@ -18,7 +18,7 @@ import {
   read,
   readGated
 } from './context.js';
-import { assertImageListed } from './create.js';
+import { assertImageListed, hasAdminLogin } from './create.js';
 import { notRunningError, tcCommand, usageError } from './errors.js';
 import { toClusterItem } from './normalizers.js';
 import { onPrivateCluster, privateClusterName } from './private.js';
@@ -104,11 +104,12 @@ export async function updateImage(
     return result;
   }
 
-  assertImageListed(await call(context, (c) => c.listImages()), imageVersionId);
+  const images = await call(context, (c) => c.listImages());
+  assertImageListed(images, imageVersionId);
   const confirmed = await confirmUnlessForced(
     dependencies,
     force,
-    `Update the image of training cluster ${cluster.name} (${id})? Every node restarts in turn; running jobs stop.`
+    `Update the image of training cluster ${cluster.name} (${id})? Every node restarts in turn; running jobs stop.${addsAdminNote(cluster, images, imageVersionId, id)}`
   );
   if (!confirmed) {
     return { ...result, cancelled: true };
@@ -227,4 +228,22 @@ function assertConvertible(cluster: TirTrainingClusterApiItem): void {
       }
     );
   }
+}
+
+// A cluster with login users but no admin yet gets one when it moves to an
+// image version that has one; root then stops logging in over SSH.
+function addsAdminNote(
+  cluster: TirTrainingClusterApiItem,
+  images: Parameters<typeof hasAdminLogin>[0],
+  versionId: number,
+  id: number
+): string {
+  const getsAdmin =
+    cluster.ldap_by_default === true &&
+    cluster.persistent_login_enabled === true &&
+    !cluster.default_admin_login &&
+    hasAdminLogin(images, versionId);
+  return getsAdmin
+    ? ` Root SSH login then stops: log in as admin-${id} and use sudo for root.`
+    : '';
 }

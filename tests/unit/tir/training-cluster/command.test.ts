@@ -233,6 +233,8 @@ describe('tir training-cluster create', () => {
       sfs_mount_list: [{ id: 77, mount_path: '/shared', name: 'shared-a' }],
       sku_id: 77,
       sku_item_price_id: 9001,
+      admin_ssh_key_ids: [],
+      home_dir_sfs_id: 77,
       ssh_key_ids: [301]
     });
     expect(json(output)).toMatchObject({
@@ -279,16 +281,56 @@ describe('tir training-cluster create', () => {
     expect(mocks.listPlans).not.toHaveBeenCalled();
   });
 
-  it('needs at least one mount, with the next step', async () => {
+  it('needs an SFS for home directories, with the next step', async () => {
     const mocks = clientMocks();
-    const args = CREATE.slice(0, -2);
+    const args = [...CREATE.slice(0, -2), '--dataset-id', '66:/data'];
     await expect(runCli(args, mocks)).rejects.toMatchObject({
       exitCode: 2,
       message:
-        'Mount at least one SFS, PFS or dataset (--sfs-id, --pfs-id, --dataset-id).',
+        "Mount at least one SFS with --sfs-id: it holds each user's home directory.",
       suggestion:
-        'No storage yet? Create one: `e2ectl sfs create --name <name> --size 250`'
+        'No SFS yet? Create one: `e2ectl sfs create --name <name> --size 250`'
     });
+    expect(mocks.createCluster).not.toHaveBeenCalled();
+  });
+
+  it('puts home directories on the SFS --home-sfs-id names', async () => {
+    const mocks = clientMocks();
+    await runCli(
+      ['--json', ...CREATE, '--sfs-id', '78:/home2', '--home-sfs-id', '78'],
+      mocks
+    );
+    expect(mocks.createCluster).toHaveBeenCalledWith(
+      expect.objectContaining({ home_dir_sfs_id: 78 })
+    );
+  });
+
+  it('refuses a --home-sfs-id that is not mounted, and sends nothing', async () => {
+    const mocks = clientMocks();
+    await expect(
+      runCli([...CREATE, '--home-sfs-id', '99'], mocks)
+    ).rejects.toMatchObject({
+      exitCode: 2,
+      message: 'SFS 99 is not mounted on this cluster.'
+    });
+    expect(mocks.createCluster).not.toHaveBeenCalled();
+  });
+
+  it('gives the keys to the admin user on an image version that has one', async () => {
+    const mocks = clientMocks();
+    mocks.listImages.mockResolvedValue([
+      {
+        image_id: 3,
+        name: 'Ubuntu Slurm',
+        versions: [
+          { default_admin: true, image_version_id: 12, version: 'admin' }
+        ]
+      }
+    ]);
+    await runCli(['--json', ...CREATE], mocks);
+    expect(mocks.createCluster).toHaveBeenCalledWith(
+      expect.objectContaining({ admin_ssh_key_ids: [301], ssh_key_ids: [] })
+    );
   });
 
   it('accepts paths a notebook would refuse', async () => {
@@ -1249,6 +1291,40 @@ describe('tir training-cluster ssh keys', () => {
     ]);
     expect(output).toMatchObject({ cancelled: false, done_ids: [302] });
   });
+
+  it("changes the admin user's keys on a cluster that has one", async () => {
+    const mocks = clientMocks();
+    mocks.getCluster.mockResolvedValue({
+      ...CLUSTER,
+      admin_ssh_keys: [
+        { label: 'colleague', pk: 350 },
+        { label: 'laptop', pk: 301 }
+      ],
+      default_admin_login: 'admin',
+      ssh_keys: []
+    });
+    await runCli(
+      ['--json', ...TC, 'ssh-key', 'attach', '501', '--ssh-key-id', '302'],
+      mocks
+    );
+    await runCli(
+      [
+        '--json',
+        ...TC,
+        'ssh-key',
+        'detach',
+        '501',
+        '--ssh-key-id',
+        '301',
+        '--force'
+      ],
+      mocks
+    );
+    expect(actionsSent(mocks)).toEqual([
+      { action: 'update_ssh_keys', ssh_key_ids: [350, 301, 302] },
+      { action: 'update_ssh_keys', ssh_key_ids: [350] }
+    ]);
+  });
 });
 
 describe('tir training-cluster nodes and jobs', () => {
@@ -1697,6 +1773,37 @@ describe('tir training-cluster cancelled and validation paths', () => {
       { confirm: false }
     );
     expect(image.stdout).toMatch(/cancel/i);
+  });
+
+  it('warns that root SSH stops when the new image adds an admin user', async () => {
+    const mocks = clientMocks();
+    mocks.getCluster.mockResolvedValue({
+      ...CLUSTER,
+      ldap_by_default: true,
+      persistent_login_enabled: true
+    });
+    mocks.listImages.mockResolvedValue([
+      {
+        image_id: 3,
+        name: 'Ubuntu Slurm',
+        versions: [
+          { default_admin: true, image_version_id: 16, version: 'next' },
+          { image_version_id: 17, version: 'plain' }
+        ]
+      }
+    ]);
+    const asked: string[] = [];
+    for (const version of ['16', '17']) {
+      await runCli(
+        [...TC, 'update', '501', '--image-version-id', version],
+        mocks,
+        { asked, confirm: false }
+      );
+    }
+    expect(asked[0]).toContain(
+      'Root SSH login then stops: log in as admin-501 and use sudo for root.'
+    );
+    expect(asked[1]).not.toContain('Root SSH');
   });
 
   it('refuses local validation errors before any write', async () => {

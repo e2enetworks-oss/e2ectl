@@ -3,7 +3,7 @@
 ## What This Command Group Does
 
 A training cluster is a pool of GPU nodes with a managed Slurm scheduler. You create it with
-`e2ectl training-cluster create`, then SSH to its login node as `root` and submit jobs with
+`e2ectl training-cluster create`, then SSH to its login node as the user `get` prints and submit jobs with
 `sbatch`. `sinfo`, `scontrol` and `sstat` show nodes and jobs. There is no command to submit or
 cancel a job; do that over SSH.
 
@@ -15,8 +15,8 @@ cancel a job; do that over SSH.
 - A security group with port 22 open. Without `--security-group-id`, `create` uses the project's
   SSH security group and names it. A group that does not open port 22 gets a warning, since SSH
   will not connect until it does.
-- At least one storage volume to mount: an SFS, a PFS (Delhi only) or an object-storage dataset,
-  which is mounted read-only (see [TIR storage](./tir-storage.md)).
+- At least one SFS. It holds each user's home directory. You can also mount a PFS (Delhi only) and
+  object-storage datasets, which are mounted read-only (see [TIR storage](./tir-storage.md)).
 - Enough credits. On a free-credit account, a cluster is deleted if your credits go negative.
 
 ## Choose A Plan And An Image
@@ -44,6 +44,10 @@ e2ectl training-cluster create --name llm-train-a --plan-id <plan-id> --nodes 2 
 - Mount flags are `<id>:<path>` and the path is required: `--sfs-id 77:/shared`,
   `--pfs-id 88:/pfs`, `--dataset-id 66:/data`. Repeat a flag for more. Each path must be unique.
   Only object storage (`eos`) datasets can be mounted, not disks.
+- Home directories go on the first `--sfs-id`. To use another mounted SFS, pass its id:
+  `--home-sfs-id 78`.
+- On image versions with an admin user, your `--ssh-key-id` keys log in as that user, who can run
+  any command with `sudo`. On the others they log in as `root`.
 - `--wait` returns when every worker has joined (status `running`) and prints the SSH command.
   The default wait is 30 minutes; change it with `--wait-timeout 1h`.
 - `--lifecycle-script-file setup.sh` runs a script on the nodes as they start.
@@ -96,9 +100,11 @@ e2ectl training-cluster create --name llm-train-d --private-cluster-id 31 --node
 ## Connect And Run A Job
 
 ```bash
-e2ectl training-cluster get 501      # prints ssh root@<ip>
+e2ectl training-cluster get 501      # prints the SSH command, like ssh root@<ip>
 ssh root@203.0.113.10 'sbatch /shared/train.sh'
 ```
+
+`get` prints the admin user's name instead of `root` on clusters that have one.
 
 Storage is mounted on every node at the path you chose. Files under those paths survive restarts.
 
@@ -366,9 +372,10 @@ e2ectl training-cluster alert detach 501 --alert-id 71 --force
 
 ## Login Users
 
-By default everyone logs in as `root`. With Login User Management on, each person logs in with their
-own name and SSH key. It works in three steps: a user has SSH keys, a group holds users, and a group
-gets access to a cluster.
+A new cluster has Login User Management on from the start, with home directories on its home SFS.
+Each person logs in with their own name and SSH key. It works in three steps: a user has SSH keys, a
+group holds users, and a group gets access to a cluster. On a cluster without it, `login enable`
+turns it on.
 
 ```bash
 e2ectl training-cluster login enable 501 --sfs-id 77 --wait
@@ -382,6 +389,8 @@ ssh asha@<address>
 - `login enable` needs a Running cluster and one of its mounted SFS or PFS volumes, where the home
   directories go. It asks first, because the login service and controller restart. The first time
   in a project takes a few minutes. That volume cannot be detached until you run `login disable`.
+- On a cluster that had login users from the start, they cannot be turned off and the home SFS
+  cannot be detached.
 - The address is the cluster's own, from `get`.
 - `login get` shows the state of the login service that all your clusters in the project and
   location share. If you turn login users on for two clusters at the same time, the second can need

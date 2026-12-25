@@ -247,6 +247,17 @@ describe('toClusterDetailItem', () => {
 
     expect(detail.ssh?.commands).toEqual(['ssh root@203.0.113.10']);
   });
+
+  it('logs in as the admin user when the cluster has one', () => {
+    const detail = toClusterDetailItem(
+      apiItem({ default_admin_login: 'admin' })
+    );
+
+    expect(detail.ssh?.commands).toEqual([
+      'ssh admin@203.0.113.10',
+      'ssh admin@203.0.113.9'
+    ]);
+  });
 });
 
 describe('plan and image filtering', () => {

@@ -48,6 +48,7 @@ type Mounts = Record<TirTrainingClusterStorageType, TirMount[]>;
 
 export interface CreateInput {
   billing: BillingChoice | PrivateClusterChoice;
+  homeSfsId: number;
   imageVersionId: number;
   mounts: Mounts;
   name: string;
@@ -79,17 +80,12 @@ export function parseCreateInput(
     pfs: parseMounts('pfs', options.pfsId),
     sfs: parseMounts('sfs', options.sfsId)
   };
-  const all = [...mounts.sfs, ...mounts.pfs, ...mounts.dataset];
-  if (all.length === 0) {
-    throw usageError(
-      'Mount at least one SFS, PFS or dataset (--sfs-id, --pfs-id, --dataset-id).',
-      'No storage yet? Create one: `e2ectl sfs create --name <name> --size 250`'
-    );
-  }
-  assertUniqueMountPaths(all);
+  const homeSfsId = parseHomeSfsId(options.homeSfsId, mounts.sfs);
+  assertUniqueMountPaths([...mounts.sfs, ...mounts.pfs, ...mounts.dataset]);
 
   return {
     billing: parsePrivateClusterChoice(options) ?? parseCreateBilling(options),
+    homeSfsId,
     imageVersionId: normalizePositiveId(
       options.imageVersionId,
       'Image version ID',
@@ -108,6 +104,29 @@ export function parseCreateInput(
           ),
     sshKeyIds: assertSshKeyIds(options.sshKeyId)
   };
+}
+
+// Home directories go on the first mounted SFS unless --home-sfs-id names
+// another one of the mounts, as in the console.
+function parseHomeSfsId(value: string | undefined, sfs: TirMount[]): number {
+  const [first] = sfs;
+  if (first === undefined) {
+    throw usageError(
+      "Mount at least one SFS with --sfs-id: it holds each user's home directory.",
+      'No SFS yet? Create one: `e2ectl sfs create --name <name> --size 250`'
+    );
+  }
+  if (value === undefined) {
+    return first.id;
+  }
+  const id = normalizePositiveId(value, 'Home SFS ID', '--home-sfs-id');
+  if (!sfs.some((mount) => mount.id === id)) {
+    throw usageError(
+      `SFS ${id} is not mounted on this cluster.`,
+      `Mount it with --sfs-id ${id}:<path>, or pass one of the --sfs-id ids to --home-sfs-id.`
+    );
+  }
+  return id;
 }
 
 export async function prepareCreate(
@@ -142,6 +161,7 @@ export async function prepareCreate(
 
   assertImageListed(images, input.imageVersionId);
   assertNameFree(clusters, input.name);
+  const adminLogin = hasAdminLogin(images, input.imageVersionId);
 
   return {
     body: {
@@ -155,7 +175,9 @@ export async function prepareCreate(
       script_added: lifecycleScript !== '',
       security_group_id: group.id,
       sfs_mount_list: mounts.sfs,
-      ssh_key_ids: input.sshKeyIds
+      admin_ssh_key_ids: adminLogin ? input.sshKeyIds : [],
+      home_dir_sfs_id: input.homeSfsId,
+      ssh_key_ids: adminLogin ? [] : input.sshKeyIds
     },
     chargeQuestion: choice.chargeQuestion,
     postCommitBehavior: choice.postCommitBehavior,
@@ -314,6 +336,20 @@ export function assertImageListed(
       'Run `e2ectl training-cluster image list`.'
     );
   }
+}
+
+// On these image versions SSH logs in as an admin user, not root, so the
+// keys are the admin's.
+export function hasAdminLogin(
+  images: Parameters<typeof toImageItems>[0],
+  versionId: number
+): boolean {
+  return images.some((image) =>
+    (image.versions ?? []).some(
+      (version) =>
+        version.image_version_id === versionId && version.default_admin === true
+    )
+  );
 }
 
 // Names are unique across the project, so this catches only clashes in

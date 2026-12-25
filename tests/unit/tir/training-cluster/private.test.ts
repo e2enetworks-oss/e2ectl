@@ -120,6 +120,8 @@ describe('tir training-cluster create on a private cluster', () => {
       script_added: false,
       security_group_id: 41,
       sfs_mount_list: [{ id: 77, mount_path: '/shared', name: 'shared-a' }],
+      admin_ssh_key_ids: [],
+      home_dir_sfs_id: 77,
       ssh_key_ids: [301]
     });
     expect(asked).toEqual([]);

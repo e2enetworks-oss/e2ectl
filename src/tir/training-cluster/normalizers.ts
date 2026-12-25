@@ -132,6 +132,18 @@ function toPlan(
 
 // get and create --wait add how to connect and which keys are on it (id and
 // label only, never the key text).
+// The keys that log in: the admin user's on a cluster that has one, else
+// root's. An SSH key change replaces this list.
+export function loginKeys(
+  cluster: TirTrainingClusterApiItem
+): NonNullable<TirTrainingClusterApiItem['ssh_keys']> {
+  return (
+    (blankToNull(cluster.default_admin_login) === null
+      ? cluster.ssh_keys
+      : cluster.admin_ssh_keys) ?? []
+  );
+}
+
 export function toClusterDetailItem(
   cluster: TirTrainingClusterApiItem
 ): TirTrainingClusterItem {
@@ -144,15 +156,17 @@ export function toClusterDetailItem(
     (ip): ip is string => ip !== null
   );
 
+  const login = blankToNull(cluster.default_admin_login) ?? 'root';
+
   return {
     ...toClusterItem(cluster),
     ssh: {
-      commands: [...new Set(addresses)].map((ip) => `ssh root@${ip}`),
+      commands: [...new Set(addresses)].map((ip) => `ssh ${login}@${ip}`),
       public_ip: publicIp,
       reserved_ips: reservedIps,
       vpc_ip: vpcIp
     },
-    ssh_keys: (cluster.ssh_keys ?? []).map((key) => ({
+    ssh_keys: loginKeys(cluster).map((key) => ({
       id: key.pk,
       label: key.label ?? ''
     }))

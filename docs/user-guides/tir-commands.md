@@ -203,7 +203,7 @@ Every TIR command. Add `--help` to a command for its flags.
 - `e2ectl training-cluster image list`: List the Slurm images and versions a cluster can run.
 - `e2ectl training-cluster list`: List the training clusters in this project and location.
 - `e2ectl training-cluster get <clusterId>`: Show one training cluster and how to connect to it.
-- `e2ectl training-cluster create`: Create a training cluster. Needs an SSH key and at least one SFS, PFS or dataset mount. On a free-credit account, the cluster is deleted if your credits go negative.
+- `e2ectl training-cluster create`: Create a training cluster. Needs an SSH key and at least one SFS, which holds each user's home directory. On a free-credit account, the cluster is deleted if your credits go negative.
 - `e2ectl training-cluster delete <clusterId>`: Delete a training cluster. Returns when the record is gone; mounted storage is kept.
 - `e2ectl training-cluster terminate <clusterId>`: Stop a training cluster for good: nodes are released and billing stops (a private cluster stays billed). The record stays until you delete it.
 - `e2ectl training-cluster scale <clusterId>`: Change the node count of a running cluster on hourly billing or a private cluster. Always asks first; going up shows the price. Going down needs the nodes to remove (from node list).
