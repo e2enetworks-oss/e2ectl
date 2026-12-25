@@ -110,6 +110,20 @@ describe('training-cluster login get, enable and disable', () => {
     });
   });
 
+  it('refuses to turn off login users a cluster has had from the start', async () => {
+    const mocks = mocksOn();
+    mocks.getCluster.mockResolvedValue({ ...ON, ldap_by_default: true });
+    await expect(
+      runCli([...LOGIN, 'disable', '501', '--force'], mocks)
+    ).rejects.toMatchObject({
+      exitCode: 2,
+      message: expect.stringContaining(
+        'Login User Management cannot be turned off'
+      ) as unknown
+    });
+    expect(mocks.login.disable).not.toHaveBeenCalled();
+  });
+
   it('points a refused switch at login get', async () => {
     const mocks = mocksOn();
     mocks.login.disable.mockRejectedValue(apiError(412, 'Failed to disable'));

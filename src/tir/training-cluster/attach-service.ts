@@ -218,7 +218,7 @@ export class TirTrainingClusterAttachService {
     const context = await this.storageContext(type, options, id);
     const cluster = await readGated(context, id, RUNNING, 'Storage');
     const mounted = await this.mountedStorage(context, id);
-    const detaching = assertDetachable(type, ids, mounted, id);
+    const detaching = assertDetachable(type, ids, mounted, id, cluster);
     const result = {
       action: `${type}-detach` as const,
       cancelled: false,

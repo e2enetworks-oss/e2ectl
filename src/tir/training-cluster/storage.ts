@@ -9,6 +9,7 @@ import {
 } from '../mount.js';
 import { tcCommand, usageError } from './errors.js';
 import type {
+  TirTrainingClusterApiItem,
   TirTrainingClusterApiStorage,
   TirTrainingClusterMountBody,
   TirTrainingClusterStorageOptions,
@@ -133,7 +134,8 @@ export function assertDetachable(
     TirTrainingClusterStorageType,
     TirTrainingClusterApiStorage[]
   >,
-  id: number
+  id: number,
+  cluster: Pick<TirTrainingClusterApiItem, 'ldap_by_default'>
 ): TirTrainingClusterApiStorage[] {
   const { label } = STORAGE[type];
   const rows = ids.map((storageId) => {
@@ -154,7 +156,10 @@ export function assertDetachable(
         {
           code: 'TIR_TRAINING_CLUSTER_LOGIN_HOME_VOLUME',
           exitCode: EXIT_CODES.general,
-          suggestion: `Turn off Login User Management first with ${tcCommand(`login disable ${id}`)}.`
+          suggestion:
+            cluster.ldap_by_default === true
+              ? 'This cluster has had login users from the start, so it keeps this volume until the cluster is deleted.'
+              : `Turn off Login User Management first with ${tcCommand(`login disable ${id}`)}.`
         }
       );
     }

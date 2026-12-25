@@ -1680,7 +1680,21 @@ describe('tir training-cluster storage', () => {
         [...TC, 'sfs', 'detach', '501', '--sfs-id', '77', '--force'],
         mocks
       )
-    ).rejects.toMatchObject({ code: 'TIR_TRAINING_CLUSTER_LOGIN_HOME_VOLUME' });
+    ).rejects.toMatchObject({
+      code: 'TIR_TRAINING_CLUSTER_LOGIN_HOME_VOLUME',
+      suggestion: expect.stringContaining('login disable 501') as unknown
+    });
+
+    mocks.getCluster.mockResolvedValue({ ...CLUSTER, ldap_by_default: true });
+    await expect(
+      runCli(
+        [...TC, 'sfs', 'detach', '501', '--sfs-id', '77', '--force'],
+        mocks
+      )
+    ).rejects.toMatchObject({
+      suggestion:
+        'This cluster has had login users from the start, so it keeps this volume until the cluster is deleted.'
+    });
     expect(mocks.runAction).not.toHaveBeenCalled();
   });
 

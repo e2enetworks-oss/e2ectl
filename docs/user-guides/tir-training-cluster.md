@@ -569,7 +569,7 @@ from `get`. A `get` item:
 | `TIR_TRAINING_CLUSTER_HEALTH_NODE_BUSY`      | A node is in use or is being checked. Leave it out, or try again when it is idle.                                           |
 | `TIR_TRAINING_CLUSTER_HEALTH_SCHEDULED`      | A cluster can have one schedule. Change it with `health-check schedule update`.                                             |
 | `TIR_TRAINING_CLUSTER_HEALTH_UNAVAILABLE`    | The cluster has no GPUs, or a check cannot run on it. Run `health-check list`.                                              |
-| `TIR_TRAINING_CLUSTER_LOGIN_HOME_VOLUME`     | The volume holds login home directories. Turn off Login User Management first.                                              |
+| `TIR_TRAINING_CLUSTER_LOGIN_HOME_VOLUME`     | Holds login home directories. Turn off Login User Management first; not possible if it was on from the start.               |
 | `TIR_TRAINING_CLUSTER_LOGIN_NOT_READY`       | Login users are off, or still being set up. Check `login get`.                                                              |
 | `TIR_TRAINING_CLUSTER_LOGIN_UNAVAILABLE`     | Login users could not be set up. Try again later or contact support.                                                        |
 | `TIR_TRAINING_CLUSTER_LOGIN_NAME_TAKEN`      | The login name was used before, or a group has that name. Choose another.                                                   |

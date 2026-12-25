@@ -260,7 +260,7 @@ const RULES: Rule[] = [
       rebuildError(error, {
         code: 'TIR_TRAINING_CLUSTER_LOGIN_HOME_VOLUME',
         message: "This volume holds the login users' home directories.",
-        suggestion: `Turn off Login User Management first with ${tcCommand(`login disable ${context.id ?? '<id>'}`)}.`
+        suggestion: `Turn off Login User Management first with ${tcCommand(`login disable ${context.id ?? '<id>'}`)}, if this cluster allows it.`
       }),
     pattern: /used for persistent login/i
   },
