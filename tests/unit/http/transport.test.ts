@@ -685,7 +685,9 @@ describe('HttpTransport', () => {
 
     expect(error).toMatchObject({ exitCode: 3 });
     expect((error as AppError).suggestion).toContain('E2E_API_KEY');
-    expect((error as AppError).suggestion).toContain('run `e2ectl configure`');
+    expect((error as AppError).suggestion).toContain(
+      'run `e2ectl configure --platform myaccount`'
+    );
   });
 
   it.each([
@@ -1607,7 +1609,7 @@ describe('HttpTransport', () => {
 
       expect(error.exitCode).toBe(3);
       expect(error.suggestion).toBe(
-        'Check the API key and token this command used, then run it again. E2E_API_KEY and E2E_AUTH_TOKEN, when set, are used instead of a saved profile unless --profile is passed. To save a new key and token, run `e2ectl configure`.'
+        'Check the API key and token this command used, then run it again. E2E_API_KEY and E2E_AUTH_TOKEN, when set, are used instead of a saved profile unless --profile is passed. To save a new key and token, run `e2ectl configure --platform myaccount`.'
       );
     });
 

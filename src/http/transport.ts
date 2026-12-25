@@ -547,7 +547,8 @@ function buildFallbackApiError(
       chooseFailureSuggestion(
         exitCode,
         response.status,
-        input.forbiddenSuggestion
+        input.forbiddenSuggestion,
+        input.apiName
       )
     )
   });
@@ -772,14 +773,15 @@ export function hideSecretsIn(value: unknown, secrets: string[]): unknown {
 function chooseFailureSuggestion(
   exitCode: ExitCode,
   status: number,
-  forbiddenSuggestion: string | undefined
+  forbiddenSuggestion: string | undefined,
+  apiName: string
 ): string {
   if (status === 403 && forbiddenSuggestion !== undefined) {
     return forbiddenSuggestion;
   }
 
   return exitCode === EXIT_CODES.auth
-    ? `Check the API key and token this command used, then run it again. E2E_API_KEY and E2E_AUTH_TOKEN, when set, are used instead of a saved profile unless --profile is passed. To save a new key and token, run \`${formatCliCommand('configure')}\`.`
+    ? `Check the API key and token this command used, then run it again. E2E_API_KEY and E2E_AUTH_TOKEN, when set, are used instead of a saved profile unless --profile is passed. To save a new key and token, run \`${formatCliCommand(apiName === 'MyAccount' ? 'configure --platform myaccount' : 'configure')}\`.`
     : 'Check the request inputs and try again.';
 }
 

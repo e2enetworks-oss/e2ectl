@@ -149,11 +149,13 @@ e2ectl --json token-factory analytics get --interval 7d
 ```
 
 `api-key create --json` is the only output that carries the full key: it is at `items[0].key`, and
-the base URL at `items[0].base_url`. Save it as you create it:
+the base URL at `items[0].base_url`. Save it as you create it, in a file only you can read:
 
 ```bash
-e2ectl --json token-factory api-key create --name ci | jq -r '.items[0].key' > tf-key.txt
+(umask 077; e2ectl --json token-factory api-key create --name ci | jq -r '.items[0].key' > tf-key.txt)
 ```
+
+Then move it to your secret store and keep the file out of your repository.
 
 ## Errors And What To Do
 

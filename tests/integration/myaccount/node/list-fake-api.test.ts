@@ -133,7 +133,7 @@ describe('node list against a fake MyAccount API', () => {
         '- Detail: Authentication credentials were not provided.\n'
       );
       expect(result.stderr).toContain(
-        'Next step: Check the API key and token this command used, then run it again. E2E_API_KEY and E2E_AUTH_TOKEN, when set, are used instead of a saved profile unless --profile is passed. To save a new key and token, run `e2ectl configure`.\n'
+        'Next step: Check the API key and token this command used, then run it again. E2E_API_KEY and E2E_AUTH_TOKEN, when set, are used instead of a saved profile unless --profile is passed. To save a new key and token, run `e2ectl configure --platform myaccount`.\n'
       );
     } finally {
       await server.close();
