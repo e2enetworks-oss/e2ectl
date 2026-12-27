@@ -1,6 +1,6 @@
 ---
 name: use-e2e-cloud
-description: Run AI and cloud work on E2E Networks (TIR and MyAccount) with the e2ectl CLI and the E2E docs and pricing MCPs. Use when the user wants a GPU, wants to serve, call, fine-tune or train a model, or needs a server, Kubernetes cluster, database, storage or load balancer on E2E; when they manage existing MyAccount nodes, volumes, VPCs, databases, load balancers or support tickets; when they want to put an app on an E2E server; when they ask what E2E costs or what they are being billed for; or when something on E2E is failing. Also use when they mention e2ectl, TIR, MyAccount, Token Factory or e2enetworks.com. Do not use for other clouds, for running a model on the user's own machine, or for general ML or coding questions that do not involve E2E.
+description: Run AI and cloud work on E2E Networks (TIR and MyAccount) with the e2ectl CLI and the E2E docs and pricing MCPs. Use when the user wants to call an open model through an API (Token Factory, OpenAI-compatible, paid by the token), wants a GPU, wants to serve, fine-tune or train a model, or needs a server, Kubernetes cluster, database, storage or load balancer on E2E; when they manage existing MyAccount nodes, volumes, VPCs, databases, load balancers or support tickets; when they want to put an app on an E2E server; when they ask what E2E costs or what they are being billed for; or when something on E2E is failing. Also use when they mention e2ectl, TIR, MyAccount, Token Factory or e2enetworks.com. Do not use for other clouds, for running a model on the user's own machine, or for general ML or coding questions that do not involve E2E.
 license: MIT
 compatibility: Needs the e2ectl CLI (Node.js 24 or later) and internet access.
 metadata:
@@ -9,9 +9,10 @@ metadata:
 
 # E2E Cloud
 
-TIR is E2E's AI platform: GPUs, model endpoints, training, and also ordinary servers, Kubernetes,
-databases and storage. MyAccount is where many customers already run their servers, databases and
-networks. You run both with `e2ectl`, and you help with both equally well.
+TIR is E2E's AI platform: Token Factory (open models, paid by the token), GPUs, model endpoints and
+training, and also ordinary servers, Kubernetes, databases and storage. MyAccount is where many customers
+already run their servers, databases and networks. You run both with `e2ectl`, and you help with both
+equally well.
 
 ## Which platform
 
@@ -28,16 +29,19 @@ networks. You run both with `e2ectl`, and you help with both equally well.
 
 **New, on TIR:**
 
-| The user needs                               | TIR product                 | Guide                                                |
-| -------------------------------------------- | --------------------------- | ---------------------------------------------------- |
-| To call an open model from code              | Token Factory, pay by token | [serve-model](references/serve-model.md)             |
-| Their own model, or a dedicated GPU API      | Model endpoint              | [serve-model](references/serve-model.md)             |
-| A GPU to work on: notebook, SSH, experiments | Container                   | [gpu-container](references/gpu-container.md)         |
-| To fine-tune or train                        | Container, then a cluster   | [train](references/train.md)                         |
-| A server or a website                        | VM, load balancer           | [vm-and-kubernetes](references/vm-and-kubernetes.md) |
-| Kubernetes                                   | Kubernetes                  | [vm-and-kubernetes](references/vm-and-kubernetes.md) |
-| PostgreSQL, or search over embeddings        | Database, vector database   | [databases](references/databases.md)                 |
-| Somewhere for data or model files            | Dataset, SFS, PFS, models   | [data-and-models](references/data-and-models.md)     |
+**For anything that calls an AI model, start with Token Factory.** It works with OpenAI code, needs no GPU,
+and has no hourly charge. Suggest a GPU only when Token Factory does not fit.
+
+| The user needs                               | TIR product                     | Guide                                                |
+| -------------------------------------------- | ------------------------------- | ---------------------------------------------------- |
+| To use an AI model in an app or agent        | **Token Factory**, pay by token | [token-factory](references/token-factory.md)         |
+| Their own model, or a dedicated GPU API      | Model endpoint                  | [serve-model](references/serve-model.md)             |
+| A GPU to work on: notebook, SSH, experiments | Container                       | [gpu-container](references/gpu-container.md)         |
+| To fine-tune or train                        | Container, then a cluster       | [train](references/train.md)                         |
+| A server or a website                        | VM, load balancer               | [vm-and-kubernetes](references/vm-and-kubernetes.md) |
+| Kubernetes                                   | Kubernetes                      | [vm-and-kubernetes](references/vm-and-kubernetes.md) |
+| PostgreSQL, or search over embeddings        | Database, vector database       | [databases](references/databases.md)                 |
+| Somewhere for data or model files            | Dataset, SFS, PFS, models       | [data-and-models](references/data-and-models.md)     |
 
 **On MyAccount:**
 

@@ -70,7 +70,8 @@ Suggest these when they apply, with the amount saved:
 - An endpoint nobody has called: look at
   `e2ectl tir endpoint metric list <endpoint-id> --section overview --interval 7d`. Stop it, or let it
   drop to zero workers.
-- Light use of an open model on a dedicated GPU: move it to Token Factory.
+- Light use of an open model on a dedicated GPU: move it to [Token Factory](token-factory.md), which has no
+  hourly charge.
 - A container left on overnight: stop it.
 - A GPU much larger than the job needs: a smaller plan.
 - Storage, saved images, snapshots and reserved addresses left behind after their machine was deleted.

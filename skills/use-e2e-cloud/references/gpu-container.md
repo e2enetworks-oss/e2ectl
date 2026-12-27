@@ -13,7 +13,7 @@ e2ectl tir container image list
 e2ectl tir container plan list --image-version-id <image-version-id>
 ```
 
-Pick the smallest GPU that fits ([sizes](serve-model.md#3-endpoint-size-the-gpu)) and shows
+Pick the smallest GPU that fits ([sizes](serve-model.md#2-size-the-gpu)) and shows
 `available`. **Spot** plans are cheaper but can be taken back at any time. Offer them only for work
 that saves its progress.
 

@@ -5,7 +5,7 @@ training cluster.
 
 First ask what they want to improve. If it is knowledge (their documents), searching the documents is
 often cheaper and easier to update: [databases](databases.md). If it is style, format or a narrow task,
-fine-tuning fits. Try a good prompt on Token Factory first; it takes minutes.
+fine-tuning fits. Try a good prompt on [Token Factory](token-factory.md) first; it takes minutes.
 
 | Choose                          | When                                                                         |
 | ------------------------------- | ---------------------------------------------------------------------------- |
@@ -27,7 +27,7 @@ aside, to test on later.
 ## 2. Pick the GPU
 
 LoRA on an 8-billion model fits in 24 GB, and QLoRA in less. For other sizes, start from
-[the weights table](serve-model.md#3-endpoint-size-the-gpu) and add room for training: about 1.5 times
+[the weights table](serve-model.md#2-size-the-gpu) and add room for training: about 1.5 times
 the weights for LoRA. These are estimates. Prove them with the short run in step 4.
 
 ## 3. Set up
@@ -70,7 +70,7 @@ ssh root@<address> 'cd /home/jovyan/run || exit 1; nohup ./train.sh > train.log 
 1. Compare the old and new model on the examples you kept aside. Show a few answers side by side.
 2. Copy the result off the container, into a model repository. For an adapter, first check
    `base_model_name_or_path` in `adapter_config.json`.
-3. Serve it: [serve-model](serve-model.md#4-endpoint-create).
+3. Serve it: [serve-model](serve-model.md#3-create).
 4. **Stop the container.** Offer this as soon as the files are safe.
 
 ## Training cluster

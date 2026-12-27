@@ -52,12 +52,7 @@ It is ready, but calls fail:
 
 ## Token Factory
 
-```bash
-e2ectl tir token-factory account get
-```
-
-It says if the project is blocked and why. `negative_balance` clears about 5 minutes after the user
-adds credit. The other reasons need support.
+See [when a call fails](token-factory.md#when-a-call-fails).
 
 ## Container or VM
 

@@ -86,7 +86,7 @@ Use the read-only key in anything that only searches. Then use any Qdrant client
 ## Search over documents, end to end
 
 1. Split the documents into parts of a few hundred words. Keep the source and page with each part.
-2. Turn each part into a vector. Check Token Factory for an embedding model first; else run one on an
+2. Turn each part into a vector. Check [Token Factory](token-factory.md) for an embedding model first; else run one on an
    endpoint.
 3. Store them. To answer a question, turn it into a vector, find the closest parts, and give those to a
    chat model with an instruction to answer only from them.
