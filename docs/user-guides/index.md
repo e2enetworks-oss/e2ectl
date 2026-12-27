@@ -13,6 +13,7 @@ The guides are split into two paths:
 - [Create your first node](./workflows/first-node.md) for the first complete operator journey
 - [TIR containers](./tir-containers.md) to create your first TIR container
 - [Automation cookbook](./automation.md) if you are scripting from day one
+- [Set up your coding agent](./setup-agent.md) to work with E2E from Claude Code, Codex, Cursor and others
 - [Error codes](./error-codes.md) for every `code` and exit code the CLI can return
 
 ## Common Tasks

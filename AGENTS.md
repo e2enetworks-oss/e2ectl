@@ -74,6 +74,7 @@ Keep the source tree organized around these domains:
 - `src/core` - low-level shared primitives only, including waiting
 - `src/http` - transport, API envelope typing, centralized API failure handling
 - `src/config` - profile storage, imports, credential validation, default profile/context resolution
+- `src/setup` - `e2ectl setup agent`: adds the skill in `skills/` and the E2E MCP servers to coding agents. `skills/` is a copy: change it in the e2enetworks-skills repository, then run `npm run skill:sync -- <checkout>`
 - `src/myaccount` - the `e2ectl myaccount` group: `api.ts`, `index.ts`, and one folder per product (`node`, `reserved-ip`, `volume`, `vpc`, `ssh-key`, `eos`, `snapshot`, and so on)
 - `src/tir` - the `e2ectl tir` group: `api.ts` (TIR transport and command names), `index.ts`, and one folder per product (`account`, `project`, `image`, `plan`). Product classes carry the platform prefix, for example `TirPlanApiClient`
 

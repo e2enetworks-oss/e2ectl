@@ -15,7 +15,8 @@
     "e2ectl": "dist/app/index.js"
   },
   "files": [
-    "dist"
+    "dist",
+    "skills"
   ],
   "publishConfig": {
     "registry": "https://registry.npmjs.org/",
@@ -36,6 +37,7 @@
     "format:check": "prettier --check .",
     "lint": "oxlint --type-aware --deny-warnings src tests scripts vitest.config.ts vitest.integration.config.ts vitest.manual.config.ts vitest.manual-destructive.config.ts vitest.manual-smoke.config.ts",
     "prepack": "npm run build",
+    "skill:sync": "node ./scripts/sync-skill.mjs",
     "test": "vitest run",
     "test:integration": "vitest run --config vitest.integration.config.ts",
     "test:manual": "vitest run --config vitest.manual.config.ts",

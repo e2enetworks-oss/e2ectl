@@ -12,6 +12,9 @@ const REFERENCE = 'docs/user-guides/error-codes.md';
 // uses, and environment variable names.
 const NOT_ERROR_CODES = new Set([
   'CARD_TYPE',
+  'CLAUDE_CONFIG_DIR',
+  'CODEX_HOME',
+  'COPILOT_HOME',
   'DCGM_FI_DEV_FB_USED',
   'DCGM_FI_DEV_GPU_TEMP',
   'DCGM_FI_DEV_GPU_UTIL',
@@ -21,7 +24,8 @@ const NOT_ERROR_CODES = new Set([
   'LEAST_CONNECTION',
   'ROUND_ROBIN',
   'SOURCE_IP_HASH',
-  'SPOT_INSTANCE'
+  'SPOT_INSTANCE',
+  'XDG_CONFIG_HOME'
 ]);
 
 function sourceTexts(): string[] {

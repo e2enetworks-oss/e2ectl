@@ -56,6 +56,9 @@ Where the values come from:
 
 `e2ectl configure` with no flags asks for each of these in turn.
 
+Using Claude Code, Codex, Cursor or another coding agent? `e2ectl setup agent` teaches it to work with E2E.
+See [Set up your coding agent](./docs/user-guides/setup-agent.md).
+
 3. Find an image and a plan for your first TIR container:
 
 ```bash
