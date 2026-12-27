@@ -3,6 +3,7 @@ import { Writable } from 'node:stream';
 
 import { CliError, EXIT_CODES } from '../core/errors.js';
 import type { ApiClientOptions } from '../http/index.js';
+import { createSetupSystem, type SetupSystem } from '../setup/index.js';
 import {
   ApiCredentialValidator,
   ConfigStore,
@@ -247,6 +248,7 @@ export interface CliRuntime {
   prompt(message: string): Promise<string>;
   // Like prompt, but what is typed is not shown (for keys and tokens).
   promptSecret(message: string): Promise<string>;
+  setupSystem: SetupSystem;
   stderr: OutputWriter;
   stdout: OutputWriter;
   store: ConfigStore;
@@ -434,6 +436,7 @@ export function createRuntime(): CliRuntime {
     isInteractive: Boolean(process.stdin.isTTY && process.stderr.isTTY),
     prompt: promptForInput,
     promptSecret: promptForSecret,
+    setupSystem: createSetupSystem(),
     stderr: process.stderr,
     stdout: process.stdout,
     store: new ConfigStore()

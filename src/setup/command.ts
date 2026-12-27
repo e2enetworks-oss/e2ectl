@@ -2,19 +2,17 @@ import { Command, Option } from 'commander';
 
 import { formatCliCommand } from '../app/metadata.js';
 import type { CliRuntime } from '../app/runtime.js';
-import { CliError, EXIT_CODES } from '../core/errors.js';
+import { CliError, EXIT_CODES, formatError } from '../core/errors.js';
 import { AGENT_IDS } from './agents.js';
 import { describeSteps, listLines, renderSetupResult } from './formatter.js';
 import { AgentSetupService } from './service.js';
-import { createSetupSystem } from './system.js';
 import type {
   Agent,
   AgentId,
   PlannedStep,
   SetupChangeResult,
   SetupResult,
-  SetupStep,
-  SetupSystem
+  SetupStep
 } from './types.js';
 
 interface SetupAgentOptions {
@@ -26,24 +24,18 @@ interface SetupAgentOptions {
   yes?: boolean;
 }
 
-export function buildSetupCommand(
-  runtime: CliRuntime,
-  system: SetupSystem = createSetupSystem()
-): Command {
+export function buildSetupCommand(runtime: CliRuntime): Command {
   const command = new Command('setup').description(
     'Set up other tools to work with E2E.'
   );
-  command.addCommand(buildSetupAgentCommand(runtime, system));
+  command.addCommand(buildSetupAgentCommand(runtime));
   command.action(() => {
     command.outputHelp();
   });
   return command;
 }
 
-function buildSetupAgentCommand(
-  runtime: CliRuntime,
-  system: SetupSystem
-): Command {
+function buildSetupAgentCommand(runtime: CliRuntime): Command {
   return new Command('agent')
     .description(
       'Teach your coding agents to use E2E: adds the E2E skill, and the MCP servers that search the E2E docs and look up prices. Run it again to update.'
@@ -76,11 +68,35 @@ function buildSetupAgentCommand(
       const json = command.optsWithGlobals<{ json?: boolean }>().json ?? false;
       const result = await runSetupAgent(
         runtime,
-        new AgentSetupService(system),
+        new AgentSetupService(runtime.setupSystem),
         options
       );
       runtime.stdout.write(renderSetupResult(result, json));
     });
+}
+
+// Asked at the end of `e2ectl configure`, unless an agent is set up already.
+// The sign-in is saved by then, so nothing here may make configure fail.
+export async function offerAgentSetup(runtime: CliRuntime): Promise<void> {
+  const later = `To do it later, run: ${formatCliCommand('setup agent')}\n`;
+  try {
+    const service = new AgentSetupService(runtime.setupSystem);
+    if (!(await service.isFirstSetup())) {
+      return;
+    }
+    const names = service.installedAgents().map((agent) => agent.name);
+    const question = `\nTeach your coding agents to use E2E too (${names.join(', ')})?`;
+    if (!(await runtime.confirm(question))) {
+      runtime.stderr.write(later);
+      return;
+    }
+    const result = await runSetupAgent(runtime, service, { mcp: true });
+    runtime.stderr.write(renderSetupResult(result, false));
+  } catch (error: unknown) {
+    runtime.stderr.write(
+      `${formatError(error)}Your sign-in is saved. ${later}`
+    );
+  }
 }
 
 async function runSetupAgent(

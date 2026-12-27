@@ -151,7 +151,7 @@ The exit code says what to do. With `--json` the error also has a `code` and a `
 
 If `e2ectl` says a command or option from this skill is unknown, the skill and the CLI are from
 different releases. Read `--help`, finish the job, then tell the user to run the installer again:
-`curl -fsSL https://raw.githubusercontent.com/e2enetworks-oss/e2enetworks-skills/main/scripts/install.sh | bash`
+`curl -fsSL https://raw.githubusercontent.com/e2enetworks-oss/skills/main/scripts/install.sh | bash`
 
 After two failed tries at the same step, stop and open [fix](references/fix.md). Do not keep trying
 new plans or settings that cost money.

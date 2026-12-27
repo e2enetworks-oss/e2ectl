@@ -4,7 +4,10 @@ import path from 'node:path';
 import { Command } from 'commander';
 
 import type { CliRuntime } from '../../../src/app/runtime.js';
-import { buildSetupCommand } from '../../../src/setup/index.js';
+import {
+  buildSetupCommand,
+  offerAgentSetup
+} from '../../../src/setup/index.js';
 import { createTestRuntime, MemoryWriter } from '../../helpers/runtime.js';
 import { createTempHome, type TempHome } from '../../helpers/temp-home.js';
 
@@ -26,26 +29,29 @@ afterEach(async () => {
   await tempHome.cleanup();
 });
 
-async function run(
-  args: string[],
-  overrides: Partial<CliRuntime> = {}
-): Promise<void> {
-  const runtime = createTestRuntime({
+function createSetupRuntime(overrides: Partial<CliRuntime>): CliRuntime {
+  return createTestRuntime({
     isInteractive: true,
-    stderr,
-    stdout,
-    ...overrides
-  });
-  const program = new Command().option('--json').exitOverride();
-  program.addCommand(
-    buildSetupCommand(runtime, {
+    setupSystem: {
       env: {},
       hasProgram: () => false,
       home: tempHome.path,
       now: () => new Date('2026-12-28T10:30:00Z'),
       run: () => Promise.reject(new Error('no program should run'))
-    })
-  );
+    },
+    stderr,
+    stdout,
+    ...overrides
+  });
+}
+
+async function run(
+  args: string[],
+  overrides: Partial<CliRuntime> = {}
+): Promise<void> {
+  const runtime = createSetupRuntime(overrides);
+  const program = new Command().option('--json').exitOverride();
+  program.addCommand(buildSetupCommand(runtime));
   await program.parseAsync(['node', 'e2ectl', ...args]);
 }
 
@@ -155,5 +161,47 @@ describe('setup agent', () => {
         { item: 'e2e-pricing', status: 'done' }
       ]
     });
+  });
+});
+
+describe('the offer at the end of configure', () => {
+  const offer = async (overrides: Partial<CliRuntime>): Promise<void> => {
+    await offerAgentSetup(createSetupRuntime(overrides));
+  };
+
+  it('names the agents and sets them up after a yes', async () => {
+    const confirm = vi.fn<CliRuntime['confirm']>(() => Promise.resolve(true));
+
+    await offer({ confirm });
+
+    expect(confirm.mock.calls[0]?.[0]).toContain('(Cursor, Antigravity)');
+    expect(await isInstalled('.cursor/mcp.json')).toBe(true);
+    // stdout belongs to configure's own result.
+    expect(stdout.buffer).toBe('');
+  });
+
+  it('changes nothing after a no, and says how to do it later', async () => {
+    await offer({ confirm: () => Promise.resolve(false) });
+
+    expect(stderr.buffer).toContain('e2ectl setup agent');
+    expect(await isInstalled('.agents')).toBe(false);
+  });
+
+  it('is not made again once an agent is set up', async () => {
+    await run(['setup', 'agent', '--agent', 'cursor', '--yes']);
+    const confirm = vi.fn<CliRuntime['confirm']>();
+
+    await offer({ confirm });
+
+    expect(confirm).not.toHaveBeenCalled();
+  });
+
+  it('does not make configure fail when an agent cannot be set up', async () => {
+    await writeFile(path.join(tempHome.path, '.cursor/mcp.json'), 'not json');
+
+    await offer({ confirm: () => Promise.resolve(true) });
+
+    expect(stderr.buffer).toContain('Failed: MCP servers in Cursor');
+    expect(stderr.buffer).toContain('Your sign-in is saved.');
   });
 });

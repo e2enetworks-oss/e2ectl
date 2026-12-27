@@ -13,7 +13,7 @@ If it is missing, give the user this command. It installs the CLI, this skill an
 asks before each change:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/e2enetworks-oss/e2enetworks-skills/main/scripts/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/e2enetworks-oss/skills/main/scripts/install.sh | bash
 ```
 
 It needs Node.js 24 or later. If `node --version` is older, the user updates Node first, from

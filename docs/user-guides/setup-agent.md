@@ -8,7 +8,7 @@ e2ectl setup agent
 ```
 
 It lists the agents it finds, shows what it will change, and asks before it changes anything. Start a new
-session in your agent afterwards. Run it again after you update `e2ectl`, to update the skill too.
+session in your agent afterwards. `e2ectl configure` offers the same thing at the end, the first time. Run it again after you update `e2ectl`, to update the skill too.
 
 ## What it adds
 

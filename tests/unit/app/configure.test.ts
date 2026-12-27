@@ -39,6 +39,7 @@ const MYACCOUNT_PROJECTS: ProjectClient = {
 };
 
 interface Harness {
+  confirm: ReturnType<typeof vi.fn>;
   config: ConfigFile;
   // Menus and questions, written to stderr.
   menus: string;
@@ -51,6 +52,7 @@ async function configure(
   args: string[],
   setup: {
     answers?: string[];
+    hasAgent?: boolean;
     secrets?: string[];
     savedProfile?: boolean;
     valid?: boolean;
@@ -71,7 +73,9 @@ async function configure(
   const stdout = new MemoryWriter();
   const stderr = new MemoryWriter();
   const validate = vi.fn(() => Promise.resolve({ valid: setup.valid ?? true }));
+  const confirm = vi.fn(() => Promise.resolve(false));
   const runtime: CliRuntime = createTestRuntime({
+    confirm,
     createProjectClient: () => MYACCOUNT_PROJECTS,
     createTirAccountClient: () => TIR_ACCOUNTS,
     createTirProjectClient: () => TIR_PROJECTS,
@@ -86,10 +90,14 @@ async function configure(
     stdout,
     store
   });
+  if (setup.hasAgent === true) {
+    runtime.setupSystem.hasProgram = (name) => name === 'claude';
+  }
 
   await createProgram(runtime).parseAsync(['node', 'e2ectl', ...args]);
 
   return {
+    confirm,
     config: await store.read(),
     menus: stderr.buffer,
     output: stdout.buffer,
@@ -130,6 +138,43 @@ describe('e2ectl configure in a terminal', () => {
       auth_token: 'typed-token',
       tir: { account_id: '11', location: 'Chennai', project_id: '33' }
     });
+  });
+
+  it('offers to set up coding agents once the sign-in is saved', async () => {
+    const { confirm, output } = await configure(['configure'], {
+      answers: ['2', '', 'Delhi'],
+      hasAgent: true,
+      secrets: ['k', 't']
+    });
+
+    expect(output).toContain('MyAccount context saved');
+    expect(confirm).toHaveBeenCalledExactlyOnceWith(
+      expect.stringContaining('(Claude Code)')
+    );
+  });
+
+  it('never makes that offer with --json, --no-input or no agents', async () => {
+    const values = [
+      '--myaccount-project-id',
+      '46',
+      '--myaccount-location',
+      'Delhi'
+    ];
+    vi.stubEnv('E2E_API_KEY', 'k');
+    vi.stubEnv('E2E_AUTH_TOKEN', 't');
+
+    for (const flag of ['--json', '--no-input']) {
+      const { confirm } = await configure([flag, 'configure', ...values], {
+        answers: [],
+        hasAgent: true
+      });
+      expect(confirm).not.toHaveBeenCalled();
+    }
+
+    const { confirm } = await configure(['configure', ...values], {
+      answers: []
+    });
+    expect(confirm).not.toHaveBeenCalled();
   });
 
   it('sets up MyAccount only', async () => {

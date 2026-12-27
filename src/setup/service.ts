@@ -41,6 +41,17 @@ export class AgentSetupService {
     return findInstalledAgents(this.system);
   }
 
+  // True when there are agents, and none of them has this version's skill.
+  async isFirstSetup(): Promise<boolean> {
+    const agents = this.installedAgents();
+    for (const agent of agents) {
+      if (await isLatestSkill(this.skillFolderOf(agent))) {
+        return false;
+      }
+    }
+    return agents.length > 0;
+  }
+
   async planSetup(options: SetupOptions): Promise<PlannedStep[]> {
     const agents = chosenAgents(options.agents);
     const steps = [
