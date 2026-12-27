@@ -160,6 +160,21 @@ describe('setup agent', () => {
     expect(stdout.buffer).toMatch(/skill 0\.2\.3 \(\S+ is available\)/);
   });
 
+  it('says so when there is no coding agent on this computer', async () => {
+    const emptyHome = await createTempHome();
+    try {
+      await run(['setup', 'agent', '--status'], {
+        setupSystem: {
+          ...createSetupRuntime({}).setupSystem,
+          home: emptyHome.path
+        }
+      });
+    } finally {
+      await emptyHome.cleanup();
+    }
+    expect(stdout.buffer).toBe('No coding agent was found on this computer.\n');
+  });
+
   it('prints JSON', async () => {
     await run(['--json', 'setup', 'agent', '--agent', 'cursor', '--yes']);
 

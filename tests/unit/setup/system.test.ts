@@ -28,6 +28,9 @@ describe('setup system', () => {
   it('returns the output, or the last line of the error', async () => {
     const system = createSetupSystem();
 
+    expect(system.hasProgram('no-such-program')).toBe(false);
+    expect(system.now()).toBeInstanceOf(Date);
+
     expect(await system.run('node', ['--version'])).toBe(
       `${process.version}\n`
     );

@@ -1,7 +1,12 @@
 import { mkdir, readFile, rename, symlink, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 
-import { exists, moveToBackup } from '../../../src/setup/files.js';
+import {
+  exists,
+  moveToBackup,
+  readTextIfExists,
+  realPathOf
+} from '../../../src/setup/files.js';
 import type { SetupSystem } from '../../../src/setup/types.js';
 import { createTempHome, type TempHome } from '../../helpers/temp-home.js';
 
@@ -71,4 +76,12 @@ describe('moving to the backups', () => {
     expect(first).toContain('2026-12-28T10-30-00/other/use-e2e-cloud');
     expect(second).toContain('2026-12-28T10-30-00-2/other/use-e2e-cloud');
   });
+});
+
+it('reports a path it cannot read instead of calling it missing', async () => {
+  const unusablePath = `${tempHome.path}\0`;
+
+  await expect(readTextIfExists(tempHome.path)).rejects.toThrow('EISDIR');
+  await expect(exists(unusablePath)).rejects.toThrow();
+  await expect(realPathOf(unusablePath)).rejects.toThrow();
 });
