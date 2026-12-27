@@ -385,12 +385,72 @@ describe('taking it out', () => {
     expect(await isGone(SHARED)).toBe(false);
   });
 
+  it("uses the agent's own command where there is one", async () => {
+    programs = ['claude', 'codex', 'copilot'];
+    const servers = JSON.stringify({
+      mcpServers: { 'e2e-docs': { url: DOCS_URL } }
+    });
+    await write('.claude.json', servers);
+    await write('.copilot/mcp-config.json', servers);
+    run.mockImplementation((program, args) =>
+      program === 'codex' && args[2] === 'e2e-pricing'
+        ? Promise.reject(new Error('No MCP server named that.'))
+        : Promise.resolve(JSON.stringify({ transport: { url: DOCS_URL } }))
+    );
+
+    await takeOut('claude-code', 'codex', 'copilot');
+
+    const removals = run.mock.calls
+      .map(([program, args]) => `${program} ${args.join(' ')}`)
+      .filter((command) => command.includes('remove'));
+    expect(removals).toEqual([
+      'claude mcp remove --scope user e2e-docs',
+      'codex mcp remove e2e-docs',
+      'copilot mcp remove e2e-docs'
+    ]);
+  });
+
+  it('says so when the settings of an agent cannot be read', async () => {
+    programs = ['codex'];
+    run.mockRejectedValue(new Error('codex: broken config'));
+
+    expect(await takeOut('codex')).toEqual([
+      expect.objectContaining({
+        note: 'codex: broken config',
+        status: 'failed'
+      }),
+      expect.objectContaining({
+        note: 'codex: broken config',
+        status: 'failed'
+      })
+    ]);
+  });
+
+  it('leaves the servers of an agent whose program is gone', async () => {
+    expect(await takeOut('codex')).toEqual([]);
+    expect(run).not.toHaveBeenCalled();
+  });
+
   it('has nothing to do when nothing is installed', async () => {
     expect(await takeOut('cursor')).toEqual([]);
   });
 });
 
 describe('status', () => {
+  it('still answers when nothing is set up or settings are broken', async () => {
+    await write('.cursor/mcp.json', 'not json');
+
+    const { agents } = await service().status();
+
+    expect(agents).toEqual([
+      expect.objectContaining({
+        agent: 'cursor',
+        mcp: { 'e2e-docs': 'missing', 'e2e-pricing': 'missing' },
+        skill_version: null
+      })
+    ]);
+  });
+
   it('shows the version and servers of each agent', async () => {
     await write(`${SHARED}/SKILL.md`, 'metadata:\n  version: "0.2.3"\n');
     await write(

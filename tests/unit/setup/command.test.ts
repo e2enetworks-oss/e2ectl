@@ -149,6 +149,17 @@ describe('setup agent', () => {
     expect(stdout.buffer).toContain('Nothing to remove.');
   });
 
+  it('shows an older or missing skill in the status', async () => {
+    await run(['setup', 'agent', '--status']);
+    expect(stdout.buffer).toContain('Cursor: skill not installed');
+
+    const skill = path.join(tempHome.path, '.agents/skills/use-e2e-cloud');
+    await mkdir(skill, { recursive: true });
+    await writeFile(path.join(skill, 'SKILL.md'), 'version: "0.2.3"');
+    await run(['setup', 'agent', '--status']);
+    expect(stdout.buffer).toMatch(/skill 0\.2\.3 \(\S+ is available\)/);
+  });
+
   it('prints JSON', async () => {
     await run(['--json', 'setup', 'agent', '--agent', 'cursor', '--yes']);
 
