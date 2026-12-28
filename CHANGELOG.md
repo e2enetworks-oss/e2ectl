@@ -2,6 +2,29 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.10.0](https://github.com/e2enetworks-oss/e2ectl/compare/v0.9.0...v0.10.0) (2026-12-28)
+
+
+### Changes
+
+* TIR commands run as plain `e2ectl`, for example `e2ectl vm list`. The old `e2ectl tir ...` form still works. MyAccount commands keep starting with `e2ectl myaccount`.
+* `e2ectl configure` sets up TIR without asking for a platform. Existing MyAccount customers add `--platform myaccount`.
+* `e2ectl config` is now `e2ectl profile`. Typing `config` names the new command.
+
+### Fixes
+
+* Training cluster create works again: it needs at least one `--sfs-id`, and the first one holds home directories (`--home-sfs-id` picks another). On images with an admin user, SSH keys go to that user.
+* `endpoint create`, `clone` and `update` with `--env` no longer report a missing API key and token.
+* VMs, snapshots, Kubernetes, VPCs and firewalls work in Chennai 3. Help for a product not offered there says where it is offered.
+* A committed plan that cannot renew follows the console at the end of its term: it moves to hourly billing when an hourly plan exists, and is deleted otherwise. Creates and questions say which will happen, and refusals name the plan.
+* Training cluster and Auto Scaling Group create warn when the security group does not open port 22.
+* A Slurm partition made outside the CLI no longer blocks partition changes.
+* `kubernetes node-pool create` reports an unknown outcome instead of guessing which pool is new.
+* `database snapshot schedule update` refuses `--disable` with `--cron` or `--retention` instead of dropping them.
+* Training clusters that always have login users explain why their home SFS stays attached, and `login disable` refuses before sending anything.
+* When the API refuses a key, MyAccount commands name `e2ectl configure --platform myaccount`.
+* `vpc create` shows only the ids the console shows; `--json` still has both.
+
 ## [0.9.0](https://github.com/e2enetworks-oss/e2ectl/compare/v0.8.0...v0.9.0) (2026-12-21)
 
 
