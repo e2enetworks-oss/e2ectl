@@ -1,0 +1,47 @@
+name: macos
+
+# Optional: runs after a merge, or by hand from the Actions tab. Not on pull
+# requests, which would wait when GitHub has no macOS runner free.
+on:
+  push:
+    branches:
+      - develop
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: macos-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify-macos:
+    name: verify (macos build test package)
+    runs-on: macos-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Unit tests
+        run: make test
+
+      - name: Build
+        run: make build
+
+      - name: Integration tests
+        run: npm run test:integration
+
+      - name: Package dry run
+        run: npm pack --dry-run
