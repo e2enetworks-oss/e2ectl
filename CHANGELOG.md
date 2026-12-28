@@ -5,54 +5,25 @@ All notable changes to this project will be documented in this file.
 ## [0.10.0](https://github.com/e2enetworks-oss/e2ectl/compare/v0.9.0...v0.10.0) (2026-12-28)
 
 
-### Features
+### Changes
 
-* add setup agent to teach coding agents to use E2E ([9787528](https://github.com/e2enetworks-oss/e2ectl/commit/97875281ffb6d9ecbfac818d0ef5aff51cc16e79))
-* configure sets up TIR, config is now profile ([b2d0940](https://github.com/e2enetworks-oss/e2ectl/commit/b2d09407f4680da554851dac939a90c428bf9e61))
-* offer agent setup at the end of configure ([6f9eb6e](https://github.com/e2enetworks-oss/e2ectl/commit/6f9eb6ed81d13a5aa1e38049279e42f814013628))
-* TIR commands run as plain e2ectl ([5729d87](https://github.com/e2enetworks-oss/e2ectl/commit/5729d87859295976e200c7a7de6b6a2958f5b6e8))
-
+* TIR commands run as plain `e2ectl`, for example `e2ectl vm list`. The old `e2ectl tir ...` form still works. MyAccount commands keep starting with `e2ectl myaccount`.
+* `e2ectl configure` sets up TIR without asking for a platform. Existing MyAccount customers add `--platform myaccount`.
+* `e2ectl config` is now `e2ectl profile`. Typing `config` names the new command.
 
 ### Fixes
 
-* clear next steps on clusters that always have login users ([83b85fe](https://github.com/e2enetworks-oss/e2ectl/commit/83b85feb69243c0df1071d7b492b92ef22dc2a6b))
-* endpoint create --env no longer hides the API key and token ([18a1156](https://github.com/e2enetworks-oss/e2ectl/commit/18a1156791df2d65fc18b71ad25e1fb081d0ffb6))
-* name the MyAccount setup in the refused-key hint, and keep the key file private ([9fa1a86](https://github.com/e2enetworks-oss/e2ectl/commit/9fa1a8697425307ca3f545b15f1863d5f8763279))
-* **tir:** a committed training cluster takes the console's end-of-term default ([c8dc9a5](https://github.com/e2enetworks-oss/e2ectl/commit/c8dc9a56e529d53a4c1f9a540a8026b9dec5961d))
-* **tir:** a hand-made Slurm partition no longer blocks partition changes ([f3ac3b2](https://github.com/e2enetworks-oss/e2ectl/commit/f3ac3b29669006a90377a576ed500bd1403b5093))
-* **tir:** clearer plan tables, configure result and next steps ([a46f420](https://github.com/e2enetworks-oss/e2ectl/commit/a46f420b9c42955dfb80afc69b29cea9504c3a87))
-* **tir:** committed creates say what happens at the end of the term, and refusals name the plan ([7b3e5f8](https://github.com/e2enetworks-oss/e2ectl/commit/7b3e5f8294277b4b7cce4454b5f8f16223a679a9))
-* **tir:** committed questions name what happens when the term ends ([6e3ef65](https://github.com/e2enetworks-oss/e2ectl/commit/6e3ef659958fdff43a31ee4f10f040bad20e5826))
-* **tir:** database schedule refuses --disable with --cron, keeps uncertain writes uncertain ([e83ef7a](https://github.com/e2enetworks-oss/e2ectl/commit/e83ef7a5cff34af34dd83f60d877481599e767da))
-* **tir:** end-of-term help and errors describe a plan that cannot renew ([85efded](https://github.com/e2enetworks-oss/e2ectl/commit/85efded74ce41fda629afd94a860803cbeccfbb4))
-* **tir:** help of a product not offered in Chennai3 says where it is offered ([11350da](https://github.com/e2enetworks-oss/e2ectl/commit/11350dacefd3db257486106f9d0c8be82f367769))
-* **tir:** hints and guides name e2ectl configure, not tir configure ([ed638e5](https://github.com/e2enetworks-oss/e2ectl/commit/ed638e5c59412ea9abace828aeb74e71f0c80b8f))
-* **tir:** Kubernetes committed questions name what happens when the term ends ([e8a1f07](https://github.com/e2enetworks-oss/e2ectl/commit/e8a1f07a418b15edb9b67ca38e0cfa52c8645c8b))
-* **tir:** node pool create never guesses the new pool ([d9b9c3c](https://github.com/e2enetworks-oss/e2ectl/commit/d9b9c3c2864afd192fd863f667f8ccf73321658b))
-* **tir:** training cluster create warns when its security group does not open port 22 ([f4c9a0d](https://github.com/e2enetworks-oss/e2ectl/commit/f4c9a0de44c99b188d5de46793901dbad1b98558))
-* **tir:** VMs, snapshots, Kubernetes, VPC and firewalls work in Chennai3 ([7f99f9f](https://github.com/e2enetworks-oss/e2ectl/commit/7f99f9f3831d282d6f1d1f46e0ccd8faf3afe916))
-* training-cluster create sends the home SFS and admin keys ([2965f8c](https://github.com/e2enetworks-oss/e2ectl/commit/2965f8c1fec049e602d9fbbb1d9973fc43972bb6))
-* **vpc:** create output shows only the ids the console shows ([c3bc79c](https://github.com/e2enetworks-oss/e2ectl/commit/c3bc79c5993806ba6f7cf97b2f121072ff70bc89))
-
-
-### Internal
-
-* **autoscale-group:** split service.ts by job ([0c70072](https://github.com/e2enetworks-oss/e2ectl/commit/0c700729a00df6556c1d9b01a2dfc6f0932ef373))
-* **container:** split service.ts, attach.ts and command.ts by job ([10b5e08](https://github.com/e2enetworks-oss/e2ectl/commit/10b5e08f1a9b8719d0389d56d80b8cbe1545e124))
-* **database:** split service.ts and command.ts by job ([cfad855](https://github.com/e2enetworks-oss/e2ectl/commit/cfad855d2820f705a32628d886e97a8f84469511))
-* **endpoint:** split service.ts, create.ts and command.ts by job ([aeea571](https://github.com/e2enetworks-oss/e2ectl/commit/aeea571b6c8609ee4a255757f3729118a8b0a8bf))
-* **kubernetes:** split service.ts by job ([d5483d7](https://github.com/e2enetworks-oss/e2ectl/commit/d5483d75530ff44c4c385be0f7e111a969f304fd))
-* **load-balancer:** split service.ts and command.ts by job ([34bb7ee](https://github.com/e2enetworks-oss/e2ectl/commit/34bb7eed40cea5285d75f734a82118917146994a))
-* **load-balancer:** split service.ts by job ([863ce2b](https://github.com/e2enetworks-oss/e2ectl/commit/863ce2bfc6098c34f64e88d885fe8a6aabe6dd42))
-* **node:** split service.ts and formatter.ts by job ([262a7f0](https://github.com/e2enetworks-oss/e2ectl/commit/262a7f05d345554bbadfa0a99d5a4ce638480271))
-* **tir:** one end-of-term rule for committed cluster plans ([7d3c127](https://github.com/e2enetworks-oss/e2ectl/commit/7d3c1279cf706797cdcfe6db05eda7892cb2fbc0))
-* **tir:** plan families come from the plan data ([5dae649](https://github.com/e2enetworks-oss/e2ectl/commit/5dae649561415128cda9ec101eab77558e8f7cf6))
-* **tir:** share flag helpers within training cluster and container, and drop leftovers ([1fadd0a](https://github.com/e2enetworks-oss/e2ectl/commit/1fadd0ae0b44bf6860244a7e912f5d931edd0ee6))
-* **tir:** split product files, TIR commands run as plain e2ectl, and fixes ([c66ecea](https://github.com/e2enetworks-oss/e2ectl/commit/c66ecea73fefa800d8ea98b6f61e05446805a2fe))
-* **training-cluster:** split service.ts and command.ts by job ([d49f61b](https://github.com/e2enetworks-oss/e2ectl/commit/d49f61b37726085c8eb6b04ae171f057c4aa98a6))
-* **vector-db:** split service.ts by job ([3e4a621](https://github.com/e2enetworks-oss/e2ectl/commit/3e4a6212dcbd0bf78df57fa3950385ec81bbd783))
-* **vm:** split service.ts and attach.ts by job ([5569e90](https://github.com/e2enetworks-oss/e2ectl/commit/5569e904aa8507c174f1e6be9d101c78e6e6133a))
-* **volume:** split service.ts by job ([4c5a27b](https://github.com/e2enetworks-oss/e2ectl/commit/4c5a27b9f44dc0a89cb40c4531a0a4055892a5c7))
+* Training cluster create works again: it needs at least one `--sfs-id`, and the first one holds home directories (`--home-sfs-id` picks another). On images with an admin user, SSH keys go to that user.
+* `endpoint create`, `clone` and `update` with `--env` no longer report a missing API key and token.
+* VMs, snapshots, Kubernetes, VPCs and firewalls work in Chennai 3. Help for a product not offered there says where it is offered.
+* A committed plan that cannot renew follows the console at the end of its term: it moves to hourly billing when an hourly plan exists, and is deleted otherwise. Creates and questions say which will happen, and refusals name the plan.
+* Training cluster and Auto Scaling Group create warn when the security group does not open port 22.
+* A Slurm partition made outside the CLI no longer blocks partition changes.
+* `kubernetes node-pool create` reports an unknown outcome instead of guessing which pool is new.
+* `database snapshot schedule update` refuses `--disable` with `--cron` or `--retention` instead of dropping them.
+* Training clusters that always have login users explain why their home SFS stays attached, and `login disable` refuses before sending anything.
+* When the API refuses a key, MyAccount commands name `e2ectl configure --platform myaccount`.
+* `vpc create` shows only the ids the console shows; `--json` still has both.
 
 ## [0.9.0](https://github.com/e2enetworks-oss/e2ectl/compare/v0.8.0...v0.9.0) (2026-12-21)
 
