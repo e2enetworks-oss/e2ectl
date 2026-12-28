@@ -31,7 +31,6 @@ The CI matrix is:
 - Linux: lint, docs check, build, unit coverage upload, package dry run, and the new product generator
 - Linux, in its own job because it is the slowest part: integration tests with coverage upload
 - Linux on Node 24: unit tests, build, and integration tests on the oldest Node version e2ectl supports
-- macOS: build, unit-test, integration, and package confidence
 - Windows: package install, help, and `--json` smoke
 
 Notes:
