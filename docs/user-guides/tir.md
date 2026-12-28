@@ -2,16 +2,19 @@
 
 ## What This Command Group Does
 
-`e2ectl tir` works with TIR, the E2E AI platform. It uses the same API key and token as
-MyAccount. Before most TIR commands can run, you choose three things once: the account, the
-project and the location. `tir configure` saves them in your profile, and every later `tir`
-command uses them.
+`e2ectl` works with TIR, the E2E AI platform: `e2ectl vm list`, `e2ectl container create` and
+so on. It uses the same API key and token as MyAccount. Before most commands can run, you choose
+three things once: the account, the project and the location. `e2ectl configure` saves them
+in your profile, and every later command uses them.
+
+Existing MyAccount customers use the same CLI with `e2ectl myaccount ...`.
 
 ## Before You Start
 
-- Run `e2ectl configure` to save your key and token in a profile and choose TIR. `tir configure`
-  needs a saved profile; in scripts without one, set `E2E_API_KEY`, `E2E_AUTH_TOKEN` and the
-  `E2E_TIR_*` variables instead.
+- Run `e2ectl configure` to save your key and token in a profile and choose the TIR account,
+  project and location. Run it again to change any of them; each question offers the saved value.
+  In scripts that keep no profile, set `E2E_API_KEY`, `E2E_AUTH_TOKEN` and the `E2E_TIR_*`
+  variables instead.
 - TIR runs in Delhi, Chennai and Chennai3 (the console calls it Chennai-3). Chennai3 does not have
   every product; see [What Chennai3 Offers](#what-chennai3-offers).
 
@@ -22,31 +25,26 @@ command uses them.
 Three commands, in order:
 
 ```bash
-e2ectl tir account list
-e2ectl tir project list --account-id <account-id>
-e2ectl tir configure --account-id <account-id> --project-id <project-id> --location Chennai
+e2ectl account list
+e2ectl project list --account-id <account-id>
+e2ectl configure --tir-account-id <account-id> --tir-project-id <project-id> --tir-location Chennai
 ```
 
-No saved profile yet (key and token only in `E2E_API_KEY`/`E2E_AUTH_TOKEN`)? Run
-`e2ectl configure --tir-account-id <account-id> --tir-project-id <project-id> --tir-location Chennai`
-instead; it saves the profile and the TIR context in one go.
-
-- `tir account list` shows every account your key can work in: your own and any you were invited
+- `e2ectl account list` shows every account your key can work in: your own and any you were invited
   to, with your role and whether TIR is turned on.
-- `tir project list` shows the projects in one account.
-- `tir configure` checks that the account exists for your key and has TIR, that the project is in
-  that account, and that the location is Delhi, Chennai or Chennai3. It saves nothing if a check fails.
-  `myaccount configure` works the same way for the MyAccount project and location.
+- `e2ectl project list` shows the projects in one account.
+- `e2ectl configure` checks that the account exists for your key and has TIR, that the project is
+  in that account, and that the location is Delhi, Chennai or Chennai3. It saves no TIR choice if a
+  check fails. `myaccount configure` works the same way for the MyAccount project and location.
 
-`e2ectl configure` runs the same steps when you choose TIR there. `tir configure` asks for each
-value in a terminal (offering what is saved as the default) and takes `--account-id`, `--project-id`
-and `--location` in scripts; a missing value fails with a message naming the flag. It saves into
-the default profile, or the profile named with `--profile` (or `E2E_PROFILE`). See what is
-saved with `e2ectl config list` (the TIR Context column, or `tir` in `--json`).
+In a terminal `e2ectl configure` asks for each value, offering what is saved as the default. In
+scripts it takes `--tir-account-id`, `--tir-project-id` and `--tir-location`; a missing value fails
+with a message naming the flag. It saves into the default profile, or the profile named with
+`--profile` (or `E2E_PROFILE`). See what is saved with `e2ectl profile list` (the TIR Context column, or `tir` in `--json`).
 
 ### Run One Command Somewhere Else
 
-Every `tir` command that works inside a project takes `--account-id`, `--project-id` and
+Every TIR command that works inside a project takes `--account-id`, `--project-id` and
 `--location`. They apply to that command only.
 
 ### See Images And Plans
@@ -54,17 +52,17 @@ Every `tir` command that works inside a project takes `--account-id`, `--project
 Each compute product lists its own images and plans. For containers:
 
 ```bash
-e2ectl tir container image list
-e2ectl tir container plan list --image-version-id <version-id>
+e2ectl container image list
+e2ectl container plan list --image-version-id <version-id>
 ```
 
-- `tir container image list` shows one row per image version, and whether it runs on CPU and GPU
+- `e2ectl container image list` shows one row per image version, and whether it runs on CPU and GPU
   plans. The version id is what a container starts from.
-- `tir container plan list` shows CPU, GPU and spot plans with their hourly price and the plan
+- `e2ectl container plan list` shows CPU, GPU and spot plans with their hourly price and the plan
   ids for hourly and committed billing. Pass `--image-version-id` to see only the plans that fit
-  that image. Committed plan ids and prices are in `--json`.
+  that image. Committed plan ids and prices are in `--json`. Prices exclude GST.
 
-Each `tir container image list --json` item looks like this:
+Each `e2ectl container image list --json` item looks like this:
 
 ```json
 {
@@ -87,26 +85,28 @@ in [TIR VMs](./tir-vm.md), and Kubernetes clusters in [TIR Kubernetes](./tir-kub
 containers, VMs and endpoints on dedicated GPU nodes your account rents, see
 [TIR private clusters](./tir-private-cluster.md).
 
-Each `tir container plan list --json` item looks like this:
+Each `e2ectl container plan list --json` item looks like this (the ids are examples):
 
 ```json
 {
   "available": true,
   "available_nodes": 6,
-  "committed": [{ "days": 30, "plan_id": 2699, "price": 3422 }],
+  "committed": [{ "days": 30, "plan_id": 1002, "price": 3422 }],
   "currency": "INR",
   "gpu": null,
-  "hourly": { "plan_id": 1565, "price": 4.7 },
+  "hourly": { "plan_id": 1001, "price": 4.7 },
   "memory": "8GB",
   "name": "C3.8GB",
   "series": "CPU",
-  "sku_id": 120,
+  "sku_id": 11,
   "variant": "e2e",
   "vcpu": 4
 }
 ```
 
-GPU plans have `"gpu": { "count": 1, "memory": "80GB", "type": "H100" }`. `available` is
+Plan ids are per product and location; a `sku_id` is the same everywhere. `series` is `CPU`,
+`GPU` or `SPOT_INSTANCE`. GPU plans have `"gpu": { "count": 1, "memory": "80GB", "type": "H100" }`.
+`available` is
 `false` when that plan has no free capacity right now; `available_nodes` is how many nodes are
 free, or `null` when the API does not say.
 
@@ -116,23 +116,23 @@ SSH keys, security groups, reserved IPs and startup scripts have their own guide
 [TIR access](./tir-access.md).
 
 ```bash
-e2ectl tir ssh-key create --name laptop --public-key-file ~/.ssh/id_ed25519.pub
-e2ectl tir security-group list
-e2ectl tir reserved-ip create
-e2ectl tir startup-script create --name setup-env --file setup.sh
+e2ectl ssh-key create --name laptop --public-key-file ~/.ssh/id_ed25519.pub
+e2ectl security-group list
+e2ectl reserved-ip create
+e2ectl startup-script create --name setup-env --file setup.sh
 ```
 
 ### See Who Has Access
 
 ```bash
-e2ectl tir project member list
+e2ectl project member list
 ```
 
-- `tir project member list` shows every member of the project, with their name, email and project
+- `e2ectl project member list` shows every member of the project, with their name, email and project
   role. It uses the project in the saved TIR context; pass `--project-id` to look at another one.
 - Your own access is the row with your email: the `role` there is your project role.
 
-Each `tir project member list --json` item looks like this:
+Each `e2ectl project member list --json` item looks like this:
 
 ```json
 {
@@ -149,28 +149,28 @@ check the project id and your role.
 ### Manage Projects
 
 ```bash
-e2ectl tir project create --name research-team --description "Model training"
-e2ectl tir project update <project-id> --name vision
-e2ectl tir project update <project-id> --description ""
-e2ectl tir project delete <project-id>
+e2ectl project create --name research-team --description "Model training"
+e2ectl project update <project-id> --name vision
+e2ectl project update <project-id> --description ""
+e2ectl project delete <project-id>
 ```
 
-- These work in the account from `--account-id`, `E2E_TIR_ACCOUNT_ID` or `tir configure`.
-- `tir project create` makes a project that works in every location; the account Owner, its Admins
+- These work in the account from `--account-id`, `E2E_TIR_ACCOUNT_ID` or `e2ectl configure`.
+- `e2ectl project create` makes a project that works in every location; the account Owner, its Admins
   and Team Leads are added to it, and so are you. A name is up to 50 letters, digits, underscores and hyphens, and no
-  other project in the account may have it. It prints the `tir configure` command that switches to
-  the new project.
-- `tir project update` changes the name, the description or both; a flag left out keeps the
+  other project in the account may have it. It prints the `e2ectl configure` command that switches
+  to the new project.
+- `e2ectl project update` changes the name, the description or both; a flag left out keeps the
   project's value, and `--description ""` clears it. Nothing is sent when the values are already
   set (`"changed": false`).
-- `tir project delete` deletes the project and **every resource in it, in every location**:
+- `e2ectl project delete` deletes the project and **every resource in it, in every location**:
   containers, VMs, endpoints, datasets, training clusters and the rest, even while
   resources exist; they are deleted in the background after the command returns, and members lose
   access at once. In a terminal you type the project name to confirm, as in the console; anything
   else cancels. Scripts and `--json` pass `--force`. If your TIR context points at the deleted
-  project, it says so: choose another with `e2ectl tir configure`.
+  project, it says so: choose another with `e2ectl configure`.
 
-`tir project create --json` returns
+`e2ectl project create --json` returns
 `{"account_id":1234,"action":"create","items":[{"created_at":"...","description":"Model training","id":44,"name":"research-team"}]}`;
 `update` returns `{"action":"update","changed":true,"item":{...},"project_id":44}`, and `delete`
 returns `{"action":"delete","cancelled":false,"project_id":44,"waited":false}` with a `warnings`
@@ -179,26 +179,26 @@ list when the deleted project is the one in your TIR context.
 ### Manage Members
 
 ```bash
-e2ectl tir project member add --email asha@example.com --role project-lead
-e2ectl tir project member add --email ravi@example.com --role member --policy <policy-name>
-e2ectl tir project member update <member-id> --role project-manager
-e2ectl tir project member update <member-id> --policy <policy-name>
-e2ectl tir project member remove <member-id>
+e2ectl project member add --email asha@example.com --role project-lead
+e2ectl project member add --email ravi@example.com --role member --policy <policy-name>
+e2ectl project member update <member-id> --role project-manager
+e2ectl project member update <member-id> --policy <policy-name>
+e2ectl project member remove <member-id>
 ```
 
 - Roles are `project-lead`, `project-manager` and `member`, as in the console. Leads and managers
   get their access from the role. A `member` needs at least one project policy: pass `--policy`
   with the policy's name as shown under Project Settings > Policies in the console, once per
   policy. Policies are created in the console.
-- `tir project member add` adds a user who is already in the account straight away. Any other
+- `e2ectl project member add` adds a user who is already in the account straight away. Any other
   email gets an invitation from E2E; the person joins the account and the project once they accept
   it, so the result says `"invited": true` and has no `member_id` yet. An email that is already a
   member is refused; change that member's access with `member update` instead, or under Identity &
   Access Management (IAM) in the console for an Owner, Admin or Team Lead.
-- `tir project member update` changes the role, the policies or both; a flag left out keeps the
+- `e2ectl project member update` changes the role, the policies or both; a flag left out keeps the
   current value, and `--policy` replaces the member's policies. Moving a lead or manager to
   `member` needs `--policy`.
-- `tir project member remove` takes away the member's access to the project and its resources.
+- `e2ectl project member remove` takes away the member's access to the project and its resources.
   SSH keys they attached to resources stay until you remove them. In a terminal you type the
   member's email to confirm; anything else cancels. Scripts and `--json` pass `--force`.
 - Owner, Admin and Team Lead rows get their access from the account role and cannot be changed
@@ -217,76 +217,76 @@ with the member row as `member list` shows it, and `member remove` returns
 The same order as everywhere else in `e2ectl`: the flag, then the environment variable, then the
 saved profile.
 
-| Value    | Flag           | Environment variable | Saved by `tir configure` |
-| -------- | -------------- | -------------------- | ------------------------ |
-| Account  | `--account-id` | `E2E_TIR_ACCOUNT_ID` | `tir.account_id`         |
-| Project  | `--project-id` | `E2E_TIR_PROJECT_ID` | `tir.project_id`         |
-| Location | `--location`   | `E2E_TIR_LOCATION`   | `tir.location`           |
+| Value    | Flag           | Environment variable | Saved by `e2ectl configure` |
+| -------- | -------------- | -------------------- | --------------------------- |
+| Account  | `--account-id` | `E2E_TIR_ACCOUNT_ID` | `tir.account_id`            |
+| Project  | `--project-id` | `E2E_TIR_PROJECT_ID` | `tir.project_id`            |
+| Location | `--location`   | `E2E_TIR_LOCATION`   | `tir.location`              |
 
 TIR never uses the MyAccount project and location (`--project-id` on a `myaccount` command,
 `E2E_MYACCOUNT_PROJECT_ID`, `E2E_MYACCOUNT_LOCATION` or the profile's MyAccount defaults).
 
-In CI, set the three `E2E_TIR_*` variables instead of running `tir configure`.
+In CI, set the three `E2E_TIR_*` variables instead of running `e2ectl configure`.
 
 ## Examples
 
 ```bash
-e2ectl --json tir account list
-e2ectl --json tir project list --account-id <account-id>
-e2ectl --json tir configure --account-id <account-id> --project-id <project-id> --location Delhi
-e2ectl --json tir container image list
-e2ectl --json tir container plan list --image-version-id <version-id>
-e2ectl --json tir project member list
+e2ectl --json account list
+e2ectl --json project list --account-id <account-id>
+e2ectl --json configure --tir-account-id <account-id> --tir-project-id <project-id> --tir-location Delhi
+e2ectl --json container image list
+e2ectl --json container plan list --image-version-id <version-id>
+e2ectl --json project member list
 ```
 
-`tir configure --json` returns:
+`e2ectl --json configure` returns one entry in `platforms` for each platform it set up:
 
 ```json
 {
-  "account": { "email": "acme@example.com", "id": 1234, "name": "Acme" },
   "action": "configure",
-  "location": "Delhi",
-  "platform": "tir",
-  "profile": "work",
-  "project": { "id": 91011, "name": "research" }
+  "platforms": [
+    {
+      "account": { "email": "acme@example.com", "id": 1234, "name": "Acme" },
+      "location": "Delhi",
+      "platform": "tir",
+      "project": { "id": 91011, "name": "research" }
+    }
+  ],
+  "profile": "work"
 }
 ```
 
-`e2ectl configure --tir-... --json` returns
-`{"action":"configure","profile":"work","platforms":[{"platform":"tir", ...the same keys...}]}`,
-one entry per platform set up.
-
 ## What Chennai3 Offers
 
-Use `--location Chennai3`, `E2E_TIR_LOCATION=Chennai3` or `tir configure --location Chennai3`. Any
+Use `--location Chennai3`, `E2E_TIR_LOCATION=Chennai3` or `e2ectl configure --tir-location Chennai3`. Any
 letter case works.
 
-| In Chennai3 | Products                                                                                                                                                                                                    |
-| ----------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Offered     | containers, training clusters, private clusters, SFS, datasets, container registry, models, model endpoints, Token Factory, security groups, reserved IPs, API tokens, SSH keys, startup scripts, alerts    |
-| Not offered | VMs and their snapshots, Kubernetes, databases and parameter groups, load balancers, Auto Scaling Groups, TIR VPC, MyAccount VPC IPs (`vpc-ip`), firewalls, Vector Database, PFS, object storage encryption |
+| In Chennai3 | Products                                                                                                                                                                                                                                                          |
+| ----------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Offered     | containers, VMs and their snapshots, Kubernetes, training clusters, private clusters, SFS, datasets, container registry, models, model endpoints, Token Factory, TIR VPC, firewalls, security groups, reserved IPs, API tokens, SSH keys, startup scripts, alerts |
+| Not offered | databases and parameter groups, load balancers, Auto Scaling Groups, MyAccount VPC IPs (`vpc-ip`), a training cluster's VPC, Vector Database, PFS, object storage encryption                                                                                      |
 
 A command for a product that is not offered stops before it sends anything, with exit code 2 and the
-locations that have it. In Chennai3 an alert rule can watch a container, a training cluster or a
-model endpoint, and `reserved-ip reserve` cannot take the address of a VM.
+locations that have it. In Chennai3 an alert rule cannot watch a load balancer, an Auto Scaling
+Group or a database.
 
 ## Errors And What To Do
 
 | Message                                                          | What to do                                                                                                    |
 | ---------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
 | `There is no saved profile to keep this setting in.`             | Run `e2ectl configure --tir-account-id <account-id> --tir-project-id <project-id> --tir-location Chennai`.    |
-| `No TIR account chosen.`                                         | Run `e2ectl tir account list`, then pass `--account-id` or run `tir configure`.                               |
-| `No TIR project and location chosen.`                            | Run `e2ectl tir project list`, then `e2ectl tir configure`.                                                   |
+| `No TIR account chosen.`                                         | Run `e2ectl account list`, then pass `--account-id` or run `e2ectl configure`.                                |
+| `No TIR project and location chosen.`                            | Run `e2ectl project list`, then `e2ectl configure`.                                                           |
 | `No TIR <values> given.`                                         | Add every flag the message names, or run the command in a terminal.                                           |
-| `TIR account <id> is not one your key can use.`                  | Pick an id from `e2ectl tir account list`.                                                                    |
+| `TIR account <id> is not one your key can use.`                  | Pick an id from `e2ectl account list`.                                                                        |
 | `TIR is not turned on for account <id>.`                         | Pick another account, or ask its owner to turn TIR on.                                                        |
-| `TIR project <id> was not found in account <id>.`                | Pick an id from `e2ectl tir project list --account-id <id>`.                                                  |
+| `TIR project <id> was not found in account <id>.`                | Pick an id from `e2ectl project list --account-id <id>`.                                                      |
 | `<Product> offered in Delhi and Chennai only. ...`               | Add `--location Delhi` or `--location Chennai`. Nothing was sent.                                             |
 | `TIR could not set the project up in <location> ...`             | No project was created. In Delhi, try again later; elsewhere, set `E2E_TIR_LOCATION=Delhi` and run it again.  |
 | `Unsupported location`                                           | Use Delhi, Chennai or Chennai3 (any case).                                                                    |
-| `TIR does not know image version <id>.`                          | Pick a version id from `e2ectl tir container image list`.                                                     |
+| `TIR does not know image version <id>.`                          | Pick a version id from `e2ectl container image list`.                                                         |
 | `Project with the same name already exists.`                     | Pick another `--name`; names are unique in an account.                                                        |
-| `<email> is already a member of TIR project <id> ...`            | Change their access with `e2ectl tir project member update <member-id>`.                                      |
+| `<email> is already a member of TIR project <id> ...`            | Change their access with `e2ectl project member update <member-id>`.                                          |
 | `TIR project <id> has no policy named "<name>".`                 | Use a name from the list the error prints, or create the policy in the console.                               |
 | `A project member needs at least one policy.`                    | Add `--policy <name>`, or give a `project-lead` or `project-manager` role.                                    |
 | `Member <id> is the account's <role> ...`                        | Change Owner, Admin and Team Lead access under Identity & Access Management (IAM) in the console.             |
@@ -297,7 +297,7 @@ model endpoint, and `reserved-ip reserve` cannot take the address of a VM.
 
 ## Related Guides
 
-- [TIR command reference](./tir-commands.md): every `tir` command in one page
+- [TIR command reference](./tir-commands.md): every TIR command in one page
 - [TIR containers](./tir-containers.md)
 - [TIR VMs](./tir-vm.md)
 - [TIR Kubernetes](./tir-kubernetes.md)
@@ -318,5 +318,5 @@ model endpoint, and `reserved-ip reserve` cannot take the address of a VM.
 - [TIR firewalls](./tir-firewall.md): a FortiGate for a VPC
 - [TIR private clusters](./tir-private-cluster.md): dedicated GPU nodes shared out to projects, to
   run containers, VMs and endpoints on
-- [Config](./config.md)
+- [Profiles](./profile.md)
 - [Automation cookbook](./automation.md)

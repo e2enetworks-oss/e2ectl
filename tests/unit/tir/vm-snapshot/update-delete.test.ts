@@ -222,7 +222,7 @@ describe('tir vm snapshot delete', () => {
     const error = await failureOf(harness.run(['delete', '9009', '--force']));
 
     expect(error.code).toBe('TIR_NOT_FOUND');
-    expect(error.suggestion).toBe('Run `e2ectl tir vm snapshot list`.');
+    expect(error.suggestion).toBe('Run `e2ectl vm snapshot list`.');
   });
 
   it('treats a failed platform delete as uncertain and hides its words', async () => {
@@ -242,7 +242,7 @@ describe('tir vm snapshot delete', () => {
     expect(error.code).toBe('TIR_WRITE_UNCERTAIN');
     expect(error.message).toBe('The snapshot delete may not have completed.');
     expect(error.suggestion).toBe(
-      'Check `e2ectl tir vm snapshot list` before trying again.'
+      'Check `e2ectl vm snapshot list` before trying again.'
     );
     expect(error.details).toEqual([]);
   });

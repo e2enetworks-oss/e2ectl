@@ -1,5 +1,5 @@
 // The TIR account, project and location a profile works in, saved by
-// `tir configure` and used by every later `tir` command.
+// `e2ectl configure` and used by every later TIR command.
 export const TIR_CONTEXT_FIELDS = [
   'account_id',
   'location',
@@ -59,13 +59,21 @@ export interface ResolvedTirCredentials {
   project_id?: string;
 }
 
+// A saved context as profile list shows it: ids are numbers, as in every
+// other command's output.
+export interface ContextSummary {
+  account_id?: number | string;
+  location?: string;
+  project_id?: number | string;
+}
+
 export interface ProfileSummary {
   name: string;
   is_default: boolean;
   api_key: string;
   auth_token: string;
-  myaccount: MyAccountContext | null;
-  tir: TirContext | null;
+  myaccount: ContextSummary | null;
+  tir: ContextSummary | null;
 }
 
 export const REQUIRED_AUTH_FIELDS = ['api_key', 'auth_token'] as const;

@@ -1,6 +1,6 @@
 // API notes:
-// - Groups are per-user, not per-project: list/get/update/delete return only
-//   the caller's own groups, and a teammate's group answers 404.
+// - Groups are per-user, not per-project: list/get/update/delete see only
+//   the caller's own groups.
 // - `parameters` on update is a full replace, so the service composes the
 //   merged set and sends it whole.
 import type { ApiEnvelope, ApiTransport } from '../../http/index.js';

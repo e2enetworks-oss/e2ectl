@@ -509,7 +509,7 @@ function toTirModelItem(row: TirModelApiItem): TirModelItem {
 }
 
 function withCredentialHint(item: TirModelItem, id: number): TirModelItem {
-  return { ...item, credential_hint: `e2ectl tir model credential get ${id}` };
+  return { ...item, credential_hint: `e2ectl model credential get ${id}` };
 }
 
 function toTirModelObjectItem(row: TirModelObjectApiItem): TirModelObjectItem {
@@ -590,7 +590,7 @@ function explainDeleteError(error: unknown, id: number): unknown {
       code: 'TIR_MODEL_IN_USE',
       exitCode: EXIT_CODES.general,
       suggestion:
-        'Delete the endpoint that uses it with `e2ectl tir endpoint delete <id>`, then retry.'
+        'Delete the endpoint that uses it with `e2ectl endpoint delete <id>`, then retry.'
     });
   }
   if (error.httpStatus === 404) {

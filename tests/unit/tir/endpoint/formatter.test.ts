@@ -67,7 +67,7 @@ describe('endpoint formatter', () => {
       'Environment (values hidden; `--json --show-env` shows them):\n  API_TOKEN=***'
     );
     expect(render({ action: 'get', item: ITEM })).toContain(
-      'Sample request (replace <auth-token> with the auth token that `e2ectl tir token create` prints):'
+      'Sample request (replace <auth-token> with the auth token that `e2ectl token create` prints):'
     );
     expect(
       render({ action: 'get', item: { ...ITEM, sample_request: null } })

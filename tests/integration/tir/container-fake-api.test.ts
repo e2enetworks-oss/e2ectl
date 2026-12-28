@@ -171,9 +171,7 @@ describe('tir container against a fake TIR API', () => {
         error: {
           code: 'UNKNOWN_COMMAND',
           exit_code: 2,
-          next_step: expect.stringContaining(
-            'e2ectl tir container list'
-          ) as string
+          next_step: expect.stringContaining('e2ectl container list') as string
         }
       });
       expect(fixture.server.requests).toHaveLength(0);
@@ -438,7 +436,7 @@ describe('tir container against a fake TIR API', () => {
       expect(JSON.parse(restart.stderr)).toMatchObject({
         error: {
           code: 'TIR_NOT_RUNNING',
-          next_step: 'Start it with `e2ectl tir container start 4821`.'
+          next_step: 'Start it with `e2ectl container start 4821`.'
         }
       });
 

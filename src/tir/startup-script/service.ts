@@ -314,7 +314,7 @@ function explainDeleteRefusal(
       details: error.details,
       exitCode: error.exitCode,
       httpStatus: 412,
-      suggestion: `Detach it first: \`${formatTirCommand(`container startup-script detach <containerId> --startup-script-id ${id}`)}\` (or \`tir vm\` for a VM).`
+      suggestion: `Detach it first: \`${formatTirCommand(`container startup-script detach <containerId> --startup-script-id ${id}`)}\` (or \`vm\` for a VM).`
     });
   }
   return error;

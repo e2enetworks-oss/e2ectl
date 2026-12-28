@@ -9,9 +9,8 @@
 // - Re-read a group with GET after a PUT.
 // - A group's Slack URL and bot token are never returned; config keeps the
 //   mode and, in token mode, the channel id.
-// - The Slack test sends a sample alert from the API. A webhook Slack
-//   refuses still answers 200 with Slack's status inside; a refused bot
-//   token answers 400.
+// - The Slack test sends a sample alert from the API; the service reads
+//   Slack's own status from the reply.
 import type { ApiEnvelope, ApiTransport } from '../../http/index.js';
 import type {
   TirAlertApiItem,

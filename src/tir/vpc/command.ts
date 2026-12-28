@@ -45,7 +45,7 @@ export function buildTirVpcCommand(runtime: CliRuntime): Command {
     runtime.stdout.write(renderTirVpcResult(result, json));
   };
 
-  command.helpCommand('help [command]', 'Show help for a tir vpc command');
+  command.helpCommand('help [command]', 'Show help for a vpc command');
 
   addTirContextOptions(
     command

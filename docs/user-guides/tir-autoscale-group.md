@@ -2,7 +2,7 @@
 
 ## What This Command Group Does
 
-`e2ectl tir autoscale-group` manages Auto Scaling Groups: a group of identical CPU VMs, cloned from one
+`e2ectl autoscale-group` manages Auto Scaling Groups: a group of identical CPU VMs, cloned from one
 snapshot or running VM, that adds and removes VMs on its own. A group scales on CPU, memory, CPU and
 memory together, or network use, or on UTC schedules. It keeps a minimum number of VMs and never runs
 more than its maximum. The group owns every VM and its disk; you manage the group, not single VMs.
@@ -12,23 +12,23 @@ every GB above it is billed. Scaling out adds billed VMs.
 
 ## Before You Start
 
-- Set the TIR context once with `e2ectl tir account list`, `e2ectl tir project list` and
-  `e2ectl tir configure`, or pass `--account-id`, `--project-id` and `--location` on each command.
+- Set the TIR context once with `e2ectl account list`, `e2ectl project list` and
+  `e2ectl configure`, or pass `--account-id`, `--project-id` and `--location` on each command.
   Auto Scaling Groups are offered in Delhi and Chennai.
-- Save an SSH key with `e2ectl tir ssh-key create`; `create` needs at least one.
+- Save an SSH key with `e2ectl ssh-key create`; `create` needs at least one.
 - Have a security group that lets port 22 in. When you pass no `--security-group-id`, the project's
   SSH group is used and the command says so.
-- Pick a plan from `e2ectl tir autoscale-group plan list`. Groups take hourly CPU plans only.
+- Pick a plan from `e2ectl autoscale-group plan list`. Groups take hourly CPU plans only.
 - A VPC is optional. Without `--vpc-id` the group uses the project's default network.
 
 ## Choose The Source
 
 - `--snapshot-id <snapshot-id>`: a ready whole-VM snapshot in the project, from
-  `e2ectl tir vm snapshot list --status ready`.
-- `--vm-id <vm-id>`: a running CPU VM from `e2ectl tir vm list`. This takes a snapshot of the VM
+  `e2ectl vm snapshot list --status ready`.
+- `--vm-id <vm-id>`: a running CPU VM from `e2ectl vm list`. This takes a snapshot of the VM
   first. That snapshot stays in the project after the group is deleted and is billed as snapshot
-  storage until you delete it with `e2ectl tir vm snapshot delete <snapshot-id>`. Relaunch and clone
-  need it. For a stopped VM, take a snapshot of it with `e2ectl tir vm snapshot create <vm-id>` and
+  storage until you delete it with `e2ectl vm snapshot delete <snapshot-id>`. Relaunch and clone
+  need it. For a stopped VM, take a snapshot of it with `e2ectl vm snapshot create <vm-id>` and
   use `--snapshot-id`.
 
 GPU sources and GPU plans are refused.
@@ -36,8 +36,8 @@ GPU sources and GPU plans are refused.
 ## Create A Group
 
 ```bash
-e2ectl tir autoscale-group plan list
-e2ectl tir autoscale-group create --vm-id 4102 --name web-pool --plan-id <plan-id> --disk 50 \
+e2ectl autoscale-group plan list
+e2ectl autoscale-group create --vm-id 4102 --name web-pool --plan-id <plan-id> --disk 50 \
   --min-vms 2 --max-vms 5 --metric cpu --threshold 60 --ssh-key-id 701 --wait
 ```
 
@@ -69,7 +69,7 @@ estimate of the hourly cost across the band; the invoice is final.
 A scheduled group gives its rules at create:
 
 ```bash
-e2ectl tir autoscale-group create --snapshot-id 8801 --name batch-pool --plan-id <plan-id> \
+e2ectl autoscale-group create --snapshot-id 8801 --name batch-pool --plan-id <plan-id> \
   --min-vms 1 --max-vms 6 --scaling scheduled \
   --schedule "0 9 * * 1-5|3|8h" --schedule "0 20 * * 1-5|1|permanent" --ssh-key-id 701 --wait
 ```
@@ -77,14 +77,14 @@ e2ectl tir autoscale-group create --snapshot-id 8801 --name batch-pool --plan-id
 ## Watch It
 
 ```bash
-e2ectl tir autoscale-group list --status running,failed --name web
-e2ectl tir autoscale-group get 501
-e2ectl tir autoscale-group vm list 501
-e2ectl tir autoscale-group vm list 501 --terminated
-e2ectl tir autoscale-group vm metric list 501 --vm-name web-pool-7f3a9c-0 --interval 6h
-e2ectl tir autoscale-group metric list 501 --interval 1d
-e2ectl tir autoscale-group activity list 501 --limit 20
-e2ectl tir autoscale-group load-balancer list 501
+e2ectl autoscale-group list --status running,failed --name web
+e2ectl autoscale-group get 501
+e2ectl autoscale-group vm list 501
+e2ectl autoscale-group vm list 501 --terminated
+e2ectl autoscale-group vm metric list 501 --vm-name web-pool-7f3a9c-0 --interval 6h
+e2ectl autoscale-group metric list 501 --interval 1d
+e2ectl autoscale-group activity list 501 --limit 20
+e2ectl autoscale-group load-balancer list 501
 ```
 
 - `get` shows the live band and the standing band, any schedule window or manual hold, the scaling
@@ -96,14 +96,14 @@ e2ectl tir autoscale-group load-balancer list 501
   `--limit 0` for all.
 - `load-balancer list` shows the load balancers that send traffic to the group. Put a running group
   behind a load balancer with
-  `e2ectl tir load-balancer backend-group create <loadBalancerId> --name web --autoscale-group-id 501`;
+  `e2ectl load-balancer backend-group create <loadBalancerId> --name web --autoscale-group-id 501`;
   traffic follows its scaling. See [TIR load balancers](./tir-load-balancer.md).
 
 ## Change The Size
 
 ```bash
-e2ectl tir autoscale-group scale 501 --vms 4
-e2ectl tir autoscale-group update 501 --min-vms 4
+e2ectl autoscale-group scale 501 --vms 4
+e2ectl autoscale-group update 501 --min-vms 4
 ```
 
 `scale` and a higher `--min-vms` ask first when they add VMs, and show the cost per hour
@@ -116,9 +116,9 @@ scales on its own again. To keep the size, raise `--min-vms` with `update`. Lowe
 ## Change How It Scales
 
 ```bash
-e2ectl tir autoscale-group update 501 --metric cpu-memory --threshold 60 --memory-threshold 70 \
+e2ectl autoscale-group update 501 --metric cpu-memory --threshold 60 --memory-threshold 70 \
   --scale-out-stabilization 150 --scale-in-stabilization 600
-e2ectl tir autoscale-group update 501 --health-check-protocol http --health-check-path /healthz
+e2ectl autoscale-group update 501 --health-check-protocol http --health-check-path /healthz
 ```
 
 `update` changes the standing band, the scaling metric and speed, and the health check. A setting
@@ -128,10 +128,10 @@ running, stopped or failed to change. Raising the band can add billed VMs.
 ## Schedules
 
 ```bash
-e2ectl tir autoscale-group schedule list 501
-e2ectl tir autoscale-group schedule create 501 --cron "0 9 * * 1-5" --vms 3 --hold 8h
-e2ectl tir autoscale-group schedule update 501 91 --vms 4
-e2ectl tir autoscale-group schedule delete 501 91 --force
+e2ectl autoscale-group schedule list 501
+e2ectl autoscale-group schedule create 501 --cron "0 9 * * 1-5" --vms 3 --hold 8h
+e2ectl autoscale-group schedule update 501 91 --vms 4
+e2ectl autoscale-group schedule delete 501 91 --force
 ```
 
 - Times are UTC. A rule's `--vms` is the number of VMs it sets, below the group maximum.
@@ -139,31 +139,31 @@ e2ectl tir autoscale-group schedule delete 501 91 --force
   `permanent`. It defaults to 8h.
 - A scheduled group keeps at least one rule. VMs a schedule adds are billed.
 - A usage-based group takes no schedule. Switch it with
-  `e2ectl tir autoscale-group update 501 --scaling scheduled --schedule "0 9 * * 1-5|3|8h"`; switching
+  `e2ectl autoscale-group update 501 --scaling scheduled --schedule "0 9 * * 1-5|3|8h"`; switching
   back with `--scaling usage-based` removes every rule and asks first.
 
 ## Start, Stop, Retry
 
 ```bash
-e2ectl tir autoscale-group stop 501 --wait
-e2ectl tir autoscale-group start 501 --wait
-e2ectl tir autoscale-group relaunch 501 --wait
+e2ectl autoscale-group stop 501 --wait
+e2ectl autoscale-group start 501 --wait
+e2ectl autoscale-group relaunch 501 --wait
 ```
 
 `stop` stops compute billing; the disks stay and every GB above the free 30 GB keeps billing. `start`
-brings the group back to its minimum. `relaunch` retries a failed launch of a group that never ran.
+brings the group back to its minimum. `relaunch` retries a launch stuck in Creating, or a failed launch of a group that never ran.
 Starting a running group or stopping a stopped one changes nothing.
 
 ## Network And Security
 
 ```bash
-e2ectl tir autoscale-group ssh-key attach 501 --ssh-key-id 702
-e2ectl tir autoscale-group ssh-key detach 501 --ssh-key-id 701 --force
-e2ectl tir autoscale-group security-group attach 501 --security-group-id 3302
-e2ectl tir autoscale-group security-group detach 501 --security-group-id 3302 --force
-e2ectl tir autoscale-group vpc attach 501 --vpc-id 12 --wait
-e2ectl tir autoscale-group vpc get 501
-e2ectl tir autoscale-group vpc detach 501 --vpc-id 12 --force --wait
+e2ectl autoscale-group ssh-key attach 501 --ssh-key-id 702
+e2ectl autoscale-group ssh-key detach 501 --ssh-key-id 701 --force
+e2ectl autoscale-group security-group attach 501 --security-group-id 3302
+e2ectl autoscale-group security-group detach 501 --security-group-id 3302 --force
+e2ectl autoscale-group vpc attach 501 --vpc-id 12 --wait
+e2ectl autoscale-group vpc get 501
+e2ectl autoscale-group vpc detach 501 --vpc-id 12 --force --wait
 ```
 
 - SSH keys change on a running or stopped group, and the group needs a security group first.
@@ -174,25 +174,25 @@ e2ectl tir autoscale-group vpc detach 501 --vpc-id 12 --force --wait
 ## Alerts
 
 ```bash
-e2ectl tir alert list --resource-type autoscale-group
-e2ectl tir autoscale-group alert attach 501 --alert-id 61
-e2ectl tir autoscale-group alert list 501
-e2ectl tir autoscale-group alert detach 501 --alert-id 61 --force
+e2ectl alert list --resource-type autoscale-group
+e2ectl autoscale-group alert attach 501 --alert-id 61
+e2ectl autoscale-group alert list 501
+e2ectl autoscale-group alert detach 501 --alert-id 61 --force
 ```
 
-Create the rule with `e2ectl tir alert create --resource-type autoscale-group`. Alerts attach to a
+Create the rule with `e2ectl alert create --resource-type autoscale-group`. Alerts attach to a
 running group.
 
 ## Delete
 
 ```bash
-e2ectl tir autoscale-group delete 501 --wait
+e2ectl autoscale-group delete 501 --wait
 ```
 
 `delete` asks you to type the group name, as the console does (any other answer cancels), then
 removes the group with every VM and disk in it. `--wait` (default 10m)
 waits until the group is gone. A source snapshot is kept, and billed until you delete it with
-`e2ectl tir vm snapshot delete <snapshot-id>`. If the delete does not start, run it again.
+`e2ectl vm snapshot delete <snapshot-id>`. If the delete does not start, run it again.
 
 ## JSON For Scripts
 
@@ -213,8 +213,9 @@ waits until the group is gone. A source snapshot is kept, and billed until you d
 - `TIR_FREE_LIMIT`: a free-credit account is at its resource limit. Stop or delete one, or add a
   payment method.
 - `TIR_AUTOSCALE_GROUP_STATE`: the group or source is not in a state that allows this. Check `get`.
-- `TIR_AUTOSCALE_GROUP_VPC`: the VPC has no room for every VM the group can grow to. Lower the
-  maximum or choose another VPC.
+- `TIR_AUTOSCALE_GROUP_VPC`: the VPC cannot be used: it is not Active, has no free IP for every VM
+  the group can grow to, is not the group's VPC, could not be set up, or is not offered here. The
+  message says which.
 - `TIR_AUTOSCALE_GROUP_FAILED`: the launch failed. The message names why: no credit, not enough
   capacity for the plan, or settings the platform refused. Fix it and `relaunch`, or delete.
 - `TIR_AUTOSCALE_GROUP_SCHEDULE_FAILED`: the group was saved but a schedule was not. Check

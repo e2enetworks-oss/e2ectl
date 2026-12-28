@@ -6,21 +6,21 @@ Use this guide when a quickstart, workflow, or command guide stops being predict
 
 Symptoms:
 
-- `config import` rejects the file
+- `profile import` rejects the file
 - commands report missing auth fields
 - the wrong account appears to be active
 
 Checks:
 
 - confirm the credential file came from MyAccount API & IAM
-- rerun `e2ectl config list` and make sure the expected profile exists
-- if you exported `E2E_API_KEY` or `E2E_AUTH_TOKEN`, they win over the default profile and over the `E2E_PROFILE` profile; pass `--profile` (or unset them) to use a saved profile's key and token instead (see [Which value wins](./config.md#which-value-wins))
+- rerun `e2ectl profile list` and make sure the expected profile exists
+- if you exported `E2E_API_KEY` or `E2E_AUTH_TOKEN`, they win over the default profile and over the `E2E_PROFILE` profile; pass `--profile` (or unset them) to use a saved profile's key and token instead (see [Which value wins](./profile.md#which-value-wins))
 
 Fixes:
 
-- re-import the credential file with `e2ectl config import --file <path>`
+- re-import the credential file with `e2ectl profile import --file <path>`
 - if you need a clean replacement, use `--force` during import
-- remove an outdated profile with `e2ectl config remove <profile>`
+- remove an outdated profile with `e2ectl profile remove <profile>`
 
 ## Missing Project Or Location Context
 
@@ -31,28 +31,32 @@ Symptoms:
 
 Checks:
 
-- account-scoped `project` commands do not need project or location context
+- `e2ectl myaccount project` commands use the same key and token but need no project or location.
+  `e2ectl project` (TIR) needs a TIR account: `--account-id`, `E2E_TIR_ACCOUNT_ID` or
+  `e2ectl configure`.
 - most other command families do need project and location context
 - `--project-id` and `--location` override environment variables and saved defaults
 
 Fixes:
 
-- save the project and location with `e2ectl myaccount configure` (or `e2ectl tir configure` for TIR)
+- save the TIR account, project and location with `e2ectl configure` (existing MyAccount
+  customers: `e2ectl myaccount configure`)
 - pass `--project-id <project-id> --location <location>` explicitly for one-off commands
-- verify that your default profile is the one you expect with `e2ectl config list`
+- verify that your default profile is the one you expect with `e2ectl profile list`
 
 ## Catalog And Plan Validation Errors
 
 Symptoms:
 
-- `node create`, `node upgrade`, `volume create`, or `vpc create` reject an id
+- `myaccount node create`, `myaccount node upgrade`, `myaccount volume create`, or
+  `myaccount vpc create` reject an id
 - committed billing options fail validation
 
 Checks:
 
-- rerun the matching discovery command on the same branch and environment
+- rerun the matching discovery command
 - use the exact `plan`, `image`, `committed-plan-id`, or billing option from the newest output
-- if the plan is `E1` or `E1WC`, make sure `node create` also includes `--disk <size-gb>`
+- if the plan is `E1` or `E1WC`, make sure `myaccount node create` also includes `--disk <size-gb>`
 
 Fixes:
 
@@ -60,15 +64,24 @@ Fixes:
 - use `e2ectl myaccount volume plan list` before volume create
 - use `e2ectl myaccount vpc plan list` before VPC create
 
+## TIR Errors
+
+Every TIR error has a `code` and a next step. The [TIR guide](./tir.md#errors-and-what-to-do) covers
+the account, project and location errors, and each product guide has its own table, for example
+[TIR containers](./tir-containers.md#errors-and-what-to-do),
+[TIR VMs](./tir-vm.md#errors-and-what-to-do) and
+[TIR Kubernetes](./tir-kubernetes.md#errors-and-what-to-do). [Error codes](./error-codes.md) lists
+every code.
+
 ## Load Balancer Errors
 
-### 412 during `lb create`
+These are MyAccount load balancer errors (`e2ectl myaccount lb`).
 
-Symptom: `MyAccount API request failed: Precondition Failed` with "Unable to fire Load Balancer vm instance".
+### LOAD_BALANCER_PLAN_NOT_FOUND
 
-Cause: The `--plan` value does not match any base plan name exactly.
+Symptom: `Load balancer plan "<plan>" was not found.`
 
-Fix: Run `e2ectl myaccount lb plan list` and copy the plan name from the Plan column (for example `E2E-LB-2`). The plan name is case-sensitive and must match exactly.
+Fix: Run `e2ectl myaccount lb plan list` and copy a name from the Plan column, for example `E2E-LB-2`.
 
 ### NLB_SINGLE_BACKEND_GROUP
 
@@ -159,10 +172,12 @@ Symptoms:
 
 Checks:
 
-- reserved IP commands expect the exact `ip_address`
-- volume attach and detach use the volume id from `volume list` or `volume get`
-- VPC commands use the canonical VPC id, which is the `network_id`
-- security-group and SSH-key attach flows use the ids returned by their list or get commands
+- MyAccount reserved IP commands expect the exact `ip_address`
+- MyAccount volume attach and detach use the volume id from `myaccount volume list` or
+  `myaccount volume get`
+- MyAccount VPC commands use the canonical VPC id, which is the `network_id`
+- MyAccount security-group and SSH-key attach flows use the ids returned by their list or get
+  commands
 
 Fixes:
 
@@ -178,7 +193,7 @@ Symptoms:
 
 Checks:
 
-- `config import` needs `--no-input` when prompts are not allowed
+- `profile import` needs `--no-input` when prompts are not allowed
 - scripts should pass explicit defaults instead of relying on an interactive selection
 - commands that change state may need `--force` when the workflow intentionally skips confirmation
 

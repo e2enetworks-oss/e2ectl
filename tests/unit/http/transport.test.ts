@@ -188,7 +188,7 @@ describe('HttpTransport', () => {
     });
     await expect(failWith(401).get('/plans/')).rejects.toMatchObject({
       suggestion:
-        'Check the API key and token this command used, then run it again. E2E_API_KEY and E2E_AUTH_TOKEN, when set, are used instead of a saved profile unless --profile is passed.'
+        'Check the API key and token this command used, then run it again. E2E_API_KEY and E2E_AUTH_TOKEN, when set, are used instead of a saved profile unless --profile is passed. To save a new key and token, run `e2ectl configure`.'
     });
   });
 
@@ -664,6 +664,31 @@ describe('HttpTransport', () => {
       expect(JSON.stringify(error)).not.toContain('api-key"');
     }
   );
+
+  it('names the key variables and e2ectl configure whenever the key is refused', async () => {
+    const transport = new HttpTransport(credentials, {
+      apiName: 'MyAccount',
+      baseUrl: MYACCOUNT_BASE_URL,
+      projectContext,
+      fetchFn: () =>
+        Promise.resolve(
+          createFetchResponse(
+            { message: 'No client found for API Key api-key' },
+            { ok: false, status: 404, statusText: 'Not Found' }
+          )
+        )
+    });
+
+    const error = await transport
+      .request({ method: 'GET', path: '/nodes/' })
+      .catch((caught: unknown) => caught);
+
+    expect(error).toMatchObject({ exitCode: 3 });
+    expect((error as AppError).suggestion).toContain('E2E_API_KEY');
+    expect((error as AppError).suggestion).toContain(
+      'run `e2ectl configure --platform myaccount`'
+    );
+  });
 
   it.each([
     ['GET', 5],
@@ -1584,7 +1609,7 @@ describe('HttpTransport', () => {
 
       expect(error.exitCode).toBe(3);
       expect(error.suggestion).toBe(
-        'Check the API key and token this command used, then run it again. E2E_API_KEY and E2E_AUTH_TOKEN, when set, are used instead of a saved profile unless --profile is passed.'
+        'Check the API key and token this command used, then run it again. E2E_API_KEY and E2E_AUTH_TOKEN, when set, are used instead of a saved profile unless --profile is passed. To save a new key and token, run `e2ectl configure --platform myaccount`.'
       );
     });
 

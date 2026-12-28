@@ -20,7 +20,7 @@ export async function createConfigBackedReadOnlyHome(
   );
   const result = await runBuiltCli(
     [
-      'config',
+      'profile',
       'import',
       '--file',
       importFilePath,

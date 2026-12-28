@@ -16,14 +16,14 @@ With `--json`, a failed command prints this on stderr, and nothing on stdout:
 
 In a script, look at the exit code first. It says what to do:
 
-| Exit | What happened                                                                    | What to do                              |
-| ---- | -------------------------------------------------------------------------------- | --------------------------------------- |
-| 0    | It worked                                                                        | -                                       |
-| 1    | E2E refused it, the resource is not in the right state, or a change may have run | Read the message; check before retrying |
-| 2    | The command is wrong. The CLI stopped before changing anything                   | Fix the command                         |
-| 3    | The key or token is missing or was refused                                       | Fix the key or token                    |
-| 4    | The profile, account, project or location is missing                             | Run `e2ectl configure`                  |
-| 5    | A read failed because of the network or a busy server                            | Run it again                            |
+| Exit | What happened                                                                    | What to do                                                                                                |
+| ---- | -------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| 0    | It worked                                                                        | -                                                                                                         |
+| 1    | E2E refused it, the resource is not in the right state, or a change may have run | Read the message; check before retrying                                                                   |
+| 2    | The command is wrong. The CLI stopped before changing anything                   | Fix the command                                                                                           |
+| 3    | The key or token is missing or was refused                                       | Fix the key or token                                                                                      |
+| 4    | The profile, account, project or location is missing                             | Follow the next step it prints: usually `e2ectl configure`, or `e2ectl myaccount configure` for MyAccount |
+| 5    | A read failed because of the network or a busy server                            | Run it again                                                                                              |
 
 A command that changes something never exits 5 once the change may have started.
 
@@ -34,24 +34,24 @@ This page lists every code.
 
 ## Any command
 
-| Code                    | Exit   | Meaning                                                                                                                                                              |
-| ----------------------- | ------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `USAGE`                 | 2      | A flag or argument is missing or wrong. The message names it.                                                                                                        |
-| `INVALID_USAGE`         | 2      | The command line could not be read: an unknown option, a missing argument or a missing required flag.                                                                |
-| `UNKNOWN_COMMAND`       | 2      | There is no such command. The message suggests the closest one.                                                                                                      |
-| `COMMAND_REQUIRED`      | 2      | With `--json`, only a group was given, for example `e2ectl --json tir vm`. The next step lists its commands. Without `--json` the group prints its help and exits 0. |
-| `CONFIRMATION_REQUIRED` | 2      | The command asks first and cannot ask here. Add the flag it names, usually `--force`.                                                                                |
-| `CANCELLED`             | 1      | You pressed Ctrl+C or Ctrl+D at a question, and the command stopped there. `configure` may already have saved the key and token.                                     |
-| `INVALID_NUMERIC_ID`    | 2      | An id is not a whole number above 0.                                                                                                                                 |
-| `DUPLICATE_ID`          | 2      | The same id is given more than once.                                                                                                                                 |
-| `INVALID_WAIT_TIMEOUT`  | 2      | `--wait-timeout` is not a duration such as `30s`, `10m` or `1h30m`.                                                                                                  |
-| `EMPTY_REQUIRED_VALUE`  | 2      | A required value is empty.                                                                                                                                           |
-| `API_REQUEST_FAILED`    | 1 or 3 | E2E refused the request. Exit 3 when it refused the key or token.                                                                                                    |
-| `API_NETWORK_ERROR`     | 5 or 1 | E2E could not be reached. Exit 5 for a read, 1 for a change.                                                                                                         |
-| `API_TIMEOUT`           | 5 or 1 | E2E did not answer in time. Exit 5 for a read, 1 for a change.                                                                                                       |
-| `INVALID_API_RESPONSE`  | 1 or 5 | The reply was not in the expected shape. Exit 5 when a read failed in a way worth retrying.                                                                          |
-| `WAIT_CHECK_FAILED`     | 1      | `--wait` could not read the status. The change was made; check it before running again.                                                                              |
-| `UNEXPECTED_ERROR`      | 1      | A failure the CLI did not expect. Update e2ectl, then report it if it stays.                                                                                         |
+| Code                    | Exit   | Meaning                                                                                                                                                          |
+| ----------------------- | ------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `USAGE`                 | 2      | A flag or argument is missing or wrong. The message names it.                                                                                                    |
+| `INVALID_USAGE`         | 2      | The command line could not be read: an unknown option, a missing argument or a missing required flag.                                                            |
+| `UNKNOWN_COMMAND`       | 2      | There is no such command. The message suggests the closest one.                                                                                                  |
+| `COMMAND_REQUIRED`      | 2      | With `--json`, only a group was given, for example `e2ectl --json vm`. The next step lists its commands. Without `--json` the group prints its help and exits 0. |
+| `CONFIRMATION_REQUIRED` | 2      | The command asks first and cannot ask here. Add the flag it names, usually `--force`.                                                                            |
+| `CANCELLED`             | 1      | You pressed Ctrl+C or Ctrl+D at a question, and the command stopped there. `configure` may already have saved the key and token.                                 |
+| `INVALID_NUMERIC_ID`    | 2      | An id is not a whole number above 0.                                                                                                                             |
+| `DUPLICATE_ID`          | 2      | The same id is given more than once.                                                                                                                             |
+| `INVALID_WAIT_TIMEOUT`  | 2      | `--wait-timeout` is not a duration such as `30s`, `10m` or `1h30m`.                                                                                              |
+| `EMPTY_REQUIRED_VALUE`  | 2      | A required value is empty.                                                                                                                                       |
+| `API_REQUEST_FAILED`    | 1 or 3 | E2E refused the request. Exit 3 when it refused the key or token.                                                                                                |
+| `API_NETWORK_ERROR`     | 5 or 1 | E2E could not be reached. Exit 5 for a read, 1 for a change.                                                                                                     |
+| `API_TIMEOUT`           | 5 or 1 | E2E did not answer in time. Exit 5 for a read, 1 for a change.                                                                                                   |
+| `INVALID_API_RESPONSE`  | 1 or 5 | The reply was not in the expected shape. Exit 5 when a read failed in a way worth retrying.                                                                      |
+| `WAIT_CHECK_FAILED`     | 1      | `--wait` could not read the status. The change was made; check it before running again.                                                                          |
+| `UNEXPECTED_ERROR`      | 1      | A failure the CLI did not expect. Update e2ectl, then report it if it stays.                                                                                     |
 
 ## Setup and configuration
 
@@ -84,9 +84,8 @@ This page lists every code.
 | `INVALID_LOCATION`               | 2    | The location is not one MyAccount, or TIR, has.                    |
 | `INVALID_PROFILE_NAME`           | 2    | That name cannot be used for a profile.                            |
 | `INVALID_PROJECT_ID`             | 2    | A project id is not a number.                                      |
-| `MISSING_PLATFORM`               | 2    | `configure` needs at least one platform.                           |
 | `MISSING_SETUP_VALUE`            | 2    | `configure` needs one more flag. The next step names it.           |
-| `SETUP_ACCOUNT_DISABLED`         | 2    | The platform is not turned on for that account.                    |
+| `SETUP_ACCOUNT_DISABLED`         | 2    | TIR (or MyAccount) is not turned on for that account.              |
 | `SETUP_ACCOUNT_NOT_FOUND`        | 2    | Your key cannot use that account.                                  |
 | `SETUP_NO_PROJECTS`              | 2    | There are no projects to choose from.                              |
 | `SETUP_PROJECT_NOT_FOUND`        | 2    | That project does not exist in the account.                        |
@@ -110,8 +109,8 @@ This page lists every code.
 | `TIR_NO_CAPACITY`             | 1      | There is no capacity for that plan right now.                                                             |
 | `TIR_PLAN_PRICE_UNAVAILABLE`  | 1      | The plan has no price right now, so the CLI will not use it.                                              |
 | `TIR_IMAGE_VERSION_NOT_FOUND` | 2      | That image version does not exist for this product.                                                       |
-| `TIR_IS_CONTAINER`            | 1      | The id is a container; use `tir container`.                                                               |
-| `TIR_IS_VM`                   | 1      | The id is a VM; use `tir vm`.                                                                             |
+| `TIR_IS_CONTAINER`            | 1      | The id is a container; use `e2ectl container`.                                                            |
+| `TIR_IS_VM`                   | 1      | The id is a VM; use `e2ectl vm`.                                                                          |
 | `DUPLICATE_MOUNT_PATH`        | 2      | Two mounts use the same path.                                                                             |
 | `INVALID_MOUNT_PATH`          | 2      | The mount path is not allowed.                                                                            |
 | `MOUNT_PATH_REQUIRED`         | 2      | A mount needs a path, as `<id>:/mnt/data`.                                                                |
@@ -177,26 +176,26 @@ This page lists every code.
 
 ## TIR: containers
 
-| Code                                  | Exit | Meaning                                                |
-| ------------------------------------- | ---- | ------------------------------------------------------ |
-| `TIR_CONTAINER_COMMITTED`             | 1    | A committed container cannot be stopped or started.    |
-| `TIR_CONTAINER_FAILED`                | 1    | The container failed.                                  |
-| `TIR_CONTAINER_NAME_TAKEN`            | 1    | A container or VM already has that name.               |
-| `TIR_CONTAINER_NOT_CONVERTIBLE`       | 1    | This container cannot move to committed billing.       |
-| `TIR_CONTAINER_NOT_STOPPED`           | 1    | The container must be stopped first.                   |
-| `TIR_CONTAINER_NO_PUBLIC_IP`          | 1    | The container has no public IP to give back.           |
-| `TIR_CONTAINER_NO_SECURITY_GROUP`     | 1    | Attach a security group before adding SSH keys.        |
-| `TIR_CONTAINER_PLAN_NOT_OFFERED`      | 1    | The container's plan is not offered any more.          |
-| `TIR_CONTAINER_SAVED_IMAGE_FAILED`    | 1    | Saving the image failed.                               |
-| `TIR_CONTAINER_SAVED_IMAGE_IN_USE`    | 1    | The saved image is still in use.                       |
-| `TIR_CONTAINER_SAVED_IMAGE_NOT_READY` | 1    | The saved image is not finished yet.                   |
-| `TIR_CONTAINER_SAVING_IMAGE`          | 1    | The container is saving an image; try when it is done. |
-| `TIR_CONTAINER_SPOT_PREEMPTED`        | 1    | The spot container was stopped to free capacity.       |
-| `TIR_CONTAINER_SSH_IMAGE`             | 1    | This image needs SSH, so add-ons are not available.    |
-| `TIR_CONTAINER_SSH_UPDATE_FAILED`     | 1    | The SSH keys could not be updated.                     |
-| `TIR_CONTAINER_STOPPING`              | 1    | The container is stopping; try when it has stopped.    |
-| `TIR_CONTAINER_VPC_ALREADY_ATTACHED`  | 1    | The container already has a VPC IP.                    |
-| `TIR_CONTAINER_VPC_IP_FAILED`         | 1    | The VPC IP did not connect.                            |
+| Code                                  | Exit | Meaning                                                                                                                                  |
+| ------------------------------------- | ---- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| `TIR_CONTAINER_COMMITTED`             | 1    | A committed container cannot be stopped or started.                                                                                      |
+| `TIR_CONTAINER_FAILED`                | 1    | The container failed.                                                                                                                    |
+| `TIR_CONTAINER_NAME_TAKEN`            | 1    | A container or VM already has that name.                                                                                                 |
+| `TIR_CONTAINER_NOT_CONVERTIBLE`       | 1    | This container cannot move to committed billing.                                                                                         |
+| `TIR_CONTAINER_NOT_STOPPED`           | 1    | The container must be stopped first.                                                                                                     |
+| `TIR_CONTAINER_NO_PUBLIC_IP`          | 1    | The container has no public IP to give back.                                                                                             |
+| `TIR_CONTAINER_NO_SECURITY_GROUP`     | 1    | Attach a security group before adding SSH keys.                                                                                          |
+| `TIR_CONTAINER_PLAN_NOT_OFFERED`      | 1    | The container's plan is not offered any more.                                                                                            |
+| `TIR_CONTAINER_SAVED_IMAGE_FAILED`    | 1    | Saving the image failed.                                                                                                                 |
+| `TIR_CONTAINER_SAVED_IMAGE_IN_USE`    | 1    | The saved image is still in use.                                                                                                         |
+| `TIR_CONTAINER_SAVED_IMAGE_NOT_READY` | 1    | The saved image is not finished yet.                                                                                                     |
+| `TIR_CONTAINER_SAVING_IMAGE`          | 1    | The container is saving an image; try when it is done.                                                                                   |
+| `TIR_CONTAINER_SPOT_PREEMPTED`        | 1    | The spot container was reclaimed and cannot start again on a spot plan; move it to a CPU or GPU plan with `container upgrade --plan-id`. |
+| `TIR_CONTAINER_SSH_IMAGE`             | 1    | This image needs SSH, so add-ons are not available.                                                                                      |
+| `TIR_CONTAINER_SSH_UPDATE_FAILED`     | 1    | The SSH keys could not be updated.                                                                                                       |
+| `TIR_CONTAINER_STOPPING`              | 1    | The container is stopping; try when it has stopped.                                                                                      |
+| `TIR_CONTAINER_VPC_ALREADY_ATTACHED`  | 1    | The container already has a VPC IP.                                                                                                      |
+| `TIR_CONTAINER_VPC_IP_FAILED`         | 1    | The VPC IP did not connect.                                                                                                              |
 
 ## TIR: VMs and VM snapshots
 
@@ -316,32 +315,32 @@ This page lists every code.
 
 ## TIR: inference, models and Token Factory
 
-| Code                                    | Exit | Meaning                                                                 |
-| --------------------------------------- | ---- | ----------------------------------------------------------------------- |
-| `TIR_ENDPOINT_ALERT_NOT_ATTACHED`       | 1    | The alert is not attached to the endpoint.                              |
-| `TIR_ENDPOINT_ARGS_INVALID`             | 1    | E2E could not read `--command` or `--args`.                             |
-| `TIR_ENDPOINT_COMMITTED`                | 1    | A committed endpoint cannot be stopped.                                 |
-| `TIR_ENDPOINT_FAILED`                   | 1    | The endpoint failed.                                                    |
-| `TIR_ENDPOINT_NAME_TAKEN`               | 1    | An endpoint already has that name.                                      |
-| `TIR_ENDPOINT_NOT_READY`                | 1    | The endpoint must be ready first.                                       |
-| `TIR_ENDPOINT_NOT_RUNNING`              | 1    | Start the endpoint first.                                               |
-| `TIR_ENDPOINT_NOT_STOPPED`              | 1    | The endpoint is not stopped yet.                                        |
-| `TIR_ENDPOINT_UPDATE_UNSUPPORTED`       | 1    | E2E did not return a setting, so the endpoint cannot be updated safely. |
-| `TIR_ENDPOINT_VPC_ALREADY_ATTACHED`     | 1    | The endpoint already has a VPC IP.                                      |
-| `TIR_ENDPOINT_VPC_CONNECTING`           | 1    | The VPC IP is still connecting.                                         |
-| `TIR_ENDPOINT_VPC_IP_NOT_ATTACHED`      | 1    | The VPC IP is not attached to the endpoint.                             |
-| `TIR_ENDPOINT_VPC_SECURITY_GROUP`       | 1    | Attach a security group before adding a VPC IP.                         |
-| `TIR_MODEL_IN_USE`                      | 1    | A model endpoint uses the repository.                                   |
-| `TIR_MODEL_KEY_UNREADABLE`              | 1    | The repository's storage key could not be read.                         |
-| `TIR_MODEL_LIST_TOO_LARGE`              | 1    | There are too many objects to list at once. Use `--prefix`.             |
-| `TIR_MODEL_NAME_TAKEN`                  | 1    | A repository already has that name; deleted ones count.                 |
-| `TIR_TOKEN_FACTORY_BLOCKED`             | 1    | Token Factory is blocked for this project.                              |
-| `TIR_TOKEN_FACTORY_BUSY`                | 1    | Token Factory is busy; nothing was changed.                             |
-| `TIR_TOKEN_FACTORY_CREDIT_CHECK`        | 1    | Your credit could not be checked.                                       |
-| `TIR_TOKEN_FACTORY_KEY_LIMIT`           | 1    | The API key limit is reached.                                           |
-| `TIR_TOKEN_FACTORY_KEY_REVOKED`         | 1    | The API key is revoked.                                                 |
-| `TIR_TOKEN_FACTORY_KEY_SUPPORT_BLOCKED` | 1    | Support has blocked the API key.                                        |
-| `TIR_TOKEN_FACTORY_PRICING_UNAVAILABLE` | 1    | Pricing is not available right now.                                     |
+| Code                                    | Exit | Meaning                                                                            |
+| --------------------------------------- | ---- | ---------------------------------------------------------------------------------- |
+| `TIR_ENDPOINT_ALERT_NOT_ATTACHED`       | 1    | The alert is not attached to the endpoint.                                         |
+| `TIR_ENDPOINT_ARGS_INVALID`             | 1    | E2E could not read `--command` or `--args`.                                        |
+| `TIR_ENDPOINT_COMMITTED`                | 1    | A committed endpoint cannot be stopped or scaled below its committed worker count. |
+| `TIR_ENDPOINT_FAILED`                   | 1    | The endpoint failed.                                                               |
+| `TIR_ENDPOINT_NAME_TAKEN`               | 1    | An endpoint already has that name.                                                 |
+| `TIR_ENDPOINT_NOT_READY`                | 1    | The endpoint must be ready first.                                                  |
+| `TIR_ENDPOINT_NOT_RUNNING`              | 1    | Start the endpoint first.                                                          |
+| `TIR_ENDPOINT_NOT_STOPPED`              | 1    | The endpoint is not stopped yet.                                                   |
+| `TIR_ENDPOINT_UPDATE_UNSUPPORTED`       | 1    | E2E did not return a setting, so the endpoint cannot be updated safely.            |
+| `TIR_ENDPOINT_VPC_ALREADY_ATTACHED`     | 1    | The endpoint already has a VPC IP.                                                 |
+| `TIR_ENDPOINT_VPC_CONNECTING`           | 1    | The VPC IP is still connecting.                                                    |
+| `TIR_ENDPOINT_VPC_IP_NOT_ATTACHED`      | 1    | The VPC IP is not attached to the endpoint.                                        |
+| `TIR_ENDPOINT_VPC_SECURITY_GROUP`       | 1    | Attach a security group before adding a VPC IP.                                    |
+| `TIR_MODEL_IN_USE`                      | 1    | A model endpoint uses the repository.                                              |
+| `TIR_MODEL_KEY_UNREADABLE`              | 1    | The repository's storage key could not be read.                                    |
+| `TIR_MODEL_LIST_TOO_LARGE`              | 1    | There are too many objects to list at once. Use `--prefix`.                        |
+| `TIR_MODEL_NAME_TAKEN`                  | 1    | A repository already has that name; deleted ones count.                            |
+| `TIR_TOKEN_FACTORY_BLOCKED`             | 1    | Token Factory is blocked for this project.                                         |
+| `TIR_TOKEN_FACTORY_BUSY`                | 1    | Token Factory is busy; nothing was changed.                                        |
+| `TIR_TOKEN_FACTORY_CREDIT_CHECK`        | 1    | Your credit could not be checked.                                                  |
+| `TIR_TOKEN_FACTORY_KEY_LIMIT`           | 1    | The API key limit is reached.                                                      |
+| `TIR_TOKEN_FACTORY_KEY_REVOKED`         | 1    | The API key is revoked.                                                            |
+| `TIR_TOKEN_FACTORY_KEY_SUPPORT_BLOCKED` | 1    | Support has blocked the API key.                                                   |
+| `TIR_TOKEN_FACTORY_PRICING_UNAVAILABLE` | 1    | Pricing is not available right now.                                                |
 
 ## TIR: Kubernetes
 

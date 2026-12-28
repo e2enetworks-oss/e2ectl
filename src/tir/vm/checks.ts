@@ -10,7 +10,7 @@ import {
   rebuildError,
   tirApiText,
   toTirStatus,
-  withDeleteAtTerm
+  withAfterTerm
 } from '../api.js';
 import type { TirImageApiVersion, TirImageClient } from '../image/index.js';
 import {
@@ -228,7 +228,7 @@ export function chargeQuestion(
   choice: CommittedChoice,
   count = 1
 ): string {
-  return withDeleteAtTerm(
+  return withAfterTerm(
     baseChargeQuestion(plan, choice, count),
     count === 1 ? 'VM' : 'VMs',
     choice.postCommitBehavior,
@@ -370,7 +370,8 @@ const WRITE_FAILURES: WriteFailure[] = [
   {
     code: 'TIR_INSUFFICIENT_CREDIT',
     pattern: /insufficient credits/i,
-    suggestion: () => 'Add credit in MyAccount, then run the command again.'
+    suggestion: () =>
+      'Add credit in the TIR console, then run the command again.'
   },
   {
     code: 'TIR_VM_PRIVATE_NETWORK',

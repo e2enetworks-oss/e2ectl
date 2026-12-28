@@ -23,7 +23,7 @@ describe('built CLI errors', () => {
     expect(result.exitCode).toBe(2);
     expect(result.stdout).toBe('');
     expect(result.stderr).toBe(
-      'Error: Unknown command "node".\n\nNext step: Commands now start with the platform name. Did you mean "e2ectl myaccount node list"?\n'
+      'Error: Unknown command "node".\n\nNext step: MyAccount commands start with "myaccount". Did you mean "e2ectl myaccount node list"?\n'
     );
   });
 
@@ -77,16 +77,16 @@ describe('built CLI errors', () => {
 
     expect(result.exitCode).toBe(2);
     expect(result.stderr).toBe(
-      'Error: Unknown command "nod".\n\nNext step: Commands now start with the platform name. Did you mean "e2ectl myaccount node list"?\n'
+      'Error: Unknown command "nod".\n\nNext step: MyAccount commands start with "myaccount". Did you mean "e2ectl myaccount node list"?\n'
     );
   });
 
   it('prefers a near top-level command over a moved product', async () => {
-    const result = await runBuiltCli(['confg']);
+    const result = await runBuiltCli(['profle']);
 
     expect(result.exitCode).toBe(2);
     expect(result.stderr).toBe(
-      'Error: Unknown command "confg".\n\nNext step: Did you mean "e2ectl config"? Run e2ectl --help to see the commands.\n'
+      'Error: Unknown command "profle".\n\nNext step: Did you mean "e2ectl profile"? Run e2ectl --help to see the commands.\n'
     );
   });
 });

@@ -37,7 +37,7 @@ function renderHuman(result: TirTokenCommandResult): string {
         `Auth token: ${item.auth_token}`,
         `Expires:    ${item.expires_on ?? ''}`,
         'Save the API key and token now; e2ectl shows them only here.',
-        'To use them, run `e2ectl configure` or `e2ectl config import`.'
+        'To use them, run `e2ectl configure` or `e2ectl profile import`.'
       ].join('\n');
     }
     case 'delete':

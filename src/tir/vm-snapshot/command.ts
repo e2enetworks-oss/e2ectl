@@ -65,10 +65,7 @@ export function buildTirVmSnapshotCommand(runtime: CliRuntime): Command {
     runtime.stdout.write(renderTirVmSnapshotResult(result, json));
   };
 
-  command.helpCommand(
-    'help [command]',
-    'Show help for a tir vm snapshot command'
-  );
+  command.helpCommand('help [command]', 'Show help for a vm snapshot command');
 
   addTirContextOptions(
     command

@@ -3,7 +3,7 @@
 ## What This Command Group Does
 
 A private cluster is a set of dedicated GPU nodes that your TIR account rents for itself and shares
-out to its projects. `e2ectl tir private-cluster` lists, shows, creates and deletes private
+out to its projects. `e2ectl private-cluster` lists, shows, creates and deletes private
 clusters, lists their plans, and allocates their nodes to projects.
 
 A private cluster belongs to the account and a location, not to one project. `list` shows every
@@ -11,7 +11,7 @@ private cluster of the account in the location you chose.
 
 ## Before You Start
 
-- A TIR context: `e2ectl tir configure` (see the [TIR guide](./tir.md)). Every command takes
+- A TIR context: `e2ectl configure` (see the [TIR guide](./tir.md)). Every command takes
   `--account-id`, `--project-id` and `--location` for one run.
 - Creating, deleting and allocating nodes needs an Owner or Admin of the TIR account.
 - Enough credits for the nodes you ask for.
@@ -19,8 +19,8 @@ private cluster of the account in the location you chose.
 ## Choose A Plan
 
 ```bash
-e2ectl tir private-cluster plan list
-e2ectl tir private-cluster plan list --json
+e2ectl private-cluster plan list
+e2ectl private-cluster plan list --json
 ```
 
 - Prices are per node. `available_nodes` in `plan list --json` is the most nodes a new private
@@ -33,13 +33,13 @@ e2ectl tir private-cluster plan list --json
 Hourly:
 
 ```bash
-e2ectl tir private-cluster create --name gpu-pool --plan-id <plan-id> --nodes 2
+e2ectl private-cluster create --name gpu-pool --plan-id <plan-id> --nodes 2
 ```
 
 Committed, charged up front for the term:
 
 ```bash
-e2ectl tir private-cluster create --name gpu-pool --billing-type committed --committed-plan-id <committed-plan-id> --post-commit-behavior hourly --nodes 2
+e2ectl private-cluster create --name gpu-pool --billing-type committed --committed-plan-id <committed-plan-id> --post-commit-behavior hourly --nodes 2
 ```
 
 - Billing starts at once for every node, whether or not anything runs on it, and lasts until you
@@ -50,16 +50,18 @@ e2ectl tir private-cluster create --name gpu-pool --billing-type committed --com
 - A plan whose price is unavailable is refused, since the charge cannot be shown.
 - `--post-commit-behavior` is what happens at the end of a committed term: `auto-renew` (the
   default) charges for another term, `hourly` moves to hourly billing, `delete` deletes the private
-  cluster. IndiaAI plans cannot renew automatically.
+  cluster. Some plans cannot renew automatically (their `variant` in `plan list --json` is not
+  `e2e`); left out, they move to hourly billing when a matching hourly plan exists, else they are
+  deleted. A committed create prints what happens at the end of the term.
 - The name is up to 50 characters and must be unused in the account.
 - The private cluster is ready when `create` returns. Its nodes are not in any project yet.
 
 ## Allocate Nodes To Projects
 
 ```bash
-e2ectl tir private-cluster get 31
-e2ectl tir private-cluster allocation add 31 --nodes 2 --project-id 501
-e2ectl tir private-cluster allocation remove 31 --nodes 1 --project-id 501
+e2ectl private-cluster get 31
+e2ectl private-cluster allocation add 31 --nodes 2 --project-id 501
+e2ectl private-cluster allocation remove 31 --nodes 1 --project-id 501
 ```
 
 - The project is `--project-id`, or your configured project.
@@ -70,7 +72,7 @@ e2ectl tir private-cluster allocation remove 31 --nodes 1 --project-id 501
 - `get` shows how many nodes each project holds, how many are in use and how many are free.
 
 ```bash
-e2ectl tir private-cluster node list 31
+e2ectl private-cluster node list 31
 ```
 
 `node list` shows the nodes the current project holds, with the GPUs, CPU and memory free on each.
@@ -84,9 +86,9 @@ Once the current project holds nodes of a private cluster, `container create`, `
 `--plan-id`:
 
 ```bash
-e2ectl tir container create --name train-2 --image-version-id <image-version-id> --private-cluster-id 31 --cpu 16 --memory 64 --gpu 1
-e2ectl tir vm create --name gpu-1 --image-version-id <image-version-id> --private-cluster-id 31 --cpu 26 --memory 250 --gpu 1 --ssh-key-id <ssh-key-id>
-e2ectl tir endpoint create --name qwen-private --framework vllm --framework-version-id <framework-version-id> --hugging-face-id Qwen/Qwen3-8B --hf-integration-id <integration-id> --private-cluster-id 31 --cpu 26 --memory 250 --gpu 1
+e2ectl container create --name train-2 --image-version-id <image-version-id> --private-cluster-id 31 --cpu 16 --memory 64 --gpu 1
+e2ectl vm create --name gpu-1 --image-version-id <image-version-id> --private-cluster-id 31 --cpu 26 --memory 250 --gpu 1 --ssh-key-id <ssh-key-id>
+e2ectl endpoint create --name qwen-private --framework vllm --framework-version-id <framework-version-id> --hugging-face-id Qwen/Qwen3-8B --hf-integration-id <integration-id> --private-cluster-id 31 --cpu 26 --memory 250 --gpu 1
 ```
 
 - `--private-cluster-id` is the id `list` shows. The current project must hold nodes of it; see
@@ -105,7 +107,7 @@ e2ectl tir endpoint create --name qwen-private --framework vllm --framework-vers
 A training cluster takes whole nodes, so give `--nodes` instead of `--cpu`, `--memory` and `--gpu`:
 
 ```bash
-e2ectl tir training-cluster create --name llm-train-a --private-cluster-id 31 --nodes 2 --image-version-id <image-version-id> --ssh-key-id <ssh-key-id> --sfs-id <sfs-id>:/shared
+e2ectl training-cluster create --name llm-train-a --private-cluster-id 31 --nodes 2 --image-version-id <image-version-id> --ssh-key-id <ssh-key-id> --sfs-id <sfs-id>:/shared
 ```
 
 See [TIR training clusters](./tir-training-cluster.md) for its local storage, scaling and billing.
@@ -113,7 +115,7 @@ See [TIR training clusters](./tir-training-cluster.md) for its local storage, sc
 ## Delete
 
 ```bash
-e2ectl tir private-cluster delete 31 --force
+e2ectl private-cluster delete 31 --force
 ```
 
 - Delete every container, VM, endpoint, vector database and training cluster on it first;
@@ -125,7 +127,7 @@ e2ectl tir private-cluster delete 31 --force
 ## JSON
 
 Every command takes `--json`. `get` returns `item`; `list` and `plan list` return `items`. A `get`
-item:
+item (the price is made up; real prices come from `plan list`):
 
 ```json
 {
@@ -145,7 +147,7 @@ item:
     "currency": "INR",
     "plan_id": 815,
     "post_commit_behavior": "hourly",
-    "unit_price": 450000
+    "unit_price": 123456
   },
   "created_at": "2026-11-20T09:00:00Z",
   "id": 31,

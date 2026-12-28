@@ -3,6 +3,7 @@
 import { toTirStatus } from '../api.js';
 import type { TirPostCommitBehavior } from '../notebook/index.js';
 import type {
+  TirKubernetesApiAutoscaling,
   TirKubernetesApiCluster,
   TirKubernetesApiClusterHealth,
   TirKubernetesApiCommittedInfo,
@@ -11,6 +12,7 @@ import type {
   TirKubernetesApiNodePool,
   TirKubernetesApiSkuDetails,
   TirKubernetesApiSkuSpecs,
+  TirKubernetesApiTrigger,
   TirKubernetesApiVpc,
   TirKubernetesCluster,
   TirKubernetesCommitment,
@@ -18,6 +20,7 @@ import type {
   TirKubernetesMetricNode,
   TirKubernetesNode,
   TirKubernetesNodePool,
+  TirKubernetesNodePoolSize,
   TirKubernetesPlan,
   TirKubernetesTaint,
   TirKubernetesVpc
@@ -303,4 +306,40 @@ export function toClusterHealth(
 // The one null rule for optional API fields.
 function n<T>(value: T | null | undefined): T | null {
   return value ?? null;
+}
+
+export function poolSize(
+  autoscaling: TirKubernetesApiAutoscaling | null
+): TirKubernetesNodePoolSize {
+  const triggers = autoscaling?.triggers ?? [];
+  const live = autoscaling?.live ?? null;
+  return {
+    cpu_target: triggerTarget(triggers, 'cpu'),
+    live:
+      live === null
+        ? null
+        : {
+            desired_nodes: n(live.desired_replicas),
+            message: n(live.message),
+            metrics_unavailable: n(live.metrics_unavailable),
+            ready: n(live.scaled_object_ready),
+            ready_nodes: n(live.ready_replicas)
+          },
+    max_nodes: n(autoscaling?.max_replicas),
+    memory_target: triggerTarget(triggers, 'memory'),
+    min_nodes: n(autoscaling?.min_replicas),
+    polling_interval: n(autoscaling?.polling_interval_seconds),
+    scale_down_window: n(autoscaling?.scale_down_stabilization_window_seconds),
+    scale_up_window: n(autoscaling?.scale_up_stabilization_window_seconds)
+  };
+}
+
+function triggerTarget(
+  triggers: TirKubernetesApiTrigger[],
+  type: string
+): number | null {
+  return (
+    triggers.find((trigger) => trigger.type === type)
+      ?.target_utilization_percent ?? null
+  );
 }

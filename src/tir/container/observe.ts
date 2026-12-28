@@ -1,6 +1,19 @@
-// Logs and metrics as the cluster sends them, turned into rows.
+// Logs and metrics: reading their flags, and turning what the cluster sends
+// into rows.
+import { normalizeMinimumInteger } from '../../core/normalize.js';
 import type { TirNotebookApiMetrics } from '../notebook/index.js';
-import type { TirContainerMetric } from './types.js';
+import { usageError } from './checks.js';
+import type { TirContainerLogOptions, TirContainerMetric } from './types.js';
+
+const DEFAULT_LOG_LINES = 1000;
+// The API sends 30 days as 1mn.
+export const METRIC_INTERVALS: Record<string, string> = {
+  '1d': '1d',
+  '1h': '1h',
+  '30d': '1mn',
+  '5m': '5m',
+  '7d': '7d'
+};
 
 // The logs reply is passed through from the cluster: a list of
 // {container_name, pod_name, logs: [line]}, sometimes plain lines. Anything
@@ -179,4 +192,32 @@ function toNumber(value: string | number | null | undefined): number | null {
   }
   const parsed = Number(value);
   return Number.isFinite(parsed) ? parsed : null;
+}
+
+export function readLogQuery(options: TirContainerLogOptions): {
+  lines?: number;
+  seconds?: number;
+} {
+  if (options.lines !== undefined && options.seconds !== undefined) {
+    throw usageError(
+      'Pass --lines or --seconds, not both.',
+      'Pick one of --lines <n> and --seconds <n>.'
+    );
+  }
+  if (options.seconds !== undefined) {
+    return {
+      seconds: normalizeMinimumInteger(
+        options.seconds,
+        'Seconds',
+        '--seconds',
+        1
+      )
+    };
+  }
+  return {
+    lines:
+      options.lines === undefined
+        ? DEFAULT_LOG_LINES
+        : normalizeMinimumInteger(options.lines, 'Lines', '--lines', 1)
+  };
 }

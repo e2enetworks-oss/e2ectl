@@ -22,10 +22,7 @@ import {
   type TirPrivateClusterLaunchFlags
 } from '../private-cluster/index.js';
 import { assertUsableReservedIp } from '../reserved-ip/index.js';
-import {
-  findSshGroup,
-  type TirSecurityGroupClient
-} from '../security-group/index.js';
+import { chooseSshSecurityGroup } from '../security-group/index.js';
 import { resolveSshKeys } from '../ssh-key/index.js';
 import type { TirImageApiVersion, TirImageClient } from '../image/index.js';
 import {
@@ -306,7 +303,7 @@ async function lookUp(
           { location: credentials.location, projectId: credentials.project_id }
         ),
     resolveSshKeys(runtime.createTirSshKeyClient(credentials), flags.sshKeyIds),
-    chooseSecurityGroup(
+    chooseSshSecurityGroup(
       runtime.createTirSecurityGroupClient(credentials),
       flags.securityGroupId
     ),
@@ -387,40 +384,6 @@ async function findLaunchImage(
     }
     throw error;
   }
-}
-
-// With keys and no group, the project's SSH group, as the console picks it.
-async function chooseSecurityGroup(
-  client: TirSecurityGroupClient,
-  id: number | undefined
-): Promise<SecurityGroupChoice> {
-  if (id !== undefined) {
-    const opensSsh =
-      (await client.getSecurityGroup(id)).is_ssh_port_enabled !== false;
-    return {
-      defaulted: false,
-      id,
-      warning: opensSsh
-        ? undefined
-        : `Security group ${id} does not open port 22, so SSH will not connect until it does.`
-    };
-  }
-
-  const group = await findSshGroup(client);
-  if (group === undefined) {
-    throw usageError(
-      'This project has no SSH security group to use with --ssh-key-id.',
-      `Pass --security-group-id <id>; run \`${formatTirCommand('security-group list')}\`.`
-    );
-  }
-  const using = `Using security group ${group.id} (${group.name}), the project's SSH group.`;
-  return {
-    defaulted: true,
-    id: group.id,
-    warning: group.is_ssh_port_enabled
-      ? using
-      : `${using} It does not open port 22, so SSH will not connect until it does.`
-  };
 }
 
 async function checkDatasets(

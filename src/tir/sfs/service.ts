@@ -216,9 +216,7 @@ function assertSfsName(value: string): string {
   return name;
 }
 
-// The SFS texts worth a clearer message. The API answers "in use" with a
-// 404 and resize failures with 400 or 412, so the text decides, not the
-// status.
+// The SFS texts worth a clearer message. The text decides, not the status.
 function rewriteSfsError(
   error: unknown,
   context: { id?: number; name?: string }

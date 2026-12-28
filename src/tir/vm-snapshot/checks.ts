@@ -3,6 +3,7 @@
 import { AppError, CliError, EXIT_CODES } from '../../core/errors.js';
 import {
   formatTirCommand,
+  formatTirSetupCommand,
   hasInternalName,
   rebuildError,
   TIR_MACHINE_NAMES,
@@ -288,7 +289,7 @@ export function explainError(
       message: hasInternalName(error.message, TIR_MACHINE_NAMES)
         ? 'TIR could not find that resource.'
         : error.message,
-      suggestion: `Run ${cmd('project list')}, then ${cmd('configure')}.`
+      suggestion: `Run ${cmd('project list')}, then \`${formatTirSetupCommand()}\`.`
     });
   }
   if (status === 400 && USAGE_PATTERN.test(text)) {

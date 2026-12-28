@@ -132,7 +132,7 @@ describe('training cluster waits', () => {
       exitCode: 1,
       message: 'Training cluster 501 is still terminating.',
       suggestion:
-        'Billing stopped when termination began. Check `e2ectl tir training-cluster get 501`.'
+        'Billing stopped when termination began. Check `e2ectl training-cluster get 501`.'
     });
     expect((error as Error).message).not.toContain('billed');
   }, 10_000);

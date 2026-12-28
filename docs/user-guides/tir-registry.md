@@ -2,7 +2,7 @@
 
 ## What This Command Group Does
 
-`e2ectl tir registry` manages private container registries in the current TIR project and
+`e2ectl registry` manages private container registries in the current TIR project and
 location. You push images to a registry with Docker, then run them on TIR containers. Public
 images need no registry. Registry storage is billed per GB.
 
@@ -11,8 +11,8 @@ images need no registry. Registry storage is billed per GB.
 ### Create A Registry And Push An Image
 
 ```bash
-e2ectl tir registry create --name teamimages1 --username ci
-e2ectl --json tir registry credential get <registry-id> | jq -r .item.password \
+e2ectl registry create --name teamimages1 --username ci
+e2ectl --json registry credential get <registry-id> | jq -r .item.password \
   | docker login <registry-host> -u '<username>' --password-stdin
 docker tag trainer:1.4 <registry-host>/teamimages1/trainer:1.4
 docker push <registry-host>/teamimages1/trainer:1.4
@@ -30,13 +30,13 @@ from the registry; read it from `registry get` or `credential get`. The platform
 ### See Repositories And Tags
 
 ```bash
-e2ectl tir registry repository list <registry-id>
-e2ectl tir registry tag list <registry-id> --repository trainer
+e2ectl registry repository list <registry-id>
+e2ectl registry tag list <registry-id> --repository trainer
 ```
 
-`tag list` shows each tag with its digest and the full image name pinned by digest,
-`<host>/<namespace>/<repo>@sha256:...`. That name pins the image by digest, so it does not change
-when the tag is pushed again.
+`tag list` shows each tag with its digest, size and push time. `--json` adds `image`, the full name
+pinned by digest (`<host>/<namespace>/<repo>@sha256:...`), which does not change when the tag is
+pushed again.
 
 E2E lists only the newest images of a repository. When older ones are left out, the command says how
 many, and `--json` has `total_images` and `missing_images`.
@@ -44,8 +44,8 @@ many, and `--json` has `total_images` and `missing_images`.
 ### Delete Images
 
 ```bash
-e2ectl tir registry tag delete <registry-id> --repository trainer --tag 1.4
-e2ectl tir registry repository delete <registry-id> --repository trainer
+e2ectl registry tag delete <registry-id> --repository trainer --tag 1.4
+e2ectl registry repository delete <registry-id> --repository trainer
 ```
 
 A tag names an image; deleting the tag deletes the image, and every other tag on the same image
@@ -64,7 +64,7 @@ and, when there were other tags, `warnings`.
 There is no password change. Delete the registry and create it again:
 
 ```bash
-e2ectl tir registry delete <registry-id>
+e2ectl registry delete <registry-id>
 ```
 
 Delete runs in the background and returns `"message": "Deletion started"`. Everything in the

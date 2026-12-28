@@ -4,14 +4,8 @@ import { addTirContextOptions } from '../../app/context-options.js';
 import type { CliRuntime } from '../../app/runtime.js';
 import { formatTirCommand } from '../api.js';
 import { renderTirKubernetesResult } from './formatter.js';
-import {
-  KUBERNETES_CREATE_WAIT_TIMEOUT,
-  KUBERNETES_DELETE_WAIT_TIMEOUT,
-  KUBERNETES_NODE_POOL_DELETE_WAIT_TIMEOUT,
-  KUBERNETES_NODE_POOL_WAIT_TIMEOUT,
-  KUBERNETES_SCALE_WAIT_TIMEOUT,
-  TirKubernetesService
-} from './service.js';
+import { TirKubernetesNodePoolService } from './node-pool-service.js';
+import { TirKubernetesService } from './service.js';
 import type {
   TirKubernetesCommandResult,
   TirKubernetesContextOptions,
@@ -23,9 +17,17 @@ import type {
   TirKubernetesNodePoolCreateOptions,
   TirKubernetesNodePoolDeleteOptions,
   TirKubernetesReservedIpOptions,
+  TirKubernetesRuntime,
   TirKubernetesScaleOptions,
   TirKubernetesUpdateOptions
 } from './types.js';
+import {
+  KUBERNETES_CREATE_WAIT_TIMEOUT,
+  KUBERNETES_DELETE_WAIT_TIMEOUT,
+  KUBERNETES_NODE_POOL_DELETE_WAIT_TIMEOUT,
+  KUBERNETES_NODE_POOL_WAIT_TIMEOUT,
+  KUBERNETES_SCALE_WAIT_TIMEOUT
+} from './wait.js';
 
 interface GlobalOptions {
   json?: boolean;
@@ -57,7 +59,7 @@ function addWaitOptions(
 export function buildTirKubernetesCommand(runtime: CliRuntime): Command {
   const pollIntervalMs = (runtime as CliRuntime & { pollIntervalMs?: number })
     .pollIntervalMs;
-  const service = new TirKubernetesService({
+  const dependencies: TirKubernetesRuntime = {
     confirm: (message) => runtime.confirm(message),
     createTirKubernetesClient: (credentials) =>
       runtime.createTirKubernetesClient(credentials),
@@ -74,7 +76,8 @@ export function buildTirKubernetesCommand(runtime: CliRuntime): Command {
     ...(pollIntervalMs === undefined ? {} : { pollIntervalMs }),
     stderr: runtime.stderr,
     store: runtime.store
-  });
+  };
+  const service = new TirKubernetesService(dependencies);
   const command = new Command('kubernetes').description(
     'Manage TIR Kubernetes clusters: the control plane, worker pools, the VPC they join and kubectl access.'
   );
@@ -91,10 +94,7 @@ export function buildTirKubernetesCommand(runtime: CliRuntime): Command {
     runtime.stdout.write(renderTirKubernetesResult(result, json));
   };
 
-  command.helpCommand(
-    'help [command]',
-    'Show help for a tir kubernetes command'
-  );
+  command.helpCommand('help [command]', 'Show help for a kubernetes command');
 
   command.addCommand(buildVersionCommand(service, write));
   command.addCommand(buildPlanCommand(service, write));
@@ -112,9 +112,7 @@ export function buildTirKubernetesCommand(runtime: CliRuntime): Command {
   addTirContextOptions(
     command
       .command('get <clusterId>')
-      .description(
-        'Show one cluster: status, version, VPC, API endpoint, pools and nodes.'
-      )
+      .description('Show one cluster: status, version, VPC, pools and nodes.')
   ).action(
     async (
       clusterId: string,
@@ -153,7 +151,9 @@ export function buildTirKubernetesCommand(runtime: CliRuntime): Command {
   );
 
   command.addCommand(buildKubeconfigCommands(service, write));
-  command.addCommand(buildNodePoolCommands(service, write));
+  command.addCommand(
+    buildNodePoolCommands(new TirKubernetesNodePoolService(dependencies), write)
+  );
   command.addCommand(buildReservedIpCommands(service, write));
   command.addCommand(buildMetricCommands(service, write));
 
@@ -222,11 +222,11 @@ function buildCreateCommand(command: Command): Command {
       )
       .requiredOption(
         '--version-id <id>',
-        'Kubernetes version from `e2ectl tir kubernetes version list`.'
+        'Kubernetes version from `e2ectl kubernetes version list`.'
       )
       .requiredOption(
         '--vpc-id <id>',
-        'Active TIR VPC from `e2ectl tir vpc list`; its first subnet is used. Create one with `e2ectl tir vpc create` (billed).'
+        'Active TIR VPC from `e2ectl vpc list`; its first subnet is used. Create one with `e2ectl vpc create` (billed).'
       )
       .requiredOption(
         '--control-plane-plan-id <id>',
@@ -361,7 +361,7 @@ function buildKubeconfigCommands(
 }
 
 function buildNodePoolCommands(
-  service: TirKubernetesService,
+  service: TirKubernetesNodePoolService,
   write: Write
 ): Command {
   const pool = new Command('node-pool').description(
@@ -596,7 +596,7 @@ function buildReservedIpCommands(
       .description('Attach public reserved IPs to the LoadBalancer pool.')
       .requiredOption(
         '--reserved-ip-id <id>',
-        'Available reserved IP from `e2ectl tir reserved-ip list`. Repeat for more.',
+        'Available reserved IP from `e2ectl reserved-ip list`. Repeat for more.',
         collect
       )
   ).action(

@@ -102,9 +102,9 @@ export const H100 = {
   variant: 'e2e'
 };
 
-export const INDIAAI_H100 = {
+export const COMMIT_ONLY_H100 = {
   ...H100,
-  name: 'IndiaAI-8xH100',
+  name: '8xH100-Commit',
   plans: [
     {
       committed_days: 30,
@@ -114,10 +114,9 @@ export const INDIAAI_H100 = {
       unit_price: 90000
     }
   ],
-  // An IndiaAI plan keeps its plan's real series; only its group says INDIAAI.
   series: 'GPU',
   sku_id: 91,
-  variant: 'indiaai'
+  variant: 'partner'
 };
 
 export const PLAN_GROUPS: TirPlanApiGroups = {
@@ -136,8 +135,7 @@ export const PLAN_GROUPS: TirPlanApiGroups = {
     H100,
     { ...H100, is_free: true, name: 'free-trial', sku_id: 78, plans: [] }
   ],
-  INDIAAI: [INDIAAI_H100],
-  is_india_ai_enabled: true
+  PARTNER: [COMMIT_ONLY_H100]
 };
 
 export function clientMocks() {
@@ -149,7 +147,7 @@ export function clientMocks() {
     getCluster: vi.fn((): Promise<TirPrivateClusterApiItem> =>
       Promise.resolve(CLUSTER)
     ),
-    getIndiaAiCounterpart: vi.fn(() =>
+    getStandardCounterpart: vi.fn(() =>
       Promise.resolve({
         ...H100,
         plans: [{ sku_item_price_id: 812, sku_type: 'hourly' }]

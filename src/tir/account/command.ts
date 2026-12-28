@@ -20,7 +20,7 @@ export function buildTirAccountCommand(runtime: CliRuntime): Command {
     'List the TIR accounts your key can work in.'
   );
 
-  command.helpCommand('help [command]', 'Show help for a tir account command');
+  command.helpCommand('help [command]', 'Show help for an account command');
 
   addProfileOption(
     command

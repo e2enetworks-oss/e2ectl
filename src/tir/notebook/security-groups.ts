@@ -1,8 +1,8 @@
 // Security-group reads shared by the container and VM attach commands.
 import type { TirNotebookClient } from './client.js';
 
-// The ids, of those asked for, that are attached after the call. The attach
-// route is not atomic, so a failed call may still have added some groups.
+// The ids, of those asked for, that are attached after the call, read back
+// so a failed call reports what it did.
 export async function landedSecurityGroups(
   client: TirNotebookClient,
   computeId: number,

@@ -21,12 +21,6 @@ import type {
   TirTrainingClusterStorageType
 } from './types.js';
 
-export const POLICY_TO_API: Record<TirPostCommitBehavior, string> = {
-  'auto-renew': 'auto_renew',
-  delete: 'auto_terminate',
-  hourly: 'convert_to_hourly_billing'
-};
-
 const POLICY_FROM_API: Record<string, TirPostCommitBehavior> = {
   auto_renew: 'auto-renew',
   auto_terminate: 'delete',
@@ -138,6 +132,18 @@ function toPlan(
 
 // get and create --wait add how to connect and which keys are on it (id and
 // label only, never the key text).
+// The keys that log in: the admin user's on a cluster that has one, else
+// root's. An SSH key change replaces this list.
+export function loginKeys(
+  cluster: TirTrainingClusterApiItem
+): NonNullable<TirTrainingClusterApiItem['ssh_keys']> {
+  return (
+    (blankToNull(cluster.default_admin_login) === null
+      ? cluster.ssh_keys
+      : cluster.admin_ssh_keys) ?? []
+  );
+}
+
 export function toClusterDetailItem(
   cluster: TirTrainingClusterApiItem
 ): TirTrainingClusterItem {
@@ -150,26 +156,32 @@ export function toClusterDetailItem(
     (ip): ip is string => ip !== null
   );
 
+  const login = blankToNull(cluster.default_admin_login) ?? 'root';
+
   return {
     ...toClusterItem(cluster),
     ssh: {
-      commands: [...new Set(addresses)].map((ip) => `ssh root@${ip}`),
+      commands: [...new Set(addresses)].map((ip) => `ssh ${login}@${ip}`),
       public_ip: publicIp,
       reserved_ips: reservedIps,
       vpc_ip: vpcIp
     },
-    ssh_keys: (cluster.ssh_keys ?? []).map((key) => ({
+    ssh_keys: loginKeys(cluster).map((key) => ({
       id: key.pk,
       label: key.label ?? ''
     }))
   };
 }
 
-// Training clusters are offered on GPU plans only.
+// Training clusters are offered on GPU plans only, and a plan with no price
+// cannot be bought.
 export function toPlanItems(
   plans: TirPlanApiItem[]
 ): TirTrainingClusterPlanItem[] {
-  return plans.filter(isGpuPlan).map((plan) => toTirPlanItem(plan));
+  return plans
+    .filter(isGpuPlan)
+    .map((plan) => toTirPlanItem(plan))
+    .filter((item) => item.hourly !== null || item.committed.length > 0);
 }
 
 export function isGpuPlan(plan: TirPlanApiItem): boolean {

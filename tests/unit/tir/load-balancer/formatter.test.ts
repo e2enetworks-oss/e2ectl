@@ -101,7 +101,7 @@ describe('load balancer human output', () => {
         },
         false
       )
-    ).toContain('Next: e2ectl tir load-balancer backend-group create 9001');
+    ).toContain('Next: e2ectl load-balancer backend-group create 9001');
     expect(
       renderTirLoadBalancerResult(
         {

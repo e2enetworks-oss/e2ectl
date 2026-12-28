@@ -1,8 +1,7 @@
 // API notes:
 // - Create and version list send `kind` in the query.
 // - list and get are the only cluster reads; --wait polls get by id.
-// - Node pool list comes from the cluster detail: there is no pool list
-//   route, only a POST on node-pools/.
+// - Node pools are read from the cluster detail.
 // - A cluster that is already deleting answers delete with data:{}; the
 //   command builds its output from the id.
 // - Monitoring interval "30d" is "1mn" on the wire.

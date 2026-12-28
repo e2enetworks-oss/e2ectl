@@ -62,7 +62,7 @@ export function buildTirModelCommand(runtime: CliRuntime): Command {
     runtime.stdout.write(renderTirModelResult(result, json));
   };
 
-  command.helpCommand('help [command]', 'Show help for a tir model command');
+  command.helpCommand('help [command]', 'Show help for a model command');
 
   addTirContextOptions(
     command
@@ -144,7 +144,7 @@ export function buildTirModelCommand(runtime: CliRuntime): Command {
   );
   credential.helpCommand(
     'help [command]',
-    'Show help for a tir model credential command'
+    'Show help for a model credential command'
   );
   addTirContextOptions(
     credential
@@ -169,10 +169,7 @@ export function buildTirModelCommand(runtime: CliRuntime): Command {
   const object = new Command('object').description(
     'List, upload, download and delete files in a model repository bucket.'
   );
-  object.helpCommand(
-    'help [command]',
-    'Show help for a tir model object command'
-  );
+  object.helpCommand('help [command]', 'Show help for a model object command');
   addTirContextOptions(
     object
       .command('list <modelId>')

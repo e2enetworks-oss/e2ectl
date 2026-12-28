@@ -79,7 +79,7 @@ export function buildTirFirewallCommand(runtime: CliRuntime): Command {
     store: runtime.store
   });
   const command = new Command('firewall').description(
-    `Manage TIR firewalls: a managed FortiGate for one VPC, offered in Delhi and Chennai. Every VM in the VPC reaches the internet through it; policies, NAT and VPN are set in the FortiGate UI. ${BILLING_NOTE}`
+    `Manage TIR firewalls: a managed FortiGate for one VPC. Every VM in the VPC reaches the internet through it; policies, NAT and VPN are set in the FortiGate UI. ${BILLING_NOTE}`
   );
   const write: Write = (result, commandInstance) => {
     const json = commandInstance.optsWithGlobals<GlobalOptions>().json ?? false;
@@ -91,15 +91,12 @@ export function buildTirFirewallCommand(runtime: CliRuntime): Command {
     runtime.stdout.write(renderTirFirewallResult(result, json));
   };
 
-  command.helpCommand('help [command]', 'Show help for a tir firewall command');
+  command.helpCommand('help [command]', 'Show help for a firewall command');
 
   const plan = new Command('plan').description(
     'Firewall plans for this location.'
   );
-  plan.helpCommand(
-    'help [command]',
-    'Show help for a tir firewall plan command'
-  );
+  plan.helpCommand('help [command]', 'Show help for a firewall plan command');
   addTirContextOptions(
     plan
       .command('list')
@@ -324,10 +321,7 @@ function buildPortCommand(service: TirFirewallService, write: Write): Command {
   const port = new Command('port').description(
     'Ports the public IP opens and forwards to the FortiGate (up to 64). Add every port your VIPs or VPN use; get lists them.'
   );
-  port.helpCommand(
-    'help [command]',
-    'Show help for a tir firewall port command'
-  );
+  port.helpCommand('help [command]', 'Show help for a firewall port command');
 
   addTirContextOptions(
     addPortOptions(
@@ -373,7 +367,7 @@ function buildCredentialCommand(
   );
   credential.helpCommand(
     'help [command]',
-    'Show help for a tir firewall credential command'
+    'Show help for a firewall credential command'
   );
 
   addTirContextOptions(

@@ -373,8 +373,7 @@ describe('tir alert and token against a fake TIR API', () => {
     const hook =
       'https://hooks.slack.com/services/T0AAAAAAA/B0BBBBBBB/abcdefghijklmnop1234';
     const token = 'xoxb-1111-2222-abcdefghijklmnop';
-    // The API returns the raw request error, which names the webhook path
-    // (and, for defence, one that names the token).
+    // Errors that name the webhook path or the token; neither may be shown.
     const env = await start({
       'POST /gpu/alerts/monitoring-groups/test-slack/': (request) => ({
         body: {

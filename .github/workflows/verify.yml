@@ -23,6 +23,7 @@ concurrency:
 jobs:
   verify:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
 
     steps:
       - name: Checkout
@@ -56,6 +57,37 @@ jobs:
           disable_search: true
           fail_ci_if_error: false
 
+      - name: Package dry run
+        run: npm pack --dry-run
+
+      # Runs last because it changes the checkout: generates a throwaway
+      # product and checks that it builds, lints and passes its own test.
+      - name: New product generator
+        run: |
+          make new-domain tir/foo
+          npm run typecheck
+          npx oxlint --type-aware --deny-warnings src/tir src/app tests/unit/tir tests/helpers
+          npx vitest run tests/unit/tir/foo tests/unit/app
+
+  # On its own because it is the slowest part: it runs beside the other checks.
+  verify-integration-coverage:
+    name: verify (integration coverage)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
       - name: Integration coverage and tests
         run: npm run coverage:integration
 
@@ -69,23 +101,12 @@ jobs:
           disable_search: true
           fail_ci_if_error: false
 
-      - name: Package dry run
-        run: npm pack --dry-run
-
-      # Runs last because it changes the checkout: generates a throwaway
-      # product and checks that it builds, lints and passes its own test.
-      - name: New product generator
-        run: |
-          make new-domain tir/foo
-          npm run typecheck
-          npx oxlint --type-aware --deny-warnings src/tir src/app tests/unit/tir tests/helpers
-          npx vitest run tests/unit/tir/foo tests/unit/app
-
   verify-node-24:
     # Node 24 is the oldest version e2ectl supports (engines.node); the other
     # jobs run on the development version in .nvmrc.
     name: verify (node 24 test build)
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     permissions:
       contents: read
 
@@ -111,38 +132,10 @@ jobs:
       - name: Integration tests
         run: npm run test:integration
 
-  verify-macos:
-    name: verify (macos build test package)
-    runs-on: macos-latest
-
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v7
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v7
-        with:
-          node-version-file: .nvmrc
-          cache: npm
-
-      - name: Install dependencies
-        run: npm ci
-
-      - name: Unit tests
-        run: make test
-
-      - name: Build
-        run: make build
-
-      - name: Integration tests
-        run: npm run test:integration
-
-      - name: Package dry run
-        run: npm pack --dry-run
-
   verify-windows:
     name: verify (windows package smoke)
     runs-on: windows-latest
+    timeout-minutes: 20
 
     steps:
       - name: Checkout

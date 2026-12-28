@@ -188,7 +188,7 @@ describe('vpc formatter', () => {
 
     expect(output).toContain('Created VPC request: prod-vpc');
     expect(output).toContain('VPC ID: 27835');
-    expect(output).toContain('Backend Record ID: 3956');
+    expect(output).not.toContain('3956');
     expect(output).toContain('Billing: committed');
     expect(output).toContain(formatCliCommand('myaccount vpc get 27835'));
   });
