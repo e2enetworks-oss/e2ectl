@@ -74,14 +74,6 @@ export function createTestRuntime(
     isInteractive: false,
     prompt: vi.fn(() => Promise.resolve('')),
     promptSecret: vi.fn(() => Promise.resolve('')),
-    // No coding agents, and never the real home folder.
-    setupSystem: {
-      env: {},
-      hasProgram: () => false,
-      home: createTestConfigPath('no-agents'),
-      now: () => new Date(),
-      run: () => Promise.reject(new Error('No program should run.'))
-    },
     stderr: new MemoryWriter(),
     stdout: new MemoryWriter(),
     store: new ConfigStore({

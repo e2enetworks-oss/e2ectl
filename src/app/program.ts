@@ -7,7 +7,6 @@ import { buildConfigureCommand } from './configure.js';
 import { CliError, EXIT_CODES } from '../core/errors.js';
 import { parseWaitTimeout } from '../core/waiter.js';
 import { createRuntime, type CliRuntime } from './runtime.js';
-import { buildSetupCommand } from '../setup/index.js';
 import { buildTirCommand } from '../tir/index.js';
 
 export function createProgram(runtime: CliRuntime = createRuntime()): Command {
@@ -39,7 +38,6 @@ export function createProgram(runtime: CliRuntime = createRuntime()): Command {
   program.addCommand(buildConfigCommand(runtime));
   program.addCommand(buildMyAccountCommand(runtime));
   program.addCommand(buildTirCommand(runtime));
-  program.addCommand(buildSetupCommand(runtime));
   program.helpCommand('help [command]', 'Show help for a command');
 
   program.action(() => {

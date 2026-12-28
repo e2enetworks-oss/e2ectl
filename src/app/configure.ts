@@ -16,7 +16,6 @@ import {
 import { CliError, EXIT_CODES } from '../core/errors.js';
 import { stableStringify, type JsonValue } from '../core/json.js';
 import { configureMyAccount } from '../myaccount/project/index.js';
-import { offerAgentSetup } from '../setup/index.js';
 import { configureTir } from '../tir/project/index.js';
 import { formatCliCommand } from './metadata.js';
 import type { CliRuntime } from './runtime.js';
@@ -102,9 +101,6 @@ export function buildConfigureCommand(runtime: CliRuntime): Command {
         runtime.isInteractive && !json
       );
       runtime.stdout.write(renderConfigureResult(result, json));
-      if (runtime.isInteractive && !json) {
-        await offerAgentSetup(runtime);
-      }
     });
 }
 
