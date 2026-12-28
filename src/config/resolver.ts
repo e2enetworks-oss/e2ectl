@@ -149,12 +149,15 @@ export function resolveTirCredentials(
   );
 }
 
+// The stored resolvers take a command's options, which can carry a flag
+// named env (endpoint --env); the process environment is always used instead.
 export async function resolveStoredCredentials(
   store: CredentialResolutionStore,
-  options: Omit<ResolveCredentialsOptions, 'config' | 'configPath'>
+  options: Omit<ResolveCredentialsOptions, 'config' | 'configPath' | 'env'>
 ): Promise<ResolvedCredentials> {
   return resolveCredentials({
     ...options,
+    env: process.env,
     config: await store.read(),
     configPath: store.configPath
   });
@@ -162,10 +165,11 @@ export async function resolveStoredCredentials(
 
 export async function resolveStoredAccountCredentials(
   store: CredentialResolutionStore,
-  options: Omit<ResolveCredentialsOptions, 'config' | 'configPath'>
+  options: Omit<ResolveCredentialsOptions, 'config' | 'configPath' | 'env'>
 ): Promise<ResolvedAccountCredentials> {
   return resolveAccountCredentials({
     ...options,
+    env: process.env,
     config: await store.read(),
     configPath: store.configPath
   });
@@ -173,12 +177,13 @@ export async function resolveStoredAccountCredentials(
 
 export async function resolveStoredTirCredentials(
   store: CredentialResolutionStore,
-  options: Omit<ResolveTirCredentialsOptions, 'config' | 'configPath'>,
+  options: Omit<ResolveTirCredentialsOptions, 'config' | 'configPath' | 'env'>,
   requirement: TirRequirement
 ): Promise<ResolvedTirCredentials> {
   return resolveTirCredentials(
     {
       ...options,
+      env: process.env,
       config: await store.read(),
       configPath: store.configPath
     },

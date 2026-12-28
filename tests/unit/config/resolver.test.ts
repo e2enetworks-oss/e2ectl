@@ -1,6 +1,7 @@
 import {
   resolveAccountCredentials,
-  resolveCredentials
+  resolveCredentials,
+  resolveStoredTirCredentials
 } from '../../../src/config/resolver.js';
 import type { ConfigFile, ProfileConfig } from '../../../src/config/index.js';
 import { CliError, EXIT_CODES } from '../../../src/core/errors.js';
@@ -577,3 +578,28 @@ function captureCliError(callback: () => unknown): CliError {
 
   throw new Error('Expected a CliError to be thrown.');
 }
+
+describe('resolveStoredTirCredentials', () => {
+  it('reads the process environment even when the options carry an env flag', async () => {
+    vi.stubEnv('E2E_API_KEY', 'api-env');
+    vi.stubEnv('E2E_AUTH_TOKEN', 'token-env');
+    try {
+      // endpoint create --env KEY=value puts a list under options.env.
+      const options = { env: ['KEY=value'] } as unknown as Parameters<
+        typeof resolveStoredTirCredentials
+      >[1];
+      const credentials = await resolveStoredTirCredentials(
+        {
+          configPath: '/tmp/none.json',
+          read: () => Promise.resolve({ profiles: {} })
+        },
+        options,
+        'auth'
+      );
+      expect(credentials.api_key).toBe('api-env');
+      expect(credentials.auth_token).toBe('token-env');
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+});
