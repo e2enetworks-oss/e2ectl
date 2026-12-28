@@ -47,7 +47,7 @@ describe('tir container command groups', () => {
       const harness = await createHarness();
       expect(
         await captureHelp(() => harness.run(args, { json: false }))
-      ).toContain(`Usage: e2ectl tir container ${args.join(' ')}`);
+      ).toContain(`Usage: e2ectl container ${args.join(' ')}`);
     }
   });
 

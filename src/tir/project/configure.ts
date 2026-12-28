@@ -5,12 +5,31 @@ import {
   resolveStoredTirCredentials,
   type PlatformConfigureOutcome,
   type PlatformConfigureRequest,
-  type PlatformSetupSteps
+  type PlatformSetupSteps,
+  type SetupBasics
 } from '../../config/index.js';
 import type { TirAccountClient } from '../account/index.js';
 import { toTirAccountItem } from '../account/index.js';
 import { formatTirCommand } from '../api.js';
 import type { TirProjectClient } from './client.js';
+
+export const TIR_SETUP_BASICS: SetupBasics = {
+  envVarNames: {
+    account: TIR_CONTEXT_ENV_VAR_BY_FIELD.account_id,
+    location: TIR_CONTEXT_ENV_VAR_BY_FIELD.location,
+    project: TIR_CONTEXT_ENV_VAR_BY_FIELD.project_id
+  },
+  listCommands: {
+    account: formatTirCommand('account list'),
+    project: formatTirCommand('project list --account-id <id>')
+  },
+  platform: 'tir',
+  readSaved: (profile) => ({
+    account: profile.tir?.account_id,
+    location: profile.tir?.location,
+    project: profile.tir?.project_id
+  })
+};
 
 // TIR's part of the shared setup (tir configure and e2ectl configure):
 // accounts, the projects in an account, and where the choice is saved.
@@ -19,11 +38,7 @@ export function createTirSetupSteps(clients: {
   projects: TirProjectClient;
 }): PlatformSetupSteps {
   return {
-    envVarNames: {
-      account: TIR_CONTEXT_ENV_VAR_BY_FIELD.account_id,
-      location: TIR_CONTEXT_ENV_VAR_BY_FIELD.location,
-      project: TIR_CONTEXT_ENV_VAR_BY_FIELD.project_id
-    },
+    ...TIR_SETUP_BASICS,
     listAccounts: async () =>
       (await clients.accounts.listAccounts()).map((account) => {
         const item = toTirAccountItem(account);
@@ -34,20 +49,10 @@ export function createTirSetupSteps(clients: {
           usable: item.tir_access
         };
       }),
-    listCommands: {
-      account: formatTirCommand('account list'),
-      project: formatTirCommand('project list --account-id <id>')
-    },
     listProjects: async (accountId) =>
       (await clients.projects.listProjects(String(accountId ?? ''))).map(
         (project) => ({ id: project.project_id, name: project.project_name })
       ),
-    platform: 'tir',
-    readSaved: (profile) => ({
-      account: profile.tir?.account_id,
-      location: profile.tir?.location,
-      project: profile.tir?.project_id
-    }),
     toProfilePatch: (context) => ({
       tir: {
         account_id: String(context.accountId ?? ''),

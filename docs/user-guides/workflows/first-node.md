@@ -2,27 +2,27 @@
 
 This workflow is the shortest safe path from saved credentials to a running node.
 
-It keeps the first success milestone simple: import one profile, discover one valid catalog row, create one node, and confirm you can inspect it.
+It keeps the first success milestone simple: set up one profile, discover one valid catalog row, create one node, and confirm you can inspect it.
 
 ## Before You Start
 
-- Install `e2ectl` and download a MyAccount credential JSON file.
+- Install `e2ectl` and create an API key and token in MyAccount > API & IAM.
 - Pick a project and location you are comfortable using for a first node.
-- Keep the credential file private and disposable in local screenshots or notes.
+- Keep the key and token out of screenshots and notes.
 
 ## 1. Set Up e2ectl
 
 ```bash
-e2ectl configure
+e2ectl configure --platform myaccount
 ```
 
-Choose MyAccount when it asks for platforms. If you are working non-interactively, use the flag
+If you are working non-interactively, use the flag
 pattern from [Quickstart](../quickstart.md).
 
 ## 2. Confirm The Saved Profile
 
 ```bash
-e2ectl config list
+e2ectl profile list
 ```
 
 This is the moment to confirm the default profile and shared default project/location values before you create anything.
@@ -97,7 +97,7 @@ You have reached the first success milestone once the new node appears in list o
 ## What To Do Next
 
 - add storage, networking, or access resources with [Networking and storage workflow](./networking-and-storage.md)
-- learn the rest of the command surface in the [node guide](../node.md)
+- learn the rest of the command surface in the [node guide](../myaccount-node.md)
 - move to scripts and CI with the [automation cookbook](../automation.md)
 
 ## When Something Goes Wrong

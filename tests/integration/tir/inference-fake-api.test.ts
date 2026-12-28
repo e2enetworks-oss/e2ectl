@@ -75,7 +75,7 @@ const CATALOGUE = {
   hf_model_id: 'meta-llama/Llama-3.1-8B-Instruct',
   modality: 'Text',
   name: 'Llama 3.1 8B Instruct',
-  optimized_profiles: [{ slug: 'staff-only' }],
+  optimized_profiles: [{ slug: 'hidden-profile' }],
   optimised_framework_version_id: 999,
   provider: 'Meta',
   requires_hf_integration: false,
@@ -226,7 +226,7 @@ const CREATE_READS: Record<string, HttpRouteHandler> = {
 };
 
 describe('tir inference against a fake TIR API', () => {
-  it('lists the catalogue with no staff-only fields', async () => {
+  it("lists the catalogue with only the console's fields", async () => {
     const result = await runAgainst(
       { 'GET /gpu/serving/inference/model-library/': () => ok([CATALOGUE]) },
       ['--json', 'tir', 'model-library', 'list']
@@ -239,7 +239,7 @@ describe('tir inference against a fake TIR API', () => {
       })
     ]);
     expect(result.stdout).not.toContain('optimized_profiles');
-    expect(result.stdout).not.toContain('staff-only');
+    expect(result.stdout).not.toContain('hidden-profile');
   });
 
   it('lists Hugging Face integrations without the token', async () => {

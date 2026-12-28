@@ -3,7 +3,6 @@
 //   free count beside them, and is whole unless page_no and per_page are
 //   sent.
 // - Create takes an empty body.
-// - There is no get by id: <id>/ answers DELETE only.
 // - A training cluster keeps its address through the cluster's own action
 //   route; the reply is the new reserved IP, already attached.
 // - VPC IPs have their own list, private-ip/, which /reserved_ips/ leaves

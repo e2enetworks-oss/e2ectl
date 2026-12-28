@@ -18,7 +18,7 @@ const ROW = {
   modality: 'Text',
   name: 'Llama 3.1 8B Instruct',
   optimised_framework_version_id: 999,
-  optimized_profiles: [{ slug: 'staff-only' }],
+  optimized_profiles: [{ slug: 'hidden-profile' }],
   provider: 'Meta',
   requires_hf_integration: false,
   runs_on: ['H100x1'],
@@ -61,7 +61,7 @@ async function run(
 }
 
 describe('tir model-library commands', () => {
-  it('lists catalogue cards without staff-only fields', async () => {
+  it('lists catalogue cards with only the fields the console shows', async () => {
     const parsed = JSON.parse(
       await run(['--json', 'tir', 'model-library', 'list'])
     ) as { action: string; items: Array<Record<string, unknown>> };
@@ -76,7 +76,7 @@ describe('tir model-library commands', () => {
     expect(JSON.stringify(parsed)).not.toContain(
       'optimised_framework_version_id'
     );
-    expect(JSON.stringify(parsed)).not.toContain('staff-only');
+    expect(JSON.stringify(parsed)).not.toContain('hidden-profile');
   });
 
   it('filters --search over name, provider and slug', async () => {
@@ -137,7 +137,7 @@ describe('model-library edges', () => {
     );
     expect(open).toContain('Gated on Hugging Face: no');
     expect(open).toContain(
-      'e2ectl tir external-integration list --type hugging-face'
+      'e2ectl external-integration list --type hugging-face'
     );
 
     const gated = await run(
@@ -154,7 +154,7 @@ describe('model-library edges', () => {
     );
     expect(gated).toContain('Gated on Hugging Face: yes');
     expect(gated).toContain(
-      'e2ectl tir external-integration list --type hugging-face'
+      'e2ectl external-integration list --type hugging-face'
     );
   });
 
@@ -355,6 +355,6 @@ describe('model-library catalogue reads', () => {
       }
     });
     await program.parseAsync(['node', 'e2ectl', 'tir', 'model-library']);
-    expect(text).toContain('Usage: e2ectl tir model-library');
+    expect(text).toContain('Usage: e2ectl model-library');
   });
 });

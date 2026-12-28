@@ -213,10 +213,9 @@ function normalizeHeadingText(text) {
 function slugifyHeading(text) {
   return text
     .toLowerCase()
-    .replace(/[^\p{L}\p{N}\s-]/gu, '')
+    .replace(/[^\p{L}\p{N}\p{Pc}\s-]/gu, '')
     .trim()
-    .replace(/\s+/gu, '-')
-    .replace(/-+/gu, '-');
+    .replace(/\s/gu, '-');
 }
 
 function formatFailure(file, line, target, reason) {

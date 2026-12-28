@@ -5,7 +5,6 @@
 //   activity list sends them, for --limit.
 // - Metrics take the window as `range`, and the day is spelled 24h.
 // - The SSH key routes take public key text, not key ids.
-// - A failed SSH key change can answer 412; it is temporary, not a refusal.
 // - A create or save that carries schedules answers each one in
 //   scheduled_policy_results, even when the group write itself went through.
 // - The load balancers that use a pool are found by its pool name, on the

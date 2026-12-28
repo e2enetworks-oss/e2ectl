@@ -24,7 +24,7 @@ describe('config formatter', () => {
     expect(summary[0]).toMatchObject({
       api_key: '****5678',
       auth_token: '****efgh',
-      myaccount: { location: 'Delhi', project_id: '42' }
+      myaccount: { location: 'Delhi', project_id: 42 }
     });
     expect(table).toContain('****5678');
     expect(table).toContain('MyAccount Context');
@@ -147,9 +147,9 @@ describe('config formatter', () => {
     expect(
       json.profiles.find((profile) => profile.name === 'prod')?.tir
     ).toEqual({
-      account_id: '12',
+      account_id: 12,
       location: 'Chennai',
-      project_id: '34'
+      project_id: 34
     });
   });
 

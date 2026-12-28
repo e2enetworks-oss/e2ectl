@@ -1,6 +1,6 @@
 import { Command, Help } from 'commander';
 
-import { CLI_COMMAND_NAME, CLI_VERSION } from './metadata.js';
+import { CLI_COMMAND_NAME, CLI_VERSION, withoutTirWord } from './metadata.js';
 import { buildConfigCommand } from '../config/index.js';
 import { buildMyAccountCommand } from '../myaccount/index.js';
 import { buildConfigureCommand } from './configure.js';
@@ -36,8 +36,9 @@ export function createProgram(runtime: CliRuntime = createRuntime()): Command {
 
   program.addCommand(buildConfigureCommand(runtime));
   program.addCommand(buildConfigCommand(runtime));
+  // TIR first, so a suggestion for a product both platforms have names TIR.
+  program.addCommand(buildTirCommand(runtime), { hidden: true });
   program.addCommand(buildMyAccountCommand(runtime));
-  program.addCommand(buildTirCommand(runtime));
   program.helpCommand('help [command]', 'Show help for a command');
 
   program.action(() => {
@@ -68,11 +69,39 @@ function assertWaitTimeoutUsed(command: Command): void {
 // that names every missing flag.
 function applyToEveryCommand(command: Command): void {
   command.configureHelp({
+    commandUsage(cmd) {
+      const usage = Help.prototype.commandUsage.call(this, cmd);
+      // The tir group's own page keeps its word: its configure is not e2ectl configure.
+      return cmd.name() === 'tir' && cmd.parent?.parent === null
+        ? usage
+        : withoutTirWord(usage);
+    },
     optionDescription(option) {
       const text = Help.prototype.optionDescription.call(this, option);
       return option.mandatory ? `(required) ${text}` : text;
     },
-    showGlobalOptions: true
+    showGlobalOptions: true,
+    // The top level lists the TIR commands as its own: they run without
+    // the word tir. A name it already has, such as configure, stays its own.
+    visibleCommands(cmd) {
+      const visible = Help.prototype.visibleCommands.call(this, cmd);
+      if (cmd.parent !== null) {
+        return visible;
+      }
+      const tir = cmd.commands.find((child) => child.name() === 'tir');
+      const names = new Set(visible.map((child) => child.name()));
+      const tirCommands = (tir?.commands ?? []).filter(
+        (child) => !names.has(child.name())
+      );
+      const myAccount = visible.findIndex(
+        (child) => child.name() === 'myaccount'
+      );
+      return [
+        ...visible.slice(0, myAccount),
+        ...tirCommands,
+        ...visible.slice(myAccount)
+      ];
+    }
   });
 
   // Checked as it is read: a bad duration must never surface after a create

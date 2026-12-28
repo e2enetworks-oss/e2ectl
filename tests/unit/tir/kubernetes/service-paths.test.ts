@@ -224,29 +224,33 @@ describe('tir kubernetes node pool create waits', () => {
     expect((error as { doneIds?: number[] }).doneIds ?? []).toEqual([]);
   });
 
-  it('finds the newest worker pool when the POST returns no id', async () => {
+  it('does not guess the pool when the POST returns no id, even with --wait', async () => {
     const createNodePool = vi.fn(() => Promise.resolve({}));
     const getCluster = vi.fn(() => Promise.resolve(clusterWith()));
     const harness = await createHarness({
       kubernetes: { createNodePool, getCluster }
     });
 
-    const result = (await harness.run([
-      'node-pool',
-      'create',
-      '103',
-      '--name',
-      'system',
-      '--plan-id',
-      '1565',
-      '--nodes',
-      '3',
-      '--wait',
-      '--wait-timeout',
-      '1s'
-    ])) as { waited: boolean };
+    const error = await failureOf(
+      harness.run([
+        'node-pool',
+        'create',
+        '103',
+        '--name',
+        'system',
+        '--plan-id',
+        '1565',
+        '--nodes',
+        '3',
+        '--wait',
+        '--wait-timeout',
+        '1s'
+      ])
+    );
 
-    expect(result.waited).toBe(true);
+    expect(error).toMatchObject({ code: 'TIR_WRITE_UNCERTAIN', exitCode: 1 });
+    // Only the read before the create; no wait starts.
+    expect(getCluster).toHaveBeenCalledTimes(1);
   });
 
   it('reports a pool that fails while waiting', async () => {

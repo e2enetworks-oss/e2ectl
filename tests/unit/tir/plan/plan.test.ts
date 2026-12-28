@@ -95,15 +95,45 @@ describe('toTirPlanItem lb_capacity', () => {
 });
 
 describe('renderTirPlanTable series', () => {
-  it('names IndiaAI plans as the console tab does, leaving JSON as sent', () => {
+  it('shows a plan of another family under its family, leaving JSON as sent', () => {
     const items = flattenPlanGroups({
       GPU: [{ name: '1xH100', series: 'GPU', variant: 'e2e' }],
-      INDIAAI: [{ name: 'IndiaAI-H100', series: 'GPU', variant: 'indiaai' }]
+      PARTNER: [{ name: '8xH100-Commit', series: 'GPU', variant: 'partner' }]
     });
 
     expect(items.map((item) => item.series)).toEqual(['GPU', 'GPU']);
     const table = renderTirPlanTable(items);
-    expect(table).toMatch(/IndiaAI-H100\s*│\s*IndiaAI\s/u);
+    expect(table).toMatch(/8xH100-Commit\s*│\s*PARTNER\s/u);
     expect(table).toMatch(/1xH100\s*│\s*GPU\s/u);
+  });
+});
+
+describe('renderTirPlanTable GPU column', () => {
+  it('tells a 40GB card from an 80GB one and names the committed terms', () => {
+    const items = flattenPlanGroups({
+      GPU: [
+        {
+          gpu: '1',
+          gpu_card_type: 'A100',
+          gpu_memory: '40GB',
+          name: 'A100-40',
+          series: 'GPU'
+        },
+        {
+          gpu: '1',
+          gpu_card_type: 'A100',
+          gpu_memory: '80GB',
+          name: 'A100-80',
+          series: 'GPU'
+        },
+        { gpu: '2', gpu_card_type: 'L4', name: 'L4-2', series: 'GPU' }
+      ]
+    });
+
+    const table = renderTirPlanTable(items);
+    expect(table).toContain('1x A100 40GB');
+    expect(table).toContain('1x A100 80GB');
+    expect(table).toMatch(/2x L4\s*│/u);
+    expect(table).toContain('Committed Terms');
   });
 });

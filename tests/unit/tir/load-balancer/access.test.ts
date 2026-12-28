@@ -330,7 +330,7 @@ describe('tir load-balancer alert', () => {
     expect(error.code).toBe('TIR_LOAD_BALANCER_ALERT_MISMATCH');
     expect(error.doneIds).toEqual([302]);
     expect(error.suggestion).toContain(
-      'e2ectl tir alert list --resource-type load-balancer'
+      'e2ectl alert list --resource-type load-balancer'
     );
 
     for (const [status, text, code] of [

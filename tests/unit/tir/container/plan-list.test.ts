@@ -219,7 +219,7 @@ describe('tir container plan list', () => {
     expect(error).toBeInstanceOf(CliError);
     expect(error).toMatchObject({
       code: 'TIR_IMAGE_VERSION_NOT_FOUND',
-      suggestion: expect.stringContaining('tir container image list') as string
+      suggestion: expect.stringContaining('container image list') as string
     });
   });
 
@@ -281,14 +281,14 @@ describe('toTirPlanItem', () => {
         ],
         series: 'GPU',
         sku_id: 77,
-        variant: 'indiaai'
+        variant: 'partner'
       })
     ).toMatchObject({
       available_nodes: 3,
       hourly: { plan_id: 901, price: 2400 },
       series: 'GPU',
       sku_id: 77,
-      variant: 'indiaai'
+      variant: 'partner'
     });
   });
 });

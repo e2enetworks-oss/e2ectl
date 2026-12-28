@@ -1,8 +1,7 @@
 // API notes:
-// - The list can still carry a Deleted firewall; the console hides it, and
-//   so does the service.
+// - The service hides Deleted firewalls, as the console does.
 // - published-ports and admin-access take the whole list: a PUT replaces it.
-// - The admin password can be read once; every later call is a 409.
+// - The admin password can be read once.
 import type { ApiEnvelope, ApiTransport } from '../../http/index.js';
 import type {
   TirFirewallApiCredential,

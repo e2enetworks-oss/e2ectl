@@ -11,6 +11,7 @@ import {
   formatErrorJson,
   isCliError
 } from '../core/errors.js';
+import { withoutTirWord } from './metadata.js';
 import { createProgram } from './program.js';
 import {
   createRuntime,
@@ -52,7 +53,10 @@ export async function runCli(
   const program = createProgram(runtime);
   const json = argv.slice(2).includes('--json');
   prepareProgramForCli(program, json);
-  const args = withHelpAtAnyDepth(program, argv.slice(2));
+  const args = withHelpAtAnyDepth(
+    program,
+    withTirByDefault(program, argv.slice(2))
+  );
 
   try {
     rejectUnknownCommand(program, args);
@@ -120,7 +124,9 @@ function prepareProgramForCli(program: Command, json: boolean): void {
 
 function subcommandRequiredError(group: Command): CliError {
   const groupPath = formatCommandPath(group);
-  const names = group.commands
+  const names = group
+    .createHelp()
+    .visibleCommands(group)
     .map((command) => command.name())
     .filter((name) => name !== 'help');
 
@@ -130,6 +136,37 @@ function subcommandRequiredError(group: Command): CliError {
     exitCode: EXIT_CODES.usage,
     suggestion: `Run ${groupPath} --help to see the commands.`
   });
+}
+
+// TIR is the default platform: a first word that is a TIR command and not a
+// top-level one runs under tir, so "e2ectl vm list" is "e2ectl tir vm list".
+// MyAccount commands keep their "myaccount" word.
+function withTirByDefault(program: Command, args: string[]): string[] {
+  const tir = program.commands.find((command) => command.name() === 'tir');
+  const isTopLevelOption = (arg: string) =>
+    program.options.some(
+      (option) => option.long === arg || option.short === arg
+    );
+  let position = args.findIndex((arg) => !isTopLevelOption(arg));
+  if (args[position] === 'help') {
+    position = args.findIndex(
+      (arg, index) => index > position && !isTopLevelOption(arg)
+    );
+  }
+  const word = args[position];
+  if (tir === undefined || word === undefined || word.startsWith('-')) {
+    return args;
+  }
+  const names = (command: Command) => [command.name(), ...command.aliases()];
+  const isTopLevel = program.commands.some((command) =>
+    names(command).includes(word)
+  );
+  const isTirCommand = tir.commands.some((command) =>
+    names(command).includes(word)
+  );
+  return isTopLevel || !isTirCommand
+    ? args
+    : [...args.slice(0, position), 'tir', ...args.slice(position)];
 }
 
 // "help myaccount node snapshot", "myaccount help node snapshot" and
@@ -223,11 +260,23 @@ function unknownCommandError(
   word: string,
   laterWords: string[]
 ): CliError {
+  // The top level is the TIR level, so an old TIR word is matched there too.
+  const tir = group.commands.find((command) => command.name() === 'tir');
+  if (
+    group.parent === null &&
+    tir !== undefined &&
+    Object.hasOwn(MOVED_TIR_SUBCOMMANDS, word)
+  ) {
+    return unknownCommandError(tir, word, laterWords);
+  }
   const groupPath = formatCommandPath(group);
   const closest = findClosestCommandName(group, word);
   const moved =
     group.parent === null ? findMovedProduct(group, word, closest) : undefined;
-  const movedSubcommand = findMovedTirSubcommand(group, word);
+  const movedSubcommand =
+    group.parent === null && word === 'config'
+      ? ['profile']
+      : findMovedTirSubcommand(group, word);
 
   let suggestion = `Run ${groupPath} --help to see the commands.`;
   if (moved !== undefined) {
@@ -235,13 +284,19 @@ function unknownCommandError(
       moved.productName,
       ...laterWords
     ]);
-    suggestion = `Commands now start with the platform name. Did you mean "${commandPath}"?`;
+    suggestion =
+      moved.platform.name() === 'myaccount'
+        ? `MyAccount commands start with "myaccount". Did you mean "${commandPath}"?`
+        : `Did you mean "${commandPath}"?`;
   } else if (movedSubcommand !== undefined) {
     const commandPath = followSubcommands(group, [
       ...movedSubcommand,
       ...laterWords
     ]);
-    const typedPath = `${group.name()} ${word}`;
+    const typedPath =
+      group.name() === 'tir' || group.parent === null
+        ? word
+        : `${group.name()} ${word}`;
     suggestion = `${typedPath} is now "${commandPath}". Run ${groupPath} --help to see the commands.`;
   } else if (closest !== undefined) {
     suggestion = `Did you mean "${groupPath} ${closest}"? Run ${groupPath} --help to see the commands.`;
@@ -301,11 +356,6 @@ function findMovedProduct(
     return { platform: exact, productName: word };
   }
 
-  const renamed = findRenamedTirProduct(program, word);
-  if (renamed !== undefined) {
-    return renamed;
-  }
-
   if (closestTopLevelName !== undefined) {
     return undefined;
   }
@@ -334,35 +384,6 @@ function findPlatformWithProduct(
       (product) => product.name() === productName && product.commands.length > 0
     )
   );
-}
-
-// A top-level word that is an old TIR product name maps to that product's
-// current name under `tir`. Only a one-word mapping is a renamed product;
-// the other entries are moved subcommands.
-function findRenamedTirProduct(
-  program: Command,
-  word: string
-): { platform: Command; productName: string } | undefined {
-  if (!Object.hasOwn(MOVED_TIR_SUBCOMMANDS, word)) {
-    return undefined;
-  }
-
-  const mapping = MOVED_TIR_SUBCOMMANDS[word];
-  if (mapping === undefined || mapping.length !== 1) {
-    return undefined;
-  }
-
-  const productName = mapping[0] as string;
-  const tir = program.commands.find((command) => command.name() === 'tir');
-  const exists =
-    tir !== undefined &&
-    tir.commands.some(
-      (product) => product.name() === productName && product.commands.length > 0
-    );
-
-  return tir === undefined || !exists
-    ? undefined
-    : { platform: tir, productName };
 }
 
 // The nearest command name close enough to be a typo: none for words of one
@@ -421,7 +442,7 @@ function formatCommandPath(command: Command): string {
     names.unshift(current.name());
   }
 
-  return names.join(' ');
+  return withoutTirWord(names.join(' '));
 }
 
 function isCommanderSuccessExit(error: unknown): error is CommanderError {
@@ -465,7 +486,7 @@ function retiredNameError(
     return new CliError('--instance-id is now --container-id.', {
       code: 'USAGE',
       exitCode: EXIT_CODES.usage,
-      suggestion: 'Run e2ectl tir reserved-ip reserve --help to see the flag.'
+      suggestion: 'Run e2ectl reserved-ip reserve --help to see the flag.'
     });
   }
 
@@ -479,7 +500,7 @@ function retiredNameError(
       {
         code: 'USAGE',
         exitCode: EXIT_CODES.usage,
-        suggestion: `Run e2ectl ${commandPath} --help to see the resource types.`
+        suggestion: `Run ${withoutTirWord(`e2ectl ${commandPath}`)} --help to see the resource types.`
       }
     );
   }

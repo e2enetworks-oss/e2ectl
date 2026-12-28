@@ -212,8 +212,8 @@ export function fakeNotebookClient(
   overrides: Partial<Record<keyof TirNotebookClient, unknown>> = {},
   attachedScripts: number[] = []
 ): FakeNotebookClient {
-  // The real API answers 200 for an unknown startup-script id and skips it, so
-  // the fake tracks what actually attached and shows it on the next read.
+  // The fake tracks which startup scripts attached and shows them on the next
+  // read.
   const startupScriptIds: number[] = [...attachedScripts];
   const defaults: Record<keyof TirNotebookClient, unknown> = {
     createNotebook: vi.fn(() => Promise.resolve({ ...VM, status: 'waiting' })),

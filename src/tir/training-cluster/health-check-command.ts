@@ -15,8 +15,8 @@ import {
 } from './health-check-service.js';
 import type { TirHealthCheckCommandResult } from './health-check-types.js';
 import type { TirTrainingClusterServiceDependencies } from './service.js';
+import { collect, FORCE_HELP } from './command-flags.js';
 
-const FORCE_HELP = 'Skip the confirmation prompt.';
 const CHECK_HELP =
   'Check to run, as <check> or <check>:<duration>, with a name and duration from health-check list. Repeat for more.';
 const LOAD_HELP =
@@ -28,10 +28,6 @@ type Handler<TOptions> = (
   options: TOptions
 ) => Promise<TirHealthCheckCommandResult>;
 type On = <TOptions>(target: Command, handler: Handler<TOptions>) => void;
-
-function collect(value: string, previous: string[] = []): string[] {
-  return [...previous, value];
-}
 
 export function buildHealthCheckCommand(
   runtime: CliRuntime,

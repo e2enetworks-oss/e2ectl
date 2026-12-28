@@ -8,10 +8,10 @@ import { createTestRuntime } from '../../helpers/runtime.js';
 // lost or renamed by mistake fails here; new products may add more.
 const EXPECTED_COMMANDS = [
   'configure',
-  'config import',
-  'config list',
-  'config set-default',
-  'config remove',
+  'profile import',
+  'profile list',
+  'profile set-default',
+  'profile remove',
   'myaccount configure',
   'myaccount project list',
   'myaccount project create',
@@ -181,13 +181,13 @@ describe('createProgram', () => {
     });
   });
 
-  it('starts with config and myaccount at the top level', () => {
+  it('starts with configure, profile, tir and myaccount at the top level', () => {
     const program = createProgram();
 
     expect(program.name()).toBe(CLI_COMMAND_NAME);
     expect(
-      program.commands.slice(0, 3).map((command) => command.name())
-    ).toEqual(['configure', 'config', 'myaccount']);
+      program.commands.slice(0, 4).map((command) => command.name())
+    ).toEqual(['configure', 'profile', 'tir', 'myaccount']);
   });
 
   it('registers every command under its expected name', () => {

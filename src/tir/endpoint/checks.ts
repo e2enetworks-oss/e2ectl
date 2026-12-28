@@ -1,7 +1,13 @@
 import { CliError, EXIT_CODES } from '../../core/errors.js';
+import {
+  normalizeListFilter,
+  normalizeMinimumInteger,
+  normalizePositiveId
+} from '../../core/normalize.js';
 import { formatTirCommand } from '../api.js';
 import type { TirPlanItem } from '../plan/index.js';
 import type {
+  TirEndpointAutoscaleUpdateOptions,
   TirEndpointFramework,
   TirEndpointFrameworkApi,
   TirEndpointFrameworkVersion,
@@ -87,7 +93,7 @@ export function filterInferencePlans(items: TirPlanItem[]): TirPlanItem[] {
 export function assertCreatableFramework(name: string): void {
   if (!CREATE_FRAMEWORKS.has(name)) {
     throw usage(
-      `tir endpoint create cannot deploy the ${name} framework.`,
+      `endpoint create cannot deploy the ${name} framework.`,
       'Deploy it from the console, or pick vllm, sglang, custom, tensorrt, pytorch or triton.'
     );
   }
@@ -210,4 +216,129 @@ export function usage(message: string, suggestion: string): CliError {
     exitCode: EXIT_CODES.usage,
     suggestion
   });
+}
+
+export function readFilter(values: string[] | undefined): string[] | undefined {
+  return values === undefined || values.length === 0
+    ? undefined
+    : normalizeListFilter(values);
+}
+
+export function assertEndpointId(value: string): number {
+  return normalizePositiveId(value, 'Model endpoint ID', '<endpointId>');
+}
+
+export function readAutoscaleMetric(
+  options: TirEndpointAutoscaleUpdateOptions,
+  min: number
+): { customMetric?: string; metric: string } {
+  const metric = options.metric;
+  if (metric === undefined) {
+    throw usage(
+      'Autoscaling needs --metric.',
+      'Pass concurrency, request-rate or custom.'
+    );
+  }
+  if (
+    metric !== 'concurrency' &&
+    metric !== 'request-rate' &&
+    metric !== 'custom'
+  ) {
+    throw usage(
+      '--metric is concurrency, request-rate or custom.',
+      'Pass one of them.'
+    );
+  }
+  if (metric === 'custom') {
+    if (options.customMetric === undefined) {
+      throw usage(
+        '--metric custom needs --custom-metric.',
+        'Pass the custom metric name.'
+      );
+    }
+    if (min === 0) {
+      throw usage(
+        'A custom metric cannot scale to zero workers.',
+        'Pass --min-workers 1 or more.'
+      );
+    }
+    return { customMetric: options.customMetric, metric: 'custom' };
+  }
+  if (options.customMetric !== undefined) {
+    throw usage('--custom-metric is only for --metric custom.', 'Drop it.');
+  }
+  return { metric: metric === 'request-rate' ? 'requestRate' : metric };
+}
+
+export function readTarget(value: string | undefined): number {
+  if (value === undefined) {
+    throw usage(
+      'Autoscaling needs --threshold.',
+      'Pass the average metric value.'
+    );
+  }
+  const target = normalizeMinimumInteger(value, 'Threshold', '--threshold', 1);
+  if (target > 100_000) {
+    throw usage('--threshold can be at most 100000.', 'Pass a lower value.');
+  }
+  return target;
+}
+
+export function assertInterval(value: string): string {
+  if (!(METRIC_INTERVALS as readonly string[]).includes(value)) {
+    throw usage(
+      `--interval ${value} is not supported.`,
+      `Use one of ${METRIC_INTERVALS.join(', ')}.`
+    );
+  }
+  return value;
+}
+
+export function assertWorkerName(
+  replica: string | undefined,
+  id: number
+): void {
+  if (replica === undefined || replica === 'all') {
+    return;
+  }
+  if (!replica.startsWith(`is-${id}-`)) {
+    throw usage(
+      `--worker-name ${replica} does not belong to endpoint ${id}.`,
+      `Pass --worker-name is-${id}-... or leave it out for all workers.`
+    );
+  }
+}
+
+// The console's route rule: no leading slash and no spaces.
+const ROUTE_PATTERN = /^[\w\-:]+(?:\/[\w\-:]+)*\/?$/u;
+
+export function parseRoute(value: string): string {
+  const route = value.trim();
+  if (!ROUTE_PATTERN.test(route)) {
+    throw usage(
+      `--queue ${value} is not a valid route.`,
+      'Pass a route without a leading slash or spaces, such as api/v1/completion.'
+    );
+  }
+  return route;
+}
+
+export function normalizeWorkers(value: string): number {
+  if (!(ASYNC_WORKER_CHOICES as readonly string[]).includes(value)) {
+    throw usage(
+      `--concurrent-workers ${value} is not offered.`,
+      `Use one of ${ASYNC_WORKER_CHOICES.join(', ')}.`
+    );
+  }
+  return Number(value);
+}
+
+export function readBoolean(value: string): boolean {
+  if (value === 'true') {
+    return true;
+  }
+  if (value === 'false') {
+    return false;
+  }
+  throw usage('--enabled is true or false.', 'Pass true or false.');
 }

@@ -307,7 +307,7 @@ describe('tir load-balancer create and upgrade edge cases', () => {
       )
     ).toMatch(/cancelled/i);
     expect(harness.confirm).toHaveBeenCalledWith(
-      'This charges the committed price of plan Web 50K for its term for 2 instance(s) when the load balancer first starts serving, and is not refunded. Continue?'
+      'This charges the committed price of plan Web 50K for its term for 2 instance(s) when the load balancer first starts serving, and is not refunded. At the end of the term it renews and charges again. Continue?'
     );
     expect(harness.client.createLoadBalancer).not.toHaveBeenCalled();
   });

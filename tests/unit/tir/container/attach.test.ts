@@ -790,7 +790,7 @@ describe('tir container reserved and floating IPs', () => {
       harness.run(['public-ip', 'detach', '4821', '--force'])
     ).rejects.toMatchObject({
       code: 'TIR_CONTAINER_NO_PUBLIC_IP',
-      suggestion: 'Check `e2ectl tir container get 4821`.'
+      suggestion: 'Check `e2ectl container get 4821`.'
     });
   });
 });
@@ -1108,7 +1108,7 @@ describe('tir container startup scripts and alerts', () => {
     ).rejects.toMatchObject({
       code: 'USAGE',
       message:
-        'Alert 14 watches VMs; pick a container alert from `e2ectl tir alert list --resource-type container`.'
+        'Alert 14 watches VMs; pick a container alert from `e2ectl alert list --resource-type container`.'
     });
     expect(harness.notebooks.attachAlert).not.toHaveBeenCalled();
   });

@@ -40,7 +40,7 @@ function createService(runtime: CliRuntime): TirReservedIpService {
 export function buildTirReservedIpCommand(runtime: CliRuntime): Command {
   const service = createService(runtime);
   const command = new Command('reserved-ip').description(
-    'Manage public reserved IPs of a TIR project and location. Attach one from the resource, for example tir container reserved-ip attach.'
+    'Manage public reserved IPs of a TIR project and location. Attach one from the resource, for example container reserved-ip attach.'
   );
   const write = (
     result: TirReservedIpCommandResult,
@@ -54,10 +54,7 @@ export function buildTirReservedIpCommand(runtime: CliRuntime): Command {
     );
   };
 
-  command.helpCommand(
-    'help [command]',
-    'Show help for a tir reserved-ip command'
-  );
+  command.helpCommand('help [command]', 'Show help for a reserved-ip command');
 
   addTirContextOptions(
     command
@@ -128,9 +125,9 @@ export function buildTirReservedIpCommand(runtime: CliRuntime): Command {
 export function buildTirVpcIpCommand(runtime: CliRuntime): Command {
   const service = createService(runtime);
   const command = new Command('vpc-ip').description(
-    'VPC IPs reserved from your MyAccount VPCs. Attach one from the resource, for example tir container vpc-ip attach.'
+    'VPC IPs reserved from your MyAccount VPCs. Attach one from the resource, for example container vpc-ip attach.'
   );
-  command.helpCommand('help [command]', 'Show help for a tir vpc-ip command');
+  command.helpCommand('help [command]', 'Show help for a vpc-ip command');
   const write = (result: TirVpcIpCommandResult, commandInstance: Command) => {
     runtime.stdout.write(
       renderTirVpcIpResult(

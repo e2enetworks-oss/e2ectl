@@ -50,7 +50,7 @@ export function buildTirSecurityGroupCommand(runtime: CliRuntime): Command {
 
   command.helpCommand(
     'help [command]',
-    'Show help for a tir security-group command'
+    'Show help for a security-group command'
   );
 
   addTirContextOptions(

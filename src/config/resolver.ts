@@ -149,12 +149,15 @@ export function resolveTirCredentials(
   );
 }
 
+// The stored resolvers take a command's options, which can carry a flag
+// named env (endpoint --env); the process environment is always used instead.
 export async function resolveStoredCredentials(
   store: CredentialResolutionStore,
-  options: Omit<ResolveCredentialsOptions, 'config' | 'configPath'>
+  options: Omit<ResolveCredentialsOptions, 'config' | 'configPath' | 'env'>
 ): Promise<ResolvedCredentials> {
   return resolveCredentials({
     ...options,
+    env: process.env,
     config: await store.read(),
     configPath: store.configPath
   });
@@ -162,10 +165,11 @@ export async function resolveStoredCredentials(
 
 export async function resolveStoredAccountCredentials(
   store: CredentialResolutionStore,
-  options: Omit<ResolveCredentialsOptions, 'config' | 'configPath'>
+  options: Omit<ResolveCredentialsOptions, 'config' | 'configPath' | 'env'>
 ): Promise<ResolvedAccountCredentials> {
   return resolveAccountCredentials({
     ...options,
+    env: process.env,
     config: await store.read(),
     configPath: store.configPath
   });
@@ -173,12 +177,13 @@ export async function resolveStoredAccountCredentials(
 
 export async function resolveStoredTirCredentials(
   store: CredentialResolutionStore,
-  options: Omit<ResolveTirCredentialsOptions, 'config' | 'configPath'>,
+  options: Omit<ResolveTirCredentialsOptions, 'config' | 'configPath' | 'env'>,
   requirement: TirRequirement
 ): Promise<ResolvedTirCredentials> {
   return resolveTirCredentials(
     {
       ...options,
+      env: process.env,
       config: await store.read(),
       configPath: store.configPath
     },
@@ -339,7 +344,7 @@ function assertTirContext(
     throw new CliError('No TIR account chosen.', {
       code: 'MISSING_TIR_ACCOUNT',
       exitCode: EXIT_CODES.config,
-      suggestion: `Run \`${formatCliCommand('tir account list')}\`, then pass --account-id <id>, set ${TIR_CONTEXT_ENV_VAR_BY_FIELD.account_id}, or run \`${formatCliCommand('tir configure')}\`.`
+      suggestion: `Run \`${formatCliCommand('tir account list')}\`, then pass --account-id <id>, set ${TIR_CONTEXT_ENV_VAR_BY_FIELD.account_id}, or run \`${formatCliCommand('configure')}\`.`
     });
   }
   normalizeRequiredNumericId(
@@ -356,7 +361,7 @@ function assertTirContext(
     throw new CliError('No TIR project and location chosen.', {
       code: 'MISSING_TIR_PROJECT',
       exitCode: EXIT_CODES.config,
-      suggestion: `Run \`${formatCliCommand('tir project list')}\`, then \`${formatCliCommand(`tir configure --account-id <id> --project-id <id> --location <${LOCATIONS.tir.join('|')}>`)}\`, or set ${TIR_CONTEXT_ENV_VAR_BY_FIELD.project_id} and ${TIR_CONTEXT_ENV_VAR_BY_FIELD.location}.`
+      suggestion: `Run \`${formatCliCommand('tir project list')}\`, then \`${formatCliCommand(`configure --tir-account-id <id> --tir-project-id <id> --tir-location <${LOCATIONS.tir.join('|')}>`)}\`, or set ${TIR_CONTEXT_ENV_VAR_BY_FIELD.project_id} and ${TIR_CONTEXT_ENV_VAR_BY_FIELD.location}.`
     });
   }
   normalizeRequiredNumericId(
@@ -406,7 +411,7 @@ function throwProfileNotFound(
     code: 'PROFILE_NOT_FOUND',
     details,
     exitCode: EXIT_CODES.config,
-    suggestion: `Pick one from \`${formatCliCommand('config list')}\`, save it with \`${formatCliCommand(`configure --profile ${alias}`)}\`, or set E2E_API_KEY and E2E_AUTH_TOKEN.`
+    suggestion: `Pick one from \`${formatCliCommand('profile list')}\`, save it with \`${formatCliCommand(`configure --profile ${alias}`)}\`, or set E2E_API_KEY and E2E_AUTH_TOKEN.`
   });
 }
 

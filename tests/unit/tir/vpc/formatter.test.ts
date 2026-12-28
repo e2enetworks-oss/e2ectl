@@ -48,7 +48,7 @@ describe('renderTirVpcResult', () => {
     expect(table).toContain('backend');
     expect(table).toContain('frontend');
     expect(table).toContain('Creating');
-    expect(table).toContain('Next: e2ectl tir vpc get <vpcId>');
+    expect(table).toContain('Next: e2ectl vpc get <vpcId>');
   });
 
   it('renders one VPC, with every optional field and without them', () => {

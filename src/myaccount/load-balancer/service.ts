@@ -4,34 +4,26 @@ import {
 } from '../../config/index.js';
 import { formatMyAccountCommand } from '../api.js';
 import { CliError, EXIT_CODES } from '../../core/errors.js';
-import { isNonEmptyString } from '../../core/guards.js';
-import type { ReservedIpClient } from '../reserved-ip/index.js';
 import {
   LOAD_BALANCER_ALB_MODES,
   LOAD_BALANCER_LIST_MAX_PAGES,
-  LOAD_BALANCER_LIST_PAGE_SIZE,
-  LOAD_BALANCER_SSL_MODES
+  LOAD_BALANCER_LIST_PAGE_SIZE
 } from './constants.js';
 import {
   assertAlgorithm,
   assertAlbBackendProtocol,
   assertCreateBillingOptionShape,
   assertFrontendProtocol,
-  assertIp,
   assertLbType,
   assertNonEmpty,
   assertPort,
-  defaultPortForProtocol,
   getContextSslCertificateId,
   getLoadBalancerVmId,
   getReservableLoadBalancerPublicIp,
-  hasSslCertificate,
-  isAvailableReservedIp,
   isLoadBalancerPublicIpReserved,
   normalizeExistingMode,
   parseBackendServerSpec,
-  parseBackendServerSpecs,
-  resolveCreateBillingFromPlans
+  parseBackendServerSpecs
 } from './normalizers.js';
 import {
   buildAlbBackendGroup,
@@ -48,8 +40,6 @@ import {
   summarizeTcpBackendGroup
 } from './mappers.js';
 import type {
-  LoadBalancerAlgorithm,
-  LoadBalancerBackend,
   LoadBalancerBackendGroupCreateCommandResult,
   LoadBalancerBackendGroupCreateOptions,
   LoadBalancerBackendGroupDeleteCommandResult,
@@ -62,22 +52,17 @@ import type {
   LoadBalancerBackendServerDeleteOptions,
   LoadBalancerClient,
   LoadBalancerContextOptions,
-  LoadBalancerContextPayload,
-  LoadBalancerCreatedBackendSummary,
   LoadBalancerCreateCommandResult,
-  LoadBalancerCreateBillingSelectionOptions,
   LoadBalancerCreateOptions,
   LoadBalancerDeleteCommandResult,
   LoadBalancerDeleteOptions,
   LoadBalancerDetails,
   LoadBalancerGetCommandResult,
   LoadBalancerListCommandResult,
-  LoadBalancerMode,
   LoadBalancerMutationResponse,
   LoadBalancerMutationState,
   LoadBalancerNetworkCommandResult,
   LoadBalancerPlansCommandResult,
-  LoadBalancerServer,
   LoadBalancerServiceDependencies,
   LoadBalancerUpdateRequestOverrides,
   ResolvedLoadBalancerMutationContext,
@@ -86,12 +71,38 @@ import type {
   LoadBalancerVpcAttachOptions,
   LoadBalancerVpcAttachment,
   LoadBalancerVpcDetachOptions,
-  LoadBalancerSummary,
-  LoadBalancerTcpBackend,
-  LoadBalancerVpc,
-  ResolvedLoadBalancerCreateBilling
+  LoadBalancerSummary
 } from './types/index.js';
 import type { VpcClient } from '../vpc/index.js';
+import {
+  assertInternalLoadBalancerOptions,
+  buildCreateBackendGroups,
+  normalizeOptionalSecurityGroupId,
+  pickCreateBillingSelectionOptions,
+  resolveAvailableReservedIp,
+  resolveCreateAlbBackendProtocol,
+  resolveCreateBillingSelection,
+  resolveCreateFrontendPort,
+  resolveCreateSslCertificateId
+} from './create.js';
+import {
+  assertUpdateSslOptions,
+  buildUpdateChanges,
+  buildUpdateSslContext,
+  resolveUpdateFrontendMode
+} from './update.js';
+import {
+  assertBackendGroupNameAvailable,
+  normalizeNextBackendGroupName,
+  resolveUpdateBackendGroupProtocol,
+  throwAmbiguousBackendServer,
+  throwBackendGroupNotFound,
+  throwBackendGroupNotFoundForServerMutation,
+  throwBackendServerNotFound,
+  throwDuplicateBackendServer,
+  throwLastBackendGroupNotDeletable,
+  throwLastBackendServerNotDeletable
+} from './backends.js';
 import { normalizeRequiredNumericId } from '../../core/normalize.js';
 
 export class LoadBalancerService {
@@ -802,17 +813,6 @@ export class LoadBalancerService {
     return resolveStoredCredentials(this.dependencies.store, options);
   }
 }
-
-async function resolveCreateBillingSelection(
-  client: LoadBalancerClient,
-  requestedBasePlan: string,
-  options: LoadBalancerCreateBillingSelectionOptions
-): Promise<ResolvedLoadBalancerCreateBilling> {
-  assertCreateBillingOptionShape(options);
-  const plans = await client.listLoadBalancerPlans();
-  return resolveCreateBillingFromPlans(plans, requestedBasePlan, options);
-}
-
 async function resolveVpcAttachment(
   client: VpcClient,
   vpcId: number,
@@ -826,472 +826,6 @@ async function resolveVpcAttachment(
     ...(subnetId === null ? {} : { subnet_id: subnetId }),
     vpc_name: vpc.name
   };
-}
-
-async function resolveAvailableReservedIp(
-  client: ReservedIpClient,
-  ip: string,
-  label: string
-): Promise<string> {
-  const reserveIp = assertIp(ip, label);
-  const reservedIps = await client.listReservedIps();
-  const match = reservedIps.find((item) => item.ip_address === reserveIp);
-
-  if (match === undefined) {
-    throw new CliError(
-      `Reserved IP ${reserveIp} was not found in your reserved IP inventory.`,
-      {
-        code: 'RESERVE_IP_NOT_FOUND',
-        exitCode: EXIT_CODES.usage,
-        suggestion: `Run ${formatMyAccountCommand('reserved-ip list')} and retry with an available ip_address.`
-      }
-    );
-  }
-
-  if (!isAvailableReservedIp(match)) {
-    throw new CliError(`Reserved IP ${reserveIp} is not available.`, {
-      code: 'RESERVE_IP_NOT_AVAILABLE',
-      exitCode: EXIT_CODES.usage,
-      suggestion:
-        'Choose an unattached reserved IP whose status is Reserved or Available, then retry the command.'
-    });
-  }
-
-  return match.ip_address;
-}
-
-function assertInternalLoadBalancerOptions(
-  lbType: LoadBalancerVpc,
-  requestedVpcId: string | undefined,
-  reservedIp: string | undefined
-): void {
-  if (lbType !== 'internal') {
-    return;
-  }
-
-  if (requestedVpcId === undefined) {
-    throw new CliError('--vpc-id is required when --lb-type is internal.', {
-      code: 'INTERNAL_LB_REQUIRES_VPC',
-      exitCode: EXIT_CODES.usage,
-      suggestion:
-        'Provide --vpc-id <vpcId> with --lb-type internal, or omit --lb-type (defaults to external).'
-    });
-  }
-
-  if (reservedIp !== undefined) {
-    throw new CliError(
-      '--reserved-ip cannot be used with --lb-type internal.',
-      {
-        code: 'INTERNAL_LB_NO_RESERVE_IP',
-        exitCode: EXIT_CODES.usage,
-        suggestion: 'Internal load balancers cannot have a public reserved IP.'
-      }
-    );
-  }
-}
-
-function resolveCreateFrontendPort(
-  port: string | undefined,
-  mode: LoadBalancerMode
-): number {
-  const resolvedPort = port ?? defaultPortForProtocol(mode);
-  if (resolvedPort === undefined) {
-    throw new CliError('--port is required for TCP load balancers.', {
-      code: 'MISSING_PORT',
-      exitCode: EXIT_CODES.usage,
-      suggestion: 'Pass --port <port> to specify the frontend listener port.'
-    });
-  }
-
-  return assertPort(resolvedPort, '--port');
-}
-
-function resolveCreateSslCertificateId(
-  mode: LoadBalancerMode,
-  sslCertificateId: string | undefined
-): number | null {
-  if (!LOAD_BALANCER_SSL_MODES.includes(mode)) {
-    return null;
-  }
-
-  if (!sslCertificateId) {
-    throw new CliError(
-      `--ssl-certificate-id is required when --frontend-protocol is ${mode}.`,
-      {
-        code: 'MISSING_SSL_CERTIFICATE_ID',
-        exitCode: EXIT_CODES.usage,
-        suggestion: `Run ${formatMyAccountCommand('ssl list')} to discover certificate IDs, then pass one with --ssl-certificate-id.`
-      }
-    );
-  }
-
-  return normalizeRequiredNumericId(
-    sslCertificateId,
-    'SSL certificate ID',
-    '--ssl-certificate-id'
-  );
-}
-
-function resolveCreateAlbBackendProtocol(
-  isAlb: boolean,
-  backendGroupProtocol: string | undefined
-): 'HTTP' | 'HTTPS' | null {
-  if (isAlb) {
-    return assertAlbBackendProtocol(backendGroupProtocol);
-  }
-
-  if (backendGroupProtocol !== undefined) {
-    throw new CliError(
-      '--backend-group-protocol is only valid for ALB protocols.',
-      {
-        code: 'NLB_BACKEND_PROTOCOL_NOT_SUPPORTED',
-        exitCode: EXIT_CODES.usage,
-        suggestion:
-          'Remove --backend-group-protocol when --frontend-protocol is TCP.'
-      }
-    );
-  }
-
-  return null;
-}
-
-// A create request carries either one ALB backend group or one TCP backend
-// group. The other list is sent empty. A null ALB backend protocol means the
-// load balancer is not an ALB.
-function buildCreateBackendGroups(input: {
-  albBackendProtocol: 'HTTP' | 'HTTPS' | null;
-  algorithm: LoadBalancerAlgorithm;
-  name: string;
-  port: number;
-  servers: LoadBalancerServer[];
-}): {
-  backends: LoadBalancerBackend[];
-  backendSummary: LoadBalancerCreatedBackendSummary;
-  tcpBackend: LoadBalancerTcpBackend[];
-} {
-  const {
-    albBackendProtocol: backendProtocol,
-    algorithm,
-    name,
-    port,
-    servers
-  } = input;
-
-  if (backendProtocol === null) {
-    return {
-      backends: [],
-      backendSummary: summarizeTcpBackendGroup({
-        algorithm,
-        name,
-        port,
-        servers
-      }),
-      tcpBackend: [buildTcpBackendGroup({ algorithm, name, port, servers })]
-    };
-  }
-
-  return {
-    backends: [
-      buildAlbBackendGroup({
-        algorithm,
-        backendProtocol,
-        includeScalerDefaults: true,
-        name,
-        servers
-      })
-    ],
-    backendSummary: summarizeAlbBackendGroup({
-      algorithm,
-      backendProtocol,
-      name,
-      servers
-    }),
-    tcpBackend: []
-  };
-}
-
-function pickCreateBillingSelectionOptions(
-  options: LoadBalancerCreateOptions
-): LoadBalancerCreateBillingSelectionOptions {
-  return {
-    ...(options.billingType === undefined
-      ? {}
-      : { billingType: options.billingType }),
-    ...(options.committedPlanId === undefined
-      ? {}
-      : { committedPlanId: options.committedPlanId }),
-    ...(options.postCommitBehavior === undefined
-      ? {}
-      : { postCommitBehavior: options.postCommitBehavior })
-  };
-}
-
-function normalizeOptionalSecurityGroupId(
-  securityGroupId: string | undefined
-): number | null {
-  if (!isNonEmptyString(securityGroupId)) {
-    return null;
-  }
-
-  return normalizeRequiredNumericId(
-    securityGroupId,
-    'Security group ID',
-    '--security-group-id'
-  );
-}
-
-// An update may change the protocol within its family (ALB to ALB), but never
-// between an NLB (TCP) and an ALB.
-function resolveUpdateFrontendMode(
-  currentMode: LoadBalancerMode,
-  frontendProtocol: string | undefined
-): LoadBalancerMode {
-  if (frontendProtocol === undefined) {
-    return currentMode;
-  }
-
-  const nextMode = assertFrontendProtocol(frontendProtocol);
-  if (currentMode === 'TCP' && nextMode !== 'TCP') {
-    throw new CliError('Cannot change an NLB from TCP to an ALB protocol.', {
-      code: 'LOAD_BALANCER_PROTOCOL_FAMILY_CHANGE',
-      exitCode: EXIT_CODES.usage
-    });
-  }
-  if (currentMode !== 'TCP' && nextMode === 'TCP') {
-    throw new CliError('Cannot change an ALB to TCP.', {
-      code: 'LOAD_BALANCER_PROTOCOL_FAMILY_CHANGE',
-      exitCode: EXIT_CODES.usage
-    });
-  }
-
-  return nextMode;
-}
-
-function assertUpdateSslOptions(
-  options: LoadBalancerUpdateOptions,
-  currentMode: LoadBalancerMode,
-  nextMode: LoadBalancerMode,
-  context: LoadBalancerContextPayload
-): void {
-  if (options.sslCertificateId !== undefined && currentMode === 'TCP') {
-    throw new CliError('--ssl-certificate-id is only valid for ALB.', {
-      code: 'SSL_UPDATE_REQUIRES_ALB',
-      exitCode: EXIT_CODES.usage
-    });
-  }
-
-  if (
-    LOAD_BALANCER_SSL_MODES.includes(nextMode) &&
-    !hasSslCertificate(options, context)
-  ) {
-    throw new CliError(
-      `--ssl-certificate-id is required when --frontend-protocol is ${nextMode}.`,
-      {
-        code: 'MISSING_SSL_CERTIFICATE_ID',
-        exitCode: EXIT_CODES.usage,
-        suggestion: `Run ${formatMyAccountCommand('ssl list')} to discover certificate IDs.`
-      }
-    );
-  }
-
-  if ((options.redirectHttpToHttps ?? false) && nextMode !== 'BOTH') {
-    throw new CliError(
-      '--redirect-http-to-https is only valid with --frontend-protocol BOTH.',
-      {
-        code: 'REDIRECT_REQUIRES_BOTH_PROTOCOL',
-        exitCode: EXIT_CODES.usage
-      }
-    );
-  }
-}
-
-function buildUpdateSslContext(
-  context: LoadBalancerContextPayload,
-  sslCertificateId: number | null,
-  redirectHttpToHttps: boolean | undefined
-): Record<string, unknown> {
-  return {
-    ...(context.ssl_context ?? {}),
-    ...(sslCertificateId === null
-      ? {}
-      : { ssl_certificate_id: sslCertificateId }),
-    redirect_to_https:
-      redirectHttpToHttps ?? Boolean(context.ssl_context?.['redirect_to_https'])
-  };
-}
-
-function buildUpdateChanges(
-  options: LoadBalancerUpdateOptions,
-  sslCertificateId: number | null
-): LoadBalancerUpdateCommandResult['changes'] {
-  return {
-    ...(options.name === undefined ? {} : { name: options.name }),
-    ...(options.frontendProtocol === undefined
-      ? {}
-      : { protocol: options.frontendProtocol }),
-    ...(sslCertificateId === null
-      ? {}
-      : { ssl_certificate_id: sslCertificateId }),
-    ...(options.redirectHttpToHttps === undefined
-      ? {}
-      : { redirect_http_to_https: options.redirectHttpToHttps })
-  };
-}
-
-function resolveUpdateBackendGroupProtocol(
-  isNlb: boolean,
-  backendGroupProtocol: string | undefined
-): 'HTTP' | 'HTTPS' | undefined {
-  if (backendGroupProtocol === undefined) {
-    return undefined;
-  }
-
-  if (isNlb) {
-    throw new CliError(
-      '--backend-group-protocol is only valid for ALB backend groups.',
-      {
-        code: 'NLB_BACKEND_PROTOCOL_NOT_SUPPORTED',
-        exitCode: EXIT_CODES.usage
-      }
-    );
-  }
-
-  return assertAlbBackendProtocol(backendGroupProtocol);
-}
-
-function normalizeNextBackendGroupName(
-  backendGroupName: string | undefined
-): string | undefined {
-  const nextName = backendGroupName?.trim();
-  if (nextName !== undefined && nextName.length === 0) {
-    throw new CliError('--backend-group-name cannot be empty.', {
-      code: 'INVALID_BACKEND_GROUP_NAME',
-      exitCode: EXIT_CODES.usage
-    });
-  }
-
-  return nextName;
-}
-
-function assertBackendGroupNameAvailable(
-  lbId: string,
-  groupName: string,
-  nextName: string | undefined,
-  mutation: ResolvedLoadBalancerMutationContext
-): void {
-  if (nextName === undefined || nextName === groupName) {
-    return;
-  }
-
-  const nameTaken = mutation.isNlb
-    ? mutation.tcpBackends.some((group) => group.backend_name === nextName)
-    : mutation.backends.some((group) => group.name === nextName);
-  if (!nameTaken) {
-    return;
-  }
-
-  throw new CliError(
-    `Backend group "${nextName}" already exists on load balancer ${lbId}.`,
-    {
-      code: 'BACKEND_GROUP_EXISTS',
-      exitCode: EXIT_CODES.usage
-    }
-  );
-}
-
-function throwBackendGroupNotFound(lbId: string, groupName: string): never {
-  throw new CliError(
-    `Backend group "${groupName}" not found on load balancer ${lbId}.`,
-    {
-      code: 'BACKEND_GROUP_NOT_FOUND',
-      exitCode: EXIT_CODES.usage
-    }
-  );
-}
-
-function throwBackendGroupNotFoundForServerMutation(
-  lbId: string,
-  groupName: string
-): never {
-  throw new CliError(
-    `Backend group "${groupName}" not found on load balancer ${lbId}.`,
-    {
-      code: 'BACKEND_GROUP_NOT_FOUND',
-      exitCode: EXIT_CODES.usage,
-      suggestion: `Use ${formatMyAccountCommand(`lb backend group add ${lbId}`)} to create a new backend group.`
-    }
-  );
-}
-
-function throwLastBackendGroupNotDeletable(
-  lbId: string,
-  groupName: string
-): never {
-  throw new CliError(
-    `Backend group "${groupName}" is the last backend group on load balancer ${lbId}. Keep at least one backend group attached.`,
-    {
-      code: 'LAST_BACKEND_GROUP_NOT_DELETABLE',
-      exitCode: EXIT_CODES.usage,
-      suggestion: `Delete load balancer ${lbId} instead if you want to remove the final backend group.`
-    }
-  );
-}
-
-function throwBackendServerNotFound(
-  lbId: string,
-  groupName: string,
-  serverName: string
-): never {
-  throw new CliError(
-    `Server "${serverName}" was not found in backend group "${groupName}" on load balancer ${lbId}.`,
-    {
-      code: 'BACKEND_SERVER_NOT_FOUND',
-      exitCode: EXIT_CODES.usage
-    }
-  );
-}
-
-function throwDuplicateBackendServer(
-  serverName: string,
-  groupName: string
-): never {
-  throw new CliError(
-    `A server named "${serverName}" already exists in backend group "${groupName}".`,
-    {
-      code: 'BACKEND_SERVER_DUPLICATE_NAME',
-      exitCode: EXIT_CODES.usage,
-      suggestion: 'Use a unique server name instead.'
-    }
-  );
-}
-
-function throwLastBackendServerNotDeletable(
-  groupName: string,
-  serverName: string
-): never {
-  throw new CliError(
-    `Server "${serverName}" is the last server in backend group "${groupName}". Keep at least one server attached.`,
-    {
-      code: 'LAST_BACKEND_SERVER_NOT_DELETABLE',
-      exitCode: EXIT_CODES.usage,
-      suggestion: `Add another server to backend group "${groupName}" before removing "${serverName}".`
-    }
-  );
-}
-
-function throwAmbiguousBackendServer(
-  serverName: string,
-  groupName: string
-): never {
-  throw new CliError(
-    `Multiple servers named "${serverName}" were found in backend group "${groupName}".`,
-    {
-      code: 'BACKEND_SERVER_AMBIGUOUS',
-      exitCode: EXIT_CODES.usage,
-      suggestion:
-        'Rename duplicate backend servers before removing one by name.'
-    }
-  );
 }
 
 function assertCanDelete(isInteractive: boolean): void {

@@ -2071,7 +2071,7 @@ describe('endpoint VPC IP', () => {
       service.vpcAttach('5512', { vpcIpId: '99' })
     ).rejects.toMatchObject({
       code: 'TIR_NOT_FOUND',
-      suggestion: expect.stringContaining('tir vpc-ip list') as string
+      suggestion: expect.stringContaining('vpc-ip list') as string
     });
 
     const empty = await makeService(client(), { vpcIps: [] });
@@ -2079,7 +2079,7 @@ describe('endpoint VPC IP', () => {
       empty.vpcAttach('5512', { vpcIpId: '99' })
     ).rejects.toMatchObject({
       code: 'TIR_NOT_FOUND',
-      suggestion: expect.stringContaining('e2ectl tir vpc-ip create') as string
+      suggestion: expect.stringContaining('e2ectl vpc-ip create') as string
     });
   });
 
@@ -2543,12 +2543,13 @@ describe('endpoint service writes', () => {
     });
 
     const asked: string[] = [];
+    let answer = false;
     const unpriced = await makeService(client(), {
       confirm: false,
       deps: {
         confirm: (message) => {
           asked.push(message);
-          return Promise.resolve(false);
+          return Promise.resolve(answer);
         },
         createTirPlanClient: () => ({
           listPlans: () =>
@@ -2588,8 +2589,20 @@ describe('endpoint service writes', () => {
     });
     expect(declined.cancelled).toBe(true);
     expect(asked[0]).toBe(
-      'This charges ? USD for 1 worker for 30 days now and is not refunded. At the end of the term the endpoint is deleted. Continue?'
+      'Move model endpoint llama-chat to the new plan? Its workers restart. This charges ? USD for 1 worker for 30 days now and is not refunded. At the end of the term the endpoint is deleted. Continue?'
     );
+
+    // A yes to the charge is the only question; the move goes ahead.
+    asked.length = 0;
+    answer = true;
+    await unpriced.upgrade('5512', {
+      billingType: 'committed',
+      committedPlanId: '9100',
+      planId: '9001',
+      postCommitBehavior: 'delete',
+      waitTimeout: '1m'
+    });
+    expect(asked).toHaveLength(1);
   });
 
   it('refuses an hourly fallback when the plan has no SKU id', async () => {
@@ -2970,7 +2983,7 @@ describe('endpoint VPC attach edges', () => {
       service.vpcAttach('5512', { vpcIpId: '4' })
     ).rejects.toMatchObject({
       code: 'TIR_NOT_FOUND',
-      suggestion: expect.stringContaining('tir vpc-ip list') as unknown
+      suggestion: expect.stringContaining('vpc-ip list') as unknown
     });
   });
 

@@ -19,16 +19,11 @@ const NOT_IN_CHENNAI3: Record<string, string> = {
   'container vpc-ip': 'VPC IPs are',
   database: 'Databases are',
   'endpoint vpc-ip': 'VPC IPs are',
-  firewall: 'Firewalls are',
-  kubernetes: 'Kubernetes is',
   'load-balancer': 'Load balancers are',
   'parameter-group': 'Database parameter groups are',
-  'training-cluster vpc': 'VPC is',
+  'training-cluster vpc': 'Training cluster VPCs are',
   'training-cluster vpc-ip': 'VPC IPs are',
   'vector-db': 'Vector Database is',
-  vm: 'VMs are',
-  'vm snapshot': 'VM snapshots are',
-  vpc: 'VPC is',
   'vpc-ip': 'VPC IPs are'
 };
 
@@ -83,22 +78,11 @@ function limitedSubject(tir: Command, command: Command): string | undefined {
   if (command.commands.length > 0) {
     return undefined;
   }
-  const path: string[] = [];
-  for (
-    let step: Command | null = command;
-    step !== null && step !== tir;
-    step = step.parent
-  ) {
-    path.unshift(step.name());
-  }
-
-  const options = command.opts<{ resourceType?: string; vmId?: string }>();
+  const path = commandPath(tir, command);
+  const options = command.opts<{ resourceType?: string }>();
   // An alert type is named like the command of its product.
   if (path.join(' ') === 'alert create') {
     return NOT_IN_CHENNAI3[options.resourceType ?? ''];
-  }
-  if (path.join(' ') === 'reserved-ip reserve' && options.vmId !== undefined) {
-    return NOT_IN_CHENNAI3.vm;
   }
   return (
     NOT_IN_CHENNAI3[path.slice(0, 2).join(' ')] ??
@@ -107,6 +91,11 @@ function limitedSubject(tir: Command, command: Command): string | undefined {
 }
 
 function describeLocations(tir: Command, command: Command): void {
+  if (NOT_IN_CHENNAI3[commandPath(tir, command).join(' ')] !== undefined) {
+    command.description(
+      `${command.description()} Offered in ${joinWords(DELHI_AND_CHENNAI)} only.`
+    );
+  }
   const offered =
     command.parent?.name() === 'pfs'
       ? ['Delhi']
@@ -120,4 +109,16 @@ function describeLocations(tir: Command, command: Command): void {
   for (const child of command.commands) {
     describeLocations(tir, child);
   }
+}
+
+function commandPath(tir: Command, command: Command): string[] {
+  const path: string[] = [];
+  for (
+    let step: Command | null = command;
+    step !== null && step !== tir;
+    step = step.parent
+  ) {
+    path.unshift(step.name());
+  }
+  return path;
 }

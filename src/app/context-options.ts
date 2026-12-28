@@ -36,11 +36,11 @@ export function addTirContextOptions<TCommand extends Command>(
   return addProfileOption(command)
     .option(
       '--account-id <accountId>',
-      'TIR account id for this command (from tir account list).'
+      'TIR account id for this command (from account list).'
     )
     .option(
       '--project-id <projectId>',
-      'TIR project id for this command (from tir project list).'
+      'TIR project id for this command (from project list).'
     )
     .option(
       '--location <location>',

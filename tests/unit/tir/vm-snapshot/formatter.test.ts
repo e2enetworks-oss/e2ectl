@@ -73,7 +73,7 @@ describe('tir vm snapshot human output edges', () => {
     expect(
       render({ action: 'snapshot-create', items: [item()], waited: false })
     ).toBe(
-      'Snapshot 61 (snap-1) is being taken. Check it with `e2ectl tir vm snapshot list`.\n'
+      'Snapshot 61 (snap-1) is being taken. Check it with `e2ectl vm snapshot list`.\n'
     );
   });
 

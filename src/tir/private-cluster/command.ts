@@ -117,7 +117,7 @@ export function buildTirPrivateClusterCommand(runtime: CliRuntime): Command {
       .addOption(
         new Option(
           '--post-commit-behavior <behavior>',
-          'What happens at the end of the committed term. delete: the private cluster is deleted at the end of the term. Default: auto-renew; on an IndiaAI plan, hourly when a standard hourly plan exists, else delete.'
+          'What happens at the end of the committed term. delete: the private cluster is deleted at the end of the term. Default: auto-renew; on a plan that cannot renew, hourly when a matching hourly plan exists, else delete.'
         ).choices(POST_COMMIT_BEHAVIORS)
       )
       .option(
