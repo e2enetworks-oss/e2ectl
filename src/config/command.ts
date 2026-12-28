@@ -20,11 +20,11 @@ export function buildConfigCommand(runtime: CliRuntime): Command {
     prompt: (message) => runtime.prompt(message),
     store: runtime.store
   });
-  const command = new Command('config').description(
-    `Manage local ${CLI_COMMAND_NAME} profiles and per-profile defaults.`
+  const command = new Command('profile').description(
+    `Manage the ${CLI_COMMAND_NAME} profiles saved on this computer: list, import, set the default, remove.`
   );
 
-  command.helpCommand('help [command]', 'Show help for a config command');
+  command.helpCommand('help [command]', 'Show help for a profile command');
 
   command
     .command('import')

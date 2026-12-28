@@ -29,5 +29,16 @@ export const CLI_COMMAND_NAME = resolveCliCommandName(packageMetadata);
 export const CLI_VERSION = packageMetadata.version;
 
 export function formatCliCommand(argumentsText: string): string {
-  return `${CLI_COMMAND_NAME} ${argumentsText}`;
+  return withoutTirWord(`${CLI_COMMAND_NAME} ${argumentsText}`);
+}
+
+// TIR commands run without the word tir, so a printed command leaves it out.
+// tir configure keeps it: e2ectl configure is the full setup.
+export function withoutTirWord(commandLine: string): string {
+  return commandLine
+    .replace(
+      new RegExp(`^${CLI_COMMAND_NAME} tir(?: (?!configure\\b)|$)`),
+      `${CLI_COMMAND_NAME} `
+    )
+    .trimEnd();
 }

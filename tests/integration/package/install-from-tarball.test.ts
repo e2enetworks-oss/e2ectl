@@ -104,8 +104,8 @@ describe('package install smoke from tarball', () => {
       const jsonResult = await runCommand(
         executableCommand,
         process.platform === 'win32'
-          ? [installedEntrypointPath, '--json', 'config', 'list']
-          : ['--json', 'config', 'list'],
+          ? [installedEntrypointPath, '--json', 'profile', 'list']
+          : ['--json', 'profile', 'list'],
         {
           env: homeEnv,
           timeoutMs: 30_000

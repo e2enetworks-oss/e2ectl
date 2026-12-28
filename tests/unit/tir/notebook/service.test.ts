@@ -260,7 +260,7 @@ describe('readCompute', () => {
     );
     await expect(readCompute(vm, REF)).rejects.toMatchObject({
       code: 'TIR_IS_VM',
-      suggestion: 'Run `e2ectl tir vm get 4821`.'
+      suggestion: 'Run `e2ectl vm get 4821`.'
     });
 
     const container = clientReturning(() => Promise.resolve(NOTEBOOK));

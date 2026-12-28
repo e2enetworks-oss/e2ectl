@@ -73,7 +73,7 @@ function isAllowed(hit: Hit): boolean {
   if (
     hit.file.startsWith('src/tir/load-balancer/') ||
     hit.file === 'docs/user-guides/tir-load-balancer.md' ||
-    hit.section === '## tir load-balancer'
+    hit.section === '## load-balancer'
   ) {
     return true;
   }
@@ -86,7 +86,7 @@ function isAllowed(hit: Hit): boolean {
     /^\s*instance: 'container',$/.test(text) ||
     /terminated spot instance/i.test(text) ||
     /Load Balancer vm instance/i.test(text) ||
-    /tir instance.*is now/i.test(text) ||
+    /\binstance.*is now/i.test(text) ||
     /--instance-id/.test(text) ||
     /--resource-type instance is now/.test(text) ||
     /--resource-type.*'instance'/.test(text) ||

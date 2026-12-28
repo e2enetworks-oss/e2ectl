@@ -89,7 +89,7 @@ describe('tir container vpc-ip attach', () => {
     ).rejects.toMatchObject({
       code: 'TIR_NOT_FOUND',
       exitCode: 1,
-      suggestion: expect.stringContaining('tir vpc-ip list') as unknown
+      suggestion: expect.stringContaining('vpc-ip list') as unknown
     });
     expect(harness.notebooks.attachVpcIp).not.toHaveBeenCalled();
   });

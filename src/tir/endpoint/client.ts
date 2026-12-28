@@ -1,7 +1,6 @@
 // API notes:
 // - Endpoint list filters (name/status/framework) need is_advanced_search=true,
 //   so the caller always sets it when filtering.
-// - A missing endpoint detail answers 401 "inference not found", not 404.
 // - Update is a non-partial full replace; the caller builds the whole body.
 // - Every command reads the endpoint in its project first.
 // - The monitoring window is at most 7d.
@@ -16,7 +15,7 @@ import type {
 const INFERENCE_PATH = '/serving/inference/';
 const PAGE_SIZE = 100;
 
-// A call that can fail for a moment. A read is retried by the waiter, so it
+// Failures worth trying again. A read is retried by the waiter, so it
 // exits 5 rather than looking like a refusal. A write is TIR_WRITE_UNCERTAIN.
 const UPSTREAM_PATTERNS = [
   /updation_failed/i,

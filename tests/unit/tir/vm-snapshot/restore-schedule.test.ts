@@ -56,7 +56,7 @@ describe('tir vm snapshot restore', () => {
     expect(harness.client.restoreSnapshot).toHaveBeenCalledWith(4102, 9001);
     expect(harness.client.listRestores).toHaveBeenCalledTimes(1);
     expect(output).toBe(
-      'Restore started for VM 4102 from snapshot 9001. The VM stays offline until it finishes; check `e2ectl tir vm get 4102` for its state.\n'
+      'Restore started for VM 4102 from snapshot 9001. The VM stays offline until it finishes; check `e2ectl vm get 4102` for its state.\n'
     );
   });
 
@@ -69,7 +69,7 @@ describe('tir vm snapshot restore', () => {
     await harness.run(['restore', '9001'], { json: false });
 
     expect(harness.confirm).toHaveBeenCalledWith(
-      `${QUESTION} VM web-1 is stopped now; a restore may start it again and bill it, so check \`e2ectl tir vm get 4102\` and stop it if needed. Continue?`
+      `${QUESTION} VM web-1 is stopped now; a restore may start it again and bill it, so check \`e2ectl vm get 4102\` and stop it if needed. Continue?`
     );
   });
 
@@ -163,7 +163,7 @@ describe('tir vm snapshot restore', () => {
 
     expect(error.message).toBe("The snapshot's VM no longer exists.");
     expect(error.suggestion).toBe(
-      'Launch a VM from it with `e2ectl tir vm create --snapshot-id 9001`, or delete it with `e2ectl tir vm snapshot delete 9001`.'
+      'Launch a VM from it with `e2ectl vm create --snapshot-id 9001`, or delete it with `e2ectl vm snapshot delete 9001`.'
     );
   });
 
@@ -229,7 +229,7 @@ describe('tir vm snapshot restore', () => {
     });
     const error = await failureOf(stopped.run(['restore', '9001', '--force']));
     expect(error.suggestion).toBe(
-      'Stop it with `e2ectl tir vm stop 4102 --wait`, then try again.'
+      'Stop it with `e2ectl vm stop 4102 --wait`, then try again.'
     );
   });
 
@@ -293,7 +293,7 @@ describe('tir vm snapshot restore', () => {
         json: false
       })
     ).toBe(
-      'VM 4102 restored from snapshot 9001, in 1m 12s; check `e2ectl tir vm get 4102` for its state.\n'
+      'VM 4102 restored from snapshot 9001, in 1m 12s; check `e2ectl vm get 4102` for its state.\n'
     );
   });
 
@@ -322,7 +322,7 @@ describe('tir vm snapshot restore', () => {
     expect(error.message).toBe(
       'Restoring VM 4102 from snapshot 9001 failed: Not enough capacity in the region.'
     );
-    expect(error.suggestion).toContain('e2ectl tir vm get 4102');
+    expect(error.suggestion).toContain('e2ectl vm get 4102');
     expect(error.doneIds).toEqual([7001]);
   });
 
@@ -420,7 +420,7 @@ describe('tir vm snapshot schedule get', () => {
 
     expect(error.code).toBe('TIR_NOT_FOUND');
     expect(error.message).toBe('VM 4102 was not found in this project.');
-    expect(error.suggestion).toBe('Run `e2ectl tir vm list`.');
+    expect(error.suggestion).toBe('Run `e2ectl vm list`.');
   });
 
   it('refuses a container', async () => {

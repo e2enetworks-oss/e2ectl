@@ -5,7 +5,7 @@ import { formatTirCommand } from '../api.js';
 // their command text from it, so a rename is one change here.
 export const TIR_EXTERNAL_INTEGRATION_COMMAND = 'external-integration';
 
-// formatTirExternalIntegrationCommand('list') gives "e2ectl tir external-integration list".
+// formatTirExternalIntegrationCommand('list') gives "e2ectl external-integration list".
 export function formatTirExternalIntegrationCommand(
   argumentsText: string
 ): string {

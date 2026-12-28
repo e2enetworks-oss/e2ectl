@@ -6,13 +6,13 @@ import {
   CLUSTER,
   clientMocks,
   H100,
-  INDIAAI_H100,
+  COMMIT_ONLY_H100,
   PLAN_GROUPS,
   planMocks,
   run
 } from './fixtures.js';
 
-const COMMITTED_INDIAAI = [
+const COMMITTED_COMMIT_ONLY = [
   '--json',
   'tir',
   'private-cluster',
@@ -27,18 +27,18 @@ const COMMITTED_INDIAAI = [
 ];
 
 describe('tir private-cluster create edges', () => {
-  it('defaults an IndiaAI plan with no sku id to delete without asking for a counterpart', async () => {
+  it('defaults a plan that cannot renew with no sku id to delete without asking for a counterpart', async () => {
     const client = clientMocks();
     const plans = planMocks();
-    const { sku_id: _skuId, ...noSku } = INDIAAI_H100;
+    const { sku_id: _skuId, ...noSku } = COMMIT_ONLY_H100;
     plans.listPlans.mockResolvedValueOnce({
       ...PLAN_GROUPS,
-      INDIAAI: [noSku]
+      PARTNER: [noSku]
     });
 
-    await run(COMMITTED_INDIAAI, { client, plans });
+    await run(COMMITTED_COMMIT_ONLY, { client, plans });
 
-    expect(client.getIndiaAiCounterpart).not.toHaveBeenCalled();
+    expect(client.getStandardCounterpart).not.toHaveBeenCalled();
     expect(client.createCluster).toHaveBeenCalledWith(
       expect.objectContaining({
         committed_instance_policy: 'auto_terminate',
@@ -47,17 +47,17 @@ describe('tir private-cluster create edges', () => {
     );
   });
 
-  it('refuses auto-renew on an IndiaAI plan', async () => {
+  it('refuses auto-renew on a plan that cannot renew', async () => {
     const client = clientMocks();
     await expect(
-      run([...COMMITTED_INDIAAI, '--post-commit-behavior', 'auto-renew'], {
+      run([...COMMITTED_COMMIT_ONLY, '--post-commit-behavior', 'auto-renew'], {
         client
       })
     ).rejects.toMatchObject({
       code: 'USAGE',
       exitCode: 2,
-      message:
-        'IndiaAI plans cannot renew automatically; use --post-commit-behavior hourly or delete.'
+      message: 'Plan 8xH100-Commit cannot renew automatically.',
+      suggestion: 'Pass --post-commit-behavior hourly or delete.'
     });
     expect(client.createCluster).not.toHaveBeenCalled();
   });
@@ -127,7 +127,7 @@ describe('tir private-cluster create edges', () => {
     ).rejects.toMatchObject({
       code: 'TIR_NO_CAPACITY',
       suggestion:
-        'Run `e2ectl tir private-cluster get` to see how many nodes are unallocated.'
+        'Run `e2ectl private-cluster get` to see how many nodes are unallocated.'
     });
   });
 
@@ -280,7 +280,7 @@ describe('tir private-cluster human output edges', () => {
     try {
       await run(['tir', 'private-cluster']);
       expect(write).toHaveBeenCalledWith(
-        expect.stringContaining('Usage: e2ectl tir private-cluster')
+        expect.stringContaining('Usage: e2ectl private-cluster')
       );
     } finally {
       write.mockRestore();

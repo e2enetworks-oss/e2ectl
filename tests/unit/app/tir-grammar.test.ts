@@ -64,6 +64,7 @@ const REFERENCE_ID_FLAGS = new Set([
   '--framework-version-id',
   '--group-id',
   '--hf-integration-id',
+  '--home-sfs-id',
   '--hugging-face-id',
   '--image-version-id',
   '--local-storage-id',

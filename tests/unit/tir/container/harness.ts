@@ -177,8 +177,8 @@ export type FakeNotebookClient = {
 export function fakeNotebookClient(
   overrides: Partial<Record<keyof TirNotebookClient, unknown>> = {}
 ): FakeNotebookClient {
-  // The real API answers 200 for an unknown startup-script id and skips it, so
-  // the fake tracks what actually attached and shows it on the next read.
+  // The fake tracks which startup scripts attached and shows them on the next
+  // read.
   const startupScriptIds = (NOTEBOOK.init_scripts ?? []).map(
     (script) => script.id
   );

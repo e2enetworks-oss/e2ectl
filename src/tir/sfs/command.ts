@@ -46,7 +46,7 @@ export function buildTirSfsCommand(runtime: CliRuntime): Command {
     );
   };
 
-  command.helpCommand('help [command]', 'Show help for a tir sfs command');
+  command.helpCommand('help [command]', 'Show help for a sfs command');
 
   addTirContextOptions(
     command.command('list').description('List the SFS in this project.')

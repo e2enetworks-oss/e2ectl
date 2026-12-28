@@ -87,7 +87,7 @@ describe('tir model commands', () => {
     expect(
       (JSON.parse(get.output) as { item: { credential_hint: string } }).item
         .credential_hint
-    ).toBe('e2ectl tir model credential get 77');
+    ).toBe('e2ectl model credential get 77');
   });
 
   it('filters --name case-sensitively on the fetched rows', async () => {
@@ -723,7 +723,7 @@ describe('model prompts, warnings and error pass-through', () => {
         }
       });
       await program.parseAsync(['node', 'e2ectl', ...path]);
-      expect(text).toContain(`Usage: e2ectl ${path.join(' ')}`);
+      expect(text).toContain(`Usage: e2ectl ${path.slice(1).join(' ')}`);
     }
   });
 });

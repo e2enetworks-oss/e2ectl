@@ -117,7 +117,7 @@ describe('tir vm create --snapshot-id', () => {
 
   it('refuses a snapshot that is missing, not ready, empty or has no image', async () => {
     const cases: [unknown[], string, string][] = [
-      [[], 'TIR_NOT_FOUND', 'Run `e2ectl tir vm snapshot list`.'],
+      [[], 'TIR_NOT_FOUND', 'Run `e2ectl vm snapshot list`.'],
       [
         [snapshot({ ready: false, status: 'pending' })],
         'TIR_VM_SNAPSHOT_NOT_READY',
@@ -131,7 +131,7 @@ describe('tir vm create --snapshot-id', () => {
       [
         [snapshot({ image_details: null })],
         'TIR_VM_SNAPSHOT_NO_IMAGE',
-        'Choose another snapshot from `e2ectl tir vm snapshot list`.'
+        'Choose another snapshot from `e2ectl vm snapshot list`.'
       ]
     ];
     for (const [snapshots, code, suggestion] of cases) {
@@ -189,7 +189,7 @@ describe('tir vm create --snapshot-id', () => {
 
     expect(harness.prompt).toHaveBeenCalledWith(
       expect.stringContaining(
-        'Its snapshots are kept and still billed; delete them with `e2ectl tir vm snapshot delete`.'
+        'Its snapshots are kept and still billed; delete them with `e2ectl vm snapshot delete`.'
       )
     );
   });

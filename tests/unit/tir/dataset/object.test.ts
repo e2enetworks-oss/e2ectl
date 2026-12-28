@@ -347,7 +347,7 @@ describe('tir dataset object upload', () => {
     ).rejects.toMatchObject({
       code: 'TIR_FILE_TOO_LARGE',
       suggestion: expect.stringContaining(
-        'e2ectl tir dataset credential get 31'
+        'e2ectl dataset credential get 31'
       ) as string
     });
     expect(mocks.getObjectUrl).not.toHaveBeenCalled();
@@ -867,7 +867,7 @@ describe('tir dataset object edges', () => {
     try {
       await run(['tir', 'dataset', 'object'], client());
       expect(write).toHaveBeenCalledWith(
-        expect.stringContaining('Usage: e2ectl tir dataset object')
+        expect.stringContaining('Usage: e2ectl dataset object')
       );
     } finally {
       write.mockRestore();

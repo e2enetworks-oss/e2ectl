@@ -698,7 +698,7 @@ describe('tir vm alerts', () => {
       code: 'USAGE',
       exitCode: 2,
       message:
-        'Alert 15 watches containers; pick a VM alert from `e2ectl tir alert list --resource-type vm`.'
+        'Alert 15 watches containers; pick a VM alert from `e2ectl alert list --resource-type vm`.'
     });
     expect(harness.notebooks.attachAlert).not.toHaveBeenCalled();
   });

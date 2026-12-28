@@ -4,15 +4,15 @@ import { addContextOptions } from '../../app/context-options.js';
 import { formatMyAccountCommand } from '../api.js';
 import type { CliRuntime } from '../../app/index.js';
 import { renderVolumeResult, renderVolumeSnapshotResult } from './formatter.js';
-import {
-  VolumeService,
-  type VolumeContextOptions,
-  type VolumeCreateOptions,
-  type VolumeDeleteOptions,
-  type VolumePlansOptions,
-  type VolumeResizeOptions,
-  type VolumeSnapshotDeleteOptions
-} from './service.js';
+import { VolumeService } from './service.js';
+import type {
+  VolumeContextOptions,
+  VolumeCreateOptions,
+  VolumeDeleteOptions,
+  VolumePlansOptions,
+  VolumeResizeOptions,
+  VolumeSnapshotDeleteOptions
+} from './types.js';
 
 interface GlobalOptions {
   json?: boolean;

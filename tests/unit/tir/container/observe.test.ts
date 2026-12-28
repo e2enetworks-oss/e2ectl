@@ -492,7 +492,7 @@ describe('tir container human output', () => {
     const images = await harness.run(['image', 'list'], { json: false });
     expect(images).toContain('PyTorch');
     expect(images).toContain(
-      'Next: e2ectl tir container plan list --image-version-id <version-id>'
+      'Next: e2ectl container plan list --image-version-id <version-id>'
     );
     expect(await harness.run(['plan', 'list'], { json: false })).toContain(
       'GDC.V100-8.120GB'

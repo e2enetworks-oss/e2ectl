@@ -216,7 +216,7 @@ describe('tir JSON envelopes', () => {
         if (
           source.dir === 'vm' &&
           action.value === 'attach' &&
-          action.file.endsWith(`${join('vm', 'service.ts')}`)
+          action.file.endsWith(`${join('vm', 'vpc.ts')}`)
         ) {
           continue;
         }

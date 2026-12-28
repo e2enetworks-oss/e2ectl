@@ -1,0 +1,97 @@
+# Image
+
+## What This Command Group Does
+
+`e2ectl myaccount image` lists, updates, and deletes saved images.
+
+Saved images are reusable images for your selected project and location. A common flow is to create one from an existing node with `e2ectl myaccount node image create`, then use that saved image for later node launches.
+
+## Before You Start
+
+- Decide whether you need a saved image (`e2ectl myaccount image`) or a catalog image (`e2ectl myaccount node plan list`). They use different identifiers.
+- To create a saved image from an existing node, run `e2ectl myaccount node image create <node-id> --name <image-name>`.
+- Use `e2ectl myaccount image list` to find the `Template ID` needed for node creation.
+- To create a node from a saved image, use `e2ectl myaccount node create --image <catalog-image> --saved-image-id <template-id>`. The `--image` value is the same catalog image identifier used in regular node creates (e.g. `Ubuntu-24.04-Distro`), not the saved image's OS name.
+
+## Common Tasks
+
+### List Saved Images
+
+```bash
+e2ectl myaccount image list
+```
+
+### Rename A Saved Image
+
+```bash
+e2ectl myaccount image update <image-id> --name <new-image-name>
+```
+
+### Create A Node From A Saved Image
+
+```bash
+e2ectl myaccount node create \
+  --name <node-name> \
+  --plan <plan> \
+  --image <catalog-image> \
+  --saved-image-id <template-id>
+```
+
+This is a regular node create with one addition: `--saved-image-id` (the `Template ID` from `e2ectl myaccount image list`). `--image` takes the same catalog image identifier as a regular create (e.g. `Ubuntu-24.04-Distro` from `node plan list`). Repeat `--ssh-key-id <ssh-key-id>` to attach more than one saved SSH key during node creation.
+
+### Delete A Saved Image
+
+```bash
+e2ectl myaccount image delete <image-id>
+```
+
+## Examples
+
+Save an image from an existing node, then reuse it for a new node:
+
+```bash
+e2ectl myaccount node image create <node-id> --name <image-name>
+e2ectl myaccount image list
+e2ectl myaccount node create \
+  --name <new-node-name> \
+  --plan <plan> \
+  --image <catalog-image> \
+  --saved-image-id <template-id>
+```
+
+Create a node from a saved image with multiple SSH keys:
+
+```bash
+e2ectl myaccount node create \
+  --name <node-name> \
+  --plan <plan> \
+  --image Ubuntu-24.04-Distro \
+  --saved-image-id <template-id> \
+  --ssh-key-id <ssh-key-id-1> \
+  --ssh-key-id <ssh-key-id-2>
+```
+
+Delete a saved image without the confirmation prompt:
+
+```bash
+e2ectl myaccount image delete <image-id> --force
+```
+
+## Automation Notes
+
+- `image list` is the safest discovery command for scripts.
+- Use `e2ectl --json myaccount image list` when later steps need the exact `template_id` to pass as `--saved-image-id`.
+- Keep saved-image node creates catalog-first: discover `--plan` and `--image` from `e2ectl myaccount node plan list`, then add `--saved-image-id` from `e2ectl myaccount image list`.
+- In non-interactive automation, use `image delete --force` when the workflow intentionally skips confirmation.
+
+## Related Guides
+
+- [Node](./myaccount-node.md)
+- [SSH key](./myaccount-ssh-key.md)
+- [Automation cookbook](./automation.md)
+
+## Troubleshooting Pointers
+
+- [Catalog and plan validation errors](./troubleshooting.md#catalog-and-plan-validation-errors)
+- [Missing project or location context](./troubleshooting.md#missing-project-or-location-context)
+- [Safe debug output](./troubleshooting.md#safe-debug-output)

@@ -63,7 +63,7 @@ describe('tir training-cluster vpc', () => {
       'Attaching'
     );
     expect((await runCli([...VPC, 'get', '501'], freeCluster())).stdout).toBe(
-      'No VPC on training cluster 501. Attach one with `e2ectl tir training-cluster vpc attach 501 --vpc-id <id>`.\n'
+      'No VPC on training cluster 501. Attach one with `e2ectl training-cluster vpc attach 501 --vpc-id <id>`.\n'
     );
   });
 

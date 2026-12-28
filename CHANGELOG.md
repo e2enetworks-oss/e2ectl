@@ -2,6 +2,33 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.9.0](https://github.com/e2enetworks-oss/e2ectl/compare/v0.8.0...v0.9.0) (2026-12-21)
+
+
+### Features
+
+* Model endpoints: deploy from the model catalogue, your model repositories or a custom container; autoscaling, async queues, workers, logs, metrics and VPC IPs. `tir model-library` lists the catalogue, and `tir model` manages model repositories and their files.
+* Databases and parameter groups: create, resize, replicas, snapshots and their schedule, VPC, users, allowlists, extensions, metrics and alerts.
+* Vector databases, load balancers (backend groups, rules, custom domains, certificates, logs and metrics), Auto Scaling Groups, firewalls and Token Factory.
+* Private clusters: plans, create, node allocation and delete; run containers, VMs, endpoints and training clusters on them.
+* Training clusters: health checks (run, schedule and results), metrics, Slurm configuration, partitions, logs, login users, VPC, VPC IPs, alerts, security groups and reserved IPs.
+* VMs: snapshots with a schedule, launch from a snapshot, and startup scripts.
+* Projects: create, update and delete them, and manage their members. External integrations for Hugging Face, GitHub and Weights & Biases tokens.
+* Dataset and model repository files: list, upload, download and delete; empty a bucket.
+* VPC IPs: reserve and release them, and attach them to containers, endpoints and training clusters.
+* Chennai 3 works with every TIR command.
+* Help marks required flags, names every missing one, and says where each id comes from.
+
+### Fixes
+
+* A change that adds cost asks first and shows the price, for example more nodes, more workers or a higher plan. `--force` skips the question.
+* Deletes that ask for the name in the console ask for it in the CLI too. `--force` skips the question.
+* Exit codes follow one rule: 2 means the CLI refused and sent nothing, 1 means E2E refused or a change may have run, and 5 means a read failed and is safe to retry. Every error code is documented.
+* Keeping a public IP on delete or reserve names the monthly charge, and says when a failure can leave the IP reserved and billed.
+* `--wait-timeout` without `--wait`, and other bad flags, are refused before anything is sent.
+* An allowlist or firewall source such as `203.0.113.4/0` is refused; only `0.0.0.0/0` means anyone.
+* Downloads on Windows stay inside the chosen folder.
+
 ## [0.8.0](https://github.com/e2enetworks-oss/e2ectl/compare/v0.7.0...v0.8.0) (2026-12-08)
 
 

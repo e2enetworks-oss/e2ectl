@@ -61,7 +61,7 @@ export function buildTirAlertCommand(runtime: CliRuntime): Command {
     'Manage TIR alert rules and the notification groups they tell.'
   );
 
-  command.helpCommand('help [command]', 'Show help for a tir alert command');
+  command.helpCommand('help [command]', 'Show help for an alert command');
   command.addCommand(buildGroupCommand(service, write));
 
   addTirContextOptions(
@@ -102,7 +102,7 @@ export function buildTirAlertCommand(runtime: CliRuntime): Command {
       .addOption(
         new Option(
           '--resource-type <type>',
-          'Kind of resource it watches. In Chennai3: container, training-cluster or endpoint.'
+          'Kind of resource it watches. Not load-balancer, autoscale-group or database in Chennai3.'
         )
           .choices(TIR_ALERT_RESOURCE_TYPES)
           .makeOptionMandatory()
@@ -207,10 +207,7 @@ function buildGroupCommand(
     'Manage the notification groups alert rules tell: email or Slack.'
   );
 
-  command.helpCommand(
-    'help [command]',
-    'Show help for a tir alert group command'
-  );
+  command.helpCommand('help [command]', 'Show help for an alert group command');
 
   addTirContextOptions(
     command

@@ -199,6 +199,12 @@ export class TirTrainingClusterLoginService {
     if (!item.enabled) {
       return result;
     }
+    if (cluster.ldap_by_default === true) {
+      throw usageError(
+        `Training cluster ${cluster.name} (${id}) has had login users from the start, so Login User Management cannot be turned off.`,
+        `To stop a group logging in, run ${tcCommand(`login group detach ${id} --group-id <id>`)}.`
+      );
+    }
 
     const confirmed = await confirmUnlessForced(
       this.dependencies,

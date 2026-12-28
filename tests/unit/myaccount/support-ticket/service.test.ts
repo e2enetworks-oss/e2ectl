@@ -1160,7 +1160,7 @@ describe('SupportTicketService', () => {
     expect(createTicket).not.toHaveBeenCalled();
   });
 
-  it('lists replies and normalizes the Zoho-style thread envelope', async () => {
+  it('lists replies and normalizes the reply thread envelope', async () => {
     const { listReplies, service } = createServiceFixture();
 
     listReplies.mockResolvedValue([

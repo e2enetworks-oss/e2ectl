@@ -22,9 +22,13 @@ import {
   rebuildError,
   requirePlanPrice,
   tirApiText,
-  toTirStatus
+  toTirStatus,
+  withAfterTerm
 } from '../api.js';
+import { TIR_COMMITTED_POLICIES } from '../notebook/index.js';
 import {
+  cannotRenew,
+  resolveEndOfTerm,
   toTirPlanItem,
   type TirPlanApiGroups,
   type TirPlanApiItem,
@@ -60,12 +64,6 @@ export const POST_COMMIT_BEHAVIORS: TirPostCommitBehavior[] = [
   'delete'
 ];
 
-const POLICY_TO_API: Record<TirPostCommitBehavior, string> = {
-  'auto-renew': 'auto_renew',
-  delete: 'auto_terminate',
-  hourly: 'convert_to_hourly_billing'
-};
-
 const POLICY_FROM_API: Record<string, TirPostCommitBehavior> = {
   auto_renew: 'auto-renew',
   auto_terminate: 'delete',
@@ -76,7 +74,7 @@ const POLICY_FROM_API: Record<string, TirPostCommitBehavior> = {
 const NAME_MAX_LENGTH = 50;
 
 // The plan groups the console offers for a private cluster.
-const PLAN_GROUPS = ['GPU', 'INDIAAI'];
+const GPU_GROUP = 'GPU';
 
 export interface TirPrivateClusterServiceDependencies {
   confirm(message: string): Promise<boolean>;
@@ -103,8 +101,8 @@ type BillingChoice =
       type: 'committed';
     };
 
-// Before the plan is looked up, the end-of-term policy may be omitted; an
-// IndiaAI plan's default needs the standard counterpart, which is a read.
+// Before the plan is looked up, the end-of-term policy may be omitted; the
+// default for a plan that cannot renew needs its standard plan, which is a read.
 type ParsedBilling =
   | { planId: number; type: 'hourly' }
   | {
@@ -189,17 +187,22 @@ export class TirPrivateClusterService {
     );
     const sku = findSku(plans, parsedBilling);
     assertCapacity(sku, nodes);
-    // The console picks the policy from the plan when the user does not:
-    // auto-renew normally, and hourly/delete on an IndiaAI plan.
-    const billing: BillingChoice =
-      parsedBilling.type === 'committed'
-        ? {
-            ...parsedBilling,
-            behavior:
-              parsedBilling.behavior ??
-              (await defaultCommittedBehavior(context, sku))
-          }
-        : parsedBilling;
+    // The console picks the policy from the plan when the user does not.
+    let billing: BillingChoice;
+    let next: number | null = null;
+    if (parsedBilling.type === 'committed') {
+      const terms = await resolveEndOfTerm(
+        sku,
+        parsedBilling.committedPlanId,
+        parsedBilling.behavior,
+        (family, skuId) =>
+          call(() => context.client.getStandardCounterpart(family, skuId), {})
+      );
+      billing = { ...parsedBilling, behavior: terms.behavior };
+      next = terms.next;
+    } else {
+      billing = parsedBilling;
+    }
 
     const body: TirPrivateClusterCreateBody = {
       is_mig_enabled: false,
@@ -210,9 +213,8 @@ export class TirPrivateClusterService {
     };
     let question: string;
     if (billing.type === 'committed') {
-      const terms = await committedTerms(context, sku, billing);
-      body.committed_instance_policy = terms.policy;
-      body.next_sku_item_price_id = terms.next;
+      body.committed_instance_policy = TIR_COMMITTED_POLICIES[billing.behavior];
+      body.next_sku_item_price_id = next;
       question = committedQuestion(
         sku,
         billing.committedPlanId,
@@ -509,10 +511,19 @@ function toPlan(
   };
 }
 
-// Paid GPU plans in the groups the console shows. The group is the series:
-// an IndiaAI plan's own series is the standard one (GPU).
+// Paid plans in the groups the console shows: GPU, then each group of
+// another plan family. The group is the series, as the console's tabs show.
 function privateClusterPlans(groups: TirPlanApiGroups): TirPlanApiItem[] {
-  return PLAN_GROUPS.flatMap((group) => {
+  const families = Object.keys(groups).filter((group) => {
+    const plans = groups[group];
+    return (
+      group !== GPU_GROUP &&
+      Array.isArray(plans) &&
+      plans.length > 0 &&
+      plans.every((plan) => cannotRenew(plan))
+    );
+  });
+  return [GPU_GROUP, ...families].flatMap((group) => {
     const plans = groups[group];
     return Array.isArray(plans)
       ? plans
@@ -704,65 +715,6 @@ function assertRemovable(
   }
 }
 
-// The console's default end-of-term policy when the flag is omitted: IndiaAI
-// plans cannot renew, so use the counterpart's hourly plan if it exists, else
-// terminate.
-async function defaultCommittedBehavior(
-  context: Context,
-  sku: TirPlanApiItem
-): Promise<TirPostCommitBehavior> {
-  if (sku.variant?.toLowerCase() !== 'indiaai') {
-    return 'auto-renew';
-  }
-  const counterpart =
-    sku.sku_id === undefined || sku.sku_id === null
-      ? null
-      : await call(() => context.client.getIndiaAiCounterpart(sku.sku_id!), {});
-  return counterpart?.plans?.some((plan) => plan.sku_type === 'hourly')
-    ? 'hourly'
-    : 'delete';
-}
-
-// What happens at the end of the term, as the API spells it.
-async function committedTerms(
-  context: Context,
-  sku: TirPlanApiItem,
-  billing: { behavior: TirPostCommitBehavior; committedPlanId: number }
-): Promise<{ next: number | null; policy: string }> {
-  const policy = POLICY_TO_API[billing.behavior];
-  const indiaAi = sku.variant?.toLowerCase() === 'indiaai';
-
-  if (billing.behavior === 'delete') {
-    return { next: null, policy };
-  }
-  if (billing.behavior === 'auto-renew') {
-    if (indiaAi) {
-      throw usageError(
-        'IndiaAI plans cannot renew automatically; use --post-commit-behavior hourly or delete.',
-        'Pass --post-commit-behavior hourly or delete.'
-      );
-    }
-    return { next: billing.committedPlanId, policy };
-  }
-
-  // hourly: the same machine type's hourly plan; for IndiaAI, the hourly
-  // plan of its standard counterpart.
-  const hourlySource =
-    indiaAi && sku.sku_id !== undefined && sku.sku_id !== null
-      ? await call(() => context.client.getIndiaAiCounterpart(sku.sku_id!), {})
-      : sku;
-  const hourly = hourlySource?.plans?.find(
-    (plan) => plan.sku_type === 'hourly'
-  );
-  if (hourly === undefined) {
-    throw usageError(
-      'This plan has no hourly plan to switch to; use --post-commit-behavior delete.',
-      'Pass --post-commit-behavior delete.'
-    );
-  }
-  return { next: hourly.sku_item_price_id, policy };
-}
-
 // ---- prompts ----
 
 function priceOf(
@@ -786,12 +738,6 @@ function hourlyQuestion(
   return `This bills ${amount} per hour for ${nodes} ${sku.name} node${nodes === 1 ? '' : 's'}, from now until you delete the private cluster, whether or not anything runs on them. Continue?`;
 }
 
-const AFTER_TERM: Record<TirPostCommitBehavior, string> = {
-  'auto-renew': 'At the end of the term it renews and charges again.',
-  delete: 'At the end of the term the private cluster is deleted.',
-  hourly: 'At the end of the term it moves to hourly billing.'
-};
-
 function committedQuestion(
   sku: TirPlanApiItem,
   planId: number,
@@ -799,17 +745,13 @@ function committedQuestion(
   behavior: TirPostCommitBehavior
 ): string {
   const price = priceOf(sku, planId);
-  const charge = formatUpfrontChargeQuestion(
-    {
-      currency: price.currency ?? null,
-      days: price.committed_days ?? 0,
-      nodes,
-      price:
-        requirePlanPrice(price, planId, 'private-cluster plan list') * nodes
-    },
-    { question: false }
-  );
-  return `${charge} ${AFTER_TERM[behavior]} Continue?`;
+  const charge = formatUpfrontChargeQuestion({
+    currency: price.currency ?? null,
+    days: price.committed_days ?? 0,
+    nodes,
+    price: requirePlanPrice(price, planId, 'private-cluster plan list') * nodes
+  });
+  return withAfterTerm(charge, 'private cluster', behavior);
 }
 
 async function confirmCharge(
@@ -890,9 +832,8 @@ function clusterRef(context: ErrorContext): string {
   return context.id === undefined ? '' : ` ${context.id}`;
 }
 
-// The private cluster texts worth a clearer message. The API answers "not
-// found" with a 400 and most refusals with 400 or 412, so the text decides,
-// not the status. The first match wins.
+// The private cluster texts worth a clearer message. The text decides, not
+// the status. The first match wins.
 const ERROR_RULES: ErrorRule[] = [
   {
     code: 'TIR_NOT_FOUND',

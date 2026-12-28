@@ -49,7 +49,7 @@ export function buildTirPfsCommand(runtime: CliRuntime): Command {
     );
   };
 
-  command.helpCommand('help [command]', 'Show help for a tir pfs command');
+  command.helpCommand('help [command]', 'Show help for a pfs command');
 
   addTirContextOptions(
     command.command('list').description('List the PFS in this project.')

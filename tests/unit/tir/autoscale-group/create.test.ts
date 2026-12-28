@@ -70,10 +70,36 @@ describe('tir autoscale-group create', () => {
       waited: false
     });
     expect(result.warnings).toEqual([
-      "Using security group 3301 (the project's SSH group).",
+      "Using security group 3301 (ssh), the project's SSH group.",
       'Scaling out adds billed VMs at 12.7 INR per VM-hour: 25.4 to 63.5 INR an hour at 2 to 5 VMs, an estimate at list prices.'
     ]);
     expect(harness.confirm).not.toHaveBeenCalled();
+  });
+
+  it('warns when the given security group does not open port 22', async () => {
+    const harness = await createHarness({
+      securityGroups: [
+        {
+          created_at: '2026-11-01T10:00:00Z',
+          description: null,
+          id: 3302,
+          is_ssh_port_enabled: false,
+          is_ssh_security_group: false,
+          name: 'closed'
+        }
+      ]
+    });
+    const result = (await harness.run([
+      ...BASE,
+      '--security-group-id',
+      '3302'
+    ])) as { warnings: string[] };
+    expect(bodyOf(harness.client.createGroup)).toMatchObject({
+      security_group_id: 3302
+    });
+    expect(result.warnings).toContain(
+      'Security group 3302 does not open port 22, so SSH will not connect until it does.'
+    );
   });
 
   it('creates from a running VM on its own route and warns about the snapshot', async () => {

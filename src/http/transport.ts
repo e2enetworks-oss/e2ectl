@@ -1,5 +1,6 @@
 import { STATUS_CODES } from 'node:http';
 
+import { formatCliCommand } from '../app/metadata.js';
 import { AppError, EXIT_CODES, type ExitCode } from '../core/errors.js';
 import { isNonEmptyString, isRecord } from '../core/guards.js';
 import { maskSecret } from '../core/mask.js';
@@ -23,9 +24,9 @@ const RETRYABLE_GET_STATUS_CODES = new Set([500, 502, 503, 504]);
 
 export type HttpMethod = NonNullable<ApiRequestOptions['method']>;
 
-// Bare HTTP reason phrases ("Bad Request", "Forbidden", ...), plus the one
-// the TIR API uses for 401. A message that is only one of these says
-// nothing; the reply's errors field says what went wrong.
+// Bare HTTP reason phrases ("Bad Request", "Forbidden", ...). A message that
+// is only one of these says nothing; the reply's errors field says what went
+// wrong.
 const REASON_PHRASES = new Set(
   [...Object.values(STATUS_CODES), 'Unauthorized Request'].flatMap((phrase) =>
     phrase === undefined ? [] : [phrase.toLowerCase()]
@@ -533,25 +534,31 @@ function buildFallbackApiError(
   ].map(hide);
 
   const apiErrors = hideSecretsIn(extractApiErrors(payload), input.secrets);
+  const exitCode = chooseFailureExitCode(input, message);
 
   return new AppError(`${input.apiName} API request failed: ${message}`, {
     ...(apiErrors === undefined ? {} : { apiErrors }),
     code: 'API_REQUEST_FAILED',
     details,
-    exitCode: chooseFailureExitCode(input, message),
+    exitCode,
     httpStatus: response.status,
     suggestion: retrySuggestionFor(
       input,
-      chooseFailureSuggestion(response.status, input.forbiddenSuggestion)
+      chooseFailureSuggestion(
+        exitCode,
+        response.status,
+        input.forbiddenSuggestion,
+        input.apiName
+      )
     )
   });
 }
 
-// 3 for a key or token E2E refuses (it answers an unknown key with 404),
+// 3 for a key or token E2E refuses,
 // 5 for failures worth retrying (timeouts, rate limits, server errors), and
 // 1 for anything else E2E refused, such as a bad id: retrying will not help.
-// A platform that sets forbiddenSuggestion answers 403 for an account or
-// project the key cannot use, so that 403 is 1, not 3.
+// On a platform that sets forbiddenSuggestion, a 403 means an account or
+// project the key cannot use, so it exits 1, not 3.
 function chooseFailureExitCode(
   input: FallbackApiErrorInput,
   message: string
@@ -618,8 +625,7 @@ function retrySuggestion(method: HttpMethod, getSuggestion: string): string {
 }
 
 // The API's message, unless it is missing or only a reason phrase such as
-// "Bad Request" (TIR answers a missing resource with a 404 that says "Bad
-// Request"); then the errors field, flattened, says what went wrong.
+// "Bad Request"; then the errors field, flattened, says what went wrong.
 function chooseFallbackApiMessage(
   payload: unknown,
   statusText: string
@@ -765,15 +771,17 @@ export function hideSecretsIn(value: unknown, secrets: string[]): unknown {
 }
 
 function chooseFailureSuggestion(
+  exitCode: ExitCode,
   status: number,
-  forbiddenSuggestion: string | undefined
+  forbiddenSuggestion: string | undefined,
+  apiName: string
 ): string {
   if (status === 403 && forbiddenSuggestion !== undefined) {
     return forbiddenSuggestion;
   }
 
-  return status === 401 || status === 403
-    ? 'Check the API key and token this command used, then run it again. E2E_API_KEY and E2E_AUTH_TOKEN, when set, are used instead of a saved profile unless --profile is passed.'
+  return exitCode === EXIT_CODES.auth
+    ? `Check the API key and token this command used, then run it again. E2E_API_KEY and E2E_AUTH_TOKEN, when set, are used instead of a saved profile unless --profile is passed. To save a new key and token, run \`${formatCliCommand(apiName === 'MyAccount' ? 'configure --platform myaccount' : 'configure')}\`.`
     : 'Check the request inputs and try again.';
 }
 

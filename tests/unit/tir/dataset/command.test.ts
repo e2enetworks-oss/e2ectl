@@ -702,7 +702,7 @@ describe('tir dataset resize, delete and credential get', () => {
       exitCode: 1,
       message: 'Dataset 31 could not be deleted yet.',
       suggestion: expect.stringContaining(
-        '`e2ectl tir dataset get 31` shows `mounted`'
+        '`e2ectl dataset list` shows `mounted`'
       ) as unknown
     });
   });
@@ -788,7 +788,7 @@ describe('tir dataset on a PFS row', () => {
         exitCode: 1,
         message: 'Dataset 33 is a PFS.',
         suggestion:
-          'Find it with `e2ectl tir pfs list`; its PFS ID is not the dataset ID.'
+          'Find it with `e2ectl pfs list`; its PFS ID is not the dataset ID.'
       }
     );
     expect(mocks.deleteDataset).not.toHaveBeenCalled();
@@ -874,7 +874,7 @@ describe('tir dataset command output extras', () => {
     for (const path of ['dataset', 'dataset credential']) {
       expect(
         await captureHelp(() => run(['tir', ...path.split(' ')]))
-      ).toContain(`Usage: e2ectl tir ${path}`);
+      ).toContain(`Usage: e2ectl ${path}`);
     }
   });
 });

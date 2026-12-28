@@ -137,7 +137,7 @@ describe('TirTokenService', () => {
       message:
         'E2E could not set up API access for this project, so no token was created.',
       suggestion:
-        'Nothing was saved; `e2ectl tir token list` will not show it. Try again later with a new name, and contact E2E support if it keeps failing.'
+        'Nothing was saved; `e2ectl token list` will not show it. Try again later with a new name, and contact E2E support if it keeps failing.'
     });
     expect(
       `${failure.message} ${failure.details.join(' ')} ${failure.suggestion ?? ''}`
@@ -169,7 +169,7 @@ describe('TirTokenService', () => {
       message:
         'The token may have been created, but its API key and auth token cannot be shown again.',
       suggestion:
-        'Run `e2ectl tir token list`, delete any token you did not receive with `e2ectl tir token delete <tokenId>`, then create another under a new name.'
+        'Run `e2ectl token list`, delete any token you did not receive with `e2ectl token delete <tokenId>`, then create another under a new name.'
     });
   });
 

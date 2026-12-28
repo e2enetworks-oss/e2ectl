@@ -108,7 +108,6 @@ function renderVpcHuman(result: VpcCommandResult): string {
       return (
         `Created VPC request: ${result.vpc.name}\n` +
         `VPC ID: ${result.vpc.id}\n` +
-        `Backend Record ID: ${result.vpc.vpc_id}\n` +
         `Billing: ${billingSummary}\n` +
         `CIDR: ${cidrSummary}\n` +
         '\n' +

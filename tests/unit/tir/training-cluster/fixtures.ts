@@ -19,7 +19,7 @@ import {
 } from '../../../helpers/runtime.js';
 
 // Made-up fixtures: project 4242, cluster 501, plan SKU 77 (hourly 9001,
-// committed 9002), IndiaAI SKU 78 (committed 9102 only), image version 12,
+// committed 9002), commit-only SKU 78 (committed 9102 only), image version 12,
 // SSH keys 301 (own) and 399 (someone else's), security group 41, SFS 77,
 // PFS 88, dataset 66, nodes e2e_node_1001..1004 (1002 has XID 79).
 
@@ -113,9 +113,9 @@ export const SKU = {
   variant: 'e2e'
 };
 
-export const INDIA_AI_SKU = {
+export const COMMIT_ONLY_SKU = {
   ...SKU,
-  name: 'GPU-8xH100-IndiaAI',
+  name: 'GPU-8xH100-Commit',
   plans: [
     {
       committed_days: 30,
@@ -126,7 +126,7 @@ export const INDIA_AI_SKU = {
     }
   ],
   sku_id: 78,
-  variant: 'indiaai'
+  variant: 'partner'
 };
 
 export const CPU_SKU = {
@@ -152,7 +152,7 @@ export const IMAGES = [
         version: 'slurm-24.05-ubuntu22.04'
       },
       {
-        description: 'staff build',
+        description: 'hidden build',
         image_version_id: 15,
         is_internal: true,
         version: 'slurm-next'
@@ -162,7 +162,7 @@ export const IMAGES = [
   {
     image_id: 13,
     is_internal: true,
-    name: 'Staff Image',
+    name: 'Hidden Image',
     versions: [{ image_version_id: 14, version: 'x' }]
   }
 ];
@@ -424,7 +424,7 @@ export const HEALTH_CHECKS: TirHealthCheckApiCheck[] = [
     ...checkRow('nccl_allreduce_multi', 'NCCL all-reduce (all nodes)'),
     scope: 'multi_node'
   },
-  { ...checkRow('staff_probe', 'Staff probe'), is_internal: true }
+  { ...checkRow('hidden_probe', 'Hidden probe'), is_internal: true }
 ];
 
 function checkRow(
@@ -612,7 +612,7 @@ export function clientMocks(): ClientMocks {
     deleteCluster: vi.fn(() => Promise.resolve('Cluster deleted successfully')),
     getCluster: vi.fn(() => Promise.resolve(CLUSTER)),
     healthChecks: healthCheckMocks(),
-    getIndiaAiCounterpart: vi.fn(() => Promise.resolve(null)),
+    getStandardCounterpart: vi.fn(() => Promise.resolve(null)),
     getGpuSeries: vi.fn(() => Promise.resolve(GPU_SERIES)),
     getJobSeries: vi.fn(() => Promise.resolve(OVERVIEW.slurm_jobs.job_graphs)),
     getMonitoring: vi.fn(() => Promise.resolve(MONITORING)),
@@ -663,7 +663,7 @@ export function clientMocks(): ClientMocks {
         ]
       })
     ),
-    listPlans: vi.fn(() => Promise.resolve([SKU, INDIA_AI_SKU, CPU_SKU])),
+    listPlans: vi.fn(() => Promise.resolve([SKU, COMMIT_ONLY_SKU, CPU_SKU])),
     listPods: vi.fn(() =>
       Promise.resolve([
         { alias: 'slurm-login', name: 'tc-501-login-0' },
@@ -731,6 +731,8 @@ export const OTHER_CLIENTS: Partial<CliRuntime> = {
     }) as never,
   createTirSecurityGroupClient: () =>
     ({
+      getSecurityGroup: (id: number) =>
+        Promise.resolve({ id, is_ssh_port_enabled: true }),
       listSecurityGroups: () =>
         Promise.resolve([
           {

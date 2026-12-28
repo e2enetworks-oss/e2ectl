@@ -12,7 +12,7 @@ describe('config read process flow', () => {
       await writeFile(tempHome.configPath, '{"profiles":', 'utf8');
       await chmod(tempHome.configPath, 0o600);
 
-      const result = await runBuiltCli(['config', 'list'], {
+      const result = await runBuiltCli(['profile', 'list'], {
         env: {
           HOME: tempHome.path
         }
@@ -47,7 +47,7 @@ describe('config read process flow', () => {
       );
       await chmod(tempHome.configPath, 0o600);
 
-      const result = await runBuiltCli(['config', 'list'], {
+      const result = await runBuiltCli(['profile', 'list'], {
         env: {
           HOME: tempHome.path
         }

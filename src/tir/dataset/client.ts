@@ -1,6 +1,5 @@
 // API notes:
 // - Only credential get reads the bucket credentials.
-// - The list can answer 412 for a moment.
 // - Create checks that the bucket name is free first.
 // - Object lists are paged; page_no and per_page fetch one page.
 // - objects/urls/ answers with a presigned link (a credential) as data.

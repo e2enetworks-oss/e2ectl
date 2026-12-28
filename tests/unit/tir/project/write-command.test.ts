@@ -58,7 +58,7 @@ async function run(
 }
 
 describe('tir project create', () => {
-  it('creates a project and points at tir configure', async () => {
+  it('creates a project and points at e2ectl configure', async () => {
     const createProject = vi.fn(() => Promise.resolve(PROJECT));
 
     const { stdout } = await run(
@@ -80,7 +80,7 @@ describe('tir project create', () => {
     });
     expect(stdout).toContain('Created TIR project 44 (research-team).');
     expect(stdout).toContain(
-      'tir configure --account-id 11 --project-id 44 --location <Delhi|Chennai|Chennai3>'
+      'e2ectl configure --tir-account-id 11 --tir-project-id 44 --tir-location <Delhi|Chennai|Chennai3>'
     );
   });
 

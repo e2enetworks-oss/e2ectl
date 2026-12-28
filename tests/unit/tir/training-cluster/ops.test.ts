@@ -4,6 +4,7 @@ import path from 'node:path';
 
 import { AppError } from '../../../../src/core/errors.js';
 import {
+  adoptLivePartitions,
   parseNodeList,
   parseSlurmConfigFile,
   toLogLines
@@ -573,6 +574,47 @@ describe('tir training-cluster partition', () => {
       changed: true,
       item: { default: true, name: 'long', state: 'DRAIN' }
     });
+  });
+
+  it('add leaves out a live partition that names a node outside the cluster', async () => {
+    const mocks = mocksFor();
+    mocks.listSlurmPartitions.mockResolvedValue([
+      {
+        max_time: 'UNLIMITED',
+        nodes: 'slinky-0,outside-9',
+        partition_name: 'manual',
+        state: 'UP'
+      }
+    ]);
+    await runCli(
+      [
+        ...TC,
+        'partition',
+        'add',
+        '501',
+        '--name',
+        'long',
+        '--node-name',
+        'ALL'
+      ],
+      mocks
+    );
+    const sent = sentConfig(mocks).partitions as { name: string }[];
+    expect(sent.map((partition) => partition.name)).toEqual([
+      SLURM_CONFIG.partitions[0]!.name,
+      'long'
+    ]);
+  });
+
+  it('keeps a live partition when the cluster lists no nodes to check against', () => {
+    const adopted = adoptLivePartitions(
+      SLURM_CONFIG,
+      [{ nodes: 'slinky-0', partition_name: 'manual', state: 'UP' }],
+      []
+    );
+    expect(adopted.partitions.map((partition) => partition.name)).toContain(
+      'manual'
+    );
   });
 
   it('add and update can set the per-partition extra_config', async () => {

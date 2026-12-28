@@ -124,7 +124,7 @@ export class ConfigStore {
       throw new CliError(`Profile "${alias}" was not found.`, {
         code: 'PROFILE_NOT_FOUND',
         exitCode: EXIT_CODES.config,
-        suggestion: `Run ${formatCliCommand('config list')} to see the saved profiles.`
+        suggestion: `Run ${formatCliCommand('profile list')} to see the saved profiles.`
       });
     }
 

@@ -165,9 +165,7 @@ describe('tir account, project and configure against a fake TIR API', () => {
       expect(result.stderr).toContain(
         'TIR project 5 was not found in account 1234.'
       );
-      expect(result.stderr).toContain(
-        'e2ectl tir project list --account-id <id>'
-      );
+      expect(result.stderr).toContain('e2ectl project list --account-id <id>');
       expect((await tempHome.readConfig()).profiles.work?.tir).toBeUndefined();
     } finally {
       await server.close();
@@ -227,7 +225,7 @@ describe('tir account, project and configure against a fake TIR API', () => {
 
       expect(result.exitCode).toBe(4);
       expect(result.stderr).toContain('No TIR account chosen.');
-      expect(result.stderr).toContain('e2ectl tir account list');
+      expect(result.stderr).toContain('e2ectl account list');
     } finally {
       await tempHome.cleanup();
     }

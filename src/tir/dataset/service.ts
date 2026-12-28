@@ -503,8 +503,7 @@ export class TirDatasetService {
   }
 }
 
-// A detail read answers 412 when its status sync fails for a moment. In a
-// wait that counts as a failed read worth trying again (exit 5), so one
+// A failed detail read inside a wait is worth trying again (exit 5), so one
 // hiccup does not end it.
 function retryableSyncFailure(error: unknown): unknown {
   return error instanceof AppError &&
@@ -845,7 +844,7 @@ function rewriteDatasetError(
           code: 'TIR_DATASET_BUSY',
           exitCode: EXIT_CODES.general,
           message: `Dataset ${context.id ?? ''} could not be deleted yet.`,
-          suggestion: `If a container or VM that mounted it was deleted or detached moments ago, wait a few seconds and run the command again; \`${formatTirCommand(`dataset get ${context.id ?? ''}`)}\` shows \`mounted\`.`
+          suggestion: `If a container or VM that mounted it was deleted or detached moments ago, wait a few seconds and run the command again; \`${formatTirCommand('dataset list')}\` shows \`mounted\`.`
         })
     ],
     [
