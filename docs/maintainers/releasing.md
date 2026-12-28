@@ -28,7 +28,7 @@ This release path does not use a personal PAT, `RELEASE_PLEASE_TOKEN`, or a long
 ## Platform Proof Story
 
 - Linux is the full verify-and-publish gate.
-- macOS adds build, test, and package confidence before promotion.
+- macOS is optional: `macos.yml` runs after a merge to `develop`, or by hand. Look at its last run before promotion.
 - Windows adds package install and basic CLI smoke before promotion.
 
 Cross-platform confidence lives in `verify.yml`. Publish-time verification in `release-please.yml` stays Linux-only.
